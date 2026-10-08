@@ -113,6 +113,9 @@ export function NewVersion({
   last.current = reading
   // m139: the next reading is one nobody asked for (the page shown again: m136).
   const quiet = useRef(false)
+  // For a reading that outlives a render: the Overview's own reading again (m137's review).
+  const changed = useRef(onChanged)
+  changed.current = onChanged
 
   useEffect(() => {
     let live = true
@@ -121,21 +124,32 @@ export function NewVersion({
     quiet.current = false
     /**
      * MINORS m137: THE LIVE ADDRESS, READ HERE: shown again, the Overview's is not read again. Not
-     * read this time, the panel's last word for it, unless the Overview has read it since.
+     * read this time, the panel's last word for it, unless the Overview has read it since; `heard`
+     * when read now.
      */
-    const address = async (): Promise<string | null> => {
+    const address = async (): Promise<{ served: string | null; heard: boolean }> => {
       try {
         const found = (await platform.listEnvironments(project.id)).find(
           (e) => e.kind === 'production',
         )
-        if (found !== undefined) return asServed(found, true).instance?.releaseId ?? null
+        if (found !== undefined)
+          return {
+            served: asServed(found, true).instance?.releaseId ?? null,
+            heard: true,
+          }
       } catch (error) {
         const refusal = refusalOf(error)
         if (refusal.kind === 'signed-out') throw error
         if (refusal.kind === 'refused') console.warn(refusedLine(refusal))
       }
-      return before !== null && before.told === told ? before.served : told
+      return {
+        served: before !== null && before.told === told ? before.served : told,
+        heard: false,
+      }
     }
+    // The review of m137 (Minor 5): read now, and not what the Overview read, so its own rows are
+    // read again: the page never disagrees with itself (a colleague let the students have it).
+    let heardOther = false
     const created: Record<string, string> = {}
     /**
      * A version's day; undated when its date cannot be read (m103's words), **unless a reading
@@ -173,10 +187,11 @@ export function NewVersion({
       }
     }
     const read = async (): Promise<Reading> => {
-      const [readiness, served] = await Promise.all([
+      const [readiness, { served, heard }] = await Promise.all([
         platform.getLaunchReadiness(project.id),
         address(),
       ])
+      heardOther = heard && served !== told
       const candidate = readiness.candidateReleaseId
       const [trying, students, sign] = await Promise.all([
         candidate === null ? null : day(candidate),
@@ -204,6 +219,7 @@ export function NewVersion({
         if (!live) return
         setReading(value)
         setGated(false)
+        if (heardOther) changed.current()
       },
       (error: unknown) => {
         // A reading lost loses the panel, never the page: the Overview stands.
@@ -242,6 +258,12 @@ export function NewVersion({
     setGated(true)
     setAttempt((n) => n + 1)
   }, [])
+  // LANDED (m138, the review's I1): a reading begun while the press worked read the live address
+  // before it answered, so it is never drawn: the panel reads again, and the Overview with it.
+  const onLanded = useCallback(() => {
+    readAgain()
+    onChanged()
+  }, [readAgain, onChanged])
 
   if (reading === null) return null
   const { readiness } = reading
@@ -266,7 +288,7 @@ export function NewVersion({
       timeZone={timeZone}
       onHold={onHold}
       onGate={onGate}
-      onLanded={onChanged}
+      onLanded={onLanded}
       onChanged={readAgain}
     />
   )

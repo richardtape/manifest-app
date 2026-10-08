@@ -886,7 +886,18 @@ describe('minors m101: after a launch, the landed moment gives way to a later ve
           finish = resolve
         }),
     })
-    const view = draw(s)
+    // The reading after the landing, held until the test lets it read (the review of m138).
+    const listed = s.platform.listEnvironments
+    let release: (() => void) | undefined
+    let holding = false
+    s.platform.listEnvironments = (projectId) => {
+      if (!holding) return listed(projectId)
+      holding = false
+      return new Promise((resolve) => {
+        release = () => void listed(projectId).then(resolve)
+      })
+    }
+    draw(s)
     const pressed = await screen.findByRole('button', { name: PRESS })
     await act(async () => {
       fireEvent.click(pressed)
@@ -902,6 +913,7 @@ describe('minors m101: after a launch, the landed moment gives way to a later ve
     } finally {
       Reflect.deleteProperty(document, 'visibilityState')
     }
+    holding = true
     await act(async () =>
       finish!({
         ...fixtures.INSTANCE,
@@ -910,30 +922,13 @@ describe('minors m101: after a launch, the landed moment gives way to a later ve
         state: 'healthy',
       } as Schemas['Instance']),
     )
-    // The reading during the press read the students on OLD: the moment stays until one after it.
+    // Until the reading after it answers, the moment, drawn again as it lands: never the reading
+    // taken while the press worked, whose students were on OLD.
     expect(await screen.findByText(LANDED)).toBeTruthy()
     expect(shown()).not.toContain('18 September')
-    // The Overview reads its addresses again, the students on NEW: the panel's reading after it.
+    await waitFor(() => expect(release).toBeDefined())
     readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id, baselineReleaseId: NEW.id }
-    view.rerender(
-      <NewVersion
-        platform={s.platform}
-        ours={s.ours}
-        project={PROJECT}
-        production={{
-          ...PRODUCTION,
-          instance: { ...PRODUCTION.instance!, releaseId: NEW.id },
-        }}
-        role="owner"
-        arrived={false}
-        expire={() => undefined}
-        now={() => NOW}
-        timeZone={TZ}
-        onChanged={() => undefined}
-      />,
-    )
-    // Drawn again before that reading answers: never the press-time reading's students on OLD.
-    expect(shown()).not.toContain('18 September')
+    await act(async () => release!())
     expect(
       await screen.findByText(
         'The version from today, 11:00am is on your trying-out address. Your students have the version from today, 9:00am.',
@@ -941,6 +936,63 @@ describe('minors m101: after a launch, the landed moment gives way to a later ve
     ).toBeTruthy()
     expect(screen.queryByText(LANDED)).toBeNull()
     expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
+  })
+
+  it('minors m138 (the review’s I1): a reading begun while the press works that answers after the landing is never drawn: the panel reads again', async () => {
+    let readiness = SELF_SERVE
+    let finish: ((instance: Schemas['Instance']) => void) | undefined
+    const s = stage(() => readiness, {
+      getRelease: (id) =>
+        Promise.resolve(id === NEWER.id ? NEWER : id === NEW.id ? NEW : OLD),
+      deploy: () =>
+        new Promise<Schemas['Instance']>((resolve) => {
+          finish = resolve
+        }),
+    })
+    // The live address as one reading read it before the deploy answered, held until after it.
+    const listed = s.platform.listEnvironments
+    let held: (() => void) | undefined
+    let holding = false
+    s.platform.listEnvironments = (projectId) =>
+      holding
+        ? new Promise((resolve) => {
+            holding = false
+            held = () => resolve([PRODUCTION])
+          })
+        : listed(projectId)
+    draw(s)
+    const pressed = await screen.findByRole('button', { name: PRESS })
+    await act(async () => {
+      fireEvent.click(pressed)
+    })
+    await waitFor(() => expect(finish).toBeDefined())
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id }
+    holding = true
+    try {
+      await showAgain()
+      await waitFor(() => expect(held).toBeDefined())
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
+    await act(async () =>
+      finish!({
+        ...fixtures.INSTANCE,
+        id: '99999999-9999-4999-8999-999999999992',
+        releaseId: NEW.id,
+        state: 'healthy',
+      } as Schemas['Instance']),
+    )
+    // That reading answers now, its students on OLD: never said. (The panel's own reading after
+    // the landing may already have given way: m101's, with true facts.)
+    await act(async () => held!())
+    expect(shown()).not.toContain('18 September')
+    // The reading after the landing names NEWER, and the students on NEW.
+    expect(
+      await screen.findByText(
+        'The version from today, 11:00am is on your trying-out address. Your students have the version from today, 9:00am.',
+      ),
+    ).toBeTruthy()
+    expect(shown()).not.toContain('18 September')
   })
 })
 
@@ -1117,6 +1169,39 @@ describe('minors m137: shown again, the panel reads the live address itself', ()
     draw(s)
     expect(await screen.findByText(FACTS)).toBeTruthy()
     expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
+  })
+
+  it('the review’s Minor 5: a live address the panel reads newer than the Overview’s is told to it, so the page’s own rows read it again', async () => {
+    let readiness = SELF_SERVE
+    const s = stage(() => readiness)
+    const view = draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    expect(view.changed()).toBe(0)
+    s.serve(NEW.id)
+    readiness = { ...SELF_SERVE, baselineReleaseId: NEW.id }
+    await showAgain()
+    await waitFor(() => expect(view.changed()).toBe(1))
+  })
+
+  it('told once: a reading that cannot read the address this time tells nothing again (its last word is no new reading)', async () => {
+    let readiness = SELF_SERVE
+    let failing = false
+    const s = stage(() => readiness, { getRelease })
+    const listed = s.platform.listEnvironments
+    s.platform.listEnvironments = (projectId) =>
+      failing ? Promise.reject(refused(500, 'INTERNAL')) : listed(projectId)
+    const view = draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    s.serve(NEW.id)
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id, baselineReleaseId: NEW.id }
+    await showAgain()
+    await waitFor(() => expect(view.changed()).toBe(1))
+    failing = true
+    const reads = s.calls.length
+    await showAgain()
+    await waitFor(() => expect(s.calls.length).toBeGreaterThan(reads))
+    await act(async () => undefined)
+    expect(view.changed()).toBe(1)
   })
 })
 

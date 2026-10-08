@@ -75,7 +75,7 @@ type Phase =
       instance: Schemas['InstanceSummary'] | null
       gaveUp: boolean
     }
-  /** `named`: the version the page's reading named as it landed (m101's review). */
+  /** `named`: the version the page's reading named as the press started (m101's review, m138). */
   | { at: 'landed'; sent: Sent; named?: string | null }
   | {
       at: 'failed'

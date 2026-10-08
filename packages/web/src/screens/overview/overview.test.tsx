@@ -941,13 +941,19 @@ describe('minors m105: the landed moment on Waiting to reach your students outla
     await open(`/apps/${SLUG}`, s)
     await ready()
     const reads = s.called('getLaunchReadiness').length
-    await press(
-      await screen.findByRole('button', { name: words.overview.newVersion.button }),
-    )
+    const button = await screen.findByRole('button', {
+      name: words.overview.newVersion.button,
+    })
+    // The panel reads the live address too (m137), and again as it lands (m138's review): one
+    // read more than its own is the Overview's (the review of m137, Minor 4).
+    const readsBefore = s.called('listEnvironments').length
+    await press(button)
     const LANDED = /^Your students have the version from /
     expect(await screen.findByText(LANDED)).toBeTruthy()
     // The Overview read again, and the panel with it, for the version the students now have.
-    await waitFor(() => expect(s.called('listEnvironments').length).toBeGreaterThan(1))
+    await waitFor(() =>
+      expect(s.called('listEnvironments').length).toBeGreaterThan(readsBefore + 1),
+    )
     await waitFor(() =>
       expect(s.called('getLaunchReadiness').length).toBeGreaterThan(reads + 1),
     )
@@ -1005,10 +1011,14 @@ describe('minors m101: the landed moment on Waiting to reach your students outla
       name: words.overview.newVersion.button,
     })
     failing = true
+    const readsBefore = s.called('listEnvironments').length
     await press(button)
     const LANDED = /^Your students have the version from /
     expect(await screen.findByText(LANDED)).toBeTruthy()
-    await waitFor(() => expect(s.called('listEnvironments').length).toBeGreaterThan(1))
+    // The panel's own read as it lands, and the Overview's (the review of m137, Minor 4).
+    await waitFor(() =>
+      expect(s.called('listEnvironments').length).toBeGreaterThan(readsBefore + 1),
+    )
     await act(async () => undefined)
     expect(screen.getByRole('heading', { level: 1, name: PROJECT.name })).toBeTruthy()
     expect(screen.getByText(LANDED)).toBeTruthy()
