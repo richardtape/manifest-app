@@ -272,11 +272,19 @@ export function createRounds(deps: RoundDeps): Rounds {
   }
   const say = (live: Live, from: 'person' | 'we', said: RoundSaid) =>
     store.addMessage(live.conversation.id, from, said)
-  /** The run's trace; none once stopped and forgotten (m144: never a row for a run that is gone). */
-  const traced = (live: Live, entry: TraceEntry) => {
-    if (live.stopped && gone(live)) return
-    deps.trace.record(live.run.id, entry)
-  }
+  /**
+   * The run's trace; none once stopped and forgotten (m144: never a row for a run that is gone),
+   * the moves' included (the review's Minor 2: a move under way as the app was deleted).
+   */
+  const tracing = (live: Live): Trace => ({
+    ...deps.trace,
+    record: (runId, entry) => {
+      if (live.stopped && gone(live)) return
+      deps.trace.record(runId, entry)
+    },
+  })
+  const traced = (live: Live, entry: TraceEntry) =>
+    tracing(live).record(live.run.id, entry)
   const record = (
     live: Live,
     operation: string,
@@ -1014,7 +1022,7 @@ export function createRounds(deps: RoundDeps): Rounds {
             d.heard = live.shown
             save(live)
           },
-          trace: deps.trace,
+          trace: tracing(live),
           stopWhen: (state) =>
             (state.sameRefusal?.count ?? 0) >= TRIES
               ? { kind: 'limit', limit: 'refusals' }

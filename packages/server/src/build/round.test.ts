@@ -1385,8 +1385,14 @@ describe('Stop (Review Focus 4)', () => {
       // As `DELETE /api/apps/:projectId` does: Stop, then the app's rows forgotten.
       h.rounds.stop(conversation)
       h.store.forgetApp(PROJECT.id)
+      // The leg still holds its claim: it ends once what is in flight answers (the review's Minor 3).
+      expect(h.hub.busy(id)).toBe(true)
       deploy.resolve({ id: 'instance-1', releaseId: 'release-1', state: 'healthy' })
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await until(
+        () => !h.hub.busy(id),
+        () => h.did,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 5))
       expect(errors).not.toHaveBeenCalled()
       const rows = dumpAll(h.file)
       expect(JSON.parse(rows['problems']!)).toEqual([])
@@ -1413,14 +1419,53 @@ describe('Stop (Review Focus 4)', () => {
       )
       h.rounds.stop(conversation)
       h.store.forgetApp(PROJECT.id)
+      expect(h.hub.busy(id)).toBe(true)
       thinking.resolve(commit())
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await until(
+        () => !h.hub.busy(id),
+        () => h.did,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 5))
       expect(errors).not.toHaveBeenCalled()
       const rows = dumpAll(h.file)
       expect(JSON.parse(rows['problems']!)).toEqual([])
       expect(JSON.parse(rows['messages']!)).toEqual([])
       expect(JSON.parse(rows['trace']!)).toEqual([])
       expect(h.store.getConversation(id, ALICE.id)).toBeUndefined()
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('minors m144 (the review’s Minor 2): stopped and forgotten while a move runs, that move leaves no trace row', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const answer = held<unknown>()
+      let midMove = () => undefined as void
+      const { h, id, conversation } = await startedRound({
+        script: { lead: [read('server.js'), () => answer.promise, done()] },
+        commit: () => midMove(),
+      })
+      // As our DELETE does, while the commit is under way.
+      midMove = () => {
+        h.rounds.stop(conversation)
+        h.store.forgetApp(PROJECT.id)
+      }
+      await until(
+        () => h.model.calls.filter((c) => c.agent === 'lead').length === 2,
+        () => h.did,
+      )
+      answer.resolve(commit())
+      await until(
+        () => h.attempts.length === 1 && !h.hub.busy(id),
+        () => h.did,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      expect(errors).not.toHaveBeenCalled()
+      const rows = dumpAll(h.file)
+      expect(JSON.parse(rows['problems']!)).toEqual([])
+      expect(JSON.parse(rows['runs']!)).toEqual([])
+      expect(JSON.parse(rows['trace']!)).toEqual([])
     } finally {
       errors.mockRestore()
     }
