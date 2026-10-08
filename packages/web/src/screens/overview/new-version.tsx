@@ -50,6 +50,11 @@ type Reading = {
   unread: Trouble | null
   /** The candidate whose sign-off `decided` was read for; null when none was (m139). */
   signed: string | null
+  /**
+   * What the press would send, as this reading names it: one object per reading (MINORS m138), so
+   * a landed press gives way at a reading after it, never at a drawing of one taken while it worked.
+   */
+  named: { releaseId: string; when: string | null } | null
 }
 
 /**
@@ -191,6 +196,7 @@ export function NewVersion({
         decided,
         unread,
         signed,
+        named: candidate === null ? null : { releaseId: candidate, when: trying },
       }
     }
     read().then(
@@ -252,9 +258,7 @@ export function NewVersion({
       ready={readiness.ready}
       launched
       afterLaunch
-      candidate={
-        candidate === null ? null : { releaseId: candidate, when: reading.trying }
-      }
+      candidate={reading.named}
       production={production}
       back={back}
       expire={expire}

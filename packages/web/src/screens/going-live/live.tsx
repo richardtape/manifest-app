@@ -166,9 +166,12 @@ export function LetStudentsIn({
   const [pressedOnce, setPressedOnce] = useState(false)
   const poll = useRef<ReturnType<typeof setInterval>>(undefined)
   const live = useRef(true)
-  // The version the page's reading names now, for a landing to keep (m101's review).
+  // The version the page's reading names now (m101's review); and what it named as the press
+  // started, for a landing to keep (MINORS m138: a reading taken while the press works may name a
+  // colleague's later version, which the landed moment must still give way to).
   const naming = useRef<string | null>(null)
   naming.current = candidate?.releaseId ?? null
+  const namedAtPress = useRef<string | null>(null)
 
   useEffect(() => {
     live.current = true
@@ -198,7 +201,10 @@ export function LetStudentsIn({
   // MINORS m101: and after a launch, a landed press gives way to a later version the next reading
   // names on trying-out, ready or not: its panel then says what that one needs (the Overview's).
   // Never to the one a reading older than the press named (its review: one that failed to follow
-  // a version changed under the button): this runs at every drawing, not once per reading.
+  // a version changed under the button). MINORS m138: what the reading named as the press started,
+  // so one taken while it worked (a colleague's version) is given way to; and the Overview's panel
+  // hands one `candidate` per reading too, so that happens at a reading after the landing, whose
+  // facts are true, never at a drawing of the one taken while it worked.
   useEffect(() => {
     const next = ready ? (candidate?.releaseId ?? null) : null
     const later = candidate?.releaseId ?? null
@@ -266,6 +272,7 @@ export function LetStudentsIn({
    * address (the Global Constraint). Another one there now is named and asked about, never sent.
    */
   const press = async (named: string | null) => {
+    namedAtPress.current = naming.current
     setPressedOnce(true)
     setNotice(undefined)
     setPhase({ at: 'reading' })
@@ -323,7 +330,7 @@ export function LetStudentsIn({
   /** IT IS LIVE: the moment the product is for. */
   const land = (sent: Sent) => {
     if (!live.current) return
-    setPhase({ at: 'landed', sent, named: naming.current })
+    setPhase({ at: 'landed', sent, named: namedAtPress.current })
     onLanded()
   }
 

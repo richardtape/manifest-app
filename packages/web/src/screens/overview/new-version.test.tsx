@@ -874,6 +874,74 @@ describe('minors m101: after a launch, the landed moment gives way to a later ve
     )
     expect(region!.isConnected).toBe(true)
   })
+
+  it('minors m138: a reading taken while the press works names a colleague’s later version; landed, the moment gives way to it at the reading after, never before', async () => {
+    let readiness = SELF_SERVE
+    let finish: ((instance: Schemas['Instance']) => void) | undefined
+    const s = stage(() => readiness, {
+      getRelease: (id) =>
+        Promise.resolve(id === NEWER.id ? NEWER : id === NEW.id ? NEW : OLD),
+      deploy: () =>
+        new Promise<Schemas['Instance']>((resolve) => {
+          finish = resolve
+        }),
+    })
+    const view = draw(s)
+    const pressed = await screen.findByRole('button', { name: PRESS })
+    await act(async () => {
+      fireEvent.click(pressed)
+    })
+    await waitFor(() => expect(finish).toBeDefined())
+    // They leave, as "You can leave: it keeps going" invites; a colleague puts NEWER on trying-out.
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id }
+    try {
+      const reads = s.calls.length
+      await showAgain()
+      await waitFor(() => expect(s.calls.length).toBeGreaterThan(reads))
+      await act(async () => undefined)
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
+    await act(async () =>
+      finish!({
+        ...fixtures.INSTANCE,
+        id: '99999999-9999-4999-8999-999999999992',
+        releaseId: NEW.id,
+        state: 'healthy',
+      } as Schemas['Instance']),
+    )
+    // The reading during the press read the students on OLD: the moment stays until one after it.
+    expect(await screen.findByText(LANDED)).toBeTruthy()
+    expect(shown()).not.toContain('18 September')
+    // The Overview reads its addresses again, the students on NEW: the panel's reading after it.
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id, baselineReleaseId: NEW.id }
+    view.rerender(
+      <NewVersion
+        platform={s.platform}
+        ours={s.ours}
+        project={PROJECT}
+        production={{
+          ...PRODUCTION,
+          instance: { ...PRODUCTION.instance!, releaseId: NEW.id },
+        }}
+        role="owner"
+        arrived={false}
+        expire={() => undefined}
+        now={() => NOW}
+        timeZone={TZ}
+        onChanged={() => undefined}
+      />,
+    )
+    // Drawn again before that reading answers: never the press-time reading's students on OLD.
+    expect(shown()).not.toContain('18 September')
+    expect(
+      await screen.findByText(
+        'The version from today, 11:00am is on your trying-out address. Your students have the version from today, 9:00am.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(LANDED)).toBeNull()
+    expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
+  })
 })
 
 describe('the review of m136 (M1): the facts are said only when a landed moment gives way', () => {
