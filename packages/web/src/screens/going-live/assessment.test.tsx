@@ -654,6 +654,98 @@ describe('[Send it to the Manifest team]', () => {
   })
 })
 
+/**
+ * THE NEXT READING (the review's I1 and I2): the page reads again after every press, and the card is
+ * drawn again from that reading's step, as `going-live.tsx` draws it.
+ */
+describe('the next reading, after a press', () => {
+  const SENT: PA = {
+    ...DRAFTED,
+    state: 'sent',
+    sentAt: '2026-10-04T17:00:00.000Z',
+    sentBy: { id: 'u-1', displayName: 'Instructor One' },
+    gapAnswers: fixtures.ASSESSMENT_ANSWERS_SENT,
+  }
+  const again = (s: ReturnType<typeof show>, record: PA | null) =>
+    s.rerender(
+      <AssessmentCard
+        step={stepFor(record)}
+        platform={s.platform}
+        ours={s.ours}
+        project={PROJECT}
+        expire={s.expire}
+        onChanged={s.onChanged}
+      />,
+    )
+  const answerEvery = () =>
+    fields().forEach((field, i) =>
+      i === 0
+        ? undefined
+        : fireEvent.change(field, { target: { value: `Answer ${i}.` } }),
+    )
+
+  it('[Start], then [Send]: the sent step draws what they sent, and no form is left behind (I1)', async () => {
+    const s = show(
+      null,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: w.start }))
+    await screen.findAllByRole('textbox')
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    await settle()
+    expect(s.called('sendPrivacyAssessment')).toHaveLength(1)
+    again(s, SENT)
+    await settle()
+    expect(fields()).toEqual([])
+    expect(sendButton()).toBeNull()
+    expect(s.container.querySelector('details summary')?.textContent).toContain(
+      w.whatYouSent,
+    )
+  })
+
+  it('sent from elsewhere while it was open (409 LAUNCH_TRANSITION_INVALID): the sent step, no form (I1)', async () => {
+    const s = show(
+      null,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        send: () => Promise.reject(refused(409, 'LAUNCH_TRANSITION_INVALID')),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: w.start }))
+    await screen.findAllByRole('textbox')
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    await settle()
+    again(s, SENT)
+    await settle()
+    expect(fields()).toEqual([])
+    expect(sendButton()).toBeNull()
+  })
+
+  it('drafted again elsewhere (409 LAUNCH_DRAFT_CHANGED): the words stay with the new draft the page reads, and it is read for (I2)', async () => {
+    const s = show(
+      DRAFTED,
+      fakes({ send: () => Promise.reject(refused(409, 'LAUNCH_DRAFT_CHANGED')) }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    expect(await screen.findByText(w.draftedAgain)).toBeTruthy()
+    const NEWER = '2026-10-04T09:00:00.000Z'
+    again(s, { ...DRAFTED, draft: fixtures.assessmentDraft(NEWER) })
+    await screen.findAllByRole('textbox')
+    await settle()
+    expect(screen.getByText(w.draftedAgain)).toBeTruthy()
+    expect(s.called('assessment').at(-1)).toEqual([PROJECT.id, NEWER])
+  })
+})
+
 describe('sent: what they sent, read back from the record (FE-46 keeps it)', () => {
   it('no field and no send; a closed disclosure holds each answer under its question', async () => {
     const sent: PA = {

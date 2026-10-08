@@ -95,6 +95,9 @@ export function AssessmentCard({
   const [made, setMade] = useState<PA | null>(null)
   const [drafting, setDrafting] = useState(false)
   const [notice, setNotice] = useState<Notice>()
+  // Review Focus 1 (the review's I2): drafted again elsewhere as they sent. Said here, so the words
+  // stay with the new draft the page reads, whose fields are drawn afresh.
+  const [draftedAgain, setDraftedAgain] = useState(false)
 
   const start = async () => {
     setNotice(undefined)
@@ -117,7 +120,10 @@ export function AssessmentCard({
     }
   }
 
-  const toAnswer = step.action === 'check-and-send' ? record : made
+  // The fields: a draft theirs to check and send, or the one [Start] just made while the page reads
+  // again; never once the reading has moved on (sent, or sent from elsewhere: the review's I1).
+  const toAnswer =
+    step.action === 'check-and-send' ? record : step.action === 'start' ? made : null
   const sent =
     (step.kind === 'sent' || step.kind === 'submitted') && record?.gapAnswers != null
       ? record
@@ -125,6 +131,11 @@ export function AssessmentCard({
   return (
     <div className="going-live__assessment">
       {sent === null ? null : <WhatYouSent record={sent} />}
+      {draftedAgain && toAnswer?.draft != null ? (
+        <p className="body-small" role="status">
+          {w.draftedAgain}
+        </p>
+      ) : null}
       {toAnswer?.draft != null ? (
         <Answering
           key={toAnswer.draft.generatedAt}
@@ -133,7 +144,15 @@ export function AssessmentCard({
           ours={ours}
           project={project}
           expire={expire}
-          onSent={onChanged}
+          onSent={() => {
+            setDraftedAgain(false)
+            onChanged()
+          }}
+          onDraftedAgain={() => {
+            setDraftedAgain(true)
+            onChanged()
+          }}
+          onRead={onChanged}
         />
       ) : step.action === 'start' ? (
         <>
@@ -188,13 +207,20 @@ function Answering({
   project,
   expire,
   onSent,
+  onDraftedAgain,
+  onRead,
 }: {
   draft: Draft
   platform: Platform
   ours: Ours
   project: Schemas['Project']
   expire: () => void
+  /** Sent: the page reads again. */
   onSent: () => void
+  /** Refused `LAUNCH_DRAFT_CHANGED`: said by the card, and the page reads again. */
+  onDraftedAgain: () => void
+  /** Sent from elsewhere: the page reads again, and its reading says so. */
+  onRead: () => void
 }) {
   const id = useId()
   const live = useLive()
@@ -205,7 +231,6 @@ function Answering({
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<Notice>()
-  const [changed, setChanged] = useState(false)
   // Our agent asked for this draft from this card: never twice.
   const asked = useRef(false)
   const poll = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -328,7 +353,6 @@ function Answering({
   const send = async () => {
     if (blank || over) return
     setNotice(undefined)
-    setChanged(false)
     setSending(true)
     try {
       await platform.sendPrivacyAssessment(
@@ -348,12 +372,9 @@ function Answering({
       const refusal = refusalOf(error)
       const code = refusal.kind === 'refused' ? refusal.code : null
       // Review Focus 1: someone moved it while the page was open.
-      if (code === 'LAUNCH_DRAFT_CHANGED') {
-        setChanged(true)
-        return onSent()
-      }
+      if (code === 'LAUNCH_DRAFT_CHANGED') return onDraftedAgain()
       if (code === 'LAUNCH_RECORD_SUBMITTED' || code === 'LAUNCH_TRANSITION_INVALID')
-        return onSent()
+        return onRead()
       const failed = pressFailed(error, 'sendPrivacyAssessment')
       if (failed.expired) expire()
       else setNotice(failed)
@@ -442,11 +463,6 @@ function Answering({
           </section>
         ),
       )}
-      {changed ? (
-        <p className="body-small" role="status">
-          {w.draftedAgain}
-        </p>
-      ) : null}
       {notice === undefined ? null : (
         <div role="alert">
           <Card tone="attention">

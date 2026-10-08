@@ -446,6 +446,8 @@ export function keepingStatements(
         db.prepare('delete from members where project_id = ?').run(projectId)
         db.prepare('delete from watch_tokens where project_id = ?').run(projectId)
         db.prepare('delete from watched where project_id = ?').run(projectId)
+        // F5b Task 5: the privacy assessment's answers, what people wrote about its data.
+        db.prepare('delete from assessment_answers where project_id = ?').run(projectId)
         db.prepare('delete from apps where project_id = ?').run(projectId)
       })
     },

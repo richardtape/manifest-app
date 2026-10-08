@@ -595,6 +595,25 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
           action: 'check-and-send',
         })
     })
+    it('recorded straight to the Privacy Office (no send to the team: no sentAt), sent back, then drafted again: a fresh draft (the review’s I4)', () =>
+      expect(
+        one('assessment', {
+          records: records({
+            privacyAssessment: PIA({
+              state: 'draft',
+              approvedAt: null,
+              externalTicketRef: null,
+              sentAt: null,
+              sentBy: null,
+              gapAnswers: null,
+              submittedAt: '2026-10-02T19:00:00.000Z',
+              draft: fixtures.assessmentDraft('2026-10-04T16:00:00.000Z'),
+            }),
+          }),
+          readiness: readiness(UNMET_PIA),
+          sending: true,
+        }),
+      ).toMatchObject({ kind: 'drafted', action: 'check-and-send' }))
     it('in another page’s sentence: waiting for you', () =>
       expect(
         phraseOf({

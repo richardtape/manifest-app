@@ -260,19 +260,23 @@ function own(
     record !== null &&
     record.state === 'draft' &&
     ('draft' in record ? record.draft !== null : record.package !== null)
-  // (S3) Drafted again since its last send (sent back, or handed back, then [Start] again): a fresh
-  // draft, theirs to check and send, whatever came before it.
+  // (S3) Drafted again since it last went anywhere (sent to the team, or recorded straight to UBC;
+  // then sent back, or handed back, and [Start] again: the review's I4): a fresh draft, theirs to
+  // check and send, whatever came before it.
   const draftedAt =
     record === null
       ? null
       : 'draft' in record
         ? (record.draft?.generatedAt ?? null)
         : (record.package?.generatedAt ?? null)
+  const went = [record?.sentAt ?? null, record?.submittedAt ?? null]
+    .filter((at): at is string => at !== null)
+    .map((at) => Date.parse(at))
   const fresh =
     drafted &&
-    record.sentAt !== null &&
     draftedAt !== null &&
-    Date.parse(draftedAt) > Date.parse(record.sentAt)
+    went.length > 0 &&
+    went.every((at) => Date.parse(draftedAt) > at)
   if (
     record === null ||
     (record.state === 'draft' && !drafted && record.submittedAt === null)

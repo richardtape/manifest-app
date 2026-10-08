@@ -309,6 +309,17 @@ describe('forgetApp (Decision 11)', () => {
         detail: {},
       })
       store.claimEmail(email(`${projectId}:incident:i-1`))
+      // F5b Task 5 (the review's I3): what people typed about the app's data goes with it.
+      store.holdDraft(projectId, '2026-10-03T16:30:00.000Z', [
+        { key: 'collected.app-data', section: 'collected', ask: 'What the app keeps.' },
+      ])
+      store.editAnswer(
+        projectId,
+        '2026-10-03T16:30:00.000Z',
+        'collected.app-data',
+        `Each student's grades, on ${projectId}.`,
+        ALICE.id,
+      )
     }
 
     store.forgetApp(P1)
@@ -317,8 +328,16 @@ describe('forgetApp (Decision 11)', () => {
     expect(tables['conversations']).not.toContain(P1)
     for (const table of ['messages', 'plans', 'runs', 'trace', 'questions'])
       expect(tables[table]).not.toMatch(/on-p1/)
-    for (const table of ['apps', 'members', 'watch_tokens', 'history', 'emails'])
+    for (const table of [
+      'apps',
+      'members',
+      'watch_tokens',
+      'history',
+      'emails',
+      'assessment_answers',
+    ])
       expect(tables[table]).not.toContain(P1)
+    expect(store.answersFor(P2, '2026-10-03T16:30:00.000Z')).toHaveLength(1)
     // Another app's, and the intake's, all kept.
     expect(store.getConversation(other.id, ALICE.id)).toBeDefined()
     expect(store.getConversation(intake.id, ALICE.id)).toBeDefined()
