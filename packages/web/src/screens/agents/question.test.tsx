@@ -33,6 +33,8 @@ const asking = (
   path: '/v1/projects/p/members',
   bodySha256: 'x',
   summary: 'Add a member to a project',
+  // 1.8.0's PendingObject: null, a question from before it (the contract's own reading).
+  object: null,
   // 4:12pm in Vancouver, the same day.
   expiresAt: '2026-10-03T23:12:00Z',
   createdAt: '2026-10-02T23:12:00Z',

@@ -190,6 +190,8 @@ describe('which questions are asked (F6b Task 12; Decision 16; (S1: M4))', () =>
     path: '/v1/projects/p/members',
     bodySha256: 'x',
     summary: 'Add a member',
+    // 1.8.0's PendingObject: null, a question from before it (the contract's own reading).
+    object: null,
     expiresAt: '2026-10-04T00:00:00Z',
     createdAt: '2026-10-03T00:00:00Z',
     resolvedAt: null,

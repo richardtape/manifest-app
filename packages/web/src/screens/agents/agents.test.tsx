@@ -130,6 +130,8 @@ const question = (
   path: `/v1/projects/${PROJECT.id}/members`,
   bodySha256: 'x',
   summary: 'Add a member to a project',
+  // 1.8.0's PendingObject: null, a question from before it (the contract's own reading).
+  object: null,
   expiresAt: '2026-10-04T18:00:00Z',
   createdAt: '2026-10-03T18:00:00Z',
   resolvedAt: null,
