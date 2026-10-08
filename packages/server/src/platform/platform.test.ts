@@ -630,6 +630,99 @@ describe('instances: what is on the draft address, and what it printed', () => {
     })
   })
 
+  /**
+   * A1, THE SECOND OF RICH'S ask-my-notes DEFECTS (2026-10-05): a change's planner reads what the
+   * draft printed. No instance id is at hand when a person asks, so the sandbox's own is found.
+   */
+  describe('sandboxOutput: what the draft printed last, for a change', () => {
+    const PRINTED = (instanceId: string) =>
+      ok({
+        instanceId,
+        environmentId: SANDBOX,
+        environmentKind: 'sandbox',
+        readAt: '2026-10-05T22:37:21Z',
+        lines: [
+          {
+            at: '2026-10-05T22:37:20Z',
+            stamped: true,
+            stream: 'stderr',
+            text: 'Error: COURSE_CODE is required and was not injected',
+          },
+        ],
+        truncated: { lines: false, bytes: false },
+        failure: null,
+      })
+    const OTHER = 'c9e0a517-631a-4759-87e0-21ec3f19d857'
+
+    it("reads the sandbox's serving instance's last lines, never another environment's", async () => {
+      const fake = await fakePlatform((seen) => {
+        if (path(seen)?.endsWith('/environments')) return ok(ENVIRONMENTS)
+        if (path(seen)?.endsWith('/instances')) return LISTED(SANDBOX)
+        return PRINTED(INSTANCE)
+      })
+      expect(
+        await platformInstances(fake.origin).sandboxOutput(TOKEN, PROJECT, 50),
+      ).toEqual({
+        lines: ['Error: COURSE_CODE is required and was not injected'],
+        failure: null,
+      })
+      expect(fake.seen.find((s) => path(s)?.endsWith('/instances'))?.url).toContain(
+        SANDBOX,
+      )
+      const read = fake.seen.find((s) => path(s)?.endsWith('/output'))
+      expect(path(read!)).toBe(`/v1/instances/${INSTANCE}/output`)
+      expect(query(read!).get('lines')).toBe('50')
+    })
+
+    it('with none serving, the one seen most recently (listed first)', async () => {
+      const fake = await fakePlatform((seen) => {
+        if (path(seen)?.endsWith('/environments')) return ok(ENVIRONMENTS)
+        if (path(seen)?.endsWith('/instances'))
+          return ok({
+            environmentId: SANDBOX,
+            instances: [
+              { ...instance(OTHER, SANDBOX, 'failed'), serving: false },
+              { ...instance(INSTANCE, SANDBOX, 'stopped'), serving: false },
+            ],
+            truncated: false,
+          })
+        return PRINTED(OTHER)
+      })
+      await platformInstances(fake.origin).sandboxOutput(TOKEN, PROJECT, 50)
+      const read = fake.seen.find((s) => path(s)?.endsWith('/output'))
+      expect(path(read!)).toBe(`/v1/instances/${OTHER}/output`)
+    })
+
+    it('a sandbox with no instance is null, and nothing is read', async () => {
+      const fake = await fakePlatform((seen) => {
+        if (path(seen)?.endsWith('/environments')) return ok(ENVIRONMENTS)
+        return ok({ environmentId: SANDBOX, instances: [], truncated: false })
+      })
+      expect(
+        await platformInstances(fake.origin).sandboxOutput(TOKEN, PROJECT, 50),
+      ).toBeNull()
+      expect(fake.seen.some((s) => path(s)?.endsWith('/output'))).toBe(false)
+    })
+
+    it('INSTANCE_OUTPUT_UNAVAILABLE is null; any other refusal is thrown', async () => {
+      const answering = (code: string) =>
+        fakePlatform((seen) => {
+          if (path(seen)?.endsWith('/environments')) return ok(ENVIRONMENTS)
+          if (path(seen)?.endsWith('/instances')) return LISTED(SANDBOX)
+          return refusal(409, code)
+        })
+      const unavailable = await answering('INSTANCE_OUTPUT_UNAVAILABLE')
+      expect(
+        await platformInstances(unavailable.origin).sandboxOutput(TOKEN, PROJECT, 50),
+      ).toBeNull()
+      const refused = await answering('INSTANCE_OUTPUT_STAGING')
+      const error = await failure(
+        platformInstances(refused.origin).sandboxOutput(TOKEN, PROJECT, 50),
+      )
+      expect((error as PlatformRefusal).code).toBe('INSTANCE_OUTPUT_STAGING')
+    })
+  })
+
   it('incidents answers each with its words, for the explaining agent and the lead (Decision 8)', async () => {
     const fake = await fakePlatform(() =>
       ok({

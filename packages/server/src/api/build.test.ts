@@ -157,6 +157,8 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     projects,
     sessions,
     authoring,
+    // A1: a change's planner reads what the draft printed; here the draft printed nothing.
+    instances: { sandboxOutput: async () => null },
     ...(options.keeper === undefined ? {} : { keeper: options.keeper }),
     planModel: () => scripted({ plan: [PLAN], change: [{ ...PLAN, title: 'A change' }] }),
     rounds: (base) => {

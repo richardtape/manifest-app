@@ -48,7 +48,22 @@ export interface Instances {
   ): Promise<Incident | 'confidential' | undefined>
 }
 
-export function platformInstances(origin: string): Instances {
+/** A1: what a change's planner reads of the draft; a round reads by the instance it deployed. */
+export interface DraftOutput {
+  /**
+   * WHAT THE DRAFT PRINTED LAST, when no instance id is at hand: the sandbox's serving instance,
+   * else the one seen most recently (`listInstances`' order). Null when the sandbox has none, or
+   * none to read (INSTANCE_OUTPUT_UNAVAILABLE). `failure` is why the platform's read stopped
+   * early (an error's code), never why the app did.
+   */
+  sandboxOutput(
+    token: string,
+    projectId: string,
+    lines: number,
+  ): Promise<{ lines: string[]; failure: string | null } | null>
+}
+
+export function platformInstances(origin: string): Instances & DraftOutput {
   const list = (token: string, environmentId: string) =>
     called(async () =>
       unwrap(
@@ -87,6 +102,24 @@ export function platformInstances(origin: string): Instances {
       })),
     )
 
+  /** One instance's last lines; one that never ran or no longer runs is `unavailable` (M4). */
+  const read = async (token: string, instanceId: string, lines: number) => {
+    try {
+      const read = unwrap(
+        await tokenClient(origin, token).GET('/v1/instances/{instanceId}/output', {
+          params: { path: { instanceId }, query: { lines } },
+        }),
+        'getInstanceOutput',
+      )
+      return { lines: read.lines.map((line) => line.text), failure: read.failure }
+    } catch (error) {
+      const refusal = refusalFrom(error)
+      if (refusal.code === 'INSTANCE_OUTPUT_UNAVAILABLE')
+        return { unavailable: true as const }
+      throw refusal
+    }
+  }
+
   return {
     list,
     incidents,
@@ -118,19 +151,15 @@ export function platformInstances(origin: string): Instances {
       const sandboxed = await list(token, environmentId)
       if (!sandboxed.some((instance) => instance.id === instanceId))
         throw new PlatformRefusal('SANDBOX_ONLY', null)
-      try {
-        const read = unwrap(
-          await tokenClient(origin, token).GET('/v1/instances/{instanceId}/output', {
-            params: { path: { instanceId }, query: { lines } },
-          }),
-          'getInstanceOutput',
-        )
-        return { lines: read.lines.map((line) => line.text), failure: read.failure }
-      } catch (error) {
-        const refusal = refusalFrom(error)
-        if (refusal.code === 'INSTANCE_OUTPUT_UNAVAILABLE') return { unavailable: true }
-        throw refusal
-      }
+      return read(token, instanceId, lines)
+    },
+    async sandboxOutput(token, projectId, lines) {
+      const { environmentId } = await sandboxOf(origin, token, projectId)
+      const sandboxed = await list(token, environmentId)
+      const instance = sandboxed.find((one) => one.serving) ?? sandboxed[0]
+      if (instance === undefined) return null
+      const printed = await read(token, instance.id, lines)
+      return 'unavailable' in printed ? null : printed
     },
   }
 }

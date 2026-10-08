@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
@@ -8,6 +8,7 @@ import { ModelError, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
+import type { DraftOutput } from '../platform/instances.js'
 import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { openStore, type Store } from '../store/db.js'
@@ -78,6 +79,8 @@ function fakes(
     commit?: () => Promise<Awaited<ReturnType<Authoring['commitPlan']>>>
     /** docs/plan.md as the tree holds it (F4 Task 7): F2's, agreed, by default. */
     planFile?: () => Promise<string | null>
+    /** A1: what the draft printed last; nothing read, by default. */
+    printed?: () => Promise<Awaited<ReturnType<DraftOutput['sandboxOutput']>>>
   } = {},
 ) {
   const calls: Call[] = []
@@ -149,9 +152,15 @@ function fakes(
       )
     },
   }
+  const instances: DraftOutput = {
+    sandboxOutput: (token, projectId, lines) => {
+      calls.push(['sandboxOutput', token, projectId, lines])
+      return options.printed?.() ?? Promise.resolve(null)
+    },
+  }
   const named = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))
-  return { calls, named, agentSessions, projects, authoring }
+  return { calls, named, agentSessions, projects, authoring, instances }
 }
 
 async function setUp(
@@ -208,6 +217,7 @@ async function setUp(
     projects: platformFakes.projects,
     sessions: platformFakes.agentSessions,
     authoring: platformFakes.authoring,
+    instances: platformFakes.instances,
     planModel: (key, name) => {
       keys.push(key)
       asked.push(name)
@@ -505,6 +515,7 @@ describe('POST /api/conversations/:id/plan: written on the person’s agent sess
       offering(['default-embed', 'ubc-qwen-27b']),
       true,
     ],
+    ['a session listing no model at all', 'PLAN_MODEL_NONE', offering([]), true],
     [
       'a session on another gateway',
       'MODEL_GATEWAY_REFUSED',
@@ -924,6 +935,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       'knowledgePack',
       'tree',
       'readPlan',
+      'sandboxOutput',
       'end',
     ])
     expect(s.named('start')).toEqual([
@@ -966,6 +978,96 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     expect(answer.refusal).toBeUndefined()
     expect(answer.state?.conversation.state).toBe('plan-ready')
     expect(s.asked).toEqual(['default-chat-large'])
+  })
+
+  /**
+   * A1, THE SECOND OF RICH'S ask-my-notes DEFECTS (2026-10-05): he asked for a change to a fault,
+   * and the draft's output held the whole diagnosis, five times; the planner never saw it.
+   */
+  describe("what the draft printed last, given to a change's planner (A1)", () => {
+    const COURSE_CODE = 'Error: COURSE_CODE is required and was not injected'
+
+    it("its sandbox's last 50 lines are read with the conversation's token, and given to the planner", async () => {
+      const { s, model } = await planned(undefined, {
+        printed: () =>
+          Promise.resolve({
+            lines: ['proof app listening', COURSE_CODE],
+            failure: null,
+          }),
+      })
+      expect(s.named('sandboxOutput')).toEqual([[TOKEN, PROJECT.id, 50]])
+      const user = model.calls[0]!.messages[1]!.content
+      expect(user).toContain(`proof app listening\n${COURSE_CODE}`)
+    })
+
+    it('a read that fails is planned without it, and said with its code and request id: the output helps, and is never why a plan is refused', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      cleanups.push(() => warned.mockRestore())
+      const { s, answer, model } = await planned(undefined, {
+        printed: () =>
+          Promise.reject(new PlatformRefusal('FORBIDDEN', 403, 'req-a1-printed')),
+      })
+      expect(answer.refusal).toBeUndefined()
+      expect(answer.state?.conversation.state).toBe('plan-ready')
+      expect(s.named('sandboxOutput')).toHaveLength(1)
+      expect(model.calls[0]!.messages[1]!.content).not.toMatch(/printed/i)
+      // The review's I2: a refusal that lasted would otherwise bring A1's defect back unseen.
+      expect(warned.mock.calls).toEqual([
+        [
+          'We planned a change without what its draft printed: FORBIDDEN (403), request req-a1-printed',
+        ],
+      ])
+    })
+
+    it('an error of ours at the read is planned without it too, and said with its stack', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      cleanups.push(() => warned.mockRestore())
+      const ours = new TypeError('lines is not iterable')
+      const { answer } = await planned(undefined, { printed: () => Promise.reject(ours) })
+      expect(answer.state?.conversation.state).toBe('plan-ready')
+      expect(warned.mock.calls).toHaveLength(1)
+      expect(warned.mock.calls[0]![1]).toBe(ours)
+    })
+
+    it('a correction reads it again: the draft may have printed more since', async () => {
+      const model = scripted({ change: [CHANGE, NARROWED] })
+      let read = 0
+      const { s, change } = await planned(model, {
+        printed: () => Promise.resolve({ lines: [`read ${++read}`], failure: null }),
+      })
+      await post(s, change.id, 'plan/correction', { correction: 'Only on my view.' })
+      expect(s.named('sandboxOutput')).toHaveLength(2)
+      expect(model.calls[1]!.messages[1]!.content).toContain('read 2')
+    })
+
+    it('a token refused at the read is TOKEN_REFUSED, and dropped, as at every other read', async () => {
+      const { s, change, answer } = await planned(undefined, {
+        printed: () => Promise.reject(new PlatformRefusal('UNAUTHENTICATED', 401)),
+      })
+      expect(answer.refusal).toMatchObject({ code: 'TOKEN_REFUSED' })
+      expect(s.tokens.get(change.id)).toBeUndefined()
+      expect(s.named('end')).toHaveLength(1)
+    })
+
+    it("a fix's planner is not given the draft's: the draft is not where it failed", async () => {
+      const s = await setUp(scripted({ change: [CHANGE] }), {
+        printed: () => Promise.resolve({ lines: [COURSE_CODE], failure: null }),
+      })
+      s.store.rememberPerson(ALICE)
+      const fix = s.store.createChange(ALICE.id, PROJECT.id, 'It stopped', 'It stopped.')
+      s.store.addMessage(fix.id, 'we', { kind: 'project', project: PROJECT })
+      s.store.addMessage(fix.id, 'person', {
+        kind: 'asked',
+        change: 1,
+        words: 'It stopped.',
+        fix: { incidentId: 'incident-1', environment: 'production' },
+      })
+      s.tokens.put(fix.id, TOKEN)
+      s.store.setState(fix.id, 'planning')
+      const answer = await post(s, fix.id, 'plan')
+      expect(answer.state?.conversation.state).toBe('plan-ready')
+      expect(s.named('sandboxOutput')).toEqual([])
+    })
   })
 
   it('reaching the front of the line with its token, it is planned at once, with no press', async () => {

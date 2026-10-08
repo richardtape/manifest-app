@@ -32,7 +32,7 @@ import { platformAgentSessions, type AgentSessions } from './platform/agent-sess
 import { platformAuthoring, type Authoring } from './platform/authoring.js'
 import { platformBuilds } from './platform/builds.js'
 import { platformDetails } from './platform/details.js'
-import { platformInstances } from './platform/instances.js'
+import { platformInstances, type DraftOutput } from './platform/instances.js'
 import { platformMembers } from './platform/members.js'
 import { createIntakeKeys, type IntakeKeys } from './platform/intake.js'
 import {
@@ -95,6 +95,7 @@ export function buildServer(
     projects = platformProjects(config.platformOrigin),
     sessions = platformAgentSessions(config.platformOrigin),
     authoring = platformAuthoring(config.platformOrigin),
+    instances = platformInstances(config.platformOrigin),
     planModel = planModelFor(config),
     rounds: roundsOf,
     keeper = idleKeeper,
@@ -114,6 +115,8 @@ export function buildServer(
     sessions?: AgentSessions
     /** The tree and the plan's commit, with a conversation's token (Task 9). */
     authoring?: Authoring
+    /** A1: what the draft printed last, for a change's planner, with a conversation's token. */
+    instances?: DraftOutput
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
     planModel?: (key: string, model: string) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
@@ -193,6 +196,7 @@ export function buildServer(
     sessions,
     projects,
     authoring,
+    instances,
     planModel,
     rounds,
   })

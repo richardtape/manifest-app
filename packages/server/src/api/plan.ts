@@ -6,8 +6,9 @@ import type { Config } from '../config.js'
 import { ModelError, modelFor, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
+import type { DraftOutput } from '../platform/instances.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
-import { PlatformRefusal } from '../platform/refusal.js'
+import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import type { Conversation, Store } from '../store/db.js'
 import { guard } from './guard.js'
 import { intakeOf, pendingCorrection, planOf, type Said } from './intake-state.js'
@@ -38,9 +39,15 @@ export interface Planning {
  *   mints another and carries on (Review Focus 5).
  * - **A change (F4 Decision 7) takes the same routes**, dispatched on the conversation's piece:
  *   written from `docs/plan.md` as the tree holds it, agreed, and committed with its Changes.
+ *   **Their change is given what the draft printed last** (A1: a fault they met is often in it),
+ *   the sandbox's alone; a fix's is not (the draft is not where it failed). A read that fails
+ *   plans without it.
  */
 const refuse = (reply: FastifyReply, status: number, code: string) =>
   reply.code(status).send({ error: { code } })
+
+/** A1: the draft's last lines a change's planner is given, as many as a round reads. */
+const PRINTED_LINES = 50
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -101,6 +108,7 @@ export function registerPlan(
     sessions,
     projects,
     authoring,
+    instances,
     planModel,
     rounds,
     now = () => new Date(),
@@ -112,6 +120,8 @@ export function registerPlan(
     sessions: AgentSessions
     projects: Projects
     authoring: Authoring
+    /** A1: what the draft printed last, for their change's planner. */
+    instances: DraftOutput
     /** The plan's model, by name, on an agent session's key and our own gateway. */
     planModel: (key: string, model: string) => Model
     /** F3 Decision 11: the round starts itself once the plan is committed. */
@@ -144,6 +154,32 @@ export function registerPlan(
         throw new Refused('TOKEN_REFUSED')
       }
       throw error
+    }
+  }
+
+  /**
+   * A1: WHAT THE DRAFT PRINTED LAST, for their change's planner. A refused token as at every read;
+   * anything else is planned without it, and said with its code and request id (the review's I2:
+   * a refusal that lasted would bring A1's defect back unseen).
+   */
+  async function printedFor(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+  ) {
+    try {
+      return await asked(conversation, () =>
+        instances.sandboxOutput(token, projectId, PRINTED_LINES),
+      )
+    } catch (error) {
+      if (error instanceof Refused) throw error
+      const refusal = refusalFrom(error)
+      console.warn(
+        `We planned a change without what its draft printed: ${refusal.message}${refusal.requestId === null ? '' : `, request ${refusal.requestId}`}`,
+        // Ours, not the platform's: its stack too.
+        ...(error instanceof PlatformRefusal ? [] : [error]),
+      )
+      return null
     }
   }
 
@@ -205,6 +241,11 @@ export function registerPlan(
         const text = await asked(conversation, () =>
           authoring.readPlan(token, project.id, commitSha),
         )
+        // A1: what the draft printed last, for their change alone.
+        const printed =
+          piece.kind === 'change'
+            ? await printedFor(conversation, token, project.id)
+            : null
         next('writing')
         const read = text === null ? null : readPlanMarkdown(text)
         const change = await spending(token, () =>
@@ -214,6 +255,7 @@ export function registerPlan(
             settled: settledOf(read),
             asked: piece.asked,
             knowledge: knowledgePack,
+            ...(printed === null ? {} : { printed }),
             ...(previous !== null && correction !== undefined
               ? { previous: { ...previous.plan, title: conversation.title }, correction }
               : {}),
