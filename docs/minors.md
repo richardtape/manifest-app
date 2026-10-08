@@ -1193,6 +1193,29 @@ the panel after a launch.
 - **The lists before stand**: Rich's (m7, m8, m25, m59, m75, m88–m91), the platform's (m64) and the larger (m20–m24,
   m54–m61, m68, m97).
 
+### 2026-10-08 — A4: m104, m130 and m131 closed by the platform's landings, with F6b's Task 15 (`manifest-app-w4`, the coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A4 (`plans/2026-10-06-coordination.md`, its row): the platform's
+FE-46/47/5 sitting 2 adopted (closed at manifest `5dd49e5`, **contract 1.8.0**), and F6b's Task 15 (its sitting 7a, split at
+Rich's word of 2026-10-06; the plan's dated entry *Sitting 7a* is the record). Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`).
+
+**Closed** (each test-first, red seen first; its controls in the plan's entry):
+- **m130** and **m131** (`7d8542c`, FE-53): a question waits until its event says (`pending_action.created`'s `expiresAt`),
+  a day for one recorded before 1.8.0, and nothing our page was handed shortens it (`tokenEndsOf` gone); whose agent asks,
+  on the band and in the email, by the event's `tokenMintedBy`.
+- **m104** (`9c18ac4`, FE-54; the review's I1 in `89c5106`): a change after launch is judged by its newest commit's
+  `sensitiveSinceApproved`, so **[Leave it out]**'s conversation reads self-serve; the platform's `null` with nothing to
+  name says nothing, never *"straight to your students"*.
+
+**The review, the gates, the acceptance and the walk:** the plan's entry (no Critical; I1 fixed; 3026 tests, a clean pair;
+the seven acceptance scripts at their counts; the walk of *Agents* 43/43).
+
+**Ours, for Rich:** the card's sentences (F6b's Task 15) and the email's *"Your agent asked to …"* / *"<Name>'s agent asked
+to …"* for an agent with no name we know.
+
+**New:** m145–m150 (*Still true*, above).
+
 ## Accepted as they are, by Rich
 
 - **m16** (F5 sitting 4, review, ledger 181): *two millisecond races in the sign-off row*, a decision landing between the

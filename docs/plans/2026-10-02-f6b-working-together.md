@@ -5,7 +5,7 @@
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first. F6 is executed (2026-10-02); this plan starts
 > from it, and from F5b's part one (sitting 2, merged).**
 
-**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, waiting for FE-47 and FE-5 (a)). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
+**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, split at Rich's word: **7a done 2026-10-08** (FE-5 (a), Task 15), 7b waiting for FE-47). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
 [`2026-10-01-f6b-working-together-design.md`](./2026-10-01-f6b-working-together-design.md): **read it first**. This plan says how to build it, and the decisions only an implementation needs. **The contract was read for it
 the same day** (manifest `6c77c15`, 1.5.0, 72 operations): most of the design's five measurements are now answered by
 reading, and two findings are written (**FE-49**, **FE-50**, below). **APPROVED BY RICH, 2026-10-02** (*"plan approved,
@@ -60,7 +60,7 @@ moments **17 and 18**, and *Throughout*'s **An agent of their own**.
 | 4 | 8, 9, 10 | **A change after launch** (moment 17): the kind of change; the new detail's stop and **[Leave it out]**; *Waiting to reach your students* | **done 2026-10-02** (`manifest-app-30`, mock mode): `093ff61`, `7a3d476`, `6efc46e`; the review's fixes `3c31dd0`. Walks at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 5 | 11, 12 | ***Agents***: ours and theirs, **[Revoke]**, an agent of their own let in; their agent's questions (the band, the email, the card) | **done 2026-10-02** (`manifest-app-ba`, mock mode): `495af2b`, `f14a877`; the walk's 375 fix `a96a907`; the review's fixes `4c44f2a` (store **version 7**, `watched`). 2638 tests; the walk 35/35 at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 6 | 13 | **The acceptance:** `scripts/check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with two people; **Rich's click**. **Alone, and last** | **done 2026-10-03** (`manifest-app-a1`, mock mode, then **edge mode** in `manifest-71`'s 7100 window): `check-together` (`fee43d9`); the review's two Important fixed (`726bb53`); `scripts/walk/together-7100.ts` (`853d159`, `6b6cb59`, `2054949`, `c4c9649`), its first run on 7100 its proof; **Rich's click** (*"Looks good I think?"*). 2651 tests twice; the seven acceptance scripts from a fresh dev database, twice. *What executing this plan found*, its entry. **F6b EXECUTED** |
-| 7a | 15 | **Split at Rich's word (2026-10-06; the coordinated run's plan, row A4):** FE-5 (a)'s question naming who or which version; **beside it, the platform's sitting 2 adopted** (m130 and m131 by FE-53, m104 by FE-54: [`../minors.md`](../minors.md)) | **in progress 2026-10-08** (`manifest-app-w4`, the coordinated run's A4, mock mode): Task 15 written in full at its Step 0 |
+| 7a | 15 | **Split at Rich's word (2026-10-06; the coordinated run's plan, row A4):** FE-5 (a)'s question naming who or which version; **beside it, the platform's sitting 2 adopted** (m130 and m131 by FE-53, m104 by FE-54: [`../minors.md`](../minors.md)) | **done 2026-10-08** (`manifest-app-w4`, the coordinated run's A4, mock mode): Task 15 written `1ae2e4b` and built `5c7558a`; FE-53 `7d8542c` (m130, m131), FE-54 `9c18ac4` (m104); the review's I1 `89c5106`; the records `d29dcc6`. 3026 tests, a clean pair (m150, a load flake, in a third); the seven acceptance scripts in mock mode; the walk 43/43 at 1440 and 375. *What executing this plan found*, its entry |
 | 7b | 14 | FE-47's **[Ask for it]** | **waits for FE-47** (the platform's FE-46/47/5 sitting 4; then the coordinated run's A7) |
 
 **F6b is executed when sitting 6 is done.** Sitting 7 is its own, later, and does not hold F6b open (as F5b's part two).
@@ -989,7 +989,7 @@ export function askingOf(actions, tokens, members, readerId, now,
 export function Question(props: { …Task 12's; versionAt: string | null }): JSX.Element
 ```
 
-- [ ] **Step 1: Tests, failing first** (`question.test.tsx`, beside Task 12's, which stay as they are for `object: null`):
+- [x] **Step 1: Tests, failing first** (`question.test.tsx`, beside Task 12's, which stay as they are for `object: null`):
   - **who:** a member's `member` object by name and role (*owner* and *helper*), **plain** (no mono); a non-member by CWL
     login and by email, the value **in mono**; by PUID *"someone"* and *"We can't tell who that is."*, **the PUID nowhere in
     the card**; a removal by name, and by a user id that is no member (*"someone"*, the id nowhere).
@@ -1003,11 +1003,11 @@ export function Question(props: { …Task 12's; versionAt: string | null }): JSX
     kind, never an answered one; `askingOf` carries each one's `createdAt` from `released`, null otherwise.
   - `agents.test.tsx`: a deploy question's card names its day from `getRelease`, read once per release with the questions;
     a refused `getRelease` leaves the card without one (and the rest of the page as it is); signed out, the page's own.
-- [ ] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, each
+- [x] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, each
   edit checked landed, each restored: the object ignored (the new tests red, Task 12's green); `displayName` read for a
   non-member (the PUID test red); the release's day unread treated as read (the unread test red). **Walk it:** *Agents*
   in mock mode at 1440 and 375 (the mock's question: `member`, `colleague` by CWL login, no member, a helper).
-- [ ] **Step 5: Commit** `feat(web): their agent's question says who, or which version — FE-5 (a)`.
+- [x] **Step 5: Commit** `feat(web): their agent's question says who, or which version — FE-5 (a)`.
 
 ---
 
@@ -1441,3 +1441,65 @@ truncated. **Step 0:** manifest `9914bab` (docs only since `2e63cb4`), contract 
 - **For Rich:** m120–m123 (`minors.md`); m76 with m69 (unchanged); the review's I1 adds no words; I2 uses *"It has stopped
   waiting."*, already his to read; the repositories `f6b-measure-1`, `keep-walk-1002` and `f6-watch` on GitHub, his to
   remove (`f6b-measure-1` goes from 7100 at the platform's next truncation).
+
+### 2026-10-08 — Sitting 7a: their agent's question says who, or which version (Task 15), with the platform's sitting 2 adopted (session `manifest-app-w4`, the coordinated run's A4, mock mode)
+
+**Who asked:** `manifest-coord`'s GO (the coordinated run, [`2026-10-06-coordination.md`](./2026-10-06-coordination.md), row
+A4), relaying Rich's decisions of 2026-10-08 09:07 (manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`); **the
+split is Rich's** (2026-10-06): 7a is Task 15, 7b is Task 14 (A7's, after the platform's sitting 4). In a worktree,
+`manifest-app-w4`, branch `a4-p2-landings`, from `main` at `676ecd4`.
+
+**Step 0:** manifest `5dd49e5` (the FE-46/47/5 plan's sitting 2 closed: Task 2 `7a0e47c`, **contract 1.8.0**; Task 2b
+`b29700b`; the mailer `b8fdeab`), 72 operations, 143 codes; `pnpm typecheck` clean, **2967 tests in 110 files** under FREE.
+What landed is `api-findings.md`'s row and FE-5's, FE-53's and FE-54's *Landed and adopted*. Task 15 written in full against
+it (`1ae2e4b`; Decisions D15.1–D15.5, its words, its tests).
+
+**Built**, each test-first, red seen for the reason it named, each control predicted, its edit checked landed, restored by
+`cmp`:
+- **FE-53** (`7d8542c`; m130, m131 closed): `questionsOf` reads the event's own `expiresAt`, a day for an event recorded
+  before 1.8.0, and no kept expiry at all (`tokenEndsOf` gone); whose agent asks by the event's `tokenMintedBy`, on the band
+  and in each owner's email, our `minted` row only for an older event. Controls: the event's end ignored (3 red); its maker
+  ignored (1 red).
+- **FE-54** (`9c18ac4`; m104 closed): each run keeps its newest commit's `sensitiveSinceApproved`; `RoundView.sensitive`
+  is the newest such word since launch (Decision 8, as it now reads). Controls: the union always (4 red); the first
+  commit's word kept (1 red).
+- **Task 15** (`5c7558a`): the card says what the question would act on (the words below); each deploy's release read
+  once with the questions (`releasesAsked`, `askingOf`'s `released`), a refused read no day, signed out the page's own.
+  Controls: the object ignored (12 red, Task 12's green); a PUID or id shown as the request's value (3 red); the unread
+  day taken as read (2 red).
+
+**The review** (a fresh reviewer, opus, read-only, over `676ecd4..1e76401` before the rebase, the plan's Review Focus and
+six of A4's own): **no Critical; one Important, fixed test-first** (`89c5106`): **I1**, after launch the platform's `null`
+is its gate's *no baseline*, which asks an administrator whatever changed, and the union of each commit's fields could be
+`[]`, read *"straight to your students"*; a `null` word with an empty union now says nothing (a non-empty union still
+over-says). Its control: the old fallback (1 red). **Its minors:** M3 and M4 done in the records (`d29dcc6`); M1 with M7,
+M2, M5, M6 are **m146–m149** ([`../minors.md`](../minors.md)); its *declined to judge* ruled, each standing (the ledger).
+
+**Rebased** onto `main` at `4f605e1` (A3's eighth minors round, merged meanwhile), no conflict; the shas above are the
+rebased ones. **The gates** on it: typecheck, lint, format clean; `pnpm test` under FREE four times: **3026/3026 in 110
+files** three times, and once one failure in *Going live*'s press test (`live.test.tsx:445`, read twice where once; 0 in 10
+runs of that file alone; A4 touches neither file): **m150**, a flake under the suite's load.
+
+**The acceptance** at `d29dcc6`, in mock mode from the worktree on its own fresh `.data` and our mock from it, at
+`manifest-coord`'s *"7105 is yours"* (12:57–13:02; main's resting tree stopped by pid and restored after): `check-seeing.sh`
+8/8, `check-going-live.sh` 8/8, `check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12,
+`check-together.sh` 10 + 13, `check-keeping.sh` 8 + 12; no `FOREIGN KEY` or `INTERNAL` in our server's log. **The walk**
+(read-only, `scripts/walk/`, in the session's scratchpad): *Agents* at 1440 and 375, **43/43**: the mock's own question
+(*"Your agent 'the agent that builds this app' asked to add someone with the CWL login* `colleague` *to Mock course app as a
+helper."*, the login in mono, no honest line), then by `page.rewrite` a member by name, someone by PUID, a removal, a deploy
+dated *18 September*, one not this app's, an older `null`: no machinery word, no PUID, id or sha in the page, every control
+named, everything fits, nothing written. Its first try met our `…/minted` `404`: `check-keeping.sh` ends with our DELETE,
+so our store kept no members for the mock's app, and the walk's kept watch made no hand-over; answered by rewrite (F6's
+guard, not Task 15's).
+
+**The platform meanwhile:** `manifest-p3` (sitting 3) told its Task 4 (`PrivacyAssessmentDraft`'s gaps as `{ id, text }`):
+measured, nothing of ours breaks; its Task 5 began during the acceptance, our mock and server already started.
+
+**Ours, for Rich:** the card's sentences (Task 15's *Words proposed*: *"make <Name> an owner of <App>"*, *"…a helper on
+<App>"*, *"add someone with the CWL login … to <App> as a helper"*, *"…with the email …"*, *"take <Name> off <App>"*,
+*"someone"* and *"We can't tell who that is."*, *"let your students have the version from <when>"*, *"put … on your
+trying-out address"* / *"…draft address"*, *"a version"* and *"We couldn't read which version just now."*, *"It isn't a
+version of <App>."*), and in the owners' email, for an agent with no name we know, *"Your agent asked to …"* and *"<Name>'s
+agent asked to …"*.
+
+**New minors:** m145 (the email and the band say the action alone), m146–m149 (the review's), m150 (the flake).
