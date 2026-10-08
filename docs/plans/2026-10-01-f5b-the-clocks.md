@@ -55,7 +55,7 @@ administrator to sign off the version on trying-out. Walk-through moments **10 a
 |---|---|---|---|
 | 1 | 1 | **The measurements** (M1–M8), on 7100 in the platform's window, at Rich's word. **Alone.** Sitting 2 may run before it (it needs no platform), but not Tasks 5–7 | **done 2026-10-03** (`manifest-app-79`, coordinated by `manifest-af`, 7100's window 20:35–21:17 PDT): M1, M3, M6, M7, M8 as written; **M2, M4, M5 corrected (S1)** in Decisions 6 and 12 and Tasks 2, 5 and 7; **FE-55** (a CWL app asking no attribute: its deploy `500`), **m134** (`steps.ts`'s *not needed* key), **m135** (the change planner on an app with no plan); **the `__Host-` adoption's clicked half: Rich's click, 21:12 PDT, *"I did the walk, all looked great."*** |
 | 2 | 2, 3, 4 | **Part one.** The three steps (`steps.ts`) from today's records, *waiting since*, F5's admission kept on the current card; *Going live*, the band, *Your apps*' line, *Trying out*'s line and **[Open it]**; **the sign-off request, whole** | **done 2026-10-02** (`manifest-app-80` on the branch `f5b-s2`, 2026-10-01; **merged by `manifest-app-c0`**, 2026-10-02, after Rich's demo and F6's click): rebased onto `main` (m1–m4 met it: both sides kept, m3 carried onto the step card, `ab3841e`), the review's M9 test (`5b2bbf6`), fast-forwarded (`807347f`); **walked at 1440 and 375 in the mock's seven stages: one defect found and fixed** (`fc0cce1`: a later step unnumbered, the current one read *1.*); the six acceptance scripts pass from a fresh dev database |
-| 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **waits for FE-46** |
+| 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **done 2026-10-08** (`manifest-app-w5`, the coordinated run's A5, mock mode, on the branch `a5-f5b-s3`): FE-46 adopted as it landed (our names matched; Rich's (ii), every gap answered, retires *"Only the Privacy Office can answer this one"*), F6's *what happened* and the steps' hand-back (`49a57ed`, `a03ac6c`); Task 5 (`6c02248`), Task 6 (`6ece1dc`), each **(S3)**; the review's I1–I4 (`87aeffb`); the seven acceptance scripts and the walk in mock mode; m151–m164 |
 | 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **waits for FE-46** |
 | 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **waits for FE-46** (and FE-46's own mock half). **(S0)** The platform's sitting 10 has closed (`8ff925f`) |
 
@@ -629,6 +629,16 @@ the roadmap.
 
 **Step 0 first: adopt FE-46 as built** (*Adopting what lands*), renaming every **(FE-46)** name below.
 
+> **(S3) Built 2026-10-08 (sitting 3, `6c02248`; the dated entry *Sitting 3*).** FE-46 landed with **our names**
+> (nothing renamed) and with Rich's **(ii)**: every gap is answered before the send. Where this task's text no longer holds:
+> the model is chosen as A1's plan step chooses (Config's when offered, else the most capable listed, else `409
+> MODEL_NOT_AVAILABLE`); **store version 9** (`VERSION` read 8); the route takes `{ token, tokenId?, draft }` and keeps the
+> token's id as ours (`minted.purpose: 'privacy'`, F6b D5); it holds the draft's gaps before the session (so fields save
+> whatever the agent does) and answers a draft it has suggested for as kept (never twice, server side); `GET …/assessment`
+> answers `{ suggesting, suggested, answers }`; a suggestion is dropped for a machinery word **or a code-like name**; the store's
+> methods are `holdDraft`, `keepSuggestions`, `answersFor`, `suggestedFor`, `editAnswer`; `launch-actions.test.ts` allows the
+> one `getLaunchRecords` F6b Task 9 reads (`platform/details.ts`), nothing else under `/launch-records`.
+
 **Files:**
 - Create: `packages/server/src/agents/{privacy.ts,privacy.test.ts}`, `packages/server/src/api/{assessment.ts,assessment.test.ts}`,
   `packages/server/src/store/{assessment.ts,assessment.test.ts}`
@@ -731,6 +741,16 @@ export interface DraftView {
 - [ ] **Step 5: Commit** `feat(server): Privacy answers — our agent suggests what only the faculty member can say, kept until they send it`.
 
 ## Task 6: The assessment's card (sitting 3; FE-46 landed)
+
+> **(S3) Built 2026-10-08 (sitting 3, `6ece1dc`, the review's `87aeffb`).** Where this task's text no longer holds: **`sending`
+> is said step by step** (`SENDING = ['assessment']`: the registrations keep F5's admission until Task 7 draws their cards,
+> which then removes the parameter); a gap our agent could not answer says *"We couldn't suggest an answer to this one from
+> your app. Say what you know."* and the send waits, *"Every question needs an answer before it's sent. “Not decided yet” is
+> an answer."* (FE-46 (ii) makes the design's *"Only the Privacy Office can answer this one…"* untrue); each gap is asked in
+> our words by its id (`gapWords`, twelve), an unknown id in the platform's sentence; a draft our agent never saw is
+> suggested for on its first view; a step **handed back** by the Manifest team, or **drafted again** since its last send or
+> submission, is the person's to check and send; `platform/api.ts` gains the assessment's draft and send only (the
+> registrations' are Task 7's). All new words are ours, for Rich.
 
 **Files:**
 - Create: `packages/web/src/screens/going-live/{assessment.tsx,assessment.test.tsx}`
@@ -1182,3 +1202,77 @@ who asked for the sign-off (nothing reads a request back: the row says *asked*).
   name: our agent reads the app's own code; whether the blueprint's `AGENTS.md` should set a convention is the platform's);
   **remove the repository `f5b-measure-1`** (and `f6b-measure-1` before it) when he likes; an app that signs nobody in also
   needs no dry run (the platform's `rehearsal` met), which F5's dry-run row already reads.
+
+### 2026-10-08 — Sitting 3: FE-46 adopted, Privacy answers and the assessment's card (session `manifest-app-w5`, the coordinated run's A5, mock mode)
+
+- **Why, and how:** job A5 of the coordinated run (`2026-10-06-coordination.md`), at `manifest-coord`'s GO; Rich's decisions
+  for the run in manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`). Executed
+  natively (superpowers:executing-plans, TDD, a negative control per test) in the sibling worktree
+  `/Users/rich/Developer/manifest-app-w5`, branch `a5-f5b-s3`, cut from `main` at `9a0b4c9`; every Vitest run gated on the
+  platform's flag. The ledger: `.superpowers/sdd/2026-10-01-f5b-the-clocks/progress.md`, *Sitting 3*.
+- **Step 0: FE-46 as it landed** (the platform's FE-46/47/5 sitting 3, closed at manifest `2700cd5`: `b3751db` the gaps'
+  ids, `1d4c8da` the team's step, `dba83b0` the mock's `with-team` stage; contract still 1.8.0, **76 operations**). **Every
+  (FE-46) name of ours matched what landed**: nothing renamed. **One substance not in the stop list:** Rich's FE-46 **(ii)**
+  (2026-10-03), every gap answered before the send, which retires the design's *"Only the Privacy Office can answer this
+  one."* (below). Typecheck 0 and 3026 tests on the unchanged branch.
+  - `49a57ed`: F6's *what happened* reads `….sent` (*"The privacy assessment was sent to the Manifest team"* / *"The
+    request was sent to the Manifest team"*), `….submitted` and an administrator's `….recorded` to `submitted` (*"The
+    Manifest team sent it on to UBC's Privacy Office"* / *"…identity team"*): **Rich's four lines** (the (S0) entry's *"All
+    three defaults"*); and `….returned` (*"The Manifest team handed the privacy assessment back"* / *"…the request back"*,
+    **ours, for Rich**). No email moves. An event kept from before 1.8.0 is said in the team's words (the assessment's
+    `….submitted` carries nothing to tell them apart; 7100's were truncated).
+  - `a03ac6c`: the steps read the typed `sentAt`; **a record the Manifest team handed back** (FE-46 (i): `draft`, its draft
+    and `sentAt` kept) is *needs you*, check and send again, *"The Manifest team handed it back."* · *"They'll be in touch
+    about why."* (**ours, for Rich**), told from the Privacy Office's sending back by Vancouver days.
+- **Task 5** (`6c02248`): **Privacy answers**, server side. `agents/privacy.ts` (one call; the gaps numbered, the facts, the
+  plan, the app's own files and the pack; a suggestion with a machinery word or a code-like name dropped to none);
+  `api/assessment.ts` (`POST …/assessment/suggestions`: the page's token checked as this project's before anything is kept
+  or started, the draft's gaps held, the person's agent session with A1's choice of model, ended whatever happened, never
+  twice for a draft; `GET …/assessment` and `PUT …/assessment/answers` for the kept members alone); **store version 9**
+  (`assessment_answers`; an edited answer carried to a new draft's same gap in the same words); mock mode's `privacy`
+  answer; `docs/agents.md`'s roster. Its (S3) note has every departure from the task's text.
+- **Task 6** (`6ece1dc`): **the assessment's card** on *Going live*'s step 1: *[Start]*; *What Manifest filled in* behind a
+  closed disclosure (never a source); a field per gap in our words, holding what they typed, else kept, else suggested;
+  saved a second after the last keystroke and on leaving it, never past 2,000 (kept, counted, the send held); *[Send it to
+  the Manifest team]* with the draft read and exactly the answers on screen; each refusal by its code; *What you sent* once
+  sent. The band's *[Start them]*; the Overview's and *Your apps*' going-live need from a step that needs them (Decision 15).
+  Its (S3) note has every departure.
+- **Negative controls, each red and restored** (the ledger has each): Step 0, the old *"any `submittedAt` is the Office's"*
+  rule; Task 5, the token in a message, `sessions.end` removed from the `finally`, the byte cap removed (the 5 MB row), the
+  technical drop removed; Task 6, a fact's source drawn, the suggestion sent where they typed, `draftGeneratedAt` omitted,
+  the fresh-draft rule removed, every step sendable now, the Overview's need from the step dropped.
+- **The whole-branch review** (a fresh reviewer, Opus, read-only, `9a0b4c9..6ece1dc`): **no Critical**; four Important,
+  **fixed test-first in `87aeffb`**, each red first: **I1** after *[Start]* then *[Send]* the form stayed under *What you
+  sent* (the card now draws fields only for a step theirs to check and send, or the draft *[Start]* just made); **I2** the
+  *"drafted again"* words were lost as the new draft was drawn (held by the card now); **I3** deleting an app kept its answers
+  (`forgetApp` deletes them); **I4** a draft made after a record sent straight to UBC read *sent back* for ever (a draft newer
+  than every send and submission is fresh). Its ten minors: **m151–m160**, with **m161** (a committed `.env` read by our
+  agent), **m162** (a camelCase brand dropped as code), **m163** and **m164** (below), in `docs/minors.md`.
+- **The gates** on `87aeffb`: typecheck, lint and format clean; `pnpm test` **3160/3160 in 114 files, twice** under FREE (the
+  second beside the platform's P4 editing its mock in its working tree: nothing of it touched ours); `pgrep -fl vitest` empty at
+  the start and the close.
+- **The acceptance** in mock mode, from a fresh worktree database (our mock and `pnpm dev:mock` from the worktree, main's
+  resting trees stopped by pid and restarted after), under `manifest-coord`'s *"7105 is yours"* (15:52–16:05): seeing 8/8,
+  going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13, **keeping 8 + 11, then 8 + 12 on a re-run**:
+  its check 2 read an answered look as the first miss (its `fellAt` and that look fell in the same millisecond; the keeper's
+  `from`, the next look, was right): the check's own race, **m164**. Our server's log: no `INTERNAL`, no foreign key.
+- **The walk** (Task 6 Step 5, `scripts/walk/`, at 1440 and 375; our mock restarted at each stage, said to `manifest-coord`
+  first, the default restored after): `MANIFEST_MOCK_RECORDS=none` 12/12 (the Overview's *[Start them]* and *Your apps*' need;
+  step 1 *needs you* with *[Start]*, no admission; *[Start]* → a field per gap, the first holding mock mode's suggestion; no
+  machinery outside the closed disclosures; every card's children inside it at both widths), `=drafted` 10/10 (suggested once;
+  the send held and said why; an answer typed, the page reloaded, the answer kept; every gap answered, sent, the mock's `200`),
+  `=with-team` 12/12 (*"With the Manifest team"* · *"sent 7 October"* · *"waiting 1 day"*, *"They send it on to UBC's Privacy
+  Office."*, no field, *What you sent* closed, then opened: their answers under our questions). Our store after: **one** agent
+  run and **one** token kept for the draft across the stages (never paid twice). One walk check of mine was wrong at first
+  (it looked for the words *"Needs you"*; the chip says *"Not started"* in that tone) and was corrected; the press it guarded
+  had passed. **Seen in the walk, filed:** the card's body says *"…you answer the rest."* while it is with the team (**m163**,
+  sitting 2's deferred minor).
+- **For Rich** (new words, every one **ours**): the twelve gap questions (`words.goingLive.assessment.gaps`); *"We couldn't
+  suggest an answer to this one from your app. Say what you know."* and *"Every question needs an answer before it's sent.
+  “Not decided yet” is an answer."* (in place of the design's *"Only the Privacy Office can answer this one. The Manifest team
+  will ask them."*, untrue under his FE-46 (ii)); *"We couldn't start it just now. Nothing is lost."*; the hand-back's
+  *"The Manifest team handed it back."* · *"They'll be in touch about why."* and its two history lines. **And:** whether an
+  owner is emailed when the Manifest team hands a record back (F6's emails do not move: nothing is sent today); whether our
+  agent should suggest *"Not decided yet"* for a gap only UBC can settle (it answers none, and the person writes).
+- **Next:** sitting 4 (Task 7, the registrations' cards), the run's A6: `sendIamRegistration`, `[Take it out]`, stale drafts,
+  and the parameter `sending` removed.

@@ -233,6 +233,26 @@ entry, below; the fresh review's minors).
 | m150 | A4's gates (2026-10-08, ~13:10, on `4f605e1` + A4) | **A flake in *Going live*'s press test**, under the whole suite's load alone: *"re-reads the checklist at the press, and deploys its candidate…"* (`live.test.tsx:445`) read `getLaunchReadiness` **twice** after its baseline, not once, in one run of four (3026 tests; 0 in 10 runs of the file alone). Some re-read of the page's (`going-live.tsx`: a showing, a gate, the press's `readAgain`) lands between the press and the assertion when the suite is slow. Not A4's code (it touches neither file); the test unchanged since 2026-10-03. Find which read, then wait for it or count only the press's. | `packages/web/src/screens/going-live/live.test.tsx` (`:445`), `going-live.tsx` (its reads). | S | tests-only |
 | m149 | A4's review, M6 | Untested: the release re-read after an answer or a revoke on *Agents* (with m146); an unknown environment kind said by the summary; and `check-together.ts` sends `pending_action.created` in the pre-1.8.0 shape only (the event's own end and maker are held by unit tests alone). | `packages/web/src/screens/agents/agents.test.tsx`, `question.test.tsx`; `scripts/check-together.ts`. | S | tests-only |
 
+**From A5, F5b sitting 3** (`manifest-app-w5`, 2026-10-08, the coordinated run; F5b's dated entry *Sitting 3*; the fresh
+review's minors, M1–M10, and two of ours).
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m151 | A5's review, M1 | **The focus falls to the page after the assessment card's presses**: *[Start]*, *[Send it to the Manifest team]* and *[Try again]* each give way to a working chip, and on a failure (and on *[Start]*'s success) nothing takes the focus back. The sign-off's press, beside it, uses `useFocusBack` (m4). | `packages/web/src/screens/going-live/assessment.tsx` (`AssessmentCard`, `Answering`). | S | faculty-visible |
+| m152 | A5's review, M2 | **Someone our store does not keep as a member** (just added, m82's kind, or before the keeper read the members) is answered `404` by `GET …/assessment`, which the card says as our agent failing, with a reference, every view; *[Try again]* suggests through the POST (no membership needed), and then every save is `404`, silent, so their edits are gone at a reload. Read the members again on a stranger, as `apps.ts` does (m82), or say nothing for that `404`. | `packages/server/src/api/assessment.ts` (`kept`); `assessment.tsx` (`look`, `save`). | S | faculty-visible |
+| m153 | A5's review, M3; A5's own ruling | **A save that fails is lost**: it says nothing on the page (the field keeps the words, and the send carries what is on screen), and an answer typed in the second between the first read answering none and our agent's route holding the draft is `404`, already out of `unsaved`, so leaving the field never tries again. Keep a refused save to try again on blur and at the next read. | `assessment.tsx` (`save`). | S | robustness |
+| m154 | A5's review, M4 | **A spent month, or no model the session offers, reads as a fault**: *"We couldn't suggest answers just now…"*, a problem filed, and *[Try again]*, which cannot work until the month resets; the allowance our server sends is thrown away. Say whose month and when it resets, as the plan step does (new words, for Rich). | `assessment.tsx` (`failedAt`); `words.ts`. | S | faculty-visible |
+| m155 | A5's review, M5 | *"Every question needs an answer before it's sent."* shows while our agent is still reading (every field empty), and names no field. Show it once suggestions are in, and mark the empty fields. | `assessment.tsx` (`blank`). | S | faculty-visible |
+| m156 | A5's review, M6 | The steps tests do not show why a hand-back is told **by day**: their same-day row sends at 16:00Z before the 19:00Z stamp, which a plain time comparison passes too. Add a send at 3 pm in Vancouver against the noon stamp, and a moment on another UTC day than Vancouver's. | `packages/web/src/screens/going-live/steps.test.ts`. | S | tests-only |
+| m157 | A5's review, M7 | **Our agent's token outlives its use**: one is minted for each suggestion attempt (a day, `agent:session`) and never revoked after the POST answers; on `409 SUGGESTING` it is minted and never used. Each is on *Agents* for a day, as ours. Revoke it once the POST answers (or mint only when the read says none is at it). | `assessment.tsx` (`suggest`). | S | robustness |
+| m158 | A5's review, M8 | **Our agent reads the newest commit**, not the one the draft was drawn from (`fromCommit`), so a suggestion can describe a version newer than the one assessed. Task 7's stale check covers the draft itself; the agent could read `fromCommit` (the page would hand it in `DraftView`). | `packages/server/src/api/assessment.ts` (`inputOf`); `progress.ts` (`DraftView`). | S | robustness |
+| m159 | A5's review, M9 | **One bad item sinks the whole suggestion**: a single answer over 2,000 characters fails the parse (paid for, then nothing), and a section over 40 facts refuses the request. Drop or clip the item instead. | `packages/server/src/agents/privacy.ts` (`PrivacyAnswer`), `api/assessment.ts` (`DRAFT`). | S | robustness |
+| m160 | A5's review, M10 | In development only (StrictMode), two first reads race, and the second says *failed*, with *[Try again]*, for a moment while the first one's suggestion runs. | `assessment.tsx` (`look`). | S | tests-only |
+| m161 | A5's review, set aside; A5's ruling | **Our agent may read a committed `.env`** (S1: M5's rule reads every text file but a lockfile or Markdown): a secret an app's own repository holds would reach the person's own model call. Leave out `.env*` (and anything named like a key). | `api/assessment.ts` (`NOT_READ`). | S | security |
+| m162 | A5, Task 5's ruling | A suggestion holding a **camelCase brand** (*iPhone*, *eBay*) is dropped as code-like, with the field left empty; so is one with an email address's dotted domain if it ends like a file (`…@ubc.json`). Narrow the camelCase test to names of four or more with a lower-to-upper turn after the first letter. | `packages/server/src/agents/privacy.ts` (`CAMEL`, `FILE_NAME`). | S | faculty-visible |
+| m163 | A5's walk (`with-team`); sitting 2's review, deferred to sitting 3 | **The assessment's card still says *"We fill in what Manifest knows; you answer the rest."*** while it is with the Manifest team, or with UBC: `bodyOf` keys the second sentence on F5's admission, not on the step's kind. Say it only while there is something to start or to check and send. | `packages/web/src/screens/going-live/step-card.tsx` (`bodyOf`). | S | faculty-visible |
+| m164 | A5's acceptance (`check-keeping.sh`, half two, 1 run in 2) | **Check 2's own race**: its `fellAt` and an answered look fell in the same millisecond, and `firstMiss` takes the first look at or after `fellAt` whatever it answered, so an answer was read as the first miss and our keeper's true `from` (the next look) as late. Not the keeper. Take the first look that missed (`status` not 200), or set `fellAt` after the flag. | `scripts/check-keeping.ts` (check 2, `firstMiss`). | S | tests-only |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1215,6 +1235,21 @@ the seven acceptance scripts at their counts; the walk of *Agents* 43/43).
 to …"* for an agent with no name we know.
 
 **New:** m145–m150 (*Still true*, above).
+
+### 2026-10-08 — A5: F5b sitting 3, FE-46 adopted (`manifest-app-w5`, the coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A5 (`plans/2026-10-06-coordination.md`, its row): F5b sitting 3,
+Tasks 5 and 6, on the platform's FE-46/47/5 sitting 3 (closed at manifest `2700cd5`). Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`). The record: F5b's dated entry *Sitting 3*.
+
+**Closed:** none of the list's; sitting 2's deferred *"you answer the rest"* minor is now **m163** (seen in the walk).
+
+**The review, the gates, the acceptance and the walk:** F5b's entry (no Critical; I1–I4 fixed in `87aeffb`).
+
+**Ours, for Rich:** the twelve gap questions; the two lines that replace *"Only the Privacy Office can answer this one"* (his
+FE-46 (ii)); *"We couldn't start it just now. Nothing is lost."*; the hand-back's lines, on the card and in the history.
+
+**New:** m151–m164 (*Still true*, above).
 
 ## Accepted as they are, by Rich
 
