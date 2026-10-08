@@ -1469,8 +1469,8 @@ export function createRounds(deps: RoundDeps): Rounds {
     if (error instanceof ModelError) {
       const why = error.code === 'MODEL_KEY_REFUSED' ? await endedBecause(live) : null
       if (why === 'models_withdrawn')
-        // FE-36: the platform ended it (the app's data rose to a level its model may not serve). Rich: stop and ask
-        // first; Carry on starts a new session, on what the app now allows.
+        // FE-36: the platform ended it (the app's data rose to a level its model may not serve).
+        // Rich: stop and ask first; Carry on starts a new session, on what the app now allows.
         return needs({ kind: 'withdrawn' })
       // The platform's sitting 5: their person was removed from the app, and the token went with it.
       if (why === 'member_removed') return needs({ kind: 'token' })
@@ -1600,8 +1600,9 @@ export function createRounds(deps: RoundDeps): Rounds {
           ending = await fromError(live, error)
         }
         // RICH, 2026-09-29 (at his click): the platform withdrew the session because the app's
-        // data rose a level (to high or very-high). When a new session still lists the model we were using, we
-        // carry on by ourselves and say so; only a model that is gone stops and asks (once a leg).
+        // data rose a level (to high or very-high). When a new session still lists the model we
+        // were using, we carry on by ourselves and say so; only a model that is gone stops and asks
+        // (once a leg).
         if (
           ending.kind === 'needs' &&
           ending.needs.kind === 'withdrawn' &&
