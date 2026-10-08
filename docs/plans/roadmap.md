@@ -47,10 +47,13 @@ seventh minors round DONE** that night (`manifest-app-cf`, mock mode, its dated 
 m136, m135 (the change planner on an app with no plan), **m99 at Rich's 23:31 *"Line only while the press works"***, m73, m106,
 m103, m105; **m45 accepted**; the review's fixes; m137–m139 new. The platform's order after faculty-ready (Rich, 15:28; the U1
 plan placed at 21:48): the UBC AI Gateway (**EXECUTED 2026-10-04**, LiteLLM now 1.102.0, contract unchanged) → the U1 classification plan
-(**EXECUTED 2026-10-04**, contract 1.7.0; our adoption is the coordinated run's A2) → FE-46/47/5 (**EXECUTING since 2026-10-08** in the
+(**EXECUTED 2026-10-04**, contract 1.7.0; **adopted** by the coordinated run's A2, 2026-10-08, `231a33d`..`8166343`) → FE-46/47/5 (**EXECUTING since 2026-10-08** in the
 coordinated run: its sitting 1 closed, `5e15179`; **contract 1.8.0 landed** in its sitting 2, `7a0e47c`; FE-46 for F5b part two; FE-47
 and FE-5 for F6b sitting 7) → A1 → B → FE-32 → Phase 3 → A2. **The coordinated run's A1 DONE** (2026-10-08, `manifest-app-w1`, mock
 mode, `minors.md`'s dated entry): Rich's two `ask-my-notes` defects (the platform roadmap's *Tracked defects found in use*, its
 front-end rows): `ec7cf43` (a plan on the model its session offers, `PLAN_MODEL_NONE` where none), `e25cdd2` (a change's planner
 reads what the draft printed), and m143 at his word (`ac04877`). No W0 (his answer 5); A8's 7100 walk proves both. (*A1* here is
-the run's job, not the platform's A1, production instances.)
+the run's job, not the platform's A1, production instances.) **The coordinated run's A2 DONE** (2026-10-08, `manifest-app-w2`
+then `manifest-app-w9`, mock mode, [`../research/2026-10-08-u1-adoption.md`](../research/2026-10-08-u1-adoption.md)): the U1 NOTICE's
+ask built (`231a33d`) and the review's fixes (`85cb12e`); two sentences ours, for Rich; two questions for Rich (`ai.models_withdrawn`
+for owners; a level that rose silently).

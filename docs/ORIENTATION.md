@@ -4,7 +4,7 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-08, 10:53 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
+**Where things stand** *(2026-10-08, 10:57 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
 ([`plans/2026-10-06-coordination.md`](./plans/2026-10-06-coordination.md), approved by Rich 2026-10-08 09:07; his decisions in
 manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`; his answer 8 gives this section, the next-job table and the
 roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest-coord` sends each job its GO, holds 7100,
@@ -12,9 +12,8 @@ roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest
 job.** **The contract is `1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/5 sitting 2, Task 2 — FE-5 and FE-53:
 `PendingAction.object`, `PendingObject`, `NamedPerson`, and four REQUIRED fields on `pending_action.created` that a replayed
 pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. Our three `PendingAction` test fixtures read
-`object: null` (`4b41cf9`); reading `object` for real is the run's A4. **The run's A1 is DONE** (below). **A2, the U1 adoption
-(contract 1.7.0)**, is built and rebased, its acceptance running (`manifest-app-w9`, which replaced `manifest-app-w2`, whose session
-exited). **A3, the eighth minors round**, has started. Our server on 7105 is in **mock mode** from the main checkout; Rich's
+`object: null` (`4b41cf9`); reading `object` for real is the run's A4. **The run's A1 is DONE** (below). **The run's A2 is DONE**
+(below): the U1 adoption (contract 1.7.0), merged at `8166343`. **A3, the eighth minors round**, has started. Our server on 7105 is in **mock mode** from the main checkout; Rich's
 edge-mode database is kept as `packages/server/.data/app-edge-ask-my-notes.sqlite`. **7100: real GitHub**, held by the platform's
 sittings in turn until the run's A8 walks it.
 
@@ -30,14 +29,14 @@ sittings in turn until the run's A8 walks it.
   | 1 | **Minors, an eighth time** ([`minors.md`](./minors.md)): **m137**, **m138**, **m139**, and A1's m140–m142, m144 where small and needing no ruling | **In progress** — the run's A3 (`manifest-app-w3`, worktree `manifest-app-w3`) | — | The run's order |
   | 2 | F5b part two (its sittings 3–5); m134, owed first, fixed (`f191d2b`) | Blocked | the platform's FE-46/47/5 **sitting 3** (Tasks 4, 5, 8a: the team's step, the mock's `with-team` stage); its sitting 1 closed (`5e15179`), sitting 2 under way (contract `1.8.0` landed, `7a0e47c`) — then the run's A5 (sitting 3), A6 (sitting 4), A8 (sitting 5 and the joint 7100 walk) | His order. Sitting 1's corrections (S1) are in the plan |
   | 3 | F6b sitting 7, **split at Rich's word (2026-10-06)**: **7a** = Task 15, FE-5 (a)'s question naming who; **7b** = Task 14, FE-47's *[Ask for it]* | Blocked | 7a: the platform's sitting 2 closing (FE-5 landed in `7a0e47c`), then the run's A4 (with m104 by FE-54, m130/m131 by FE-53); 7b: the platform's sitting 4 (FE-47), then the run's A7 | Does not hold F6b open (F6b is executed) |
-  | 4 | **The U1 adoption**: contract `1.7.0` — U1's level names read and written, the old three as aliases; the platform's FE ask | **In progress** — the run's A2 (`manifest-app-w9`, branch `a2-u1-adoption` in worktree `manifest-app-w2`) | its acceptance and merge | Before F5b part two and F6b sitting 7 |
+  | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
   | — | **For Rich:** FE-55 (carry it or not); `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
     file inside the same command (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] &&
     pnpm test …`), never `cat` it beside the run. Step 0: contract **1.8.0** (manifest `7a0e47c`), 72 operations, **143 codes**;
-    1.6.0 adopted whole (the faculty-ready adoption's four parts), 1.7.0 by the run's A2, 1.8.0 by its A4.
+    1.6.0 adopted whole (the faculty-ready adoption's four parts), 1.7.0 adopted (the run's A2, `231a33d`, `85cb12e`), 1.8.0 by its A4.
 - **DOING A SITTING ON 7100** (none queued now; the steps F6's walk, F6b's sittings 1 and 6 and F5b's sitting 1 proved,
   gathered from §2, §7 and the plans; F5b sitting 1's throwaway script, `f5b-measure.mts`, was its session's own):
   1. **Rich's word, every time.** If a platform session is live, ask it for a window: no restart of the control plane, no
@@ -93,6 +92,20 @@ sittings in turn until the run's A8 walks it.
   the output), **m144** (a round ending after its app's DELETE fails its foreign key, `INTERNAL`, unseen; found in the
   acceptance). 2965 tests twice; the seven acceptance scripts in mock mode at `4b41cf9`, the counts of every round before;
   contract 1.8.0's fixtures adopted in three tests (`4b41cf9`).
+- **The U1 adoption, DONE** (2026-10-08, the coordinated run's A2: `manifest-app-w2`, finished by `manifest-app-w9` after w2's
+  session exited at ~10:25; mock mode; the record: [`research/2026-10-08-u1-adoption.md`](./research/2026-10-08-u1-adoption.md)).
+  `231a33d` is the platform's U1 NOTICE's ask, test-first: the lead declares `data.classification` every time in U1's four
+  levels, any personal information `high`; an Incident refused to our token at `high` and above reads as `high`;
+  `web/src/words.test.ts` holds every sentence in `words` free of *confidential*. `85cb12e` holds the fresh review's fixes. The
+  two sentences name no cause we cannot know: *"The model we were using is no longer allowed to work on your app. Carry on
+  continues with the on-campus model."* and *"The model we were using was stopped part-way, then allowed again. We carried
+  on."* The lead is told S2: an app at `high` or `very-high` asks only `default-chat-onprem` for its own AI, and has no embedding
+  model. `api-findings.md` records the U1 landing; its 1.7.0 lines for FE-46/47/5's breaks say 1.8.0. **Ours, for Rich:** those
+  two sentences. **For Rich:** whether *Keeping watch* tells owners of `ai.models_withdrawn` (unread by our keeper), and whether
+  a person hears that their app's level rose (under narrowing nothing we use is withdrawn, so nothing is said). 2967 tests in
+  110 files, twice, on `850b097` (the same code), against manifest `7a0e47c` (1.8.0). The seven acceptance scripts in mock mode
+  on a fresh worktree database: seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13,
+  keeping 8 + 12.
 - **Minors, a seventh round, DONE** (2026-10-03, late evening, `manifest-app-cf`, mock mode, coordinated by `manifest-af`; the
   record: [`minors.md`](./minors.md)'s dated entry): **m134** (`f191d2b`: no production registration *in force*, read from
   `readiness.ts`), **m136** (`25f045e`, `c1a0705`: the panel's shown-again read; the facts' live region filled only when a
@@ -565,7 +578,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**2965 tests, 109 files**, at `ac04877`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**2967 tests, 110 files**, at `8166343`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
