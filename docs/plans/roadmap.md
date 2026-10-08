@@ -57,4 +57,7 @@ the run's job, not the platform's A1, production instances.) **The coordinated r
 then `manifest-app-w9`, mock mode, [`../research/2026-10-08-u1-adoption.md`](../research/2026-10-08-u1-adoption.md)): the U1 NOTICE's
 ask built (`231a33d`) and the review's fixes (`85cb12e`); two sentences ours, for Rich; two questions for Rich (`ai.models_withdrawn`
 for owners; a level that rose silently). **The coordinated run's A3 DONE** (2026-10-08, `manifest-app-w3`, mock mode, `minors.md`'s dated
-entry; merged at `37beef3`): minors m137, m139, m138, m144 and the review's fixes.
+entry; merged at `37beef3`): minors m137, m139, m138, m144 and the review's fixes. **The coordinated run's A4 DONE** (2026-10-08,
+`manifest-app-w4`, mock mode, merged at `436590c`): **F6b sitting 7a done** (Task 15, FE-5 (a): the question names who or
+which version); **FE-5, FE-53 and FE-54 landed and adopted** (m104, m130, m131 closed); **7b** (Task 14) waits for FE-47 (the
+platform's sitting 4), then the run's A7.

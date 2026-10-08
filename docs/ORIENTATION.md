@@ -4,18 +4,20 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-08, 12:28 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
+**Where things stand** *(2026-10-08, 13:05 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
 ([`plans/2026-10-06-coordination.md`](./plans/2026-10-06-coordination.md), approved by Rich 2026-10-08 09:07; his decisions in
 manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`; his answer 8 gives this section, the next-job table and the
 roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest-coord` sends each job its GO, holds 7100,
 7105/7102, the HOLD flag and these two documents, and relays Rich's words with their commit; **a session without a GO does no
 job.** **The contract is `1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/5 sitting 2, Task 2 — FE-5 and FE-53:
 `PendingAction.object`, `PendingObject`, `NamedPerson`, and four REQUIRED fields on `pending_action.created` that a replayed
-pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. Our three `PendingAction` test fixtures read
-`object: null` (`4b41cf9`); reading `object` for real is the run's A4. **The run's A1 is DONE** (below). **The run's A2 is DONE**
+pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. **Adopted by the run's A4** (`7d8542c`,
+`9c18ac4`, `5c7558a`): the question card names who or which version. **The run's A1 is DONE** (below). **The run's A2 is DONE**
 (below): the U1 adoption (contract 1.7.0), merged at `8166343`. **A3, the eighth minors round, is DONE** (`manifest-app-w3`, merged at `37beef3`): m137, m139, m138, m144 and its
-review's fixes. **A4** (P2's landings and F6b's Task 15) is under way; the platform's sitting 3 (`manifest-p3`) is editing the
-contract (Task 4: the assessment's gaps gain ids). Our server on 7105 is in **mock mode** from the main checkout; Rich's
+review's fixes. **The run's A4 is DONE** (`manifest-app-w4`, merged at `436590c`): F6b sitting 7a and the platform's sitting 2 adopted.
+The platform's sitting 3 (`manifest-p3`) is under way: its Task 4 landed (manifest `b3751db`: every gap in the privacy
+assessment has a stable id; nothing of ours reads gaps), and its Task 5 (the Manifest team's step) is changing the contract's
+launch records now; **expect our typecheck against manifest's working tree to break until Task 5 is adopted** (the run's A5). Our server on 7105 is in **mock mode** from the main checkout; Rich's
 edge-mode database is kept as `packages/server/.data/app-edge-ask-my-notes.sqlite`. **7100: real GitHub**, held by the platform's
 sittings in turn until the run's A8 walks it.
 
@@ -30,15 +32,15 @@ sittings in turn until the run's A8 walks it.
   |---|---|---|---|---|
   | 1 | **Minors, an eighth time: DONE** (the run's A3, `b8e5dfa..37beef3`). Open for a ninth round: **m140** (S, but new faculty-facing words where the building screen says an administrator's wait: for Rich to see), **m141** and **m142** (A8's walk on 7100 decides; a `very-high` change among it), **m104**, **m130**, **m131** (the run's A4, by FE-54 and FE-53), **m111**, **m92** (7100), **m97** (a store change, larger) | A ninth round: not in this run | — | — |
   | 2 | F5b part two (its sittings 3–5); m134, owed first, fixed (`f191d2b`) | Blocked | the platform's FE-46/47/5 **sitting 3** (Tasks 4, 5, 8a: the team's step, the mock's `with-team` stage); its sitting 1 closed (`5e15179`), sitting 2 under way (contract `1.8.0` landed, `7a0e47c`) — then the run's A5 (sitting 3), A6 (sitting 4), A8 (sitting 5 and the joint 7100 walk) | His order. Sitting 1's corrections (S1) are in the plan |
-  | 3 | F6b sitting 7, **split at Rich's word (2026-10-06)**: **7a** = Task 15, FE-5 (a)'s question naming who; **7b** = Task 14, FE-47's *[Ask for it]* | Blocked | 7a: the platform's sitting 2 closing (FE-5 landed in `7a0e47c`), then the run's A4 (with m104 by FE-54, m130/m131 by FE-53); 7b: the platform's sitting 4 (FE-47), then the run's A7 | Does not hold F6b open (F6b is executed) |
+  | 3 | F6b sitting 7: **7a DONE** 2026-10-08 (the run's A4, `436590c`); **7b** = Task 14, FE-47's *[Ask for it]* | Blocked (7b) | the platform's FE-46/47/5 sitting 4 (FE-47), then the run's A7. Task 14 is still a sketch, written in full at its own Step 0 | Does not hold F6b open (F6b is executed) |
   | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
-  | — | **For Rich:** FE-55 (carry it or not); `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete) | His word | — | Not a sitting |
+  | — | **For Rich:** `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete); **words of ours to read** — A1's `PLAN_MODEL_NONE` sentence, A2's two (*withdrawn*, *carried*), A4's (F6b Task 15's card sentences; the email's *"Your agent asked to …"* / *"<Name>'s agent asked to …"*); **m145** (whether the owners' email and the band should name who or which version, as the card does: new words); m140 (new words); A2's two questions (`ai.models_withdrawn` for owners; a level that rose silently). FE-55 is PLACED (the platform's sitting 4 fixes it, Rich 2026-10-08) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
     file inside the same command (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] &&
     pnpm test …`), never `cat` it beside the run. Step 0: contract **1.8.0** (manifest `7a0e47c`), 72 operations, **143 codes**;
-    1.6.0 adopted whole (the faculty-ready adoption's four parts), 1.7.0 adopted (the run's A2, `231a33d`, `85cb12e`), 1.8.0 by its A4.
+    1.6.0 adopted whole (the faculty-ready adoption's four parts), 1.7.0 adopted (the run's A2, `231a33d`, `85cb12e`), 1.8.0 adopted (the run's A4, `7d8542c`, `9c18ac4`, `5c7558a`).
 - **DOING A SITTING ON 7100** (none queued now; the steps F6's walk, F6b's sittings 1 and 6 and F5b's sitting 1 proved,
   gathered from §2, §7 and the plans; F5b sitting 1's throwaway script, `f5b-measure.mts`, was its session's own):
   1. **Rich's word, every time.** If a platform session is live, ask it for a window: no restart of the control plane, no
@@ -108,6 +110,21 @@ sittings in turn until the run's A8 walks it.
   110 files, twice, on `850b097` (the same code), against manifest `7a0e47c` (1.8.0). The seven acceptance scripts in mock mode
   on a fresh worktree database: seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13,
   keeping 8 + 12.
+- **The coordinated run's A4, DONE** (2026-10-08, `manifest-app-w4`, mock mode; the records: F6b's plan, dated entry
+  *Sitting 7a*, and [`minors.md`](./minors.md)'s A4 entry). **F6b sitting 7a**: their agent's question says who, or which
+  version (FE-5 (a), Task 15 written `1ae2e4b`, built `5c7558a`). It names a member by name; anyone else by CWL login or email,
+  in mono, else *someone* and *We can't tell who that is.* (never a PUID or id); a deploy by its release's day and where it
+  goes. The honest line stays for `object: null` only. **The platform's sitting 2 adopted** (contract 1.8.0): FE-53 `7d8542c`
+  (a question waits until its event's `expiresAt`; whose agent asks by `tokenMintedBy`, on the band and in the email; **m130,
+  m131 closed**); FE-54 `9c18ac4`, with the review's I1 `89c5106` (a change after launch is judged by
+  `sensitiveSinceApproved`; the platform's null with nothing to name says nothing; **m104 closed**). A fresh review: no
+  Critical, I1 fixed. 3026 tests in 110 files, a clean pair under FREE (m150, a load-only flake in `live.test.tsx:445`, in a
+  third run). The seven acceptance scripts in mock mode at `d29dcc6`: seeing 8/8, going-live 8/8, slice 8/8, describing
+  18/18, building 12/12, together 10 + 13, keeping 8 + 12. The walk of *Agents* 43/43 at 1440 and 375. **Ours, for Rich:**
+  the card's sentences (F6b Task 15's *Words proposed*), and the email's *"Your agent asked to …"* / *"<Name>'s agent asked to
+  …"* for an agent with no name we know. New minors m145–m150. **For A7:** Task 14 is still a sketch, written at its own Step
+  0. **For A8's walk:** the card's object is seen on 7100 only through a real agent's question (`members:manage` or a
+  production deploy).
 - **Minors, an eighth round, DONE** (2026-10-08, `manifest-app-w3`, the coordinated run's A3, mock mode; the record:
   [`minors.md`](./minors.md)'s dated entry): **m137** (`b8e5dfa`, `9392466`: *Waiting to reach your students* reads the live
   address in its own reading, and tells the Overview when it finds a newer one), **m139** (`3012516`: a quiet reading that
@@ -590,7 +607,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**2987 tests, 110 files**, at `a4b5d92`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**3026 tests, 110 files**, at `d29dcc6`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
