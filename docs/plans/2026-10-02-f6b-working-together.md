@@ -60,7 +60,8 @@ moments **17 and 18**, and *Throughout*'s **An agent of their own**.
 | 4 | 8, 9, 10 | **A change after launch** (moment 17): the kind of change; the new detail's stop and **[Leave it out]**; *Waiting to reach your students* | **done 2026-10-02** (`manifest-app-30`, mock mode): `093ff61`, `7a3d476`, `6efc46e`; the review's fixes `3c31dd0`. Walks at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 5 | 11, 12 | ***Agents***: ours and theirs, **[Revoke]**, an agent of their own let in; their agent's questions (the band, the email, the card) | **done 2026-10-02** (`manifest-app-ba`, mock mode): `495af2b`, `f14a877`; the walk's 375 fix `a96a907`; the review's fixes `4c44f2a` (store **version 7**, `watched`). 2638 tests; the walk 35/35 at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 6 | 13 | **The acceptance:** `scripts/check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with two people; **Rich's click**. **Alone, and last** | **done 2026-10-03** (`manifest-app-a1`, mock mode, then **edge mode** in `manifest-71`'s 7100 window): `check-together` (`fee43d9`); the review's two Important fixed (`726bb53`); `scripts/walk/together-7100.ts` (`853d159`, `6b6cb59`, `2054949`, `c4c9649`), its first run on 7100 its proof; **Rich's click** (*"Looks good I think?"*). 2651 tests twice; the seven acceptance scripts from a fresh dev database, twice. *What executing this plan found*, its entry. **F6b EXECUTED** |
-| 7 | 14, 15 | **When the platform lands them:** FE-47's **[Ask for it]**; FE-5 (a)'s question naming who or which version | **waits for FE-47 and FE-5 (a)** (confirmed by Rich, `ddc76d7`; their spec actions drafted at manifest `6c77c15`, not applied) |
+| 7a | 15 | **Split at Rich's word (2026-10-06; the coordinated run's plan, row A4):** FE-5 (a)'s question naming who or which version; **beside it, the platform's sitting 2 adopted** (m130 and m131 by FE-53, m104 by FE-54: [`../minors.md`](../minors.md)) | **in progress 2026-10-08** (`manifest-app-w4`, the coordinated run's A4, mock mode): Task 15 written in full at its Step 0 |
+| 7b | 14 | FE-47's **[Ask for it]** | **waits for FE-47** (the platform's FE-46/47/5 sitting 4; then the coordinated run's A7) |
 
 **F6b is executed when sitting 6 is done.** Sitting 7 is its own, later, and does not hold F6b open (as F5b's part two).
 
@@ -901,21 +902,106 @@ export const ACTION_WORDS: Record<string, (app: string) => string>   // the four
 - [x] **Close:** the gates twice; the dated entry; this table; ORIENTATION; the roadmap. **F6b is executed only when Step 4
   is done.**
 
-## Task 14: **[Ask for it]** (FE-47) (sitting 7; waits for FE-47)
+## Task 14: **[Ask for it]** (FE-47) (sitting 7b; waits for FE-47)
 
-**Written in full at sitting 7's Step 0**, when FE-47 has landed and its names are the platform's (as F5b's part two is
+**Written in full at sitting 7b's Step 0**, when FE-47 has landed and its names are the platform's (as F5b's part two is
 written against FE-46): its Files, Interfaces and tests then, each test of Task 9's card kept and extended. What it builds,
 from the design's §1: **[Ask for it]**
 in the person's session; the card waits in F5b's words (*"With the Manifest team · sent 5 October · waiting 2 days"*, then
 *"With UBC's identity team…"*); the keeper's `iam_registration.recorded` with the detail registered → *"UBC's identity team
 agreed. We can carry on."* **[Carry on]**, and F6's *a long wait is over* email. **[Leave it out]** stays beside it. The walk; the commit `feat(web): a new sign-in detail asked for through the Manifest team — FE-47`.
 
-## Task 15: The question names who (FE-5 (a)) (sitting 7; waits for FE-5 (a))
+## Task 15: The question names who (FE-5 (a)) (sitting 7a; FE-5 (a) landed)
 
-**Written in full at sitting 7's Step 0**, when FE-5 (a) has landed and its field is named. What it builds: the card names
-who and what role, or which version and where, from the platform's
-field; the honest line *"It didn't say who."* goes when the object is there, and stays when it is absent (an older
-question), tested as Task 12's card is, with the object present and absent. The commit `feat(web): their agent's question says who, or which version — FE-5 (a)`.
+*Written in full at sitting 7a's Step 0 (2026-10-08, `manifest-app-w4`, the coordinated run's A4), against contract
+**`1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/5 sitting 2, closed at `5dd49e5`), as the plan's rule says. The
+sketch it replaces: the card names who and what role, or which version and where, from the platform's field; the honest
+line goes when the object is there and stays when it is absent (an older question), tested as Task 12's card is.*
+
+**What landed** (read at `5dd49e5`): `PendingAction.object: PendingObject | null`, **required, null on a question asked
+before `1.8.0`**. `PendingObject` is one of three, switched on `kind`:
+- `member`: `{ person: NamedPerson, role: 'owner' | 'collaborator' }` (`addMember`: add someone, or change their role);
+- `member-removal`: `{ person: NamedPerson }` (`removeMember`);
+- `deploy`: `{ release: { id, commitSha: string | null }, environment: { id, kind: 'sandbox' | 'staging' | 'production' } }`
+  (`commitSha` null *"when the release is not this project's"*).
+
+`NamedPerson` is `{ namedBy: 'puid' | 'cwlLogin' | 'email' | 'userId', value, member: { userId, displayName } | null }`:
+**`member` is null for a non-member and for nobody alike** (the platform tells no one who has signed in). Only `addMember`,
+`removeMember` and `deploy` declare one (the platform's declaration test); **no operation raises `secret:read` or
+`quota:set` today**, so their questions read `object: null`. The guide's *Showing a person what an agent asked*: *"A person
+is named by `member.displayName` only when they are already a member of the project; anyone else exactly as the request
+named them."*
+
+**Decisions (this task's, ours):**
+- **D15.1. The object, when there, says the act; the action says it only when the object is absent.** `null` (an older
+  question, or `secret:read` and `quota:set`): Task 12's sentence and its honest line, unchanged. A kind we do not know (a
+  newer platform's): the platform's `summary` in mono, as an unknown action is (never dropped, never *"It didn't say"*,
+  which would be untrue).
+- **D15.2. A person by their name when they are a member; else as the request named them, by CWL login or email, in mono**
+  (their words, as an agent's name is); **a PUID or a user id never shown** (C3: neither is anything a person reads; the
+  platform's own sentences carry no PUID): *"someone"*, and the line *"We can't tell who that is."*
+- **D15.3. Which version is its day**, as the Overview names one (`whenOf`, *"the version from 18 September, 3:12pm"*):
+  `getRelease(object.release.id)` in the person's session, read by the page with the questions; **a read that fails is
+  no day** (*"a version"*, and *"We couldn't read which version just now."*); signed out, the page's own. **`commitSha`
+  null** reads no release: *"a version"*, and *"It isn't a version of <App>."* Where it goes, in the walk-through's
+  words: production *"your students"*; staging *"your trying-out address"*; the sandbox *"your draft address"* (only
+  production asks today: `release:deploy` is not one of the four).
+- **D15.4. The role in People's words**: `owner` *"an owner"*, `collaborator` *"a helper"*.
+- **D15.5. *"If you're not sure, say no."* stays on every card**: the object says what was asked, never that it is wise.
+
+**Words proposed** (`words.agents.question`, each **ours, for Rich**, held to C3):
+
+| The object | The card's first line (after *"Your agent 'Claude Code' asked to"*) | Its second line, before *"If you're not sure, say no."* |
+|---|---|---|
+| `member`, a member | *"make Sam Helper an owner of Reading responses."* · *"make Sam Helper a helper on Reading responses."* | — |
+| `member`, not a member | *"add someone with the CWL login* `colleague` *to Reading responses as a helper."* (or *"…with the email* `x@ubc.ca` *…"*; *"…as an owner."*) | — |
+| `member`, by PUID | *"add someone to Reading responses as a helper."* | *"We can't tell who that is."* |
+| `member-removal` | *"take Sam Helper off Reading responses."* (or *"someone with the CWL login …"*, *"someone"*) | *"We can't tell who that is."* for *"someone"* |
+| `deploy`, production | *"let your students have the version from 18 September, 3:12pm."* | — |
+| `deploy`, staging / sandbox | *"put the version from … on your trying-out address."* / *"…on your draft address."* | — |
+| `deploy`, its day unread | *"let your students have a version."* | *"We couldn't read which version just now."* |
+| `deploy`, `commitSha` null | *"let your students have a version."* | *"It isn't a version of Reading responses."* |
+
+**Files:**
+- Modify: `packages/web/src/screens/agents/question.tsx` (+ `question.test.tsx`): the object's sentence; `versionAt`.
+- Modify: `packages/web/src/screens/agents/model.ts` (+ `model.test.ts`): `Asking.versionAt`; `releasesAsked`.
+- Modify: `packages/web/src/screens/agents/agents.tsx` (+ `agents.test.tsx`): each deploy question's release read with the
+  questions.
+- Modify: `packages/web/src/words.ts` (`agents.question.object`); `docs/walkthrough.md` (*An agent of their own*: FE-5
+  landed).
+
+**Interfaces:**
+
+```ts
+// screens/agents/model.ts
+export interface Asking { action; tokenName; whose; versionAt: string | null }  // its release's createdAt (deploy alone)
+/** The releases the questions still waiting name, to read for their day: a deploy's, with a commit. */
+export function releasesAsked(actions: Schemas['PendingAction'][]): string[]
+export function askingOf(actions, tokens, members, readerId, now,
+  released: ReadonlyMap<string, string | null> = new Map()): Asking[]
+// screens/agents/question.tsx
+export function Question(props: { …Task 12's; versionAt: string | null }): JSX.Element
+```
+
+- [ ] **Step 1: Tests, failing first** (`question.test.tsx`, beside Task 12's, which stay as they are for `object: null`):
+  - **who:** a member's `member` object by name and role (*owner* and *helper*), **plain** (no mono); a non-member by CWL
+    login and by email, the value **in mono**; by PUID *"someone"* and *"We can't tell who that is."*, **the PUID nowhere in
+    the card**; a removal by name, and by a user id that is no member (*"someone"*, the id nowhere).
+  - **which version:** production with its day (*"…the version from 18 September, 3:12pm."*, *"today, …"* the same day);
+    staging and the sandbox their addresses; the day unread; `commitSha` null (no release read, the id nowhere).
+  - **the honest line:** with any object, no *"It didn't say"*; `object: null` keeps it (Task 12's tests, unchanged); a
+    kind we do not know says the `summary` in mono, and no *"It didn't say"*.
+  - **every sentence:** `machineryIn(prose())` empty, and *"If you're not sure, say no."*, *"Yes lets it try…"*, the stop
+    time and the presses as Task 12's.
+  - `model.test.ts`: `releasesAsked` lists a pending deploy question's release once, never `commitSha` null, never another
+    kind, never an answered one; `askingOf` carries each one's `createdAt` from `released`, null otherwise.
+  - `agents.test.tsx`: a deploy question's card names its day from `getRelease`, read once per release with the questions;
+    a refused `getRelease` leaves the card without one (and the rest of the page as it is); signed out, the page's own.
+- [ ] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, each
+  edit checked landed, each restored: the object ignored (the new tests red, Task 12's green); `displayName` read for a
+  non-member (the PUID test red); the release's day unread treated as read (the unread test red). **Walk it:** *Agents*
+  in mock mode at 1440 and 375 (the mock's question: `member`, `colleague` by CWL login, no member, a helper).
+- [ ] **Step 5: Commit** `feat(web): their agent's question says who, or which version — FE-5 (a)`.
 
 ---
 
