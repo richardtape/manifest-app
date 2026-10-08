@@ -179,6 +179,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
             changed: [],
             warnings: [],
             sensitive: [],
+            sinceApproved: null,
           }),
         },
         builds: {

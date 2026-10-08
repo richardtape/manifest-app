@@ -150,8 +150,12 @@ export function roundOf(store: Store, conversationId: string): RoundView | null 
 }
 
 /**
- * F6b DECISION 8, AFTER THE REVIEW'S I1: the union over this conversation's runs that began after
- * launch; null unless this one did (a first build's fields are launch's, and an old run's unknown).
+ * F6b DECISION 8, AFTER THE REVIEW'S I1, AND FE-54 (minors m104): null unless this run began after
+ * launch (a first build's fields are launch's, and an old run's unknown). Then the newest commit's
+ * change against the release last approved for production, among this conversation's runs since
+ * launch: the gate's own comparison, so an addition and its own removal cancel. Where the platform
+ * did not say (null: none approved yet, or the mock), or no run kept its word (saved before it), the
+ * union over those runs' commits, as before: it may over-say, never under-say.
  */
 function sensitiveOf(
   store: Store,
@@ -159,10 +163,14 @@ function sensitiveOf(
   detail: RunDetail,
 ): string[] | null {
   if (detail.launched !== true) return null
-  return store
+  const since = store
     .listRuns(conversationId)
     .filter((run) => run.detail?.launched === true)
-    .reduce<string[]>((kept, run) => unionOf(kept, run.detail?.sensitive ?? []), [])
+  const newest = since.findLast((run) => run.detail?.sinceApproved !== undefined)
+  return (
+    newest?.detail?.sinceApproved ??
+    since.reduce<string[]>((kept, run) => unionOf(kept, run.detail?.sensitive ?? []), [])
+  )
 }
 
 /**

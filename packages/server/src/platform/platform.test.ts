@@ -276,6 +276,7 @@ describe('source: the tree, a file, and a commit (M1)', () => {
         },
       ],
       sensitive: [],
+      sinceApproved: null,
     })
     const [dry, real] = fake.seen as [Seen, Seen]
     expect(dry.body).toEqual({
@@ -306,6 +307,59 @@ describe('source: the tree, a file, and a commit (M1)', () => {
       changes: CHANGES,
     })
     expect(answer.sensitive).toEqual(['egress.allow', 'auth.attributes'])
+  })
+
+  it("commit says what it changes against the release last approved for production, from the commit's own answer, never the dry run's (FE-54: sensitiveSinceApproved)", async () => {
+    const fake = await fakePlatform((seen) => {
+      const dryRun = (seen.body as { dryRun?: boolean }).dryRun === true
+      const answer = COMMITTED(dryRun)
+      const body = answer.body as { spec: { sensitiveSinceApproved: unknown } }
+      body.spec.sensitiveSinceApproved = dryRun ? ['services'] : ['auth.attributes']
+      return answer
+    })
+    const answer = await platformSource(fake.origin).commit(TOKEN, PROJECT, {
+      baseCommit: SHA,
+      message: 'Read the calendar',
+      changes: CHANGES,
+    })
+    expect(answer.sinceApproved).toEqual(['auth.attributes'])
+  })
+
+  it.each([
+    ['nothing approved yet (null)', null],
+    ['an empty list: nothing an administrator looks at', []],
+  ])('commit keeps what the platform says: %s', async (_, said) => {
+    const fake = await fakePlatform((seen) => {
+      const answer = COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true)
+      ;(
+        answer.body as { spec: { sensitiveSinceApproved: unknown } }
+      ).spec.sensitiveSinceApproved = said
+      return answer
+    })
+    const answer = await platformSource(fake.origin).commit(TOKEN, PROJECT, {
+      baseCommit: SHA,
+      message: 'Two pages',
+      changes: CHANGES,
+    })
+    expect(answer.sinceApproved).toEqual(said)
+  })
+
+  it('commit with no sensitiveSinceApproved in its answer, or one we cannot read, says nothing of it (null)', async () => {
+    for (const said of [undefined, 'egress.allow', { fields: [] }]) {
+      const fake = await fakePlatform((seen) => {
+        const answer = COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true)
+        ;(
+          answer.body as { spec: { sensitiveSinceApproved?: unknown } }
+        ).spec.sensitiveSinceApproved = said
+        return answer
+      })
+      const answer = await platformSource(fake.origin).commit(TOKEN, PROJECT, {
+        baseCommit: SHA,
+        message: 'Two pages',
+        changes: CHANGES,
+      })
+      expect(answer.sinceApproved).toBeNull()
+    }
   })
 
   it('commit with no sensitiveDiff in its answer says no sensitive field', async () => {

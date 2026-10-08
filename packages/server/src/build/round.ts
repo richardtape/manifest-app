@@ -806,9 +806,12 @@ export function createRounds(deps: RoundDeps): Rounds {
         let code: string | null = null
         try {
           const made = await source.commit(token, projectId, body, calls)
-          // F6b Decision 8: the round's union, said with the move's own save.
+          // F6b Decision 8: the round's union, said with the move's own save; and FE-54's word,
+          // the newest commit's against the release last approved (m104).
           const d = detail(live)
           d.sensitive = unionOf(d.sensitive ?? [], made.sensitive)
+          d.sinceApproved =
+            made.sinceApproved === null ? null : unionOf([], made.sinceApproved)
           return made
         } catch (error) {
           code = codeOf(error)

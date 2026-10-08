@@ -253,10 +253,12 @@ export interface RoundView {
    */
   stopped: { by: { id: string; name: string }; why: 'stopped' | 'removed' } | null
   /**
-   * F6b Decision 8: the sensitive fields this conversation's rounds since launch changed, the union,
-   * in the platform's order (over-said, never under-said: the draft carries them all). `[]` when
-   * none (yet); **null when this round began before the app launched, or we cannot tell**: the page
-   * then says nothing of the kind of change (the review's I1).
+   * F6b Decision 8 and FE-54 (m104): the sensitive fields this conversation's newest commit since
+   * launch changes against the release last approved for production, as the platform's gate compares
+   * them; where the platform did not say, the union over its rounds since launch (over-said, never
+   * under-said). In the platform's order. `[]` when none (yet); **null when this round began before
+   * the app launched, or we cannot tell**: the page then says nothing of the kind of change (the
+   * review's I1).
    */
   sensitive: string[] | null
   /**

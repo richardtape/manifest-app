@@ -25,6 +25,13 @@ export interface Committed {
    * against the newest valid manifest: one commit's delta, S1: M2), in the platform's order.
    */
   sensitive: string[]
+  /**
+   * FE-54: what a release of this commit would change against the release last approved for
+   * production (`spec.sensitiveSinceApproved`, the gate's own comparison: an addition and its own
+   * removal cancel); null when the platform says none was approved yet (the mock always), or says
+   * nothing we can read.
+   */
+  sinceApproved: string[] | null
 }
 
 export interface Source {
@@ -75,6 +82,13 @@ function commitRefusal(error: unknown): Error {
     return new CommitRefused(error.code, error.status, details, error.requestId)
   }
   return refusalFrom(error)
+}
+
+/** FE-54's list as the platform sent it: field names alone, else null (never a guess). */
+function fieldsOf(said: unknown): string[] | null {
+  return Array.isArray(said) && said.every((field) => typeof field === 'string')
+    ? [...(said as string[])]
+    : null
 }
 
 export function platformSource(origin: string): Source {
@@ -152,6 +166,7 @@ export function platformSource(origin: string): Source {
           hint: warning.hint ?? null,
         })),
         sensitive: [...(made.spec?.sensitiveDiff?.fields ?? [])],
+        sinceApproved: fieldsOf(made.spec?.sensitiveSinceApproved),
       }
     },
   }

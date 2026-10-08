@@ -196,6 +196,8 @@ interface Options {
   commit?: (n: number, body: { baseCommit: string; changes: Change[] }) => void
   /** The sensitive fields each landed commit (its nth) changes, as the platform names them (F6b Task 8). */
   sensitive?: (n: number) => string[]
+  /** FE-54: what each landed commit (its nth) changes against the release last approved; null by default (the mock's). */
+  sinceApproved?: (n: number) => string[] | null
   /** F6b Task 9: what the newest valid manifest asks of the people who sign in (getSpec); may throw. */
   asked?: () => { commitSha: string; attributes: string[] }
   /** F6b Task 9: production's registered attributes (getLaunchRecords), null when none. */
@@ -345,6 +347,7 @@ function harness(options: Options, file?: string, store0?: Store) {
         changed: body.changes.map((c) => ({ path: c.path, status: 'added' as const })),
         warnings: [],
         sensitive: options.sensitive?.(commits.length) ?? [],
+        sinceApproved: options.sinceApproved?.(commits.length) ?? null,
       }
     },
   }
@@ -3112,6 +3115,104 @@ describe("the kind of change: the sensitive fields the round's commits change (F
     )
     // Round 3 changed nothing sensitive; the draft still carries round 2's.
     expect(viewOf(h, id)?.sensitive).toEqual(['egress.allow'])
+  })
+})
+
+describe('the kind of change against the release last approved (FE-54; minors m104)', () => {
+  it('an addition and its own removal cancel: the newest commit’s change since approval, not the commits added up', async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [commit(), commit([write('public/post.html', PAGE)]), done()],
+      },
+      // The first commit asks for a detail; the second takes it out again ([Leave it out]'s).
+      sensitive: () => ['auth.attributes'],
+      sinceApproved: (n) => (n === 1 ? ['auth.attributes'] : []),
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toEqual([])
+  })
+
+  it('in the platform’s order, each once', async () => {
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      sensitive: () => [],
+      sinceApproved: () => ['egress.allow', 'quotas', 'services'],
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toEqual(['services', 'egress.allow', 'quotas'])
+  })
+
+  it('the platform not saying (null: nothing approved yet, or the mock): the commits added up, as before, never under-saying', async () => {
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      sensitive: () => ['egress.allow'],
+      sinceApproved: () => null,
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toEqual(['egress.allow'])
+  })
+
+  it("a later round's commit replaces an earlier round's word: the draft against the approved release now", async () => {
+    const { h, id, conversation } = await startedRound({
+      script: { lead: [commit(), done(), commit(), done()] },
+      sensitive: () => ['egress.allow'],
+      sinceApproved: (n) => (n === 1 ? ['egress.allow'] : []),
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toEqual(['egress.allow'])
+
+    h.rounds.start(h.store.getConversation(id, ALICE.id) ?? conversation, TOKEN)
+    await until(
+      () => viewOf(h, id)?.round === 2 && viewOf(h, id)?.status === 'done',
+      () => viewOf(h, id),
+    )
+    // Round 2's commit took it out again: nothing against the approved release.
+    expect(viewOf(h, id)?.sensitive).toEqual([])
+  })
+
+  it('a later round with no commit keeps the newest word of a round since launch; a run saved before FE-54 counts as the commits added up', () => {
+    const h = harness({ script: STRAIGHT })
+    const conversation = agreed(h)
+    const save = (round: number, detail: Partial<RunDetail>) =>
+      h.store.saveRun({
+        id: `run-${round}`,
+        conversationId: conversation.id,
+        round,
+        step: 'answers',
+        moves: 0,
+        tries: {},
+        status: 'done',
+        sessionIds: [],
+        model: null,
+        last: null,
+        sameRefusal: null,
+        detail: { ...NO_DETAIL, launched: true, ...detail } as RunDetail,
+      })
+    save(1, { sensitive: ['services', 'egress.allow'], sinceApproved: ['egress.allow'] })
+    save(2, { sensitive: [] })
+    expect(viewOf(h, conversation.id)?.sensitive).toEqual(['egress.allow'])
+    // The newest word is the platform's null: the commits added up, every round since launch.
+    save(3, { sensitive: ['ai.models'], sinceApproved: null })
+    expect(viewOf(h, conversation.id)?.sensitive).toEqual([
+      'services',
+      'egress.allow',
+      'ai.models',
+    ])
+  })
+
+  it('a round begun before launch still says nothing of the kind', async () => {
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      sinceApproved: () => ['services'],
+      launchedAt: () => null,
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toBeNull()
   })
 })
 

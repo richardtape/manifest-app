@@ -74,6 +74,7 @@ function roundContext(over: Partial<RoundContext> = {}) {
           status: c.op === 'delete' ? ('deleted' as const) : ('added' as const),
         })),
         sensitive: [],
+        sinceApproved: null,
         warnings: [
           {
             code: 'SPEC_FIELD_NOT_ENFORCED',

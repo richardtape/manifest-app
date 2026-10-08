@@ -93,6 +93,12 @@ export interface RunDetail {
    */
   sensitive?: string[]
   /**
+   * FE-54 (minors m104): what the newest landed commit of this run changes against the release last
+   * approved for production (`spec.sensitiveSinceApproved`), in the platform's order; null when the
+   * platform did not say. Absent until a commit lands, and on a run saved before it.
+   */
+  sinceApproved?: string[] | null
+  /**
    * F6b (the review's I1): whether the app had reached its students when this run began; absent
    * until read, and on a run saved before it. Only such a run's fields are a change after launch.
    */
