@@ -466,3 +466,100 @@ describe('the change prompt (walk-through D5, C3)', () => {
     expect(printed[0]).toMatch(/only where it bears on what they asked for now/i)
   })
 })
+
+/**
+ * MINORS m143 (Rich, 2026-10-08, 09:34: *"(b) Every part + names"*; manifest's decisions file,
+ * `daafd05`): m123's once-only re-ask, over every part of a change's plan, and for a name that
+ * looks like code copied from what the draft printed (A1). The second answer is kept as written.
+ */
+describe('m143: asked once more for machinery in any part, or a name copied from what the draft printed', () => {
+  const PRINTED = {
+    lines: [
+      'Error: COURSE_CODE is required and was not injected',
+      '    at getCourseCode (file:///app/server.js:99:11)',
+    ],
+    failure: null,
+  }
+  const SECOND = { ...ANSWER, title: 'Signing in' }
+
+  async function asks(
+    first: Record<string, unknown>,
+    input: ChangeInput = { ...INPUT, printed: PRINTED },
+  ) {
+    const model = scripted({ change: [first, SECOND] })
+    const change = await writeChange(model, input)
+    return { calls: model.calls.length, title: change.title }
+  }
+
+  it.each([
+    [
+      'what students see',
+      { studentsSee: `${CURRENT.studentsSee} It runs in a sandbox.` },
+    ],
+    ['what you see', { youSee: `${CURRENT.youSee} Each instance is listed.` }],
+    ['what it keeps', { itKeeps: `${CURRENT.itKeeps} Kept in a container.` }],
+    ['who gets in', { whoGetsIn: `${CURRENT.whoGetsIn} Staging first.` }],
+    ['AI', { ai: 'None, in production.' }],
+    [
+      'a question only they know',
+      { onlyYouKnow: [{ id: 'q', ask: 'Should the port stay open?' }] },
+    ],
+  ])('machinery in %s: asked once more, and that answer kept', async (_, part) => {
+    expect(await asks({ ...ANSWER, ...part })).toEqual({ calls: 2, title: 'Signing in' })
+  })
+
+  it.each([
+    ['an underscore', 'Signing in works once the app is given its COURSE_CODE.'],
+    ['a dot', 'Signing in works: server.js no longer stops.'],
+    ['camelCase', 'Signing in works: getCourseCode answers.'],
+  ])(
+    'a name copied from what the draft printed, with %s: asked once more',
+    async (_, youSee) => {
+      expect(await asks({ ...ANSWER, youSee })).toEqual({ calls: 2, title: 'Signing in' })
+    },
+  )
+
+  it('a name like code the draft never printed, or one it printed that the plan never uses, asks nothing more', async () => {
+    expect(
+      await asks({ ...ANSWER, youSee: `${CURRENT.youSee} A notes.txt to download.` }),
+    ).toEqual({
+      calls: 1,
+      title: 'Word count',
+    })
+    expect(await asks(ANSWER)).toEqual({ calls: 1, title: 'Word count' })
+  })
+
+  it('without what the draft printed, a name asks nothing more: only machinery does', async () => {
+    expect(
+      await asks(
+        { ...ANSWER, youSee: 'Signing in works once the app is given its COURSE_CODE.' },
+        INPUT,
+      ),
+    ).toEqual({ calls: 1, title: 'Word count' })
+  })
+
+  it("a machinery word the agreement already held, kept word for word, asks nothing more (a theatre app's production)", async () => {
+    const theatre = {
+      ...CURRENT,
+      studentsSee: "The cast list for this term's production.",
+    }
+    expect(
+      await asks(
+        { ...ANSWER, studentsSee: theatre.studentsSee },
+        { ...INPUT, current: theatre, printed: PRINTED },
+      ),
+    ).toEqual({ calls: 1, title: 'Word count' })
+  })
+
+  it('a second answer that still slips is kept as it wrote it: never a third ask', async () => {
+    const slips = {
+      ...ANSWER,
+      youSee: 'Once it is given its COURSE_CODE.',
+      title: 'Still',
+    }
+    const model = scripted({ change: [slips, slips, ANSWER] })
+    const change = await writeChange(model, { ...INPUT, printed: PRINTED })
+    expect(model.calls).toHaveLength(2)
+    expect(change.title).toBe('Still')
+  })
+})

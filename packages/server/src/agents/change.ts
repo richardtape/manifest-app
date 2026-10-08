@@ -186,7 +186,12 @@ export async function writeChange(
       messages,
       checkedAgainst(input.settled.map((s) => s.ask)),
     )
-  const answer = await askAgainForMachinery(await ask(), ask)
+  const answer = await askAgainForSlips(
+    await ask(),
+    ask,
+    input.current,
+    input.printed?.lines ?? [],
+  )
   const plan = {
     ...answer,
     title: answer.title.trim(),
@@ -258,20 +263,82 @@ export function dayOf(at: Date): string {
 }
 
 /**
- * MINORS m123 (Rich, 2026-10-03: *"Re-ask once"*): machinery in what we assumed (C3; on 7100 the
- * plan model wrote *"…the environment variables provided by the platform"*) is asked once more, the
- * same words, as a refused answer is re-asked. That answer is kept as it wrote it, never asked a
- * third time; one the model refuses keeps the first, never lost to it.
+ * MINORS m123 (Rich, 2026-10-03: *"Re-ask once"*), WIDENED BY m143 (Rich, 2026-10-08: *"(b) Every
+ * part + names"*): machinery in any part of a change's plan (C3; on 7100 the plan model wrote
+ * *"…the environment variables provided by the platform"* into what we assumed), or a name that
+ * looks like code copied from what the draft printed (A1: `COURSE_CODE`, `server.js`), is asked
+ * once more, the same words, as a refused answer is re-asked. Only what is new to a part counts:
+ * a word the agreement already held there, kept word for word, asks nothing (a theatre app's
+ * *production*). That answer is kept as it wrote it, never asked a third time; one the model
+ * refuses keeps the first, never lost to it.
  */
-async function askAgainForMachinery(
+async function askAgainForSlips(
   first: z.infer<typeof ChangeAnswer>,
   ask: () => Promise<z.infer<typeof ChangeAnswer>>,
+  current: Plan | null,
+  printed: string[],
 ): Promise<z.infer<typeof ChangeAnswer>> {
-  if (machineryIn(first.assumed.join('\n')).length === 0) return first
+  if (slipsIn(first, current, printed).length === 0) return first
   try {
     return await ask()
   } catch (error) {
     if (error instanceof ModelError) return first
     throw error
   }
+}
+
+/** Each part of a plan as the person reads it: its five rows, what we assumed, its questions. */
+const textsOf = (
+  plan: Pick<Plan, Row | 'assumed' | 'onlyYouKnow'>,
+): Record<string, string> => ({
+  ...Object.fromEntries(ROWS.map((key) => [key, plan[key]])),
+  assumed: plan.assumed.join('\n'),
+  onlyYouKnow: plan.onlyYouKnow.map((q) => q.ask).join('\n'),
+})
+
+/**
+ * m143: THE NAMES IN WHAT THE DRAFT PRINTED THAT LOOK LIKE CODE: four characters or more, with an
+ * underscore (`COURSE_CODE`), a dot between letters (`server.js`) or camelCase (`getCourseCode`).
+ */
+function namesIn(lines: string[]): string[] {
+  const words = lines
+    .join('\n')
+    .split(/[^A-Za-z0-9_.]+/)
+    .map((word) => word.replace(/^\.+|\.+$/g, ''))
+  return [
+    ...new Set(
+      words.filter(
+        (word) =>
+          word.length >= 4 &&
+          /[A-Za-z]/.test(word) &&
+          (word.includes('_') ||
+            /[A-Za-z0-9]\.[A-Za-z]/.test(word) ||
+            /[a-z][A-Z]/.test(word)),
+      ),
+    ),
+  ]
+}
+
+/** `name` in `text` as a word of its own, not inside a longer name. */
+const holds = (text: string, name: string) =>
+  new RegExp(
+    `(?<![A-Za-z0-9_.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`,
+  ).test(text)
+
+/** m143: what in a change's answer is machinery, or a printed name, new to its part. */
+function slipsIn(
+  answer: z.infer<typeof ChangeAnswer>,
+  current: Plan | null,
+  printed: string[],
+): string[] {
+  const before = current === null ? {} : textsOf(current)
+  const names = namesIn(printed)
+  const found: string[] = []
+  for (const [part, text] of Object.entries(textsOf(answer))) {
+    const was = before[part] ?? ''
+    for (const word of machineryIn(text))
+      if (!machineryIn(was).includes(word)) found.push(word)
+    for (const name of names) if (holds(text, name) && !holds(was, name)) found.push(name)
+  }
+  return found
 }
