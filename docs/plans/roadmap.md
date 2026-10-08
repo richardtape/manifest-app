@@ -46,6 +46,11 @@ m16 and m67's guard accepted as they are); m41, m101 (both halves) and m98 (the 
 seventh minors round DONE** that night (`manifest-app-cf`, mock mode, its dated entry): **m134** (F5b part two's first owed fix),
 m136, m135 (the change planner on an app with no plan), **m99 at Rich's 23:31 *"Line only while the press works"***, m73, m106,
 m103, m105; **m45 accepted**; the review's fixes; m137–m139 new. The platform's order after faculty-ready (Rich, 15:28; the U1
-plan placed at 21:48): the UBC AI Gateway (**EXECUTED 2026-10-04**, LiteLLM now 1.102.0, contract unchanged) → **the U1 classification plan,
-NEXT** (Manifest's data classes become UBC's U1 levels, contract 1.7.0, an FE ask then — our next-job row 4) → FE-46/47/5 (**contract 1.8.0**; FE-46 for F5b
-part two; FE-47 and FE-5 for F6b sitting 7) → A1 → B → FE-32 → Phase 3 → A2.
+plan placed at 21:48): the UBC AI Gateway (**EXECUTED 2026-10-04**, LiteLLM now 1.102.0, contract unchanged) → the U1 classification plan
+(**EXECUTED 2026-10-04**, contract 1.7.0; our adoption is the coordinated run's A2) → FE-46/47/5 (**EXECUTING since 2026-10-08** in the
+coordinated run: its sitting 1 closed, `5e15179`; **contract 1.8.0 landed** in its sitting 2, `7a0e47c`; FE-46 for F5b part two; FE-47
+and FE-5 for F6b sitting 7) → A1 → B → FE-32 → Phase 3 → A2. **The coordinated run's A1 DONE** (2026-10-08, `manifest-app-w1`, mock
+mode, `minors.md`'s dated entry): Rich's two `ask-my-notes` defects (the platform roadmap's *Tracked defects found in use*, its
+front-end rows): `ec7cf43` (a plan on the model its session offers, `PLAN_MODEL_NONE` where none), `e25cdd2` (a change's planner
+reads what the draft printed), and m143 at his word (`ac04877`). No W0 (his answer 5); A8's 7100 walk proves both. (*A1* here is
+the run's job, not the platform's A1, production instances.)

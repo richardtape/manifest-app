@@ -4,16 +4,19 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-04, 01:20 PDT, by the platform's coordinator `manifest-af`'s end-of-day sweep, at Rich's word: **the seventh minors round is DONE** (`manifest-app-cf`, `6dd8ba4`; [`minors.md`](./minors.md)'s dated entry: m134, m136, m135, m99 at
-Rich's 23:31 ruling, m45 accepted, m73, m106, m103, m105; m137–m139 new). **F1–F6, F4a and F6b executed; F5b's sittings 1 and 2 done**,
-part two waiting for FE-46. Our server in **mock mode**. **The platform's UBC AI Gateway plan is EXECUTED** (2026-10-04, its close at 01:20, `4032539`): the capable
-model is answered through UBC's gateway, and **the platform's LiteLLM is now 1.102.0** (re-pinned for F32, streamed calls undercharged).
-**The contract is still `1.6.0`** — nothing owed to us. **The platform's NEXT plan is the U1 classification plan** (Rich, 21:48 and 22:21:
-Manifest's data classes become UBC's U1 levels `low | medium | high | very-high`, the old three kept as aliases; approved 23:22): **contract
-`1.7.0`, additive, with an FE ask and a NOTICE at its contract commit** — the platform answers `very-high` where it said `confidential` (its
-S6). **Then FE-46/47/5, whose contract is now `1.8.0`**, then A1, B, FE-32, Phase 3, A2. **7100: real GitHub, its tables EMPTY** (the gateway
-plan's close truncated them; `f5b-measure-1`'s rows are gone and Rich removed its containers at 23:13 — the repository stays on GitHub, his to
-delete). **No coordinator is assumed: with none live, Rich's word is the window**)*:
+**Where things stand** *(2026-10-08, 10:53 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
+([`plans/2026-10-06-coordination.md`](./plans/2026-10-06-coordination.md), approved by Rich 2026-10-08 09:07; his decisions in
+manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`; his answer 8 gives this section, the next-job table and the
+roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest-coord` sends each job its GO, holds 7100,
+7105/7102, the HOLD flag and these two documents, and relays Rich's words with their commit; **a session without a GO does no
+job.** **The contract is `1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/5 sitting 2, Task 2 — FE-5 and FE-53:
+`PendingAction.object`, `PendingObject`, `NamedPerson`, and four REQUIRED fields on `pending_action.created` that a replayed
+pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. Our three `PendingAction` test fixtures read
+`object: null` (`4b41cf9`); reading `object` for real is the run's A4. **The run's A1 is DONE** (below). **A2, the U1 adoption
+(contract 1.7.0)**, is built and rebased, its acceptance running (`manifest-app-w9`, which replaced `manifest-app-w2`, whose session
+exited). **A3, the eighth minors round**, has started. Our server on 7105 is in **mock mode** from the main checkout; Rich's
+edge-mode database is kept as `packages/server/.data/app-edge-ask-my-notes.sqlite`. **7100: real GitHub**, held by the platform's
+sittings in turn until the run's A8 walks it.
 
 - **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
@@ -24,32 +27,35 @@ delete). **No coordinator is assumed: with none live, Rich's word is the window*
 
   | # | Job | Ready? | Waits on | Why here |
   |---|---|---|---|---|
-  | 1 | **Minors, an eighth time** ([`minors.md`](./minors.md)'s last dated entry, *Skipped, and why*): **m137** (the panel's shown-again read and the students' side), **m138** (a reading during a press pins m101's `named`), **m139** (a quiet read that fails in part), all S and needing no ruling; **m104 closes when FE-54 lands**, **m130 and m131 when FE-53 does**; m111 and m92 need 7100; m97 a store change (larger) | Ready (mock mode) at Rich's word (or a coordinator's) | a FREE for its Vitest | While row 2 waits; the rest need Rich, 7100 or the platform |
-  | 2 | F5b part two (its sittings 3–5); m134, owed first, fixed (`f191d2b`) | Blocked | the platform building **FE-46** (its spec action **applied** at Rich's word, manifest `8def435`), placed after the U1 plan, itself after the UBC AI Gateway plan (EXECUTED 2026-10-04) — Rich's 15:28 and 21:48 order; the FE-46/47/5 plan is approved, FE-54 its Task 2b, its contract now `1.8.0` | His order. Sitting 1's corrections (S1) are in the plan |
-  | 3 | F6b sitting 7: FE-47's *[Ask for it]*, FE-5 (a)'s question naming who | Blocked | the platform landing FE-47 and FE-5 (a) (spec actions applied, `8def435`), placed after the U1 plan (Rich, 21:48), in the approved FE-46/47/5 plan | Does not hold F6b open (F6b is executed) |
-  | 4 | **The U1 adoption**: contract `1.7.0` — U1's level names (`low`, `medium`, `high`, `very-high`) read and written, the old three as aliases; the platform's FE ask names the screens (the lead agent's `lead.ts:125` line, FE-36's words) | Blocked | the platform's U1 plan committing its contract (its Task 1; a NOTICE comes to our live session) | Before F5b part two and F6b sitting 7, since FE-46/47/5 builds on `1.8.0` |
+  | 1 | **Minors, an eighth time** ([`minors.md`](./minors.md)): **m137**, **m138**, **m139**, and A1's m140–m142, m144 where small and needing no ruling | **In progress** — the run's A3 (`manifest-app-w3`, worktree `manifest-app-w3`) | — | The run's order |
+  | 2 | F5b part two (its sittings 3–5); m134, owed first, fixed (`f191d2b`) | Blocked | the platform's FE-46/47/5 **sitting 3** (Tasks 4, 5, 8a: the team's step, the mock's `with-team` stage); its sitting 1 closed (`5e15179`), sitting 2 under way (contract `1.8.0` landed, `7a0e47c`) — then the run's A5 (sitting 3), A6 (sitting 4), A8 (sitting 5 and the joint 7100 walk) | His order. Sitting 1's corrections (S1) are in the plan |
+  | 3 | F6b sitting 7, **split at Rich's word (2026-10-06)**: **7a** = Task 15, FE-5 (a)'s question naming who; **7b** = Task 14, FE-47's *[Ask for it]* | Blocked | 7a: the platform's sitting 2 closing (FE-5 landed in `7a0e47c`), then the run's A4 (with m104 by FE-54, m130/m131 by FE-53); 7b: the platform's sitting 4 (FE-47), then the run's A7 | Does not hold F6b open (F6b is executed) |
+  | 4 | **The U1 adoption**: contract `1.7.0` — U1's level names read and written, the old three as aliases; the platform's FE ask | **In progress** — the run's A2 (`manifest-app-w9`, branch `a2-u1-adoption` in worktree `manifest-app-w2`) | its acceptance and merge | Before F5b part two and F6b sitting 7 |
   | — | **For Rich:** FE-55 (carry it or not); `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
     file inside the same command (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] &&
-    pnpm test …`), never `cat` it beside the run. Step 0: contract **1.6.0**, 72 operations, **143 codes**, adopted whole
-    (the faculty-ready adoption's four parts).
+    pnpm test …`), never `cat` it beside the run. Step 0: contract **1.8.0** (manifest `7a0e47c`), 72 operations, **143 codes**;
+    1.6.0 adopted whole (the faculty-ready adoption's four parts), 1.7.0 by the run's A2, 1.8.0 by its A4.
 - **DOING A SITTING ON 7100** (none queued now; the steps F6's walk, F6b's sittings 1 and 6 and F5b's sitting 1 proved,
   gathered from §2, §7 and the plans; F5b sitting 1's throwaway script, `f5b-measure.mts`, was its session's own):
   1. **Rich's word, every time.** If a platform session is live, ask it for a window: no restart of the control plane, no
      test tier, no `make verify`, and our Vitest held in its windows. If none is live, Rich's word is the window. Never
      run anything in `/Users/rich/Developer/manifest`: read it.
-  2. **7100 now** (2026-10-04 01:19, measured by `manifest-af`): **its tables are EMPTY** — 0 projects, 0 users, operator no administrator —
-     after the UBC AI Gateway plan's close; real GitHub; **30 project-less `mf-` demo containers and 22 Docker networks** (the platform's
-     `ci-acceptance` apps). `f5b-measure-1` and `f6b-measure-1` stay on GitHub, Rich's to remove. **Every restart of the control plane signs
-     everyone out.** Read the latest close-out before planning a walk.
+  2. **7100 now** (2026-10-08, the coordinated run): **real GitHub**, held by the platform's FE-46/47/5 sittings in turn until the
+     run's A8; every platform `pnpm test` truncates its tables (Rich's archived `ask-my-notes` went at P0's run, his answer 5).
+     `f5b-measure-1` and `f6b-measure-1` stay on GitHub, Rich's to remove. **Every restart of the control plane signs everyone
+     out.** Read the latest close-out before planning a walk.
   3. **Our server to edge mode, and say so:**
      - stop the mock-mode tree by pid (§7);
      - move `packages/server/.data/app.sqlite` (and its `-wal`, `-shm`) aside under the sitting's name;
-     - start `nohup pnpm dev` from the main checkout, its log in your scratchpad. **Edge mode's `whoIs` asks through the
-       edge** (`Config.sessionOrigin`, `https://app.manifest.internal`; the start line says *"who at …"*), so the edge must
-       be up, and Node trusts its CA by `--use-system-ca` (the System keychain's *Caddy Local Authority*).
+     - start `nohup pnpm dev` from the main checkout, its log in your scratchpad, **with no `MANIFEST_APP_PLAN_MODEL`**: since
+       the coordinated run's A1 (`ec7cf43`) a plan or a change is written on the model its session offers (`default-chat` when
+       listed, else the most capable it lists, else our own `PLAN_MODEL_NONE`), so the platform's stop-gap (manifest's `.env` 2g,
+       its RUNBOOK's start line: theirs to sweep) is not needed; passed, it names only the first choice. **Edge mode's `whoIs`
+       asks through the edge** (`Config.sessionOrigin`, `https://app.manifest.internal`; the start line says *"who at …"*), so
+       the edge must be up, and Node trusts its CA by `--use-system-ca` (the System keychain's *Caddy Local Authority*).
 
      Back to mock mode at the end, said.
   4. **People and an app:**
@@ -76,6 +82,17 @@ delete). **No coordinator is assumed: with none live, Rich's word is the window*
   7. **Before a click on an app our fresh database never saw** (F6b sitting 6): moving `app.sqlite` aside forgets every id
      our page minted before, so *Agents* would list old tokens under *Your agents*: **`together-7100.ts tidy` revokes every
      active token our server does not know, as its minter**.
+- **The coordinated run's A1, Rich's two `ask-my-notes` defects, DONE** (2026-10-08, `manifest-app-w1`, mock mode; the
+  record: [`minors.md`](./minors.md)'s dated entry): **a `high` or `very-high` app's change is planned again** (`ec7cf43`: the
+  model its session offers; our own `PLAN_MODEL_NONE` where none, never *"waiting on a Manifest administrator"*), **a
+  change's planner reads what the draft printed last** (`e25cdd2`: the sandbox's last 50 lines, the latest 4,000 characters,
+  as the app's own words), and **m143 at Rich's *"(b) Every part + names"*** (`ac04877`: the re-ask over every part of a
+  change's plan and a printed name like code). No W0 (Rich's answer 5); **A8's 7100 walk proves both, a `very-high` change
+  among them** (m141). **Ours, for Rich:** `PLAN_MODEL_NONE`'s sentence. New minors **m140** (the round's own "no model"
+  still says administrator), **m141** (the plan's deadlines on other models, unmeasured), **m142** (the lead never reads
+  the output), **m144** (a round ending after its app's DELETE fails its foreign key, `INTERNAL`, unseen; found in the
+  acceptance). 2965 tests twice; the seven acceptance scripts in mock mode at `4b41cf9`, the counts of every round before;
+  contract 1.8.0's fixtures adopted in three tests (`4b41cf9`).
 - **Minors, a seventh round, DONE** (2026-10-03, late evening, `manifest-app-cf`, mock mode, coordinated by `manifest-af`; the
   record: [`minors.md`](./minors.md)'s dated entry): **m134** (`f191d2b`: no production registration *in force*, read from
   `readiness.ts`), **m136** (`25f045e`, `c1a0705`: the panel's shown-again read; the facts' live region filled only when a
@@ -399,6 +416,13 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     plane yourself. Every platform sitting's first test run truncates its database.
   - **The laptop's on-premise model is `qwen3.8:27b`**; the capable model `default-chat-large`, read from
     `session.models`. **The platform's `make doctor` asks our `GET /api/__doctor`**: keep it.
+- **The machine** *(2026-10-08, the coordinated run)*: **our server on 7105 rests in mock mode from the main checkout**,
+  with our mock on 7102; each acceptance holder runs its own from its worktree and restores main's after (the coordinator's
+  ledger, `manifest/.superpowers/sdd/coordination/ledger.md`, has the pids). **Rich's edge-mode database is kept** as
+  `packages/server/.data/app-edge-ask-my-notes.sqlite` (and `-wal`, `-shm`): his `ask-my-notes` conversations (2026-10-05).
+  His edge-mode server (PID 51537, with the stop-gap) was stopped by Rich at ~09:13 on 2026-10-08 (the classifier refused it
+  to A1); `ask-my-notes` itself was archived on 7100 (instructor, 2026-10-06 16:04). A1's acceptance database is kept beside
+  it as `app-a1-acceptance.sqlite`. *What follows is the machine as of 2026-10-03:*
 - **The machine** *(2026-10-03, ~15:30 PDT)*:
   - **Our server on 7105 is in MOCK mode** (`nohup pnpm dev:mock` from the main checkout, one watcher, started 05:07, its log
     in the 1.6.0 adoption's scratchpad, `…/scratchpad/adopt-160/dev-mock.log`; `tsx watch` has restarted it on every server
@@ -541,7 +565,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**2878 tests, 109 files**, at `3066286`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**2965 tests, 109 files**, at `ac04877`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
