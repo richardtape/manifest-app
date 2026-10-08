@@ -3037,7 +3037,12 @@ describe("the kind of change: the sensitive fields the round's commits change (F
     await untilStatus(h, id, 'done')
     expect(viewOf(h, id)?.sensitive).toEqual(['ai.models', 'blueprint', 'quotas'])
 
-    const plain = await startedRound({ script: STRAIGHT, autoBuild: true })
+    // None, as the platform says it since 1.8.0 (FE-54): nothing against the approved release.
+    const plain = await startedRound({
+      script: STRAIGHT,
+      sinceApproved: () => [],
+      autoBuild: true,
+    })
     await untilStatus(plain.h, plain.id, 'done')
     expect(viewOf(plain.h, plain.id)?.sensitive).toEqual([])
   })
@@ -3153,6 +3158,17 @@ describe('the kind of change against the release last approved (FE-54; minors m1
     })
     await untilStatus(h, id, 'done')
     expect(viewOf(h, id)?.sensitive).toEqual(['egress.allow'])
+  })
+
+  it('the platform’s null after launch (its gate’s no-baseline asks an administrator) with nothing in the commits: nothing said, never “straight to your students” (the review’s I1)', async () => {
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      sensitive: () => [],
+      sinceApproved: () => null,
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(viewOf(h, id)?.sensitive).toBeNull()
   })
 
   it("a later round's commit replaces an earlier round's word: the draft against the approved release now", async () => {

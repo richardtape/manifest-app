@@ -153,9 +153,11 @@ export function roundOf(store: Store, conversationId: string): RoundView | null 
  * F6b DECISION 8, AFTER THE REVIEW'S I1, AND FE-54 (minors m104): null unless this run began after
  * launch (a first build's fields are launch's, and an old run's unknown). Then the newest commit's
  * change against the release last approved for production, among this conversation's runs since
- * launch: the gate's own comparison, so an addition and its own removal cancel. Where the platform
- * did not say (null: none approved yet, or the mock), or no run kept its word (saved before it), the
- * union over those runs' commits, as before: it may over-say, never under-say.
+ * launch: the gate's own comparison, so an addition and its own removal cancel. Where no run kept
+ * its word (saved before it), the union over those runs' commits, as before. **Where the platform
+ * said null** (the mock always; after launch, its gate's *no baseline*, which asks an administrator
+ * whatever changed: A4's review, I1), the union only when it names something (it may over-say),
+ * else null, so the page says nothing: never *"straight to your students"* on the platform's null.
  */
 function sensitiveOf(
   store: Store,
@@ -166,11 +168,14 @@ function sensitiveOf(
   const since = store
     .listRuns(conversationId)
     .filter((run) => run.detail?.launched === true)
-  const newest = since.findLast((run) => run.detail?.sinceApproved !== undefined)
-  return (
-    newest?.detail?.sinceApproved ??
-    since.reduce<string[]>((kept, run) => unionOf(kept, run.detail?.sensitive ?? []), [])
+  const said = since.findLast((run) => run.detail?.sinceApproved !== undefined)?.detail
+    ?.sinceApproved
+  if (Array.isArray(said)) return said
+  const union = since.reduce<string[]>(
+    (kept, run) => unionOf(kept, run.detail?.sensitive ?? []),
+    [],
   )
+  return said === null && union.length === 0 ? null : union
 }
 
 /**

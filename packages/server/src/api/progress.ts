@@ -255,10 +255,10 @@ export interface RoundView {
   /**
    * F6b Decision 8 and FE-54 (m104): the sensitive fields this conversation's newest commit since
    * launch changes against the release last approved for production, as the platform's gate compares
-   * them; where the platform did not say, the union over its rounds since launch (over-said, never
-   * under-said). In the platform's order. `[]` when none (yet); **null when this round began before
-   * the app launched, or we cannot tell**: the page then says nothing of the kind of change (the
-   * review's I1).
+   * them; where the platform did not say, the union over its rounds since launch (over-said). In the
+   * platform's order. `[]` when none (yet); **null when this round began before the app launched, or
+   * we cannot tell** (the platform's null with nothing to name: A4's review, I1): the page then says
+   * nothing of the kind of change (F6b's review, I1).
    */
   sensitive: string[] | null
   /**
