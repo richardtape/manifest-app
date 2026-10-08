@@ -1,8 +1,8 @@
 import type { Schemas } from '@manifest/contract'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
-import { refusalOf } from '../../platform/refusal.js'
+import { refusalOf, refusedLine } from '../../platform/refusal.js'
 import { words } from '../../words.js'
 import { kindWords } from '../building/kind.js'
 import { CLOCK_IDS, rowsOf, type Row } from '../going-live/checklist.js'
@@ -27,9 +27,18 @@ const k = words.building.kind
 const approvalUnmet = (readiness: Schemas['LaunchReadiness']) =>
   readiness.items.some((i) => i.id === 'admin-approval' && i.state === 'unmet')
 
-/** What the panel read, in the person's session: the checklist, both versions' days, a decision. */
+/**
+ * What the panel read, in the person's session: the checklist, the live address, both versions'
+ * days, a decision.
+ */
 type Reading = {
   readiness: Schemas['LaunchReadiness']
+  /**
+   * MINORS m137: the version the live address serves, read in the panel's own reading (a colleague
+   * may have let the students have it while they were away); `told` is the Overview's beside it.
+   */
+  served: string | null
+  told: string | null
   /** The version on trying-out (the candidate), and the one the students have: their days. */
   trying: string | null
   students: string | null
@@ -88,10 +97,32 @@ export function NewVersion({
   // Said once: a gate refusal draws the press again, and it is not "back" again then (m10).
   const [back, setBack] = useState(arrived)
   const heading = useId()
-  const served = asServed(production, true).instance?.releaseId ?? null
+  // The students' version as the Overview read it: a reason to read again when it changes.
+  const told = asServed(production, true).instance?.releaseId ?? null
+  // The last reading, for one that cannot read the live address this time.
+  const last = useRef<Reading | null>(null)
+  last.current = reading
 
   useEffect(() => {
     let live = true
+    const before = last.current
+    /**
+     * MINORS m137: THE LIVE ADDRESS, READ HERE: shown again, the Overview's is not read again. Not
+     * read this time, the panel's last word for it, unless the Overview has read it since.
+     */
+    const address = async (): Promise<string | null> => {
+      try {
+        const found = (await platform.listEnvironments(project.id)).find(
+          (e) => e.kind === 'production',
+        )
+        if (found !== undefined) return asServed(found, true).instance?.releaseId ?? null
+      } catch (error) {
+        const refusal = refusalOf(error)
+        if (refusal.kind === 'signed-out') throw error
+        if (refusal.kind === 'refused') console.warn(refusedLine(refusal))
+      }
+      return before !== null && before.told === told ? before.served : told
+    }
     const day = async (releaseId: string) => {
       try {
         return whenOf((await platform.getRelease(releaseId)).createdAt, now(), timeZone)
@@ -114,7 +145,10 @@ export function NewVersion({
       }
     }
     const read = async (): Promise<Reading> => {
-      const readiness = await platform.getLaunchReadiness(project.id)
+      const [readiness, served] = await Promise.all([
+        platform.getLaunchReadiness(project.id),
+        address(),
+      ])
       const candidate = readiness.candidateReleaseId
       const [trying, students, sign] = await Promise.all([
         candidate === null ? null : day(candidate),
@@ -123,7 +157,7 @@ export function NewVersion({
         approvalUnmet(readiness) && candidate !== null ? decision(candidate) : null,
       ])
       const { decided, unread } = sign ?? { decided: null, unread: null }
-      return { readiness, trying, students, decided, unread }
+      return { readiness, served, told, trying, students, decided, unread }
     }
     read().then(
       (value) => {
@@ -140,7 +174,7 @@ export function NewVersion({
       live = false
     }
     // `now` is a clock, read once per reading: never a reason to read again.
-  }, [platform, project.id, served, attempt, timeZone, expire])
+  }, [platform, project.id, told, attempt, timeZone, expire])
 
   const readAgain = useCallback(() => setAttempt((n) => n + 1), [])
   // MINORS m136: SHOWN AGAIN, READ AGAIN (Going live's Decision 16): a version put on trying-out
@@ -170,7 +204,7 @@ export function NewVersion({
   if (reading === null) return null
   const { readiness } = reading
   const candidate = readiness.candidateReleaseId
-  const waiting = readiness.launched && candidate !== null && candidate !== served
+  const waiting = readiness.launched && candidate !== null && candidate !== reading.served
   if (!held && !waiting) return null
 
   const owner = role === 'owner'

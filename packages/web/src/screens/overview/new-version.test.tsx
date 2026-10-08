@@ -97,6 +97,13 @@ function stage(
 ) {
   const calls: [string, ...unknown[]][] = []
   const read = () => (typeof readiness === 'function' ? readiness() : readiness)
+  // The live address as the platform has it: a deploy that answers healthy serves its version there
+  // (minors m137: the panel reads it in its own reading).
+  let live = PRODUCTION
+  const serve = (releaseId: string) => {
+    live = { ...live, instance: { ...live.instance!, releaseId } }
+  }
+  const deploy = over.deploy
   const base: Partial<Platform> = {
     getLaunchReadiness: (...args) => {
       calls.push(['getLaunchReadiness', ...args])
@@ -106,7 +113,17 @@ function stage(
     getApproval: () => Promise.reject(refused(404, 'NOT_FOUND')),
     listInstances: (environmentId) =>
       Promise.resolve({ environmentId, instances: [], truncated: false }),
+    listEnvironments: () => Promise.resolve([live]),
     ...over,
+    ...(deploy === undefined
+      ? {}
+      : {
+          deploy: async (...args: Parameters<Platform['deploy']>) => {
+            const answered = await deploy(...args)
+            if (answered.state === 'healthy') serve(answered.releaseId)
+            return answered
+          },
+        }),
   }
   const platform = new Proxy(base, {
     get: (target, key: string) => target[key as keyof Platform] ?? never,
@@ -114,7 +131,7 @@ function stage(
   const ours = new Proxy({} as Partial<Ours>, {
     get: (target, key: string) => target[key as keyof Ours] ?? never,
   }) as Ours
-  return { platform, ours, calls }
+  return { platform, ours, calls, serve }
 }
 
 function draw(
@@ -894,23 +911,25 @@ describe('the review of m136 (M1): the facts are said only when a landed moment 
   })
 })
 
+const visibility = (state: 'visible' | 'hidden') =>
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  })
+/** The page hidden, or shown again (m136: the panel's quiet reading). */
+const showAgain = async (state: 'visible' | 'hidden' = 'visible') => {
+  visibility(state)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
 describe('minors m136: shown again, the panel reads again', () => {
   /** The version a colleague put on trying-out while they were away, from today at 11:00am. */
   const NEWER: Schemas['Release'] = {
     ...fixtures.RELEASE,
     id: '88888888-8888-4888-8888-888888888883',
     createdAt: '2026-10-03T18:00:00.000Z',
-  }
-  const visibility = (state: 'visible' | 'hidden') =>
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      get: () => state,
-    })
-  const showAgain = async (state: 'visible' | 'hidden' = 'visible') => {
-    visibility(state)
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
   }
   afterEach(() => Reflect.deleteProperty(document, 'visibilityState'))
 
@@ -957,5 +976,78 @@ describe('minors m136: shown again, the panel reads again', () => {
     view.unmount()
     await showAgain()
     expect(s.calls).toHaveLength(1)
+  })
+})
+
+describe('minors m137: shown again, the panel reads the live address itself', () => {
+  /** The version put on trying-out while they were away, from today at 11:00am. */
+  const NEWER: Schemas['Release'] = {
+    ...fixtures.RELEASE,
+    id: '88888888-8888-4888-8888-888888888883',
+    createdAt: '2026-10-03T18:00:00.000Z',
+  }
+  const getRelease = (id: string) =>
+    Promise.resolve(id === NEWER.id ? NEWER : id === NEW.id ? NEW : OLD)
+  afterEach(() => Reflect.deleteProperty(document, 'visibilityState'))
+
+  it('a colleague let the students have it while they were away: shown again, nothing waits, and no press sends it again', async () => {
+    let readiness = SELF_SERVE
+    const s = stage(() => readiness)
+    const view = draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    // The Overview is not read again: its live address still serves OLD.
+    s.serve(NEW.id)
+    readiness = { ...SELF_SERVE, baselineReleaseId: NEW.id }
+    await showAgain()
+    await waitFor(() => expect(view.container.textContent).toBe(''))
+    expect(screen.queryByRole('button', { name: PRESS })).toBeNull()
+  })
+
+  it('and put a later one on trying-out: the students’ version is the one they have now', async () => {
+    let readiness = SELF_SERVE
+    const s = stage(() => readiness, { getRelease })
+    draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    s.serve(NEW.id)
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id, baselineReleaseId: NEW.id }
+    await showAgain()
+    expect(
+      await screen.findByText(
+        'The version from today, 11:00am is on your trying-out address. Your students have the version from today, 9:00am.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
+  })
+
+  it('shown again and the live address not read this time: what the panel last read stands, never the Overview’s older one', async () => {
+    let readiness = SELF_SERVE
+    let failing = false
+    const s = stage(() => readiness, { getRelease })
+    const listed = s.platform.listEnvironments
+    s.platform.listEnvironments = (projectId) =>
+      failing ? Promise.reject(refused(500, 'INTERNAL')) : listed(projectId)
+    draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    s.serve(NEW.id)
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id, baselineReleaseId: NEW.id }
+    await showAgain()
+    const later =
+      'The version from today, 11:00am is on your trying-out address. Your students have the version from today, 9:00am.'
+    expect(await screen.findByText(later)).toBeTruthy()
+    failing = true
+    const reads = s.calls.length
+    await showAgain()
+    await waitFor(() => expect(s.calls.length).toBeGreaterThan(reads))
+    await act(async () => undefined)
+    expect(screen.getByText(later)).toBeTruthy()
+  })
+
+  it('the live address not read at first: the Overview’s, as before', async () => {
+    const s = stage(SELF_SERVE, {
+      listEnvironments: () => Promise.reject(refused(500, 'INTERNAL')),
+    })
+    draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
   })
 })
