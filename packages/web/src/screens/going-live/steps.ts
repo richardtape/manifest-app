@@ -33,6 +33,8 @@ export type StepKind =
   | 'change'
   /** The assessment sent back by the Privacy Office (`draft` again, its day sent kept). */
   | 'sent-back'
+  /** (S3) Handed back by the Manifest team, unsubmitted (FE-46 (i)): `draft` again, `sentAt` kept. */
+  | 'handed-back'
   | 'expired'
   | 'done'
   /** Done on its record, unmet on the checklist (F5's S3). */
@@ -110,6 +112,12 @@ function vancouverDay(date: Date): number {
     .split('-')
     .map(Number)
   return Date.UTC(y!, m! - 1, d!) / 86_400_000
+}
+
+/** A record's moment as its Vancouver day (NaN when it cannot be read, which compares as false). */
+const dayOf = (at: string): number => {
+  const date = new Date(at)
+  return Number.isNaN(date.getTime()) ? Number.NaN : vancouverDay(date)
 }
 
 /**
@@ -273,10 +281,29 @@ function own(
 
   switch (record.state as string) {
     case 'draft':
-      // (S1: M1, read from the platform's `recordPrivacyAssessment`: a return to `draft` keeps the
-      // day it was sent, and nothing else does.) Sent back by the Privacy Office.
-      if (record.submittedAt !== null)
+      // (S1: M1, measured: a return to `draft` keeps the day it went to UBC.) Sent back by the
+      // Privacy Office: it went to UBC on or after the day it was last sent to the Manifest team.
+      if (
+        record.submittedAt !== null &&
+        (record.sentAt === null || dayOf(record.submittedAt) >= dayOf(record.sentAt))
+      )
         return theirs('sent-back', s.sentBack, s.sentBackNote, s.teamHasIt)
+      // (S3, FE-46 (i)) Handed back by the Manifest team: sent to them since any submission, and
+      // drafted still, so theirs to check and send again.
+      if (record.sentAt !== null && drafted)
+        return sending
+          ? {
+              ...base,
+              kind: 'handed-back',
+              state: 'attention',
+              owner: s.owners.you,
+              chip: s.readyChip,
+              label: s.handedBack,
+              meta: '',
+              note: s.handedBackNote,
+              action: 'check-and-send',
+            }
+          : theirs('handed-back', s.handedBack, s.handedBackNote, s.teamHasIt)
       return sending
         ? {
             ...base,
@@ -289,9 +316,8 @@ function own(
             action: 'check-and-send',
           }
         : notStarted('drafted')
-    case 'sent': {
-      // (FE-46) Our proposal's shape, `state: 'sent'` and `sentAt`: renamed at sitting 3's Step 0.
-      const sentAt = (record as { sentAt?: string | null }).sentAt ?? null
+    case 'sent':
+      // FE-46 as it landed (contract 1.8.0): with the Manifest team since the owner's send.
       return {
         ...base,
         kind: 'sent',
@@ -299,9 +325,8 @@ function own(
         owner: s.owners.team,
         chip: s.withTeam,
         note: words.onward,
-        ...wait(sentAt, s.sent),
+        ...wait(record.sentAt, s.sent),
       }
-    }
     case 'submitted':
       return {
         ...base,
@@ -470,6 +495,7 @@ export function phraseOf(step: Step): string {
       return p.with(s.owners.team, waited)
     case 'asked':
     case 'sent-back':
+    case 'handed-back':
     case 'expired':
     case 'done-unmet':
       return step.state === 'attention' ? p.yours : p.with(s.owners.team, null)

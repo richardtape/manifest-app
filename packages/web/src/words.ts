@@ -952,6 +952,9 @@ export const words = {
       /** The assessment sent back (`draft` again, its day sent kept). */
       sentBack: 'The Privacy Office sent it back.',
       sentBackNote: 'The Manifest team will be in touch about why.',
+      /** (S3, FE-46 (i)) Handed back by the Manifest team, unsubmitted. Ours, for Rich. */
+      handedBack: 'The Manifest team handed it back.',
+      handedBackNote: 'They’ll be in touch about why.',
       runOut: {
         said: 'Its registration has run out.',
         who: 'The Manifest team renews it.',

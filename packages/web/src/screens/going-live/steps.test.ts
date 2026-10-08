@@ -48,6 +48,10 @@ const draftedPia = () =>
     reviewer: null,
     approvedAt: null,
     externalTicketRef: null,
+    // FE-46 (1.8.0): never sent to the Manifest team either (the fixture's is sent, then submitted).
+    sentAt: null,
+    sentBy: null,
+    gapAnswers: null,
     submittedAt: null,
     submittedBy: null,
     draft: fixtures.assessmentDraft(DRAFTED_AT),
@@ -63,6 +67,9 @@ const draftedIam = (
     certExpiresAt: null,
     state: 'draft',
     externalTicketRef: null,
+    sentFrom: null,
+    sentAt: null,
+    sentBy: null,
     submittedAt: null,
     submittedBy: null,
     package: fixtures.registrationPackage(environment, stage, DRAFTED_AT),
@@ -468,12 +475,13 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
   })
 
   it('(FE-46) with the Manifest team: sent on its day, waiting since, and who it goes to next', () => {
-    // FE-46's proposed shape (`state: 'sent'`, `sentAt`): renamed at sitting 3's Step 0.
-    const sent = {
-      ...PIA({ submittedAt: null }),
+    // FE-46 as it landed (contract 1.8.0): our proposal's names, `state: 'sent'` and `sentAt`.
+    const sent = PIA({
       state: 'sent',
       sentAt: '2026-10-03T19:00:00.000Z',
-    } as unknown as Schemas['PrivacyAssessment']
+      submittedAt: null,
+      submittedBy: null,
+    })
     expect(
       one('assessment', {
         records: records({ privacyAssessment: sent }),
@@ -490,6 +498,85 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       note: 'They send it on to UBC’s Privacy Office.',
       action: null,
     })
+  })
+
+  /**
+   * F5b sitting 3 (S3): FE-46 (i), the Manifest team may hand a send back unsubmitted (`….returned`):
+   * the assessment is `draft` again with its draft and its `sentAt` kept, and `submittedAt` as it was
+   * (null, or an earlier submission's). Told from the Privacy Office's sending back (S1: M1, `draft`
+   * with `submittedAt` kept) by the days: sent back by the Office when it went to UBC on or after the
+   * Vancouver day of the last send to the team; handed back by the team when the last send to the
+   * team came after any submission. The draft is still there, so it is theirs to check and send.
+   */
+  describe('(S3) handed back by the Manifest team (FE-46 (i))', () => {
+    const handedBack = (submittedAt: string | null) =>
+      PIA({
+        state: 'draft',
+        approvedAt: null,
+        externalTicketRef: null,
+        sentAt: '2026-10-02T17:00:00.000Z',
+        submittedAt,
+        submittedBy: null,
+        draft: fixtures.assessmentDraft(DRAFTED_AT),
+      })
+    it.each([
+      ['never submitted', null],
+      ['after an earlier submission came back', '2026-09-18T19:00:00.000Z'],
+    ])('%s: needs you, check it and send it again, and why', (_, submittedAt) =>
+      expect(
+        one('assessment', {
+          records: records({ privacyAssessment: handedBack(submittedAt) }),
+          readiness: readiness(UNMET_PIA),
+          sending: true,
+        }),
+      ).toMatchObject({
+        kind: 'handed-back',
+        state: 'attention',
+        owner: 'you',
+        chip: 'Ready for you',
+        label: 'The Manifest team handed it back.',
+        note: 'They’ll be in touch about why.',
+        action: 'check-and-send',
+        admission: false,
+      }),
+    )
+    it('sent to UBC the same Vancouver day as the last send, then back: the Privacy Office’s', () =>
+      expect(
+        one('assessment', {
+          records: records({
+            privacyAssessment: PIA({
+              state: 'draft',
+              approvedAt: null,
+              sentAt: '2026-10-02T16:00:00.000Z',
+              submittedAt: '2026-10-02T19:00:00.000Z',
+            }),
+          }),
+          readiness: readiness(UNMET_PIA),
+          sending: true,
+        }),
+      ).toMatchObject({ kind: 'sent-back', label: 'The Privacy Office sent it back.' }))
+    it('part one (sending: false): with the Manifest team, nothing to press', () =>
+      expect(
+        one('assessment', {
+          records: records({ privacyAssessment: handedBack(null) }),
+          readiness: readiness(UNMET_PIA),
+        }),
+      ).toMatchObject({
+        kind: 'handed-back',
+        state: 'waiting',
+        owner: 'the Manifest team',
+        action: null,
+      }))
+    it('in another page’s sentence: waiting for you', () =>
+      expect(
+        phraseOf({
+          ...one('assessment', {
+            records: records({ privacyAssessment: handedBack(null) }),
+            readiness: readiness(UNMET_PIA),
+            sending: true,
+          }),
+        }),
+      ).toBe('waiting for you'))
   })
 
   it('with UBC, done and done-unmet read as in part one, without the admission', () => {
@@ -846,6 +933,9 @@ describe('the property: exactly one current step while any is not done', () => {
     draftedPia(),
     PIA(),
     PIA({ state: 'draft', approvedAt: null }),
+    // FE-46: with the Manifest team, and handed back by them (S3).
+    PIA({ state: 'sent', submittedAt: null, submittedBy: null }),
+    { ...draftedPia(), sentAt: '2026-10-02T17:00:00.000Z' },
     PIA({ state: 'approved', approvedAt: '2026-10-01T19:00:00.000Z' }),
   ]
   const registrations = (env: 'staging' | 'production') => [
