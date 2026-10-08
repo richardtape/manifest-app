@@ -626,6 +626,11 @@ describe('an app already launched (Decision 2, Review Focus 5)', () => {
 })
 
 describe('minors m139: shown again, a read that fails in part keeps what it knew', () => {
+  // The review's Minor 7: restored whatever a test's end, never only when it passes.
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+  afterEach(() => vi.restoreAllMocks())
   /** The sign-off refused: its row says why. */
   const REFUSED_SIGN_OFF: Partial<World> = {
     readiness: {
@@ -655,7 +660,6 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
   }
 
   it('the version’s date not read this time: still dated', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let failing = false
     const s = await open(
       stage({}, { getRelease: () => (failing ? refused(500, 'INTERNAL') : undefined) }),
@@ -666,11 +670,9 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
     failing = true
     await showAgain(s)
     expect(screen.getByText(dated)).toBeTruthy()
-    vi.restoreAllMocks()
   })
 
   it('the sign-off not read this time: its row as it was, and nothing reported', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let failing = false
     const s = await open(
       stage(REFUSED_SIGN_OFF, {
@@ -684,11 +686,9 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
     expect(screen.getByText(NOT_SIGNED)).toBeTruthy()
     expect(screen.queryByText(g.rows.approval.cantTell)).toBeNull()
     expect(reports).toEqual([])
-    vi.restoreAllMocks()
   })
 
   it('a later version on trying-out whose sign-off is not read: we can’t tell, never the earlier one’s decision', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let failing = false
     const s = await open(
       stage(REFUSED_SIGN_OFF, {
@@ -705,11 +705,9 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
     await showAgain(s)
     expect(screen.getByText(g.rows.approval.cantTell)).toBeTruthy()
     expect(screen.queryByText(NOT_SIGNED)).toBeNull()
-    vi.restoreAllMocks()
   })
 
   it('a read they asked for (the gate refused their press): a sign-off not read is said, never the one before', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const READY: Schemas['LaunchReadiness'] = {
       ...fixtures.LAUNCH_READINESS,
       ready: true,
@@ -732,6 +730,5 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
       button.click()
     })
     expect(await screen.findByText(g.rows.approval.cantTell)).toBeTruthy()
-    vi.restoreAllMocks()
   })
 })
