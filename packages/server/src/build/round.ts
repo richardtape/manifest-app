@@ -33,7 +33,7 @@ import type { ProjectStream, Watch } from '../platform/stream.js'
 import { askAgent } from '../runtime/agent.js'
 import { run as runMoves, type Stop } from '../runtime/run.js'
 import type { ToolDef } from '../runtime/tool.js'
-import type { Trace } from '../runtime/trace.js'
+import type { Trace, TraceEntry } from '../runtime/trace.js'
 import type { Conversation, Run, RunDetail, Store } from '../store/db.js'
 import { guards } from './guards.js'
 import { importsHold } from './imports.js'
@@ -258,6 +258,13 @@ export function createRounds(deps: RoundDeps): Rounds {
   const current = (live: Live) =>
     store.getConversation(live.conversation.id, live.conversation.personId) ??
     live.conversation
+  /**
+   * MINORS m144: its conversation forgotten (its app deleted: our `DELETE` stops the round, then
+   * forgets its rows while whatever was in flight finishes). Nothing of it can be kept, nor needs
+   * saying: the round ends quietly, as `Keeper.deleting` quiets the keeper's.
+   */
+  const gone = (live: Live) =>
+    store.getConversation(live.conversation.id, live.conversation.personId) === undefined
   const publish = (live: Live) => publishState(hub, store, current(live))
   const save = (live: Live) => {
     store.saveRun(live.run)
@@ -265,12 +272,17 @@ export function createRounds(deps: RoundDeps): Rounds {
   }
   const say = (live: Live, from: 'person' | 'we', said: RoundSaid) =>
     store.addMessage(live.conversation.id, from, said)
+  /** The run's trace; none once stopped and forgotten (m144: never a row for a run that is gone). */
+  const traced = (live: Live, entry: TraceEntry) => {
+    if (live.stopped && gone(live)) return
+    deps.trace.record(live.run.id, entry)
+  }
   const record = (
     live: Live,
     operation: string,
     named: string | null,
     code: string | null,
-  ) => deps.trace.record(live.run.id, { kind: 'platform', operation, code, named })
+  ) => traced(live, { kind: 'platform', operation, code, named })
 
   /** A platform call, traced by what it named, and its refusal's code. */
   async function call<T>(
@@ -465,7 +477,7 @@ export function createRounds(deps: RoundDeps): Rounds {
 
   /** Each answer paid for: the trace's, Decision 4's one line, and the cost. */
   function heard(live: Live, answer: Answered) {
-    deps.trace.record(live.run.id, {
+    traced(live, {
       kind: 'model',
       agent: live.agent,
       asked: live.run.model ?? '',
@@ -490,7 +502,7 @@ export function createRounds(deps: RoundDeps): Rounds {
    */
   function stalled(live: Live, error: ModelError) {
     if (error.received === null) return
-    deps.trace.record(live.run.id, {
+    traced(live, {
       kind: 'model',
       agent: live.agent,
       asked: live.run.model ?? '',
@@ -1466,6 +1478,8 @@ export function createRounds(deps: RoundDeps): Rounds {
 
   /** What a refusal nobody in the round answered means for the person. */
   async function fromError(live: Live, error: unknown): Promise<Ending> {
+    // m144: a write refused for want of its conversation is no problem of anyone's.
+    if (gone(live)) return STOPPED
     if (error instanceof ModelError) {
       const why = error.code === 'MODEL_KEY_REFUSED' ? await endedBecause(live) : null
       if (why === 'models_withdrawn')
@@ -1542,6 +1556,13 @@ export function createRounds(deps: RoundDeps): Rounds {
   async function end(live: Live, ending: Ending) {
     const d = detail(live)
     closeWatch(live)
+    if (gone(live)) {
+      // m144: its session ended (Stop's, already), and nothing saved, said or moved.
+      await endSession(live)
+      live.running = false
+      lives.delete(live.conversation.id)
+      return
+    }
     // Stop wins over anything but a round already built (Review Focus 4).
     const final = live.stopped && ending.kind !== 'done' ? STOPPED : ending
     if (final.kind === 'done' || final.kind === 'stopped') await endSession(live)

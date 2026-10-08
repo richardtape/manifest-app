@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { planMarkdown } from '../agents/plan.js'
 import { NO_DETAIL, roundOf } from '../api/round-state.js'
 import { createHub, type Hub } from '../api/events.js'
@@ -1363,6 +1363,67 @@ describe('Stop (Review Focus 4)', () => {
     expect(viewOf(h, id)?.status).toBe('stopped')
     expect(h.outputs).toEqual([])
     expect(h.ended).toEqual(['session-1'])
+  })
+
+  it('minors m144: its app deleted while the round still ends (our DELETE stops it, then forgets its rows): it ends quietly, nothing written, nothing reported', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const deploy = held<Instance>()
+      const { h, id, conversation } = await startedRound({
+        script: STRAIGHT,
+        deploy: () => deploy.promise,
+      })
+      await until(
+        () => h.started.length === 1,
+        () => h.did,
+      )
+      h.emit('build.succeeded', { buildId: 'build-1' })
+      await until(
+        () => h.did.some((d) => d.startsWith('deploy')),
+        () => h.did,
+      )
+      // As `DELETE /api/apps/:projectId` does: Stop, then the app's rows forgotten.
+      h.rounds.stop(conversation)
+      h.store.forgetApp(PROJECT.id)
+      deploy.resolve({ id: 'instance-1', releaseId: 'release-1', state: 'healthy' })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(errors).not.toHaveBeenCalled()
+      const rows = dumpAll(h.file)
+      expect(JSON.parse(rows['problems']!)).toEqual([])
+      expect(JSON.parse(rows['runs']!)).toEqual([])
+      expect(JSON.parse(rows['trace']!)).toEqual([])
+      expect(h.store.getConversation(id, ALICE.id)).toBeUndefined()
+      expect(h.ended).toEqual(['session-1'])
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('minors m144: and the lead’s answer arriving after it, from the fallback model, whose line it would say: nothing written, nothing reported', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const thinking = held<unknown>()
+      const { h, id, conversation } = await startedRound({
+        script: { lead: [read('server.js'), () => thinking.promise] },
+        fallback: (agent, n) => agent === 'lead' && n === 1,
+      })
+      await until(
+        () => h.model.calls.filter((c) => c.agent === 'lead').length === 2,
+        () => h.did,
+      )
+      h.rounds.stop(conversation)
+      h.store.forgetApp(PROJECT.id)
+      thinking.resolve(commit())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(errors).not.toHaveBeenCalled()
+      const rows = dumpAll(h.file)
+      expect(JSON.parse(rows['problems']!)).toEqual([])
+      expect(JSON.parse(rows['messages']!)).toEqual([])
+      expect(JSON.parse(rows['trace']!)).toEqual([])
+      expect(h.store.getConversation(id, ALICE.id)).toBeUndefined()
+    } finally {
+      errors.mockRestore()
+    }
   })
 })
 
