@@ -91,16 +91,36 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
       { passed: false, releaseId: R1, rehearsalId: 'h1', attributeCount: 2 },
       { kind: 'dry-run', passed: false },
     ],
+    // F5b sitting 3's Step 0 (S0), FE-46 as it landed (contract 1.8.0, manifest 1d4c8da): the
+    // owner's send goes to the Manifest team (`….sent`); the team submits it to UBC (`….submitted`),
+    // or hands it back (`….returned`). The details are the platform's own examples.
+    [
+      'iam_registration.sent',
+      { environment: 'staging', sentFrom: 'draft' },
+      { kind: 'sent', to: 'identity' },
+    ],
+    ['privacy_assessment.sent', { gapCount: 7 }, { kind: 'sent', to: 'privacy' }],
     [
       'iam_registration.submitted',
-      { environment: 'staging', sentAt: '2026-09-29', externalTicketRef: null },
-      { kind: 'sent', to: 'identity' },
+      {
+        environment: 'staging',
+        sentAt: '2026-09-29',
+        externalTicketRef: 'IAM-1',
+        changeRequest: false,
+      },
+      { kind: 'submitted', to: 'identity' },
     ],
     [
       'privacy_assessment.submitted',
       { sentAt: '2026-09-22', externalTicketRef: 'PIA-2026-0088' },
-      { kind: 'sent', to: 'privacy' },
+      { kind: 'submitted', to: 'privacy' },
     ],
+    [
+      'iam_registration.returned',
+      { environment: 'production', to: 'change_requested' },
+      { kind: 'returned', to: 'identity' },
+    ],
+    ['privacy_assessment.returned', { to: 'draft' }, { kind: 'returned', to: 'privacy' }],
     [
       'iam_registration.recorded',
       {
@@ -122,16 +142,17 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
       { state: 'approved', externalTicketRef: 'PIA-1' },
       { kind: 'answered', by: 'privacy', state: 'approved' },
     ],
-    // An administrator recording that it was SENT is not UBC answering: no long wait is over.
+    // An administrator recording that it was SENT to UBC is not UBC answering: no long wait is over.
+    // Since FE-46 that record is the Manifest team's own (the platform's Decision 4 keeps it).
     [
       'iam_registration.recorded',
       { state: 'submitted', environment: 'staging', externalTicketRef: 'IAM-1' },
-      { kind: 'sent', to: 'identity' },
+      { kind: 'submitted', to: 'identity' },
     ],
     [
       'privacy_assessment.recorded',
       { state: 'submitted', externalTicketRef: 'PIA-1' },
-      { kind: 'sent', to: 'privacy' },
+      { kind: 'submitted', to: 'privacy' },
     ],
     // The member is `memberId`; `userId` is who acted (the platform's examples).
     [

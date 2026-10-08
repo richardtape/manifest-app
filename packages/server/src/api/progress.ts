@@ -367,7 +367,12 @@ export type Happening =
   | { kind: 'signed-off'; releaseId: string }
   | { kind: 'turned-down'; releaseId: string }
   | { kind: 'dry-run'; passed: boolean }
+  /** F5b sitting 3 (FE-46): the owner sent it to the Manifest team. */
   | { kind: 'sent'; to: 'identity' | 'privacy' }
+  /** The Manifest team sent it on to UBC (an administrator recorded it). */
+  | { kind: 'submitted'; to: 'identity' | 'privacy' }
+  /** The Manifest team handed it back to its owner, unsubmitted. */
+  | { kind: 'returned'; to: 'identity' | 'privacy' }
   | { kind: 'answered'; by: 'identity' | 'privacy'; state: string }
   | {
       kind: 'member-added'

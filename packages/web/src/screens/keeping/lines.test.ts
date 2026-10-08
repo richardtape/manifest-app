@@ -68,8 +68,39 @@ describe('lineWords: every happening (the table in Words proposed for Rich)', ()
     ['turned down', { kind: 'turned-down', releaseId: 'r' }, l.turnedDown],
     ['a dry run passed', { kind: 'dry-run', passed: true }, l.dryRunPassed],
     ['a dry run failed', { kind: 'dry-run', passed: false }, l.dryRunFailed],
-    ['sent to identity', { kind: 'sent', to: 'identity' }, l.sentIdentity],
-    ['sent to privacy', { kind: 'sent', to: 'privacy' }, l.sentPrivacy],
+    // F5b sitting 3's Step 0 (FE-46): the owner's send is to the Manifest team, whose submission
+    // sends it on to UBC, or who hand it back. Rich's words (the plan's (S0), "All three defaults",
+    // 2026-10-01 ~22:35 PDT), but the hand-back's, ours.
+    [
+      'sent to the team (identity)',
+      { kind: 'sent', to: 'identity' },
+      'The request was sent to the Manifest team',
+    ],
+    [
+      'sent to the team (privacy)',
+      { kind: 'sent', to: 'privacy' },
+      'The privacy assessment was sent to the Manifest team',
+    ],
+    [
+      'sent on to identity',
+      { kind: 'submitted', to: 'identity' },
+      "The Manifest team sent it on to UBC's identity team",
+    ],
+    [
+      'sent on to privacy',
+      { kind: 'submitted', to: 'privacy' },
+      "The Manifest team sent it on to UBC's Privacy Office",
+    ],
+    [
+      'handed back (identity)',
+      { kind: 'returned', to: 'identity' },
+      'The Manifest team handed the request back',
+    ],
+    [
+      'handed back (privacy)',
+      { kind: 'returned', to: 'privacy' },
+      'The Manifest team handed the privacy assessment back',
+    ],
     [
       'registered',
       { kind: 'answered', by: 'identity', state: 'active' },

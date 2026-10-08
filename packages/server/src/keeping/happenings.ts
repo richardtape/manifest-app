@@ -27,12 +27,15 @@ const role = (value: unknown): Role | undefined =>
 /** Decision 13: who acted, where the event carries one. */
 const byOf = (detail: Detail): string | null => text(detail.userId) ?? null
 
-/** A registration or assessment the platform recorded: sent (an administrator saying so), or UBC's answer. */
+/**
+ * A registration or assessment the platform recorded: sent to UBC (an administrator saying so: since
+ * FE-46 the Manifest team's own record, the platform's Decision 4), or UBC's answer.
+ */
 function recorded(detail: Detail, by: 'identity' | 'privacy'): Happening | null {
   const state = text(detail.state)
   if (state === undefined) return null
   return state === 'submitted'
-    ? { kind: 'sent', to: by }
+    ? { kind: 'submitted', to: by }
     : { kind: 'answered', by, state }
 }
 
@@ -67,10 +70,21 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
       return typeof detail.passed === 'boolean'
         ? { kind: 'dry-run', passed: detail.passed }
         : null
-    case 'iam_registration.submitted':
+    // F5b sitting 3's Step 0 (FE-46, contract 1.8.0): the owner sends to the Manifest team, who send
+    // it on to UBC or hand it back. An event kept from before 1.8.0 (the owner's own send to UBC)
+    // cannot be told from the team's (the assessment's carries no new field), so it is said as theirs.
+    case 'iam_registration.sent':
       return { kind: 'sent', to: 'identity' }
-    case 'privacy_assessment.submitted':
+    case 'privacy_assessment.sent':
       return { kind: 'sent', to: 'privacy' }
+    case 'iam_registration.submitted':
+      return { kind: 'submitted', to: 'identity' }
+    case 'privacy_assessment.submitted':
+      return { kind: 'submitted', to: 'privacy' }
+    case 'iam_registration.returned':
+      return { kind: 'returned', to: 'identity' }
+    case 'privacy_assessment.returned':
+      return { kind: 'returned', to: 'privacy' }
     case 'iam_registration.recorded':
       return recorded(detail, 'identity')
     case 'privacy_assessment.recorded':

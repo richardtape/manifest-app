@@ -635,8 +635,14 @@ export const words = {
       turnedDown: "A Manifest administrator didn't sign it off", // ✓
       dryRunPassed: 'The dry run signed someone in', // ✓
       dryRunFailed: "The dry run didn't sign anyone in", // ✓
-      sentIdentity: "The request was sent to UBC's identity team", // ✓
-      sentPrivacy: "The privacy assessment was sent to UBC's Privacy Office", // ✓
+      // F5b sitting 3 (FE-46): the owner's send is to the Manifest team, who send it on to UBC or
+      // hand it back. ✓ Rich, the F5b plan's (S0) "All three defaults" (2026-10-01 ~22:35 PDT).
+      sentIdentity: 'The request was sent to the Manifest team', // ✓
+      sentPrivacy: 'The privacy assessment was sent to the Manifest team', // ✓
+      sentOnIdentity: "The Manifest team sent it on to UBC's identity team", // ✓
+      sentOnPrivacy: "The Manifest team sent it on to UBC's Privacy Office", // ✓
+      returnedIdentity: 'The Manifest team handed the request back', // ours, for Rich (F5b sitting 3)
+      returnedPrivacy: 'The Manifest team handed the privacy assessment back', // ours, for Rich (F5b sitting 3)
       identityRegistered: "UBC's identity team registered it", // ✓
       identityChange: "UBC's identity team asked for a change", // ✓
       identityAnswered: "UBC's identity team answered", // ✓

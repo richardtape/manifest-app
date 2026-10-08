@@ -128,6 +128,11 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
     [{ kind: 'reached-students', instanceId: I1, releaseId: R1 }, null, [], ''],
     [{ kind: 'sent', to: 'identity' }, null, [], ''],
     [{ kind: 'sent', to: 'privacy' }, null, [], ''],
+    // F5b sitting 3's Step 0: the Manifest team's step emails no owner (F6's emails do not move).
+    [{ kind: 'submitted', to: 'identity' }, null, [], ''],
+    [{ kind: 'submitted', to: 'privacy' }, null, [], ''],
+    [{ kind: 'returned', to: 'identity' }, null, [], ''],
+    [{ kind: 'returned', to: 'privacy' }, null, [], ''],
     [{ kind: 'switched-off', by: ALICE }, null, [], ''],
     [{ kind: 'switched-on', by: ALICE }, null, [], ''],
     [{ kind: 'renamed', from: 'a', to: 'b', by: ALICE }, null, [], ''],

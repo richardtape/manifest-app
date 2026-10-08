@@ -77,6 +77,10 @@ function sentenceOf(line: Line, who: string | null, timeZone?: string): string {
       return h.passed ? l.dryRunPassed : l.dryRunFailed
     case 'sent':
       return h.to === 'identity' ? l.sentIdentity : l.sentPrivacy
+    case 'submitted':
+      return h.to === 'identity' ? l.sentOnIdentity : l.sentOnPrivacy
+    case 'returned':
+      return h.to === 'identity' ? l.returnedIdentity : l.returnedPrivacy
     case 'answered':
       if (h.by === 'identity')
         return h.state === 'active'
