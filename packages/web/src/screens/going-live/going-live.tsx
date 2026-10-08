@@ -19,6 +19,8 @@ const g = words.goingLive
 type Seen = {
   /** "18 September, 3:12pm"; null when its date cannot be read; undefined when nothing is on trying-out. */
   version: string | null | undefined
+  /** The candidate's own date, where known (m139: a date never changes). */
+  createdAt: string | null
   /** F5b: the three steps in UBC's order, one current (D2). */
   steps: [Step, Step, Step]
   rows: Row[]
@@ -26,6 +28,8 @@ type Seen = {
   decided: Decided
   /** Why the sign-off could not be read, when it could not (m11: said with a reference). */
   unread: Trouble | null
+  /** The candidate whose sign-off `decided` was read for; null when none was (m139). */
+  signed: string | null
   /**
    * The checklist's own word that the app has launched: the App reads the project once per slug,
    * so a launch since (another tab; Task 10's press) is known here first (sitting 3's minor).
@@ -57,13 +61,17 @@ function settle<T>(result: PromiseSettledResult<T>): T | undefined {
  * which the page cannot stand without; then the candidate's date, its sign-off (Task 8) and the
  * students' address, which date a sentence, decide one row, or fill one in. Each read again
  * names the candidate of that reading, so a version changed on trying-out reads its own sign-off.
- * No event stream in F5.
+ * No event stream in F5. **MINORS m139:** a read that cannot read the candidate's date keeps the
+ * one read `before` (a date never changes); a quiet one (the page shown again) that cannot read its
+ * sign-off keeps the decision read before for it, as m17 keeps a whole page.
  */
 async function read(
   platform: Platform,
   project: Schemas['Project'],
   now: Date,
   timeZone: string | undefined,
+  before: Seen | undefined,
+  quietly: boolean,
 ): Promise<Seen> {
   const [readiness, records, [environments]] = await Promise.all([
     platform.getLaunchReadiness(project.id),
@@ -71,28 +79,40 @@ async function read(
     Promise.allSettled([platform.listEnvironments(project.id)]),
   ])
   let version: string | null | undefined
+  let createdAt: string | null = null
   // Nothing on trying-out: nothing to sign off, and nobody has decided.
   let decided: Decided = null
   let unread: Trouble | null = null
-  if (readiness.candidateReleaseId !== null) {
+  let signed: string | null = null
+  const id = readiness.candidateReleaseId
+  if (id !== null) {
+    const same = before?.candidate?.releaseId === id
     const [candidate, approval] = await Promise.allSettled([
-      platform.getRelease(readiness.candidateReleaseId),
-      platform.getApproval(readiness.candidateReleaseId),
+      platform.getRelease(id),
+      platform.getApproval(id),
     ])
-    if (approval!.status === 'fulfilled') decided = approval!.value
-    else {
+    if (approval!.status === 'fulfilled') {
+      decided = approval!.value
+      signed = id
+    } else if (quietly && before !== undefined && before.signed === id) {
+      // Its line for us, and the decision as it stood: nothing reported (m17).
+      settle(approval!)
+      decided = before.decided
+      signed = id
+    } else {
       settle(approval!)
       decided = 'unread'
       // A session that ended has thrown (settle): anything else is said with a reference (m11).
       unread = refusalOf(approval!.reason) as Trouble
     }
-    const release = settle(candidate!)
+    createdAt = settle(candidate!)?.createdAt ?? (same ? before!.createdAt : null)
     // "the version from 18 September, 3:12pm" → "18 September, 3:12pm"; undated → null.
-    version = release === undefined ? null : whenOf(release.createdAt, now, timeZone)
+    version = createdAt === null ? null : whenOf(createdAt, now, timeZone)
   }
   const production = settle(environments!)?.find((e) => e.kind === 'production')
   return {
     version,
+    createdAt,
     // F5b: each step reads its record and its checklist item, never "Done" while the item is unmet.
     // Part one (Decision 3): nothing can be sent until FE-46 lands, so nothing is theirs to press.
     steps: stepsOf({ records, readiness, now, timeZone, sending: false }),
@@ -104,6 +124,7 @@ async function read(
     }),
     decided,
     unread,
+    signed,
     launched: readiness.launched,
     ready: readiness.ready,
     candidate:
@@ -191,7 +212,7 @@ export function GoingLive({
     let live = true
     const quietly = quiet.current
     quiet.current = false
-    read(platform, project, now(), timeZone).then(
+    read(platform, project, now(), timeZone, seenNow.current, quietly).then(
       (seen) => {
         if (!live) return
         if (seen.launched) setHeard(true)

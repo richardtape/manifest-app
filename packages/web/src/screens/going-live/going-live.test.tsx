@@ -624,3 +624,114 @@ describe('an app already launched (Decision 2, Review Focus 5)', () => {
     expect(screen.queryByText(g.lead)).toBeNull()
   })
 })
+
+describe('minors m139: shown again, a read that fails in part keeps what it knew', () => {
+  /** The sign-off refused: its row says why. */
+  const REFUSED_SIGN_OFF: Partial<World> = {
+    readiness: {
+      ...fixtures.LAUNCH_READINESS,
+      items: fixtures.LAUNCH_READINESS.items.map((i) =>
+        i.id === 'admin-approval' ? { ...i, state: 'unmet' as const } : i,
+      ),
+    },
+    approval: { ...fixtures.APPROVAL, decision: 'rejected', reason: 'Not this one.' },
+  }
+  const NOT_SIGNED =
+    'Not signed off: ‘Not this one.’ A new version is needed, and it’s looked at afresh.'
+  /** Shown again, and its read answered. */
+  async function showAgain(s: ReturnType<typeof stage>) {
+    const reads = s.called('getLaunchReadiness').length
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await waitFor(() =>
+      expect(s.called('getLaunchReadiness').length).toBeGreaterThan(reads),
+    )
+    await act(async () => undefined)
+  }
+
+  it('the version’s date not read this time: still dated', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let failing = false
+    const s = await open(
+      stage({}, { getRelease: () => (failing ? refused(500, 'INTERNAL') : undefined) }),
+    )
+    await jobs()
+    const dated = g.version('18 September, 3:12pm')
+    expect(screen.getByText(dated)).toBeTruthy()
+    failing = true
+    await showAgain(s)
+    expect(screen.getByText(dated)).toBeTruthy()
+    vi.restoreAllMocks()
+  })
+
+  it('the sign-off not read this time: its row as it was, and nothing reported', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let failing = false
+    const s = await open(
+      stage(REFUSED_SIGN_OFF, {
+        getApproval: () => (failing ? refused(500, 'INTERNAL') : undefined),
+      }),
+    )
+    await jobs()
+    expect(screen.getByText(NOT_SIGNED)).toBeTruthy()
+    failing = true
+    await showAgain(s)
+    expect(screen.getByText(NOT_SIGNED)).toBeTruthy()
+    expect(screen.queryByText(g.rows.approval.cantTell)).toBeNull()
+    expect(reports).toEqual([])
+    vi.restoreAllMocks()
+  })
+
+  it('a later version on trying-out whose sign-off is not read: we can’t tell, never the earlier one’s decision', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let failing = false
+    const s = await open(
+      stage(REFUSED_SIGN_OFF, {
+        getApproval: () => (failing ? refused(500, 'INTERNAL') : undefined),
+      }),
+    )
+    await jobs()
+    expect(screen.getByText(NOT_SIGNED)).toBeTruthy()
+    s.world.readiness = {
+      ...REFUSED_SIGN_OFF.readiness!,
+      candidateReleaseId: '88888888-8888-4888-8888-888888888889',
+    }
+    failing = true
+    await showAgain(s)
+    expect(screen.getByText(g.rows.approval.cantTell)).toBeTruthy()
+    expect(screen.queryByText(NOT_SIGNED)).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('a read they asked for (the gate refused their press): a sign-off not read is said, never the one before', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const READY: Schemas['LaunchReadiness'] = {
+      ...fixtures.LAUNCH_READINESS,
+      ready: true,
+      items: fixtures.LAUNCH_READINESS.items.map((i) => ({
+        ...i,
+        state: 'met' as const,
+      })),
+    }
+    let failing = false
+    const s = await open(
+      stage(
+        { readiness: READY },
+        { getApproval: () => (failing ? refused(500, 'INTERNAL') : undefined) },
+      ),
+    )
+    const button = await screen.findByRole('button', { name: g.letIn.button })
+    s.world.readiness = REFUSED_SIGN_OFF.readiness!
+    failing = true
+    await act(async () => {
+      button.click()
+    })
+    expect(await screen.findByText(g.rows.approval.cantTell)).toBeTruthy()
+    vi.restoreAllMocks()
+  })
+})

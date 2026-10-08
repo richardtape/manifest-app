@@ -10,7 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
@@ -1049,5 +1049,165 @@ describe('minors m137: shown again, the panel reads the live address itself', ()
     draw(s)
     expect(await screen.findByText(FACTS)).toBeTruthy()
     expect(screen.getByRole('button', { name: PRESS })).toBeTruthy()
+  })
+})
+
+describe('minors m139: a quiet reading that fails in part keeps what it knew', () => {
+  /** The version put on trying-out while they were away, from today at 11:00am. */
+  const NEWER: Schemas['Release'] = {
+    ...fixtures.RELEASE,
+    id: '88888888-8888-4888-8888-888888888883',
+    createdAt: '2026-10-03T18:00:00.000Z',
+  }
+  /** The sign-off unmet, so the panel reads the candidate's decision. */
+  const UNMET: Schemas['LaunchReadiness'] = {
+    ...SELF_SERVE,
+    ready: false,
+    reescalated: false,
+    items: item(SELF_SERVE, 'admin-approval', { state: 'unmet', since: null }),
+  }
+  const REJECTED = {
+    id: 'a-1',
+    releaseId: NEW.id,
+    projectId: PROJECT.id,
+    decision: 'rejected',
+    decidedBy: 'u-admin',
+    decidedByName: 'Pat Admin',
+    decidedAt: '2026-10-03T17:00:00.000Z',
+    imageDigest: 'x',
+    reason: 'It reaches a host we have not reviewed.',
+    diff: null,
+    previewId: null,
+  } as never as Schemas['Approval']
+  const NOT_SIGNED =
+    'Not signed off: ‘It reaches a host we have not reviewed.’ A new version is needed, and it’s looked at afresh.'
+  const getRelease = (id: string) =>
+    Promise.resolve(id === NEWER.id ? NEWER : id === NEW.id ? NEW : OLD)
+  const reports: Record<string, unknown>[] = []
+  beforeEach(() => {
+    reports.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/problems')
+          reports.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+        return new Response(null, { status: 204 })
+      }),
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, 'visibilityState')
+  })
+  /** Shown again, and its reading answered. */
+  const readAgain = async (s: ReturnType<typeof stage>) => {
+    const reads = s.calls.length
+    await showAgain()
+    await waitFor(() => expect(s.calls.length).toBeGreaterThan(reads))
+    await act(async () => undefined)
+  }
+
+  it('the versions’ dates not read this time: the facts stay dated', async () => {
+    let failing = false
+    const s = stage(SELF_SERVE, {
+      getRelease: (id) =>
+        failing
+          ? Promise.reject(refused(500, 'INTERNAL'))
+          : Promise.resolve(id === NEW.id ? NEW : OLD),
+    })
+    draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    failing = true
+    await readAgain(s)
+    expect(screen.getByText(FACTS)).toBeTruthy()
+  })
+
+  it('only a date read before is kept: a version new to the panel goes undated (m103’s words)', async () => {
+    let readiness = SELF_SERVE
+    let failing = false
+    const s = stage(() => readiness, {
+      getRelease: (id) =>
+        failing
+          ? Promise.reject(refused(500, 'INTERNAL'))
+          : Promise.resolve(id === NEW.id ? NEW : OLD),
+    })
+    draw(s)
+    expect(await screen.findByText(FACTS)).toBeTruthy()
+    readiness = { ...SELF_SERVE, candidateReleaseId: NEWER.id }
+    failing = true
+    await readAgain(s)
+    expect(
+      screen.getByText(
+        'A different version is on your trying-out address. Your students have the version from 18 September, 3:12pm.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('the sign-off not read this time: its row as it was, and nothing reported', async () => {
+    let failing = false
+    const s = stage(UNMET, {
+      getApproval: () =>
+        failing ? Promise.reject(refused(500, 'INTERNAL')) : Promise.resolve(REJECTED),
+    })
+    draw(s)
+    expect(await screen.findByText(NOT_SIGNED)).toBeTruthy()
+    failing = true
+    await readAgain(s)
+    expect(screen.getByText(NOT_SIGNED)).toBeTruthy()
+    expect(screen.queryByText(words.goingLive.rows.approval.cantTell)).toBeNull()
+    expect(reports).toEqual([])
+  })
+
+  it('a later version on trying-out whose sign-off is not read: we can’t tell, never the earlier one’s decision', async () => {
+    let readiness = UNMET
+    let failing = false
+    const s = stage(() => readiness, {
+      getRelease,
+      getApproval: () =>
+        failing ? Promise.reject(refused(500, 'INTERNAL')) : Promise.resolve(REJECTED),
+    })
+    draw(s)
+    expect(await screen.findByText(NOT_SIGNED)).toBeTruthy()
+    readiness = { ...UNMET, candidateReleaseId: NEWER.id }
+    failing = true
+    await readAgain(s)
+    expect(screen.getByText(words.goingLive.rows.approval.cantTell)).toBeTruthy()
+    expect(screen.queryByText(NOT_SIGNED)).toBeNull()
+  })
+
+  it('a reading they asked for (after their ask): a sign-off not read is said, with its reference, never the one before', async () => {
+    let readiness = UNMET
+    let failing = false
+    const s = stage(() => readiness, {
+      getApproval: () =>
+        Promise.reject(failing ? refused(500, 'INTERNAL') : refused(404, 'NOT_FOUND')),
+      requestApproval: () => Promise.resolve({} as never),
+    })
+    draw(s)
+    const ask = await screen.findByRole('button', {
+      name: words.goingLive.rows.approval.ask,
+    })
+    await act(async () => {
+      fireEvent.click(ask)
+    })
+    readiness = {
+      ...UNMET,
+      items: item(UNMET, 'admin-approval', {
+        state: 'unmet',
+        since: '2026-10-03T18:30:00.000Z',
+      }),
+    }
+    failing = true
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: words.goingLive.rows.approval.askThem }),
+      )
+    })
+    expect(await screen.findByText(words.goingLive.rows.approval.cantTell)).toBeTruthy()
+    await waitFor(() =>
+      expect(reports).toEqual([
+        expect.objectContaining({ code: 'INTERNAL', operation: 'getApproval' }),
+      ]),
+    )
   })
 })

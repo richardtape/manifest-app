@@ -42,10 +42,14 @@ type Reading = {
   /** The version on trying-out (the candidate), and the one the students have: their days. */
   trying: string | null
   students: string | null
+  /** Each of those versions' own dates, by its id, where known (m139: a date never changes). */
+  created: Record<string, string>
   /** Re-escalated: the candidate's sign-off, as F5b reads it; null when nobody has decided. */
   decided: Decided
   /** Why the sign-off could not be read, when it could not (m11: said with a reference). */
   unread: Trouble | null
+  /** The candidate whose sign-off `decided` was read for; null when none was (m139). */
+  signed: string | null
 }
 
 /**
@@ -99,13 +103,17 @@ export function NewVersion({
   const heading = useId()
   // The students' version as the Overview read it: a reason to read again when it changes.
   const told = asServed(production, true).instance?.releaseId ?? null
-  // The last reading, for one that cannot read the live address this time.
+  // The last reading, for one that cannot read everything this time (m137, m139).
   const last = useRef<Reading | null>(null)
   last.current = reading
+  // m139: the next reading is one nobody asked for (the page shown again: m136).
+  const quiet = useRef(false)
 
   useEffect(() => {
     let live = true
     const before = last.current
+    const quietly = quiet.current
+    quiet.current = false
     /**
      * MINORS m137: THE LIVE ADDRESS, READ HERE: shown again, the Overview's is not read again. Not
      * read this time, the panel's last word for it, unless the Overview has read it since.
@@ -123,13 +131,21 @@ export function NewVersion({
       }
       return before !== null && before.told === told ? before.served : told
     }
+    const created: Record<string, string> = {}
+    /**
+     * A version's day; undated when its date cannot be read (m103's words), **unless a reading
+     * before read it** (MINORS m139: a version's date never changes).
+     */
     const day = async (releaseId: string) => {
       try {
-        return whenOf((await platform.getRelease(releaseId)).createdAt, now(), timeZone)
+        created[releaseId] = (await platform.getRelease(releaseId)).createdAt
       } catch (error) {
         if (refusalOf(error).kind === 'signed-out') throw error
-        return null
+        const known = before?.created[releaseId]
+        if (known === undefined) return null
+        created[releaseId] = known
       }
+      return whenOf(created[releaseId], now(), timeZone)
     }
     const decision = async (
       releaseId: string,
@@ -141,6 +157,13 @@ export function NewVersion({
         if (refusal.kind === 'signed-out') throw error
         if (refusal.kind === 'refused' && refusal.status === 404)
           return { decided: null, unread: null }
+        // MINORS m139 (m17's rule, in part): shown again, a decision read before for this version
+        // stands, reported nowhere (each showing would file another): its line for us. The
+        // trouble is said on a reading they asked for (their ask, the gate).
+        if (quietly && before !== null && before.signed === releaseId) {
+          if (refusal.kind === 'refused') console.warn(refusedLine(refusal))
+          return { decided: before.decided, unread: null }
+        }
         return { decided: 'unread', unread: refusal }
       }
     }
@@ -157,7 +180,18 @@ export function NewVersion({
         approvalUnmet(readiness) && candidate !== null ? decision(candidate) : null,
       ])
       const { decided, unread } = sign ?? { decided: null, unread: null }
-      return { readiness, served, told, trying, students, decided, unread }
+      const signed = sign === null || decided === 'unread' ? null : candidate
+      return {
+        readiness,
+        served,
+        told,
+        trying,
+        students,
+        created,
+        decided,
+        unread,
+        signed,
+      }
     }
     read().then(
       (value) => {
@@ -181,7 +215,9 @@ export function NewVersion({
   // while they were away (another tab, a colleague). Quietly: a reading lost keeps the panel.
   useEffect(() => {
     const shown = () => {
-      if (document.visibilityState === 'visible') readAgain()
+      if (document.visibilityState !== 'visible') return
+      quiet.current = true
+      readAgain()
     }
     document.addEventListener('visibilitychange', shown)
     return () => document.removeEventListener('visibilitychange', shown)
