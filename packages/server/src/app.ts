@@ -114,8 +114,8 @@ export function buildServer(
     sessions?: AgentSessions
     /** The tree and the plan's commit, with a conversation's token (Task 9). */
     authoring?: Authoring
-    /** The plan's model, on an agent session's key (Task 9). */
-    planModel?: (key: string) => Model
+    /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
+    planModel?: (key: string, model: string) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
     rounds?: RoundsOf
     /** F6: the keeper (D4); by default one that keeps nothing. Started once the line is. */
@@ -333,20 +333,21 @@ export function roundSignInFor(config: Config): SignIn {
 }
 
 /**
- * EACH MODE'S PLAN MODEL (F2 Task 9). Through the edge, Config's plan model on our own
- * gateway, with the agent session's key. Against the mock, which has no model, the
- * walk-through's plan (Decision 7): the mock's session and its key are still asked for.
+ * EACH MODE'S PLAN MODEL (F2 Task 9). Through the edge, the model `api/plan.ts` chose from the
+ * session's list (A1: Config's when offered) on our own gateway, with the agent session's key.
+ * Against the mock, which has no model, the walk-through's plan (Decision 7): the mock's session
+ * and its key are still asked for.
  */
-export function planModelFor(config: Config): (key: string) => Model {
+export function planModelFor(config: Config): (key: string, model: string) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
     return () => walkthrough
   }
-  return (key) =>
+  return (key, model) =>
     openAiCompatible({
       baseUrl: config.modelGateway,
       key,
-      model: config.planModel,
+      model,
       deadlines: ASKING_DEADLINES,
     })
 }

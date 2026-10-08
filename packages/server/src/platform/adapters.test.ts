@@ -980,10 +980,36 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
   })
 
   it("the plan's model waits 60 s for a first word", async () => {
-    expect(await firstWordWait(() => planModelFor(config)('sk-test-plan'))).toEqual({
+    expect(
+      await firstWordWait(() => planModelFor(config)('sk-test-plan', 'default-chat')),
+    ).toEqual({
       abortedAt: 60_000,
       code: 'MODEL_STALLED',
     })
+  })
+
+  it("A1: the plan is asked of the model chosen from the session's list, not Config's", async () => {
+    const sent: { url: string; model: unknown; authorization: string | null }[] = []
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      sent.push({
+        url,
+        model: (JSON.parse(init.body as string) as { model?: unknown }).model,
+        authorization: new Headers(init.headers).get('authorization'),
+      })
+      return Promise.reject(new Error('closed'))
+    })
+    await planModelFor(config)('sk-test-plan', 'default-chat-large')
+      .complete('plan', z.object({ said: z.string() }), [
+        { role: 'user', content: 'write it' },
+      ])
+      .catch(() => undefined)
+    expect(sent).toEqual([
+      {
+        url: 'http://127.0.0.1:7106/v1/chat/completions',
+        model: 'default-chat-large',
+        authorization: 'Bearer sk-test-plan',
+      },
+    ])
   })
 
   it("the intake's model waits 60 s for a first word", async () => {

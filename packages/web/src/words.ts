@@ -280,6 +280,12 @@ export const words = {
     /** Rich's, agreed 2026-09-27. */
     waitingOnAdmin:
       'Writing plans is waiting on a Manifest administrator. Nothing is lost.',
+    /**
+     * Ours, for Rich (A1): the app's session offers no model we write plans with. No
+     * administrator holds it; FE-37's "Manifest's to put right" names the owner.
+     */
+    noModel:
+      "We can't write plans for this app yet: none of the AI it may use is one we write plans with. That's Manifest's to put right, not yours. Nothing is lost.",
     /** Rich's, agreed 2026-09-27. */
     couldntWrite: "We couldn't write the plan just now. Nothing is lost.",
     /** The walk-through's: the plan came back malformed twice. */

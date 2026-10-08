@@ -689,6 +689,12 @@ describe('refusals while the plan is written (Rich’s words)', () => {
   it.each([
     ['MODEL_NOT_AVAILABLE', words.plan.waitingOnAdmin, 'carryOn'],
     ['MODEL_GATEWAY_REFUSED', words.plan.waitingOnAdmin, 'carryOn'],
+    // A1: our own refusal (no model we write plans with is offered), which no administrator holds.
+    [
+      'PLAN_MODEL_NONE',
+      "We can't write plans for this app yet: none of the AI it may use is one we write plans with. That's Manifest's to put right, not yours. Nothing is lost.",
+      'carryOn',
+    ],
     ['MODEL_UNREACHABLE', words.plan.couldntWrite, 'carryOn'],
     ['MODEL_ANSWER_INVALID', words.plan.didntComeOut, 'tryAgain'],
     // F5 Decision 14: a stall's own words, with Try again.

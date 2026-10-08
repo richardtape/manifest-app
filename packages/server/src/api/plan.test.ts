@@ -170,6 +170,8 @@ async function setUp(
   const tokens = createConversationTokens()
   const platformFakes = fakes(options)
   const keys: string[] = []
+  /** The model each plan was asked of, by name (A1: chosen from the session's list). */
+  const asked: string[] = []
   // F3 Decision 11: agree starts round 1. The round is Task 8's, tested there; here, what it was handed.
   const roundsStarted: { conversationId: string; state: string; token: string }[] = []
   const rounds: Rounds = {
@@ -206,8 +208,9 @@ async function setUp(
     projects: platformFakes.projects,
     sessions: platformFakes.agentSessions,
     authoring: platformFakes.authoring,
-    planModel: (key) => {
+    planModel: (key, name) => {
       keys.push(key)
+      asked.push(name)
       return model
     },
     rounds: () => rounds,
@@ -216,7 +219,17 @@ async function setUp(
     () => app.close(),
     () => store.close(),
   )
-  return { app, store, hub, tokens, file: where, keys, roundsStarted, ...platformFakes }
+  return {
+    app,
+    store,
+    hub,
+    tokens,
+    file: where,
+    keys,
+    asked,
+    roundsStarted,
+    ...platformFakes,
+  }
 }
 
 type Setup = Awaited<ReturnType<typeof setUp>>
@@ -292,6 +305,19 @@ async function post(
 }
 
 const never = (): Model => ({ complete: () => new Promise(() => undefined) })
+
+/** A session on our gateway that offers `models`, and nothing else changed. */
+const offering = (models: string[]) => ({
+  start: () =>
+    Promise.resolve({
+      sessionId: 'session-1',
+      key: KEY,
+      baseUrl: GATEWAY,
+      models,
+      expiresAt: '2026-09-28T05:00:00.000Z',
+      capUsd: 2,
+    }),
+})
 
 describe('POST /api/conversations/:id/plan: written on the person’s agent session (moment 5)', () => {
   it('with the conversation’s token: the budget, a session named after the conversation, the pack and the files, the plan on its key, and the session ended', async () => {
@@ -473,19 +499,10 @@ describe('POST /api/conversations/:id/plan: written on the person’s agent sess
       false,
     ],
     [
-      'a session without the plan’s model',
-      'MODEL_NOT_AVAILABLE',
-      {
-        start: () =>
-          Promise.resolve({
-            sessionId: 'session-1',
-            key: KEY,
-            baseUrl: GATEWAY,
-            models: ['default-embed'],
-            expiresAt: '2026-09-28T05:00:00.000Z',
-            capUsd: 2,
-          }),
-      },
+      // A1 (Rich's ask-my-notes, 2026-10-05): our own refusal, and no administrator's.
+      'a session listing no model we write plans on',
+      'PLAN_MODEL_NONE',
+      offering(['default-embed', 'ubc-qwen-27b']),
       true,
     ],
     [
@@ -515,6 +532,42 @@ describe('POST /api/conversations/:id/plan: written on the person’s agent sess
       expect(s.named('end')).toHaveLength(ended ? 1 : 0)
     },
   )
+
+  /**
+   * A1, THE FIRST OF RICH'S ask-my-notes DEFECTS (2026-10-05): a `high` app's session offered
+   * `[default-chat-onprem, default-chat-onprem-reasoning, ubc-qwen-27b, default-chat-large]`, not
+   * `default-chat`, and every plan was refused by us as an administrator's wait.
+   */
+  it.each([
+    [
+      "Config's model, when the session offers it, before a more capable one",
+      ['default-chat-large', 'default-chat', 'default-embed'],
+      'default-chat',
+    ],
+    [
+      "a high app's session (no default-chat): the most capable it lists",
+      [
+        'default-chat-onprem',
+        'default-chat-onprem-reasoning',
+        'ubc-qwen-27b',
+        'default-chat-large',
+      ],
+      'default-chat-large',
+    ],
+    [
+      "a very-high app's session: the on-premise chat model",
+      ['default-chat-onprem', 'default-chat-onprem-reasoning', 'default-embed'],
+      'default-chat-onprem',
+    ],
+  ] as const)('the plan is written on %s', async (_, models, model) => {
+    const s = await setUp(undefined, offering([...models]))
+    const conversation = made(s)
+    const answer = await post(s, conversation.id, 'plan')
+    expect(answer.refusal).toBeUndefined()
+    expect(answer.state?.conversation.state).toBe('plan-ready')
+    expect(s.asked).toEqual([model])
+    expect(s.keys).toEqual([KEY])
+  })
 
   it('a token the platform refuses is TOKEN_REFUSED, and dropped', async () => {
     const s = await setUp(undefined, {
@@ -898,6 +951,21 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     expect(user).toContain(PLAN.itKeeps)
     expect(user).toContain(ASKED)
     expect(user).toContain(`- ${PLAN.onlyYouKnow[0]!.ask} It closes at the deadline.`)
+  })
+
+  it("A1: a high app's change (its session without default-chat, as ask-my-notes's) is planned on the most capable model it lists", async () => {
+    const { s, answer } = await planned(
+      undefined,
+      offering([
+        'default-chat-onprem',
+        'default-chat-onprem-reasoning',
+        'ubc-qwen-27b',
+        'default-chat-large',
+      ]),
+    )
+    expect(answer.refusal).toBeUndefined()
+    expect(answer.state?.conversation.state).toBe('plan-ready')
+    expect(s.asked).toEqual(['default-chat-large'])
   })
 
   it('reaching the front of the line with its token, it is planned at once, with no press', async () => {

@@ -3,7 +3,7 @@ import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/ch
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
-import { ModelError, type Model } from '../model/client.js'
+import { ModelError, modelFor, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
@@ -28,8 +28,10 @@ export interface Planning {
  * the conversation's token; corrected in a sentence; agreed, and committed into the app as
  * `docs/plan.md` (D6).
  * - **A session never outlives its step**: started, used, and ended, whatever happened.
- * - **The one model Config names**, and only if the session offers it; and only on our own
- *   gateway, as the intake's key is.
+ * - **The model Config names, when the session offers it; else the most capable it lists**, as
+ *   the round chooses (A1: a `high` app's session never offers `default-chat`); else our own
+ *   refusal, `PLAN_MODEL_NONE`, which no administrator holds. Only on our own gateway, as the
+ *   intake's key is.
  * - **A spent allowance says whose, and when it resets** (Rich), from the budget read, or from the
  *   platform's own `error.limit` when the start refused it (m126), the read filling what it names not.
  * - **Without the token** (a restart forgot it: Decision 1), `409 TOKEN_MISSING`, and the page
@@ -110,8 +112,8 @@ export function registerPlan(
     sessions: AgentSessions
     projects: Projects
     authoring: Authoring
-    /** The plan's model, on an agent session's key and our own gateway. */
-    planModel: (key: string) => Model
+    /** The plan's model, by name, on an agent session's key and our own gateway. */
+    planModel: (key: string, model: string) => Model
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -185,8 +187,10 @@ export function registerPlan(
     try {
       if (trimmed(session.baseUrl) !== trimmed(config.modelGateway))
         throw new Refused('MODEL_GATEWAY_REFUSED')
-      if (!session.models.includes(config.planModel))
-        throw new ModelError('MODEL_NOT_AVAILABLE')
+      const model = session.models.includes(config.planModel)
+        ? config.planModel
+        : modelFor(session.models)
+      if (model === undefined) throw new Refused('PLAN_MODEL_NONE')
       const knowledgePack = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
@@ -204,7 +208,7 @@ export function registerPlan(
         next('writing')
         const read = text === null ? null : readPlanMarkdown(text)
         const change = await spending(token, () =>
-          writeChange(planModel(session.key), {
+          writeChange(planModel(session.key, model), {
             current: read?.plan ?? null,
             currentText: text ?? '',
             settled: settledOf(read),
@@ -225,7 +229,7 @@ export function registerPlan(
       }
       next('writing')
       const plan = await spending(token, () =>
-        writePlan(planModel(session.key), {
+        writePlan(planModel(session.key, model), {
           description: conversation.description,
           restatement: intake.understood?.restatement ?? conversation.description,
           answers: intake.answers,

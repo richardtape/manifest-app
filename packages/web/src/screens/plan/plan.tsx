@@ -78,6 +78,10 @@ export function planRefused(
     case 'MODEL_NOT_AVAILABLE':
     case 'MODEL_GATEWAY_REFUSED':
       return { words: words.plan.waitingOnAdmin, tone: 'waiting', button: 'carryOn' }
+    // A1: our own, when the session offers no model we write plans with: Manifest's, not an
+    // administrator's.
+    case 'PLAN_MODEL_NONE':
+      return { words: words.plan.noModel, tone: 'waiting', button: 'carryOn' }
     case 'MODEL_ANSWER_INVALID':
       return { words: words.plan.didntComeOut, tone: 'attention', button: 'tryAgain' }
     // F5 Decision 14: the model's answer stopped coming, or went on too long.
