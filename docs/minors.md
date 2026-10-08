@@ -7,7 +7,8 @@ sitting under the same words the same morning (m122 closed with it), and fifteen
 at his words, m132 found and fixed), and twelve in a fifth that evening (five at his words of 14:42 PDT, four he left to us,
 three more of ours), and seven in a sixth (m133 and his rulings of 20:07 and 20:21 PDT among them; m16 and half of m67
 accepted as they are), and eight in a seventh (m134, m136 and m135 first; m99 at his ruling of 23:31 PDT; m45 accepted as it
-is), and m143 with A1's two defects (2026-10-08, at his *"(b) Every part + names"*): see* Already fixed *and its dated entries.*
+is), and m143 with A1's two defects (2026-10-08, at his *"(b) Every part + names"*), and four in an eighth (2026-10-08, the
+coordinated run's A3: m137–m139 and m144): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -213,9 +214,6 @@ I1 and four of its minors fixed the same round, below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m137 | The seventh round's review, M4 | *Waiting to reach your students* reads its checklist again when the page is shown again (m136), but the students' version (`served`) is the Overview's `production`, which is not read again then: a colleague who let the students have it meanwhile leaves the panel saying *"Your students have the version from <old>"*, with a press that would send the same version again, until a new visit. Read the live address in the panel's own reading (it unmounts nothing). | `packages/web/src/screens/overview/new-version.tsx` (`served`, the reading's effect). | S | faculty-visible |
-| m138 | The seventh round's review, M5 | A reading taken while a press works (they leave, as *"You can leave: it keeps going"* invites, and come back) may name a version a colleague put on trying-out meanwhile; it is kept as the landing's `named` (m101's review), so the landed moment never gives way to it on that visit. No worse than before m136. Record what the readings named when the press started (a reading's sequence number). | `packages/web/src/screens/going-live/live.tsx` (`naming`, `land`, the give-way effect). | S | faculty-visible |
-| m139 | The seventh round's review, M6 | A quiet re-read that fails only in part loses good facts: a momentary `getRelease` refusal turns dated facts into m103's undated words; a momentary `getApproval` refusal replaces a good sign-off row with *"We can't tell"* and files a report. m17's rule (a quiet read keeps a good page) covers only a whole read that fails. Going live may share it. | `packages/web/src/screens/overview/new-version.tsx` (`day`, `decision`); `going-live/going-live.tsx` (`read`). | S | robustness |
 
 **From A1, Rich's two `ask-my-notes` defects** (`manifest-app-w1`, 2026-10-08, the coordinated run; its dated entry, below).
 
@@ -224,7 +222,6 @@ I1 and four of its minors fixed the same round, below).
 | m140 | A1, reading the round beside the plan | **The round has the plan's untruth too.** A session that lists none of the three models a round builds with (`modelFor`: `default-chat-large`, `default-chat`, `default-chat-onprem`) needs you as `refused MODEL_NOT_AVAILABLE`, which the building screen words *"Building is waiting on a Manifest administrator."* (`ADMIN`): no administrator holds it. Give it its own code and A1's kind of words (*"…That's Manifest's to put right, not yours."*), new words for Rich. Rarer than the plan's (every app's session lists one of the three today). | `packages/server/src/build/round.ts` (`mostCapable(started.models)`, `needs refused`); `packages/web/src/screens/building/model.ts` (`ADMIN`), `needs.tsx`. | S | faculty-visible |
 | m141 | A1, fix 1 | **The plan's deadlines were measured on `default-chat` alone** (`ASKING_DEADLINES`: a first word in 60 s; S1's M2: 3.5 s cold). Since A1 a `high` app's plan (Rich's own, `ask-my-notes`) is written on `default-chat-large`, which reasons first (13.6 s before a commit in a round), and a `very-high` app's on the on-premise model, whose first word came at 56.8 s on a 4.3k-token prompt in a round (the same M2); a plan's prompt carries the knowledge pack, and a change's now about 1k tokens more of what the draft printed (fix 2). **A `very-high` change is likely to be cut**, *"Our model stopped answering before it finished."* Measure a plan and a change on each on 7100 (**A8's walk must include a `very-high` change**), then give each model its own first-word wait if it needs one. A guess until then (ORIENTATION §7). | `packages/server/src/app.ts` (`planModelFor`'s `ASKING_DEADLINES`). | S | robustness |
 | m142 | A1, fix 2 | **The lead building a change never reads what the draft printed.** The change's planner now does (A1), but it is told never to name code, so the lead gets the cause only as the plan's words in people's terms (*"…signing in works…"*), never the line itself (`COURSE_CODE is required…`). If A8's walk shows the plan alone does not lead it to the cause, give the lead the same lines in its view for a change, as a fix's incident gives it `logTail` (`FIX_FIELD_CAP`). | `packages/server/src/agents/lead.ts` (the change's paragraph); `build/round.ts` (the view). | S | robustness |
-| m144 | A1's acceptance, `check-keeping.sh` (2026-10-08 10:49) | **A round still ending when its app is deleted** fails `saveRun`'s foreign key (its conversation already forgotten by our `DELETE`), and is reported `INTERNAL` with a reference nobody is shown (`CDA8-1C3A`, `Error: FOREIGN KEY constraint failed` in our server's log). The script passed (8 + 12); not A1's code. End a round's writes quietly when its conversation is gone (as `Keeper.deleting` stops the keeper's), or stop every round on the app before its rows go. | `packages/server/src/build/round.ts` (`end`, `:1578`); `store/runs.ts` (`saveRun`, `:198`); `api/keeping.ts` (`DELETE /api/apps/:projectId`). | S | robustness |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -349,6 +346,10 @@ I1 and four of its minors fixed the same round, below).
 | **m103**: F6b sitting 4's review, M9 (second half) | Undated, the facts said which version was newer | `72bcd99` (*"a different version"*, ours) |
 | **m105**: F6b sitting 4's review, M11 | No Overview-level test of the held press across the Overview's re-read; [What went wrong] after a launch unasserted | `d096a5d` |
 | **m143**: A1's review, Minor 1 (Rich, 2026-10-08 09:34: *"(b) Every part + names"*) | A change's plan held to C3 by its prompt alone, its planner now reading text full of names (`COURSE_CODE`, `server.js`); m123's re-ask checked only *Things we assumed* | `ac04877` (every part; a printed name like code; only what is new to a part) |
+| **m137**: the seventh round's review, M4 | *Waiting to reach your students*, shown again, read its checklist but not the live address: a colleague's let-in meanwhile left *"Your students have the version from <old>"* and a press that would send it again | `b8e5dfa` (the panel's own reading reads `listEnvironments`; not read, its last word unless the Overview's is newer), `9392466` (the review: a newer one told to the Overview) |
+| **m138**: the seventh round's review, M5 | A reading taken while a press worked named a colleague's later version, kept as the landing's `named`, so the landed moment never gave way to it | `5e887c8` (what the reading named as the press started; one candidate per reading), `9392466` (the review's I1: landed, the panel reads again, so a reading begun while the press worked is never drawn) |
+| **m139**: the seventh round's review, M6 | A quiet re-read failing in part lost good facts: a date undated, a good sign-off row *"We can't tell"* with a report | `3012516` (a date read before kept, by its version; shown again, a decision read before for the same version kept, nothing reported; Going live too) |
+| **m144**: A1's acceptance, `check-keeping.sh` | A round still ending when its app was deleted failed `saveRun`'s foreign key, reported `INTERNAL` with a reference nobody saw | `fd76ed6` (its conversation gone: nothing saved, said, traced or reported), `a4b5d92` (the review: a move's trace too) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1084,6 +1085,100 @@ worker's `pnpm typecheck`; they say `object: null`, a question from before 1.8.0
 (m141).
 
 **New:** m140, m141, m142, m144 (*Still true*, above); m143 found and fixed.
+
+### 2026-10-08 — an eighth round: m137, m139, m138 and m144 (`manifest-app-w3`, the coordinated run's A3, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A3 (`plans/2026-10-06-coordination.md`, its row): m137–m139, none
+needing a ruling, test-first; then any of A1's m140–m142 and m144 that needs none and is small. Rich's decisions for the run:
+manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`); nothing of his was asked or
+taken here. Built in a worktree (`manifest-app-w3`, branch `a3-minors-8`, from `710cd7d`), rebased onto `676ecd4` (A2's U1
+adoption, no conflict) before the gates, merged by fast-forward. **The platform's HOLD** (P2's tests, from 11:18 PDT) held the
+review's fixes' Vitest until its FREE.
+
+**Fixed** (each test-first, red seen first; *Already fixed*, above, has the rows):
+- **m137** (`b8e5dfa`, the review's Minor 5 in `9392466`): *Waiting to reach your students* reads the live address in its own
+  reading (`listEnvironments` beside the checklist), so a colleague's let-in while they were away is heard when the page is
+  shown again: nothing waits, and no press would send it again. Not read this time, the panel's own last word stands unless the
+  Overview has read the address since (`told`); never read, the Overview's.
+- **m139** (`3012516`): a quiet reading that fails in part keeps what it knew, **on the panel and on Going live**: a version's
+  date read before, by its id, on any reading (a date never changes; a version new to the page still goes undated, m103's
+  words); shown again, a decision read before **for the same version**, its line for us and nothing reported. A reading they
+  asked for (after their ask; the gate refusing their press) says the trouble, as before.
+- **m138** (`5e887c8`, the review's I1 in `9392466`): a landed press keeps what the reading named as the press **started**
+  (`namedAtPress`), so a colleague's later version that a reading during the press named is given way to; and the panel hands
+  the press **one candidate per reading** (`Reading.named`, as Going live's `seen.candidate` always was), so the give-way waits
+  for a reading after the landing, never a re-render of one taken while the press worked (its students on the old version).
+- **m144** (`fd76ed6`, the review's `a4b5d92`): a round still ending when its app is deleted ends quietly. Its conversation
+  gone (`gone(live)`), `end` saves, says and moves nothing (its session ended, as Stop ended it); `fromError` takes a write
+  refused for want of it as a stop, no problem filed; and a stopped round writes no trace for a run that is gone (the trace has
+  no foreign key, so those rows were orphans).
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **m137**: the live address read in **every** reading, not only the shown-again one: one call more at mount (the Overview read
+  it a moment before), for one rule. **Rejected:** the Overview's whole re-read on shown again (it could unmount a press under
+  way: m136's own rejection). Its fallback by `told`, so neither the Overview's nor the panel's newer word is lost.
+- **m138**: what the reading named **when the press started**, kept by the press, rather than the minor's reading sequence
+  numbers: a press starts from a drawing of one reading, so the two say the same, and a counter would be threaded through
+  `LetStudentsIn`'s props for nothing. **One candidate per reading**, built with the reading, never a memo.
+- **m139**: dates kept on any reading (they never change); decisions **only on a quiet reading** (m17's rule: a decision can
+  change, and a reading they asked for says its trouble) and **only for the version they were read for** (`signed`). Going
+  live shares it, as the minor allowed: `read(…, before, quietly)`.
+- **m144**: the minor's first option (a round's writes end quietly once its conversation is gone), at its end, in
+  `fromError` and in its trace. **Rejected:** our `DELETE` awaiting every round's end before the rows go (a route held open
+  on platform calls in flight, deploy's up to 90 s). Changing course costs the route's wait.
+
+**The review** (a fresh read-only reviewer over `710cd7d..c1e9ba9`, the four commits before the rebase, running nothing):
+**no Critical**; nothing of Rich's taken; `gone()` cannot be true for a live conversation (`person_id` is written only at its
+insert). Fixed after it, test-first, each with a control: **I1** (m138: a reading begun while the press worked, the page shown
+again, that answers after the landing read the live address before the deploy answered, and gave way on its students' old
+version; on landing the panel now reads again, so that reading is discarded: `9392466`; a colleague's later version is then
+given way to at once, its facts true, m101's design, so m138's own test now holds the reading after the landing to see the
+moment drawn again); **Minor 2** (`runMoves` traced each move unguarded, so a move under way at our `DELETE` left an orphan
+row: `tracing(live)`, `a4b5d92`); **Minor 3** (m144's tests slept 50 ms and asserted nothing happened: they now see the leg hold
+its claim, then wait for its release, `a4b5d92`); **Minor 4** (two Overview tests waited for a `listEnvironments` count the
+panel's own reads now meet: a baseline before the press, `9392466`); **Minor 5** (m137 left the page disagreeing with itself:
+the panel gone, the Overview's own rows still on the old version; a reading that reads a live address other than the
+Overview's now tells it, and one that could not read it tells nothing: `9392466`); **Minor 6** (a stale comment: `9392466`);
+**Minor 7** (Going live's m139 tests restored their spy only when they passed: `5c9a588`). Its declined list: whether the
+platform's `listEnvironments` names the new instance as soon as `deploy` answers healthy (I1's reading after the landing rests
+on it; F5's landing has always read so): **A8's walk on 7100 sees it**.
+
+**Controls.** Every new test red against the code before it (the four minors' at their commits' parents; the review's against
+`fd76ed6`, the sources set aside by `git show HEAD:…`, `red-review.sh` in the session's scratchpad), but three guards green
+there by design (m137's first read failing; m139's reading they asked for, on each page), each red under its own control.
+**Three were written after their fix**, so each was seen red only under a control: m139's decision kept only for its own
+version, on both pages (a control that stayed green found it missing), and m144's fallback answer. Controls, each red where
+predicted and restored by hash (`control.sh`, the same scratchpad): two for m137, seven for m139 (one found its test missing,
+and the test was written: a decision kept only for its own version, on both pages), two for m138, three for m144, eight for the
+review's fixes. One test fixed before its red counted: a `findBy…` inside `act` (ORIENTATION §7). **m138's first fix alone
+passed its first test** because nothing re-rendered the panel between the landing and the next reading; the test was tightened
+to draw it again first, went red, and the second half was built.
+
+**The gates:** at `fd76ed6` (rebased), `pnpm test` **2983 tests, 110 files, twice** (11:17–11:18, before P2's HOLD); **at
+`a4b5d92`, 2987, twice** (12:20, at its FREE; 2967 at `676ecd4`: 20 new), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, all
+clean. **Contract 1.8.0 with P2's Task 2b** (`sensitiveSinceApproved`) in manifest's working tree, then landed (`b29700b`):
+our typecheck clean on `main` and the worktree, `platform.test.ts` 53/53; nothing of ours needed changing.
+
+**The acceptance**, in mock mode, from the worktree on its own fresh `.data`, against our mock from the worktree (main's
+resting tree stopped by pid at `manifest-coord`'s *"7105 is yours"*, 11:18): at `fd76ed6`, `check-seeing.sh` 8/8,
+`check-going-live.sh` 8/8, `check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh`
+10 + 13, `check-keeping.sh` 8 + 12 (11:19–11:23), **our server's log holding no `FOREIGN KEY` line this time** (A1's run had
+m144's `CDA8-1C3A`); **after the review's fixes, at `a4b5d92`**, the same seven, the same counts (12:21–12:26, a fresh `.data`
+again, the first run's kept beside it). Mock mode restored from the main checkout after each.
+
+**No walk in a browser**: the GO asked none; the panel's states are held by its tests (jsdom), and A8's walk on 7100 meets
+the panel after a launch.
+
+**Ours, for Rich:** no new words.
+
+**Skipped, and why:**
+- **m140**: S, no ruling, but **new faculty-facing words** where the building screen says an administrator's wait (A1's kind,
+  *"…That's Manifest's to put right, not yours."*): left for a round that can show them to Rich. **m141**: a measurement on
+  7100 (**A8's walk**, a `very-high` change among it). **m142**: A8's walk decides whether it is needed.
+- **m104** (FE-54, landed with P2's Task 2b, manifest `b29700b`) and **m130, m131** (FE-53): A4's. **m111** and **m92**: 7100.
+  **m97**: a store change, larger.
+- **The lists before stand**: Rich's (m7, m8, m25, m59, m75, m88–m91), the platform's (m64) and the larger (m20–m24,
+  m54–m61, m68, m97).
 
 ## Accepted as they are, by Rich
 
