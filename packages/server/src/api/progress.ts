@@ -477,3 +477,45 @@ export interface KeptTokens {
   }[]
   agents: { tokenId: string }[]
 }
+
+/**
+ * F5b TASK 5: THE PRIVACY ASSESSMENT'S DRAFT, AS THE PAGE HANDS IT TO US (Decision 7): our server may
+ * never read a launch record, so the page sends what our agent needs of the draft it read, held to
+ * this shape and bounded (`api/assessment.ts`). Context for the agent, never trusted for anything
+ * else. A gap's `key` is its id (FE-46: `collected.app-data`; a draft from before ids, `flows.0`).
+ */
+export interface DraftView {
+  generatedAt: string
+  sections: {
+    id: string
+    title: string
+    facts: string[]
+    gaps: { key: string; ask: string }[]
+  }[]
+}
+
+/**
+ * ONE GAP OF A DRAFT, AS WE KEEP IT (store version 9): our agent's suggestion, and the person's
+ * answer once they have typed (an empty string when they cleared it). What counts is what the
+ * platform keeps when they send it (FE-46's `gapAnswers`).
+ */
+export interface AnswerRow {
+  /** The gap's id. */
+  key: string
+  /** Its section's id. */
+  section: string
+  /** The gap's words as drafted. */
+  ask: string
+  suggested: string | null
+  answer: string | null
+  /** Our person id of who typed it last. */
+  editedBy: string | null
+  updatedAt: string
+}
+
+/** `GET /api/apps/:projectId/assessment?draft=`: what is kept, whether our agent is at it, and whether it answered. */
+export interface AssessmentView {
+  suggesting: boolean
+  suggested: boolean
+  answers: AnswerRow[]
+}

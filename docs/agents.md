@@ -22,6 +22,7 @@ context."*
 | | **Toolkit specialists** | One per UBC toolkit: CWL, Canvas, the academic API, encryption at rest, retrieval over Qdrant (chunk, embed, store)… Each knows its toolkit and what an app must declare to use it | The person |
 | | **Domain helpers** | Help the instructor write the app's content: learning objectives, a question bank from their readings. What they write is reviewed by the person before it goes in (decided, Rich: *both, kept separate*) | The person |
 | | **Explaining** | Turns what the platform printed (a build log, an Incident) into a sentence a faculty member can read (FE-8) | The person |
+| | **Privacy answers** (F5b, 2026-10-08) | For each question the privacy assessment still needs answered, suggests what the faculty member will read and change before they send it to the Manifest team, or says it cannot tell. Given the gaps, the facts Manifest filled in, the agreed plan, the app's own files (20, 64 KiB) and the knowledge pack; on a token the page mints (`project:read`, `agent:session`), held for the request alone. Technical words are dropped, never shown | The person, on the plan step's choice of model |
 | **In the finished app**, for students | *(not an agent of ours)* | The same domain abilities, built into an app as code on a toolkit. Students generate questions from material, for example | **The app's own** AI budget, under its `data.classification` (D17) |
 
 ## What holds them together (proposed)

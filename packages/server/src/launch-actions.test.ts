@@ -49,6 +49,16 @@ const THEIRS = [
   '/v1/releases/{releaseId}/approval-request', // requestApproval (F5b Task 4: the person's, in the browser)
   '/v1/projects/{projectId}/launch-records/iam-registration', // recordIamRegistration
   '/v1/projects/{projectId}/launch-records/privacy-assessment', // recordPrivacyAssessment
+  // F5b Task 5 (FE-46 as it landed, contract 1.8.0): the drafts and the sends are the person's, in
+  // the browser; the submissions and hand-backs the Manifest team's.
+  '/v1/projects/{projectId}/launch-records/privacy-assessment/draft', // draftPrivacyAssessment
+  '/v1/projects/{projectId}/launch-records/privacy-assessment/send', // sendPrivacyAssessment
+  '/v1/projects/{projectId}/launch-records/privacy-assessment/submission', // submitPrivacyAssessment
+  '/v1/projects/{projectId}/launch-records/privacy-assessment/return', // returnPrivacyAssessment
+  '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/draft', // draftIamRegistration
+  '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/send', // sendIamRegistration
+  '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/submission', // submitIamRegistration
+  '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/return', // returnIamRegistration
 ]
 
 describe('our server calls no launch action (F5 Task 10)', () => {
@@ -58,6 +68,12 @@ describe('our server calls no launch action (F5 Task 10)', () => {
     expect(paths).toContain('/v1/environments/{}/deploy')
     // platform/stream.ts builds its address: `${origin}/v1/projects/${projectId}/events`.
     expect(paths).toContain('/v1/projects/{}/events')
+  })
+
+  it('reads the launch records in one place alone, F6b Task 9’s registered attributes; Privacy answers is handed its draft by the page (F5b Decision 7)', () => {
+    expect(named().filter((n) => n.path.includes('/launch-records'))).toEqual([
+      { file: 'platform/details.ts', path: '/v1/projects/{}/launch-records' },
+    ])
   })
 
   it('names no dry run, approval, refusal or launch record, and never the step-up', () => {

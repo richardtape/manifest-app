@@ -190,3 +190,23 @@ create table if not exists minted (
   minted_at text not null
 );
 create index if not exists minted_by_project on minted (project_id);
+
+-- F5b Task 5 (version 9): THE PRIVACY ASSESSMENT'S ANSWERS, OUR WORK IN PROGRESS (the design's §4): each gap of
+-- a draft (the draft's `generated_at`, the gap's id as `key`, its place in the draft), our agent's suggestion
+-- (`suggested_at` once it answered for the draft), and the person's answer as they type it, until the platform
+-- keeps what they send (FE-46). Never a credential: the agent's token and its session's key are held for its
+-- request alone.
+create table if not exists assessment_answers (
+  project_id text not null,
+  generated_at text not null,
+  key text not null,
+  position integer not null,
+  section text not null,
+  ask text not null,
+  suggested text,
+  suggested_at text,
+  answer text,
+  edited_by text references persons (id),
+  updated_at text not null,
+  primary key (project_id, generated_at, key)
+);

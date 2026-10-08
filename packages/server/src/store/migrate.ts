@@ -18,11 +18,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   new table, which `schema.sql` makes: the current one is still `watch_tokens`'.
  * - 8: the adoption note's question 10 (`EventFrame.actor`). `history` gains `actor`, who acted, as
  *   the platform sent it; an event kept before names nobody.
+ * - 9: F5b Task 5. `assessment_answers`, the privacy assessment's answers as our agent suggested and
+ *   the person typed them, is a new table, which `schema.sql` makes.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 8
+export const VERSION = 9
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can

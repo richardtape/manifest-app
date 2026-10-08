@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import proxy from '@fastify/http-proxy'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { registerApps } from './api/apps.js'
+import { registerAssessment } from './api/assessment.js'
 import { registerBuild } from './api/build.js'
 import { registerConversations } from './api/conversations.js'
 import { createHub, registerEvents, type Hub } from './api/events.js'
@@ -43,7 +44,7 @@ import {
 } from './platform/project.js'
 import { platformReleases } from './platform/releases.js'
 import { platformSecrets } from './platform/secrets.js'
-import { platformSource } from './platform/source.js'
+import { platformSource, type Source } from './platform/source.js'
 import { platformStream } from './platform/stream.js'
 import { storeTrace } from './runtime/trace.js'
 import type { Conversation, Store } from './store/db.js'
@@ -96,6 +97,7 @@ export function buildServer(
     sessions = platformAgentSessions(config.platformOrigin),
     authoring = platformAuthoring(config.platformOrigin),
     instances = platformInstances(config.platformOrigin),
+    source = platformSource(config.platformOrigin),
     planModel = planModelFor(config),
     rounds: roundsOf,
     keeper = idleKeeper,
@@ -117,6 +119,8 @@ export function buildServer(
     authoring?: Authoring
     /** A1: what the draft printed last, for a change's planner, with a conversation's token. */
     instances?: DraftOutput
+    /** F5b Task 5: the app's files, for Privacy answers, with its own token. */
+    source?: Source
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
     planModel?: (key: string, model: string) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
@@ -260,6 +264,16 @@ export function buildServer(
   registerBuild(app, { config, store, hub, work, tokens, rounds, line })
   registerApps(app, { config, store, hub, projects, tokens, line, keeper })
   registerMinted(app, { config, store })
+  // F5b Task 5: Privacy answers, on the person's agent session, with a token the page minted.
+  registerAssessment(app, {
+    config,
+    store,
+    projects,
+    sessions,
+    authoring,
+    source,
+    planModel,
+  })
 
   // MOCK MODE ONLY: the browser reaches only us, so we carry `/v1` (and its event stream's
   // WebSocket, which Vite's own proxy cannot carry in middleware mode: M4) and `/auth` to

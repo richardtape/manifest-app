@@ -214,6 +214,20 @@ function cwl(user: string): unknown {
   }
 }
 
+/**
+ * F5b's Privacy answers in mock mode: what it keeps, for the first question (the assessment's first
+ * gap is what the app collects, when there is one), and nothing it could tell for the rest.
+ */
+function privacy(user: string): unknown {
+  const numbers = [...user.matchAll(/^(\d+)\. \(/gm)].map((match) => Number(match[1]))
+  return {
+    answers: numbers.map((gap, i) => ({
+      gap,
+      answer: i === 0 ? 'Each student’s name and the responses they post.' : null,
+    })),
+  }
+}
+
 /** F3's explaining agent in mock mode: one plain sentence, whatever failed. */
 function explaining(): unknown {
   return {
@@ -233,6 +247,7 @@ export function walkthroughModel(): Model {
     lead,
     cwl,
     explaining,
+    privacy,
   }
   return {
     complete(agent, schema, messages: Message[], check) {

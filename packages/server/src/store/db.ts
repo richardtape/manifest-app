@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
+import { assessmentStatements } from './assessment.js'
 import { keepingStatements } from './keeping.js'
 import { migrate } from './migrate.js'
 import { mintedStatements } from './minted.js'
@@ -85,6 +86,7 @@ export function openStore(file: string): Store {
     ...runStatements(db, now),
     ...keepingStatements(db, now),
     ...mintedStatements(db),
+    ...assessmentStatements(db, now),
     rememberPerson(person) {
       db.prepare(
         `insert into persons (id, display_name, seen_at, email) values (?, ?, ?, ?)

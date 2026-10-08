@@ -1159,16 +1159,12 @@ describe('the migration (the adoption note’s question 10: who acted, kept with
     return file
   }
 
-  it('is version 8', () => {
-    expect(VERSION).toBe(8)
-  })
-
-  it('opens a version 7 file at version 8: every row kept, and an event kept before names nobody', () => {
+  it('opens a version 7 file at the current version: every row kept, and an event kept before names nobody', () => {
     const file = v7File()
     const before = dumpAll(file)
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(8)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before))
       if (table !== 'history') expect(after[table]).toBe(before[table])
@@ -1190,5 +1186,55 @@ describe('the migration (the adoption note’s question 10: who acted, kept with
       actor: ACTOR,
     })
     expect(store.historyOf(PROJECT)[1]?.actor).toEqual(ACTOR)
+  })
+})
+
+describe('the migration (F5b Task 5: the privacy assessment’s answers, our work in progress)', () => {
+  const PROJECT = '44444444-4444-4444-8444-444444444444'
+  /** What version 8 left behind: every table but `assessment_answers`, a person kept. */
+  function v8File(): string {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const store = openStore(file)
+    store.rememberPerson(ALICE)
+    store.addHistory({
+      id: 'e-1',
+      projectId: PROJECT,
+      at: '2026-10-02T10:00:00.000Z',
+      type: 'project.archived',
+      detail: { userId: ALICE.id },
+    })
+    store.close()
+    execOn(file, 'drop table assessment_answers; pragma user_version = 8;')
+    return file
+  }
+
+  it('is version 9', () => {
+    expect(VERSION).toBe(9)
+  })
+
+  it('opens a version 8 file at version 9: every row kept, and `assessment_answers` made, empty', () => {
+    const file = v8File()
+    const before = dumpAll(file)
+    expect(Object.keys(before)).not.toContain('assessment_answers')
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(9)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
+    expect(after['assessment_answers']).toBe('[]')
+    store.holdDraft(PROJECT, '2026-10-03T16:30:00.000Z', [
+      { key: 'collected.app-data', section: 'collected', ask: 'What the app keeps.' },
+    ])
+    expect(
+      store.editAnswer(
+        PROJECT,
+        '2026-10-03T16:30:00.000Z',
+        'collected.app-data',
+        'Names.',
+        ALICE.id,
+      ),
+    ).toBe(true)
   })
 })
