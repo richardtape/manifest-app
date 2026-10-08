@@ -238,7 +238,7 @@ function needCard(
         </NeedsCard>
       )
     case 'withdrawn':
-      // Not a problem, and not the $2: the platform's rule for confidential data (Rich: ask first).
+      // Not a problem, and not the $2: the platform's rule for an app's data level (Rich: ask first).
       return (
         <NeedsCard tone="attention" said={said.withdrawn} reference={null}>
           {carryOn(presses)}

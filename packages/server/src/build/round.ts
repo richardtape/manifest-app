@@ -587,8 +587,9 @@ export function createRounds(deps: RoundDeps): Rounds {
         say(live, 'we', { kind: 'carried', round: live.run.round })
       }
       live.run.model = name
-      // RICH, 2026-09-28: a confidential app's sessions list only the on-campus model (the
-      // platform's classification floor). We carry on with it, and say so once in the conversation.
+      // RICH, 2026-09-28: a session that offers neither the capable model nor default-chat lists
+      // only the on-campus model (the platform's floor for an app at high or above, UBC's U1). We
+      // carry on with it, and say so once in the conversation.
       if (
         name === 'default-chat-onprem' &&
         !store
@@ -663,7 +664,7 @@ export function createRounds(deps: RoundDeps): Rounds {
   /**
    * F4 DECISION 9: WHAT THIS ROUND IS FOR, IN THE LEAD'S VIEW: the agreed change (their words, and
    * the plan's parts it changed, as they now read), or the fix (the incident where it happened,
-   * trying-out's or the live address's, as our token may read it). A confidential app's incident refused to our token is said as that, and never
+   * trying-out's or the live address's, as our token may read it). An incident refused to our token (an app whose data is high or very-high) is said as that, and never
    * read another way: the person's own reading of it never reaches us (S1).
    */
   async function pieceFor(live: Live, plan: Plan | undefined) {
@@ -702,11 +703,11 @@ export function createRounds(deps: RoundDeps): Rounds {
         instances.incident(live.token, live.projectId, environment, incidentId),
       )
       live.fix =
-        read === 'confidential'
+        read === 'high'
           ? {
               environment,
               incident: null,
-              unread: 'confidential',
+              unread: 'high',
               dryRun: null,
               outage: null,
             }
@@ -1468,7 +1469,7 @@ export function createRounds(deps: RoundDeps): Rounds {
     if (error instanceof ModelError) {
       const why = error.code === 'MODEL_KEY_REFUSED' ? await endedBecause(live) : null
       if (why === 'models_withdrawn')
-        // FE-36: the platform ended it (the app's data is now confidential). Rich: stop and ask
+        // FE-36: the platform ended it (the app's data rose to a level its model may not serve). Rich: stop and ask
         // first; Carry on starts a new session, on what the app now allows.
         return needs({ kind: 'withdrawn' })
       // The platform's sitting 5: their person was removed from the app, and the token went with it.
@@ -1599,7 +1600,7 @@ export function createRounds(deps: RoundDeps): Rounds {
           ending = await fromError(live, error)
         }
         // RICH, 2026-09-29 (at his click): the platform withdrew the session because the app's
-        // data is now confidential. When a new session still lists the model we were using, we
+        // data rose a level (to high or very-high). When a new session still lists the model we were using, we
         // carry on by ourselves and say so; only a model that is gone stops and asks (once a leg).
         if (
           ending.kind === 'needs' &&

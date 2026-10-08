@@ -399,14 +399,15 @@ export const words = {
     /** Decision 4 (Rich: carry on, and say so), once a round. */
     fallback:
       "Our usual model can't be reached just now, so we're carrying on with a smaller one. It may take a few more tries.",
-    /** Rich (2026-09-28): a confidential app is built with the on-campus model; said once. */
+    /** Rich (2026-09-28): an app at high or above offered only the on-campus model is built with it; said once. */
     campus:
       "This app keeps personal information, so we're building it with a smaller model that runs at UBC. It may take a few more tries.",
     /**
-     * Rich (2026-09-29, at his click): the platform withdrew the session when the app's data became
-     * confidential, and a new one still lists the model we were using, so we carried on.
+     * Rich (2026-09-29, at his click): the platform withdrew the session when the app's data rose a
+     * level (to high or very-high, UBC's U1), and a new one still lists the model we were using, so
+     * we carried on. *Personal information* is U1's high (the U1 adoption: ours, for Rich).
      */
-    carried: 'Your app now keeps confidential data. We carried on.',
+    carried: 'Your app now keeps personal information. We carried on.',
     whatChanged: 'What changed',
     exactChanges: 'The exact changes, for whoever you ask for help',
     exactWords: 'The exact words, for whoever you ask for help',
@@ -453,10 +454,11 @@ export const words = {
         }.`,
       /**
        * Rich's choice (2026-09-29, F4 sitting 5): the platform ended the session because the app's
-       * data is now confidential (FE-36's `models_withdrawn`). Stop and ask first.
+       * data rose to high or very-high (FE-36's `models_withdrawn`). Stop and ask first. *Personal
+       * information* is U1's high (the U1 adoption: ours, for Rich).
        */
       withdrawn:
-        "Your app now keeps confidential data, so the model we were using can't work on it. Carry on continues with the on-campus model.",
+        "Your app now keeps personal information, so the model we were using can't work on it. Carry on continues with the on-campus model.",
       /** In their own time: the month resets at the first, 00:00 UTC. */
       month: (when: string) =>
         `Your AI allowance for this month is used up, part-way through. What's done is kept. It comes back at ${when}.`,

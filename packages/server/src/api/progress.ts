@@ -178,8 +178,8 @@ export type Needs =
   /** The piece of work's $2 is used: Carry on starts another session, if they say so. */
   | { kind: 'checkpoint'; capUsd: number; monthLeftUsd: number | null }
   /**
-   * FE-36: the platform ended the session because the app's data is now confidential
-   * (`models_withdrawn`). Rich, 2026-09-29: stop and ask first; Carry on starts a new session.
+   * FE-36: the platform ended the session because the app's data rose to a level its model may
+   * not serve (`models_withdrawn`). Rich, 2026-09-29: stop and ask first; Carry on starts a new session.
    */
   | { kind: 'withdrawn' }
   /** The month's allowance is spent. */
@@ -286,9 +286,9 @@ export type Said =
     }
   /** Decision 4: we are working with a smaller model; once a round. */
   | { kind: 'fallback'; round: number; at: string }
-  /** A confidential app: we build it with the on-campus model; once in the conversation. */
+  /** An app at high or above offered only the on-campus model: we build with it; once in the conversation. */
   | { kind: 'campus'; round: number; at: string }
-  /** FE-36: the app's data became confidential, and we carried on in a new session (Rich). */
+  /** FE-36: the app's data rose a level, and we carried on in a new session (Rich). */
   | { kind: 'carried'; round: number; at: string }
   /** A round, folded into one line (Decision 16): what changed, in the lead's own accounts. */
   | {

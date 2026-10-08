@@ -212,7 +212,7 @@ interface Options {
   sessionIds?: string
   /** The round's waits, shortened: a test cannot wait 30 s for a poll. */
   waits?: { pollMs: number; buildMs: number; draftMs: number }
-  /** What each session lists: a confidential project's lists only the on-campus model. */
+  /** What each session lists: a project at high or above whose sessions offer neither default-chat-large nor default-chat lists only the on-campus model. */
   models?: string[]
   /** What each session lists, by its index, when they differ (FE-36: a setting that withdraws a model). */
   modelsOf?: (n: number) => string[]
@@ -226,7 +226,7 @@ interface Options {
   incident?: (
     environment: 'staging' | 'production',
     incidentId: string,
-  ) => Incident | 'confidential' | undefined
+  ) => Incident | 'high' | undefined
   /** Why the platform ended each session (its index), when it did: models_withdrawn (FE-36). */
   endReason?: (n: number) => string | null
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */
@@ -1884,7 +1884,7 @@ describe("the draft's sign-in starts (FE-37, found by Rich's click)", () => {
   })
 })
 
-describe('a confidential project: only the on-campus model (Rich, 2026-09-28: carry on, and say so)', () => {
+describe('a project at high or above offered only the on-campus model (Rich, 2026-09-28: carry on, and say so)', () => {
   it('carries on with it, and says so once in the conversation, never as the fallback, whatever the legs', async () => {
     const deploy = held<Instance>()
     const { h, id } = await startedRound({
@@ -2476,11 +2476,8 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(h.store.latestPlan(id)).toBeUndefined()
   })
 
-  it("a staging incident refused to our token (a confidential app's): only that it did not start, and why we cannot read it; nothing shown as a problem", async () => {
-    const { h, id } = started(
-      { script: { lead: [] }, incident: () => 'confidential' },
-      fixing,
-    )
+  it("a staging incident refused to our token (a high or very-high app's): only that it did not start, and why we cannot read it; nothing shown as a problem", async () => {
+    const { h, id } = started({ script: { lead: [] }, incident: () => 'high' }, fixing)
     const prompt = await firstPrompt(h)
     expect(prompt).toMatch(/did not start on the trying-out address/)
     expect(prompt).toMatch(/cannot read why/i)
@@ -2512,9 +2509,9 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(viewOf(h, id)?.steps[0]).toMatchObject({ key: 'pages', state: 'now' })
   })
 
-  it("a confidential app's live incident refused to our token: only that it did not start there, and why we cannot read it", async () => {
+  it("a high or very-high app's live incident refused to our token: only that it did not start there, and why we cannot read it", async () => {
     const { h, id } = started(
-      { script: { lead: [] }, incident: () => 'confidential' },
+      { script: { lead: [] }, incident: () => 'high' },
       fixingLive,
     )
     const prompt = await firstPrompt(h)
@@ -2754,7 +2751,7 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     },
   )
 
-  it("models_withdrawn (FE-36) with the model we were using still listed: we carry on by ourselves in a new session, and say so once, never the card (Rich, 2026-09-29, at his click: the lead's own commit made the app confidential, and the capable model stays allowed)", async () => {
+  it("models_withdrawn (FE-36) with the model we were using still listed: we carry on by ourselves in a new session, and say so once, never the card (Rich, 2026-09-29, at his click: the lead's own commit raised the app's data level, and the capable model stays allowed)", async () => {
     const { h, id } = started({
       script: {
         lead: [

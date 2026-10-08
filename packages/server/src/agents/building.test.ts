@@ -181,9 +181,18 @@ describe("the lead's prompt", () => {
     for (const move of leadMoves) expect(LEAD_PROMPT).toContain(move.describe)
   })
 
-  it('reads a file before it rewrites it, and a confidential app keeps its own AI on the on-campus model (F4 Decision 9)', () => {
+  it('reads a file before it rewrites it (F4 Decision 9)', () => {
     expect(LEAD_PROMPT).toMatch(/read a file before you rewrite it/i)
-    expect(LEAD_PROMPT).toMatch(/confidential[^.]*default-chat-onprem/i)
+  })
+
+  it("declares the app's data every time in UBC's U1 levels, any personal information high, and a very-high app's own AI on the on-campus model alone (the U1 adoption)", () => {
+    expect(LEAD_PROMPT).toMatch(/data\.classification[^.]*every time/i)
+    expect(LEAD_PROMPT).toMatch(
+      /low \([^)]*\), medium \([^)]*\), high \(any personal information[^)]*\) or very-high \([^)]*\)/,
+    )
+    expect(LEAD_PROMPT).toMatch(/very-high app[^.]*default-chat-onprem/)
+    // The three old names stay valid on the platform, as aliases; we never offer one.
+    expect(LEAD_PROMPT).not.toMatch(/confidential/i)
   })
 
   it('the change paragraph holds its three rules: an app that already works, read before rewriting, only what the change needs', () => {
@@ -828,7 +837,7 @@ describe("the lead's view (Decision 3)", () => {
       fix: {
         environment: 'production',
         incident: null,
-        unread: 'confidential',
+        unread: 'high',
         dryRun: null,
         outage: null,
       },
@@ -838,20 +847,21 @@ describe("the lead's view (Decision 3)", () => {
     expect(unread).not.toMatch(/trying-out/)
   })
 
-  it("a fix whose record the platform keeps to the person (a confidential app's): only that it did not start, and why we cannot read it", () => {
+  it("a fix whose record the platform keeps to the person (a high or very-high app's): only that it did not start, and why we cannot read it, in U1's names", () => {
     const user = said({
       ...view([]),
       fix: {
         environment: 'staging',
         incident: null,
-        unread: 'confidential',
+        unread: 'high',
         dryRun: null,
         outage: null,
       },
     })
     expect(user).toMatch(/did not start on the trying-out address/)
     expect(user).toMatch(/cannot read why/i)
-    expect(user).toMatch(/confidential/)
+    expect(user).toMatch(/whose data is high or very-high/)
+    expect(user).not.toMatch(/confidential/i)
     expect(user).not.toMatch(/exited|readiness/)
   })
 

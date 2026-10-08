@@ -24,7 +24,7 @@ export type RoundSaid =
     }
   /** Decision 4: we are working with a smaller model; once a round. */
   | { kind: 'fallback'; round: number }
-  /** A confidential app's sessions list only the on-campus model (Rich: carry on, and say so); once. */
+  /** An app at high or above whose sessions list only the on-campus model (Rich: carry on, and say so); once. */
   | { kind: 'campus'; round: number }
   /** FE-36: the platform withdrew the session, and we carried on in a new one (Rich, 2026-09-29). */
   | { kind: 'carried'; round: number }

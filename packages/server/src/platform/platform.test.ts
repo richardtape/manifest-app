@@ -825,7 +825,7 @@ describe('instances: what is on the draft address, and what it printed', () => {
   })
 
   it.each(['staging', 'production'] as const)(
-    "a confidential app's %s incident refused to our token is `confidential`, and read no other way",
+    "a high or very-high app's %s incident refused to our token is `high`, and read no other way (U1: the platform refuses it at high and above)",
     async (environment) => {
       const fake = await fakePlatform((seen) =>
         seen.url?.endsWith('/environments')
@@ -839,7 +839,7 @@ describe('instances: what is on the draft address, and what it printed', () => {
           environment,
           STAGING_INCIDENT.id,
         ),
-      ).toBe('confidential')
+      ).toBe('high')
       expect(fake.seen).toHaveLength(2)
     },
   )

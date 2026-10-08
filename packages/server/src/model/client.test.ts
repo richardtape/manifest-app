@@ -848,7 +848,7 @@ describe('modelFor: the most capable model the session lists (Decision 4)', () =
     expect(modelFor([])).toBeUndefined()
   })
 
-  it('a confidential project is listed only the on-campus model: that one, last (Rich, 2026-09-28: carry on, and say so)', () => {
+  it('a project at high or above offered only the on-campus model: that one, last (Rich, 2026-09-28: carry on, and say so)', () => {
     expect(
       modelFor(['default-chat-onprem', 'default-chat-onprem-reasoning', 'default-embed']),
     ).toBe('default-chat-onprem')

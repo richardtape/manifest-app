@@ -39,8 +39,8 @@ export interface LeadView {
   change: { asked: string[]; parts: string[] } | null
   /**
    * F4: a fix of ours, when the app did not start on the trying-out address, or (F5 Decision 13)
-   * on the live address: what the platform recorded there, or none, and why (a confidential app's
-   * record is the person's alone).
+   * on the live address: what the platform recorded there, or none, and why (`high`: the record of
+   * an app whose data is `high` or `very-high` is the person's alone).
    */
   fix: {
     environment: 'staging' | 'production'
@@ -51,7 +51,7 @@ export interface LeadView {
       prompt: string
       diffSinceHealthy: string
     } | null
-    unread: 'confidential' | 'missing' | null
+    unread: 'high' | 'missing' | null
     /**
      * F5 Task 7: a dry run on the live setup that signed nobody in, as the page read it: what the
      * app answered at its sign-in address (null when no sign-in completed), and the details asked
@@ -122,7 +122,8 @@ export const LEAD_PROMPT = [
   'Never write a Dockerfile or an .npmrc, and never a build block in manifest.yaml: the blueprint owns how the app is built.',
   "The app is JavaScript, as ES modules, and server.js is its entry. A relative import names its file exactly, with its extension: './routes/posts.js'. Never put a secret in a file or a message.",
   'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back.',
-  'An app whose data is confidential asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml): the platform refuses any other model for it.',
+  "In manifest.yaml, declare data.classification every time, from UBC's four levels: low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords).",
+  'A very-high app asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml): the platform refuses any model that does not run at UBC.',
   'Each turn you answer with exactly one move:',
   ...leadMoves.map((move) => `- ${move.describe}`),
   "Write whole files: each write is the file's complete new content, on the files as they are now. Commit small steps that hold together.",
@@ -240,9 +241,9 @@ function pieceOf(view: LeadView): string[] {
             `What the platform wrote for an agent to work from: ${cut(incident.prompt, FIX_FIELD_CAP)}`,
             `What changed since it last started there: ${cut(incident.diffSinceHealthy, FIX_FIELD_CAP)}`,
           ]
-        : view.fix.unread === 'confidential'
+        : view.fix.unread === 'high'
           ? [
-              "We cannot read why there: the platform keeps a confidential app's record of it to the person. Look for what would stop it starting, and change only that.",
+              'We cannot read why there: the platform keeps that record to the person, for an app whose data is high or very-high. Look for what would stop it starting, and change only that.',
             ]
           : [
               'We cannot read why there: its record was not found. Look for what would stop it starting, and change only that.',

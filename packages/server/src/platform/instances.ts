@@ -37,15 +37,16 @@ export interface Instances {
   /**
    * F4 Decision 9: the incident a fix names, by its id, on the address where it happened: the
    * trying-out address's, or the live address's (F5 Decision 13); `undefined` when it is not
-   * there. A confidential app's is refused to our token while the capable model builds it (`403
-   * INCIDENT_LOG_CONFIDENTIAL`), on either: `confidential`, and never read another way.
+   * there. An app whose data is `high` or `very-high` (UBC's U1 levels) has it refused to our
+   * token, whatever model builds it (`403 INCIDENT_LOG_CONFIDENTIAL`, the platform's rule at `high`
+   * and above since contract 1.7.0), on either: `high`, and never read another way.
    */
   incident(
     token: string,
     projectId: string,
     environment: FixEnvironment,
     incidentId: string,
-  ): Promise<Incident | 'confidential' | undefined>
+  ): Promise<Incident | 'high' | undefined>
 }
 
 /** A1: what a change's planner reads of the draft; a round reads by the instance it deployed. */
@@ -142,7 +143,7 @@ export function platformInstances(origin: string): Instances & DraftOutput {
           error instanceof PlatformRefusal &&
           error.code === 'INCIDENT_LOG_CONFIDENTIAL'
         )
-          return 'confidential'
+          return 'high'
         throw error
       }
     },

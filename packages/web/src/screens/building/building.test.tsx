@@ -567,9 +567,9 @@ const CARDS: [
     [[words.building.carryOn, 'build', ['c-1']]],
   ],
   [
-    'its session ended, the app now confidential (FE-36; Rich: stop and ask first)',
+    "its session ended, the app's data now high or very-high (FE-36; Rich: stop and ask first; the U1 adoption's words)",
     { kind: 'withdrawn' },
-    "Your app now keeps confidential data, so the model we were using can't work on it. Carry on continues with the on-campus model.",
+    "Your app now keeps personal information, so the model we were using can't work on it. Carry on continues with the on-campus model.",
     false,
     [
       [words.building.carryOn, 'build', ['c-1']],
@@ -1232,7 +1232,7 @@ describe('the conversation, on the left', () => {
     expect(within(talk).getByText(words.building.campus)).toBeTruthy()
     // Rich, 2026-09-29: the platform withdrew the session, and we carried on by ourselves.
     expect(
-      within(talk).getByText('Your app now keeps confidential data. We carried on.'),
+      within(talk).getByText('Your app now keeps personal information. We carried on.'),
     ).toBeTruthy()
     // 16:12 UTC is 9:12am in Vancouver.
     expect(
