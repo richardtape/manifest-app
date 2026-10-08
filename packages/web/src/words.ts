@@ -1561,6 +1561,35 @@ export const words = {
         'secret:read': "It didn't say which.",
         'quota:set': "It didn't say how much.",
       } as Record<string, string>,
+      /**
+       * F6b TASK 15 (FE-5 (a), contract 1.8.0): what it would act on, from the platform's
+       * `PendingAction.object`; each **ours, for Rich** (the plan's *Words proposed*, Task 15). A
+       * member by their name; anyone else as the request named them (a CWL login or an email, in
+       * mono), or *someone* (never a PUID or an id, C3). A version by its day (`whenOf`).
+       */
+      object: {
+        member: (name: string, role: 'owner' | 'collaborator', app: string) =>
+          role === 'owner'
+            ? `make ${name} an owner of ${app}`
+            : `make ${name} a helper on ${app}`,
+        add: (who: string, role: 'owner' | 'collaborator', app: string) =>
+          `add ${who} to ${app} as ${role === 'owner' ? 'an owner' : 'a helper'}`,
+        remove: (who: string, app: string) => `take ${who} off ${app}`,
+        byLogin: (login: string) => `someone with the CWL login ${login}`,
+        byEmail: (email: string) => `someone with the email ${email}`,
+        someone: 'someone',
+        cantTell: "We can't tell who that is.",
+        /** Where it goes, in the walk-through's words. */
+        deploy: {
+          production: (version: string) => `let your students have ${version}`,
+          staging: (version: string) => `put ${version} on your trying-out address`,
+          sandbox: (version: string) => `put ${version} on your draft address`,
+        } as Record<string, (version: string) => string>,
+        versionFrom: (when: string) => `the version from ${when}`,
+        aVersion: 'a version',
+        unread: "We couldn't read which version just now.",
+        notThisApp: (app: string) => `It isn't a version of ${app}.`,
+      },
       unsure: "If you're not sure, say no.",
       once: 'Yes lets it try that one request once.',
       stops: (time: string, day: string | null) =>

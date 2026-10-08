@@ -101,6 +101,30 @@ export interface Asking {
   action: Schemas['PendingAction']
   tokenName: string
   whose: Whose
+  /**
+   * F6b Task 15 (D15.3): when the release a deploy question names was made (`getRelease`, read in
+   * the person's session with the questions): which version, by its day. Null for any other
+   * question, and for one not read.
+   */
+  versionAt: string | null
+}
+
+/**
+ * F6b TASK 15 (D15.3): the releases the questions still waiting name, each once, to read for their
+ * day: a deploy's, of this app (a release with no commit here is not its own: none to read).
+ */
+export function releasesAsked(actions: Schemas['PendingAction'][]): string[] {
+  return [
+    ...new Set(
+      actions.flatMap((action) =>
+        action.state === 'pending' &&
+        action.object?.kind === 'deploy' &&
+        action.object.release.commitSha !== null
+          ? [action.object.release.id]
+          : [],
+      ),
+    ),
+  ]
 }
 
 /**
@@ -117,6 +141,8 @@ export function askingOf(
   members: Pick<Schemas['Member'], 'userId' | 'displayName'>[],
   readerId: string,
   now: Date,
+  /** Task 15: each release's `createdAt` as read, by its id; null where its read failed. */
+  released: ReadonlyMap<string, string | null> = new Map(),
 ): Asking[] {
   const active = new Map(
     tokens.filter((token) => activeOf(token, now)).map((token) => [token.id, token]),
@@ -132,6 +158,10 @@ export function askingOf(
       return []
     const whose: Whose =
       token.mintedBy === readerId ? 'yours' : { name: names.get(token.mintedBy) ?? null }
-    return [{ action, tokenName: token.name, whose }]
+    const versionAt =
+      action.object?.kind === 'deploy'
+        ? (released.get(action.object.release.id) ?? null)
+        : null
+    return [{ action, tokenName: token.name, whose, versionAt }]
   })
 }

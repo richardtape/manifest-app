@@ -8,6 +8,7 @@ import {
   CAPABILITY_WORDS,
   capabilityWords,
   MINTABLE,
+  releasesAsked,
   rowsOf,
 } from './model.js'
 
@@ -248,5 +249,65 @@ describe('which questions are asked (F6b Task 12; Decision 16; (S1: M4))', () =>
     expect(
       askingOf(actions, made, MEMBERS, SAM.userId, NOW).map(({ whose }) => whose),
     ).toEqual([{ name: 'Alex Owner' }, 'yours', { name: null }])
+  })
+
+  /** Task 15 (FE-5 (a)): a question to let a version through names the release (contract 1.8.0). */
+  const deploy = (
+    releaseId: string,
+    commitSha: string | null = 'a'.repeat(40),
+  ): Partial<Schemas['PendingAction']> => ({
+    action: 'release:promote',
+    object: {
+      kind: 'deploy',
+      release: { id: releaseId, commitSha },
+      environment: { id: 'e', kind: 'production' },
+    },
+  })
+
+  it('Task 15 (D15.3): the releases to read for their day, once each: a waiting deploy’s with a commit, never another kind, never one not this app’s, never one answered', () => {
+    expect(
+      releasesAsked([
+        asked('a', 'mine', deploy('r1')),
+        asked('b', 'mine', deploy('r1')),
+        asked('c', 'mine', deploy('r2', null)),
+        asked('d', 'mine', deploy('r3')),
+        asked('e', 'mine', { ...deploy('r4'), state: 'confirmed' }),
+        asked('f', 'mine'),
+        asked('g', 'mine', {
+          object: {
+            kind: 'member',
+            person: { namedBy: 'cwlLogin', value: 'sam', member: null },
+            role: 'collaborator',
+          },
+        }),
+      ]),
+    ).toEqual(['r1', 'r3'])
+  })
+
+  it('Task 15 (D15.3): each deploy question carries its release’s day as read; any other, or one not read, none', () => {
+    const tokens = [token('mine', { name: 'Claude Code' })]
+    const actions = [
+      asked('a', 'mine', deploy('r1')),
+      asked('b', 'mine', deploy('r2')),
+      asked('c', 'mine'),
+    ]
+    const released = new Map<string, string | null>([
+      ['r1', '2026-09-18T22:12:00Z'],
+      ['r2', null],
+    ])
+    expect(
+      askingOf(actions, tokens, MEMBERS, ALEX.userId, NOW, released).map(
+        ({ action, versionAt }) => [action.id, versionAt],
+      ),
+    ).toEqual([
+      ['a', '2026-09-18T22:12:00Z'],
+      ['b', null],
+      ['c', null],
+    ])
+    expect(
+      askingOf(actions, tokens, MEMBERS, ALEX.userId, NOW).map(
+        ({ versionAt }) => versionAt,
+      ),
+    ).toEqual([null, null, null])
   })
 })

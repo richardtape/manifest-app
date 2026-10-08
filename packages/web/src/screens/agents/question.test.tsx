@@ -82,6 +82,7 @@ function open(
     tokenName?: string | null
     whose?: Asking['whose']
     role?: 'owner' | 'helper' | 'unknown'
+    versionAt?: string | null
   } = {},
 ) {
   return render(
@@ -92,6 +93,7 @@ function open(
       tokenName={options.tokenName === undefined ? 'Claude Code' : options.tokenName}
       whose={options.whose ?? 'yours'}
       role={options.role ?? 'owner'}
+      versionAt={options.versionAt ?? null}
       now={() => NOW}
       timeZone={TZ}
       expire={s.expire}
@@ -313,5 +315,208 @@ describe('[Yes, once] and [No] (Decision 13)', () => {
     await press(button(q.yes))
     expect((button(q.no) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByRole('button', { name: q.answering })).toBeTruthy()
+  })
+})
+
+describe('what it would act on (Task 15, FE-5 (a): PendingAction.object, contract 1.8.0)', () => {
+  const o = q.object
+  const lead = () => document.querySelector('.agents__question .body-lead')?.textContent
+  const SAM = '50000000-0000-4000-8000-000000000001'
+  const R1 = '60000000-0000-4000-8000-000000000001'
+  const SHA = 'a'.repeat(40)
+  const named = (
+    namedBy: Schemas['NamedPerson']['namedBy'],
+    value: string,
+    member: Schemas['NamedPerson']['member'] = null,
+  ): Schemas['NamedPerson'] => ({ namedBy, value, member })
+  const sam = named('puid', '12345678', { userId: SAM, displayName: 'Sam Helper' })
+  const adding = (person: Schemas['NamedPerson'], role: 'owner' | 'collaborator') =>
+    asking({ object: { kind: 'member', person, role } })
+  const removing = (person: Schemas['NamedPerson']) =>
+    asking({ object: { kind: 'member-removal', person }, method: 'DELETE' })
+  const deploying = (
+    kind: 'sandbox' | 'staging' | 'production' = 'production',
+    commitSha: string | null = SHA,
+  ) =>
+    asking({
+      action: 'release:promote',
+      summary: 'Deploy a release',
+      object: {
+        kind: 'deploy',
+        release: { id: R1, commitSha },
+        environment: { id: '70000000-0000-4000-8000-000000000001', kind },
+      },
+    })
+  /** The honest line is gone, and what is always said is still said. */
+  const asEver = () => {
+    expect(text()).not.toContain("It didn't say")
+    expect(text()).toContain("If you're not sure, say no.")
+    expect(text()).toContain('Yes lets it try that one request once.')
+    expect(text()).toContain('It stops waiting at 4:12pm.')
+    expect(machineryIn(prose())).toEqual([])
+  }
+
+  it('a member made an owner, or a helper: by their name, plain, never by how the request named them (D15.2, D15.4)', () => {
+    open(stage(), { action: adding(sam, 'owner') })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to make Sam Helper an owner of Reading responses.",
+    )
+    expect(prose()).toContain('Sam Helper')
+    expect(text()).not.toContain('12345678')
+    expect(text()).toContain('Yes lets it try that one request once.')
+    asEver()
+    cleanup()
+    open(stage(), { action: adding(sam, 'collaborator') })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to make Sam Helper a helper on Reading responses.",
+    )
+    asEver()
+  })
+
+  it('someone not on it, as the request named them: by CWL login or email, in mono (their words)', () => {
+    open(stage(), { action: adding(named('cwlLogin', 'colleague'), 'collaborator') })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to add someone with the CWL login colleague to Reading responses as a helper.",
+    )
+    expect(screen.getByText('colleague').className).toContain('mono')
+    asEver()
+    cleanup()
+    open(stage(), { action: adding(named('email', 'dana@example.ubc.ca'), 'owner') })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to add someone with the email dana@example.ubc.ca to Reading responses as an owner.",
+    )
+    expect(screen.getByText('dana@example.ubc.ca').className).toContain('mono')
+    asEver()
+  })
+
+  it.each([
+    ['puid', '12345678'],
+    ['userId', '50000000-0000-4000-8000-000000000009'],
+  ] as const)(
+    'someone named by %s, which a person never reads (C3): someone, and we can’t tell who; the value nowhere',
+    (namedBy, value) => {
+      open(stage(), { action: adding(named(namedBy, value), 'collaborator') })
+      expect(lead()).toBe(
+        "Your agent 'Claude Code' asked to add someone to Reading responses as a helper.",
+      )
+      expect(text()).toContain("We can't tell who that is. If you're not sure, say no.")
+      expect(text()).not.toContain(value)
+      asEver()
+    },
+  )
+
+  it('taken off: a member by name; anyone else as the request named them, or someone', () => {
+    open(stage(), {
+      action: removing(named('userId', SAM, { userId: SAM, displayName: 'Sam Helper' })),
+    })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to take Sam Helper off Reading responses.",
+    )
+    expect(text()).not.toContain(SAM)
+    asEver()
+    cleanup()
+    open(stage(), { action: removing(named('userId', SAM)) })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to take someone off Reading responses.",
+    )
+    expect(text()).toContain("We can't tell who that is. If you're not sure, say no.")
+    expect(text()).not.toContain(SAM)
+    asEver()
+  })
+
+  it('which version, by its day, and where it goes: your students, your trying-out address, your draft address (D15.3)', () => {
+    open(stage(), { action: deploying(), versionAt: '2026-09-18T22:12:00Z' })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to let your students have the version from 18 September, 3:12pm.",
+    )
+    expect(text()).not.toContain(R1)
+    expect(text()).not.toContain(SHA)
+    asEver()
+    cleanup()
+    open(stage(), { action: deploying(), versionAt: '2026-10-03T17:30:00Z' })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to let your students have the version from today, 10:30am.",
+    )
+    cleanup()
+    open(stage(), { action: deploying('staging'), versionAt: '2026-09-18T22:12:00Z' })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to put the version from 18 September, 3:12pm on your trying-out address.",
+    )
+    asEver()
+    cleanup()
+    open(stage(), { action: deploying('sandbox'), versionAt: '2026-09-18T22:12:00Z' })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to put the version from 18 September, 3:12pm on your draft address.",
+    )
+    asEver()
+  })
+
+  it('a version whose day we could not read: a version, and we say so', () => {
+    open(stage(), { action: deploying(), versionAt: null })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to let your students have a version.",
+    )
+    expect(text()).toContain(
+      "We couldn't read which version just now. If you're not sure, say no.",
+    )
+    asEver()
+  })
+
+  it('a version that is not this app’s (no commit of its own): said, and no day, whatever was read', () => {
+    open(stage(), {
+      action: deploying('production', null),
+      versionAt: '2026-09-18T22:12:00Z',
+    })
+    expect(lead()).toBe(
+      "Your agent 'Claude Code' asked to let your students have a version.",
+    )
+    expect(text()).toContain(
+      "It isn't a version of Reading responses. If you're not sure, say no.",
+    )
+    expect(text()).not.toContain('18 September')
+    asEver()
+  })
+
+  it('whose agent and an agent with no name, as Task 12’s card says them', () => {
+    open(stage(), {
+      action: adding(named('cwlLogin', 'colleague'), 'collaborator'),
+      whose: { name: 'Sam Helper' },
+    })
+    expect(lead()).toBe(
+      "Sam Helper's agent 'Claude Code' asked to add someone with the CWL login colleague to Reading responses as a helper.",
+    )
+    cleanup()
+    open(stage(), { action: deploying(), versionAt: null, tokenName: null })
+    expect(lead()).toBe('An agent asked to let your students have a version.')
+  })
+
+  it('a kind we do not know: the platform’s summary, in mono, as an unknown action; never “It didn’t say”', () => {
+    open(stage(), {
+      action: asking({
+        summary: 'Raise the budget',
+        object: { kind: 'budget', amount: 5 } as unknown as Schemas['PendingObject'],
+      }),
+    })
+    expect(lead()).toBe("Your agent 'Claude Code' asked: Raise the budget")
+    expect(screen.getByText('Raise the budget').className).toContain('mono')
+    asEver()
+  })
+
+  it('o’s words hold no machinery, unknowns included', () => {
+    const all = [
+      o.member('Sam Helper', 'owner', PROJECT.name),
+      o.member('Sam Helper', 'collaborator', PROJECT.name),
+      o.add(o.byLogin('x'), 'owner', PROJECT.name),
+      o.add(o.byEmail('x'), 'collaborator', PROJECT.name),
+      o.add(o.someone, 'collaborator', PROJECT.name),
+      o.remove(o.someone, PROJECT.name),
+      o.deploy.production!(o.versionFrom('today, 3:12pm')),
+      o.deploy.staging!(o.aVersion),
+      o.deploy.sandbox!(o.aVersion),
+      o.cantTell,
+      o.unread,
+      o.notThisApp(PROJECT.name),
+    ]
+    for (const sentence of all) expect(machineryIn(sentence)).toEqual([])
   })
 })

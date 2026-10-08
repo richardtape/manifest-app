@@ -8,6 +8,7 @@ import { PressNotice } from '../change/notice.js'
 import { pressFailed, useFocusBack, type Notice } from '../change/press.js'
 import { clockWords, dayWords } from '../keeping/lines.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
+import { whenOf } from '../going-live/live.js'
 import { StepUpCard } from '../trying-out/parts.js'
 import { around, type Whose } from './model.js'
 
@@ -54,6 +55,77 @@ function Who({ name, whose }: { name: string | null; whose: Whose }) {
   )
 }
 
+const o = q.object
+/** Where a request's own words sit in a sentence, in mono (`words.ts` keeps the sentence whole). */
+const MONO = '\u0001'
+
+/** What an object says (Task 15): the act, a value of the request's own in mono, and what we could not say. */
+interface Said {
+  act: string
+  mono: string | null
+  line: string | null
+}
+
+/**
+ * D15.2: a person by their name when they are a member; anyone else as the request named them, by
+ * CWL login or email (in mono); a PUID or an id never (C3), and then we say we can't tell who.
+ */
+function personOf(person: Schemas['NamedPerson']): Omit<Said, 'act'> & { who: string } {
+  if (person.member !== null)
+    return { who: person.member.displayName, mono: null, line: null }
+  if (person.value !== '' && person.namedBy === 'cwlLogin')
+    return { who: o.byLogin(MONO), mono: person.value, line: null }
+  if (person.value !== '' && person.namedBy === 'email')
+    return { who: o.byEmail(MONO), mono: person.value, line: null }
+  return { who: o.someone, mono: null, line: o.cantTell }
+}
+
+/**
+ * F6b TASK 15 (FE-5 (a); D15.1–D15.4): what the question would act on, in words; null for a kind we
+ * do not know (said by the platform's summary, never dropped).
+ */
+function saidOf(
+  object: Schemas['PendingObject'],
+  app: string,
+  when: string | null,
+): Said | null {
+  switch (object.kind) {
+    case 'member': {
+      const { who, ...rest } = personOf(object.person)
+      return object.person.member !== null
+        ? { act: o.member(who, object.role, app), ...rest }
+        : { act: o.add(who, object.role, app), ...rest }
+    }
+    case 'member-removal': {
+      const { who, ...rest } = personOf(object.person)
+      return { act: o.remove(who, app), ...rest }
+    }
+    case 'deploy': {
+      const kind = object.environment.kind
+      if (!Object.hasOwn(o.deploy, kind)) return null
+      const ours = object.release.commitSha !== null
+      const version = ours && when !== null ? o.versionFrom(when) : o.aVersion
+      const line = !ours ? o.notThisApp(app) : when === null ? o.unread : null
+      return { act: o.deploy[kind]!(version), mono: null, line }
+    }
+    default:
+      return null
+  }
+}
+
+/** A sentence with a value of the request's own in mono, where `MONO` marks it. */
+function Marked({ text, mono }: { text: string; mono: string | null }) {
+  if (mono === null) return <>{text}</>
+  const [before = '', after = ''] = text.split(MONO)
+  return (
+    <>
+      {before}
+      <span className="mono">{mono}</span>
+      {after}
+    </>
+  )
+}
+
 /**
  * THEIR AGENT'S QUESTION (F6b Task 12; design §4, D4; Decisions 13, 16; (S1: M4)): a token refused
  * one of D24's four asks a person, and this card says what the platform lets it say, with FE-5's
@@ -69,6 +141,7 @@ export function Question({
   action,
   tokenName,
   whose,
+  versionAt,
   role,
   now,
   timeZone,
@@ -82,6 +155,8 @@ export function Question({
   tokenName: string | null
   /** m129: whose agent it is (`askingOf`). */
   whose: Whose
+  /** Task 15: when the release a deploy question names was made, as read; null when not read. */
+  versionAt: string | null
   role: 'owner' | 'helper' | 'unknown'
   now: () => Date
   timeZone?: string | undefined
@@ -104,11 +179,22 @@ export function Question({
     }
   }, [])
 
-  const known = Object.hasOwn(ACTION_WORDS, action.action)
+  // Task 15 (D15.1): what it would act on, when the platform says (1.8.0); `undefined` for a
+  // question asked before it (Task 12's words), null for a kind we do not know (its summary).
+  const said =
+    action.object == null
+      ? undefined
+      : saidOf(
+          action.object,
+          project.name,
+          versionAt === null ? null : whenOf(versionAt, now(), timeZone),
+        )
+  const known = said === undefined && Object.hasOwn(ACTION_WORDS, action.action)
   // Its own words alone: an action named `constructor` borrows nothing (minors m118).
-  const didnt = Object.hasOwn(q.didntSay, action.action)
-    ? q.didntSay[action.action]
-    : undefined
+  const didnt =
+    said === undefined && Object.hasOwn(q.didntSay, action.action)
+      ? q.didntSay[action.action]
+      : (said?.line ?? undefined)
   const expires = action.expiresAt
   const today = dayWords(now().toISOString(), timeZone) === dayWords(expires, timeZone)
   const count = countOf(reason, LIMITS.sentence)
@@ -161,7 +247,13 @@ export function Question({
   return (
     <Card tone="attention" className="agents__question">
       <p className="body-lead">
-        {known ? (
+        {said ? (
+          <>
+            {around((who) => q.asked(who, said.act))[0]}
+            <Who name={tokenName} whose={whose} />
+            <Marked text={around((who) => q.asked(who, said.act))[1]} mono={said.mono} />
+          </>
+        ) : known ? (
           <>
             {around((who) => q.asked(who, ACTION_WORDS[action.action]!(project.name)))[0]}
             <Who name={tokenName} whose={whose} />

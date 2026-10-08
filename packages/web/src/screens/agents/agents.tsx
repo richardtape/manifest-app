@@ -20,6 +20,7 @@ import {
   askingOf,
   CAPABILITY_WORDS,
   MINTABLE,
+  releasesAsked,
   rowsOf,
   type Asking,
   type Row,
@@ -182,27 +183,51 @@ export function Agents({
       platform.listPendingActions(project.id),
       // Who made each, by name (FE-49's `mintedBy` is an id).
       platform.listMembers(project.id),
-    ]).then(
-      ([tokens, kept, actions, members]) =>
-        current &&
-        setLoaded({
-          state: 'ready',
-          rows: rowsOf(tokens, kept, members, clock.current()),
-          questions: askingOf(actions, tokens, members, me.id, clock.current()),
-        }),
-      (error: unknown) => {
-        if (!current) return
-        const refusal = refusalFrom(error)
-        if (refusal.kind === 'signed-out') return expire()
-        // THE REVIEW'S MINOR 2: a read again that fails never takes away what is drawn: a key just
-        // made is shown only this once.
-        setLoaded((before) =>
-          before.state === 'ready'
-            ? { ...before, stale: refusal }
-            : { state: 'trouble', trouble: refusal },
+    ])
+      .then(async (read) => {
+        // F6b TASK 15 (D15.3): which version each deploy question names, by its release's day; a
+        // read that fails is no day (the card says so), and signed out is the page's own.
+        const days = await Promise.all(
+          releasesAsked(read[2]).map((releaseId) =>
+            platform.getRelease(releaseId).then(
+              (release): [string, string | null] => [releaseId, release.createdAt],
+              (error: unknown): [string, string | null] => {
+                if (refusalOf(error).kind === 'signed-out') throw error
+                return [releaseId, null]
+              },
+            ),
+          ),
         )
-      },
-    )
+        return [...read, new Map(days)] as const
+      })
+      .then(
+        ([tokens, kept, actions, members, released]) =>
+          current &&
+          setLoaded({
+            state: 'ready',
+            rows: rowsOf(tokens, kept, members, clock.current()),
+            questions: askingOf(
+              actions,
+              tokens,
+              members,
+              me.id,
+              clock.current(),
+              released,
+            ),
+          }),
+        (error: unknown) => {
+          if (!current) return
+          const refusal = refusalFrom(error)
+          if (refusal.kind === 'signed-out') return expire()
+          // THE REVIEW'S MINOR 2: a read again that fails never takes away what is drawn: a key just
+          // made is shown only this once.
+          setLoaded((before) =>
+            before.state === 'ready'
+              ? { ...before, stale: refusal }
+              : { state: 'trouble', trouble: refusal },
+          )
+        },
+      )
     return () => {
       current = false
     }
@@ -426,7 +451,7 @@ export function Agents({
               <h2 className="heading" id="agents-questions">
                 {a.question.title}
               </h2>
-              {loaded.questions.map(({ action, tokenName, whose }) => (
+              {loaded.questions.map(({ action, tokenName, whose, versionAt }) => (
                 <Question
                   key={action.id}
                   platform={platform}
@@ -434,6 +459,7 @@ export function Agents({
                   action={action}
                   tokenName={tokenName}
                   whose={whose}
+                  versionAt={versionAt}
                   role={role}
                   now={() => clock.current()}
                   timeZone={timeZone}

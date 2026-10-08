@@ -163,6 +163,8 @@ function stage(
     mint?: Answer[]
     keepAgent?: Answer[]
     listTokens?: Answer | Answer[]
+    /** Task 15: each release a question names, by id: its `createdAt`, or how its read is refused. */
+    releases?: Record<string, string | { status: number; code: string }>
     /** The revoke refused, though the platform revoked it (`revokeToken`'s 503 after revoking). */
     revokedAnyway?: boolean
   } = {},
@@ -200,6 +202,13 @@ function stage(
     listMembers: (projectId: string) => {
       calls.push(['listMembers', projectId])
       return Promise.resolve(options.members ?? MEMBERS)
+    },
+    getRelease: (releaseId: string) => {
+      calls.push(['getRelease', releaseId])
+      const said = options.releases?.[releaseId]
+      if (said === undefined || typeof said === 'object')
+        return Promise.reject(refused(said?.status ?? 404, said?.code ?? 'NOT_FOUND'))
+      return Promise.resolve({ ...fixtures.RELEASE, id: releaseId, createdAt: said })
     },
     rejectPendingAction: (id: string, reason: string, key: string) => {
       calls.push(['rejectPendingAction', id, reason, key])
@@ -776,6 +785,75 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
     await press(button(m.button))
     await screen.findByText(SECRET)
     expect(machineryIn(prose())).toEqual([])
+  })
+})
+
+describe('which version a question names (Task 15, D15.3; FE-5 (a))', () => {
+  const R1 = '60000000-0000-4000-8000-000000000001'
+  const asksToDeploy = (id: string, releaseId = R1): Schemas['PendingAction'] => ({
+    ...question(id, MINE.id),
+    action: 'release:promote',
+    object: {
+      kind: 'deploy',
+      release: { id: releaseId, commitSha: 'a'.repeat(40) },
+      environment: { id: '70000000-0000-4000-8000-000000000001', kind: 'production' },
+    },
+  })
+  const leads = async () => {
+    await waitFor(() =>
+      expect(document.querySelector('.agents__question .body-lead')).toBeTruthy(),
+    )
+    return [...document.querySelectorAll('.agents__question .body-lead')].map(
+      (p) => p.textContent,
+    )
+  }
+
+  it('its day, read in the person’s session with the questions, once per release', async () => {
+    const s = stage({
+      questions: [
+        asksToDeploy('40000000-0000-4000-8000-000000000011'),
+        asksToDeploy('40000000-0000-4000-8000-000000000012'),
+      ],
+      releases: { [R1]: '2026-09-18T22:12:00Z' },
+    })
+    open(s)
+    expect(await leads()).toEqual([
+      "Your agent 'Claude Code' asked to let your students have the version from 18 September, 3:12pm.",
+      "Your agent 'Claude Code' asked to let your students have the version from 18 September, 3:12pm.",
+    ])
+    expect(s.called('getRelease')).toEqual([[R1]])
+  })
+
+  it('a read refused: that card without its day, and the rest of the page as it is', async () => {
+    const s = stage({
+      questions: [asksToDeploy('40000000-0000-4000-8000-000000000011')],
+      releases: { [R1]: { status: 503, code: 'PLATFORM_UNAVAILABLE' } },
+    })
+    open(s)
+    expect(await leads()).toEqual([
+      "Your agent 'Claude Code' asked to let your students have a version.",
+    ])
+    expect(document.body.textContent).toContain(
+      "We couldn't read which version just now.",
+    )
+    expect(await rowOf('Claude Code')).toBeTruthy()
+    expect(s.expire).not.toHaveBeenCalled()
+  })
+
+  it('signed out while reading it: the page’s own end (expire)', async () => {
+    const s = stage({
+      questions: [asksToDeploy('40000000-0000-4000-8000-000000000011')],
+      releases: { [R1]: { status: 401, code: 'UNAUTHENTICATED' } },
+    })
+    open(s)
+    await waitFor(() => expect(s.expire).toHaveBeenCalled())
+  })
+
+  it('no question names a release: nothing read', async () => {
+    const s = stage()
+    open(s)
+    await leads()
+    expect(s.called('getRelease')).toEqual([])
   })
 })
 

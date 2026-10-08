@@ -1130,11 +1130,16 @@ and you'll come straight back here."* Their agent keeps working.
   question from an agent that can no longer act is not asked (F6b Decision 16): its agent revoked, its maker
   taken off, or the app switched off, the platform ends it at once (`pending_action.expired`, FE-52) and the
   band forgets it; it never outlives its agent's own end, where we know that end (an agent let in here).
-- **The question says what it can**: *"Your agent '<token's name>' asked to add a member to this project."*
-  **Whose agent** (m129, Rich's words, 2026-10-03): *"<Name>'s agent '<name>'"* where it is not the reader's own, on the
-  card, the band and each owner's email; *"An agent '<name>'"* when we cannot name its maker.
-  - The platform does not store WHO it wanted to add (**FE-5**), so the card says that too: *"It didn't say
-    who. If you're not sure, say no."*
+- **The question says what it would do** (**FE-5 (a)**, landed in contract 1.8.0; F6b Task 15): *"Your agent
+  'Claude Code' asked to add someone with the CWL login `colleague` to Reading responses as a helper."*, *"…to make Sam
+  Helper an owner of Reading responses."*, *"…to take Sam Helper off Reading responses."*, *"…to let your students have
+  the version from 18 September, 3:12pm."* A member is named by their name; anyone else as the agent named them (a CWL
+  login or an email, in mono), or *"someone"* with *"We can't tell who that is."* (a person never reads a UBC number or
+  an id). **Whose agent** (m129, Rich's words, 2026-10-03): *"<Name>'s agent '<name>'"* where it is not the reader's
+  own, on the card, the band and each owner's email (since FE-53, for an agent made anywhere); *"An agent '<name>'"*
+  when we cannot name its maker.
+  - A question from before the platform said (an older one) keeps the honest line: *"It didn't say who. If you're
+    not sure, say no."* Every card ends *"If you're not sure, say no."*
   - Yes buys **one** try at that one request (the prototype's words stand).
 - **Ours never asks.** Going live, changing who can get in and switching it off are the person's own buttons in
   this product. They are never a question from our agent.
