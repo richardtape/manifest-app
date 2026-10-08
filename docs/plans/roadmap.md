@@ -56,4 +56,5 @@ reads what the draft printed), and m143 at his word (`ac04877`). No W0 (his answ
 the run's job, not the platform's A1, production instances.) **The coordinated run's A2 DONE** (2026-10-08, `manifest-app-w2`
 then `manifest-app-w9`, mock mode, [`../research/2026-10-08-u1-adoption.md`](../research/2026-10-08-u1-adoption.md)): the U1 NOTICE's
 ask built (`231a33d`) and the review's fixes (`85cb12e`); two sentences ours, for Rich; two questions for Rich (`ai.models_withdrawn`
-for owners; a level that rose silently).
+for owners; a level that rose silently). **The coordinated run's A3 DONE** (2026-10-08, `manifest-app-w3`, mock mode, `minors.md`'s dated
+entry; merged at `37beef3`): minors m137, m139, m138, m144 and the review's fixes.

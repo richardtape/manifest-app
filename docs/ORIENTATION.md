@@ -4,7 +4,7 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-08, 10:57 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
+**Where things stand** *(2026-10-08, 12:28 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
 ([`plans/2026-10-06-coordination.md`](./plans/2026-10-06-coordination.md), approved by Rich 2026-10-08 09:07; his decisions in
 manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`; his answer 8 gives this section, the next-job table and the
 roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest-coord` sends each job its GO, holds 7100,
@@ -13,7 +13,9 @@ job.** **The contract is `1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/
 `PendingAction.object`, `PendingObject`, `NamedPerson`, and four REQUIRED fields on `pending_action.created` that a replayed
 pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. Our three `PendingAction` test fixtures read
 `object: null` (`4b41cf9`); reading `object` for real is the run's A4. **The run's A1 is DONE** (below). **The run's A2 is DONE**
-(below): the U1 adoption (contract 1.7.0), merged at `8166343`. **A3, the eighth minors round**, has started. Our server on 7105 is in **mock mode** from the main checkout; Rich's
+(below): the U1 adoption (contract 1.7.0), merged at `8166343`. **A3, the eighth minors round, is DONE** (`manifest-app-w3`, merged at `37beef3`): m137, m139, m138, m144 and its
+review's fixes. **A4** (P2's landings and F6b's Task 15) is under way; the platform's sitting 3 (`manifest-p3`) is editing the
+contract (Task 4: the assessment's gaps gain ids). Our server on 7105 is in **mock mode** from the main checkout; Rich's
 edge-mode database is kept as `packages/server/.data/app-edge-ask-my-notes.sqlite`. **7100: real GitHub**, held by the platform's
 sittings in turn until the run's A8 walks it.
 
@@ -26,7 +28,7 @@ sittings in turn until the run's A8 walks it.
 
   | # | Job | Ready? | Waits on | Why here |
   |---|---|---|---|---|
-  | 1 | **Minors, an eighth time** ([`minors.md`](./minors.md)): **m137**, **m138**, **m139**, and A1's m140–m142, m144 where small and needing no ruling | **In progress** — the run's A3 (`manifest-app-w3`, worktree `manifest-app-w3`) | — | The run's order |
+  | 1 | **Minors, an eighth time: DONE** (the run's A3, `b8e5dfa..37beef3`). Open for a ninth round: **m140** (S, but new faculty-facing words where the building screen says an administrator's wait: for Rich to see), **m141** and **m142** (A8's walk on 7100 decides; a `very-high` change among it), **m104**, **m130**, **m131** (the run's A4, by FE-54 and FE-53), **m111**, **m92** (7100), **m97** (a store change, larger) | A ninth round: not in this run | — | — |
   | 2 | F5b part two (its sittings 3–5); m134, owed first, fixed (`f191d2b`) | Blocked | the platform's FE-46/47/5 **sitting 3** (Tasks 4, 5, 8a: the team's step, the mock's `with-team` stage); its sitting 1 closed (`5e15179`), sitting 2 under way (contract `1.8.0` landed, `7a0e47c`) — then the run's A5 (sitting 3), A6 (sitting 4), A8 (sitting 5 and the joint 7100 walk) | His order. Sitting 1's corrections (S1) are in the plan |
   | 3 | F6b sitting 7, **split at Rich's word (2026-10-06)**: **7a** = Task 15, FE-5 (a)'s question naming who; **7b** = Task 14, FE-47's *[Ask for it]* | Blocked | 7a: the platform's sitting 2 closing (FE-5 landed in `7a0e47c`), then the run's A4 (with m104 by FE-54, m130/m131 by FE-53); 7b: the platform's sitting 4 (FE-47), then the run's A7 | Does not hold F6b open (F6b is executed) |
   | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
@@ -106,6 +108,16 @@ sittings in turn until the run's A8 walks it.
   110 files, twice, on `850b097` (the same code), against manifest `7a0e47c` (1.8.0). The seven acceptance scripts in mock mode
   on a fresh worktree database: seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13,
   keeping 8 + 12.
+- **Minors, an eighth round, DONE** (2026-10-08, `manifest-app-w3`, the coordinated run's A3, mock mode; the record:
+  [`minors.md`](./minors.md)'s dated entry): **m137** (`b8e5dfa`, `9392466`: *Waiting to reach your students* reads the live
+  address in its own reading, and tells the Overview when it finds a newer one), **m139** (`3012516`: a quiet reading that
+  fails in part keeps a version's date, and, shown again, the sign-off read for that same version; on Going live too),
+  **m138** (`5e887c8`, `9392466`: a landing keeps what the reading named as the press started; one candidate per reading; on
+  landing the panel reads again, so a reading begun mid-press is never drawn), **m144** (`fd76ed6`, `a4b5d92`: a round still
+  ending as its app is deleted saves, says, traces and reports nothing). The review: no Critical; I1 and Minors 2–7 fixed.
+  **Ours, for Rich:** no new words. 2987 tests twice; the seven acceptance scripts in mock mode at `fd76ed6` and `a4b5d92`.
+  Skipped: m140 (new words), m141 and m142 (A8's walk). **For A8's walk:** I1's fix rests on the platform's
+  `listEnvironments` naming the new instance as soon as `deploy` answers healthy; the walk sees it.
 - **Minors, a seventh round, DONE** (2026-10-03, late evening, `manifest-app-cf`, mock mode, coordinated by `manifest-af`; the
   record: [`minors.md`](./minors.md)'s dated entry): **m134** (`f191d2b`: no production registration *in force*, read from
   `readiness.ts`), **m136** (`25f045e`, `c1a0705`: the panel's shown-again read; the facts' live region filled only when a
@@ -578,7 +590,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**2967 tests, 110 files**, at `8166343`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**2987 tests, 110 files**, at `a4b5d92`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
