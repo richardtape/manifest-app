@@ -177,7 +177,8 @@ create table if not exists watched (
 -- F6b D5: THE IDS OF THE TOKENS OUR PAGE MINTS, never a secret: *Agents* tells ours from theirs by them (who
 -- made each is the platform's Token.mintedBy, FE-49; `person_id` is who handed it over, forgotten at a removal).
 -- F6's watch keeps its own id in watch_tokens. `name` is the token's own name, as minted (the keeper's email
--- names an agent by it); an expiry only when the page said one (a question's wait is capped by it).
+-- names an agent by it); an expiry only when the page said one (read by nothing since FE-53: a question waits
+-- until its own event says, A4).
 create table if not exists minted (
   token_id text primary key,
   project_id text not null,

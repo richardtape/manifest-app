@@ -1129,7 +1129,7 @@ and you'll come straight back here."* Their agent keeps working.
   this."*): **[Yes, once]** behind the second sign-in, **[No]** with their words or *"No reason given."*. A
   question from an agent that can no longer act is not asked (F6b Decision 16): its agent revoked, its maker
   taken off, or the app switched off, the platform ends it at once (`pending_action.expired`, FE-52) and the
-  band forgets it; it never outlives its agent's own end, where we know that end (an agent let in here).
+  band forgets it; it never outlives its agent's own end (the platform's `expiresAt` on its event since FE-53).
 - **The question says what it would do** (**FE-5 (a)**, landed in contract 1.8.0; F6b Task 15): *"Your agent
   'Claude Code' asked to add someone with the CWL login `colleague` to Reading responses as a helper."*, *"…to make Sam
   Helper an owner of Reading responses."*, *"…to take Sam Helper off Reading responses."*, *"…to let your students have

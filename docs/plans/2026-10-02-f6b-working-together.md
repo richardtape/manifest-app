@@ -284,6 +284,10 @@ reading cannot settle stays for sitting 1 (M1–M5 below).
    what an earlier one left on the draft), **`null` for a run begun before launch or unread** (a first build's fields
    are launch's); the page says nothing for `null`, nor for a stopped round, and reads no project itself. *Residual:*
    another conversation's unpromoted change on the same draft is not counted (the readiness is the panel's authority).
+   **(Sitting 7a, FE-54, m104 closed:** the newest commit's `sensitiveSinceApproved` replaces the union where the platform
+   gives one, so an addition and its own removal cancel; the union stays for a run saved before it, and for the platform's
+   `null` only when it names something (A4's review, I1: after launch that `null` is the gate's *no baseline*, which asks an
+   administrator).**)**
 9. **The new detail** (Task 9): a build failure whose `build.failed.machineDetail.code` is
    **`SPEC_ATTRIBUTE_NOT_REGISTERED`** stops the round at once (never three tries: no retry can pass), as a new needs kind
    **`detail`** with **`details: string[]`**, the attributes **our committed manifest asks for minus production's
@@ -323,7 +327,9 @@ reading cannot settle stays for sitting 1 (M1–M5 below).
     **`waiting`** kind (D3's four kinds stand: a question for them is *your work is waiting*), keyed by the pending action.
     **Not to the minter as such** (FE-49: we cannot know them). **(S1: M4)** measured: the event carries no expiry
     (`pending_action.created { action, tokenId, pendingActionId }`), the platform's `expiresAt` is its `createdAt` plus 24
-    hours, and a watch token's `listPendingActions` is `[]`.
+    hours, and a watch token's `listPendingActions` is `[]`. **(Sitting 7a, FE-53, m130 and m131 closed:** since contract
+    1.8.0 the event carries the question's own `expiresAt` and the asking token's maker, `tokenMintedBy`, read first; the
+    day only for an event recorded before it, and no kept expiry at all.**)**
 16. **A question from an agent that can no longer act is not asked** **(S1: M4, ours)**. The platform keeps a revoked
     token's questions `pending` for their 24 hours, and a yes to one does nothing (FE-52). So *Agents*' card lists a
     `pending` question only when its token is still active (`listTokens`: not revoked, not expired), and **our

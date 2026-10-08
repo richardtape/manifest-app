@@ -73,6 +73,7 @@ and has not been re-opened; open it before acting on it. `openapi:` lines are th
 | **Decided by Rich, 2026-10-03, 15:09 PDT** (relayed by `manifest-94`, from `manifest-app-5a`'s closing note) | **FE-53**, widened | An agent our page did not let in is *"an agent"* to its own maker on the band and in the email, while *Agents* says *"Your agent"* | **Yes, alongside FE-53**: `pending_action.created` also carries **`tokenMintedBy`**, the asking token's minter (as `Token.mintedBy` names it), beside `expiresAt` and `tokenExpiresAt`; the platform's FE-46/47/5 plan's Task 2 |
 | **Written 2026-10-03, F5b's sitting 1** (on 7100, `manifest-af`'s window; `manifest-app-79`) | **FE-55** | A CWL app asking no attribute validates, builds and releases, then its deploy to trying-out is `500 INTERNAL` (an unhandled `SpEntityError`): ask `validateSpec` to refuse it as `SPEC_INVALID` at `auth.attributes`, and `deploy` to refuse it typed | **Not carried: Rich's word.** Told to `manifest-af` for the platform's queue |
 | **Landed, the platform's U1 plan, EXECUTED 2026-10-04** (manifest `7f36c5b`, Task 1, contract **`1.7.0`**; Tasks 2–7 `59bd934`, `c04e1f3`, `0d5ce7b`, `e6e5a5e`, `e27d548`; the acceptance's fix wave through `4273aed`. **Its NOTICE reached no session of ours** (none was live at any of its contract commits): it was left in manifest's ORIENTATION §7e and copied into the coordinated run's plan, Appendix A. **Adopted 2026-10-08 by `manifest-app-w2`**, job A2 of that run, **finished by `manifest-app-w9`** when w2's session exited: `research/2026-10-08-u1-adoption.md`) | — | UBC's U1 levels | `ManifestYaml`'s `data.classification` takes `low`, `medium`, `high`, `very-high`, and the old three for ever as aliases (`public`=`low`, `internal`=`medium`, `confidential`=`very-high`); the default `medium`; **the platform answers in U1's names** (`getSpec` and every release read `medium` where they read `internal`, old rows too; the mock's privacy-assessment fixture says `medium`); **`403 INCIDENT_LOG_CONFIDENTIAL` (its name kept) now refuses a delegated token staging's and production's Incidents on any project at `high` or above, whatever builds it** (Rich's S9); a new event, **`ai.models_withdrawn`** (a running app's AI key narrowed or revoked at the platform's boot); the mock's **`MANIFEST_MOCK_LEVEL`** beside `MANIFEST_MOCK_CONFIDENTIAL` (an alias there is ignored and falls to `medium`: the platform's deferred F25); the agent-session sentences name the capable model's level. 72 operations, still. **Nothing we compare moved** (we key off codes and model names). **The ask, built** (`231a33d`, its review's fixes `85cb12e`): the lead declares `data.classification` every time in U1's four levels (any personal information `high`; an app at `high` or `very-high` asks only `default-chat-onprem` for its own AI, and has no embedding model: S2); an Incident refused to our token reads as `high`, never `confidential`; *"The model we were using is no longer allowed to work on your app."* and *"The model we were using was stopped part-way, then allowed again."* where a person read *"Your app now keeps confidential data"* (`withdrawn`, `carried`: no cause we cannot know, since three withdraw a model and nothing says which; **ours, for Rich**); the gates: the record. **The FE-46/47/5 breaks this file named as `1.7.0` (FE-54 above and below) now arrive as `1.8.0`.** `ai.models_withdrawn` is not read by our keeper (any type it does not know is skipped, as `ai.key_rotated` is): telling an owner is for Rich (the record's *For Rich*) |
+| **Landed, the platform's FE-46/47/5 sitting 2, CLOSED 2026-10-08 at `5dd49e5`** (`manifest-p2`, the coordinated run's P2: Task 2 `7a0e47c`, **contract `1.8.0`**; Task 2b `b29700b`; the mailer `b8fdeab`, no contract change; each contract commit told to the front end's live sessions by `manifest-coord` before it landed. **Adopted 2026-10-08 by `manifest-app-w4`**, the run's A4, mock mode) | **FE-5**, **FE-53**, **FE-54** | A question names what it would act on; its event says when it stops waiting and whose agent asks; a change's sensitive fields against the release last approved | **`PendingAction.object: PendingObject \| null`**, required, null on a question asked before 1.8.0 (`member` `{ person, role }`, `member-removal` `{ person }`, `deploy` `{ release { id, commitSha \| null }, environment { id, kind } }`; `NamedPerson` `{ namedBy, value, member \| null }`, `member` null for a non-member and nobody alike; only `addMember`, `removeMember` and `deploy` declare one). **`pending_action.created`** gains four REQUIRED fields, `object`, `expiresAt`, `tokenExpiresAt`, `tokenMintedBy`, which **a replayed pre-1.8.0 event lacks** (the platform's F1: an event is replayed as recorded), so we read them as optional. **`sensitiveSinceApproved: string[] \| null`**, required, on `SpecValidation`, `CreatedProject.spec` and `CommitOutcome.spec` (null before any production approval; **always null in the mock**). The mock's question summary is now *"Add or change a member"*, its fixture's object `member`, `colleague` by CWL login, no member, a helper. 72 operations, 143 codes. **Adopted:** FE-53 `7d8542c` (m130, m131 closed), FE-54 `9c18ac4` and the review's `89c5106` (m104 closed), FE-5 `5c7558a` (F6b Task 15); each below |
 | **How the two sessions keep in step** | — | Each platform sitting's close-out lists what it changed in the contract; `@manifest/contract` stays buildable at every commit; Rich relays | **Close-out note, Rich relays** |
 
 **Ordered by what it costs the person, most first.** Timing notes say where a sitting is about to be built past
@@ -287,6 +288,15 @@ carries the specific object, taken from the request and never a secret: for a me
 as the request named them) and what role; for a deploy, which release and which environment; for a launch record, which
 one. F6b's *Agents* screen builds the card honestly meanwhile (*"Your agent '<name>' asked to add a member to this
 project."* · *"It didn't say who. If you're not sure, say no."*), and gains the object when it lands.
+
+- **Landed and adopted** (2026-10-08): manifest **`7a0e47c`** (the FE-46/47/5 plan's sitting 2, Task 2; contract
+  **1.8.0**; closed at `5dd49e5`), as option (a): `PendingAction.object`, who and in what role, or which release and
+  where; a launch record is no question's object (none of the four capabilities is asked for one). **Adopted** (F6b Task
+  15, sitting 7a, `5c7558a`, the coordinated run's A4): the card names a member by their name, anyone else as the request
+  named them (a CWL login or an email, in mono) or *"someone"* with *"We can't tell who that is."* (never a PUID or an id:
+  C3), and a version by its release's day (`getRelease`, read with the questions) and where it goes; the honest line stays
+  for `object: null` alone (an older question, and `secret:read` and `quota:set`, which no operation raises today). The
+  owners' email and the band still say the action alone (m145, `minors.md`). **Closed.**
 
 ### FE-6 — The owner cannot start the long clocks, and the drafts D19 promises do not exist
 
@@ -1689,6 +1699,14 @@ faculty-ready plan**. Filed by `manifest-app-5a`.*
   `docs/superpowers/plans/2026-10-03-fe46-fe47-fe5.md`, Task 2) names three fields: `expiresAt` (the question's own, never later
   than its token's), `tokenExpiresAt` and `tokenMintedBy`. **When it lands**, the band and the owners' email say *"Your agent"* to
   the maker of an agent made outside our page (m129's words), as *Agents* already does by `Token.mintedBy`.
+- **Landed and adopted** (2026-10-08): manifest **`7a0e47c`** (the FE-46/47/5 plan's sitting 2, Task 2; contract
+  **1.8.0**): `expiresAt`, `tokenExpiresAt` and `tokenMintedBy` on `pending_action.created`, **required, yet absent from an
+  event recorded before 1.8.0 and replayed** (the platform's F1). **Adopted** (`7d8542c`, the coordinated run's A4):
+  `questionsOf` reads the event's `expiresAt` first, a day from when it was heard for an older event, and **no kept expiry
+  at all** (`tokenEndsOf` is gone: m130 and m131 **closed**); whose agent asks, on the band and in each owner's email, by
+  the event's `tokenMintedBy`, our `minted` row only for an older event; an agent with no name we know is *"Your agent"*,
+  *"<Name>'s agent"* or *"An agent"* in the email's body (ours, for Rich). `tokenExpiresAt` is unread (the question's own
+  end is never later). `POST …/agents` still keeps an agent's expiry, which nothing reads for a question now. **Closed.**
 
 ### FE-54 — A change's sensitive fields can't be judged against what is live, only added up commit by commit
 
@@ -1725,6 +1743,16 @@ the platform; additive, no spec action; **placed in the platform's FE-46/47/5 pl
 - **When it lands:** the round keeps the newest commit's `sensitiveSinceApproved` rather than adding up `sensitiveDiff`
   (`round.ts`'s `d.sensitive`; `round-state.ts`'s `sensitiveOf`), and `kindWords` reads it: **m104 closes.**
 - **What we do meanwhile:** the union, as today; m104 stays open.
+- **Landed and adopted** (2026-10-08): manifest **`b29700b`** (the FE-46/47/5 plan's sitting 2, Task 2b; contract
+  **1.8.0**, additive), as asked: `sensitiveSinceApproved: string[] | null` on `SpecValidation` and so on every commit's
+  answer, null before any production approval and for an invalid manifest; **the mock always answers null** (a launched
+  app's value to render against in mock mode would be a new ask). The platform's guide gains *Whether a change needs an
+  administrator*. **Adopted** (`9c18ac4`, the coordinated run's A4): each run keeps its newest commit's word
+  (`RunDetail.sinceApproved`), and `RoundView.sensitive` is the newest such word among the conversation's runs since launch,
+  so an addition and its own removal cancel and **[Leave it out]**'s conversation reads self-serve: **m104 closed**. A run
+  that kept no word (saved before) reads the union as before. **The platform's null** (the mock always; after launch, the
+  gate's *no baseline*, which asks an administrator whatever changed) reads the union only when it names something, else
+  nothing (`89c5106`, the review's I1: the union alone had said *"straight to your students"* there). **Closed.**
 
 ### FE-55 — A CWL app asking no attribute validates, builds and releases, then its deploy is `500 INTERNAL`
 
