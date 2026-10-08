@@ -229,6 +229,8 @@ function stage(start: Partial<World> = {}) {
     })),
     getApproval: record('getApproval', () => fixtures.APPROVAL),
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: record('getEnvironment', (id: string) =>
       environment((Object.keys(ID) as Kind[]).find((k) => ID[k] === id)!),
     ),
@@ -311,6 +313,9 @@ function stage(start: Partial<World> = {}) {
     since: never,
     history: never,
     forget: never,
+    suggest: never,
+    assessment: never,
+    saveAnswer: never,
     events: () => new FakeSource(),
   }
   const called = (name: string) =>

@@ -171,6 +171,8 @@ function stage(world: Partial<World> = {}) {
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     startIntakeSession: never,
     endIntakeSession: never,
     checkSlug: never,

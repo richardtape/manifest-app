@@ -5,7 +5,9 @@ import { machineryIn } from '../machinery.js'
 import {
   bandOf,
   dayWords,
+  needsThem,
   phraseOf,
+  SENDING,
   stepOf,
   stepsOf,
   vancouverDays,
@@ -104,7 +106,7 @@ const one = (id: Step['id'], over: Partial<StepsInput> = {}) => {
     items: i.readiness.items,
     now: i.now,
     timeZone: i.timeZone,
-    sending: i.sending,
+    sending: typeof i.sending === 'boolean' ? i.sending : i.sending.includes(id),
   })
 }
 const UNMET_PIA = item('privacy-assessment', { state: 'unmet', since: null })
@@ -514,7 +516,8 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
         state: 'draft',
         approvedAt: null,
         externalTicketRef: null,
-        sentAt: '2026-10-02T17:00:00.000Z',
+        // Sent after it was drafted: what the team hands back is the draft that was sent.
+        sentAt: '2026-10-03T18:00:00.000Z',
         submittedAt,
         submittedBy: null,
         draft: fixtures.assessmentDraft(DRAFTED_AT),
@@ -567,6 +570,31 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
         owner: 'the Manifest team',
         action: null,
       }))
+    it('sent back by the Office, or handed back, then drafted again (the draft newer than the last send): a fresh draft, check it and send it', () => {
+      for (const submittedAt of [null, '2026-10-02T19:00:00.000Z'])
+        expect(
+          one('assessment', {
+            records: records({
+              privacyAssessment: PIA({
+                state: 'draft',
+                approvedAt: null,
+                externalTicketRef: null,
+                sentAt: '2026-10-02T17:00:00.000Z',
+                submittedAt,
+                draft: fixtures.assessmentDraft('2026-10-04T16:00:00.000Z'),
+              }),
+            }),
+            readiness: readiness(UNMET_PIA),
+            sending: true,
+          }),
+          String(submittedAt),
+        ).toMatchObject({
+          kind: 'drafted',
+          state: 'attention',
+          label: 'Ready for you to check and send.',
+          action: 'check-and-send',
+        })
+    })
     it('in another page’s sentence: waiting for you', () =>
       expect(
         phraseOf({
@@ -935,7 +963,7 @@ describe('the property: exactly one current step while any is not done', () => {
     PIA({ state: 'draft', approvedAt: null }),
     // FE-46: with the Manifest team, and handed back by them (S3).
     PIA({ state: 'sent', submittedAt: null, submittedBy: null }),
-    { ...draftedPia(), sentAt: '2026-10-02T17:00:00.000Z' },
+    { ...draftedPia(), sentAt: '2026-10-03T18:00:00.000Z' },
     PIA({ state: 'approved', approvedAt: '2026-10-01T19:00:00.000Z' }),
   ]
   const registrations = (env: 'staging' | 'production') => [
@@ -1156,4 +1184,101 @@ describe('phraseOf: a step’s state as part of another page’s sentence (Tryin
   ])('%s', (_, given, phrase) =>
     expect(phraseOf(one('staging', { records: given }))).toBe(phrase),
   )
+})
+
+/**
+ * F5b SITTING 3 (Task 6): THE ASSESSMENT'S SEND EXISTS, THE REGISTRATIONS' CARDS ARE TASK 7'S. So
+ * `sending` is said step by step: the assessment is the person's to start and send now, and each
+ * registration keeps F5's admission, with nothing to press, until sitting 4 draws its card.
+ */
+describe('sending, step by step (sitting 3: the assessment alone)', () => {
+  const NONE = records({
+    privacyAssessment: null,
+    stagingRegistration: null,
+    iamRegistration: null,
+  })
+  const APPROVED = PIA({ state: 'approved', approvedAt: '2026-10-01T19:00:00.000Z' })
+
+  it('SENDING is the assessment alone', () => {
+    expect(SENDING).toEqual(['assessment'])
+  })
+
+  it('nothing on file: the assessment is theirs to start; the band says Start them', () => {
+    const steps = stepsOf(
+      input({
+        records: NONE,
+        readiness: readiness(UNMET_PIA, UNMET_IAM),
+        sending: SENDING,
+      }),
+    )
+    expect(steps[0]).toMatchObject({
+      current: true,
+      state: 'attention',
+      action: 'start',
+      admission: false,
+    })
+    expect(bandOf(steps, false, SENDING)).toEqual({ button: 'start', state: 'attention' })
+  })
+
+  it('the assessment approved, trying-out’s with nothing on file: still not started, F5’s admission, nothing to press', () => {
+    const steps = stepsOf(
+      input({
+        records: records({
+          privacyAssessment: APPROVED,
+          stagingRegistration: null,
+          iamRegistration: null,
+        }),
+        readiness: readiness(MET_PIA, UNMET_IAM),
+        sending: SENDING,
+      }),
+    )
+    expect(steps[1]).toMatchObject({ current: true, ...NOT_STARTED, kind: 'nothing' })
+    expect(bandOf(steps, false, SENDING)).toEqual({
+      button: 'going-live',
+      state: 'notyet',
+    })
+  })
+
+  it('a registration drafted: not started, with the admission, never theirs to send yet', () =>
+    expect(
+      stepsOf(
+        input({
+          records: records({
+            privacyAssessment: APPROVED,
+            stagingRegistration: draftedIam('staging', 'assessed'),
+            iamRegistration: null,
+          }),
+          readiness: readiness(MET_PIA, UNMET_IAM),
+          sending: SENDING,
+        }),
+      )[1],
+    ).toMatchObject({ kind: 'drafted', state: 'notyet', admission: true, action: null }))
+})
+
+describe('needsThem (Decision 15): a step theirs to act on raises the going-live need', () => {
+  it('the current step needing them: true; waiting, not yet, or every step done: false', () => {
+    const NONE = records({
+      privacyAssessment: null,
+      stagingRegistration: null,
+      iamRegistration: null,
+    })
+    expect(
+      needsThem(
+        stepsOf(
+          input({
+            records: NONE,
+            readiness: readiness(UNMET_PIA, UNMET_IAM),
+            sending: SENDING,
+          }),
+        ),
+      ),
+    ).toBe(true)
+    expect(
+      needsThem(
+        stepsOf(input({ records: NONE, readiness: readiness(UNMET_PIA, UNMET_IAM) })),
+      ),
+    ).toBe(false)
+    // The mock's default: the assessment with the Privacy Office.
+    expect(needsThem(stepsOf(input({ sending: SENDING })))).toBe(false)
+  })
 })

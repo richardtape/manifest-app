@@ -19,6 +19,17 @@ export const CAPABILITIES: Schemas['MintTokenRequest']['capabilities'] = [
 ]
 
 /**
+ * F5b TASK 6: PRIVACY ANSWERS' TOKEN (S1: M8, measured as written: with exactly these two,
+ * `startAgentSession`, `getTree`, `getFile` and `getKnowledgePack` each answered on 7100): it reads
+ * the app and starts one agent session, which the person pays for; a day.
+ */
+export const SUGGESTING: Schemas['MintTokenRequest'] = {
+  name: 'Privacy answers',
+  capabilities: ['project:read', 'agent:session'],
+  expiresInDays: 1,
+}
+
+/**
  * THE TOKEN'S NAME: the conversation it is for. A change's names what they asked (F4 Task 9:
  * "Changing — <their words>"), cut to the platform's 64.
  */

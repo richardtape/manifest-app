@@ -20,6 +20,17 @@ import type { Five } from './checklist.js'
 export const VANCOUVER = 'America/Vancouver'
 export type StepId = 'assessment' | 'staging' | 'production'
 
+/**
+ * WHAT CAN BE SENT NOW (F5b sitting 3): the assessment's card is built (Task 6), the registrations'
+ * are Task 7's, so each registration keeps F5's admission, with nothing to press, until then. Task 7
+ * sends all three and takes the parameter away (Decision 3).
+ */
+export const SENDING: readonly StepId[] = ['assessment']
+/** Whether a step can be sent: every one, none, or those named. */
+export type Sending = boolean | readonly StepId[]
+const sends = (sending: Sending, id: StepId) =>
+  typeof sending === 'boolean' ? sending : sending.includes(id)
+
 /** What a step's record says, before words: what the card's body and other pages key on. */
 export type StepKind =
   | 'nothing'
@@ -78,8 +89,8 @@ export interface StepsInput {
   readiness: Schemas['LaunchReadiness']
   now: Date
   timeZone?: string | undefined
-  /** False until FE-46 lands: nothing can be sent, so nothing is the person's to press. */
-  sending: boolean
+  /** What can be sent: false before FE-46 (nothing is the person's to press); `SENDING` in sitting 3. */
+  sending: Sending
 }
 
 const g = words.goingLive
@@ -249,6 +260,19 @@ function own(
     record !== null &&
     record.state === 'draft' &&
     ('draft' in record ? record.draft !== null : record.package !== null)
+  // (S3) Drafted again since its last send (sent back, or handed back, then [Start] again): a fresh
+  // draft, theirs to check and send, whatever came before it.
+  const draftedAt =
+    record === null
+      ? null
+      : 'draft' in record
+        ? (record.draft?.generatedAt ?? null)
+        : (record.package?.generatedAt ?? null)
+  const fresh =
+    drafted &&
+    record.sentAt !== null &&
+    draftedAt !== null &&
+    Date.parse(draftedAt) > Date.parse(record.sentAt)
   if (
     record === null ||
     (record.state === 'draft' && !drafted && record.submittedAt === null)
@@ -284,13 +308,14 @@ function own(
       // (S1: M1, measured: a return to `draft` keeps the day it went to UBC.) Sent back by the
       // Privacy Office: it went to UBC on or after the day it was last sent to the Manifest team.
       if (
+        !fresh &&
         record.submittedAt !== null &&
         (record.sentAt === null || dayOf(record.submittedAt) >= dayOf(record.sentAt))
       )
         return theirs('sent-back', s.sentBack, s.sentBackNote, s.teamHasIt)
       // (S3, FE-46 (i)) Handed back by the Manifest team: sent to them since any submission, and
       // drafted still, so theirs to check and send again.
-      if (record.sentAt !== null && drafted)
+      if (!fresh && record.sentAt !== null && drafted)
         return sending
           ? {
               ...base,
@@ -428,7 +453,7 @@ export function stepsOf(input: StepsInput): [Step, Step, Step] {
       items: input.readiness.items,
       now: input.now,
       timeZone: input.timeZone,
-      sending: input.sending,
+      sending: sends(input.sending, id),
     }),
   )
   const at = each.findIndex((step) => step.state !== 'steady')
@@ -468,16 +493,26 @@ export function stepsOf(input: StepsInput): [Step, Step, Step] {
 export function bandOf(
   steps: readonly Step[],
   launched: boolean,
-  sending: boolean,
+  sending: Sending,
 ): { button: 'start' | 'going-live'; state: Five } | null {
   if (launched) return null
   const current = steps.find((step) => step.current)
   if (current === undefined) return null
   return {
     button:
-      sending && current.n === 1 && current.kind === 'nothing' ? 'start' : 'going-live',
+      sends(sending, 'assessment') && current.n === 1 && current.kind === 'nothing'
+        ? 'start'
+        : 'going-live',
     state: current.state,
   }
+}
+
+/**
+ * DECISION 15: A STEP THEIRS TO ACT ON raises F6's going-live need (*"…something on its way to your
+ * students needs you"*) on the Overview and *Your apps*, beside the rows': the current step only.
+ */
+export function needsThem(steps: readonly Step[]): boolean {
+  return steps.some((step) => step.current && step.state === 'attention')
 }
 
 /** A step's state inside another page's sentence (*Trying out*'s line): "with UBC's identity team, waiting 4 days". */

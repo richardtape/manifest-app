@@ -143,6 +143,8 @@ function stage(answers: Partial<Record<string, Answer[]>> = {}) {
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     startIntakeSession: never,
     endIntakeSession: never,
     checkSlug: never,

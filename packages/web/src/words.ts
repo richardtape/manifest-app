@@ -987,6 +987,66 @@ export const words = {
         cantTell: 'we can’t tell where it is right now',
       },
     },
+    /**
+     * F5b TASK 6: THE ASSESSMENT'S CARD (the design's §2 and *Words for Rich*, approved with the
+     * plan), and **ours, for Rich**, where FE-46 as it landed asks words of us: every gap is answered
+     * before it is sent (Rich's FE-46 (ii)), so a gap our agent could not answer is the person's to
+     * fill, never *"Only the Privacy Office can answer this one"*; a draft that fails to start; and
+     * each gap asked in our words, by its id (the design's FE-9 rule, now that gaps have ids).
+     */
+    assessment: {
+      start: 'Start',
+      drafting: 'Filling in what Manifest knows…',
+      /** Ours, for Rich. */
+      couldntStart: 'We couldn’t start it just now. Nothing is lost.',
+      filledIn: 'We’ve filled in what Manifest knows.',
+      whatFilledIn: 'What Manifest filled in',
+      onlyYou: 'Only you can answer these.',
+      suggesting: 'Reading your app’s plan to suggest answers…',
+      couldntSuggest:
+        'We couldn’t suggest answers just now. You can write them yourself, or try again.',
+      tryAgain: 'Try again',
+      suggested:
+        'Suggested from your app’s plan and what it’s built from. Check it, and change anything that isn’t right.',
+      /** Ours, for Rich (FE-46 (ii): in place of the design's "Only the Privacy Office can answer this one."). */
+      noSuggestion:
+        'We couldn’t suggest an answer to this one from your app. Say what you know.',
+      /** Ours, for Rich (FE-46 (ii)). */
+      everyQuestion:
+        'Every question needs an answer before it’s sent. “Not decided yet” is an answer.',
+      send: 'Send it to the Manifest team',
+      sending: 'Sending it to the Manifest team',
+      couldntSend:
+        'We couldn’t send it just now. Nothing is lost: your answers are kept.',
+      draftedAgain:
+        'It was drafted again a moment ago. Here it is: check it, then send it.',
+      whatYouSent: 'What you sent',
+      /**
+       * Ours, for Rich: each gap the platform names, asked in plain words (its ids, FE-46 Task 4:
+       * stable across drafts). A gap we do not know is asked in the platform's own sentence.
+       */
+      gaps: {
+        'collected.app-data': 'What does your app keep about the people who use it?',
+        'stored.staging-cover':
+          'Does this assessment cover people trying your app before your students do?',
+        'flows.classification': 'How sensitive is what your app keeps?',
+        'flows.unknown-model': 'Where does the AI your app uses send what it’s given?',
+        'retention.removal':
+          'How does your app remove what it keeps once it’s been kept long enough?',
+        'retention.declare': 'How long does your app need to keep what it stores?',
+        'retention.disposal':
+          'What should happen to what your app keeps when you retire it?',
+        'accountable.platform-contact':
+          'Who at UBC answers for Manifest, the service your app runs on?',
+        'accountable.breach':
+          'If what your app keeps were ever exposed, who answers for it, and how are people told?',
+        'hosting.production': 'Where will UBC host your app for your students?',
+        'hosting.offshore-ai':
+          'May what your app keeps reach an AI service outside Canada?',
+        'hosting.repository':
+          'May the names of the people who change your app be kept outside Canada?',
+      },
+    },
     shortJobs: {
       title: 'Short jobs, for the end',
       lead: 'minutes each, and not worth doing early',

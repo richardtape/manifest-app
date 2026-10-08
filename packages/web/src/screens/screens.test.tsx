@@ -70,6 +70,10 @@ function platform(
     getApproval: (answers.getApproval ??
       (() => Promise.resolve(null))) as Platform['getApproval'],
     requestApproval: (answers.requestApproval ?? never) as Platform['requestApproval'],
+    draftPrivacyAssessment: (answers.draftPrivacyAssessment ??
+      never) as Platform['draftPrivacyAssessment'],
+    sendPrivacyAssessment: (answers.sendPrivacyAssessment ??
+      never) as Platform['sendPrivacyAssessment'],
     getEnvironment: (answers.getEnvironment ?? never) as Platform['getEnvironment'],
     listMembers: (answers.listMembers ?? never) as Platform['listMembers'],
     revokeToken: (answers.revokeToken ?? never) as Platform['revokeToken'],
@@ -626,6 +630,35 @@ describe('Your apps: before your students can use it (Decision 3, moment 10)', (
     await screen.findByRole('heading', { name: 'Mock course app' })
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByText(words.yourApps.beforeStudents)).toBeNull()
+  })
+
+  it('F5b sitting 3: the assessment not started raises “something on its way to your students needs you” on Your apps (Decision 15)', async () => {
+    const k = words.keeping
+    render(
+      <App
+        platform={{
+          ...mockPlatform(),
+          getLaunchRecords: () =>
+            Promise.resolve({
+              projectId: fixtures.PROJECT_ID,
+              privacyAssessment: null,
+              stagingRegistration: null,
+              iamRegistration: null,
+            }),
+          getLaunchReadiness: () =>
+            Promise.resolve({
+              ...fixtures.LAUNCH_READINESS,
+              items: fixtures.LAUNCH_READINESS.items.map((i) =>
+                i.id === 'privacy-assessment' || i.id === 'iam-registration'
+                  ? { ...i, state: 'unmet' as const, since: null }
+                  : i,
+              ),
+            }),
+        }}
+      />,
+    )
+    const band = await screen.findByRole('region', { name: k.band.label })
+    expect(band.textContent).toContain(k.band.goingLive('Mock course app'))
   })
 
   it('F5b: the sign-off unasked raises “something on its way to your students needs you” on Your apps (Decision 15); asked, none', async () => {

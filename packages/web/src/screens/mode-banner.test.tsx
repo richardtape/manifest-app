@@ -49,6 +49,8 @@ function platform(getMe: Platform['getMe']): Platform {
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: never,
     listMembers: never,
     revokeToken: never,

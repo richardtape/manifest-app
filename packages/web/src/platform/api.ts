@@ -134,6 +134,27 @@ export interface Platform {
     body: Schemas['RequestApprovalRequest'],
     idempotencyKey: string,
   ): Promise<Schemas['ApprovalRequest']>
+  /**
+   * THE PRIVACY ASSESSMENT, DRAFTED (F5b Task 6), in the person's session: what Manifest knows,
+   * drawn from the app, and the gaps only they can answer, each with its id (FE-46). One
+   * `Idempotency-Key` per press. Refused `409 LAUNCH_RECORD_SUBMITTED` while it is with the
+   * Manifest team or UBC.
+   */
+  draftPrivacyAssessment(
+    projectId: string,
+    idempotencyKey: string,
+  ): Promise<Schemas['PrivacyAssessment']>
+  /**
+   * SENT TO THE MANIFEST TEAM (FE-46 as it landed, contract 1.8.0), in the person's session: the
+   * draft they read (`draftGeneratedAt`) and an answer to every gap, once each. Refused `409
+   * LAUNCH_DRAFT_CHANGED` (drafted again since), `400 LAUNCH_GAP_ANSWERS_INVALID`, or `409
+   * LAUNCH_TRANSITION_INVALID` (sent already). One `Idempotency-Key` per press.
+   */
+  sendPrivacyAssessment(
+    projectId: string,
+    body: Schemas['SendPrivacyAssessmentRequest'],
+    idempotencyKey: string,
+  ): Promise<Schemas['PrivacyAssessment']>
   /** Each secret's name, `declared` and `set`, as fields: never a value (F4 S1: M1). */
   listAppSecrets(environmentId: string): Promise<Schemas['AppSecretList']>
   /**
@@ -422,6 +443,35 @@ export function createPlatform(options: {
           body,
         }),
         'requestApproval',
+      )
+    },
+    async draftPrivacyAssessment(projectId, idempotencyKey) {
+      return unwrap(
+        await client.POST(
+          '/v1/projects/{projectId}/launch-records/privacy-assessment/draft',
+          {
+            params: {
+              path: { projectId },
+              header: { 'Idempotency-Key': idempotencyKey },
+            },
+          },
+        ),
+        'draftPrivacyAssessment',
+      )
+    },
+    async sendPrivacyAssessment(projectId, body, idempotencyKey) {
+      return unwrap(
+        await client.POST(
+          '/v1/projects/{projectId}/launch-records/privacy-assessment/send',
+          {
+            params: {
+              path: { projectId },
+              header: { 'Idempotency-Key': idempotencyKey },
+            },
+            body,
+          },
+        ),
+        'sendPrivacyAssessment',
       )
     },
     async listAppSecrets(environmentId) {

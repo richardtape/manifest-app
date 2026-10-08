@@ -220,6 +220,8 @@ function stage(
     getLaunchRecords: () => new Promise(() => undefined),
     getApproval: () => new Promise(() => undefined),
     requestApproval: () => new Promise(() => undefined),
+    draftPrivacyAssessment: () => new Promise(() => undefined),
+    sendPrivacyAssessment: () => new Promise(() => undefined),
     getEnvironment: () => new Promise(() => undefined),
     listMembers: () => new Promise(() => undefined),
     revokeToken: (tokenId) => {
@@ -304,6 +306,9 @@ function stage(
     since: () => new Promise(() => undefined),
     history: () => new Promise(() => undefined),
     forget: () => new Promise(() => undefined),
+    suggest: () => new Promise(() => undefined),
+    assessment: () => new Promise(() => undefined),
+    saveAnswer: () => new Promise(() => undefined),
     events: () => {
       const source = new FakeSource()
       sources.push(source)

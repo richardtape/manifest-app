@@ -130,6 +130,8 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: never,
     listMembers: never,
     revokeToken: never,
@@ -195,6 +197,9 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     since: never,
     history: never,
     forget: never,
+    suggest: never,
+    assessment: never,
+    saveAnswer: never,
     events: () => {
       const source = new FakeSource()
       sources.push(source)

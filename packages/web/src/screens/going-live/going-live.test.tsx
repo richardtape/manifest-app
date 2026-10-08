@@ -96,6 +96,8 @@ function stage(
     getLaunchRecords: answer('getLaunchRecords', () => w.records),
     getApproval: answer('getApproval', () => w.approval),
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: answer('getEnvironment', (id: string) =>
       environments.find((e) => e.id === id)!,
     ),
@@ -293,28 +295,58 @@ describe('the page: letting your students in (moment 11)', () => {
     expect(steps.querySelectorAll('.mf-is-steady')).toHaveLength(3)
   })
 
-  it('nothing recorded: step 1 not started, still, with the honest admission (part one); the others say what they wait for', async () => {
+  it('nothing recorded (F5b sitting 3): step 1 needs them, with [Start] and no admission; the others say what they wait for', async () => {
     await open(stage({ records: NOTHING_RECORDED, readiness: CLOCKS_UNMET }))
     await jobs()
     expect(clocks()).toHaveLength(1)
     const [c] = clocks()
     expect(c!.querySelector('.mf-chip')?.textContent).toBe(g.steps.notStarted)
+    expect(c!.querySelector('.mf-is-attention')).not.toBeNull()
     expect(c!.textContent).toContain(g.steps.duration)
-    expect(c!.textContent).toContain(g.steps.admission.title)
-    expect(c!.textContent).toContain(g.steps.admission.body)
+    expect(c!.textContent).toContain(g.steps.assessment.yours)
+    expect(c!.textContent).not.toContain(g.steps.admission.title)
     expect(c!.querySelector('.mf-pulse, .mf-bar__fill--working')).toBeNull()
     const steps = screen.getByRole('list', { name: g.steps.label })
+    expect(within(steps).getByRole('button', { name: g.assessment.start })).toBeTruthy()
     expect(steps.textContent).toContain(g.steps.waitsFor.assessment)
     expect(steps.textContent).toContain(g.steps.waitsFor.staging)
   })
 
-  it('no stopgap: no mailto anywhere, nothing to press on a step, and no step needs you (part one)', async () => {
+  it('no stopgap: no mailto anywhere; the one thing to press on the steps is the assessment’s [Start] (sitting 3)', async () => {
     await open(stage({ records: NOTHING_RECORDED, readiness: CLOCKS_UNMET }))
     await jobs()
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
     const steps = screen.getByRole('list', { name: g.steps.label })
+    expect([...steps.querySelectorAll('a, button')].map((b) => b.textContent)).toEqual([
+      g.assessment.start,
+    ])
+  })
+
+  it('the assessment approved, trying-out’s not started: its card keeps F5’s admission and has nothing to press until its own card is built (Task 7)', async () => {
+    await open(
+      stage({
+        records: {
+          ...NOTHING_RECORDED,
+          privacyAssessment: {
+            ...fixtures.PRIVACY_ASSESSMENT,
+            state: 'approved',
+            approvedAt: '2026-09-25T19:00:00.000Z',
+          },
+        },
+        readiness: {
+          ...CLOCKS_UNMET,
+          items: CLOCKS_UNMET.items.map((i) =>
+            i.id === 'privacy-assessment' ? { ...i, state: 'met' as const } : i,
+          ),
+        },
+      }),
+    )
+    await jobs()
+    const [c] = clocks()
+    expect(c!.textContent).toContain(g.steps.staging.title)
+    expect(c!.textContent).toContain(g.steps.admission.title)
+    const steps = screen.getByRole('list', { name: g.steps.label })
     expect(steps.querySelector('a, button')).toBeNull()
-    expect(steps.querySelector('.mf-is-attention')).toBeNull()
   })
 
   it('switched off (Decision 16): every step and row says where it stands, and none has a button', async () => {

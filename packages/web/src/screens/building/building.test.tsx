@@ -156,6 +156,8 @@ function stage(
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: never,
     listMembers:
       options.members === undefined
@@ -214,6 +216,9 @@ function stage(
     since: never,
     history: never,
     forget: never,
+    suggest: never,
+    assessment: never,
+    saveAnswer: never,
     events: () => {
       const source = new FakeSource()
       sources.push(source)

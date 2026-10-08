@@ -152,6 +152,8 @@ function stage(start: Partial<World> = {}) {
     getLaunchRecords: record('getLaunchRecords', () => fixtures.LAUNCH_RECORDS),
     getApproval: record('getApproval', () => fixtures.APPROVAL),
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: never,
     startIntakeSession: never,
     endIntakeSession: never,
@@ -225,6 +227,9 @@ function stage(start: Partial<World> = {}) {
     since: never,
     history: never,
     forget: never,
+    suggest: never,
+    assessment: never,
+    saveAnswer: never,
     events: () => new FakeSource(),
   }
   const called = (name: string) =>

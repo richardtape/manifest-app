@@ -1,7 +1,7 @@
 import type { Schemas } from '@manifest/contract'
 import type { State } from '@manifest-app/ui'
 import { words } from '../../words.js'
-import { bandOf, stepsOf } from '../going-live/steps.js'
+import { bandOf, SENDING, stepsOf } from '../going-live/steps.js'
 import { clockWords, dayWords } from '../keeping/lines.js'
 
 /**
@@ -200,9 +200,9 @@ export function appCard(
       ) &&
       // Only whether a step is not done, which no clock decides: its words are not read here.
       bandOf(
-        stepsOf({ ...launch, now: new Date(0), timeZone, sending: false }),
+        stepsOf({ ...launch, now: new Date(0), timeZone, sending: SENDING }),
         false,
-        false,
+        SENDING,
       ) !== null,
     switchedOff,
     unreachable,

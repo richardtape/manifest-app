@@ -1,7 +1,10 @@
 import type { Schemas } from '@manifest/contract'
 import type {
+  AnswerRow,
   AppConversation,
+  AssessmentView,
   Conversation,
+  DraftView,
   DryRunEvidence,
   KeptTokens,
   Line,
@@ -111,11 +114,17 @@ export function ourReported(error: OurRefusal): {
 
 /** A call to our API that has not answered by now is unreachable, as the platform's are (F1). */
 const TIMEOUT_MS = 15_000
+/**
+ * F5b Task 6: Privacy answers' request lasts its model call (our server's asking deadlines: a
+ * three-minute ceiling), so it waits longer than any other call of ours.
+ */
+const SUGGEST_TIMEOUT_MS = 4 * 60_000
 
 async function call(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
+  timeoutMs: number = TIMEOUT_MS,
 ): Promise<unknown> {
   let response: Response
   try {
@@ -128,7 +137,7 @@ async function call(
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(body),
           }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new OurRefusal('UNREACHABLE', null)
@@ -311,6 +320,22 @@ export interface Ours {
   }>
   /** Decision 11: a draft its owner deleted, forgotten by our server (after `deleteProject`). */
   forget(projectId: string): Promise<void>
+  /**
+   * F5b TASK 6: PRIVACY ANSWERS. The draft the page read and the token it minted for our agent (its
+   * id beside it, F6b D5): our agent's suggestions, kept for the draft. A draft it has answered for
+   * is answered as kept, never paid for twice; `409 SUGGESTING` while it is at it from elsewhere.
+   */
+  suggest(
+    projectId: string,
+    body: { token: string; tokenId: string | null; draft: DraftView },
+  ): Promise<AnswerRow[]>
+  /** What is kept for a draft (by its `generatedAt`), whether our agent is at it, and whether it answered. A member's alone. */
+  assessment(projectId: string, generatedAt: string): Promise<AssessmentView>
+  /** An answer as they typed it, for a gap of the draft (Decision 11). A member's alone. */
+  saveAnswer(
+    projectId: string,
+    body: { draft: string; key: string; answer: string },
+  ): Promise<void>
 }
 
 /** A success without its list is not an answer: never drawn as one (as `agreedRows`). */
@@ -509,6 +534,35 @@ export function createOurs(): Ours {
       ),
     forget: async (projectId) => {
       await call('DELETE', app(projectId))
+    },
+    suggest: async (projectId, body) =>
+      listed<{ answers: AnswerRow[] }>(
+        await call(
+          'POST',
+          app(projectId, '/assessment/suggestions'),
+          {
+            token: body.token,
+            ...(body.tokenId === null ? {} : { tokenId: body.tokenId }),
+            draft: body.draft,
+          },
+          SUGGEST_TIMEOUT_MS,
+        ),
+        'answers',
+      ).answers,
+    assessment: async (projectId, generatedAt) =>
+      listed<AssessmentView>(
+        await call(
+          'GET',
+          app(projectId, `/assessment?draft=${encodeURIComponent(generatedAt)}`),
+        ),
+        'answers',
+      ),
+    saveAnswer: async (projectId, body) => {
+      await call('PUT', app(projectId, '/assessment/answers'), {
+        draft: body.draft,
+        key: body.key,
+        answer: body.answer,
+      })
     },
   }
 }

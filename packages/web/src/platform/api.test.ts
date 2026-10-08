@@ -973,3 +973,76 @@ describe('working on it together (F6b Task 5), in the person’s session', () =>
     }
   })
 })
+
+describe('the privacy assessment (F5b Task 6; FE-46 as it landed), in the person’s session', () => {
+  const P = '11111111-1111-4111-8111-111111111111'
+
+  it('draftPrivacyAssessment asks for a draft, with the Idempotency-Key it is given and no body, and answers the record', async () => {
+    const answer = { id: 'record', state: 'draft' }
+    const r = await recording(200, answer)
+    try {
+      expect(
+        await createPlatform({ origin: r.origin }).draftPrivacyAssessment(P, 'k-1'),
+      ).toEqual(answer)
+      expect(r.seen).toEqual([
+        {
+          method: 'POST',
+          url: `/v1/projects/${P}/launch-records/privacy-assessment/draft`,
+          key: 'k-1',
+          body: undefined,
+        },
+      ])
+    } finally {
+      await r.close()
+    }
+  })
+
+  it('sendPrivacyAssessment sends the draft read and every answer, with the Idempotency-Key it is given', async () => {
+    const answer = { id: 'record', state: 'sent' }
+    const r = await recording(200, answer)
+    const body = {
+      draftGeneratedAt: '2026-10-03T16:30:00.000Z',
+      answers: [
+        { gapId: 'collected.app-data', answer: 'Names and responses.' },
+        { gapId: 'hosting.production', answer: 'Not decided yet.' },
+      ],
+    }
+    try {
+      expect(
+        await createPlatform({ origin: r.origin }).sendPrivacyAssessment(P, body, 'k-2'),
+      ).toEqual(answer)
+      expect(r.seen).toEqual([
+        {
+          method: 'POST',
+          url: `/v1/projects/${P}/launch-records/privacy-assessment/send`,
+          key: 'k-2',
+          body,
+        },
+      ])
+    } finally {
+      await r.close()
+    }
+  })
+
+  it('the send’s refusals are thrown with their codes (LAUNCH_DRAFT_CHANGED, LAUNCH_GAP_ANSWERS_INVALID, LAUNCH_TRANSITION_INVALID)', async () => {
+    for (const [status, code] of [
+      [409, 'LAUNCH_DRAFT_CHANGED'],
+      [400, 'LAUNCH_GAP_ANSWERS_INVALID'],
+      [409, 'LAUNCH_TRANSITION_INVALID'],
+    ] as const) {
+      const r = await recording(status, { error: { code, message: 'x' } })
+      try {
+        const error = await thrown(() =>
+          createPlatform({ origin: r.origin }).sendPrivacyAssessment(
+            P,
+            { draftGeneratedAt: '2026-10-03T16:30:00.000Z', answers: [] },
+            'k-3',
+          ),
+        )
+        expect(refusalOf(error)).toEqual({ kind: 'refused', code, status })
+      } finally {
+        await r.close()
+      }
+    }
+  })
+})

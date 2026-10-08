@@ -305,6 +305,8 @@ function stage(
     getEnvironment: never,
     getApproval: answer('getApproval', () => w.approval),
     requestApproval: answer('requestApproval', (releaseId: string) => request(releaseId)),
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     startIntakeSession: never,
     endIntakeSession: never,
     checkSlug: never,
@@ -386,6 +388,11 @@ const signOff = async () => (await screen.findByText(a.name)).closest('li') as H
 function wordsOf(element: HTMLElement): string {
   const copy = element.cloneNode(true) as HTMLElement
   copy.querySelectorAll('.mono, .mock-banner').forEach((mono) => mono.remove())
+  // F5b's Global Constraint: the closed disclosures excluded (since sitting 3 the assessment's
+  // card holds *What you sent*, their own answers, behind one).
+  copy
+    .querySelectorAll('details:not([open]) > :not(summary)')
+    .forEach((body) => body.remove())
   return copy.textContent ?? ''
 }
 

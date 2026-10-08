@@ -12,7 +12,8 @@ import { LetStudentsIn, whenOf } from './live.js'
 import { RowView } from './row.js'
 import { SignOff, type Decided } from './sign-off.js'
 import { Steps } from './step-card.js'
-import { stepsOf, type Step } from './steps.js'
+import { AssessmentCard } from './assessment.js'
+import { SENDING, stepsOf, type Step } from './steps.js'
 
 const g = words.goingLive
 
@@ -114,8 +115,9 @@ async function read(
     version,
     createdAt,
     // F5b: each step reads its record and its checklist item, never "Done" while the item is unmet.
-    // Part one (Decision 3): nothing can be sent until FE-46 lands, so nothing is theirs to press.
-    steps: stepsOf({ records, readiness, now, timeZone, sending: false }),
+    // Sitting 3 (FE-46 landed): the assessment is theirs to start and send; each registration keeps
+    // F5's admission until its card is built (Task 7).
+    steps: stepsOf({ records, readiness, now, timeZone, sending: SENDING }),
     rows: rowsOf(readiness, {
       hostname: production?.hostname ?? null,
       approval: decided,
@@ -338,6 +340,19 @@ export function GoingLive({
         <WhatStands
           seen={seen}
           tryingOut={tryingOut}
+          card={(step) =>
+            // F5b Task 6: the assessment's card; none on a switched-off app (Decision 16).
+            off || step.id !== 'assessment' ? null : (
+              <AssessmentCard
+                step={step}
+                platform={platform}
+                ours={ours}
+                project={project}
+                expire={expire}
+                onChanged={readAgain}
+              />
+            )
+          }
           job={(row) =>
             off ? (
               <RowView key={row.id} row={{ ...row, action: null }} />
@@ -384,10 +399,13 @@ export function GoingLive({
 function WhatStands({
   seen,
   tryingOut,
+  card,
   job,
 }: {
   seen: Seen
   tryingOut: string
+  /** What the current step's card offers (F5b Tasks 6 and 7). */
+  card: (step: Step) => ReactNode
   job: (row: Row) => ReactNode
 }) {
   const id = useId()
@@ -400,7 +418,7 @@ function WhatStands({
       ) : (
         <p className="body-lead">{g.version(seen.version)}</p>
       )}
-      <Steps steps={seen.steps} />
+      <Steps steps={seen.steps}>{card}</Steps>
       <section className="going-live__jobs" aria-labelledby={id}>
         <h2 id={id} className="heading">
           {g.shortJobs.title}

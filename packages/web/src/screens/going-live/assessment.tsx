@@ -1,0 +1,500 @@
+import type { Schemas } from '@manifest/contract'
+import type { AnswerRow, DraftView } from '@manifest-app/server/progress'
+import { Button, Card, Disclosure, FieldCount, StateChip } from '@manifest-app/ui'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { OurRefusal, type Ours } from '../../ours/api.js'
+import type { Platform } from '../../platform/api.js'
+import { refusalOf } from '../../platform/refusal.js'
+import { words } from '../../words.js'
+import { PressNotice } from '../change/notice.js'
+import { pressFailed, type Notice } from '../change/press.js'
+import { countOf, tooLong } from '../limits.js'
+import { SUGGESTING } from '../making/token.js'
+import { SupportReference } from '../reference.js'
+import type { Step } from './steps.js'
+
+const w = words.goingLive.assessment
+type PA = Schemas['PrivacyAssessment']
+type Draft = Schemas['PrivacyAssessmentDraft']
+
+/** The platform's bound on an answer (FE-46 as it landed: 2,000). */
+export const ANSWER_LIMIT = 2_000
+/** How long after the last keystroke an answer is saved (Decision 11). */
+const SAVE_AFTER_MS = 1_000
+/** How often what is kept is read again while our agent is at it. */
+const POLL_MS = 2_000
+
+/** Every gap the platform names (FE-46 Task 4: stable ids), each asked in our words. */
+export const GAP_IDS = Object.keys(w.gaps) as readonly (keyof typeof w.gaps)[]
+
+/** A gap in our words, by its id; null for one we do not know (a draft from before ids, a new gap). */
+export function gapWords(id: string): string | null {
+  return Object.hasOwn(w.gaps, id) ? w.gaps[id as keyof typeof w.gaps] : null
+}
+
+/** A gap as the person reads it: ours by its id, else the platform's own sentence (FE-9's one exception). */
+const askOf = (gap: { id: string; text: string }) => gapWords(gap.id) ?? gap.text
+
+/**
+ * WHAT OUR AGENT IS HANDED OF THE DRAFT (Decision 7), pure: each section's id and title, its facts'
+ * sentences, and its gaps by id. Never a fact's `label` or `source`: what Manifest read is the
+ * agent's to know, where it read it is not.
+ */
+export function draftViewOf(draft: Draft): DraftView {
+  return {
+    generatedAt: draft.generatedAt,
+    sections: draft.sections.map((section) => ({
+      id: section.id,
+      title: section.title,
+      facts: section.facts.map((fact) => fact.value),
+      gaps: section.gaps.map((gap) => ({ key: gap.id, ask: gap.text })),
+    })),
+  }
+}
+
+/** No setState after the card has gone (F6 sitting 6's review). */
+function useLive() {
+  const live = useRef(true)
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
+  return live
+}
+
+/**
+ * THE ASSESSMENT'S CARD (F5b Task 6; the design's §2, step 1), under step 1's `ClockItem`:
+ * - **nothing on file, or sent back by the Privacy Office**: *[Start]* drafts it in the person's
+ *   session (no step-up), then what follows is the draft's;
+ * - **a draft theirs to check and send** (drafted, handed back, or drafted again): what Manifest
+ *   filled in, behind a closed disclosure, and a field for each gap our agent suggests;
+ * - **sent** (with the Manifest team, or UBC): what they sent, read back from the record (FE-46),
+ *   behind a closed disclosure.
+ * Every press is theirs, fails through F6's `PressNotice`, and the page reads again after it.
+ */
+export function AssessmentCard({
+  step,
+  platform,
+  ours,
+  project,
+  expire,
+  onChanged,
+}: {
+  step: Step
+  platform: Platform
+  ours: Ours
+  project: Schemas['Project']
+  expire: () => void
+  onChanged: () => void
+}) {
+  const record = step.record as PA | null
+  const live = useLive()
+  // A draft this card's [Start] made: drawn at once, until the page's reading has it.
+  const [made, setMade] = useState<PA | null>(null)
+  const [drafting, setDrafting] = useState(false)
+  const [notice, setNotice] = useState<Notice>()
+
+  const start = async () => {
+    setNotice(undefined)
+    setDrafting(true)
+    try {
+      const drafted = await platform.draftPrivacyAssessment(
+        project.id,
+        crypto.randomUUID(),
+      )
+      if (!live.current) return
+      setDrafting(false)
+      setMade(drafted)
+      onChanged()
+    } catch (error) {
+      if (!live.current) return
+      setDrafting(false)
+      const failed = pressFailed(error, 'draftPrivacyAssessment')
+      if (failed.expired) expire()
+      else setNotice(failed)
+    }
+  }
+
+  const toAnswer = step.action === 'check-and-send' ? record : made
+  const sent =
+    (step.kind === 'sent' || step.kind === 'submitted') && record?.gapAnswers != null
+      ? record
+      : null
+  return (
+    <div className="going-live__assessment">
+      {sent === null ? null : <WhatYouSent record={sent} />}
+      {toAnswer?.draft != null ? (
+        <Answering
+          key={toAnswer.draft.generatedAt}
+          draft={toAnswer.draft}
+          platform={platform}
+          ours={ours}
+          project={project}
+          expire={expire}
+          onSent={onChanged}
+        />
+      ) : step.action === 'start' ? (
+        <>
+          {notice === undefined ? null : (
+            <div role="alert">
+              <Card tone="attention">
+                <PressNotice
+                  notice={notice}
+                  name={project.name ?? project.slug}
+                  couldnt={w.couldntStart}
+                  className="body-small"
+                />
+              </Card>
+            </div>
+          )}
+          <div className="going-live__row-action">
+            {drafting ? (
+              <span role="status">
+                <StateChip state="working" label={w.drafting} />
+              </span>
+            ) : (
+              <Button kind="primary" size="sm" onClick={() => void start()}>
+                {w.start}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+/** Our agent, for this draft: reading what is kept, at work, answered, or failed (with its reference). */
+type Agent =
+  | { state: 'reading' }
+  | { state: 'suggesting' }
+  | { state: 'done' }
+  | { state: 'failed'; reference: string | null }
+
+/**
+ * A DRAFT, CHECKED AND SENT. What is kept for it is read once (never paid for twice); a draft our
+ * agent never saw is suggested for once; while it is at it, read again every 2 s. Each field holds
+ * what they typed, else what they kept, else the suggestion; it is saved a second after the last
+ * keystroke and as they leave it, never past the platform's bound, which holds the send and keeps
+ * their words (ORIENTATION §7: never `maxLength`). The send carries the draft read and exactly the
+ * answers on screen, every gap answered (FE-46 (ii)), with one `Idempotency-Key` per press.
+ */
+function Answering({
+  draft,
+  platform,
+  ours,
+  project,
+  expire,
+  onSent,
+}: {
+  draft: Draft
+  platform: Platform
+  ours: Ours
+  project: Schemas['Project']
+  expire: () => void
+  onSent: () => void
+}) {
+  const id = useId()
+  const live = useLive()
+  const { generatedAt } = draft
+  const gaps = draft.sections.flatMap((section) => section.gaps)
+  const [kept, setKept] = useState<AnswerRow[]>([])
+  const [agent, setAgent] = useState<Agent>({ state: 'reading' })
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState<Notice>()
+  const [changed, setChanged] = useState(false)
+  // Our agent asked for this draft from this card: never twice.
+  const asked = useRef(false)
+  const poll = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Answers typed and not yet saved, and the timer that will save each.
+  const unsaved = useRef(new Map<string, string>())
+  const saving = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  const failedAt = useCallback(
+    (error: unknown, operation: string) => {
+      const failed = pressFailed(error, operation)
+      if (failed.expired) return expire()
+      setAgent({ state: 'failed', reference: failed.archived ? null : failed.reference })
+    },
+    [expire],
+  )
+
+  const suggest = useCallback(async () => {
+    asked.current = true
+    setAgent({ state: 'suggesting' })
+    let operation = 'mintToken'
+    try {
+      const minted = await platform.mintToken(project.id, SUGGESTING, crypto.randomUUID())
+      operation = 'suggestPrivacyAnswers'
+      const rows = await ours.suggest(project.id, {
+        token: minted.secret,
+        tokenId: minted.token.id,
+        draft: draftViewOf(draft),
+      })
+      if (!live.current) return
+      setKept(rows)
+      setAgent({ state: 'done' })
+    } catch (error) {
+      if (!live.current) return
+      // At it from another tab, or another person: read again until it has answered.
+      if (error instanceof OurRefusal && error.code === 'SUGGESTING') {
+        poll.current = setTimeout(() => void look(), POLL_MS)
+        return
+      }
+      failedAt(error, operation)
+    }
+    // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
+  }, [platform, ours, project.id, draft, failedAt])
+
+  const look = useCallback(async () => {
+    try {
+      const view = await ours.assessment(project.id, generatedAt)
+      if (!live.current) return
+      setKept(view.answers)
+      if (view.suggesting) {
+        setAgent({ state: 'suggesting' })
+        poll.current = setTimeout(() => void look(), POLL_MS)
+      } else if (view.suggested) setAgent({ state: 'done' })
+      else if (view.answers.length === 0 && !asked.current) void suggest()
+      else setAgent({ state: 'failed', reference: null })
+    } catch (error) {
+      if (!live.current) return
+      failedAt(error, 'readPrivacyAnswers')
+    }
+  }, [ours, project.id, generatedAt, suggest, failedAt])
+
+  useEffect(() => {
+    void look()
+    const timers = saving.current
+    const left = unsaved.current
+    return () => {
+      clearTimeout(poll.current)
+      // Leaving the page loses nothing typed: what waits to be saved is saved now.
+      for (const timer of timers.values()) clearTimeout(timer)
+      for (const [key, answer] of left)
+        void ours
+          .saveAnswer(project.id, { draft: generatedAt, key, answer })
+          .catch(() => undefined)
+    }
+    // Read once, for this draft (the card is keyed on it).
+  }, [])
+
+  const save = (key: string) => {
+    clearTimeout(saving.current.get(key))
+    saving.current.delete(key)
+    const answer = unsaved.current.get(key)
+    if (answer === undefined) return
+    unsaved.current.delete(key)
+    ours
+      .saveAnswer(project.id, { draft: generatedAt, key, answer })
+      .catch((error: unknown) => {
+        // Nothing is lost: the field keeps it, and the send carries what is on screen.
+        const refusal = refusalOf(error)
+        if (refusal.kind === 'signed-out') expire()
+        else console.warn(`We could not keep an answer as it was typed: ${String(error)}`)
+      })
+  }
+  const type = (key: string, answer: string) => {
+    setTyped((now) => ({ ...now, [key]: answer }))
+    clearTimeout(saving.current.get(key))
+    saving.current.delete(key)
+    // Past the platform's bound it is never saved (our server refuses it): kept on screen alone.
+    if (tooLong(answer, ANSWER_LIMIT)) {
+      unsaved.current.delete(key)
+      return
+    }
+    unsaved.current.set(key, answer)
+    saving.current.set(
+      key,
+      setTimeout(() => save(key), SAVE_AFTER_MS),
+    )
+  }
+
+  const rowOf = (key: string) => kept.find((row) => row.key === key)
+  const valueOf = (key: string) => {
+    const row = rowOf(key)
+    return typed[key] ?? row?.answer ?? row?.suggested ?? ''
+  }
+  const fromSuggestion = (key: string) => {
+    const row = rowOf(key)
+    return typed[key] === undefined && row?.answer == null && row?.suggested != null
+  }
+  const blank = gaps.some((gap) => valueOf(gap.id).trim() === '')
+  const over = gaps.some((gap) => tooLong(valueOf(gap.id), ANSWER_LIMIT))
+
+  const send = async () => {
+    if (blank || over) return
+    setNotice(undefined)
+    setChanged(false)
+    setSending(true)
+    try {
+      await platform.sendPrivacyAssessment(
+        project.id,
+        {
+          draftGeneratedAt: generatedAt,
+          answers: gaps.map((gap) => ({ gapId: gap.id, answer: valueOf(gap.id).trim() })),
+        },
+        crypto.randomUUID(),
+      )
+      if (!live.current) return
+      setSending(false)
+      onSent()
+    } catch (error) {
+      if (!live.current) return
+      setSending(false)
+      const refusal = refusalOf(error)
+      const code = refusal.kind === 'refused' ? refusal.code : null
+      // Review Focus 1: someone moved it while the page was open.
+      if (code === 'LAUNCH_DRAFT_CHANGED') {
+        setChanged(true)
+        return onSent()
+      }
+      if (code === 'LAUNCH_RECORD_SUBMITTED' || code === 'LAUNCH_TRANSITION_INVALID')
+        return onSent()
+      const failed = pressFailed(error, 'sendPrivacyAssessment')
+      if (failed.expired) expire()
+      else setNotice(failed)
+    }
+  }
+
+  return (
+    <div className="going-live__answering">
+      <p className="body-small">{w.filledIn}</p>
+      <Disclosure summary={w.whatFilledIn}>
+        {draft.sections.map((section) => (
+          <div key={section.id} className="going-live__filled">
+            <p className="body-small going-live__name">{section.title}</p>
+            {section.facts.length === 0 ? null : (
+              <ul className="body-small">
+                {section.facts.map((fact, i) => (
+                  <li key={i}>{fact.value}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </Disclosure>
+      {gaps.length === 0 ? null : <p className="body-small">{w.onlyYou}</p>}
+      {agent.state === 'suggesting' ? (
+        <p role="status">
+          <StateChip state="working" label={w.suggesting} />
+        </p>
+      ) : agent.state === 'failed' ? (
+        <div role="status" className="going-live__suggest-failed">
+          <p className="body-small">{w.couldntSuggest}</p>
+          {agent.reference === null ? null : (
+            <SupportReference reference={agent.reference} />
+          )}
+          <div className="going-live__row-action">
+            <Button kind="secondary" size="sm" onClick={() => void suggest()}>
+              {w.tryAgain}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {draft.sections.map((section) =>
+        section.gaps.length === 0 ? null : (
+          <section key={section.id} className="going-live__gaps">
+            <h3 className="body-small going-live__name">{section.title}</h3>
+            {section.gaps.map((gap) => {
+              const field = `${id}-${gap.id}`
+              const value = valueOf(gap.id)
+              const count = countOf(value, ANSWER_LIMIT)
+              const hint = fromSuggestion(gap.id)
+                ? w.suggested
+                : agent.state === 'done' &&
+                    rowOf(gap.id)?.suggested == null &&
+                    value === ''
+                  ? w.noSuggestion
+                  : null
+              const described = [
+                ...(hint === null ? [] : [`${field}-hint`]),
+                ...(count === undefined ? [] : [`${field}-count`]),
+              ].join(' ')
+              return (
+                <div key={gap.id} className="mf-field">
+                  <label className="mf-field__label" htmlFor={field}>
+                    {askOf(gap)}
+                  </label>
+                  {hint === null ? null : (
+                    <p className="mf-field__hint" id={`${field}-hint`}>
+                      {hint}
+                    </p>
+                  )}
+                  <textarea
+                    id={field}
+                    className="mf-field__input going-live__answer"
+                    value={value}
+                    rows={3}
+                    onChange={(event) => type(gap.id, event.target.value)}
+                    onBlur={() => save(gap.id)}
+                    {...(described === '' ? {} : { 'aria-describedby': described })}
+                  />
+                  {count === undefined ? null : (
+                    <FieldCount id={`${field}-count`} {...count} />
+                  )}
+                </div>
+              )
+            })}
+          </section>
+        ),
+      )}
+      {changed ? (
+        <p className="body-small" role="status">
+          {w.draftedAgain}
+        </p>
+      ) : null}
+      {notice === undefined ? null : (
+        <div role="alert">
+          <Card tone="attention">
+            <PressNotice
+              notice={notice}
+              name={project.name ?? project.slug}
+              couldnt={w.couldntSend}
+              className="body-small"
+            />
+          </Card>
+        </div>
+      )}
+      {blank ? <p className="body-small">{w.everyQuestion}</p> : null}
+      <div className="going-live__row-action">
+        {sending ? (
+          <span role="status">
+            <StateChip state="working" label={w.sending} />
+          </span>
+        ) : (
+          <Button
+            kind="primary"
+            size="sm"
+            disabled={blank || over}
+            onClick={() => void send()}
+          >
+            {w.send}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** WHAT THEY SENT (FE-46 keeps it on the record): each answer under its question, behind a closed disclosure. */
+function WhatYouSent({ record }: { record: PA }) {
+  const gaps = record.draft?.sections.flatMap((section) => section.gaps) ?? []
+  return (
+    <Disclosure summary={w.whatYouSent}>
+      <dl className="body-small going-live__sent">
+        {(record.gapAnswers ?? []).map(({ gapId, answer }) => (
+          <div key={gapId}>
+            <dt className="going-live__name">
+              {gapWords(gapId) ?? gaps.find((gap) => gap.id === gapId)?.text ?? ''}
+            </dt>
+            <dd>{answer}</dd>
+          </div>
+        ))}
+      </dl>
+    </Disclosure>
+  )
+}

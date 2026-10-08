@@ -131,6 +131,8 @@ function stage(
     getLaunchRecords: answer('getLaunchRecords', () => records),
     getApproval: answer('getApproval', () => null),
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: answer('getEnvironment', (id: string) =>
       environments.find((e) => e.id === id)!,
     ),
@@ -487,6 +489,40 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
         .getByRole('link', { name: k.band.goingLiveButton })
         .getAttribute('href'),
     ).toBe(`/apps/${SLUG}/going-live`)
+  })
+
+  it('F5b sitting 3: the assessment not started raises the need too, and the band says Start them, to Going live (Decision 15; the design’s §1)', async () => {
+    ours({})
+    await open(
+      `/apps/${SLUG}`,
+      stage({
+        records: {
+          projectId: PROJECT.id,
+          privacyAssessment: null,
+          stagingRegistration: null,
+          iamRegistration: null,
+        },
+        readiness: {
+          ...fixtures.LAUNCH_READINESS,
+          items: fixtures.LAUNCH_READINESS.items.map((i) =>
+            i.id === 'privacy-assessment' || i.id === 'iam-registration'
+              ? { ...i, state: 'unmet' as const, since: null }
+              : i,
+          ),
+        },
+      }),
+    )
+    const needs = await screen.findByRole('region', { name: k.band.label })
+    expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+    const region = await screen.findByRole('region', { name: w.band.title })
+    expect(
+      within(region).getByRole('link', { name: w.band.start }).getAttribute('href'),
+    ).toBe(`/apps/${SLUG}/going-live`)
+    // Its state is the current step's: needs you (the band's card drawn in that tone).
+    expect(
+      region.closest('.mf-card--attention') ??
+        region.querySelector('.mf-card--attention'),
+    ).not.toBeNull()
   })
 
   it('F5b: asked, and waiting on an administrator: nothing on its way needs them', async () => {

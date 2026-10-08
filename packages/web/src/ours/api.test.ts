@@ -729,3 +729,104 @@ describe('the token ids our page mints (F6b D5, Task 3): our routes, from the pa
     })
   })
 })
+
+describe('Privacy answers (F5b Task 6): our agent’s suggestions, and their answers as they type', () => {
+  const PROJECT = '22222222-2222-4222-8222-222222222222'
+  const GENERATED = '2026-10-03T16:30:00.000Z'
+  const ROW = {
+    key: 'collected.app-data',
+    section: 'collected',
+    ask: 'What the app keeps.',
+    suggested: 'Names.',
+    answer: null,
+    editedBy: null,
+    updatedAt: GENERATED,
+  }
+  const DRAFT = {
+    generatedAt: GENERATED,
+    sections: [
+      {
+        id: 'collected',
+        title: 'What it collects',
+        facts: [],
+        gaps: [{ key: 'collected.app-data', ask: 'What the app keeps.' }],
+      },
+    ],
+  }
+
+  it('suggest posts the token, its id and the draft, and answers the rows', async () => {
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ answers: [ROW] }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    expect(
+      await createOurs().suggest(PROJECT, {
+        token: 'mft_x',
+        tokenId: 'a0000000-0000-4000-8000-000000000001',
+        draft: DRAFT,
+      }),
+    ).toEqual([ROW])
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual([
+      `/api/apps/${PROJECT}/assessment/suggestions`,
+      'POST',
+      { token: 'mft_x', tokenId: 'a0000000-0000-4000-8000-000000000001', draft: DRAFT },
+    ])
+  })
+
+  it('suggest waits as long as a model may answer (four minutes), never our 15 seconds: the agent’s request lasts its call', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ answers: [] }), { status: 200 })),
+      )
+      await createOurs().suggest(PROJECT, { token: 'mft_x', tokenId: null, draft: DRAFT })
+      expect(timeout).toHaveBeenLastCalledWith(4 * 60_000)
+      await createOurs()
+        .assessment(PROJECT, GENERATED)
+        .catch(() => undefined)
+      expect(timeout).toHaveBeenLastCalledWith(15_000)
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
+  it('assessment reads what is kept for the draft named', async () => {
+    const view = { suggesting: false, suggested: true, answers: [ROW] }
+    const fetch = vi.fn(async () => new Response(JSON.stringify(view), { status: 200 }))
+    vi.stubGlobal('fetch', fetch)
+    expect(await createOurs().assessment(PROJECT, GENERATED)).toEqual(view)
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe(
+      `/api/apps/${PROJECT}/assessment?draft=${encodeURIComponent(GENERATED)}`,
+    )
+  })
+
+  it('a reading without its rows is no answer (as agreedRows)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response(JSON.stringify({ suggesting: false }), { status: 200 }),
+      ),
+    )
+    await expect(createOurs().assessment(PROJECT, GENERATED)).rejects.toMatchObject({
+      code: 'UNEXPECTED',
+    })
+  })
+
+  it('saveAnswer puts the draft, the gap and the answer as typed, and nothing else', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+    await createOurs().saveAnswer(PROJECT, {
+      draft: GENERATED,
+      key: 'collected.app-data',
+      answer: ' Names, as typed. ',
+    })
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual([
+      `/api/apps/${PROJECT}/assessment/answers`,
+      'PUT',
+      { draft: GENERATED, key: 'collected.app-data', answer: ' Names, as typed. ' },
+    ])
+  })
+})

@@ -220,6 +220,8 @@ function stage(start: Partial<World> = {}) {
     getLaunchRecords: never,
     getApproval: never,
     requestApproval: never,
+    draftPrivacyAssessment: never,
+    sendPrivacyAssessment: never,
     getEnvironment: never,
   }
   const theirs: Ours = {
@@ -267,6 +269,9 @@ function stage(start: Partial<World> = {}) {
     since: never,
     history: never,
     forget: never,
+    suggest: never,
+    assessment: never,
+    saveAnswer: never,
     events: () => new FakeSource(),
   }
   const called = (name: string) =>
