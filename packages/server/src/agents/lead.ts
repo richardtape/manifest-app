@@ -123,7 +123,7 @@ export const LEAD_PROMPT = [
   "The app is JavaScript, as ES modules, and server.js is its entry. A relative import names its file exactly, with its extension: './routes/posts.js'. Never put a secret in a file or a message.",
   'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back.',
   "In manifest.yaml, declare data.classification every time, from UBC's four levels: low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords).",
-  'A very-high app asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml): the platform refuses any model that does not run at UBC.',
+  "An app at high or very-high asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml), and has no embedding model: default-chat and default-embed are approved only to medium, and the platform refuses a model approved below the app's level. If what they asked for needs one, say so plainly in your line, and build the rest.",
   'Each turn you answer with exactly one move:',
   ...leadMoves.map((move) => `- ${move.describe}`),
   "Write whole files: each write is the file's complete new content, on the files as they are now. Commit small steps that hold together.",

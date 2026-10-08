@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { words } from './words'
 
-/** Every sentence a person reads that is a plain string, wherever it sits in `words`. */
+/**
+ * Every sentence a person reads, wherever it sits in `words`: a plain string, or a sentence made
+ * from its parts, read as its function's source (its template's words are there).
+ */
 function sentences(value: unknown): string[] {
   if (typeof value === 'string') return [value]
+  if (typeof value === 'function') return [value.toString()]
   if (value === null || typeof value !== 'object') return []
   return Object.values(value).flatMap(sentences)
 }

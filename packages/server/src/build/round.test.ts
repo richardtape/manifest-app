@@ -212,7 +212,7 @@ interface Options {
   sessionIds?: string
   /** The round's waits, shortened: a test cannot wait 30 s for a poll. */
   waits?: { pollMs: number; buildMs: number; draftMs: number }
-  /** What each session lists: a project at high or above whose sessions offer neither default-chat-large nor default-chat lists only the on-campus model. */
+  /** What each session lists: a project at high or above whose sessions offer neither default-chat-large nor default-chat is built on the on-campus model. */
   models?: string[]
   /** What each session lists, by its index, when they differ (FE-36: a setting that withdraws a model). */
   modelsOf?: (n: number) => string[]
@@ -2751,7 +2751,7 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     },
   )
 
-  it("models_withdrawn (FE-36) with the model we were using still listed: we carry on by ourselves in a new session, and say so once, never the card (Rich, 2026-09-29, at his click: the lead's own commit raised the app's data level, and the capable model stays allowed)", async () => {
+  it('models_withdrawn (FE-36) with the model we were using still listed: we carry on by ourselves in a new session, and say so once, never the card (Rich, 2026-09-29, at his click; since the platform narrows a session instead, only when what it may use comes back)', async () => {
     const { h, id } = started({
       script: {
         lead: [

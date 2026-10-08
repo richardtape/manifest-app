@@ -587,8 +587,8 @@ export function createRounds(deps: RoundDeps): Rounds {
         say(live, 'we', { kind: 'carried', round: live.run.round })
       }
       live.run.model = name
-      // RICH, 2026-09-28: a session that offers neither the capable model nor default-chat lists
-      // only the on-campus model (the platform's floor for an app at high or above, UBC's U1). We
+      // RICH, 2026-09-28: a session that offers neither the capable model nor default-chat (the
+      // platform's floor for an app at high or above, UBC's U1) is built on the on-campus model. We
       // carry on with it, and say so once in the conversation.
       if (
         name === 'default-chat-onprem' &&

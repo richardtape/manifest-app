@@ -185,12 +185,19 @@ describe("the lead's prompt", () => {
     expect(LEAD_PROMPT).toMatch(/read a file before you rewrite it/i)
   })
 
-  it("declares the app's data every time in UBC's U1 levels, any personal information high, and a very-high app's own AI on the on-campus model alone (the U1 adoption)", () => {
+  it("declares the app's data every time in UBC's U1 levels, any personal information high; an app at high or above asks the on-campus model for its own AI, and has no embedding model (the U1 adoption; the platform's S2)", () => {
     expect(LEAD_PROMPT).toMatch(/data\.classification[^.]*every time/i)
     expect(LEAD_PROMPT).toMatch(
       /low \([^)]*\), medium \([^)]*\), high \(any personal information[^)]*\) or very-high \([^)]*\)/,
     )
-    expect(LEAD_PROMPT).toMatch(/very-high app[^.]*default-chat-onprem/)
+    // S2: default-chat and default-embed stay medium, so the knowledge pack's own example
+    // (`ai.models: [default-chat, default-embed]`) is refused for a high app at validation.
+    expect(LEAD_PROMPT).toMatch(/high or very-high[^.]*default-chat-onprem/)
+    expect(LEAD_PROMPT).toMatch(/no embedding model/)
+    expect(LEAD_PROMPT).toMatch(
+      /default-chat and default-embed are approved only to medium/,
+    )
+    expect(LEAD_PROMPT).toMatch(/refuses a model approved below the app's level/)
     // The three old names stay valid on the platform, as aliases; we never offer one.
     expect(LEAD_PROMPT).not.toMatch(/confidential/i)
   })
