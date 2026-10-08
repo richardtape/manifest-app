@@ -622,9 +622,28 @@ describe('questionEmails: their agent’s question, to the owners (F6b Task 12, 
     expect(first(elsewhere[0]!)).toMatch(/^An agent 'Claude Code' asked to /)
   })
 
-  it('an agent we did not make is "An agent"', () => {
+  it('an agent we did not make, its maker unsaid, is "An agent"', () => {
     expect(asked('members:manage', null)[0]!.text.split('\n')[0]).toBe(
       "An agent asked to change who's on Reading responses. It stops waiting at 10:12am on 4 October. Answer it on its page:",
+    )
+  })
+
+  it('an agent we did not make, its maker named by the event (FE-53): whose, without a name (m129’s words, ours without the name)', () => {
+    const first = (one: Outgoing) => one.text.split('\n')[0]!
+    const sent = asked('members:manage', null, ALICE)
+    const to = (email: string) => sent.find((one) => one.key.recipient === email)!
+    expect(to('alice@ubc.ca').subject).toBe(
+      'Reading responses: your agent is asking something',
+    )
+    expect(first(to('alice@ubc.ca'))).toBe(
+      "Your agent asked to change who's on Reading responses. It stops waiting at 10:12am on 4 October. Answer it on its page:",
+    )
+    expect(first(to('carol@ubc.ca'))).toBe(
+      "Alice Owner's agent asked to change who's on Reading responses. It stops waiting at 10:12am on 4 October. Answer it on its page:",
+    )
+    // A maker the members do not name: an agent.
+    expect(first(asked('members:manage', null, STRANGER)[0]!)).toMatch(
+      /^An agent asked to /,
     )
   })
 

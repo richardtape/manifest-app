@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Happening } from '../api/progress.js'
 import type { HistoryEntry, KeptMember } from '../store/keeping.js'
-import {
-  fromOf,
-  gapsOf,
-  happeningOf,
-  linesOf,
-  questionsOf,
-  tokenEndsOf,
-} from './happenings.js'
+import { fromOf, gapsOf, happeningOf, linesOf, questionsOf } from './happenings.js'
 
 /**
  * F6 TASK 4: WHAT HAPPENED, AS A PERSON READS IT. `history` keeps each event as the platform sent
@@ -693,7 +686,7 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
     entry(type, { pendingActionId: id, tokenId: T1, action: 'members:manage' }, AT)
   const soon = Date.parse('2026-10-03T18:00:00.000Z')
 
-  it('a question asked is waiting for a day: its expiry the moment it was heard plus 24 hours (S1: M4)', () => {
+  it('a question asked before 1.8.0 (a replay, as recorded) is waiting for a day: its expiry the moment it was heard plus 24 hours (S1: M4); no maker named', () => {
     expect(questionsOf([asked(Q1)], soon)).toEqual([
       {
         pendingActionId: Q1,
@@ -701,8 +694,65 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
         action: 'members:manage',
         at: AT,
         expiresAt: '2026-10-04T17:00:00.000Z',
+        maker: null,
       },
     ])
+  })
+
+  /** As 1.8.0 sends it (FE-53): its own end, its token's end, and who made the agent that asked. */
+  const said = (id: string, expiresAt: unknown, more: object = {}) =>
+    entry(
+      'pending_action.created',
+      {
+        pendingActionId: id,
+        tokenId: T1,
+        action: 'members:manage',
+        object: null,
+        expiresAt,
+        tokenExpiresAt: '2026-11-01T00:00:00.000Z',
+        tokenMintedBy: BOB,
+        ...more,
+      },
+      AT,
+    )
+
+  it('FE-53 (m130): the event says when it stops waiting, the platform’s own end (never later than its token’s), read first', () => {
+    const sooner = said(Q1, '2026-10-03T20:00:00.000Z')
+    expect(questionsOf([sooner], soon)).toEqual([
+      {
+        pendingActionId: Q1,
+        tokenId: T1,
+        action: 'members:manage',
+        at: AT,
+        expiresAt: '2026-10-03T20:00:00.000Z',
+        maker: BOB,
+      },
+    ])
+    expect(questionsOf([sooner], Date.parse('2026-10-03T20:00:00.000Z'))).toEqual([])
+    // As the platform says it, even past the day we assumed (its token's end, or a TTL of its own).
+    expect(
+      questionsOf(
+        [said(Q1, '2026-10-05T17:00:00.000Z')],
+        Date.parse('2026-10-04T18:00:00.000Z'),
+      )[0]?.expiresAt,
+    ).toBe('2026-10-05T17:00:00.000Z')
+  })
+
+  it.each([undefined, null, '', 'tomorrow', 42])(
+    'an end the event does not say, or we cannot read (%s): a day from when it was heard',
+    (expiresAt) => {
+      expect(questionsOf([said(Q1, expiresAt)], soon)[0]?.expiresAt).toBe(
+        '2026-10-04T17:00:00.000Z',
+      )
+    },
+  )
+
+  it('FE-53 (widened): who made the agent that asked, as the event says (tokenMintedBy); none we can read is no one named', () => {
+    expect(questionsOf([said(Q1, '2026-10-04T17:00:00.000Z')], soon)[0]?.maker).toBe(BOB)
+    expect(
+      questionsOf([said(Q1, '2026-10-04T17:00:00.000Z', { tokenMintedBy: 7 })], soon)[0]
+        ?.maker,
+    ).toBeNull()
   })
 
   it.each([
@@ -736,27 +786,6 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
           soon,
         ),
       ).toEqual([])
-  })
-
-  it('its token stopping sooner than its day: waiting until then, as the platform caps it (its faculty-ready Task 13)', () => {
-    const ends = tokenEndsOf([
-      { tokenId: T1, expiresAt: '2026-10-03T20:00:00.000Z' },
-      { tokenId: 'other', expiresAt: null },
-    ])
-    expect(questionsOf([asked(Q1)], soon, ends)[0]?.expiresAt).toBe(
-      '2026-10-03T20:00:00.000Z',
-    )
-    expect(
-      questionsOf([asked(Q1)], Date.parse('2026-10-03T20:00:00.000Z'), ends),
-    ).toEqual([])
-    // A token that outlives the day changes nothing; one we do not know, nothing either.
-    const later = tokenEndsOf([{ tokenId: T1, expiresAt: '2026-11-01T00:00:00.000Z' }])
-    expect(questionsOf([asked(Q1)], soon, later)[0]?.expiresAt).toBe(
-      '2026-10-04T17:00:00.000Z',
-    )
-    expect(questionsOf([asked(Q1)], soon, tokenEndsOf([]))[0]?.expiresAt).toBe(
-      '2026-10-04T17:00:00.000Z',
-    )
   })
 
   it('past its day, with no event: no longer waiting (Review Focus 5)', () => {

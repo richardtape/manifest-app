@@ -175,17 +175,20 @@ export function emailsFor(happening: Happening, context: Context): Outgoing[] {
 /**
  * F6b TASK 12 (Decision 14): THEIR AGENT'S QUESTION, once to each owner (who may answer it: FE-50),
  * as work waiting (D3's four kinds stand), keyed by the question. Never to a helper, and not to its
- * maker as such (the platform's `Token.mintedBy` names them, FE-49, but the watch token cannot read
- * `listTokens`). Its name is ours when our page made it.
+ * maker as such (a helper's agent asks the owners). Its name is ours when our page made it; whose it
+ * is, to each owner, by its maker as the event names them (FE-53), else as our page kept it.
  */
 export function questionEmails(
-  question: WaitingQuestion,
+  question: Omit<WaitingQuestion, 'maker'>,
   context: {
     app: KeptApp
     members: KeptMember[]
     origin: string
     tokenName: string | null
-    /** m129: who let it in on our page (our `minted` row's person), or null when we did not. */
+    /**
+     * m129: who made it: the event's `tokenMintedBy` (FE-53), else who let it in on our page (our
+     * `minted` row's person, for an event recorded before 1.8.0); null when neither says.
+     */
     maker: string | null
   },
 ): Outgoing[] {

@@ -962,7 +962,19 @@ describe('the emails (Task 5: D3, once each)', () => {
       )
     })
 
-    it('its agent stopping sooner than the day: the email says when its token ends (the platform’s cap, its faculty-ready Task 13)', async () => {
+    /** As 1.8.0 sends it (FE-53): its own end, and who made the agent that asked. */
+    const said = (n: number, expiresAt: string, mintedBy: string) =>
+      event(n, 'pending_action.created', {
+        pendingActionId: Q,
+        tokenId: T,
+        action: 'members:manage',
+        object: null,
+        expiresAt,
+        tokenExpiresAt: expiresAt,
+        tokenMintedBy: mintedBy,
+      })
+
+    it('FE-53 (m130, m131): the email says when it stops waiting as the event says; an expiry our page was handed never shortens it', async () => {
       const t = await live()
       const ends = '2026-10-01T20:00:00.000Z'
       t.store.rememberPerson({
@@ -977,19 +989,39 @@ describe('the emails (Task 5: D3, once each)', () => {
         purpose: 'agent',
         conversationId: null,
         name: 'Claude Code',
-        expiresAt: ends,
+        // A member's word, sooner than the platform's.
+        expiresAt: '2026-10-01T19:00:00.000Z',
         mintedAt: NOW.toISOString(),
       })
-      t.handlers.event(created(6))
+      t.handlers.event(said(6, ends, ALICE))
       await settle()
-      const day = new Date(Date.parse(created(6).at) + DAY).toISOString()
       expect(t.sent[0]!.text).toContain(
         `It stops waiting at ${clockOf(ends)} on ${dayOf(ends)}.`,
       )
-      expect(t.sent[0]!.text).not.toContain(clockOf(day))
+      expect(t.sent[0]!.text).not.toContain(clockOf('2026-10-01T19:00:00.000Z'))
     })
 
-    it('an agent our page did not make is "An agent"', async () => {
+    it('FE-53 (widened): an agent made outside our page, by its maker as the event says (m129’s words): theirs to them, by name to another owner', async () => {
+      const t = await live([member(ALICE), member(BOB, 'collaborator'), carol])
+      t.handlers.event(said(6, '2026-10-01T20:00:00.000Z', ALICE))
+      await settle()
+      expect(t.sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
+        {
+          to: 'alice@example.test',
+          subject: 'Reading responses: your agent is asking something',
+        },
+        {
+          to: 'carol@example.test',
+          subject: "Reading responses: Alice Instructor's agent is asking something",
+        },
+      ])
+      expect(t.sent[0]!.text).toMatch(/^Your agent asked to change who's on /)
+      expect(t.sent[1]!.text).toMatch(
+        /^Alice Instructor's agent asked to change who's on /,
+      )
+    })
+
+    it('an agent our page did not make, its maker unsaid (a replayed older event): "An agent"', async () => {
       const t = await live()
       t.handlers.event(created(6))
       await settle()

@@ -720,11 +720,37 @@ describe('GET /api/needs (design §2: the band)', () => {
       },
     )
 
-    it('from an agent our page let in that stops working sooner than the day: waiting until its token’s end (the platform’s cap, its faculty-ready Task 13)', async () => {
+    /** As 1.8.0 sends it (FE-53): its own end, and who made the agent that asked. */
+    const said = (t: T, expiresAt: string, mintedBy: string, at = ago(HOUR)) =>
+      happened(
+        t,
+        PROJECT,
+        'pending_action.created',
+        {
+          pendingActionId: Q,
+          tokenId: TOKEN,
+          action: 'members:manage',
+          object: null,
+          expiresAt,
+          tokenExpiresAt: expiresAt,
+          tokenMintedBy: mintedBy,
+        },
+        at,
+      )
+
+    it('FE-53 (m130): an agent made anywhere waits until the event says, sooner than the day', async () => {
       const t = setUp()
       keep(t, PROJECT, [memberOf(ALICE)])
       const ends = new Date(Date.now() + 2 * HOUR).toISOString()
-      // A kept row's person is remembered first (persons is its key's table).
+      said(t, ends, ALICE.id)
+      expect((await t.ask('GET', '/api/needs')).json()).toEqual({
+        needs: [expect.objectContaining({ kind: 'agent-asks', expiresAt: ends })],
+      })
+    })
+
+    it('m131: an expiry our page was handed never shortens it; the platform’s end, or the day for an older event', async () => {
+      const t = setUp()
+      keep(t, PROJECT, [memberOf(ALICE)])
       t.store.rememberPerson(ALICE)
       t.store.keepMinted({
         tokenId: TOKEN,
@@ -733,13 +759,53 @@ describe('GET /api/needs (design §2: the band)', () => {
         purpose: 'agent',
         conversationId: null,
         name: 'Claude Code',
-        expiresAt: ends,
+        // A member's word, sooner than either.
+        expiresAt: new Date(Date.now() + HOUR / 2).toISOString(),
         mintedAt: ago(HOUR),
       })
-      asked(t)
+      const at = ago(HOUR)
+      asked(t, at)
       expect((await t.ask('GET', '/api/needs')).json()).toEqual({
-        needs: [expect.objectContaining({ kind: 'agent-asks', expiresAt: ends })],
+        needs: [
+          expect.objectContaining({
+            expiresAt: new Date(Date.parse(at) + 24 * HOUR).toISOString(),
+          }),
+        ],
       })
+    })
+
+    it('FE-53 (widened): an agent made outside our page says whose by the event’s tokenMintedBy (m129’s words): Bob’s to Alice, his to him', async () => {
+      const t = setUp()
+      keep(t, PROJECT, [memberOf(ALICE), memberOf(BOB, 'collaborator')])
+      said(t, new Date(Date.now() + 2 * HOUR).toISOString(), BOB.id)
+      const whose = async (cookie?: string) =>
+        (
+          (await t.ask('GET', '/api/needs', cookie)).json() as {
+            needs: { whose: unknown }[]
+          }
+        ).needs[0]?.whose
+      expect(await whose()).toEqual({ name: 'Bob Instructor' })
+      expect(await whose(AS_BOB)).toBe('yours')
+    })
+
+    it('the need is what it was: the event’s maker is not a field of it', async () => {
+      const t = setUp()
+      keep(t, PROJECT, [memberOf(ALICE)])
+      said(t, new Date(Date.now() + 2 * HOUR).toISOString(), ALICE.id)
+      const [need] = (await t.ask('GET', '/api/needs')).json().needs as object[]
+      expect(Object.keys(need!).sort()).toEqual(
+        [
+          'action',
+          'app',
+          'at',
+          'expiresAt',
+          'kind',
+          'owner',
+          'pendingActionId',
+          'tokenId',
+          'whose',
+        ].sort(),
+      )
     })
 
     it('whose agent, to the reader (m132, Rich’s words for m129): one Bob let in on our page is his to him, and Bob’s to Alice', async () => {

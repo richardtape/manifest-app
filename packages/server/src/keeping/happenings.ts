@@ -261,7 +261,7 @@ export function fromOf(entries: HistoryEntry[]): string | null {
   return entries.find((entry) => !entry.type.startsWith('keeping.'))?.at ?? null
 }
 
-/** F6b Decision 14: an agent's question waits a day (the platform's TTL; S1: M4). */
+/** F6b Decision 14: an agent's question waits a day (the platform's TTL; S1: M4), where its event says no end. */
 const QUESTION_MS = 86_400_000
 /**
  * What ends a question before its day: answered either way, or (FE-52, the platform's faculty-ready
@@ -282,33 +282,22 @@ export interface WaitingQuestion {
   action: string
   at: string
   /**
-   * When it was heard, plus a day (the event carries no expiry, S1: M4), or when its token stops
-   * working, if that is sooner and we know it: the platform caps a question at its token's expiry
-   * (its faculty-ready Task 13). We know it for an agent our page let in (`minted.expiresAt`).
+   * When it stops waiting, as the event says since `1.8.0` (FE-53: the platform's own end, never
+   * later than its token's); for an event recorded before it (a replay sends it as recorded), when it
+   * was heard plus a day (S1: M4). Nothing our page was told shortens it (m131).
    */
   expiresAt: string
-}
-
-/** When each token we know stops working, by its id: an agent our page let in (`minted`). */
-export function tokenEndsOf(
-  kept: { tokenId: string; expiresAt: string | null }[],
-): ReadonlyMap<string, string> {
-  return new Map(
-    kept.flatMap((row) => (row.expiresAt === null ? [] : [[row.tokenId, row.expiresAt]])),
-  )
+  /** Who made the agent that asked, as the event says since `1.8.0` (FE-53's `tokenMintedBy`); else null. */
+  maker: string | null
 }
 
 /**
  * F6b TASK 12: THEIR AGENT'S QUESTIONS STILL WAITING (Decision 14), oldest first: each
- * `pending_action.created` with no answer (or lapse) for its id, and not past its day. Read from
+ * `pending_action.created` with no answer (or lapse) for its id, and not past its end. Read from
  * history, which the keeper already writes: no table of its own. A question is a need, never a
  * line of what happened (`happeningOf` reads none).
  */
-export function questionsOf(
-  entries: HistoryEntry[],
-  now: number,
-  tokenEnds: ReadonlyMap<string, string> = new Map(),
-): WaitingQuestion[] {
+export function questionsOf(entries: HistoryEntry[], now: number): WaitingQuestion[] {
   const answered = new Set<string>()
   for (const entry of entries) {
     if (!ANSWERED.has(entry.type)) continue
@@ -323,9 +312,8 @@ export function questionsOf(
     const action = text(detail.action)
     if (!pendingActionId || !tokenId || !action || answered.has(pendingActionId))
       return []
-    const ends = Date.parse(tokenEnds.get(tokenId) ?? '')
-    const day = Date.parse(entry.at) + QUESTION_MS
-    const expires = Number.isNaN(ends) ? day : Math.min(day, ends)
+    const said = Date.parse(text(detail.expiresAt) ?? '')
+    const expires = Number.isNaN(said) ? Date.parse(entry.at) + QUESTION_MS : said
     if (Number.isNaN(expires) || expires <= now) return []
     return [
       {
@@ -334,6 +322,7 @@ export function questionsOf(
         action,
         at: entry.at,
         expiresAt: new Date(expires).toISOString(),
+        maker: text(detail.tokenMintedBy) ?? null,
       },
     ]
   })

@@ -56,6 +56,17 @@ const agentNamed = (whose: Whose, name: string) =>
       ? `An agent '${name}'`
       : `${whose.name}'s agent '${name}'`
 
+/**
+ * Ours (FE-53, m129's words without a name): an agent our page did not let in, so we know no name for
+ * it, whose all the same where the event names its maker.
+ */
+const agentUnnamed = (whose: Whose) =>
+  whose === 'yours'
+    ? 'Your agent'
+    : whose.name === null
+      ? 'An agent'
+      : `${whose.name}'s agent`
+
 /** The question 10: an administrator's reason, as they typed it, after what they did (the page's words). */
 const said = (reason: string | null) => (reason === null ? '' : `, and said: ‘${reason}’`)
 
@@ -243,7 +254,7 @@ export const mailWords = {
       action: string,
       expiresAt: string,
     ) =>
-      `${tokenName === null ? 'An agent' : agentNamed(whose, tokenName)} asked to ${actionWords(action, app)}. It stops waiting at ${clockOf(expiresAt)} on ${dayOf(expiresAt)}. Answer it on its page:`,
+      `${tokenName === null ? agentUnnamed(whose) : agentNamed(whose, tokenName)} asked to ${actionWords(action, app)}. It stops waiting at ${clockOf(expiresAt)} on ${dayOf(expiresAt)}. Answer it on its page:`,
   },
   aDay: {
     subject: (app: string) => `${app}: still waiting for you`,

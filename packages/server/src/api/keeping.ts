@@ -2,13 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
 import type { Person } from '../identity.js'
-import {
-  fromOf,
-  gapsOf,
-  linesOf,
-  questionsOf,
-  tokenEndsOf,
-} from '../keeping/happenings.js'
+import { fromOf, gapsOf, linesOf, questionsOf } from '../keeping/happenings.js'
 import type { Handed, Keeper } from '../keeping/keeper.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { Store } from '../store/db.js'
@@ -189,14 +183,18 @@ export function registerKeeping(
       needs.push({ kind: 'answering-again', app, ...outage.recovered })
     const failed = changeFailed(kept)
     if (failed !== undefined) needs.push({ kind: 'change-failed', app, ...failed, owner })
-    // F6b TASK 12 (Decision 14): their agent's questions, from history, until answered or a day old;
-    // whose, to this reader, where our page let it in (m132).
+    // F6b TASK 12 (Decision 14): their agent's questions, from history, until answered or past their
+    // end (FE-53: the event's own); whose, to this reader, by the event's maker (FE-53's
+    // `tokenMintedBy`), else where our page let it in (m132: an event recorded before 1.8.0).
     const minted = store.mintedOn(kept.projectId)
-    const ends = tokenEndsOf(minted)
-    for (const question of questionsOf(store.historyOf(kept.projectId), now, ends)) {
-      const maker = minted.find(
-        (row) => row.tokenId === question.tokenId && row.purpose === 'agent',
-      )?.personId
+    for (const { maker: said, ...question } of questionsOf(
+      store.historyOf(kept.projectId),
+      now,
+    )) {
+      const maker =
+        said ??
+        minted.find((row) => row.tokenId === question.tokenId && row.purpose === 'agent')
+          ?.personId
       const whose: Whose =
         maker === personId
           ? 'yours'

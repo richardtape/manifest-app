@@ -14,7 +14,7 @@ import {
   waitingEmail,
   type StoppedWhy,
 } from './emails.js'
-import { administratorOf, happeningOf, questionsOf, tokenEndsOf } from './happenings.js'
+import { administratorOf, happeningOf, questionsOf } from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
 import {
   answerOf,
@@ -368,21 +368,21 @@ export function createKeeper({
 
   /**
    * F6b TASK 12 (Decision 14): their agent's question, once to each owner, its agent named as our
-   * page kept it (`minted`), else none, and when it stops waiting: its day, or its token's end if
-   * we know it and it is sooner (the platform's cap, its faculty-ready Task 13). A question already
-   * answered, a day old, or its token ended, is not one.
+   * page kept it (`minted`), else none, whose by the event's maker (FE-53's `tokenMintedBy`), else
+   * our page's, and when it stops waiting: the event's own end (FE-53), or a day for one recorded
+   * before it. A question already answered, or past its end, is not one.
    */
   function asked(entry: HistoryEntry): void {
     const app = store.app(entry.projectId)
     const kept = store.mintedOn(entry.projectId)
-    const [question] = questionsOf([entry], now().getTime(), tokenEndsOf(kept))
+    const [question] = questionsOf([entry], now().getTime())
     if (app === undefined || question === undefined) return
     // Its name and who let it in, where our page did (m129: whose agent, to each owner).
     const row = kept.find(
       (one) => one.tokenId === question.tokenId && one.purpose === 'agent',
     )
     const tokenName = row?.name ?? null
-    const maker = row?.personId ?? null
+    const maker = question.maker ?? row?.personId ?? null
     const members = store.members(entry.projectId)
     for (const outgoing of questionEmails(question, {
       app,
@@ -668,9 +668,8 @@ export function createKeeper({
     // A replay's questions, once it is over: only those its own answers left waiting (m108).
     const carried = one.asking.splice(0)
     if (carried.length > 0) {
-      const ends = tokenEndsOf(store.mintedOn(projectId))
       const waiting = new Set(
-        questionsOf(store.historyOf(projectId), now().getTime(), ends).map(
+        questionsOf(store.historyOf(projectId), now().getTime()).map(
           (question) => question.pendingActionId,
         ),
       )
