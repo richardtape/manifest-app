@@ -24,17 +24,24 @@ type Attribute = Package['attributes'][number]
 
 /**
  * A RECORD MOVED UNDER THE PAGE (Review Focus 1): sent from another tab, UBC's order not met, no
- * draft, or (FE-47) a change asking for what UBC registered. Never said here: the page reads again,
- * and its reading says where the step stands.
+ * draft, an app that signs nobody in, or (FE-47) a change asking for what UBC registered. The page
+ * reads again; **while its reading still stands as it was, why is said** (the review's I1: an
+ * assessment approved with no number recorded, or a version that signs nobody in while trying-out
+ * holds an older one, leaves it so), and once the reading moves, its own words say where it is.
  */
-const READ_AGAIN = new Set([
-  'LAUNCH_RECORD_SUBMITTED',
-  'LAUNCH_TRANSITION_INVALID',
-  'LAUNCH_PIA_NOT_APPROVED',
-  'LAUNCH_STAGING_NOT_REGISTERED',
-  'LAUNCH_DRAFT_REQUIRED',
-  'LAUNCH_CHANGE_EMPTY',
-])
+const READ_AGAIN: Readonly<Record<string, string>> = {
+  LAUNCH_RECORD_SUBMITTED: r.refused.moved,
+  LAUNCH_TRANSITION_INVALID: r.refused.moved,
+  LAUNCH_DRAFT_REQUIRED: r.refused.moved,
+  LAUNCH_PIA_NOT_APPROVED: r.refused.piaNumber,
+  LAUNCH_STAGING_NOT_REGISTERED: r.refused.tryingOutFirst,
+  LAUNCH_CHANGE_EMPTY: r.refused.asksNothingNew,
+  LAUNCH_NOT_CWL: r.refused.notCwl,
+}
+
+/** Where a step stands, as its record says it: what a refusal's words are held against. */
+const standing = (step: Step, record: IAM | null) =>
+  [step.kind, record?.state, record?.updatedAt, record?.package?.generatedAt].join('|')
 
 /** An attribute in our words; one we have none for, in words of ours that name no name. */
 const asked = (attribute: Attribute) => attributeWords(attribute.name) ?? r.something
@@ -90,6 +97,17 @@ export function RegistrationCard({
   const [draftedAgain, setDraftedAgain] = useState(false)
   // The platform's own word that this draft predates the approval (`LAUNCH_DRAFT_STALE`).
   const [refusedStale, setRefusedStale] = useState<string | null>(null)
+  // A refusal the page answers by reading again, and where the step stood when it was met.
+  const [refused, setRefused] = useState<{ said: string; at: string } | null>(null)
+  const why =
+    refused !== null && refused.at === standing(step, record) ? refused.said : null
+  const readAgain = (code: string | null) => {
+    const said = code === null ? undefined : READ_AGAIN[code]
+    if (said === undefined) return false
+    setRefused({ said, at: standing(step, record) })
+    onChanged()
+    return true
+  }
 
   const failed = (error: unknown, operation: string, said: string) => {
     const result = pressFailed(error, operation)
@@ -103,6 +121,7 @@ export function RegistrationCard({
 
   const draft = async () => {
     setNotice(undefined)
+    setRefused(null)
     setDrafting(true)
     try {
       const drafted = await platform.draftIamRegistration(
@@ -120,8 +139,11 @@ export function RegistrationCard({
       setDrafting(false)
       // (S1: M2) An app that signs nobody in, or sent from elsewhere: the reading says so.
       const code = codeOf(error)
-      if (code === 'LAUNCH_NOT_CWL' || code === 'LAUNCH_RECORD_SUBMITTED')
-        return onChanged()
+      if (
+        (code === 'LAUNCH_NOT_CWL' || code === 'LAUNCH_RECORD_SUBMITTED') &&
+        readAgain(code)
+      )
+        return
       failed(error, 'draftIamRegistration', a.couldntStart)
     }
   }
@@ -144,6 +166,7 @@ export function RegistrationCard({
 
   const send = async (sent: Package) => {
     setNotice(undefined)
+    setRefused(null)
     setSending(true)
     try {
       await platform.sendIamRegistration(
@@ -168,7 +191,7 @@ export function RegistrationCard({
         setRefusedStale(sent.generatedAt)
         return onChanged()
       }
-      if (code !== null && READ_AGAIN.has(code)) return onChanged()
+      if (code !== 'LAUNCH_NOT_CWL' && readAgain(code)) return
       failed(error, 'sendIamRegistration', r.couldntSend)
     }
   }
@@ -229,7 +252,18 @@ export function RegistrationCard({
       <StateChip state="working" label={label} />
     </span>
   )
-  const unused = pkg?.attributes.filter((attribute) => attribute.unused) ?? []
+  // (The review's M3) A draft drawn from another version: what it says nothing reads is the old
+  // version's, so it is not offered to take out; drafted before approval, the version is the same.
+  const unused =
+    staleNow === 'changed'
+      ? []
+      : (pkg?.attributes.filter((attribute) => attribute.unused) ?? [])
+  const whyLine =
+    why === null ? null : (
+      <p className="body-small" role="status">
+        {why}
+      </p>
+    )
 
   return (
     <div className="going-live__registration">
@@ -280,6 +314,7 @@ export function RegistrationCard({
             </div>
           ))}
           {alert}
+          {whyLine}
           {staleNow === 'nothing-on-trying-out' ? (
             <p className="body-small">{st.nothingOnTryingOut}</p>
           ) : staleNow !== null ? (
@@ -315,6 +350,7 @@ export function RegistrationCard({
         ) : (
           <>
             {alert}
+            {whyLine}
             <div className="going-live__row-action">
               {drafting ? (
                 working(a.drafting)

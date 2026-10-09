@@ -1071,6 +1071,25 @@ export const words = {
       couldntTakeOut: 'We couldn’t open that conversation just now. Nothing is lost.',
       /** Ours, for Rich: the assessment's "…your answers are kept." has no answers here. */
       couldntSend: 'We couldn’t send it just now. Nothing is lost.',
+      /**
+       * Ours, for Rich (the review's I1): a refusal the page answers by reading again, said while the
+       * reading still stands as it was, so a press never does nothing, silently.
+       */
+      refused: {
+        /** LAUNCH_PIA_NOT_APPROVED: approved, with no number recorded. */
+        piaNumber:
+          'It can’t be sent until the Manifest team records the number the Privacy Office gave the assessment.',
+        /** LAUNCH_STAGING_NOT_REGISTERED. */
+        tryingOutFirst: 'It can’t be sent until your trying-out address is registered.',
+        /** LAUNCH_NOT_CWL from a draft: the newest version signs nobody in. */
+        notCwl:
+          'Your app’s newest version doesn’t sign anyone in, so there’s nothing to register.',
+        /** LAUNCH_CHANGE_EMPTY (FE-47). */
+        asksNothingNew:
+          'It asks UBC for exactly what they registered already, so there’s nothing to send.',
+        /** LAUNCH_RECORD_SUBMITTED, LAUNCH_TRANSITION_INVALID, LAUNCH_DRAFT_REQUIRED. */
+        moved: 'This changed a moment ago, somewhere else, so nothing was sent.',
+      },
       whatYouSent: 'What you sent',
     },
     /** F5b Task 7: a draft that no longer says what would be sent, told by structure (Decision 12). */

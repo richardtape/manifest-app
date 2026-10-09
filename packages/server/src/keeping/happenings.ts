@@ -82,7 +82,10 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
     case 'privacy_assessment.submitted':
       return { kind: 'submitted', to: 'privacy' }
     case 'iam_registration.returned':
-      return { kind: 'returned', to: 'identity' }
+      // FE-47: a change to a live registration, handed back, returns it to `active` unchanged.
+      return detail.to === 'active'
+        ? { kind: 'returned', to: 'identity', change: true }
+        : { kind: 'returned', to: 'identity' }
     case 'privacy_assessment.returned':
       return { kind: 'returned', to: 'privacy' }
     case 'iam_registration.recorded':

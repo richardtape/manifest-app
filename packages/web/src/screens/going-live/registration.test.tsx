@@ -169,6 +169,26 @@ function show(
   )
   return { ...view, ...f, expire, onChanged }
 }
+/** The page read again: a new reading (new objects), as `GoingLive` hands one down. */
+function again(
+  s: ReturnType<typeof show>,
+  environment: 'staging' | 'production',
+  record: IAM | null,
+  stale: Stale = null,
+) {
+  s.rerender(
+    <RegistrationCard
+      step={stepFor(environment, record)}
+      environment={environment}
+      platform={s.platform}
+      ours={s.ours}
+      project={PROJECT}
+      stale={stale}
+      expire={s.expire}
+      onChanged={s.onChanged}
+    />,
+  )
+}
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -217,6 +237,18 @@ describe('[Start]: a registration drafted in the person’s session', () => {
     await press(a.start)
     expect(s.onChanged).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(reports).toEqual([])
+  })
+
+  it('an app whose newest version signs nobody in (409 LAUNCH_NOT_CWL) while the steps cannot say so: why is said while the reading stands as it was (the review’s I1)', async () => {
+    const s = show(
+      'staging',
+      null,
+      fakes({ draft: () => Promise.reject(refused(409, 'LAUNCH_NOT_CWL')) }),
+    )
+    await press(a.start)
+    again(s, 'staging', null)
+    expect(screen.getByText(r.refused.notCwl)).toBeTruthy()
     expect(reports).toEqual([])
   })
 
@@ -421,25 +453,44 @@ describe('[Send it to the Manifest team] (FE-46)', () => {
     expect(reports).toEqual([])
   })
 
+  /**
+   * THE REVIEW'S I1: a refusal the page answers by reading again must still say why when the
+   * reading stands as it was (an assessment approved with no number recorded; a version that signs
+   * nobody in while trying-out holds an older one), or the press does nothing, silently, for ever.
+   * Said while the step stands as it was; gone once the reading moves.
+   */
   it.each([
-    'LAUNCH_RECORD_SUBMITTED',
-    'LAUNCH_TRANSITION_INVALID',
-    'LAUNCH_PIA_NOT_APPROVED',
-    'LAUNCH_STAGING_NOT_REGISTERED',
-    'LAUNCH_DRAFT_REQUIRED',
-    'LAUNCH_CHANGE_EMPTY',
+    ['LAUNCH_RECORD_SUBMITTED', r.refused.moved],
+    ['LAUNCH_TRANSITION_INVALID', r.refused.moved],
+    ['LAUNCH_DRAFT_REQUIRED', r.refused.moved],
+    ['LAUNCH_PIA_NOT_APPROVED', r.refused.piaNumber],
+    ['LAUNCH_STAGING_NOT_REGISTERED', r.refused.tryingOutFirst],
+    ['LAUNCH_CHANGE_EMPTY', r.refused.asksNothingNew],
   ])(
-    'a record moved under the page (409 %s): the page reads again, and its reading says where it stands',
-    async (code) => {
+    '409 %s: the page reads again; while its reading stands as it was, why is said; once it moves, not',
+    async (code, why) => {
+      const record = drafted('staging')
       const s = show(
         'staging',
-        drafted('staging'),
+        record,
         fakes({ send: () => Promise.reject(refused(409, code)) }),
       )
       await press(a.send)
       expect(s.onChanged).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('alert')).toBeNull()
       expect(reports).toEqual([])
+      // The page read again, and nothing moved: a new reading of the same record.
+      again(s, 'staging', { ...record })
+      expect(screen.getByText(why)).toBeTruthy()
+      // The reading moved (drafted again elsewhere: the card still drawn): its own words, not ours.
+      const later = '2026-10-05T18:00:00.000Z'
+      again(s, 'staging', {
+        ...record,
+        updatedAt: later,
+        package: { ...record.package!, generatedAt: later },
+      })
+      expect(screen.getByRole('button', { name: a.send })).toBeTruthy()
+      expect(screen.queryByText(why)).toBeNull()
     },
   )
 
@@ -502,6 +553,16 @@ describe('a stale draft, told by structure (Decision 12, Review Focus 2)', () =>
       expect(s.onChanged).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('changed (the review’s M3): the old draft’s unused attribute is not offered to take out; drafted before approval, the version is the same, so it is', () => {
+    show('staging', drafted('staging'), fakes(), 'changed')
+    expect(screen.queryByText(r.unused(r.attributes.givenName))).toBeNull()
+    expect(screen.queryByRole('button', { name: r.takeOut })).toBeNull()
+    cleanup()
+    show('staging', drafted('staging'), fakes(), 'before-approval')
+    expect(screen.getByText(r.unused(r.attributes.givenName))).toBeTruthy()
+    expect(screen.getByRole('button', { name: r.takeOut })).toBeTruthy()
+  })
 
   it('a draft just made by [Draft it again] is drawn fresh, its send offered, until the page reads again', async () => {
     const s = show(

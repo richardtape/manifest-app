@@ -159,6 +159,13 @@ export const mailWords = {
           ? `the privacy assessment for ${app}`
           : `the request to register ${app} with UBC's identity team`
       } back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`,
+    /** The review's M8: FE-47's change, handed back: the live registration stands; nothing to send. */
+    change: {
+      subject: (app: string) =>
+        `${app}: your change for UBC's identity team came back from the Manifest team`,
+      body: (app: string) =>
+        `The Manifest team handed back the change for UBC's identity team, unsent: what UBC registered for ${app} still stands. They'll be in touch about why:`,
+    },
   },
   privacy: {
     subject: (app: string) => `${app}: UBC's Privacy Office answered`,

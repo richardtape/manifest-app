@@ -372,7 +372,8 @@ export type Happening =
   /** The Manifest team sent it on to UBC (an administrator recorded it). */
   | { kind: 'submitted'; to: 'identity' | 'privacy' }
   /** The Manifest team handed it back to its owner, unsubmitted. */
-  | { kind: 'returned'; to: 'identity' | 'privacy' }
+  /** `change`: FE-47's change to a live registration, handed back to `active` (the review's M8). */
+  | { kind: 'returned'; to: 'identity' | 'privacy'; change?: true }
   | { kind: 'answered'; by: 'identity' | 'privacy'; state: string }
   | {
       kind: 'member-added'

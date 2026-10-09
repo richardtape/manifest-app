@@ -134,6 +134,7 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
     // Rich, 2026-10-08 16:09 (8b7db3f, A5's question (b)): the team's hand-back emails every owner.
     [{ kind: 'returned', to: 'identity' }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'returned', to: 'privacy' }, 'over', OWNERS, `${P}:e0000001`],
+    [{ kind: 'returned', to: 'identity', change: true }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'switched-off', by: ALICE }, null, [], ''],
     [{ kind: 'switched-on', by: ALICE }, null, [], ''],
     [{ kind: 'renamed', from: 'a', to: 'b', by: ALICE }, null, [], ''],
@@ -202,6 +203,8 @@ const every: [string, Outgoing, string][] = [
       [{ kind: 'answered', by: 'privacy', state: 'draft' }, '/going-live'],
       [{ kind: 'returned', to: 'identity' }, '/going-live'],
       [{ kind: 'returned', to: 'privacy' }, '/going-live'],
+      // The review's M8: a change handed back leaves the live registration as it was: the Overview.
+      [{ kind: 'returned', to: 'identity', change: true }, ''],
       [
         {
           kind: 'member-added',
@@ -314,6 +317,9 @@ describe('the words: plain text in our words (C3)', () => {
     expect(subject({ kind: 'returned', to: 'identity' })).toBe(
       "Reading responses: your request to UBC's identity team came back from the Manifest team",
     )
+    expect(subject({ kind: 'returned', to: 'identity', change: true })).toBe(
+      "Reading responses: your change for UBC's identity team came back from the Manifest team",
+    )
     expect(waiting('finished').subject).toBe("Reading responses: we've finished")
     expect(waiting('needs-you').subject).toBe('Reading responses: we need you')
     expect(waiting('a-day').subject).toBe('Reading responses: still waiting for you')
@@ -415,6 +421,16 @@ describe('the words: plain text in our words (C3)', () => {
     expect(body({ kind: 'returned', to: 'identity' })).toBe(
       "The Manifest team handed the request to register Reading responses with UBC's identity team back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:",
     )
+    // The review's M8: never "send it again on Going live" for a change; what UBC registered stands.
+    expect(body({ kind: 'returned', to: 'identity', change: true })).toBe(
+      "The Manifest team handed back the change for UBC's identity team, unsent: what UBC registered for Reading responses still stands. They'll be in touch about why:",
+    )
+    const change = emailsFor(
+      { kind: 'returned', to: 'identity', change: true },
+      context(),
+    )[0]!
+    expect(change.text).toContain(`${ORIGIN}/apps/reading-responses`)
+    expect(change.text).not.toContain('/going-live')
     for (const [, one] of every) expect(one.text).not.toContain("Reading responses's")
     expect(body({ kind: 'change-failed', incidentId: INC, releaseId: R1 })).toBe(
       "A change to Reading responses didn't go live, at 10:03am on 1 October. Nobody has lost anything: your students still have the version from before. You can give it to your agent from its page:",

@@ -121,6 +121,12 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
       { kind: 'returned', to: 'identity' },
     ],
     ['privacy_assessment.returned', { to: 'draft' }, { kind: 'returned', to: 'privacy' }],
+    // FE-47: a change to a live registration handed back returns it to `active`, unchanged.
+    [
+      'iam_registration.returned',
+      { environment: 'production', to: 'active' },
+      { kind: 'returned', to: 'identity', change: true },
+    ],
     [
       'iam_registration.recorded',
       {
