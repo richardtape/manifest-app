@@ -11,11 +11,17 @@ import { pressFailed, type Notice } from '../change/press.js'
 import { countOf, tooLong } from '../limits.js'
 import { SUGGESTING } from '../making/token.js'
 import { SupportReference } from '../reference.js'
-import type { Stale } from './stale.js'
+import { stillAhead, type Stale } from './stale.js'
 import type { Step } from './steps.js'
 
 const w = words.goingLive.assessment
 const st = words.goingLive.stale
+/** The whole-branch review's I3: sent from elsewhere meanwhile, as the registration card says it. */
+const MOVED = words.goingLive.registration.refused.moved
+
+/** Where the step stands, as its record says it: what a refusal's words are held against. */
+const standing = (step: Step, record: PA | null) =>
+  [step.kind, record?.state, record?.updatedAt, record?.draft?.generatedAt].join('|')
 type PA = Schemas['PrivacyAssessment']
 type Draft = Schemas['PrivacyAssessmentDraft']
 
@@ -104,9 +110,14 @@ export function AssessmentCard({
   // Review Focus 1 (the review's I2): drafted again elsewhere as they sent. Said here, so the words
   // stay with the new draft the page reads, whose fields are drawn afresh.
   const [draftedAgain, setDraftedAgain] = useState(false)
+  // The whole-branch review's I3 (Review Focus 1): a press the page answers by reading again, and
+  // where the step stood when it was met; said while the reading stands as it was.
+  const [refused, setRefused] = useState<string | null>(null)
+  const why = refused !== null && refused === standing(step, record) ? MOVED : null
 
   const start = async () => {
     setNotice(undefined)
+    setRefused(null)
     setDrafting(true)
     try {
       const drafted = await platform.draftPrivacyAssessment(
@@ -115,11 +126,18 @@ export function AssessmentCard({
       )
       if (!live.current) return
       setDrafting(false)
+      setDraftedAgain(false)
       setMade(drafted)
       onChanged()
     } catch (error) {
       if (!live.current) return
       setDrafting(false)
+      // Sent from another tab meanwhile: the reading says where it is; never a fault.
+      const refusal = refusalOf(error)
+      if (refusal.kind === 'refused' && refusal.code === 'LAUNCH_RECORD_SUBMITTED') {
+        setRefused(standing(step, record))
+        return onChanged()
+      }
       const failed = pressFailed(error, 'draftPrivacyAssessment')
       if (failed.expired) expire()
       else setNotice(failed)
@@ -128,9 +146,15 @@ export function AssessmentCard({
 
   // The fields: a draft theirs to check and send, or the newer one [Start] (or [Draft it again]) just
   // made while the page reads again; never once the reading has moved on (sent, or sent from
-  // elsewhere: the review's I1).
+  // elsewhere: the review's I1), nor once it has it or anything since (sent back, however long the
+  // tab stayed open: the whole-branch review's I2).
   const theirs = step.action === 'check-and-send' ? record : null
-  const fresh = step.action === null ? null : made
+  const fresh =
+    step.action === null ||
+    made?.draft == null ||
+    !stillAhead(made.draft.generatedAt, record)
+      ? null
+      : made
   const toAnswer =
     fresh?.draft == null
       ? theirs
@@ -156,6 +180,11 @@ export function AssessmentCard({
       {changed ? (
         <>
           <p className="body-small">{st.changed}</p>
+          {why === null ? null : (
+            <p className="body-small" role="status">
+              {why}
+            </p>
+          )}
           {notice === undefined ? null : (
             <div role="alert">
               <Card tone="attention">
@@ -200,6 +229,11 @@ export function AssessmentCard({
         />
       ) : step.action === 'start' ? (
         <>
+          {why === null ? null : (
+            <p className="body-small" role="status">
+              {why}
+            </p>
+          )}
           {notice === undefined ? null : (
             <div role="alert">
               <Card tone="attention">

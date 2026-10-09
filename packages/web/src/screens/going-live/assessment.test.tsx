@@ -763,6 +763,142 @@ describe('the next reading, after a press', () => {
     expect(screen.getByText(w.draftedAgain)).toBeTruthy()
     expect(s.called('assessment').at(-1)).toEqual([PROJECT.id, NEWER])
   })
+
+  // THE WHOLE-BRANCH REVIEW'S I2 (F5b sitting 5): a tab left open while the record went on. Sent back
+  // by the Privacy Office after it went to UBC: theirs to start again (Task 2), never the draft this
+  // card made before, offered for sending with no stale check.
+  const BACK: PA = {
+    ...SENT,
+    state: 'draft',
+    submittedAt: '2026-10-05T16:00:00.000Z',
+    submittedBy: { id: 'u-9', displayName: 'Operator One' },
+    updatedAt: '2026-10-05T18:00:00.000Z',
+  }
+
+  it('[Start], [Send], then sent back while the tab stayed open: [Start] again, never the old draft’s fields (the whole-branch review’s I2)', async () => {
+    const s = show(
+      null,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: w.start }))
+    await screen.findAllByRole('textbox')
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    await settle()
+    again(s, SENT)
+    await settle()
+    expect(stepFor(BACK).kind).toBe('sent-back')
+    again(s, BACK)
+    await settle()
+    expect(fields()).toEqual([])
+    expect(sendButton()).toBeNull()
+    expect(screen.getByRole('button', { name: w.start })).toBeTruthy()
+  })
+
+  it('the same when the page never read it sent (a hidden tab reads only when shown again): [Start], never the old draft (I2)', async () => {
+    const s = show(
+      null,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: w.start }))
+    await screen.findAllByRole('textbox')
+    await settle()
+    // The reading has the draft: the platform stamped the record as it drafted it.
+    again(s, { ...DRAFTED, updatedAt: GENERATED })
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    await settle()
+    expect(s.called('sendPrivacyAssessment')).toHaveLength(1)
+    again(s, BACK)
+    await settle()
+    expect(fields()).toEqual([])
+    expect(sendButton()).toBeNull()
+    expect(screen.getByRole('button', { name: w.start })).toBeTruthy()
+  })
+
+  // THE WHOLE-BRANCH REVIEW'S I3: sent from another tab while this one offers [Start] or [Draft it
+  // again] (Review Focus 1): said in our words while the reading stands as it was, and read again;
+  // never a fault, never reported. The registration card's `READ_AGAIN`, the same words.
+  const moved = words.goingLive.registration.refused.moved
+  it('[Start] refused 409 LAUNCH_RECORD_SUBMITTED: why is said while the reading stands, the page reads again, nothing reported (I3)', async () => {
+    const s = show(
+      null,
+      fakes({ draft: () => Promise.reject(refused(409, 'LAUNCH_RECORD_SUBMITTED')) }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: w.start }))
+    await settle()
+    expect(s.onChanged).toHaveBeenCalledTimes(1)
+    again(s, null)
+    await settle()
+    expect(screen.getByText(moved)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reports).toEqual([])
+    again(s, SENT)
+    await settle()
+    expect(screen.queryByText(moved)).toBeNull()
+  })
+
+  it('[Draft it again] refused 409 LAUNCH_RECORD_SUBMITTED: the same (I3)', async () => {
+    const s = show(
+      DRAFTED,
+      fakes({ draft: () => Promise.reject(refused(409, 'LAUNCH_RECORD_SUBMITTED')) }),
+      {},
+      'changed',
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: words.goingLive.stale.draftAgain }),
+    )
+    await settle()
+    expect(s.onChanged).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(moved)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reports).toEqual([])
+  })
+
+  // THE WHOLE-BRANCH REVIEW'S M5: "drafted again a moment ago" is someone else's draft; their own
+  // [Draft it again] is theirs, and no longer says it.
+  it('their own [Draft it again] after a draft made elsewhere: “drafted again” is no longer said (M5)', async () => {
+    const NEWER = '2026-10-04T09:00:00.000Z'
+    const NEWEST = '2026-10-05T18:30:00.000Z'
+    const s = show(
+      DRAFTED,
+      fakes({
+        send: () => Promise.reject(refused(409, 'LAUNCH_DRAFT_CHANGED')),
+        draft: () =>
+          Promise.resolve({ ...DRAFTED, draft: fixtures.assessmentDraft(NEWEST) }),
+      }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    answerEvery()
+    fireEvent.click(sendButton()!)
+    expect(await screen.findByText(w.draftedAgain)).toBeTruthy()
+    // The page reads the draft made elsewhere, from a version since gone from trying-out.
+    s.rerender(
+      <AssessmentCard
+        step={stepFor({ ...DRAFTED, draft: fixtures.assessmentDraft(NEWER) })}
+        platform={s.platform}
+        ours={s.ours}
+        project={PROJECT}
+        stale="changed"
+        expire={s.expire}
+        onChanged={s.onChanged}
+      />,
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole('button', { name: words.goingLive.stale.draftAgain }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    expect(screen.queryByText(w.draftedAgain)).toBeNull()
+  })
 })
 
 describe('sent: what they sent, read back from the record (FE-46 keeps it)', () => {

@@ -88,6 +88,8 @@ const ANSWERING = z.object({ draft: MOMENT, key: KEY, answer: z.string() }).stri
 /** S1: M5's cap on what our agent reads of the app: 20 files, 64 KiB, none read past it. */
 const MOST_FILES = 20
 const MOST_BYTES = 64 * 1024
+/** The whole-branch review's M1 (Review Focus 5): the plan, read up to 32 KiB, never whole. */
+const MOST_PLAN = 32 * 1024
 /** A lockfile or Markdown is never read (Markdown's plan is read as the plan). */
 const NOT_READ =
   /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(md|markdown)$/i
@@ -193,7 +195,7 @@ export function registerAssessment(
       facts: draft.sections.flatMap((section) =>
         section.facts.map((said) => ({ section: section.title, said })),
       ),
-      plan: plan ?? '',
+      plan: (plan ?? '').slice(0, MOST_PLAN),
       data,
       knowledge,
     }

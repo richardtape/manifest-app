@@ -10,6 +10,8 @@ export interface ButtonProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void
   type?: 'button' | 'submit' | 'reset'
   disabled?: boolean
+  /** The id of what says which one this is, beside it (`aria-describedby`): two of one name. */
+  describedBy?: string
   children?: ReactNode
   className?: string
   style?: CSSProperties
@@ -30,6 +32,7 @@ export function Button(props: ButtonProps) {
         style={props.style}
         onClick={props.onClick}
         href={props.href}
+        aria-describedby={props.describedBy}
       >
         {props.children}
       </a>
@@ -41,6 +44,7 @@ export function Button(props: ButtonProps) {
       onClick={props.onClick}
       type={props.type || 'button'}
       disabled={props.disabled}
+      aria-describedby={props.describedBy}
     >
       {props.children}
     </button>

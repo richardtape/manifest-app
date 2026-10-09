@@ -347,6 +347,36 @@ describe('what it asks UBC for, in our words (Decision 14)', () => {
     )
     expect(screen.queryByRole('button', { name: r.takeOut })).toBeNull()
   })
+
+  // THE WHOLE-BRANCH REVIEW'S M4 (accessibility, a legal requirement: ORIENTATION §3): two attributes
+  // nothing reads give two buttons of one name; each is described by its own sentence, so a screen
+  // reader's list of buttons says which is which.
+  it('two attributes nothing reads: each [Take it out] described by its own sentence', () => {
+    const pkg = fixtures.registrationPackage('staging', 'assessed', GENERATED)
+    show(
+      'staging',
+      drafted('staging', GENERATED, {
+        ...pkg,
+        attributes: pkg.attributes.map((x) =>
+          x.name === 'givenName' || x.name === 'mail' ? { ...x, unused: true } : x,
+        ),
+      }),
+    )
+    const buttons = screen.getAllByRole('button', { name: r.takeOut })
+    expect(buttons).toHaveLength(2)
+    expect(
+      screen.getByRole('button', {
+        name: r.takeOut,
+        description: r.unused(r.attributes.givenName),
+      }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: r.takeOut,
+        description: r.unused(r.attributes.mail),
+      }),
+    ).toBeTruthy()
+  })
 })
 
 describe('[Take it out] (Decision 13)', () => {
@@ -603,5 +633,55 @@ describe('sent: its wait, and what they sent', () => {
     expect(details.querySelector('summary')!.textContent).toBe(r.whatYouSent)
     expect(details.textContent).toContain(r.attributes.mail)
     expect(details.textContent).not.toContain(record.package!.acsUrl)
+  })
+})
+
+/**
+ * THE WHOLE-BRANCH REVIEW'S I2 (F5b sitting 5): a tab left open while the record went on. UBC's
+ * questions after it went to them: theirs to start again (Task 2: a new draft), never the package
+ * this card drew before, offered for sending with no stale check.
+ */
+describe('a draft this card made, once the record has moved on (the whole-branch review’s I2)', () => {
+  const SENT: IAM = {
+    ...drafted('staging'),
+    state: 'sent',
+    sentAt: '2026-10-04T17:00:00.000Z',
+    sentBy: { id: 'u-1', displayName: 'Instructor One' },
+    updatedAt: '2026-10-04T17:00:00.000Z',
+  }
+  const ASKED: IAM = {
+    ...SENT,
+    state: 'change_requested',
+    changeRequestedFrom: 'submitted',
+    submittedAt: '2026-10-05T16:00:00.000Z',
+    submittedBy: { id: 'u-9', displayName: 'Operator One' },
+    updatedAt: '2026-10-05T18:00:00.000Z',
+  }
+
+  it('[Start], [Send], then UBC’s questions while the tab stayed open: [Start] again, never the old package’s send', async () => {
+    const s = show('staging', null)
+    await press(a.start)
+    expect(screen.getByRole('button', { name: a.send })).toBeTruthy()
+    await press(a.send)
+    again(s, 'staging', SENT)
+    await settle()
+    expect(stepFor('staging', ASKED).kind).toBe('asked')
+    again(s, 'staging', ASKED)
+    await settle()
+    expect(screen.queryByRole('button', { name: a.send })).toBeNull()
+    expect(screen.getByRole('button', { name: a.start })).toBeTruthy()
+  })
+
+  it('the same when the page never read it sent: [Start], never the old package', async () => {
+    const s = show('staging', null)
+    await press(a.start)
+    again(s, 'staging', { ...drafted('staging'), updatedAt: GENERATED })
+    await settle()
+    await press(a.send)
+    expect(s.called('sendIamRegistration')).toHaveLength(1)
+    again(s, 'staging', ASKED)
+    await settle()
+    expect(screen.queryByRole('button', { name: a.send })).toBeNull()
+    expect(screen.getByRole('button', { name: a.start })).toBeTruthy()
   })
 })

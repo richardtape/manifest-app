@@ -40,3 +40,22 @@ export function staleOf(input: {
     return 'before-approval'
   return null
 }
+
+/**
+ * THE WHOLE-BRANCH REVIEW'S I2 (F5b sitting 5): A DRAFT A CARD JUST MADE is drawn while the page's
+ * reading knows nothing as new: until the reading has it, or the record has moved since. The
+ * platform stamps a record's `updatedAt` at every move (sent, submitted, sent back, UBC's questions)
+ * and at a draft after its `generatedAt`, so a reading stamped at or after the draft has it, or has
+ * moved past it, however long the tab stayed open and whatever it read between. A moment that does
+ * not parse claims nothing: the reading is believed.
+ */
+export function stillAhead(
+  generatedAt: string,
+  record: { updatedAt: string } | null,
+): boolean {
+  const made = Date.parse(generatedAt)
+  if (Number.isNaN(made)) return false
+  if (record === null) return true
+  const read = Date.parse(record.updatedAt)
+  return !Number.isNaN(read) && read < made
+}

@@ -698,6 +698,21 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
       'There is no plan written down for this app.',
     )
   })
+
+  // THE WHOLE-BRANCH REVIEW'S M1, raised by Review Focus 5 (what the agent reads is huge: the read is
+  // bounded): the plan is read up to 32 KiB, as the files are capped, never whole into the prompt.
+  it('a plan of 100 KiB: its first 32 KiB alone reach the model', async () => {
+    const model = scripted({ privacy: [SUGGESTED] })
+    const plan = `# The plan\n${'x'.repeat(100 * 1024)}\nTHE PLAN'S LAST LINE`
+    const { app } = setUp({ model, plan })
+    expect((await suggest(app, BODY)).statusCode).toBe(200)
+    const said = model.calls[0]!.messages[1]!.content
+    expect(said).toContain('# The plan')
+    expect(said).not.toContain("THE PLAN'S LAST LINE")
+    const run = Math.max(...said.match(/x+/g)!.map((xs) => xs.length))
+    expect(run).toBeGreaterThan(30 * 1024)
+    expect(run).toBeLessThanOrEqual(32 * 1024)
+  })
 })
 
 describe('GET …/assessment (Decision 10): the app’s kept members alone', () => {

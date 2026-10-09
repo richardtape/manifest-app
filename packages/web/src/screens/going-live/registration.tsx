@@ -11,7 +11,7 @@ import { pressFailed, type Notice } from '../change/press.js'
 import { mintRequest } from '../making/token.js'
 import { useLive } from './assessment.js'
 import { attributeWords } from './attributes.js'
-import type { Stale } from './stale.js'
+import { stillAhead, type Stale } from './stale.js'
 import type { Step } from './steps.js'
 
 const r = words.goingLive.registration
@@ -87,6 +87,7 @@ export function RegistrationCard({
   const record = step.record as IAM | null
   const live = useLive()
   const listId = useId()
+  const unusedId = useId()
   // A draft this card drew ([Start], [Draft it again]): drawn at once, until the page's reading has it.
   const [made, setMade] = useState<IAM | null>(null)
   const [drafting, setDrafting] = useState(false)
@@ -149,9 +150,15 @@ export function RegistrationCard({
   }
 
   // What is theirs to check: the reading's draft, or the newer one this card just drew; never once
-  // the reading has moved on (sent, or sent from elsewhere: the assessment's I1).
+  // the reading has moved on (sent, or sent from elsewhere: the assessment's I1), nor once it has it
+  // or anything since (UBC's questions, however long the tab stayed open: the whole-branch review's I2).
   const theirs = step.action === 'check-and-send' ? (record?.package ?? null) : null
-  const fresh = step.action === null ? null : (made?.package ?? null)
+  const fresh =
+    step.action === null ||
+    made?.package == null ||
+    !stillAhead(made.package.generatedAt, record)
+      ? null
+      : made.package
   const pkg = newest(theirs, fresh)
   // A draft this card just drew is drawn from now's version: the page's reading of the old one is
   // not its, until the page reads again.
@@ -297,7 +304,10 @@ export function RegistrationCard({
           </ul>
           {unused.map((attribute) => (
             <div key={attribute.name} className="going-live__unused">
-              <p className="body-small">{r.unused(asked(attribute))}</p>
+              {/* The whole-branch review's M4: each [Take it out] described by its own sentence. */}
+              <p className="body-small" id={`${unusedId}-${attribute.name}`}>
+                {r.unused(asked(attribute))}
+              </p>
               <div className="going-live__row-action">
                 {taking ? (
                   working(r.takingOut)
@@ -305,6 +315,7 @@ export function RegistrationCard({
                   <Button
                     kind="secondary"
                     size="sm"
+                    describedBy={`${unusedId}-${attribute.name}`}
                     onClick={() => void takeOut(attribute)}
                   >
                     {r.takeOut}

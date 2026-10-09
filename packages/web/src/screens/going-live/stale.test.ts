@@ -1,6 +1,6 @@
 import { fixtures } from '@manifest/mock'
 import { describe, expect, it } from 'vitest'
-import { staleOf } from './stale.js'
+import { staleOf, stillAhead } from './stale.js'
 
 /**
  * F5b TASK 7: A STALE DRAFT, TOLD BY STRUCTURE (Decision 12; Review Focus 2), never by the platform's
@@ -151,5 +151,35 @@ describe('staleOf (Decision 12, Review Focus 2)', () => {
         approvedReference: pkg.privacyAssessmentReference,
       }),
     ).toBeNull()
+  })
+})
+
+/**
+ * THE WHOLE-BRANCH REVIEW'S I2 (F5b sitting 5): A DRAFT A CARD JUST MADE is drawn while the page's
+ * reading knows nothing as new: until the reading has it, or the record moved since (sent,
+ * submitted, sent back, UBC's questions: the platform stamps `updatedAt` at every one, and at a
+ * draft after its `generatedAt`). Never once the reading has moved past it, however long the tab
+ * stayed open, or whether the page saw each step between.
+ */
+describe('stillAhead (the whole-branch review’s I2)', () => {
+  const MADE = '2026-10-03T16:30:00.000Z'
+  it('nothing on file yet: the draft just made is drawn', () => {
+    expect(stillAhead(MADE, null)).toBe(true)
+  })
+  it('a reading from before the draft: drawn', () => {
+    expect(stillAhead(MADE, { updatedAt: '2026-10-01T19:00:00.000Z' })).toBe(true)
+  })
+  it('the reading has it (the record stamped as it was drafted, or after): never drawn again', () => {
+    expect(stillAhead(MADE, { updatedAt: MADE })).toBe(false)
+    expect(stillAhead(MADE, { updatedAt: '2026-10-03T16:30:00.004Z' })).toBe(false)
+  })
+  it('the record moved since (sent, then sent back): never drawn again', () => {
+    expect(stillAhead(MADE, { updatedAt: '2026-10-07T18:00:00.000Z' })).toBe(false)
+  })
+  it('a moment it cannot read claims nothing: the reading is believed', () => {
+    expect(stillAhead('not a moment', { updatedAt: '2026-10-01T19:00:00.000Z' })).toBe(
+      false,
+    )
+    expect(stillAhead(MADE, { updatedAt: 'not a moment' })).toBe(false)
   })
 })
