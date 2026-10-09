@@ -144,6 +144,22 @@ export const mailWords = {
             : `UBC's identity team answered about ${app}.`
       } Going live has the rest:`,
   },
+  /**
+   * Rich, 2026-10-08 16:09 (A5's question (b)): the Manifest team handed a record back, unsent.
+   * Ours, for Rich (his gist: "your … came back from the Manifest team").
+   */
+  returned: {
+    subject: (app: string, to: 'identity' | 'privacy') =>
+      to === 'privacy'
+        ? `${app}: your privacy assessment came back from the Manifest team`
+        : `${app}: your request to UBC's identity team came back from the Manifest team`,
+    body: (app: string, to: 'identity' | 'privacy') =>
+      `The Manifest team handed ${
+        to === 'privacy'
+          ? `the privacy assessment for ${app}`
+          : `the request to register ${app} with UBC's identity team`
+      } back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`,
+  },
   privacy: {
     subject: (app: string) => `${app}: UBC's Privacy Office answered`,
     body: (app: string, state: string) =>

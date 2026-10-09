@@ -764,6 +764,27 @@ describe('the emails (Task 5: D3, once each)', () => {
     expect(t.sent[0]!.text).toContain(`${ORIGIN}/apps/reading-responses/going-live`)
   })
 
+  it('the Manifest team’s hand-back (….returned) is emailed to the owners, to Going live (Rich, 2026-10-08 16:09)', async () => {
+    const t = await live()
+    t.handlers.event(event(2, 'privacy_assessment.returned'))
+    t.handlers.event(event(3, 'iam_registration.returned', { environment: 'staging' }))
+    await settle()
+    expect(t.sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
+      {
+        to: 'alice@example.test',
+        subject:
+          'Reading responses: your privacy assessment came back from the Manifest team',
+      },
+      {
+        to: 'alice@example.test',
+        subject:
+          "Reading responses: your request to UBC's identity team came back from the Manifest team",
+      },
+    ])
+    for (const one of t.sent)
+      expect(one.text).toContain(`${ORIGIN}/apps/reading-responses/going-live`)
+  })
+
   it('a happening held already (a replay) sends nothing more', async () => {
     const t = await live()
     t.handlers.event(approved(1))

@@ -86,6 +86,15 @@ function said(
         page: goingLive,
       }
     }
+    case 'returned':
+      // Rich, 2026-10-08 16:09: the team's hand-back, to every owner.
+      return {
+        kind: 'over',
+        what: id,
+        subject: w.returned.subject(name, happening.to),
+        body: w.returned.body(name, happening.to),
+        page: goingLive,
+      }
     case 'member-added': {
       const who = whoOf(happening.by)
       const whom = nameOf(members, happening.userId)

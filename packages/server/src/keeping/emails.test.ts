@@ -128,11 +128,12 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
     [{ kind: 'reached-students', instanceId: I1, releaseId: R1 }, null, [], ''],
     [{ kind: 'sent', to: 'identity' }, null, [], ''],
     [{ kind: 'sent', to: 'privacy' }, null, [], ''],
-    // F5b sitting 3's Step 0: the Manifest team's step emails no owner (F6's emails do not move).
+    // F5b sitting 3's Step 0: the Manifest team's submission emails no owner (F6's emails do not move).
     [{ kind: 'submitted', to: 'identity' }, null, [], ''],
     [{ kind: 'submitted', to: 'privacy' }, null, [], ''],
-    [{ kind: 'returned', to: 'identity' }, null, [], ''],
-    [{ kind: 'returned', to: 'privacy' }, null, [], ''],
+    // Rich, 2026-10-08 16:09 (8b7db3f, A5's question (b)): the team's hand-back emails every owner.
+    [{ kind: 'returned', to: 'identity' }, 'over', OWNERS, `${P}:e0000001`],
+    [{ kind: 'returned', to: 'privacy' }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'switched-off', by: ALICE }, null, [], ''],
     [{ kind: 'switched-on', by: ALICE }, null, [], ''],
     [{ kind: 'renamed', from: 'a', to: 'b', by: ALICE }, null, [], ''],
@@ -199,6 +200,8 @@ const every: [string, Outgoing, string][] = [
       [{ kind: 'answered', by: 'identity', state: 'expired' }, '/going-live'],
       [{ kind: 'answered', by: 'privacy', state: 'approved' }, '/going-live'],
       [{ kind: 'answered', by: 'privacy', state: 'draft' }, '/going-live'],
+      [{ kind: 'returned', to: 'identity' }, '/going-live'],
+      [{ kind: 'returned', to: 'privacy' }, '/going-live'],
       [
         {
           kind: 'member-added',
@@ -304,6 +307,13 @@ describe('the words: plain text in our words (C3)', () => {
     expect(subject({ kind: 'answered', by: 'privacy', state: 'approved' })).toBe(
       "Reading responses: UBC's Privacy Office answered",
     )
+    // Ours, for Rich (his "your … came back from the Manifest team", 2026-10-08 16:09).
+    expect(subject({ kind: 'returned', to: 'privacy' })).toBe(
+      'Reading responses: your privacy assessment came back from the Manifest team',
+    )
+    expect(subject({ kind: 'returned', to: 'identity' })).toBe(
+      "Reading responses: your request to UBC's identity team came back from the Manifest team",
+    )
     expect(waiting('finished').subject).toBe("Reading responses: we've finished")
     expect(waiting('needs-you').subject).toBe('Reading responses: we need you')
     expect(waiting('a-day').subject).toBe('Reading responses: still waiting for you')
@@ -397,6 +407,13 @@ describe('the words: plain text in our words (C3)', () => {
     )
     expect(body({ kind: 'answered', by: 'privacy', state: 'draft' })).toBe(
       "UBC's Privacy Office answered about the privacy assessment for Reading responses. Going live has the rest:",
+    )
+    // Ours, for Rich: the hand-back, unsent; the team's reason travels outside the record.
+    expect(body({ kind: 'returned', to: 'privacy' })).toBe(
+      "The Manifest team handed the privacy assessment for Reading responses back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:",
+    )
+    expect(body({ kind: 'returned', to: 'identity' })).toBe(
+      "The Manifest team handed the request to register Reading responses with UBC's identity team back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:",
     )
     for (const [, one] of every) expect(one.text).not.toContain("Reading responses's")
     expect(body({ kind: 'change-failed', incidentId: INC, releaseId: R1 })).toBe(
