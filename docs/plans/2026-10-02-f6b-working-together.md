@@ -1741,7 +1741,7 @@ times.
 is yours"* (18:16; main's resting trees stopped by pid, restored after): at `7e2645c` (18:18–18:23) and again at `278cba4`
 on a fresh database: `check-seeing.sh` 8/8, `check-going-live.sh` 8/8, `check-slice.sh` 8/8, `check-describing.sh` 18/18,
 `check-building.sh` 12/12, `check-together.sh` 10 + 13, `check-keeping.sh` 8 + 12; no `FOREIGN KEY` or `INTERNAL` in our
-server's log. Its databases kept in the worktree's `.data` until it was removed.
+server's log. Its two databases are kept in the main checkout's `.data` as `app-a7-acceptance-1.sqlite` and `-2` (each with its `-wal` and `-shm`).
 
 **Mock mode cannot show** our server's *waiting* (the mock streams no records event, D14.3): unit tests hold it; **A8's walk
 on 7100** sees it, with UBC's answer recorded by `operator` and the email in Mailpit.
