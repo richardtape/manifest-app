@@ -57,7 +57,7 @@ administrator to sign off the version on trying-out. Walk-through moments **10 a
 | 2 | 2, 3, 4 | **Part one.** The three steps (`steps.ts`) from today's records, *waiting since*, F5's admission kept on the current card; *Going live*, the band, *Your apps*' line, *Trying out*'s line and **[Open it]**; **the sign-off request, whole** | **done 2026-10-02** (`manifest-app-80` on the branch `f5b-s2`, 2026-10-01; **merged by `manifest-app-c0`**, 2026-10-02, after Rich's demo and F6's click): rebased onto `main` (m1–m4 met it: both sides kept, m3 carried onto the step card, `ab3841e`), the review's M9 test (`5b2bbf6`), fast-forwarded (`807347f`); **walked at 1440 and 375 in the mock's seven stages: one defect found and fixed** (`fc0cce1`: a later step unnumbered, the current one read *1.*); the six acceptance scripts pass from a fresh dev database |
 | 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **done 2026-10-08** (`manifest-app-w5`, the coordinated run's A5, mock mode, on the branch `a5-f5b-s3`): FE-46 adopted as it landed (our names matched; Rich's (ii), every gap answered, retires *"Only the Privacy Office can answer this one"*), F6's *what happened* and the steps' hand-back (`49a57ed`, `a03ac6c`); Task 5 (`6c02248`), Task 6 (`6ece1dc`), each **(S3)**; the review's I1–I4 (`87aeffb`); the seven acceptance scripts and the walk in mock mode; m151–m164 |
 | 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **done 2026-10-08** (`manifest-app-w6`, the coordinated run's A6, mock mode, on the branch `a6-f5b-s4`): Task 7 (`fa08f83`) **(S4)**; Rich's hand-back email (`733d127`); the review's I1, M3, M8 (`535ade5`); the seven acceptance scripts and the walk in mock mode; FE-56; m165–m171; m172 found and fixed (`9b8307f`) |
-| 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **waits for FE-46** (and FE-46's own mock half). **(S0)** The platform's sitting 10 has closed (`8ff925f`) |
+| 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **half one done 2026-10-08** (`manifest-app-w8`, the coordinated run's A8, mock mode, on the branch `a8-f5b-s5`): `scripts/check-clocks.sh` (`078cf86`) 9/9, each check red under its own control; the whole-branch review (no Critical; I2, I3 and M1, M4, M5 fixed in `def891e`; **I1 with Rich**); the seven acceptance scripts and `check-clocks.sh`; the walk against the mock, every stage, before and after the fixes; m183–m186. **Half two waits** for the platform's sitting 5 to close (`manifest-p5`): the joint 7100 walk (F5b part two and F6b sitting 7) and **Rich's click** |
 
 **Part one runs after F6 is executed** (the roadmap's order). Part two runs when FE-46 has landed on the platform
 (**confirmed by Rich**, manifest `ddc76d7`; a spec action is applied, then a sitting builds it); its acceptance needs the
@@ -929,7 +929,18 @@ changeForAttribute(projectId: string, name: string): Promise<{ id: string } | nu
 
 ## Task 8: The acceptance (sitting 5, alone; FE-46 and the platform's sitting 10 landed)
 
-- [ ] **Step 1: `scripts/check-clocks.sh`, in mock mode** (**(S0)** `pnpm mock` restarted on the mock as FE-46's mock half
+> **(S5) Half one, 2026-10-08 (sitting 5, A8; the dated entry *Sitting 5, half one*).** Where Steps 1–3 depart from the
+> text: **the request log is the mock's own**, through our `scripts/mock.ts` (`MANIFEST_APP_MOCK_REQUESTS`: each request's
+> method, path and whether a token or the person's session carried it), since our server's platform origin is fixed and
+> Privacy answers' platform calls are traced nowhere; **`check-clocks.sh` runs after `check-keeping.sh`** (it hands over
+> the watch, which `check-keeping.sh` wants to be first to do) and wants an app our agent never answered for; check 2's
+> *"while the first runs"* is two requests at the same moment (`curl --parallel-immediate`); check 4's *"a token for
+> another project"* is the platform's refusal of a project it does not hold (the mock `404`s one, as the platform refuses a
+> token another app's), the other path `api/assessment.test.ts`'s; check 5 also stops the change (set aside, then not
+> under way), so the app is free. Step 3's stages: `none`, `drafted`, `with-team`, `assessed`, `approved`, `approved` with
+> `MANIFEST_MOCK_APPROVAL=pending` and `=rejected`, and the default's out-of-order records (`sent`).
+
+- [x] **Step 1: `scripts/check-clocks.sh`, in mock mode** (**(S0)** `pnpm mock` restarted on the mock as FE-46's mock half
   left it, `MANIFEST_MOCK_RECORDS=drafted` so the draft view is the mock's own; `pnpm
   dev:mock`, a fresh dev database), as `check-going-live.sh` is written (bash 3.2, jq and node, every line saying what
   it asked, wanted and got), **what our server does in F5b**:
@@ -945,9 +956,9 @@ changeForAttribute(projectId: string, name: string): Promise<{ id: string } | nu
      launch-records call).
   7. **The no-credential scan** over the database, `assessment_answers` included.
   8. The suggestions' words: `machineryIn` empty.
-- [ ] **Step 2: The whole-branch review** (superpowers:requesting-code-review, the most capable model): Critical and
+- [x] **Step 2: The whole-branch review** (superpowers:requesting-code-review, the most capable model): Critical and
   Important fixed test-first; Minor recorded in the dated entry.
-- [ ] **Step 3: The walk against the mock** (headless Chrome, 1440 and 375): the three steps from nothing to the
+- [x] **Step 3: The walk against the mock** (headless Chrome, 1440 and 375): the three steps from nothing to the
   assessment sent, a registration sent, the sign-off asked; every card's children inside its card; one card at a time.
   **(S0)** With `scripts/walk/`, stage by stage (`MANIFEST_MOCK_RECORDS` `none` → `drafted` → `assessed` → `approved`,
   and the default's out-of-order records; `MANIFEST_MOCK_APPROVAL=pending` and `=rejected`), each a restart of our mock
@@ -1362,3 +1373,69 @@ who asked for the sign-off (nothing reads a request back: the row says *asked*).
   and whether *[Take it out]*'s change should hand the planner the attribute's name).
 - **Next:** sitting 5 (Task 8, the acceptance: `check-clocks.sh`, the whole-branch review, the joint 7100 walk and Rich's
   click), the run's A8.
+
+### 2026-10-08 — Sitting 5, half one: `check-clocks.sh`, the whole-branch review and its fixes, the walk against the mock (session `manifest-app-w8`, the coordinated run's A8, mock mode)
+
+- **Why, and how:** job A8 of the coordinated run (`2026-10-06-coordination.md`), at `manifest-coord`'s GO; Rich's decisions
+  for the run in manifest's `docs/superpowers/2026-09-30-decisions.md`, the entries of 2026-10-08 (`4abbbc8`, the opening;
+  `daafd05`, m143; `8b7db3f`, his 16:09 answers to A5). Half one now, in mock mode; **half two (the joint 7100 walk with
+  F6b sitting 7, then Rich's click) only after the platform's sitting 5 closes** (`manifest-p5`, gate G5). Executed natively
+  in the sibling worktree `/Users/rich/Developer/manifest-app-w8`, branch `a8-f5b-s5`, cut from `main` at `79c85a4`; every
+  Vitest run gated on the platform's flag (a HOLD until 20:01: the script, the walk and the tests written under it). 7105 and
+  7102 held from 19:01 under `manifest-coord`'s grant (main's resting trees stopped by pid; ours from the worktree). The ledger:
+  `.superpowers/sdd/2026-10-01-f5b-the-clocks/progress.md`, *Sitting 5*.
+- **Step 1, `scripts/check-clocks.sh`** (`078cf86`), the plan's eight checks against the mock at `drafted`: Privacy answers
+  suggested once per draft (two at the same moment: one answers, the other `409 SUGGESTING`, one agent session in all),
+  kept as typed and carried to a new draft by the same words, every refusal keeping nothing, [Take it out]'s change found
+  again by its route and stopped, **no launch action or launch record by our server's token** (the mock's own request log:
+  our `scripts/mock.ts` gains `MANIFEST_APP_MOCK_REQUESTS`), no credential in any table, frame or request, no machinery in
+  our agent's words. **9/9; each check red under its own control** (keepSuggestions removed; the 409 removed; the
+  carry-over removed; the platform's refusal unsaid; the lookup removed; a launch-records read by token; a leaked row; the
+  machinery drop removed with a machinery word said), restored by `cmp`. One control stayed green, and is a ruling: the
+  route's *made.id* check cannot be reached in mock mode (the mock `404`s a project it does not hold, measured), so check 4
+  proves the platform's-refusal path and `api/assessment.test.ts` the other. The departures: Task 8's **(S5)** note.
+- **Step 2, the whole-branch review** (a fresh reviewer, Opus, read-only, over part two, `9a0b4c9..79c85a4`, with F6b sitting
+  7b where it meets F5b; part one had its own and is read as context: a ruling, the ledger): **"with fixes", no Critical**.
+  Each finding checked against the code first:
+  - **I1, with Rich** (not built): production done on its record and unmet on the checklist (UBC registered one version;
+    the newest on trying-out asks one attribute more) reads *"With the Manifest team · The newest version needs it
+    changed"*, waiting, with no press: the design's §1 row, carried from F5 before FE-46/47, when an administrator made
+    such changes. Since FE-46/47 the team acts only on what the owner sends, so the wait names someone who never acts.
+    Asked through `manifest-coord` (19:2x), recommended **(a)** *needs you* with the registration card's draft-and-send
+    (new words, a follow-up after F5b); the 7100 walk tries to reach it.
+  - **I2, fixed** (`def891e`): a tab left open while the record went on (sent back by the Privacy Office, or UBC's
+    questions) drew the draft the card had made before, with [Send] and no stale check, in both cards. **`stillAhead`**
+    (`stale.ts`, pure): a draft a card just made is drawn only while the reading's `updatedAt` is older than its
+    `generatedAt` (the platform stamps `updatedAt` at every move, and after `generatedAt` at a draft: its
+    `records.ts`), whatever the page read between.
+  - **I3, fixed** (`def891e`, Review Focus 1): the assessment's [Start] and [Draft it again] said `409
+    LAUNCH_RECORD_SUBMITTED` as a fault and reported it; now the registration card's words, held while the reading stands as
+    it was, and the page reads again.
+  - **Raised by effect and fixed** (`def891e`): **M1** (Review Focus 5: the read is bounded) the plan reaches our agent up
+    to 32 KiB; **M4** (accessibility) two attributes nothing reads gave two buttons of one name: each [Take it out] is
+    described by its own sentence (`Button` gains `describedBy`; no new words); **M5** their own draft no longer says
+    *"It was drafted again a moment ago"*.
+  - **Recorded:** M2 (m183), M3 (m151 widened), M6 (m184), M7 (m181 widened), M8 (m185), M9 (m186). Its eight *declined to
+    judge*, each ruled standing (the ledger).
+  - **Fourteen new tests, each seen red on the unchanged code for the reason it names**, then green.
+- **The gates** on `def891e`: typecheck, lint and format clean; `pnpm test` **3317/3317 in 118 files, twice** under FREE;
+  `pgrep -fl vitest` clear of ours.
+- **The acceptance** in mock mode on `def891e`, from a fresh worktree database (20:04–20:08): seeing 8/8, going-live 8/8, slice
+  8/8, describing 18/18, building 12/12, together 10 + 13, keeping 8 + 12; then **`check-clocks.sh` 9/9** with the mock at
+  `drafted`. Our server's log: no `INTERNAL`, no foreign key. Kept as `app-a8-acceptance.sqlite` in the main checkout's
+  `.data`.
+- **Step 3, the walk against the mock** (`scripts/walk/`, at 1440 and 375; our mock restarted at each stage from the
+  worktree, the app forgotten by our owner's DELETE before each), **before the fixes and again after**: `none` 18/18
+  ([Start] drafts in their session, then our agent; a field per gap, the first our suggestion), `drafted` 17/17 (every
+  gap typed; the send carries the draft read and exactly the answers on screen), `with-team` 14/14, `assessed` 18/18 (step
+  2 current, *their first name*, the send carries the draft read, [Take it out] opens one change and the same again),
+  `approved` 12/12 (signed off: *Let your students in*, no ask), `pending` 20/20 (the ask offered and pressed, in their
+  session), `rejected` 12/12 (*Talk it through*, no ask), the default's out-of-order records 10/10; at every stage one
+  clock card, one current step, everything inside its card, no machinery outside a closed disclosure or a hostname. **No
+  page defect.** The walk's own three bugs fixed on the way; one walk control red (the page sending other than what is on
+  screen), restored.
+- **Ours, for Rich:** no new words (I3 reuses A6's *"This changed a moment ago, somewhere else, so nothing was sent."*).
+  **For Rich:** I1 (above).
+- **Next:** half two, after the platform's sitting 5 closes: the joint 7100 walk (F5b Task 8 Step 4 with F6b sitting 7's
+  walk and the run's A1, A3, A4, A6 and A7 notes), then **Rich's click** (Step 5), then Step 6's close-out. **F5b is not
+  executed until Step 5.**

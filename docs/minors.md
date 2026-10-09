@@ -238,7 +238,7 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m151 | A5's review, M1 | **The focus falls to the page after the assessment card's presses**: *[Start]*, *[Send it to the Manifest team]* and *[Try again]* each give way to a working chip, and on a failure (and on *[Start]*'s success) nothing takes the focus back. The sign-off's press, beside it, uses `useFocusBack` (m4). | `packages/web/src/screens/going-live/assessment.tsx` (`AssessmentCard`, `Answering`). | S | faculty-visible |
+| m151 | A5's review, M1 | **The focus falls to the page after the assessment card's presses**: *[Start]*, *[Send it to the Manifest team]* and *[Try again]* each give way to a working chip, and on a failure (and on *[Start]*'s success) nothing takes the focus back. The sign-off's press, beside it, uses `useFocusBack` (m4). **And the registration card's** (A8's review, M3): *[Start]*, *[Send it to the Manifest team]*, *[Draft it again]* and *[Take it out]* give way the same. | `packages/web/src/screens/going-live/assessment.tsx` (`AssessmentCard`, `Answering`), `registration.tsx`. | S | faculty-visible |
 | m152 | A5's review, M2 | **Someone our store does not keep as a member** (just added, m82's kind, or before the keeper read the members) is answered `404` by `GET …/assessment`, which the card says as our agent failing, with a reference, every view; *[Try again]* suggests through the POST (no membership needed), and then every save is `404`, silent, so their edits are gone at a reload. Read the members again on a stranger, as `apps.ts` does (m82), or say nothing for that `404`. | `packages/server/src/api/assessment.ts` (`kept`); `assessment.tsx` (`look`, `save`). | S | faculty-visible |
 | m153 | A5's review, M3; A5's own ruling | **A save that fails is lost**: it says nothing on the page (the field keeps the words, and the send carries what is on screen), and an answer typed in the second between the first read answering none and our agent's route holding the draft is `404`, already out of `unsaved`, so leaving the field never tries again. Keep a refused save to try again on blur and at the next read. | `assessment.tsx` (`save`). | S | robustness |
 | m154 | A5's review, M4 | **A spent month, or no model the session offers, reads as a fault**: *"We couldn't suggest answers just now…"*, a problem filed, and *[Try again]*, which cannot work until the month resets; the allowance our server sends is thrown away. Say whose month and when it resets, as the plan step does (new words, for Rich). | `assessment.tsx` (`failedAt`); `words.ts`. | S | faculty-visible |
@@ -267,9 +267,12 @@ review's minors, M1–M10, and two of ours).
 | m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`). | S | faculty-visible |
 | m179 | A7's review, m7 | **`freshOf` sees only details added**: a draft that also drops a registered detail, or moves the sign-in or sign-out address, is sent without the card naming it. | `packages/web/src/screens/building/asked.ts`. | S | |
 | m180 | A7's review, m8 | **Two apostrophes on one card**: `building.detail`'s sentences (Task 9's and Task 14's) write *UBC's* straight, F5b's wait lines and the chips curly. Choose one for the card. | `packages/web/src/words.ts`. | S | faculty-visible |
-| m181 | A7's review, m11 | **`LAUNCH_NOT_CWL` and `LAUNCH_DRAFT_STALE` from the press** are said as *"We couldn't send it…"* with a reference and a *Try again* that fails the same way; A6's card gives each its words. | `packages/web/src/screens/building/building.tsx` (`ask`). | S | faculty-visible |
+| m181 | A7's review, m11 | **`LAUNCH_NOT_CWL` and `LAUNCH_DRAFT_STALE` from the press** are said as *"We couldn't send it…"* with a reference and a *Try again* that fails the same way; A6's card gives each its words. **And** (A8's review, M7) `LAUNCH_PIA_NOT_APPROVED`, `LAUNCH_STAGING_NOT_REGISTERED` and `LAUNCH_DRAFT_REQUIRED` the same: F5b's `READ_AGAIN` (`registration.tsx`) has words for each; reuse the table. | `packages/web/src/screens/building/building.tsx` (`ask`). | S | faculty-visible |
 | m182 | A7's review, m13 | **The band reads each app's whole history three times** (lines, questions, and now `changeWaitsOf`): read it once per app. | `packages/server/src/api/keeping.ts` (`needsOn`). | S | |
-
+| m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
+| m184 | A8's review, M6 | **An assessment drafted while nothing is on trying-out is never told stale**: its `fromCommit` is the newest valid manifest (the contract), and with no candidate `staleOf` compares with nothing, so a first week's draft is sent as it stands. Compare with `getSpec`'s commit when there is no candidate. Decision 12 measured only the case with one. | `packages/web/src/screens/going-live/going-live.tsx`, `stale.ts`. | S | faculty-visible |
+| m185 | A8's review, M8 | **One act, two working words**: the assessment's *"Sending it to the Manifest team"* and the detail card's *"Sending it to the Manifest team…"* (m180's kind). Choose one. | `packages/web/src/words.ts`. | S | faculty-visible |
+| m186 | A8's review, M9 | **A test pins a case the platform cannot make**: `steps.test.ts`'s assessment *done on its record, unmet on the checklist*; the platform's `piaItem` answers an approved assessment `met`. Harmless; it documents a path that does not exist. | `packages/web/src/screens/going-live/steps.test.ts`. | S | |
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1302,6 +1305,21 @@ m9, m10; the walk's key warning in `278cba4`).
 **Ours, for Rich:** F6b's entry, *Ours, for Rich*.
 
 **New:** m173–m175 (the sitting's own), m176–m182 (the review's, set aside), *Still true*, above.
+
+### 2026-10-08 — A8: F5b sitting 5, half one (`manifest-app-w8`, the coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A8 (`plans/2026-10-06-coordination.md`, its row): F5b sitting 5,
+Task 8's mock half. Rich's decisions: manifest's `docs/superpowers/2026-09-30-decisions.md`, the entries of 2026-10-08
+(`4abbbc8`, `daafd05`, `8b7db3f`). The record: F5b's dated entry *Sitting 5, half one*.
+
+**Closed:** none of the list's.
+
+**The review, the gates, the acceptance and the walk:** F5b's entry (no Critical; I2, I3 and M1, M4, M5 fixed in `def891e`;
+I1 with Rich).
+
+**Ours, for Rich:** no new words.
+
+**New:** m183–m186 (the review's, set aside); **m151** and **m181** widened (the review's M3 and M7), *Still true*, above.
 
 ## Accepted as they are, by Rich
 
