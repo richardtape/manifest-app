@@ -259,6 +259,16 @@ review's minors, M1–M10, and two of ours).
 | m169 | A6's review, M7 | **A second *[Take it out]* reopens a finished change for the same attribute for ever**: a name repeats over time, unlike an `approvalId`, so a change that ended (`built`, or the lead left the attribute) is opened again and no new one can start from the card. Leave finished changes out of the lookup, or key it on the draft too. | `packages/server/src/store/db.ts` (`changeForAttribute`). | S | robustness |
 | m170 | A6's review, M9 | `taking` is one flag: with two unused attributes, both buttons show *"Opening a conversation"* while one opens. | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
 | m171 | A6's review, M8 (set aside) | **The hand-back email does not say which address** (trying-out's or the students'): `happenings.ts` drops the event's `environment`. Carry it, and say it (words for Rich). | `packages/server/src/keeping/happenings.ts`, `words.ts` (`returned`). | S | faculty-visible |
+| m173 | A7, Task 14's D14.3 (*Not here*) | **The line's holder waiting on UBC is said as waiting for its person**: a change waiting its turn behind a round stopped for a new detail, whose change is with the Manifest team or UBC, still reads the holder as *"…which is waiting for you"* (`LineView.holder.waitingForYou`), for days. Carry `changeWaitsOf` into `lineOf`, and say whose wait it is (words for Rich). | `packages/server/src/api/line-state.ts`; `packages/web/src/screens/change/waiting.tsx`. | S | faculty-visible |
+| m174 | A7, Task 14's D14.5 | **F6's identity email after a launch points to Going live**: when UBC's answer to a change is recorded, an owner whose own work is not waiting on the detail is sent F6's *"UBC's identity team registered <App>. Going live has the rest:"*, and *Going live* after a launch says nothing of the change. Say the change, and link the Overview (as A6's hand-back email does). | `packages/server/src/keeping/emails.ts`, `words.ts` (`identity`). | S | faculty-visible |
+| m175 | A7, Task 14's D14.2 | **The detail card reads production's registration on load and after its own press only**: a page left open does not see the Manifest team file it, hand it back, or UBC agree (the email, and a reload, do). Read it again on a slow clock while the card waits, as `readFor` reads trying-out. | `packages/web/src/screens/building/building.tsx`. | S | faculty-visible |
+| m176 | A7's review, I6 (its rest) | **A change handed back is told to owners alone, linked to the Overview**: a helper who asked for the new detail is never emailed, and the email does not link the conversation stopped for it, where *[Ask UBC's identity team]* waits. Email that conversation's person, as D14.5 does for UBC's answer (words for Rich). | `packages/server/src/keeping/emails.ts`, `keeper.ts`. | S | faculty-visible |
+| m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | S | faculty-visible |
+| m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`). | S | faculty-visible |
+| m179 | A7's review, m7 | **`freshOf` sees only details added**: a draft that also drops a registered detail, or moves the sign-in or sign-out address, is sent without the card naming it. | `packages/web/src/screens/building/asked.ts`. | S | |
+| m180 | A7's review, m8 | **Two apostrophes on one card**: `building.detail`'s sentences (Task 9's and Task 14's) write *UBC's* straight, F5b's wait lines and the chips curly. Choose one for the card. | `packages/web/src/words.ts`. | S | faculty-visible |
+| m181 | A7's review, m11 | **`LAUNCH_NOT_CWL` and `LAUNCH_DRAFT_STALE` from the press** are said as *"We couldn't send it…"* with a reference and a *Try again* that fails the same way; A6's card gives each its words. | `packages/web/src/screens/building/building.tsx` (`ask`). | S | faculty-visible |
+| m182 | A7's review, m13 | **The band reads each app's whole history three times** (lines, questions, and now `changeWaitsOf`): read it once per app. | `packages/server/src/api/keeping.ts` (`needsOn`). | S | |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -1276,6 +1286,22 @@ fixed in `535ade5`).
 **Ours, for Rich:** F5b's entry, *For Rich*.
 
 **New:** m165–m171 (*Still true*, above); the review's M2 is **FE-56** (`api-findings.md`).
+
+### 2026-10-08 — A7: F6b sitting 7b, a new sign-in detail asked for (`manifest-app-w7`, the coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A7 (`plans/2026-10-06-coordination.md`, its row): F6b sitting 7b,
+Task 14, on the platform's FE-46/47/5 sitting 4 (`3565b10`). Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`). The record: F6b's dated entry
+*Sitting 7b*.
+
+**Closed:** none of the list's.
+
+**The review, the gates, the acceptance and the walk:** F6b's entry (no Critical; I1–I6 fixed in `4c8b823`, with its m1–m4,
+m9, m10; the walk's key warning in `278cba4`).
+
+**Ours, for Rich:** F6b's entry, *Ours, for Rich*.
+
+**New:** m173–m175 (the sitting's own), m176–m182 (the review's, set aside), *Still true*, above.
 
 ## Accepted as they are, by Rich
 

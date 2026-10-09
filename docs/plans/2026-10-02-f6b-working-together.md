@@ -5,7 +5,7 @@
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first. F6 is executed (2026-10-02); this plan starts
 > from it, and from F5b's part one (sitting 2, merged).**
 
-**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, split at Rich's word: **7a done 2026-10-08** (FE-5 (a), Task 15), 7b waiting for FE-47). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
+**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, split at Rich's word: **7a done 2026-10-08** (FE-5 (a), Task 15), **7b done 2026-10-08** (FE-47, Task 14); its 7100 walk is the coordinated run's A8's). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
 [`2026-10-01-f6b-working-together-design.md`](./2026-10-01-f6b-working-together-design.md): **read it first**. This plan says how to build it, and the decisions only an implementation needs. **The contract was read for it
 the same day** (manifest `6c77c15`, 1.5.0, 72 operations): most of the design's five measurements are now answered by
 reading, and two findings are written (**FE-49**, **FE-50**, below). **APPROVED BY RICH, 2026-10-02** (*"plan approved,
@@ -61,7 +61,7 @@ moments **17 and 18**, and *Throughout*'s **An agent of their own**.
 | 5 | 11, 12 | ***Agents***: ours and theirs, **[Revoke]**, an agent of their own let in; their agent's questions (the band, the email, the card) | **done 2026-10-02** (`manifest-app-ba`, mock mode): `495af2b`, `f14a877`; the walk's 375 fix `a96a907`; the review's fixes `4c44f2a` (store **version 7**, `watched`). 2638 tests; the walk 35/35 at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 6 | 13 | **The acceptance:** `scripts/check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with two people; **Rich's click**. **Alone, and last** | **done 2026-10-03** (`manifest-app-a1`, mock mode, then **edge mode** in `manifest-71`'s 7100 window): `check-together` (`fee43d9`); the review's two Important fixed (`726bb53`); `scripts/walk/together-7100.ts` (`853d159`, `6b6cb59`, `2054949`, `c4c9649`), its first run on 7100 its proof; **Rich's click** (*"Looks good I think?"*). 2651 tests twice; the seven acceptance scripts from a fresh dev database, twice. *What executing this plan found*, its entry. **F6b EXECUTED** |
 | 7a | 15 | **Split at Rich's word (2026-10-06; the coordinated run's plan, row A4):** FE-5 (a)'s question naming who or which version; **beside it, the platform's sitting 2 adopted** (m130 and m131 by FE-53, m104 by FE-54: [`../minors.md`](../minors.md)) | **done 2026-10-08** (`manifest-app-w4`, the coordinated run's A4, mock mode): Task 15 written `1ae2e4b` and built `5c7558a`; FE-53 `7d8542c` (m130, m131), FE-54 `9c18ac4` (m104); the review's I1 `89c5106`; the records `d29dcc6`. 3026 tests, a clean pair (m150, a load flake, in a third); the seven acceptance scripts in mock mode; the walk 43/43 at 1440 and 375. *What executing this plan found*, its entry |
-| 7b | 14 | FE-47's **[Ask for it]** | **waits for FE-47** (the platform's FE-46/47/5 sitting 4; then the coordinated run's A7) |
+| 7b | 14 | FE-47's ask for a new sign-in detail (the design's *[Ask for it]*; built as **[Ask UBC's identity team]**, D14.6) | **done 2026-10-08** (`manifest-app-w7`, the coordinated run's A7, mock mode): Task 14 written `c4bec8f`; built `568b656` (our server) and `7e2645c` (the page); the review's fixes `4c8b823`; the walk's `278cba4`. 3303 tests in 118 files, twice; the seven acceptance scripts in mock mode, twice; the walk 67/67 and 19/19 at 1440 and 375. *What executing this plan found*, its entry. **Its 7100 walk and Rich's click are the run's A8's** |
 
 **F6b is executed when sitting 6 is done.** Sitting 7 is its own, later, and does not hold F6b open (as F5b's part two).
 
@@ -1048,7 +1048,7 @@ export function answeredEmails(context: { app: KeptApp; origin: string; id: stri
   waiting: { conversation: Conversation; to: string }[] }): Outgoing[]
 ```
 
-- [ ] **Step 1: Tests, failing first.**
+- [x] **Step 1: Tests, failing first.**
   - **`asked.test.ts`**, by table: each state of D14.2; the hand-back by `sentAt` after `registeredAt` (and a first
     registration's `sentAt` before it: no hand-back); `agreed` only when every named detail is registered (one of two:
     ask); `details: []` never agreed by the records alone (the press's empty draft says it); `freshOf` over a change's package (the new ones, in order), an unread package (`[]`).
@@ -1067,14 +1067,31 @@ export function answeredEmails(context: { app: KeptApp; origin: string; id: stri
     person of each waiting conversation, linked to it, keyed by event and conversation (a replay sends nothing again);
     an owner among them not sent F6's identity email too; staging's `recorded`, or no conversation waiting: F6's email
     alone.
-- [ ] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, its
+- [x] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, its
   edit checked landed, restored by `cmp`: the guard removed (the undeclared-detail test red); `askedOf` ignoring
   `changeRequestedFrom` (UBC's questions read as with UBC: red); `changeWaitsOf` ignoring the environment (the staging row red);
   the email's dedupe removed (the owner's two: red). **Walk it:** the building screen at 1440 and 375 in mock mode, a run
   of our dev database standing at `needs: detail`, from `MANIFEST_MOCK_RECORDS=approved` launched (to ask) and
   `change-with-team` (with the team), the rest by `page.rewrite` (with UBC, agreed, handed back; the press's draft and
   send): no machinery word, nothing of the package's but the details, every control named, everything fits.
-- [ ] **Step 5: Commit** `feat(web,server): a new sign-in detail asked for through the Manifest team — FE-47`.
+- [x] **Step 5: Commit**, in two (our server `568b656`, the page `7e2645c`), then the review's `4c8b823` and the walk's
+  `278cba4`.
+- **(S7b) As built, where it departs from the text above** (each the review's m12, or the sitting's own):
+  - **`askedOf` takes the conversation's `createdAt`** (the review's I5): a hand-back counts only when sent since it began.
+  - **`asked` is a prop of `Work` and `RoundNeeds`**, never on `Presses` (data, not a press); `chipOf` takes it.
+  - **No `model.test.ts`**: the chip is held through `building.test.tsx` (the work panel's chip in each state), as every chip
+    of the building screen is.
+  - **The refusals that mean it moved** (`LAUNCH_RECORD_SUBMITTED`, `_TRANSITION_INVALID`, `_CHANGE_EMPTY`, and
+    `_DRAFT_CHANGED`, added) are read again **and said**, in A6's words (*"This changed a moment ago, somewhere else, so
+    nothing was sent."*): a press never does nothing, silently. So is **a draft asking for nothing new while UBC still does
+    not register what the card names** (the review's I1): agreed only when it does. The press reads again before its
+    working words go (I3); the draft's list and agreed last only while the round stays stopped for the detail (I2).
+  - **The email** says *"…The conversation says whether we can carry on:"* (the review's m2: it never claims UBC agreed),
+    goes only for an answer to a change asked (m1), and **begins a new wait** on its person (`setState`, the review's I4),
+    so the day's *"still waiting for you"* never counts from the day it stopped. *"…has changed, so nothing was sent. Read it
+    again, then ask."* (m4).
+  - **A6's hand-back email says *request*, never *change*** (the review's I6, D14.6): *"<App>: your request to UBC's
+    identity team came back from the Manifest team"*.
 
 ## Task 15: The question names who (FE-5 (a)) (sitting 7a; FE-5 (a) landed)
 
@@ -1662,3 +1679,77 @@ version of <App>."*), and in the owners' email, for an agent with no name we kno
 agent asked to …"*.
 
 **New minors:** m145 (the email and the band say the action alone), m146–m149 (the review's), m150 (the flake).
+
+### 2026-10-08 — Sitting 7b: a new sign-in detail asked for through the Manifest team (Task 14, FE-47) (session `manifest-app-w7`, the coordinated run's A7, mock mode)
+
+**Who asked:** `manifest-coord`'s GO (the coordinated run, [`2026-10-06-coordination.md`](./2026-10-06-coordination.md), row
+A7), relaying Rich's decisions of 2026-10-08 09:07 (manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`); the
+split is Rich's (2026-10-06). In a worktree, `manifest-app-w7`, branch `a7-f6b-7b`, from `main` at `0ab3c6d`; **rebased onto
+A6's merge** (`bc3df1e`) before the page's half, with no conflict (and onto `manifest-coord`'s sweep, `aadf0fe`, before the
+merge: the shas here are the rebased ones), and built on A6's `draftIamRegistration` and
+`sendIamRegistration` (never added twice: told to `manifest-coord` before).
+
+**Step 0:** manifest `3565b10` (the FE-46/47/5 plan's sitting 4 closed: Task 6 `3504f7c`, Task 7 `8fe6593`, Task 8b
+`484a7cf`), contract **1.8.0**, **76 operations, 146 codes**; `pnpm typecheck` clean, **3160 tests in 114 files** under FREE.
+What landed is `api-findings.md`'s new row and FE-47's and FE-55's *Landed*. Task 14 written in full against it (`c4bec8f`:
+Decisions D14.1–D14.8, its words, its tests). The platform's `manifest-p5` fix wave meanwhile (`154f220`): descriptions only,
+nothing of ours moved.
+
+**A finding of the Step 0, carried to Rich:** **moment 8's own press is already *[Ask for it]*** (`words.change.ask`, with
+*"Asking for it"*), and the Preview's link *"Ask for a change"*, which is the console's name for FE-47: the design's *[Ask
+for it]* would be one label for two acts. **Built as *[Ask UBC's identity team]*** (D14.6), recommended among three, the
+question with Rich through `manifest-coord` (not blocking).
+
+**Built**, each test-first, red seen for the reason it named, each control predicted, its edit checked landed, restored by
+`cmp`:
+- **Our server** (`568b656`): `changeWaitsOf` (production's newest registration event from the kept history: sent, the
+  team's; filed or recorded `submitted`, UBC's; else nobody else's); `chipOf` says `waiting` for a round stopped for a detail
+  while a change waits elsewhere, `AppConversation.waitsOn` says on whom and the list says so, the band leaves it out, and
+  neither *"we need you"* nor the day's *"still waiting"* is sent; **`answeredEmails`**, UBC's answer recorded on production
+  to its person, linked to the conversation, an owner so told never sent F6's identity email too. Controls: the environment
+  ignored (3 red); the dedupe removed (1 red); the chip's change wait removed (4 red).
+- **The page** (`7e2645c`): `askedOf` and `freshOf` (pure); the card reads production's registration with the round, and
+  draws to ask, with the team (*"With the Manifest team · sent 8 October · waiting since today"*), with UBC, handed back,
+  UBC's questions, agreed (*[Carry on]*); **[Ask UBC's identity team]** drafts the live registration again as a change and
+  sends that draft, two keys, only what the card named; the work chip waits on whoever has it. Controls: the guard removed
+  (1 red); `askedOf` ignoring `changeRequestedFrom` (1 red); the chip ignoring the ask (4 red).
+
+**The review** (a fresh reviewer, opus, read-only, over `bc3df1e..7e2645c`, with four Review Focus points of A7's): **no
+Critical; six Important, all fixed** (`4c8b823`), each test seen red without its fix: **I1** an empty draft claimed agreed
+for the round and could loop (now only when UBC registers what the card names, else read again and said); **I2** the
+draft's list stuck for the round and could hide another need (now this stop alone); **I3** after a send the old reading
+showed and the focus was lost (the press reads again before its working words go); **I4** the day's *"still waiting for
+you since <the day it stopped>"* right after the answered email (UBC's answer begins a new wait); **I5** an old hand-back
+said on a new stop (only since the conversation began); **I6** A6's hand-back email said *"your change"* (now *request*).
+Its minors m1–m4, m9, m10 fixed in the same commit; m5–m8, m11, m13 and I6's rest are **m176–m182**
+([`../minors.md`](../minors.md)); its *declined to judge* ruled, each standing (the plan names each).
+
+**The walk** (`scripts/walk/`, in the session's scratchpad; a change of the mock's app seeded at `needs: detail` in the
+worktree's own database; *Keeping watch* answered as kept, before sign-in): at 1440 and 375, from `MANIFEST_MOCK_RECORDS`'s
+default (production `active`: to ask; the mock's own draft, asking nothing new, now honestly *"This changed a moment ago…"*;
+then by rewrite the press that sends, with UBC, agreed, handed back) **67/67**, and from **`change-with-team`** (the mock's
+own change with the team since yesterday) **19/19**: the need, the waits in F5b's words, the chips, every press named,
+nothing of moment 8's or the console's, no machinery word, everything fits, nothing written but the mock's draft. **It found
+two defects no unit test had**: the card's later lines stood apart (each now as NeedsCard draws its two, in `4c8b823`), and
+**a React key warning at every load** (`278cba4`: the buttons drawn as children, never a list; jsdom's run of the same card
+stayed quiet). One walk control: the press named as moment 8's, red.
+
+**The gates** at `278cba4`: typecheck, lint and format clean; `pnpm test` under FREE twice, **3303/3303 in 118 files** both
+times.
+
+**The acceptance** in mock mode, from the worktree on its own fresh `.data` and its own mock, at `manifest-coord`'s *"7105
+is yours"* (18:16; main's resting trees stopped by pid, restored after): at `7e2645c` (18:18–18:23) and again at `278cba4`
+on a fresh database: `check-seeing.sh` 8/8, `check-going-live.sh` 8/8, `check-slice.sh` 8/8, `check-describing.sh` 18/18,
+`check-building.sh` 12/12, `check-together.sh` 10 + 13, `check-keeping.sh` 8 + 12; no `FOREIGN KEY` or `INTERNAL` in our
+server's log. Its databases kept in the worktree's `.data` until it was removed.
+
+**Mock mode cannot show** our server's *waiting* (the mock streams no records event, D14.3): unit tests hold it; **A8's walk
+on 7100** sees it, with UBC's answer recorded by `operator` and the email in Mailpit.
+
+**Ours, for Rich:** **[Ask UBC's identity team]** (or his choice, D14.6), *"Sending it to the Manifest team…"*, *"We couldn't
+send it to the Manifest team just now. Nothing has changed."*, *"What it needs from UBC's identity team has changed, so
+nothing was sent. Read it again, then ask."*, the chips *"Waiting on the Manifest team"* / *"Waiting on UBC's identity
+team"*, the email *"UBC's identity team answered about the new detail "<title>" needs for <App>. The conversation says
+whether we can carry on:"*, and A6's hand-back email's *request* for *change*.
+
+**New minors:** m173–m182.
