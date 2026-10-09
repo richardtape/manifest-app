@@ -8,13 +8,14 @@ import type { Chip, Conversation, Happening } from '../api/progress.js'
 import type { Store } from '../store/db.js'
 import type { HistoryEntry, KeptApp, KeptMember } from '../store/keeping.js'
 import {
+  answeredEmails,
   emailsFor,
   questionEmails,
   stoppedEmail,
   waitingEmail,
   type StoppedWhy,
 } from './emails.js'
-import { administratorOf, happeningOf, questionsOf } from './happenings.js'
+import { administratorOf, changeWaitsOf, happeningOf, questionsOf } from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
 import {
   answerOf,
@@ -361,10 +362,57 @@ export function createKeeper({
     if (app === undefined) return
     const members = read ?? store.members(entry.projectId)
     const administrator = administratorOf(entry)
-    const context = { app, members, origin, at: entry.at, id: entry.id, administrator }
+    // F6b Task 14 (D14.5): UBC answered production's registration: whose work waits on a detail is
+    // told of it, and not told F6's email too.
+    const answered = productionAnswered(entry)
+      ? answeredEmails({
+          app,
+          origin,
+          id: entry.id,
+          waiting: waitingOnDetail(app.projectId),
+        })
+      : []
+    for (const outgoing of answered) void deliver(store, mailer, outgoing, wait)
+    const except = new Set(answered.map((outgoing) => outgoing.key.recipient))
+    const context = {
+      app,
+      members,
+      origin,
+      at: entry.at,
+      id: entry.id,
+      administrator,
+      except,
+    }
     for (const outgoing of emailsFor(happening, context))
       void deliver(store, mailer, outgoing, wait)
   }
+
+  /** UBC's answer recorded on production's registration: what it registers, now (D14.5). */
+  function productionAnswered(entry: HistoryEntry): boolean {
+    if (entry.type !== 'iam_registration.recorded') return false
+    const detail = entry.detail as { environment?: unknown; state?: unknown } | null
+    return detail?.environment === 'production' && detail.state === 'active'
+  }
+
+  /** Each conversation on the app whose round stopped for a new detail, and its person's address. */
+  function waitingOnDetail(
+    projectId: string,
+  ): { conversation: Conversation; to: string }[] {
+    return store.conversationsOn(projectId).flatMap((conversation) => {
+      const run = store.latestRun(conversation.id)
+      const to = store.personEmail(conversation.personId)
+      return conversation.state === 'building' &&
+        run?.status === 'needs-you' &&
+        run.detail?.needs?.kind === 'detail' &&
+        to !== undefined
+        ? [{ conversation, to }]
+        : []
+    })
+  }
+
+  /** F6b Task 14 (D14.3): a change to production's registration with someone else, from history. */
+  const changeOn = (projectId: string | null) =>
+    projectId === null ? null : changeWaitsOf(store.historyOf(projectId))
 
   /**
    * F6b TASK 12 (Decision 14): their agent's question, once to each owner, its agent named as our
@@ -409,7 +457,14 @@ export function createKeeper({
     const to = store.personEmail(conversation.personId)
     if (app === undefined || to === undefined) return
     const run = store.latestRun(conversation.id)
-    const which = why(chipOf(conversation, run, hub.busy(conversation.id)))
+    const which = why(
+      chipOf(
+        conversation,
+        run,
+        hub.busy(conversation.id),
+        changeOn(conversation.projectId),
+      ),
+    )
     if (which === null) return
     const key = `${app.projectId}:${keyOf(which)}`
     void deliver(
@@ -486,7 +541,11 @@ export function createKeeper({
     const current = store.getConversation(conversation.id, conversation.personId)
     const run = store.latestRun(conversation.id)
     if (current === undefined || run?.id !== runId) return
-    if (chipOf(current, run, hub.busy(current.id)) !== 'attention') return
+    if (
+      chipOf(current, run, hub.busy(current.id), changeOn(current.projectId)) !==
+      'attention'
+    )
+      return
     void deliver(
       store,
       mailer,
@@ -865,7 +924,11 @@ export function createKeeper({
         )
       // Waiting on them, or stopped by their removal (F6b Decision 5): held a minute (m76).
       const removed = run.status === 'stopped' && run.detail?.stopped?.why === 'removed'
-      if (removed || chipOf(conversation, run, hub.busy(conversation.id)) === 'attention')
+      const change = changeOn(conversation.projectId)
+      if (
+        removed ||
+        chipOf(conversation, run, hub.busy(conversation.id), change) === 'attention'
+      )
         hold(conversation, run.id)
     },
 

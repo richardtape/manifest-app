@@ -387,6 +387,9 @@ export const words = {
         platform: 'Waiting on Manifest',
         model: 'Waiting on the model we build with',
         admin: 'Waiting on a Manifest administrator',
+        /** F6b Task 14 (D14.4), ours, for Rich: a new detail asked for, with each in turn. */
+        team: 'Waiting on the Manifest team',
+        ubc: 'Waiting on UBC’s identity team',
       },
     },
     /** Rich's (option A, 2026-09-28): only what is true; F6 adds email. */

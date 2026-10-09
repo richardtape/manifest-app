@@ -944,7 +944,7 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
   8: a new change to the app).
 
 **Decisions (this task's, ours):**
-- **D14.1. One press asks, and what is sent is what the card said.** **[Ask for it]** drafts production's registration
+- **D14.1. One press asks, and what is sent is what the card said.** **[Ask UBC's identity team]** (D14.6) drafts production's registration
   again (a change, from the newest valid manifest), then sends that draft to the Manifest team with its `generatedAt`,
   in the person's session, each call its own key. The draft's **new details** (`freshOf`: its package's names UBC has not
   registered) must be among the card's (the round's `details`; any, when we could not read which): none new is no send,
@@ -962,7 +962,7 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
   - `active` registering every detail the card names → **agreed**: *"UBC's identity team agreed. We can carry on."*
     **[Carry on]** (the round's own: it builds anew, the review's M2 of sitting 4), and **[Stop here]**; needs you.
   - anything else (`active` without it, `expired`, `change_requested` from `submitted`, `draft`, none, a state we do not
-    know) → **theirs to ask**: the need's sentence, **[Ask for it]**, **[Leave it out]**, **[Stop here]**; after a hand-back
+    know) → **theirs to ask**: the need's sentence, **[Ask UBC's identity team]**, **[Leave it out]**, **[Stop here]**; after a hand-back
     (`active` with `sentAt` after `registeredAt`) first A5's *"The Manifest team handed it back."* · *"They'll be in touch
     about why."*; after UBC's questions (`change_requested` from `submitted`) F5b's *"UBC's identity team asked about it."*
     · *"The Manifest team will be in touch with what they asked."*
@@ -973,7 +973,7 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
 - **D14.3. The five states on our server.** A round stopped for a detail while a change is with the Manifest team or UBC
   waits on someone else: `chipOf` says `waiting` (`AppConversation.waitsOn` says on whom, and the list says so), the band
   does not list it, and neither F6's *"we need you"* nor its day's *"your work is waiting"* is sent. **Read from the kept
-  history**, as `questionsOf` reads an agent's question (`changeOf`, pure): production's newest `iam_registration.*` event,
+  history**, as `questionsOf` reads an agent's question (`changeWaitsOf`, pure): production's newest `iam_registration.*` event,
   `drafted` passed over: `sent` → the team; `submitted`, or `recorded` `submitted` → UBC; anything else → nobody else.
   **Mock mode streams no records event**, so there our server's chip stays *needs you* (the mock's limit); the page's
   card and chip read the records. *Not here:* the line's holder (`LineView.holder.waitingForYou`) still says its person
@@ -982,16 +982,21 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
   (beside `waitingOn`'s three).
 - **D14.5. The long wait over** (F6's D3): when the keeper hears production's `iam_registration.recorded` `active`, the
   person of each conversation on the app whose round waits on a detail is emailed once, linked to it: F6's subject
-  *"<App>: UBC's identity team answered"*, *"UBC's identity team answered about the new detail ‘<title>’ needs. We can
-  carry on where it stopped:"*, and F6's *"You're getting this because you asked us to work on <App>."*. An owner so
+  *"<App>: UBC's identity team answered"*, *"UBC's identity team answered about the new detail "<title>" needs for <App>.
+  We can carry on where it stopped, in the conversation:"* (F6's emails quote a title so), and F6's *"You're getting this because you asked us to work on <App>."*. An owner so
   emailed is not also sent F6's *"UBC's identity team registered <App>. Going live has the rest:"* for the same event. The
   event names no attribute, so the email says *answered*, never *agreed*: the card, reading `registeredAttributes`, says
   which.
-- **D14.6. The words, and the act's name.** Ours never says *change* for it, so it never reads as *Ask for a change*: the
-  press is the design's **[Ask for it]**, the detail named in the sentence above it; *"Asking for it…"* while it works;
-  *"We couldn't ask for it just now. Nothing has changed."* when it fails; *"It needs something else from UBC's identity
-  team now. Read it again, then ask."* when the draft asks what the card did not name. *"Manifest can't ask for it for you
-  yet."* goes.
+- **D14.6. The words, and the act's name: never moment 8's.** The console calls FE-47 *"Ask for a change"* (the
+  Preview's link to moment 8), and **moment 8's own press is already *[Ask for it]*** (`words.change.ask`, with *"Asking
+  for it"* and *"We couldn't ask for it just now. Nothing is lost."*): the design's **[Ask for it]** would be the same
+  label for another act. So ours never says *change* for it, nor *Ask for it*: the press is **[Ask UBC's identity team]**
+  (whose agreement the sentence above it names), *"Sending it to the Manifest team…"* while it works (what happens now:
+  the team sends it on), *"We couldn't send it to the Manifest team just now. Nothing has changed."* when it fails, and
+  *"It needs something else from UBC's identity team now. Read it again, then ask."* when the draft asks what the card
+  did not name. *"Manifest can't ask for it for you yet."* goes. **A departure from the design's word, for Rich.**
+  *Rejected:* *[Ask UBC for it]* (moment 8's *Ask for it* inside it); *[Send it to the Manifest team]* (F5b's, for a
+  record the person has read; here nothing is shown but the detail).
 - **D14.7. [Leave it out] stays beside it**, secondary now, in every state but agreed: a detail asked for can still be
   left out of this change (the ask goes on with the team).
 - **D14.8. Who presses:** the conversation's own person (F6b D3), owner or helper alike (`launch:submit` is a
@@ -1001,11 +1006,11 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
 
 | Where | Words |
 |---|---|
-| The press | **[Ask for it]** (the design's) · *"Asking for it…"* · *"We couldn't ask for it just now. Nothing has changed."* · *"It needs something else from UBC's identity team now. Read it again, then ask."* |
+| The press | **[Ask UBC's identity team]** (not the design's *[Ask for it]*: moment 8's, D14.6) · *"Sending it to the Manifest team…"* · *"We couldn't send it to the Manifest team just now. Nothing has changed."* · *"It needs something else from UBC's identity team now. Read it again, then ask."* |
 | Its waits | F5b's *"With the Manifest team"* · *"sent <day>"* · *"waiting …"* · *"They send it on to UBC's identity team."*; *"With UBC's identity team"* · *"since <day>"*; A5's hand-back lines; F5b's *"UBC's identity team asked about it."* lines |
 | Agreed | the design's *"UBC's identity team agreed. We can carry on."* **[Carry on]** |
 | The chips | *"Waiting on the Manifest team"* · *"Waiting on UBC's identity team"* (the work panel and the app's conversations) |
-| The email | F6's subject *"<App>: UBC's identity team answered"* · *"UBC's identity team answered about the new detail ‘<title>’ needs. We can carry on where it stopped:"* |
+| The email | F6's subject *"<App>: UBC's identity team answered"* · *"UBC's identity team answered about the new detail "<title>" needs for <App>. We can carry on where it stopped, in the conversation:"* |
 
 **Files:**
 - Create: `packages/web/src/screens/building/{asked.ts,asked.test.ts}`.
@@ -1035,7 +1040,7 @@ export function chipOf(round: RoundView | null, whose?: string | null, asked?: A
 // screens/building/needs.tsx: Presses gains  ask?: () => void; asking?: boolean; asked?: Asked | null
 // server keeping/happenings.ts
 export type ChangeWaits = { on: 'team' | 'ubc'; since: string } | null
-export function changeOf(entries: HistoryEntry[]): ChangeWaits
+export function changeWaitsOf(entries: HistoryEntry[]): ChangeWaits
 // server api/apps.ts: chipOf(conversation, run, busy, change: ChangeWaits = null): a detail's round → 'waiting'
 // server api/progress.ts: AppConversation gains  waitsOn: 'team' | 'ubc' | null
 // server keeping/emails.ts
@@ -1048,15 +1053,15 @@ export function answeredEmails(context: { app: KeptApp; origin: string; id: stri
     registration's `sentAt` before it: no hand-back); `agreed` only when every named detail is registered (one of two:
     ask); `details: []` never agreed by the records alone (the press's empty draft says it); `freshOf` over a change's package (the new ones, in order), an unread package (`[]`).
   - **`model.test.ts`**: the chip for a detail's round with the team, with UBC, agreed, to ask; Task 9's unchanged.
-  - **`building.test.tsx`**, Task 9's tests kept (the buttons now **[Ask for it]**, **[Leave it out]**, **[Stop here]**;
+  - **`building.test.tsx`**, Task 9's tests kept (the buttons now **[Ask UBC's identity team]**, **[Leave it out]**, **[Stop here]**;
     *"can't ask for it yet"* nowhere): the card reads the records once with the round; each state's words, tone and
     presses; **the press** drafts then sends (production, `draftGeneratedAt` the draft's, two keys), then reads again;
-    *"Asking for it…"* while it works, the focus held (m106's pattern); `LAUNCH_RECORD_SUBMITTED`,
+    *"Sending it to the Manifest team…"* while it works, the focus held (m106's pattern); `LAUNCH_RECORD_SUBMITTED`,
     `LAUNCH_TRANSITION_INVALID`, `LAUNCH_CHANGE_EMPTY` read again, no notice; another refusal the notice, its reference
     and *Try again*; signed out, the page's; **the guard**: a draft asking for nothing new sends nothing, and the card says agreed; one asking for a
     detail not named sends nothing, the card names the draft's, the notice says so; a read that fails is theirs to ask;
-    another member's: the wait in words, no press; **"Ask for a change" nowhere on the card**; `machineryIn` empty.
-  - **server**: `changeOf` by table (staging's events ignored; `drafted` passed over; returned, recorded `active` →
+    another member's: the wait in words, no press; **neither *"Ask for a change"* nor *"Ask for it"* on the card**; `machineryIn` empty.
+  - **server**: `changeWaitsOf` by table (staging's events ignored; `drafted` passed over; returned, recorded `active` →
     null); `chipOf` `waiting` for a detail's round with a change waiting, `attention` without; the list's `waitsOn`; the
     band omits it; the day's scan and the minute's *we need you* send nothing while it waits; **`answeredEmails`**: the
     person of each waiting conversation, linked to it, keyed by event and conversation (a replay sends nothing again);
@@ -1064,7 +1069,7 @@ export function answeredEmails(context: { app: KeptApp; origin: string; id: stri
     alone.
 - [ ] **Step 2: Red** (each for the reason it names). **Step 3: Implement. Step 4: Green; controls**, each predicted, its
   edit checked landed, restored by `cmp`: the guard removed (the undeclared-detail test red); `askedOf` ignoring
-  `changeRequestedFrom` (UBC's questions read as with UBC: red); `changeOf` ignoring the environment (the staging row red);
+  `changeRequestedFrom` (UBC's questions read as with UBC: red); `changeWaitsOf` ignoring the environment (the staging row red);
   the email's dedupe removed (the owner's two: red). **Walk it:** the building screen at 1440 and 375 in mock mode, a run
   of our dev database standing at `needs: detail`, from `MANIFEST_MOCK_RECORDS=approved` launched (to ask) and
   `change-with-team` (with the team), the rest by `page.rewrite` (with UBC, agreed, handed back; the press's draft and

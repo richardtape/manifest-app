@@ -5,6 +5,7 @@ import type { Config } from '../config.js'
 import type { Handed, Keeper } from '../keeping/keeper.js'
 import type { Outage } from '../keeping/outage.js'
 import { PlatformRefusal } from '../platform/refusal.js'
+import { NO_DETAIL } from './round-state.js'
 import { openStore, type Store } from '../store/db.js'
 import type { KeptApp, KeptMember } from '../store/keeping.js'
 import { ALICE, AS_ALICE, AS_BOB, AS_CAROL, BOB, fakeControlPlane } from './testing.js'
@@ -510,6 +511,50 @@ describe('GET /api/needs (design §2: the band)', () => {
         },
       ],
     })
+  })
+
+  it('F6b Task 14 (D14.3): a round stopped for a new detail is no question while its change is with the Manifest team or UBC', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE)])
+    const change = changeBy(t, ALICE.id, PROJECT, 'Add surnames')
+    const stuck = t.store.setState(change.id, 'building')
+    t.store.saveRun({
+      id: `run-${stuck.id}-1`,
+      conversationId: stuck.id,
+      round: 1,
+      step: 'build',
+      moves: 0,
+      tries: {},
+      status: 'needs-you',
+      sessionIds: [],
+      model: null,
+      last: null,
+      sameRefusal: null,
+      detail: { ...NO_DETAIL, needs: { kind: 'detail', details: ['sn'] } },
+    })
+    const asked = async () =>
+      ((await t.ask('GET', '/api/needs')).json() as { needs: { kind: string }[] }).needs
+    expect(await asked()).toEqual([
+      expect.objectContaining({ kind: 'question', conversationId: stuck.id }),
+    ])
+    happened(
+      t,
+      PROJECT,
+      'iam_registration.sent',
+      { environment: 'production', sentFrom: 'active' },
+      ago(HOUR),
+    )
+    expect(await asked()).toEqual([])
+    happened(
+      t,
+      PROJECT,
+      'iam_registration.returned',
+      { environment: 'production', to: 'active' },
+      ago(HOUR / 2),
+    )
+    expect(await asked()).toEqual([
+      expect.objectContaining({ kind: 'question', conversationId: stuck.id }),
+    ])
   })
 
   it('the live address down: with whether they may start it again (an owner)', async () => {

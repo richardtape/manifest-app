@@ -609,6 +609,7 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
         },
       },
       by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
     },
     {
       id: 'c-2',
@@ -618,6 +619,7 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
       updatedAt: '2026-09-28T20:03:00.000Z',
       line: null,
       by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
     },
     {
       id: 'c-4',
@@ -627,6 +629,7 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
       updatedAt: '2026-09-28T19:00:00.000Z',
       line: null,
       by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
     },
     {
       id: 'c-1',
@@ -636,6 +639,7 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
       updatedAt: '2026-09-27T20:00:00.000Z',
       line: null,
       by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
     },
   ]
 
@@ -663,6 +667,32 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
     expect(within(rows[2]!).getByText('Set aside')).toBeTruthy()
     expect(within(rows[3]!).getByText('Built')).toBeTruthy()
     expect(within(rows[1]!).getByText('2 minutes ago')).toBeTruthy()
+    plain()
+  })
+
+  it('F6b Task 14 (D14.3): a round stopped for a new detail, its change with the Manifest team or UBC, says on whom it waits', async () => {
+    const stuck = (id: string, waitsOn: 'team' | 'ubc'): AppConversation => ({
+      id,
+      title: `Add surnames ${id}`,
+      state: 'building',
+      chip: 'waiting',
+      updatedAt: '2026-09-28T20:04:00.000Z',
+      line: null,
+      by: { id: ME.id, name: ME.displayName },
+      waitsOn,
+    })
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({ rows: [stuck('c-7', 'team'), stuck('c-8', 'ubc')] }),
+    )
+    const [team, ubc] = within(
+      await screen.findByRole('list', { name: 'Conversations' }),
+    ).getAllByRole('listitem')
+    expect(within(team!).getByText('Waiting on the Manifest team')).toBeTruthy()
+    expect(within(ubc!).getByText('Waiting on UBC’s identity team')).toBeTruthy()
+    // Never its place in a line it is not in.
+    expect(team!.textContent).not.toMatch(/in line/)
+    expect(team!.querySelector('.mf-chip.mf-is-waiting')).not.toBeNull()
     plain()
   })
 
@@ -704,6 +734,7 @@ describe('working on it together (F6b Task 7)', () => {
         updatedAt: '2026-09-28T20:04:00.000Z',
         line: null,
         by: SAM,
+        waitsOn: null,
       },
       {
         id: 'c-1',
@@ -713,6 +744,7 @@ describe('working on it together (F6b Task 7)', () => {
         updatedAt: '2026-09-27T20:00:00.000Z',
         line: null,
         by: { id: ME.id, name: ME.displayName },
+        waitsOn: null,
       },
     ]
     await open(`/apps/${SLUG}/conversations`, stage({ rows }))

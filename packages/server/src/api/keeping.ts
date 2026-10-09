@@ -2,7 +2,13 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
 import type { Person } from '../identity.js'
-import { fromOf, gapsOf, linesOf, questionsOf } from '../keeping/happenings.js'
+import {
+  changeWaitsOf,
+  fromOf,
+  gapsOf,
+  linesOf,
+  questionsOf,
+} from '../keeping/happenings.js'
 import type { Handed, Keeper } from '../keeping/keeper.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { Store } from '../store/db.js'
@@ -151,11 +157,14 @@ export function registerKeeping(
   function needsOn(kept: KeptApp, personId: string, now: number): Need[] {
     const app = refOf(kept)
     const needs: Need[] = []
+    // F6b Task 14 (D14.3): a round stopped for a new detail whose change is with someone else.
+    const change = changeWaitsOf(store.historyOf(kept.projectId))
     for (const conversation of store.listConversationsOn(kept.projectId, personId)) {
       const chip = chipOf(
         conversation,
         store.latestRun(conversation.id),
         hub.busy(conversation.id),
+        change,
       )
       if (chip === 'attention')
         needs.push({

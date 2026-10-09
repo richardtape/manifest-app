@@ -6,11 +6,13 @@ import type { Config } from '../config.js'
 import { idleKeeper, type Keeper } from '../keeping/keeper.js'
 import { createConversationTokens } from '../platform/project.js'
 import { openStore, type Conversation, type Run, type Store } from '../store/db.js'
+import type { RunDetail } from '../store/runs.js'
 import type { KeptMember } from '../store/keeping.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { DRY_RUN_FIX_WORDS, FIX_WORDS, OUTAGE_FIX_WORDS } from './apps.js'
 import { createHub, publishState, type Hub } from './events.js'
 import { pieceOf } from './piece-state.js'
+import { NO_DETAIL } from './round-state.js'
 import { LIMITS, type AppConversation, type Progress } from './progress.js'
 import {
   ALICE,
@@ -680,6 +682,7 @@ describe('GET /api/apps/:projectId/conversations: every piece of work on it', ()
         },
       },
       by: { id: ALICE.id, name: ALICE.displayName },
+      waitsOn: null,
     })
     expect(rows[2]?.line).toBeNull()
     // Bob has none on it.
@@ -708,6 +711,79 @@ describe('GET /api/apps/:projectId/conversations: every piece of work on it', ()
   it('without a session is 401', async () => {
     const s = setUp()
     expect((await s.get(`/api/apps/${PROJECT}/conversations`, '')).statusCode).toBe(401)
+  })
+
+  describe('F6b Task 14 (D14.3): a round stopped for a new detail, while a change to production’s registration is with someone else', () => {
+    /** The round stopped at a detail UBC has not registered (Task 9's needs). */
+    const stuck = (s: Setup, needs: NonNullable<RunDetail['needs']> = DETAIL) => {
+      const made = first(s, 'building')
+      s.store.saveRun({ ...runOf(made.id, 'needs-you'), detail: { ...NO_DETAIL, needs } })
+      return made
+    }
+    const DETAIL = { kind: 'detail' as const, details: ['sn'] }
+    let n = 0
+    const happened = (s: Setup, type: string, detail: unknown, at: string) =>
+      s.store.addHistory({ id: `h-${++n}`, projectId: PROJECT, at, type, detail })
+    const chips = async (s: Setup) =>
+      (
+        (await s.get(`/api/apps/${PROJECT}/conversations`)).json() as AppConversation[]
+      ).map((r) => [r.chip, r.waitsOn])
+
+    it('nothing sent: it needs its person', async () => {
+      const s = setUp()
+      stuck(s)
+      expect(await chips(s)).toEqual([['attention', null]])
+    })
+
+    it('with the Manifest team, then with UBC’s identity team: it waits on them, and says on whom', async () => {
+      const s = setUp()
+      stuck(s)
+      happened(
+        s,
+        'iam_registration.sent',
+        { environment: 'production', sentFrom: 'active' },
+        '2026-10-08T17:15:00.000Z',
+      )
+      expect(await chips(s)).toEqual([['waiting', 'team']])
+      happened(
+        s,
+        'iam_registration.submitted',
+        { environment: 'production', changeRequest: true },
+        '2026-10-09T19:00:00.000Z',
+      )
+      expect(await chips(s)).toEqual([['waiting', 'ubc']])
+      happened(
+        s,
+        'iam_registration.returned',
+        { environment: 'production', to: 'active' },
+        '2026-10-10T19:00:00.000Z',
+      )
+      expect(await chips(s)).toEqual([['attention', null]])
+    })
+
+    it('another need of its round still needs its person, whatever the registration', async () => {
+      const s = setUp()
+      stuck(s, { kind: 'moves' })
+      happened(
+        s,
+        'iam_registration.sent',
+        { environment: 'production', sentFrom: 'active' },
+        '2026-10-08T17:15:00.000Z',
+      )
+      expect(await chips(s)).toEqual([['attention', null]])
+    })
+
+    it('staging’s registration with the team is not this one', async () => {
+      const s = setUp()
+      stuck(s)
+      happened(
+        s,
+        'iam_registration.sent',
+        { environment: 'staging', sentFrom: 'draft' },
+        '2026-10-08T17:15:00.000Z',
+      )
+      expect(await chips(s)).toEqual([['attention', null]])
+    })
   })
 })
 

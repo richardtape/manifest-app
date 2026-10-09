@@ -344,3 +344,33 @@ export function questionsOf(entries: HistoryEntry[], now: number): WaitingQuesti
     ]
   })
 }
+
+/** F6b TASK 14 (D14.3): a change to production's registration, with the Manifest team or UBC. */
+export type ChangeWaits = { on: 'team' | 'ubc'; since: string } | null
+
+/**
+ * F6b TASK 14 (D14.3): WHO HAS A CHANGE TO PRODUCTION'S REGISTRATION, from history, which the keeper
+ * already writes, as `questionsOf` reads a question. Production's newest event says, a draft passed
+ * over (it sends nothing): sent, the Manifest team's; filed with UBC (`submitted`), or recorded
+ * `submitted`, UBC's; handed back or answered, nobody else's. A `recorded` `change_requested` names
+ * no side (FE-47: UBC's questions, or a change filed directly), so it is the person's, as before.
+ */
+export function changeWaitsOf(entries: HistoryEntry[]): ChangeWaits {
+  // Recorded `submitted` after the team filed it is UBC's since the filing: read on, older.
+  let recordedAt: string | null = null
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!
+    if (!entry.type.startsWith('iam_registration.')) continue
+    const detail = detailOf(entry)
+    if (detail.environment !== 'production' || entry.type === 'iam_registration.drafted')
+      continue
+    if (entry.type === 'iam_registration.submitted') return { on: 'ubc', since: entry.at }
+    if (entry.type === 'iam_registration.recorded' && detail.state === 'submitted') {
+      recordedAt = entry.at
+      continue
+    }
+    if (recordedAt !== null) return { on: 'ubc', since: recordedAt }
+    return entry.type === 'iam_registration.sent' ? { on: 'team', since: entry.at } : null
+  }
+  return recordedAt === null ? null : { on: 'ubc', since: recordedAt }
+}

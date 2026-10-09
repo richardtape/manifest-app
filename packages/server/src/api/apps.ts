@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Line } from '../build/line.js'
 import type { Config } from '../config.js'
+import { changeWaitsOf, type ChangeWaits } from '../keeping/happenings.js'
 import type { Keeper } from '../keeping/keeper.js'
 import type { FixEnvironment } from '../platform/instances.js'
 import type { ConversationTokens, Made, Projects } from '../platform/project.js'
@@ -205,12 +206,28 @@ export function titleOf(words: string): string {
 /** What the platform refused, as the page is told: the token's, or the platform's absence. */
 const NOT_THE_TOKENS = new Set([401, 403, 404])
 
+/**
+ * F6b TASK 14 (D14.3): ON WHOM A ROUND STOPPED FOR A NEW DETAIL WAITS, while a change to production's
+ * registration is with the Manifest team or UBC (`changeWaitsOf`, from the kept history): null for any
+ * other conversation, or when the change is its person's to ask for.
+ */
+export function waitsOnOf(
+  run: Run | undefined,
+  change: ChangeWaits,
+): 'team' | 'ubc' | null {
+  if (change === null || run?.status !== 'needs-you') return null
+  return run.detail?.needs?.kind === 'detail' ? change.on : null
+}
+
 /** The five states, for a row of the app's conversations (`20-states.md`). */
 export function chipOf(
   conversation: Conversation,
   run: Run | undefined,
   busy: boolean,
+  change: ChangeWaits = null,
 ): Chip {
+  if (conversation.state === 'building' && waitsOnOf(run, change) !== null)
+    return 'waiting'
   switch (conversation.state) {
     case 'waiting':
       return 'waiting'
@@ -349,21 +366,24 @@ export function registerApps(
       const members = store.members(projectId)
       const member = members.some((m) => m.userId === who.person.id)
       if (!member && members.length > 0) return []
+      const change = changeWaitsOf(store.historyOf(projectId))
       return store
         .listConversationsOn(projectId, member ? null : who.person.id)
         .map((conversation): AppConversation => {
           const busy = hub.busy(conversation.id)
+          const run = store.latestRun(conversation.id)
           return {
             id: conversation.id,
             title: conversation.title,
             state: conversation.state,
-            chip: chipOf(conversation, store.latestRun(conversation.id), busy),
+            chip: chipOf(conversation, run, busy, change),
             updatedAt: conversation.updatedAt,
             line: lineOf(store, conversation, hub.busy),
             by: {
               id: conversation.personId,
               name: store.personName(conversation.personId),
             },
+            waitsOn: conversation.state === 'building' ? waitsOnOf(run, change) : null,
           }
         })
     },

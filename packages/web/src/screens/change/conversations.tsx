@@ -19,7 +19,10 @@ const t = words.together
 function said(row: AppConversation, me: string): string {
   switch (row.chip) {
     case 'waiting':
-      return c.waiting(row.line?.place ?? 1)
+      // F6b Task 14 (D14.3): a new detail asked for waits on whoever has it, never in a line.
+      return row.waitsOn === null
+        ? c.waiting(row.line?.place ?? 1)
+        : words.building.chip.waitingOn[row.waitsOn]
     case 'steady':
       return c.built
     case 'notyet':

@@ -18,6 +18,8 @@ type Context = {
   id: string
   /** The adoption note's question 10: a platform administrator who is not a member did it. */
   administrator: Administrator | null
+  /** F6b Task 14 (D14.5): told of their own work instead, so not told this too. */
+  except?: ReadonlySet<string>
 }
 
 /** An email's words, before it has a recipient: what it says, and the one page it links to. */
@@ -161,7 +163,7 @@ const textOf = (body: string, link: string, lastLine: string) =>
 export function emailsFor(happening: Happening, context: Context): Outgoing[] {
   const one = said(happening, context)
   if (one === null) return []
-  const { app, members, origin } = context
+  const { app, members, origin, except } = context
   const skip = untold(happening)
   const text = textOf(
     one.body,
@@ -171,7 +173,10 @@ export function emailsFor(happening: Happening, context: Context): Outgoing[] {
   return members
     .filter(
       (member) =>
-        member.role === 'owner' && member.email !== '' && !skip.has(member.userId),
+        member.role === 'owner' &&
+        member.email !== '' &&
+        !skip.has(member.userId) &&
+        !(except?.has(member.email) ?? false),
     )
     .map((member) => ({
       key: {
@@ -233,6 +238,33 @@ export function questionEmails(
         ),
       }
     })
+}
+
+/**
+ * F6b TASK 14 (D14.5): A LONG WAIT OVER (D3's kind), once to the person of each conversation whose
+ * round stopped for a new detail, when UBC's answer on production's registration is recorded:
+ * linked to that conversation, keyed by the event and the conversation.
+ */
+export function answeredEmails(context: {
+  app: KeptApp
+  origin: string
+  id: string
+  waiting: { conversation: Conversation; to: string }[]
+}): Outgoing[] {
+  const { app, origin, id, waiting } = context
+  return waiting.map(({ conversation, to }) => ({
+    key: {
+      kind: 'over',
+      happening: `${app.projectId}:${id}:${conversation.id}`,
+      recipient: to,
+    },
+    subject: w.detailAnswered.subject(app.name),
+    text: textOf(
+      w.detailAnswered.body(app.name, conversation.title),
+      appPage(origin, app, `/conversations/${encodeURIComponent(conversation.id)}`),
+      w.lastLine.asked(app.name),
+    ),
+  }))
 }
 
 /** Decision 14: the person whose work it is, keyed as the keeper asks (by run, or by wait). */

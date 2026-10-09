@@ -1378,7 +1378,13 @@ describe('your work is waiting (Decision 14)', () => {
   async function waiting(
     state: 'built' | 'building',
     status: Run['status'],
-    options: { kept?: boolean; person?: string; change?: boolean } = {},
+    options: {
+      kept?: boolean
+      person?: string
+      change?: boolean
+      /** F6b Task 14: what its round stopped for. */
+      needs?: NonNullable<Run['detail']>['needs']
+    } = {},
   ) {
     const t = setUp()
     for (const id of [ALICE, BOB])
@@ -1397,7 +1403,12 @@ describe('your work is waiting (Decision 14)', () => {
         words: 'Add a word count.',
         fix: null,
       })
-    t.store.saveRun(runOf(conversation.id, status))
+    t.store.saveRun({
+      ...runOf(conversation.id, status),
+      ...(options.needs === undefined
+        ? {}
+        : { detail: { ...NO_DETAIL, needs: options.needs } }),
+    })
     // The first replay over: what is heard after it is news (the app's past otherwise).
     t.open()[0]?.handlers.replayed!({ ids: [], overlapped: false })
     return { ...t, conversation }
@@ -1824,6 +1835,134 @@ describe('your work is waiting (Decision 14)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('F6b Task 14: a round stopped for a new detail, its change asked for (D14.3, D14.5)', () => {
+    const DETAIL = { kind: 'detail' as const, details: ['sn'] }
+    let h = 0
+    /** Production's registration, as the keeper kept its events. */
+    const kept = (t: { store: Store }, type: string, detail: unknown) =>
+      t.store.addHistory({
+        id: `k-${++h}`,
+        projectId: P1,
+        at: new Date(NOW.getTime() - HOUR).toISOString(),
+        type,
+        detail,
+      })
+    const withTeam = (t: { store: Store }) =>
+      kept(t, 'iam_registration.sent', { environment: 'production', sentFrom: 'active' })
+    const withUbc = (t: { store: Store }) =>
+      kept(t, 'iam_registration.submitted', {
+        environment: 'production',
+        changeRequest: true,
+      })
+    const recorded = (n: number, environment = 'production', state = 'active') =>
+      event(n, 'iam_registration.recorded', {
+        state,
+        environment,
+        entityId: 'sp',
+        externalTicketRef: 'IAM-1',
+        attributeCount: 5,
+      })
+
+    describe('the minute’s we need you', () => {
+      beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+      afterEach(() => void vi.useRealTimers())
+
+      it('with the Manifest team, or with UBC’s identity team: no we need you', async () => {
+        for (const asked of [withTeam, withUbc]) {
+          const t = await waiting('building', 'needs-you', { needs: DETAIL })
+          asked(t)
+          t.keeper.workEnded(t.conversation)
+          await aMinute()
+          expect(t.sent).toEqual([])
+        }
+      })
+
+      it('nothing asked for yet: we need you, as before', async () => {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL })
+        t.keeper.workEnded(t.conversation)
+        await aMinute()
+        expect(told(t)).toEqual([
+          { to: 'alice@example.test', subject: 'Reading responses: we need you' },
+        ])
+      })
+    })
+
+    it('a day with UBC’s identity team is not still waiting for you', async () => {
+      scanTimers()
+      try {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL })
+        withUbc(t)
+        t.later(25 * HOUR)
+        t.keeper.start()
+        vi.advanceTimersByTime(2 * HOUR)
+        await settle()
+        expect(t.sent).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('UBC’s answer recorded: its person told once, linked to their work; the other owner as F6 tells them', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+      withUbc(t)
+      const handlers = t.open()[0]!.handlers
+      handlers.event(recorded(7))
+      handlers.event(recorded(7))
+      await settle()
+      expect(told(t)).toEqual([
+        {
+          to: 'bob@example.test',
+          subject: "Reading responses: UBC's identity team answered",
+        },
+        {
+          to: 'alice@example.test',
+          subject: "Reading responses: UBC's identity team answered",
+        },
+      ])
+      const bobs = t.sent[0]!.text
+      expect(bobs).toContain(
+        `UBC's identity team answered about the new detail "${t.conversation.title}" needs for Reading responses. We can carry on where it stopped, in the conversation:`,
+      )
+      expect(bobs).toContain(
+        `${ORIGIN}/apps/reading-responses/conversations/${t.conversation.id}`,
+      )
+      expect(bobs).toContain(
+        "You're getting this because you asked us to work on Reading responses.",
+      )
+      expect(t.sent[1]!.text).toContain(
+        "UBC's identity team registered Reading responses.",
+      )
+    })
+
+    it('an owner whose work waits is told the once, of their work, never F6’s email too', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL })
+      withTeam(t)
+      t.open()[0]!.handlers.event(recorded(8))
+      await settle()
+      expect(told(t)).toEqual([
+        {
+          to: 'alice@example.test',
+          subject: "Reading responses: UBC's identity team answered",
+        },
+      ])
+      expect(t.sent[0]!.text).toContain(`/conversations/${t.conversation.id}`)
+    })
+
+    it('staging’s answer, UBC’s questions, or no work waiting on a detail: F6’s email alone', async () => {
+      for (const [one, needs] of [
+        [recorded(9, 'staging'), DETAIL],
+        [recorded(10, 'production', 'change_requested'), DETAIL],
+        [recorded(11), { kind: 'moves' as const }],
+      ] as const) {
+        const t = await waiting('building', 'needs-you', { needs, person: BOB })
+        t.open()[0]!.handlers.event(one)
+        await settle()
+        expect(t.sent.map(({ to }) => to)).toEqual(['alice@example.test'])
+        expect(t.sent[0]!.text).not.toContain('/conversations/')
+      }
+    })
   })
 })
 

@@ -279,6 +279,16 @@ export const mailWords = {
     ) =>
       `${tokenName === null ? agentUnnamed(whose) : agentNamed(whose, tokenName)} asked to ${actionWords(action, app)}. It stops waiting at ${clockOf(expiresAt)} on ${dayOf(expiresAt)}. Answer it on its page:`,
   },
+  /**
+   * F6b TASK 14 (D14.5): A LONG WAIT OVER, to the person whose work stopped for a new detail, when
+   * UBC's answer is recorded. F6's subject; the body ours, for Rich. The event names no attribute,
+   * so it says *answered*, never *agreed*: the conversation's card says which.
+   */
+  detailAnswered: {
+    subject: (app: string) => `${app}: UBC's identity team answered`,
+    body: (app: string, title: string) =>
+      `UBC's identity team answered about the new detail "${title}" needs for ${app}. We can carry on where it stopped, in the conversation:`,
+  },
   aDay: {
     subject: (app: string) => `${app}: still waiting for you`,
     body: (app: string, title: string, since: string) =>

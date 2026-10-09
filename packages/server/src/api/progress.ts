@@ -97,6 +97,11 @@ export interface AppConversation {
    * reader's, the page works out from `me.id`.
    */
   by: { id: string; name: string }
+  /**
+   * F6b Task 14 (D14.3): a round stopped for a new detail whose change is with the Manifest team
+   * (`team`) or UBC's identity team (`ubc`), so its chip is `waiting`; null otherwise.
+   */
+  waitsOn: 'team' | 'ubc' | null
 }
 
 /** One follow-up question (moment 3): `choices` when the answers are few, else null. */

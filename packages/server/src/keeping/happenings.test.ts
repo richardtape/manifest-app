@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Happening } from '../api/progress.js'
 import type { HistoryEntry, KeptMember } from '../store/keeping.js'
-import { fromOf, gapsOf, happeningOf, linesOf, questionsOf } from './happenings.js'
+import {
+  changeWaitsOf,
+  fromOf,
+  gapsOf,
+  happeningOf,
+  linesOf,
+  questionsOf,
+} from './happenings.js'
 
 /**
  * F6 TASK 4: WHAT HAPPENED, AS A PERSON READS IT. `history` keeps each event as the platform sent
@@ -840,5 +847,92 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
 
   it('is never a line of the history (what happened is the platform’s; a question is a need)', () => {
     expect(happeningOf(asked(Q1))).toBeNull()
+  })
+})
+
+describe('changeWaitsOf: a change to production’s registration still with someone else (F6b Task 14, D14.3)', () => {
+  const DAY1 = '2026-10-08T17:15:00.000Z'
+  const DAY2 = '2026-10-09T19:00:00.000Z'
+  const DAY3 = '2026-10-12T19:00:00.000Z'
+  const sent = (at = DAY1, environment = 'production', sentFrom = 'active') =>
+    entry('iam_registration.sent', { environment, sentFrom }, at)
+  const filed = (at = DAY2, environment = 'production') =>
+    entry(
+      'iam_registration.submitted',
+      {
+        environment,
+        sentAt: '2026-10-09',
+        externalTicketRef: 'IAM-1',
+        changeRequest: true,
+      },
+      at,
+    )
+  const recorded = (state: string, at = DAY3, environment = 'production') =>
+    entry(
+      'iam_registration.recorded',
+      {
+        state,
+        environment,
+        entityId: 'sp',
+        externalTicketRef: 'IAM-1',
+        attributeCount: 5,
+      },
+      at,
+    )
+  const returned = (at = DAY2) =>
+    entry('iam_registration.returned', { environment: 'production', to: 'active' }, at)
+  const drafted = (at: string) =>
+    entry('iam_registration.drafted', { environment: 'production' }, at)
+
+  it('nothing sent is nobody else’s', () => {
+    expect(changeWaitsOf([])).toBeNull()
+    expect(changeWaitsOf([entry('project.launched', { instanceId: I1 })])).toBeNull()
+  })
+
+  it('sent: with the Manifest team, since the send', () => {
+    expect(changeWaitsOf([sent()])).toEqual({ on: 'team', since: DAY1 })
+  })
+
+  it('filed by the team, or recorded submitted: with UBC’s identity team, since then', () => {
+    expect(changeWaitsOf([sent(), filed()])).toEqual({ on: 'ubc', since: DAY2 })
+    expect(changeWaitsOf([sent(), filed(), recorded('submitted')])).toEqual({
+      on: 'ubc',
+      since: DAY2,
+    })
+  })
+
+  it('handed back, or UBC’s answer recorded, is theirs again', () => {
+    expect(changeWaitsOf([sent(), returned()])).toBeNull()
+    expect(changeWaitsOf([sent(), filed(), recorded('active')])).toBeNull()
+    expect(changeWaitsOf([sent(), filed(), recorded('change_requested')])).toBeNull()
+  })
+
+  it('a draft changes nothing: it is passed over', () => {
+    expect(changeWaitsOf([sent(), drafted(DAY2)])).toEqual({ on: 'team', since: DAY1 })
+    expect(changeWaitsOf([sent(), returned(), drafted(DAY3)])).toBeNull()
+  })
+
+  it('staging’s are not production’s: they are passed over', () => {
+    expect(changeWaitsOf([sent(DAY1, 'staging')])).toBeNull()
+    expect(changeWaitsOf([sent(), recorded('active', DAY3, 'staging')])).toEqual({
+      on: 'team',
+      since: DAY1,
+    })
+  })
+
+  it('a send again after a hand-back is with the team from the new send', () => {
+    expect(changeWaitsOf([sent(), returned(), sent(DAY3)])).toEqual({
+      on: 'team',
+      since: DAY3,
+    })
+  })
+
+  it('a detail it cannot read is passed over, never a crash', () => {
+    expect(
+      changeWaitsOf([sent(), entry('iam_registration.recorded', null, DAY3)]),
+    ).toEqual({
+      on: 'team',
+      since: DAY1,
+    })
   })
 })
