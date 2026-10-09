@@ -727,7 +727,7 @@ async function agent() {
     'Students join through their course, not through an agent.',
   )
   await page.press('No')
-  await page.untilWords('You said no, and it has been told.', 'main', 30_000)
+  await page.untilWords("You said no. It'll find out next time it tries.", 'main', 30_000)
   const answered = (await questionsOf(owner, projectId)).find(
     (q) => q.id === waiting[0]?.id,
   )
