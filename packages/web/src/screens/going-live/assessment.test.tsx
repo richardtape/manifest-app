@@ -327,8 +327,19 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
   })
 
   it('a field holding its suggestion says so; one with none is empty and says what to do', async () => {
-    show(DRAFTED)
-    const [first, second] = await screen.findAllByRole('textbox')
+    // What is kept arrives after the fields are drawn (m172: under load it always may).
+    show(
+      DRAFTED,
+      fakes({
+        view: () =>
+          new Promise<AssessmentView>((resolve) =>
+            setTimeout(() => resolve(SUGGESTED), 200),
+          ),
+      }),
+    )
+    // The fields are drawn at once; what is kept fills them when it arrives (m172).
+    await screen.findByDisplayValue(SUGGESTION)
+    const [first, second] = screen.getAllByRole('textbox')
     expect((first as HTMLTextAreaElement).value).toBe(SUGGESTION)
     expect(first!.getAttribute('aria-describedby')).toBeTruthy()
     const hint = (field: HTMLElement) =>
