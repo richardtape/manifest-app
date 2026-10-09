@@ -48,7 +48,6 @@ const steps = (over: Partial<StepsInput> = {}) =>
     readiness: fixtures.LAUNCH_READINESS,
     now: NOW,
     timeZone: V,
-    sending: false,
     ...over,
   })
 const cards = () => [...document.querySelectorAll<HTMLElement>('.mf-clockitem')]
@@ -89,24 +88,25 @@ describe('Steps: one card at a time (D2)', () => {
       )
   })
 
-  it('nothing on file: step 1 the card, not started, with F5’s admission; steps 2 and 3 say what they wait for', () => {
+  it('nothing on file: step 1 the card, theirs to start, F5’s admission gone for good (Task 7); steps 2 and 3 say what they wait for', () => {
     render(<Steps steps={steps({ records: NOTHING, readiness: UNMET })} />)
     expect(cards()).toHaveLength(1)
     const [card] = cards()
     expect(card!.querySelector('.mf-chip')?.textContent).toBe(s.notStarted)
+    expect(card!.querySelector('.mf-chip')?.classList.contains('mf-is-attention')).toBe(
+      true,
+    )
     expect(card!.textContent).toContain(s.duration)
-    expect(card!.textContent).toContain(s.admission.title)
-    expect(card!.textContent).toContain(s.admission.body)
-    expect(card!.textContent).toContain(s.assessment.body)
-    // "We fill in what Manifest knows; you answer the rest." is untrue until something can be sent.
-    expect(card!.textContent).not.toContain(s.assessment.yours)
+    expect(card!.textContent).not.toContain('Manifest can’t start this one for you yet.')
+    expect(card!.textContent).not.toContain('the Manifest team does it by hand')
+    expect(card!.textContent).toContain(`${s.assessment.body} ${s.assessment.yours}`)
     const [, second, third] = items()
     expect(second!.textContent).toContain(s.waitsFor.assessment)
     expect(third!.textContent).toContain(s.waitsFor.staging)
-    expect(second!.textContent).not.toContain(s.nothingCounting)
+    expect(second!.textContent).not.toContain(s.nothingStarted)
   })
 
-  it('part one: nothing to press on any step, and nothing needs you (No stopgap)', () => {
+  it('the steps themselves draw nothing to press: a card’s action is its caller’s (Tasks 6, 7)', () => {
     for (const given of [
       steps(),
       steps({ records: NOTHING, readiness: UNMET }),
@@ -114,7 +114,6 @@ describe('Steps: one card at a time (D2)', () => {
     ]) {
       render(<Steps steps={given} />)
       expect(list().querySelector('a, button')).toBeNull()
-      expect(list().querySelector('.mf-is-attention')).toBeNull()
       cleanup()
     }
   })

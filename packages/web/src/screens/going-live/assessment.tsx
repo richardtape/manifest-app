@@ -11,9 +11,11 @@ import { pressFailed, type Notice } from '../change/press.js'
 import { countOf, tooLong } from '../limits.js'
 import { SUGGESTING } from '../making/token.js'
 import { SupportReference } from '../reference.js'
+import type { Stale } from './stale.js'
 import type { Step } from './steps.js'
 
 const w = words.goingLive.assessment
+const st = words.goingLive.stale
 type PA = Schemas['PrivacyAssessment']
 type Draft = Schemas['PrivacyAssessmentDraft']
 
@@ -53,7 +55,7 @@ export function draftViewOf(draft: Draft): DraftView {
 }
 
 /** No setState after the card has gone (F6 sitting 6's review). */
-function useLive() {
+export function useLive() {
   const live = useRef(true)
   useEffect(() => {
     live.current = true
@@ -69,7 +71,8 @@ function useLive() {
  * - **nothing on file, or sent back by the Privacy Office**: *[Start]* drafts it in the person's
  *   session (no step-up), then what follows is the draft's;
  * - **a draft theirs to check and send** (drafted, handed back, or drafted again): what Manifest
- *   filled in, behind a closed disclosure, and a field for each gap our agent suggests;
+ *   filled in, behind a closed disclosure, and a field for each gap our agent suggests; (Task 7) a
+ *   draft drawn from a version no longer on trying-out is drafted again, never sent;
  * - **sent** (with the Manifest team, or UBC): what they sent, read back from the record (FE-46),
  *   behind a closed disclosure.
  * Every press is theirs, fails through F6's `PressNotice`, and the page reads again after it.
@@ -79,6 +82,7 @@ export function AssessmentCard({
   platform,
   ours,
   project,
+  stale,
   expire,
   onChanged,
 }: {
@@ -86,6 +90,8 @@ export function AssessmentCard({
   platform: Platform
   ours: Ours
   project: Schemas['Project']
+  /** F5b Task 7: the page's reading of the record's draft (`staleOf`): `changed` is drafted again. */
+  stale: Stale
   expire: () => void
   onChanged: () => void
 }) {
@@ -120,10 +126,21 @@ export function AssessmentCard({
     }
   }
 
-  // The fields: a draft theirs to check and send, or the one [Start] just made while the page reads
-  // again; never once the reading has moved on (sent, or sent from elsewhere: the review's I1).
+  // The fields: a draft theirs to check and send, or the newer one [Start] (or [Draft it again]) just
+  // made while the page reads again; never once the reading has moved on (sent, or sent from
+  // elsewhere: the review's I1).
+  const theirs = step.action === 'check-and-send' ? record : null
+  const fresh = step.action === null ? null : made
   const toAnswer =
-    step.action === 'check-and-send' ? record : step.action === 'start' ? made : null
+    fresh?.draft == null
+      ? theirs
+      : theirs?.draft == null ||
+          Date.parse(fresh.draft.generatedAt) > Date.parse(theirs.draft.generatedAt)
+        ? fresh
+        : theirs
+  // (Task 7) Drawn from a version no longer on trying-out: drafted again, never sent. A draft this
+  // card just made is now's, whatever the page last read of the old one.
+  const changed = stale === 'changed' && toAnswer !== null && toAnswer === theirs
   const sent =
     (step.kind === 'sent' || step.kind === 'submitted') && record?.gapAnswers != null
       ? record
@@ -136,7 +153,34 @@ export function AssessmentCard({
           {w.draftedAgain}
         </p>
       ) : null}
-      {toAnswer?.draft != null ? (
+      {changed ? (
+        <>
+          <p className="body-small">{st.changed}</p>
+          {notice === undefined ? null : (
+            <div role="alert">
+              <Card tone="attention">
+                <PressNotice
+                  notice={notice}
+                  name={project.name ?? project.slug}
+                  couldnt={w.couldntStart}
+                  className="body-small"
+                />
+              </Card>
+            </div>
+          )}
+          <div className="going-live__row-action">
+            {drafting ? (
+              <span role="status">
+                <StateChip state="working" label={w.drafting} />
+              </span>
+            ) : (
+              <Button kind="primary" size="sm" onClick={() => void start()}>
+                {st.draftAgain}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : toAnswer?.draft != null ? (
         <Answering
           key={toAnswer.draft.generatedAt}
           draft={toAnswer.draft}

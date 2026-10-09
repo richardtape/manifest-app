@@ -829,7 +829,7 @@ export const words = {
       /** F5b (D2): the design's *Words for Rich*. */
       body: 'Three things other people answer, one after another, and each may take several days. Going live shows where each one is.',
       button: 'Going live',
-      /** F5b part two: while step 1 has nothing on file, and something can be sent. */
+      /** F5b: while step 1 has nothing on file. */
       start: 'Start them',
     },
     /**
@@ -883,7 +883,7 @@ export const words = {
       assessment: {
         title: 'A privacy assessment',
         body: 'Your app keeps what students write, so UBC’s Privacy Office looks at it first.',
-        /** Said only once there is something to start (part two, Decision 3): untrue before. */
+        /** Said since there is something to start (FE-46, Decision 3). */
         yours: 'We fill in what Manifest knows; you answer the rest.',
         with: 'With UBC’s Privacy Office',
         whose: 'UBC’s Privacy Office',
@@ -921,12 +921,7 @@ export const words = {
         team: 'the Manifest team',
       },
       notStarted: 'Not started',
-      nothingCounting: 'Nothing counting yet',
       duration: 'May take several days',
-      admission: {
-        title: 'Manifest can’t start this one for you yet.',
-        body: 'For now the Manifest team does it by hand, and this card shows where it has got to.',
-      },
       /** The day it went to UBC: "since 7 October". */
       since: (day: string) => `since ${day}`,
       /** (FE-46) The day it went to the Manifest team: "sent 5 October". */
@@ -941,8 +936,6 @@ export const words = {
             ? 'waiting 1 day'
             : `waiting ${days} days`,
       withTeam: 'With the Manifest team',
-      /** Part one: what would be theirs is the Manifest team's until there is somewhere to send it. */
-      teamHasIt: 'The Manifest team has it.',
       /** Rich, 2026-09-30: a change on file with UBC (`change_requested` from `active`). */
       changeAsked: (day: string | null) =>
         day === null ? 'A change' : `A change, recorded ${day}`,
@@ -957,13 +950,12 @@ export const words = {
       handedBackNote: 'They’ll be in touch about why.',
       runOut: {
         said: 'Its registration has run out.',
-        who: 'The Manifest team renews it.',
-        /** Part two: theirs to send again. */
+        /** Theirs to send again. */
         again: 'Check it again and send it.',
       },
-      /** Part two: nothing on file, and theirs to start. */
+      /** Nothing on file, and theirs to start. */
       nothingStarted: 'Nothing started.',
-      /** Part two: drafted, not sent. */
+      /** Drafted, not sent. */
       ready: 'Ready for you to check and send.',
       readyChip: 'Ready for you',
       needsChange: 'The newest version needs it changed.',
@@ -1046,6 +1038,48 @@ export const words = {
         'hosting.repository':
           'May the names of the people who change your app be kept outside Canada?',
       },
+    },
+    /**
+     * F5b TASK 7: THE REGISTRATIONS' CARDS (the design's §2, *Words for Rich*, approved with the plan),
+     * and **ours, for Rich**, where it asks words of us: a registration's send that fails (it keeps
+     * no answers), and an attribute we have no words for. *[Start]*, its working words, the send and
+     * *"drafted again"* are the assessment's.
+     */
+    registration: {
+      whatItAsks: 'What it asks UBC for',
+      /** Each attribute the platform names, in our words, keyed on its name (Decision 14). */
+      attributes: {
+        ubcEduCwlPuid:
+          'a number that tells each person apart, so the app knows them when they come back',
+        mail: 'their email address',
+        givenName: 'their first name',
+        sn: 'their last name',
+        eduPersonAffiliation: 'whether they’re a student, faculty or staff',
+        eduPersonPrincipalName: 'their CWL name, to match them with another UBC system',
+        uid: 'their CWL name, to match them with another UBC system',
+      },
+      /** Ours, for Rich: an attribute nothing reads whose name we have no words for. */
+      something: 'one more thing about each person',
+      /** `it` is an attribute in our words: "their last name". */
+      unused: (it: string) =>
+        `Your app asks UBC for ${it}, but nothing in it uses it. UBC’s identity team will ask why.`,
+      takeOut: 'Take it out',
+      /** [Take it out]'s change, in their name (the design's §2). */
+      takeOutWords: (it: string) =>
+        `Stop asking UBC for ${it}: nothing in the app uses it.`,
+      takingOut: 'Opening a conversation',
+      couldntTakeOut: 'We couldn’t open that conversation just now. Nothing is lost.',
+      /** Ours, for Rich: the assessment's "…your answers are kept." has no answers here. */
+      couldntSend: 'We couldn’t send it just now. Nothing is lost.',
+      whatYouSent: 'What you sent',
+    },
+    /** F5b Task 7: a draft that no longer says what would be sent, told by structure (Decision 12). */
+    stale: {
+      changed: 'Your app has changed since this was drafted.',
+      beforeApproval: 'Drafted before the assessment was approved.',
+      nothingOnTryingOut:
+        'Put a version on your trying-out address first: this is drawn from it.',
+      draftAgain: 'Draft it again',
     },
     shortJobs: {
       title: 'Short jobs, for the end',

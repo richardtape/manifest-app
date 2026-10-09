@@ -6,7 +6,7 @@ import type { Platform } from '../../platform/api.js'
 import { refusalOf, refusedLine } from '../../platform/refusal.js'
 import { linkTo, remember, TABS, type Tab } from '../../router.js'
 import { words } from '../../words.js'
-import { phraseOf, stepOf } from '../going-live/steps.js'
+import { phraseOf, stepsOf } from '../going-live/steps.js'
 import { TroubleNotice, type Trouble } from '../trouble.js'
 import { asServed } from '../your-apps/model.js'
 import { Hostname } from '../your-apps/your-apps.js'
@@ -312,7 +312,8 @@ export function Preview({
  * TRYING-OUT'S REGISTRATION, IN A WORD (F5b, Decision 5): registered once UBC's identity team has
  * (its record `active`), **or when nothing needs registering** (an app that signs nobody in, as the
  * steps say: the review's I4); else the step's state for the line, or none when the records could
- * not be read.
+ * not be read. (Task 7) Read as the sequence places it, so a step they cannot take yet is *not
+ * started yet*, never theirs.
  */
 function registrationOf(
   recorded: { records: Schemas['LaunchRecords']; at: Date } | 'unread' | undefined,
@@ -321,13 +322,12 @@ function registrationOf(
 ): Registration {
   if (recorded === undefined) return { state: 'reading' }
   if (recorded === 'unread') return { state: 'not', phrase: null }
-  const step = stepOf('staging', {
+  const step = stepsOf({
     records: recorded.records,
-    items,
+    readiness: { items },
     now: recorded.at,
     timeZone,
-    sending: false,
-  })
+  })[1]
   return recorded.records.stagingRegistration?.state === 'active' ||
     step.kind === 'not-needed'
     ? { state: 'registered' }

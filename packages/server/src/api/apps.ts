@@ -97,8 +97,17 @@ function outageOf(value: unknown): Outage | undefined {
   return Date.parse(from) < Date.parse(to) ? { from, to } : undefined
 }
 
+/** The words a change asks in, and what it answers: an administrator's refusal, or an attribute. */
+type Words = {
+  words: string
+  token: string
+  refusal: { approvalId: string } | null
+  attribute: { name: string } | null
+}
+
 /**
  * `{ words, token }`, `{ words, token, refusal: { approvalId } }` (*[Talk it through]*: F5 Task 8),
+ * `{ words, token, attribute: { name } }` (*[Take it out]*: F5b Task 7, the name held to `DETAIL`),
  * `{ fix: { incidentId, environment? }, token }` (`staging` when absent, as F4's; `production`
  * for the live address: F5 Decision 13), `{ fix: { dryRun }, token }` (F5 Task 7) or
  * `{ fix: { outage: { from, to } }, token }` (F6 Decision 9), and nothing else; each may carry its
@@ -108,7 +117,7 @@ function changeOf(
   body: unknown,
 ):
   | ((
-      | { words: string; token: string; refusal: { approvalId: string } | null }
+      | Words
       | { incidentId: string; environment: FixEnvironment; token: string }
       | { dryRun: DryRunEvidence; token: string }
       | { outage: Outage; token: string }
@@ -129,7 +138,7 @@ function changeOf(
 function askedOf(
   body: Record<string, unknown>,
 ):
-  | { words: string; token: string; refusal: { approvalId: string } | null }
+  | Words
   | { incidentId: string; environment: FixEnvironment; token: string }
   | { dryRun: DryRunEvidence; token: string }
   | { outage: Outage; token: string }
@@ -138,7 +147,9 @@ function askedOf(
   const { token } = body
   if (typeof token !== 'string' || !TOKEN.test(token)) return undefined
   if ('words' in body) {
-    if (keys !== ('refusal' in body ? 3 : 2)) return undefined
+    // One of what it answers at most: a refusal, or an attribute.
+    const answers = ['refusal', 'attribute'].filter((key) => key in body).length
+    if (answers > 1 || keys !== 2 + answers) return undefined
     const { words } = body
     if (typeof words !== 'string' || words.length > LIMITS.description) return undefined
     let refusal: { approvalId: string } | null = null
@@ -149,7 +160,17 @@ function askedOf(
       if (typeof approvalId !== 'string' || !ID.test(approvalId)) return undefined
       refusal = { approvalId }
     }
-    return words.trim() === '' ? undefined : { words: words.trim(), token, refusal }
+    let attribute: { name: string } | null = null
+    if ('attribute' in body) {
+      const asked = body['attribute']
+      if (!isObject(asked) || Object.keys(asked).length !== 1) return undefined
+      const { name } = asked
+      if (typeof name !== 'string' || !DETAIL.test(name)) return undefined
+      attribute = { name }
+    }
+    return words.trim() === ''
+      ? undefined
+      : { words: words.trim(), token, refusal, attribute }
   }
   if (keys !== 2) return undefined
   const { fix } = body
@@ -298,6 +319,9 @@ export function registerApps(
                   ? { incidentId: asked.incidentId, environment: 'production' }
                   : { incidentId: asked.incidentId },
         ...('words' in asked && asked.refusal !== null ? { refusal: asked.refusal } : {}),
+        ...('words' in asked && asked.attribute !== null
+          ? { attribute: asked.attribute }
+          : {}),
       } satisfies Asked)
       tokens.put(change.id, asked.token)
       if (asked.tokenId !== null)
@@ -411,6 +435,22 @@ export function registerApps(
       if (who === undefined) return reply
       const { projectId, approvalId } = request.params
       const id = store.changeForRefusal(projectId, approvalId, who.person.id)
+      if (id === undefined) return refuse(reply, 404, 'NOT_FOUND')
+      return { id }
+    },
+  )
+
+  // [TAKE IT OUT] AGAIN (F5b Task 7, Decision 13): the change we are already making for this
+  // attribute, so the press opens it rather than starting a second. One set aside is not under way.
+  app.get<{ Params: { projectId: string; name: string } }>(
+    '/api/apps/:projectId/attributes/:name/conversation',
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      const { projectId, name } = request.params
+      const id = DETAIL.test(name)
+        ? store.changeForAttribute(projectId, name, who.person.id)
+        : undefined
       if (id === undefined) return refuse(reply, 404, 'NOT_FOUND')
       return { id }
     },

@@ -33,6 +33,11 @@ export interface Asked {
    * pressed again it opens this one (the final review's I1). Absent on every other change.
    */
   refusal?: { approvalId: string }
+  /**
+   * F5b Task 7: a change started by *[Take it out]* stops asking UBC for this attribute, so pressed
+   * again it opens this one (Decision 13). Absent on every other change.
+   */
+  attribute?: { name: string }
 }
 
 /** F6 Decision 9: when the live address stopped answering, and when it answered again. */

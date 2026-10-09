@@ -222,6 +222,10 @@ function stage(start: Partial<World> = {}) {
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: never,
+    getSpec: never,
     getEnvironment: never,
   }
   const theirs: Ours = {
@@ -260,6 +264,7 @@ function stage(start: Partial<World> = {}) {
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
     changeForRefusal: () => Promise.resolve(null),
+    changeForAttribute: () => Promise.resolve(null),
     keeping: never,
     handWatch: never,
     minted: never,

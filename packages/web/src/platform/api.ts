@@ -28,6 +28,16 @@ export interface Platform {
   getProject(projectId: string): Promise<Schemas['Project']>
   getRelease(releaseId: string): Promise<Schemas['Release']>
   /**
+   * F5b TASK 7 (S1: M4, measured on 7100): a release names no commit, so the version on trying-out's
+   * commit is its build's (`release.buildId`), which the assessment's and production's drafts name.
+   */
+  getBuild(buildId: string): Promise<Schemas['Build']>
+  /**
+   * F5b TASK 7 (S1: M4): the newest valid manifest and its commit, which staging's draft is drawn
+   * from. It answers the LAST validation: a refusal claims nothing stale.
+   */
+  getSpec(projectId: string): Promise<Schemas['Spec']>
+  /**
    * THE PREVIEW (F4 Task 5, Decision 2), in the person's session: an app's three addresses, each
    * with `instance`, *"the instance the hostname reaches"*. A bare array (F4 M1).
    */
@@ -155,6 +165,29 @@ export interface Platform {
     body: Schemas['SendPrivacyAssessmentRequest'],
     idempotencyKey: string,
   ): Promise<Schemas['PrivacyAssessment']>
+  /**
+   * A REGISTRATION, DRAFTED (F5b Task 7), in the person's session: what it asks UBC for, and why,
+   * drawn from the app. One `Idempotency-Key` per press. Refused `409 LAUNCH_NOT_CWL` for an app
+   * that signs nobody in (S1: M2), `409 LAUNCH_RECORD_SUBMITTED` while the Manifest team or UBC
+   * has it.
+   */
+  draftIamRegistration(
+    projectId: string,
+    environment: 'staging' | 'production',
+    idempotencyKey: string,
+  ): Promise<Schemas['IamRegistration']>
+  /**
+   * SENT TO THE MANIFEST TEAM (FE-46 as it landed), in the person's session: the draft they read
+   * (`draftGeneratedAt`). One `Idempotency-Key` per press. Refused `409` with `LAUNCH_DRAFT_CHANGED`,
+   * `LAUNCH_DRAFT_STALE`, `LAUNCH_DRAFT_REQUIRED`, `LAUNCH_PIA_NOT_APPROVED`,
+   * `LAUNCH_STAGING_NOT_REGISTERED`, `LAUNCH_TRANSITION_INVALID` or (FE-47) `LAUNCH_CHANGE_EMPTY`.
+   */
+  sendIamRegistration(
+    projectId: string,
+    environment: 'staging' | 'production',
+    body: Schemas['SendLaunchRecordRequest'],
+    idempotencyKey: string,
+  ): Promise<Schemas['IamRegistration']>
   /** Each secret's name, `declared` and `set`, as fields: never a value (F4 S1: M1). */
   listAppSecrets(environmentId: string): Promise<Schemas['AppSecretList']>
   /**
@@ -301,6 +334,20 @@ export function createPlatform(options: {
       return unwrap(
         await client.GET('/v1/releases/{releaseId}', { params: { path: { releaseId } } }),
         'getRelease',
+      )
+    },
+    async getBuild(buildId) {
+      return unwrap(
+        await client.GET('/v1/builds/{buildId}', { params: { path: { buildId } } }),
+        'getBuild',
+      )
+    },
+    async getSpec(projectId) {
+      return unwrap(
+        await client.GET('/v1/projects/{projectId}/spec', {
+          params: { path: { projectId } },
+        }),
+        'getSpec',
       )
     },
     async listEnvironments(projectId) {
@@ -472,6 +519,35 @@ export function createPlatform(options: {
           },
         ),
         'sendPrivacyAssessment',
+      )
+    },
+    async draftIamRegistration(projectId, environment, idempotencyKey) {
+      return unwrap(
+        await client.POST(
+          '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/draft',
+          {
+            params: {
+              path: { projectId, environment },
+              header: { 'Idempotency-Key': idempotencyKey },
+            },
+          },
+        ),
+        'draftIamRegistration',
+      )
+    },
+    async sendIamRegistration(projectId, environment, body, idempotencyKey) {
+      return unwrap(
+        await client.POST(
+          '/v1/projects/{projectId}/launch-records/iam-registration/{environment}/send',
+          {
+            params: {
+              path: { projectId, environment },
+              header: { 'Idempotency-Key': idempotencyKey },
+            },
+            body,
+          },
+        ),
+        'sendIamRegistration',
       )
     },
     async listAppSecrets(environmentId) {

@@ -222,6 +222,10 @@ function stage(
     requestApproval: () => new Promise(() => undefined),
     draftPrivacyAssessment: () => new Promise(() => undefined),
     sendPrivacyAssessment: () => new Promise(() => undefined),
+    draftIamRegistration: () => new Promise(() => undefined),
+    sendIamRegistration: () => new Promise(() => undefined),
+    getBuild: () => new Promise(() => undefined),
+    getSpec: () => new Promise(() => undefined),
     getEnvironment: () => new Promise(() => undefined),
     listMembers: () => new Promise(() => undefined),
     revokeToken: (tokenId) => {
@@ -290,6 +294,7 @@ function stage(
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
     changeForRefusal: () => new Promise(() => undefined),
+    changeForAttribute: () => new Promise(() => undefined),
     // F6 Task 8: the Keeping watch is asked about after Make it; it never answers unless a test says.
     keeping: (projectId) => {
       calls.push(['keeping', projectId])

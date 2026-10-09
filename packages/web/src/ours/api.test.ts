@@ -370,6 +370,58 @@ describe('Talk it through (F5 Task 8, the final review’s I1)', () => {
   })
 })
 
+describe('[Take it out] (F5b Task 7, Decision 13)', () => {
+  const PROJECT = '22222222-2222-4222-8222-222222222222'
+  const SAID = 'Stop asking UBC for their last name: nothing in the app uses it.'
+
+  it('startChange sends our words, the attribute it takes out, and the token, in one request', async () => {
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'c-1' }), { status: 201 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    await createOurs().startChange(PROJECT, {
+      words: SAID,
+      attribute: { name: 'sn' },
+      token: 'mft_x',
+      tokenId: 'a0000000-0000-4000-8000-000000000001',
+    })
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual([
+      `/api/apps/${PROJECT}/conversations`,
+      'POST',
+      {
+        words: SAID,
+        attribute: { name: 'sn' },
+        token: 'mft_x',
+        tokenId: 'a0000000-0000-4000-8000-000000000001',
+      },
+    ])
+  })
+
+  it('changeForAttribute answers the change already under way for it, or null (404); the name is a path segment', async () => {
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'c-8' }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    expect(await createOurs().changeForAttribute(PROJECT, 'sn')).toEqual({ id: 'c-8' })
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe(
+      `/api/apps/${PROJECT}/attributes/sn/conversation`,
+    )
+    await createOurs().changeForAttribute(PROJECT, 'urn:oid:2.5.4.4/x')
+    expect((fetch.mock.calls[1] as unknown as [string])[0]).toBe(
+      `/api/apps/${PROJECT}/attributes/urn%3Aoid%3A2.5.4.4%2Fx/conversation`,
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { code: 'NOT_FOUND' } }), { status: 404 }),
+      ),
+    )
+    expect(await createOurs().changeForAttribute(PROJECT, 'sn')).toBeNull()
+  })
+})
+
 describe('the dry run’s fix (F5 Task 7)', () => {
   const PROJECT = '22222222-2222-4222-8222-222222222222'
   const REHEARSAL = '66666666-6666-4666-8666-666666666666'

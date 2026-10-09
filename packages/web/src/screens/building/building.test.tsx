@@ -158,6 +158,10 @@ function stage(
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: never,
+    getSpec: never,
     getEnvironment: never,
     listMembers:
       options.members === undefined
@@ -207,6 +211,7 @@ function stage(
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
     changeForRefusal: never,
+    changeForAttribute: never,
     keeping: never,
     handWatch: never,
     minted: never,

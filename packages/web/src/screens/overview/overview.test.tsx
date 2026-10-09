@@ -133,6 +133,10 @@ function stage(
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: never,
+    getSpec: never,
     getEnvironment: answer('getEnvironment', (id: string) =>
       environments.find((e) => e.id === id)!,
     ),
@@ -519,6 +523,57 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
       within(region).getByRole('link', { name: w.band.start }).getAttribute('href'),
     ).toBe(`/apps/${SLUG}/going-live`)
     // Its state is the current step's: needs you (the band's card drawn in that tone).
+    expect(
+      region.closest('.mf-card--attention') ??
+        region.querySelector('.mf-card--attention'),
+    ).not.toBeNull()
+  })
+
+  it('F5b Task 7: trying-out’s registration drafted, theirs to check and send, raises the need; the band says Going live, in that tone (Decision 15)', async () => {
+    ours({})
+    await open(
+      `/apps/${SLUG}`,
+      stage({
+        records: {
+          projectId: PROJECT.id,
+          privacyAssessment: {
+            ...fixtures.PRIVACY_ASSESSMENT,
+            state: 'approved',
+            approvedAt: '2026-09-21T19:00:00.000Z',
+          },
+          stagingRegistration: {
+            ...fixtures.STAGING_REGISTRATION,
+            registeredAt: null,
+            state: 'draft',
+            sentFrom: null,
+            sentAt: null,
+            sentBy: null,
+            submittedAt: null,
+            submittedBy: null,
+            package: fixtures.registrationPackage(
+              'staging',
+              'assessed',
+              '2026-09-29T16:30:00.000Z',
+            ),
+          },
+          iamRegistration: null,
+        },
+        readiness: {
+          ...fixtures.LAUNCH_READINESS,
+          items: fixtures.LAUNCH_READINESS.items.map((i) =>
+            i.id === 'iam-registration'
+              ? { ...i, state: 'unmet' as const, since: null }
+              : i.id === 'privacy-assessment'
+                ? { ...i, state: 'met' as const }
+                : i,
+          ),
+        },
+      }),
+    )
+    const needs = await screen.findByRole('region', { name: k.band.label })
+    expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+    const region = await screen.findByRole('region', { name: w.band.title })
+    expect(within(region).getByRole('link', { name: w.band.button })).toBeTruthy()
     expect(
       region.closest('.mf-card--attention') ??
         region.querySelector('.mf-card--attention'),

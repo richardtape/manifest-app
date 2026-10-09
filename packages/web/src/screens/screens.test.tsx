@@ -74,6 +74,15 @@ function platform(
       never) as Platform['draftPrivacyAssessment'],
     sendPrivacyAssessment: (answers.sendPrivacyAssessment ??
       never) as Platform['sendPrivacyAssessment'],
+    draftIamRegistration: (answers.draftIamRegistration ??
+      never) as Platform['draftIamRegistration'],
+    sendIamRegistration: (answers.sendIamRegistration ??
+      never) as Platform['sendIamRegistration'],
+    // F5b Task 7: a draft's staleness is read from these, so no page waits on them (ORIENTATION §7).
+    getBuild: (answers.getBuild ??
+      (() => Promise.resolve(fixtures.BUILD))) as Platform['getBuild'],
+    getSpec: (answers.getSpec ??
+      (() => Promise.resolve(fixtures.SPEC))) as Platform['getSpec'],
     getEnvironment: (answers.getEnvironment ?? never) as Platform['getEnvironment'],
     listMembers: (answers.listMembers ?? never) as Platform['listMembers'],
     revokeToken: (answers.revokeToken ?? never) as Platform['revokeToken'],
@@ -652,6 +661,41 @@ describe('Your apps: before your students can use it (Decision 3, moment 10)', (
                 i.id === 'privacy-assessment' || i.id === 'iam-registration'
                   ? { ...i, state: 'unmet' as const, since: null }
                   : i,
+              ),
+            }),
+        }}
+      />,
+    )
+    const band = await screen.findByRole('region', { name: k.band.label })
+    expect(band.textContent).toContain(k.band.goingLive('Mock course app'))
+  })
+
+  it('F5b Task 7: trying-out’s registration not started, the assessment approved, raises “something on its way to your students needs you” on Your apps (Decision 15)', async () => {
+    const k = words.keeping
+    render(
+      <App
+        platform={{
+          ...mockPlatform(),
+          getLaunchRecords: () =>
+            Promise.resolve({
+              projectId: fixtures.PROJECT_ID,
+              privacyAssessment: {
+                ...fixtures.PRIVACY_ASSESSMENT,
+                state: 'approved' as const,
+                approvedAt: '2026-09-21T19:00:00.000Z',
+              },
+              stagingRegistration: null,
+              iamRegistration: null,
+            }),
+          getLaunchReadiness: () =>
+            Promise.resolve({
+              ...fixtures.LAUNCH_READINESS,
+              items: fixtures.LAUNCH_READINESS.items.map((i) =>
+                i.id === 'iam-registration'
+                  ? { ...i, state: 'unmet' as const, since: null }
+                  : i.id === 'privacy-assessment'
+                    ? { ...i, state: 'met' as const }
+                    : i,
               ),
             }),
         }}

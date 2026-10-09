@@ -183,6 +183,10 @@ function stage(
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: never,
+    getSpec: never,
     getEnvironment: never,
     listMembers: never,
     revokeToken: never,
@@ -768,5 +772,57 @@ describe('no machinery, and never "It works" (C3)', () => {
       .catch(() => undefined)
     expect(machineryIn(wordsOn())).toEqual([])
     expect(document.body.textContent).not.toMatch(/it works/i)
+  })
+})
+
+/**
+ * F5b TASK 7: EVERY STEP IS THEIRS NOW, SO TRYING OUT READS ITS STEP AS THE SEQUENCE PLACES IT
+ * (`stepsOf`): its own move while the assessment is approved and nothing is on file; *not started
+ * yet* while the assessment is not, never *"waiting for you"* for a step they cannot take.
+ */
+describe('Trying out’s line, read from the sequence (F5b Task 7)', () => {
+  const NOTHING: Schemas['LaunchRecords'] = {
+    ...fixtures.LAUNCH_RECORDS,
+    stagingRegistration: null,
+    iamRegistration: null,
+  }
+  const unmet = (approved: boolean): Schemas['LaunchReadiness'] => ({
+    ...fixtures.LAUNCH_READINESS,
+    items: fixtures.LAUNCH_READINESS.items.map((i) =>
+      i.id === 'iam-registration'
+        ? { ...i, state: 'unmet' as const, since: null }
+        : i.id === 'privacy-assessment'
+          ? { ...i, state: approved ? ('met' as const) : ('unmet' as const) }
+          : i,
+    ),
+  })
+
+  it('the assessment with the Privacy Office, nothing on file for trying-out: not started yet', async () => {
+    await open(
+      `/apps/${SLUG}/preview?tab=trying-out`,
+      stage({ ...ON_TRYING_OUT, records: NOTHING, readiness: unmet(false) }),
+    )
+    await ready()
+    expect(await within(panel()).findByText(w.step('not started yet'))).toBeTruthy()
+  })
+
+  it('the assessment approved, nothing on file for trying-out: waiting for them', async () => {
+    await open(
+      `/apps/${SLUG}/preview?tab=trying-out`,
+      stage({
+        ...ON_TRYING_OUT,
+        records: {
+          ...NOTHING,
+          privacyAssessment: {
+            ...fixtures.PRIVACY_ASSESSMENT,
+            state: 'approved',
+            approvedAt: '2026-09-21T19:00:00.000Z',
+          },
+        },
+        readiness: unmet(true),
+      }),
+    )
+    await ready()
+    expect(await within(panel()).findByText(w.step('waiting for you'))).toBeTruthy()
   })
 })

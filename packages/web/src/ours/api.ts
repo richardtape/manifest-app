@@ -225,6 +225,8 @@ export interface Ours {
       | { words: string }
       /** F5 Task 8: *[Talk it through]*, answering an administrator's refusal. */
       | { words: string; refusal: { approvalId: string } }
+      /** F5b Task 7: *[Take it out]*, our words, and the attribute it stops asking UBC for. */
+      | { words: string; attribute: { name: string } }
       /** A fix of ours: absent `environment` is trying-out's (F4); the live address's says so. */
       | { fix: { incidentId: string; environment?: 'production' } }
       /** F5 Task 7: a dry run that signed nobody in, and what it saw. */
@@ -252,6 +254,11 @@ export interface Ours {
    * none, null. So *[Talk it through]* pressed again opens it (F5 Task 8, the final review's I1).
    */
   changeForRefusal(projectId: string, approvalId: string): Promise<{ id: string } | null>
+  /**
+   * The change we are already making to stop asking UBC for this attribute, unless it was set
+   * aside; none, null. So *[Take it out]* pressed again opens it (F5b Task 7, Decision 13).
+   */
+  changeForAttribute(projectId: string, name: string): Promise<{ id: string } | null>
   /**
    * The fix we are already making for this dry run, unless it was set aside; none, null. So
    * *[Fix it]* pressed again opens it (F5 Task 7).
@@ -444,6 +451,18 @@ export function createOurs(): Ours {
         const found = (await call(
           'GET',
           `/api/apps/${encodeURIComponent(projectId)}/refusals/${encodeURIComponent(approvalId)}/conversation`,
+        )) as { id?: unknown } | undefined
+        return typeof found?.id === 'string' ? { id: found.id } : null
+      } catch (error) {
+        if (error instanceof OurRefusal && error.status === 404) return null
+        throw error
+      }
+    },
+    changeForAttribute: async (projectId, name) => {
+      try {
+        const found = (await call(
+          'GET',
+          `/api/apps/${encodeURIComponent(projectId)}/attributes/${encodeURIComponent(name)}/conversation`,
         )) as { id?: unknown } | undefined
         return typeof found?.id === 'string' ? { id: found.id } : null
       } catch (error) {

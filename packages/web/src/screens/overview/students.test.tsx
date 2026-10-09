@@ -139,6 +139,10 @@ function stage(world: Partial<World> = {}) {
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: never,
+    getSpec: never,
     getEnvironment: answer('getEnvironment', (id: string) =>
       environments.find((e) => e.id === id)!,
     ),

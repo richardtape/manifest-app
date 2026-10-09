@@ -13,7 +13,9 @@ import { RowView } from './row.js'
 import { SignOff, type Decided } from './sign-off.js'
 import { Steps } from './step-card.js'
 import { AssessmentCard } from './assessment.js'
-import { SENDING, stepsOf, type Step } from './steps.js'
+import { RegistrationCard } from './registration.js'
+import { staleOf, type Stale } from './stale.js'
+import { stepsOf, type Step } from './steps.js'
 
 const g = words.goingLive
 
@@ -24,6 +26,8 @@ type Seen = {
   createdAt: string | null
   /** F5b: the three steps in UBC's order, one current (D2). */
   steps: [Step, Step, Step]
+  /** F5b Task 7: whether the current step's draft still says what would be sent (Decision 12). */
+  stale: Stale
   rows: Row[]
   /** The candidate's sign-off, for *[Talk it through]*'s words (Task 8). */
   decided: Decided
@@ -85,6 +89,7 @@ async function read(
   let decided: Decided = null
   let unread: Trouble | null = null
   let signed: string | null = null
+  let release: Schemas['Release'] | undefined
   const id = readiness.candidateReleaseId
   if (id !== null) {
     const same = before?.candidate?.releaseId === id
@@ -106,18 +111,20 @@ async function read(
       // A session that ended has thrown (settle): anything else is said with a reference (m11).
       unread = refusalOf(approval!.reason) as Trouble
     }
-    createdAt = settle(candidate!)?.createdAt ?? (same ? before!.createdAt : null)
+    release = settle(candidate!)
+    createdAt = release?.createdAt ?? (same ? before!.createdAt : null)
     // "the version from 18 September, 3:12pm" → "18 September, 3:12pm"; undated → null.
     version = createdAt === null ? null : whenOf(createdAt, now, timeZone)
   }
   const production = settle(environments!)?.find((e) => e.kind === 'production')
+  // F5b: each step reads its record and its checklist item, never "Done" while the item is unmet;
+  // each is theirs to start and send (Task 7).
+  const steps = stepsOf({ records, readiness, now, timeZone })
   return {
     version,
     createdAt,
-    // F5b: each step reads its record and its checklist item, never "Done" while the item is unmet.
-    // Sitting 3 (FE-46 landed): the assessment is theirs to start and send; each registration keeps
-    // F5's admission until its card is built (Task 7).
-    steps: stepsOf({ records, readiness, now, timeZone, sending: SENDING }),
+    steps,
+    stale: await staleFor(platform, project, steps, records, id, release),
     rows: rowsOf(readiness, {
       hostname: production?.hostname ?? null,
       approval: decided,
@@ -135,6 +142,51 @@ async function read(
         : { releaseId: readiness.candidateReleaseId, when: version ?? null },
     production,
   }
+}
+
+/**
+ * F5b TASK 7: THE CURRENT STEP'S DRAFT, STILL WHAT WOULD BE SENT? (Decision 12, Review Focus 2). Read
+ * only for a draft theirs to check and send (S1: M4): trying-out's against the newest valid manifest
+ * (`getSpec`), the assessment's and the students' against the version on trying-out's build
+ * (`getBuild`); a read that fails claims nothing. The students' address with nothing on trying-out
+ * needs no read.
+ */
+async function staleFor(
+  platform: Platform,
+  project: Schemas['Project'],
+  steps: readonly Step[],
+  records: Schemas['LaunchRecords'],
+  candidateReleaseId: string | null,
+  release: Schemas['Release'] | undefined,
+): Promise<Stale> {
+  const step = steps.find((s) => s.current)
+  if (step === undefined) return null
+  const record = step.record
+  const drafted =
+    step.action !== 'check-and-send' || record === null
+      ? null
+      : 'draft' in record
+        ? record.draft
+        : record.package
+  const read = async <T,>(ask: () => Promise<T>) =>
+    settle((await Promise.allSettled([Promise.resolve().then(ask)]))[0]!)
+  let candidateCommit: string | null = null
+  let specCommit: string | null = null
+  if (drafted !== null && step.id === 'staging')
+    specCommit = (await read(() => platform.getSpec(project.id)))?.commitSha ?? null
+  else if (drafted !== null && release !== undefined)
+    candidateCommit =
+      (await read(() => platform.getBuild(release.buildId)))?.commitSha ?? null
+  const assessment = records.privacyAssessment
+  return staleOf({
+    step: step.id,
+    drafted,
+    candidateCommit,
+    specCommit,
+    candidateReleaseId,
+    approvedReference:
+      assessment?.state === 'approved' ? assessment.externalTicketRef : null,
+  })
 }
 
 /**
@@ -341,13 +393,26 @@ export function GoingLive({
           seen={seen}
           tryingOut={tryingOut}
           card={(step) =>
-            // F5b Task 6: the assessment's card; none on a switched-off app (Decision 16).
-            off || step.id !== 'assessment' ? null : (
+            // F5b Tasks 6 and 7: each step's card; none on a switched-off app (Decision 16).
+            off ? null : step.id === 'assessment' ? (
               <AssessmentCard
                 step={step}
                 platform={platform}
                 ours={ours}
                 project={project}
+                stale={seen.stale}
+                expire={expire}
+                onChanged={readAgain}
+              />
+            ) : (
+              <RegistrationCard
+                key={step.id}
+                step={step}
+                environment={step.id}
+                platform={platform}
+                ours={ours}
+                project={project}
+                stale={seen.stale}
                 expire={expire}
                 onChanged={readAgain}
               />

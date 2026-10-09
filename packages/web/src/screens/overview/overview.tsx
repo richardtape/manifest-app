@@ -8,7 +8,7 @@ import { refusalOf, refusedLine } from '../../platform/refusal.js'
 import { linkTo, remember, TABS, type Tab, type Then } from '../../router.js'
 import { words } from '../../words.js'
 import { rowsOf, type Five } from '../going-live/checklist.js'
-import { bandOf, needsThem, SENDING, stepsOf } from '../going-live/steps.js'
+import { bandOf, needsThem, stepsOf } from '../going-live/steps.js'
 import { HowWeKeepWatch } from '../keeping/how.js'
 import { dayWords, needsStillTrue, type PageNeed } from '../keeping/lines.js'
 import { NeedsBand } from '../keeping/needs.js'
@@ -134,12 +134,12 @@ async function read(
     name: project.name ?? project.slug,
     slug: project.slug,
   }
-  // F5b: the steps, from both reads; none on a switched-off app (Decision 16). Sitting 3: the
-  // assessment is theirs to start and send.
+  // F5b: the steps, from both reads; none on a switched-off app (Decision 16). Each is theirs to
+  // start and send (Task 7).
   const steps =
     project.state === 'archived' || readiness === undefined || records === undefined
       ? null
-      : stepsOf({ records, readiness, now, timeZone, sending: SENDING })
+      : stepsOf({ records, readiness, now, timeZone })
   // The page's own (design §2, source 4): a Going live row theirs to do, or a step (F5b Decision
   // 15), before a launch.
   const goingLive: PageNeed[] =
@@ -162,7 +162,7 @@ async function read(
       return [{ tab, serving: servingFact(env, serving(env), timeZone) }]
     }),
     // F5b: from the steps; none on a switched-off app (Decision 16), and none unless both were read.
-    band: steps === null ? null : bandOf(steps, launched, SENDING),
+    band: steps === null ? null : bandOf(steps, launched),
     handed:
       launched && running
         ? await handOver(

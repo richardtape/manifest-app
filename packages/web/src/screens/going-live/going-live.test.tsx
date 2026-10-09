@@ -44,6 +44,44 @@ const CLOCKS_UNMET: Schemas['LaunchReadiness'] = {
   ),
 }
 
+/** F5b Task 7: the assessment approved, nothing else on file. */
+const APPROVED_ONLY: Schemas['LaunchRecords'] = {
+  ...NOTHING_RECORDED,
+  privacyAssessment: {
+    ...fixtures.PRIVACY_ASSESSMENT,
+    state: 'approved',
+    approvedAt: '2026-09-25T19:00:00.000Z',
+    externalTicketRef: 'PIA-2026-0088',
+  },
+}
+const PIA_MET: Schemas['LaunchReadiness'] = {
+  ...CLOCKS_UNMET,
+  items: CLOCKS_UNMET.items.map((i) =>
+    i.id === 'privacy-assessment' ? { ...i, state: 'met' as const } : i,
+  ),
+}
+/** A registration drafted (FE-46 1.8.0: never sent), from the mock's package at a stage. */
+const draftedIam = (
+  environment: 'staging' | 'production',
+  stage: 'drafted' | 'assessed' = 'assessed',
+): Schemas['IamRegistration'] => ({
+  ...(environment === 'staging'
+    ? fixtures.STAGING_REGISTRATION
+    : fixtures.IAM_REGISTRATION),
+  registeredAttributes: [],
+  registeredAt: null,
+  certFingerprint: null,
+  certExpiresAt: null,
+  state: 'draft',
+  externalTicketRef: null,
+  sentFrom: null,
+  sentAt: null,
+  sentBy: null,
+  submittedAt: null,
+  submittedBy: null,
+  package: fixtures.registrationPackage(environment, stage, '2026-09-29T16:30:00.000Z'),
+})
+
 const refused = (status: number, code: string) =>
   new ManifestApiError(status, { error: { code, message: 'x' } } as never, 'test')
 const never = () => new Promise<never>(() => undefined)
@@ -98,6 +136,10 @@ function stage(
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
+    draftIamRegistration: never,
+    sendIamRegistration: never,
+    getBuild: answer('getBuild', () => fixtures.BUILD),
+    getSpec: answer('getSpec', () => fixtures.SPEC),
     getEnvironment: answer('getEnvironment', (id: string) =>
       environments.find((e) => e.id === id)!,
     ),
@@ -304,7 +346,7 @@ describe('the page: letting your students in (moment 11)', () => {
     expect(c!.querySelector('.mf-is-attention')).not.toBeNull()
     expect(c!.textContent).toContain(g.steps.duration)
     expect(c!.textContent).toContain(g.steps.assessment.yours)
-    expect(c!.textContent).not.toContain(g.steps.admission.title)
+    expect(c!.textContent).not.toContain('Manifest can’t start this one for you yet.')
     expect(c!.querySelector('.mf-pulse, .mf-bar__fill--working')).toBeNull()
     const steps = screen.getByRole('list', { name: g.steps.label })
     expect(within(steps).getByRole('button', { name: g.assessment.start })).toBeTruthy()
@@ -322,31 +364,26 @@ describe('the page: letting your students in (moment 11)', () => {
     ])
   })
 
-  it('the assessment approved, trying-out’s not started: its card keeps F5’s admission and has nothing to press until its own card is built (Task 7)', async () => {
-    await open(
-      stage({
-        records: {
-          ...NOTHING_RECORDED,
-          privacyAssessment: {
-            ...fixtures.PRIVACY_ASSESSMENT,
-            state: 'approved',
-            approvedAt: '2026-09-25T19:00:00.000Z',
-          },
-        },
-        readiness: {
-          ...CLOCKS_UNMET,
-          items: CLOCKS_UNMET.items.map((i) =>
-            i.id === 'privacy-assessment' ? { ...i, state: 'met' as const } : i,
-          ),
-        },
-      }),
-    )
+  it('the assessment approved, trying-out’s not started (Task 7): its card needs them, F5’s admission gone for good, and [Start] drafts trying-out’s registration', async () => {
+    const s = await open(stage({ records: APPROVED_ONLY, readiness: PIA_MET }))
     await jobs()
     const [c] = clocks()
     expect(c!.textContent).toContain(g.steps.staging.title)
-    expect(c!.textContent).toContain(g.steps.admission.title)
+    expect(c!.querySelector('.mf-is-attention')).not.toBeNull()
+    expect(c!.textContent).not.toContain('Manifest can’t start this one for you yet.')
     const steps = screen.getByRole('list', { name: g.steps.label })
-    expect(steps.querySelector('a, button')).toBeNull()
+    expect([...steps.querySelectorAll('a, button')].map((b) => b.textContent)).toEqual([
+      g.assessment.start,
+    ])
+    const draftedWith: unknown[][] = []
+    s.platform.draftIamRegistration = (...args) => {
+      draftedWith.push(args)
+      return never()
+    }
+    await act(async () =>
+      within(steps).getByRole('button', { name: g.assessment.start }).click(),
+    )
+    expect(draftedWith).toEqual([[PROJECT.id, 'staging', expect.any(String)]])
   })
 
   it('switched off (Decision 16): every step and row says where it stands, and none has a button', async () => {
@@ -762,5 +799,145 @@ describe('minors m139: shown again, a read that fails in part keeps what it knew
       button.click()
     })
     expect(await screen.findByText(g.rows.approval.cantTell)).toBeTruthy()
+  })
+})
+
+/**
+ * F5b TASK 7: THE REGISTRATIONS' CARDS ON THE PAGE, AND A STALE DRAFT TOLD BY STRUCTURE (Decision
+ * 12; S1: M4): trying-out's draft against the newest valid manifest (`getSpec`), the students'
+ * against the version on trying-out's build (`getRelease` → `getBuild`); read only for a draft theirs
+ * to check and send.
+ */
+describe('the registrations’ cards (F5b Task 7)', () => {
+  const st = g.stale
+  const STAGING_DRAFTED: Schemas['LaunchRecords'] = {
+    ...APPROVED_ONLY,
+    stagingRegistration: draftedIam('staging'),
+  }
+  const PRODUCTION_DRAFTED: Schemas['LaunchRecords'] = {
+    ...APPROVED_ONLY,
+    stagingRegistration: fixtures.STAGING_REGISTRATION,
+    iamRegistration: draftedIam('production'),
+  }
+  /** Its words with the closed disclosures and hostnames left out (C3). */
+  const open$ = () => {
+    const copy = document.body.cloneNode(true) as HTMLElement
+    copy
+      .querySelectorAll('details:not([open]), .mono, .mock-banner')
+      .forEach((x) => x.remove())
+    return copy.textContent ?? ''
+  }
+
+  it('trying-out’s drafted, from the newest valid manifest: what it asks UBC for, and [Send it to the Manifest team]; getSpec read, never getBuild', async () => {
+    const s = await open(stage({ records: STAGING_DRAFTED, readiness: PIA_MET }))
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(g.registration.whatItAsks)).toBeTruthy()
+    expect(within(steps).getByRole('button', { name: g.assessment.send })).toBeTruthy()
+    expect(within(steps).queryByText(st.changed)).toBeNull()
+    expect(s.called('getSpec')).toEqual([[PROJECT.id]])
+    expect(s.called('getBuild')).toEqual([])
+    expect(machineryIn(open$())).toEqual([])
+  })
+
+  it('trying-out’s drafted from a manifest since replaced: changed, [Draft it again], no send', async () => {
+    const s = stage({ records: STAGING_DRAFTED, readiness: PIA_MET })
+    s.platform.getSpec = () =>
+      Promise.resolve({ ...fixtures.SPEC, commitSha: 'f'.repeat(40) })
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.changed)).toBeTruthy()
+    expect(within(steps).getByRole('button', { name: st.draftAgain })).toBeTruthy()
+    expect(within(steps).queryByRole('button', { name: g.assessment.send })).toBeNull()
+  })
+
+  it('trying-out’s drafted before the assessment was approved: says so, [Draft it again], no send', async () => {
+    await open(
+      stage({
+        records: {
+          ...APPROVED_ONLY,
+          stagingRegistration: draftedIam('staging', 'drafted'),
+        },
+        readiness: PIA_MET,
+      }),
+    )
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.beforeApproval)).toBeTruthy()
+    expect(within(steps).queryByRole('button', { name: g.assessment.send })).toBeNull()
+  })
+
+  it('getSpec refused: claims nothing stale, and the send stands', async () => {
+    const s = stage({ records: STAGING_DRAFTED, readiness: PIA_MET })
+    s.platform.getSpec = () => Promise.reject(refused(422, 'SPEC_INVALID'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(
+      await within(steps).findByRole('button', { name: g.assessment.send }),
+    ).toBeTruthy()
+    expect(within(steps).queryByText(st.changed)).toBeNull()
+    warn.mockRestore()
+  })
+
+  it('the students’ drafted from the version on trying-out: read through its build; the same commit, sendable', async () => {
+    const s = await open(stage({ records: PRODUCTION_DRAFTED, readiness: PIA_MET }))
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(
+      await within(steps).findByRole('button', { name: g.assessment.send }),
+    ).toBeTruthy()
+    expect(s.called('getBuild')).toEqual([[CANDIDATE.buildId]])
+    expect(s.called('getSpec')).toEqual([])
+  })
+
+  it('the students’ drafted from a version no longer on trying-out: changed, [Draft it again]', async () => {
+    const s = stage({ records: PRODUCTION_DRAFTED, readiness: PIA_MET })
+    s.platform.getBuild = () =>
+      Promise.resolve({ ...fixtures.BUILD, commitSha: 'e'.repeat(40) })
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.changed)).toBeTruthy()
+    expect(within(steps).queryByRole('button', { name: g.assessment.send })).toBeNull()
+  })
+
+  it('the students’ with nothing on trying-out: says so, and nothing to press', async () => {
+    await open(
+      stage({
+        records: {
+          ...APPROVED_ONLY,
+          stagingRegistration: fixtures.STAGING_REGISTRATION,
+          iamRegistration: null,
+        },
+        readiness: { ...PIA_MET, candidateReleaseId: null },
+      }),
+    )
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.nothingOnTryingOut)).toBeTruthy()
+    expect(steps.querySelector('a, button')).toBeNull()
+  })
+
+  it('the assessment’s draft drawn from a version no longer on trying-out: changed there too', async () => {
+    const s = stage({
+      records: {
+        ...NOTHING_RECORDED,
+        privacyAssessment: {
+          ...fixtures.PRIVACY_ASSESSMENT,
+          state: 'draft',
+          reviewer: null,
+          approvedAt: null,
+          externalTicketRef: null,
+          sentAt: null,
+          sentBy: null,
+          gapAnswers: null,
+          submittedAt: null,
+          submittedBy: null,
+          draft: fixtures.assessmentDraft('2026-09-29T16:30:00.000Z'),
+        },
+      },
+      readiness: CLOCKS_UNMET,
+    })
+    s.platform.getBuild = () =>
+      Promise.resolve({ ...fixtures.BUILD, commitSha: 'e'.repeat(40) })
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.changed)).toBeTruthy()
   })
 })

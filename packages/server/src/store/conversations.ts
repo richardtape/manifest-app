@@ -96,6 +96,15 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
     personId: string,
   ): string | undefined
   /**
+   * The person's change taking this attribute out of the app's sign-in, the latest, unless it was
+   * set aside: so *[Take it out]* pressed again opens it (F5b Task 7, Decision 13).
+   */
+  changeForAttribute(
+    projectId: string,
+    name: string,
+    personId: string,
+  ): string | undefined
+  /**
    * The person's fix for this dry run, the latest, unless it was set aside: so *[Fix it]* pressed
    * again opens it (F5 Task 7).
    */

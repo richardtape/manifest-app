@@ -7,7 +7,6 @@ import {
   dayWords,
   needsThem,
   phraseOf,
-  SENDING,
   stepOf,
   stepsOf,
   vancouverDays,
@@ -19,10 +18,9 @@ import {
  * THE THREE STEPS, IN UBC'S ORDER (F5b Task 2; the design's §1; D2): the privacy assessment, then the
  * trying-out address's registration, then the students' address's. Each step's state is read from
  * its own record (and, for the assessment and the students' address, its checklist item); the
- * current step is the first not done, and only it is a card. **Part one** (`sending: false`, Decision
- * 3) has nowhere to send a draft, so nothing is the person's to press, and every row the design marks
- * *needs you* is drawn as F5 draws it: not yet, or with the Manifest team. Waits are counted in
- * Vancouver days (Decision 2).
+ * current step is the first not done, and only it is a card. **Every step is the person's to start
+ * and send** (F5b Task 7: F5's admission gone for good, Decision 3). Waits are counted in Vancouver
+ * days (Decision 2).
  */
 const V = 'America/Vancouver'
 const TORONTO = 'America/Toronto'
@@ -95,7 +93,6 @@ const input = (over: Partial<StepsInput> = {}): StepsInput => ({
   readiness: readiness(),
   now: NOW,
   timeZone: V,
-  sending: false,
   ...over,
 })
 /** The step alone, as `stepsOf` computes it before it knows which one is current. */
@@ -106,7 +103,6 @@ const one = (id: Step['id'], over: Partial<StepsInput> = {}) => {
     items: i.readiness.items,
     now: i.now,
     timeZone: i.timeZone,
-    sending: typeof i.sending === 'boolean' ? i.sending : i.sending.includes(id),
   })
 }
 const UNMET_PIA = item('privacy-assessment', { state: 'unmet', since: null })
@@ -122,48 +118,7 @@ const NOT_CWL = item('iam-registration', {
   why: 'This app does not sign people in with CWL, so it needs no IAM registration.',
   since: null,
 })
-const NOT_STARTED = {
-  state: 'notyet',
-  chip: 'Not started',
-  label: 'Nothing counting yet',
-  meta: 'May take several days',
-  admission: true,
-  action: null,
-}
-
-describe('stepOf, part one (sending: false): nothing is theirs to press yet (Decision 3)', () => {
-  it.each(['assessment', 'staging', 'production'] as const)(
-    '%s, nothing on file: not started, F5’s admission, no action',
-    (id) => {
-      const s = one(id, {
-        records: records({
-          privacyAssessment: null,
-          stagingRegistration: null,
-          iamRegistration: null,
-        }),
-        readiness: readiness(UNMET_PIA, UNMET_IAM),
-      })
-      expect(s).toMatchObject({
-        ...NOT_STARTED,
-        kind: 'nothing',
-        owner: 'the Manifest team',
-      })
-    },
-  )
-
-  it('a draft not sent is not started either, with the admission', () => {
-    const s = one('assessment', {
-      records: records({ privacyAssessment: draftedPia() }),
-      readiness: readiness(UNMET_PIA),
-    })
-    expect(s).toMatchObject({ ...NOT_STARTED, kind: 'drafted' })
-    expect(
-      one('staging', {
-        records: records({ stagingRegistration: draftedIam('staging', 'assessed') }),
-      }),
-    ).toMatchObject({ ...NOT_STARTED, kind: 'drafted' })
-  })
-
+describe('stepOf: what each record says', () => {
   it('with UBC: waiting, owned by whoever answers, since the day it was sent, counted in Vancouver days', () => {
     expect(one('assessment')).toMatchObject({
       kind: 'submitted',
@@ -173,7 +128,6 @@ describe('stepOf, part one (sending: false): nothing is theirs to press yet (Dec
       label: 'since 18 September',
       meta: 'waiting 17 days',
       days: 17,
-      admission: true,
       action: null,
     })
     const submittedAt = '2026-10-01T19:00:00.000Z'
@@ -212,59 +166,6 @@ describe('stepOf, part one (sending: false): nothing is theirs to press yet (Dec
       }),
     ).toMatchObject({ state: 'waiting', label: '', meta: '', days: null })
   })
-
-  it('UBC came back with questions: with the Manifest team, who has it (part one)', () =>
-    expect(
-      one('staging', {
-        records: records({
-          stagingRegistration: STAGING({
-            state: 'change_requested',
-            changeRequestedFrom: 'submitted',
-          }),
-        }),
-      }),
-    ).toMatchObject({
-      kind: 'asked',
-      state: 'waiting',
-      owner: 'the Manifest team',
-      chip: 'With the Manifest team',
-      label: 'UBC’s identity team asked about it.',
-      meta: 'The Manifest team has it.',
-      action: null,
-    }))
-
-  it('the assessment sent back (draft again, its day sent kept: S1 M1 read from the platform’s code): with the Manifest team', () =>
-    expect(
-      one('assessment', {
-        records: records({
-          privacyAssessment: PIA({ state: 'draft', approvedAt: null }),
-        }),
-        readiness: readiness(UNMET_PIA),
-      }),
-    ).toMatchObject({
-      kind: 'sent-back',
-      state: 'waiting',
-      owner: 'the Manifest team',
-      chip: 'With the Manifest team',
-      label: 'The Privacy Office sent it back.',
-      meta: 'The Manifest team has it.',
-      action: null,
-    }))
-
-  it('run out: with the Manifest team, in F5’s words', () =>
-    expect(
-      one('production', {
-        records: records({ iamRegistration: IAM({ state: 'expired' }) }),
-        readiness: readiness(UNMET_IAM),
-      }),
-    ).toMatchObject({
-      kind: 'expired',
-      state: 'waiting',
-      owner: 'the Manifest team',
-      chip: 'With the Manifest team',
-      label: 'Its registration has run out.',
-      meta: 'The Manifest team renews it.',
-    }))
 
   it('a change on file with UBC (from active): F5’s words, with UBC’s identity team, in Vancouver days since it was filed', () =>
     expect(
@@ -332,7 +233,6 @@ describe('stepOf, part one (sending: false): nothing is theirs to press yet (Dec
       chip: 'Done',
       label: 'Approved 3 October',
       meta: '',
-      admission: false,
       action: null,
     })
     // 2026-09-09T00:00Z is the evening of 8 September in Vancouver.
@@ -392,19 +292,18 @@ describe('stepOf, part one (sending: false): nothing is theirs to press yet (Dec
     }))
 })
 
-describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands', () => {
+describe('stepOf: what is theirs to start, or check and send', () => {
   const empty = records({
     privacyAssessment: null,
     stagingRegistration: null,
     iamRegistration: null,
   })
 
-  it('nothing on file: needs you, owned by you, [Start], no admission', () =>
+  it('nothing on file: needs you, owned by you, [Start]', () =>
     expect(
       one('assessment', {
         records: empty,
         readiness: readiness(UNMET_PIA),
-        sending: true,
       }),
     ).toMatchObject({
       kind: 'nothing',
@@ -412,7 +311,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       owner: 'you',
       label: 'Nothing started.',
       action: 'start',
-      admission: false,
     }))
 
   it('drafted, not sent: needs you, check it and send it', () =>
@@ -420,7 +318,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       one('assessment', {
         records: records({ privacyAssessment: draftedPia() }),
         readiness: readiness(UNMET_PIA),
-        sending: true,
       }),
     ).toMatchObject({
       kind: 'drafted',
@@ -428,7 +325,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       owner: 'you',
       label: 'Ready for you to check and send.',
       action: 'check-and-send',
-      admission: false,
     }))
 
   it('UBC’s questions, sent back, and run out: needs you, a new draft', () => {
@@ -439,7 +335,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
           changeRequestedFrom: 'submitted',
         }),
       }),
-      sending: true,
     })
     expect(asked).toMatchObject({
       state: 'attention',
@@ -454,7 +349,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
           privacyAssessment: PIA({ state: 'draft', approvedAt: null }),
         }),
         readiness: readiness(UNMET_PIA),
-        sending: true,
       }),
     ).toMatchObject({
       state: 'attention',
@@ -466,7 +360,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       one('production', {
         records: records({ iamRegistration: IAM({ state: 'expired' }) }),
         readiness: readiness(UNMET_IAM),
-        sending: true,
       }),
     ).toMatchObject({
       state: 'attention',
@@ -488,7 +381,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
       one('assessment', {
         records: records({ privacyAssessment: sent }),
         readiness: readiness(UNMET_PIA),
-        sending: true,
       }),
     ).toMatchObject({
       kind: 'sent',
@@ -530,7 +422,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
         one('assessment', {
           records: records({ privacyAssessment: handedBack(submittedAt) }),
           readiness: readiness(UNMET_PIA),
-          sending: true,
         }),
       ).toMatchObject({
         kind: 'handed-back',
@@ -540,7 +431,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
         label: 'The Manifest team handed it back.',
         note: 'They’ll be in touch about why.',
         action: 'check-and-send',
-        admission: false,
       }),
     )
     it('sent to UBC the same Vancouver day as the last send, then back: the Privacy Office’s', () =>
@@ -555,21 +445,8 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
             }),
           }),
           readiness: readiness(UNMET_PIA),
-          sending: true,
         }),
       ).toMatchObject({ kind: 'sent-back', label: 'The Privacy Office sent it back.' }))
-    it('part one (sending: false): with the Manifest team, nothing to press', () =>
-      expect(
-        one('assessment', {
-          records: records({ privacyAssessment: handedBack(null) }),
-          readiness: readiness(UNMET_PIA),
-        }),
-      ).toMatchObject({
-        kind: 'handed-back',
-        state: 'waiting',
-        owner: 'the Manifest team',
-        action: null,
-      }))
     it('sent back by the Office, or handed back, then drafted again (the draft newer than the last send): a fresh draft, check it and send it', () => {
       for (const submittedAt of [null, '2026-10-02T19:00:00.000Z'])
         expect(
@@ -585,7 +462,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
               }),
             }),
             readiness: readiness(UNMET_PIA),
-            sending: true,
           }),
           String(submittedAt),
         ).toMatchObject({
@@ -611,7 +487,6 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
             }),
           }),
           readiness: readiness(UNMET_PIA),
-          sending: true,
         }),
       ).toMatchObject({ kind: 'drafted', action: 'check-and-send' }))
     it('in another page’s sentence: waiting for you', () =>
@@ -620,19 +495,18 @@ describe('stepOf, part two (sending: true): what becomes theirs once FE-46 lands
           ...one('assessment', {
             records: records({ privacyAssessment: handedBack(null) }),
             readiness: readiness(UNMET_PIA),
-            sending: true,
           }),
         }),
       ).toBe('waiting for you'))
   })
 
-  it('with UBC, done and done-unmet read as in part one, without the admission', () => {
-    expect(one('assessment', { sending: true })).toMatchObject({
+  it('with UBC and done: nothing to press', () => {
+    expect(one('assessment')).toMatchObject({
       kind: 'submitted',
       state: 'waiting',
-      admission: false,
+      action: null,
     })
-    expect(one('staging', { sending: true })).toMatchObject({
+    expect(one('staging')).toMatchObject({
       kind: 'done',
       state: 'steady',
     })
@@ -767,7 +641,8 @@ describe('stepsOf: one sequence, one current step (D2; Review Focus 3)', () => {
     expect(steps[0]).toMatchObject({
       current: true,
       next: null,
-      label: 'Nothing counting yet',
+      label: 'Nothing started.',
+      action: 'start',
     })
     expect(steps[1]).toMatchObject({
       current: false,
@@ -871,7 +746,7 @@ describe('stepsOf: one sequence, one current step (D2; Review Focus 3)', () => {
     ])
   })
 
-  it('only the current step offers an action: a later step that would need them is not yet (part two)', () => {
+  it('only the current step offers an action: a later step that would need them is not yet', () => {
     const steps = stepsOf(
       input({
         records: records({
@@ -880,7 +755,6 @@ describe('stepsOf: one sequence, one current step (D2; Review Focus 3)', () => {
           iamRegistration: null,
         }),
         readiness: readiness(UNMET_PIA, UNMET_IAM),
-        sending: true,
       }),
     )
     expect(steps[0]).toMatchObject({ current: true, state: 'attention', action: 'start' })
@@ -905,7 +779,7 @@ const STAGES: [string, StepsInput, (steps: [Step, Step, Step]) => void][] = [
     }),
     (s) => {
       expect(s.map((x) => x.current)).toEqual([true, false, false])
-      expect(s[0]).toMatchObject({ kind: 'nothing', admission: true })
+      expect(s[0]).toMatchObject({ kind: 'nothing', state: 'attention', action: 'start' })
     },
   ],
   [
@@ -920,7 +794,11 @@ const STAGES: [string, StepsInput, (steps: [Step, Step, Step]) => void][] = [
     }),
     (s) => {
       expect(s.map((x) => x.current)).toEqual([true, false, false])
-      expect(s[0]).toMatchObject({ kind: 'drafted', state: 'notyet' })
+      expect(s[0]).toMatchObject({
+        kind: 'drafted',
+        state: 'attention',
+        action: 'check-and-send',
+      })
     },
   ],
   [
@@ -942,7 +820,11 @@ const STAGES: [string, StepsInput, (steps: [Step, Step, Step]) => void][] = [
     (s) => {
       expect(s.map((x) => x.current)).toEqual([false, true, false])
       expect(s[0]).toMatchObject({ kind: 'done', label: 'Approved 30 September' })
-      expect(s[1]).toMatchObject({ kind: 'drafted', state: 'notyet', admission: true })
+      expect(s[1]).toMatchObject({
+        kind: 'drafted',
+        state: 'attention',
+        action: 'check-and-send',
+      })
     },
   ],
   [
@@ -1003,55 +885,48 @@ describe('the property: exactly one current step while any is not done', () => {
   const piaItems = [UNMET_PIA, MET_PIA]
   const iamItems = [UNMET_IAM, item('iam-registration'), NOT_CWL]
 
-  it('holds over every record × item × sending, and only the first not done is current', () => {
+  it('holds over every record × item, and only the first not done is current', () => {
     let seen = 0
     for (const privacyAssessment of pias)
       for (const stagingRegistration of registrations('staging'))
         for (const iamRegistration of registrations('production'))
           for (const p of piaItems)
-            for (const i of iamItems)
-              for (const sending of [false, true]) {
-                const steps = stepsOf(
-                  input({
-                    records: records({
-                      privacyAssessment,
-                      stagingRegistration,
-                      iamRegistration,
-                    }),
-                    readiness: readiness(p, i),
-                    sending,
+            for (const i of iamItems) {
+              const steps = stepsOf(
+                input({
+                  records: records({
+                    privacyAssessment,
+                    stagingRegistration,
+                    iamRegistration,
                   }),
-                )
-                const notDone = steps.filter((s) => s.state !== 'steady')
-                const current = steps.filter((s) => s.current)
-                expect(current).toHaveLength(notDone.length > 0 ? 1 : 0)
-                if (notDone.length > 0) expect(current[0]).toBe(notDone[0])
-                for (const s of steps) {
-                  // Part one: never needs you, no action, every not-done step owns the admission.
-                  if (!sending) {
-                    expect(s.state).not.toBe('attention')
-                    expect(s.action).toBeNull()
-                  }
-                  // Only the current step is ever needs you, or offers anything.
-                  if (!s.current) expect(s.action).toBeNull()
-                  expect(s.state).not.toBe('working')
-                  const said = [
-                    s.chip,
-                    s.label,
-                    s.meta,
-                    s.next ?? '',
-                    s.note ?? '',
-                    s.owner,
-                  ]
-                  for (const text of said) {
-                    expect(machineryIn(text)).toEqual([])
-                    expect(text).not.toMatch(/week/i)
-                    expect(text).not.toMatch(/NaN|undefined|null/)
-                  }
+                  readiness: readiness(p, i),
+                }),
+              )
+              const notDone = steps.filter((s) => s.state !== 'steady')
+              const current = steps.filter((s) => s.current)
+              expect(current).toHaveLength(notDone.length > 0 ? 1 : 0)
+              if (notDone.length > 0) expect(current[0]).toBe(notDone[0])
+              for (const s of steps) {
+                // Only the current step is ever needs you, or offers anything.
+                if (!s.current) expect(s.action).toBeNull()
+                expect(s.state).not.toBe('working')
+                const said = [
+                  s.chip,
+                  s.label,
+                  s.meta,
+                  s.next ?? '',
+                  s.note ?? '',
+                  s.owner,
+                ]
+                for (const text of said) {
+                  expect(machineryIn(text)).toEqual([])
+                  expect(text).not.toMatch(/week/i)
+                  expect(text).not.toMatch(/NaN|undefined|null/)
                 }
-                seen++
               }
-    expect(seen).toBe(pias.length * 7 * 7 * 2 * 3 * 2)
+              seen++
+            }
+    expect(seen).toBe(pias.length * 7 * 7 * 2 * 3)
   })
 })
 
@@ -1110,7 +985,7 @@ describe('bandOf: the Overview’s band (Task 3)', () => {
     readiness: readiness(UNMET_PIA, UNMET_IAM),
   })
 
-  it('launched: no band', () => expect(bandOf(stepsOf(input()), true, false)).toBeNull())
+  it('launched: no band', () => expect(bandOf(stepsOf(input()), true)).toBeNull())
 
   it('every step done: no band', () =>
     expect(
@@ -1127,36 +1002,41 @@ describe('bandOf: the Overview’s band (Task 3)', () => {
           }),
         ),
         false,
-        false,
       ),
     ).toBeNull())
 
-  it('step 1 with nothing on file, and something to send: [Start them], needs you', () =>
-    expect(bandOf(stepsOf({ ...empty, sending: true }), false, true)).toEqual({
+  it('step 1 with nothing on file: [Start them], needs you', () =>
+    expect(bandOf(stepsOf(empty), false)).toEqual({
       button: 'start',
       state: 'attention',
     }))
 
-  it('the same in part one: [Going live], not yet, never needs you', () =>
-    expect(bandOf(stepsOf(empty), false, false)).toEqual({
-      button: 'going-live',
-      state: 'notyet',
-    }))
-
   it('a step waiting: [Going live], waiting', () =>
-    expect(bandOf(stepsOf(input()), false, false)).toEqual({
+    expect(bandOf(stepsOf(input()), false)).toEqual({
       button: 'going-live',
       state: 'waiting',
     }))
 })
 
+/**
+ * Trying out's line reads trying-out's step as `stepsOf` places it (Task 7): its own when it is the
+ * current step (the assessment approved), and *not started yet* while the assessment is not.
+ */
 describe('phraseOf: a step’s state as part of another page’s sentence (Trying out’s line, Task 3)', () => {
+  const APPROVED = PIA({ state: 'approved', approvedAt: '2026-09-21T19:00:00.000Z' })
+  const tryingOut = (given: Records) =>
+    stepsOf(
+      input({
+        records: { ...given, privacyAssessment: APPROVED },
+        readiness: readiness(MET_PIA),
+      }),
+    )[1]
   it.each([
-    ['nothing on file', records({ stagingRegistration: null }), 'not started yet'],
+    ['nothing on file', records({ stagingRegistration: null }), 'waiting for you'],
     [
       'drafted',
       records({ stagingRegistration: draftedIam('staging', 'assessed') }),
-      'not started yet',
+      'waiting for you',
     ],
     [
       'with UBC',
@@ -1184,12 +1064,12 @@ describe('phraseOf: a step’s state as part of another page’s sentence (Tryin
           changeRequestedFrom: 'submitted',
         }),
       }),
-      'with the Manifest team',
+      'waiting for you',
     ],
     [
       'run out',
       records({ stagingRegistration: STAGING({ state: 'expired' }) }),
-      'with the Manifest team',
+      'waiting for you',
     ],
     [
       'a state we do not know',
@@ -1200,78 +1080,21 @@ describe('phraseOf: a step’s state as part of another page’s sentence (Tryin
       }),
       'we can’t tell where it is right now',
     ],
-  ])('%s', (_, given, phrase) =>
-    expect(phraseOf(one('staging', { records: given }))).toBe(phrase),
-  )
-})
+  ])('%s', (_, given, phrase) => expect(phraseOf(tryingOut(given))).toBe(phrase))
 
-/**
- * F5b SITTING 3 (Task 6): THE ASSESSMENT'S SEND EXISTS, THE REGISTRATIONS' CARDS ARE TASK 7'S. So
- * `sending` is said step by step: the assessment is the person's to start and send now, and each
- * registration keeps F5's admission, with nothing to press, until sitting 4 draws its card.
- */
-describe('sending, step by step (sitting 3: the assessment alone)', () => {
-  const NONE = records({
-    privacyAssessment: null,
-    stagingRegistration: null,
-    iamRegistration: null,
+  it('the assessment not yet approved: trying-out’s, with nothing on file or drafted, is not started yet', () => {
+    for (const stagingRegistration of [null, draftedIam('staging', 'drafted')])
+      expect(
+        phraseOf(
+          stepsOf(
+            input({
+              records: records({ stagingRegistration }),
+              readiness: readiness(UNMET_PIA),
+            }),
+          )[1],
+        ),
+      ).toBe('not started yet')
   })
-  const APPROVED = PIA({ state: 'approved', approvedAt: '2026-10-01T19:00:00.000Z' })
-
-  it('SENDING is the assessment alone', () => {
-    expect(SENDING).toEqual(['assessment'])
-  })
-
-  it('nothing on file: the assessment is theirs to start; the band says Start them', () => {
-    const steps = stepsOf(
-      input({
-        records: NONE,
-        readiness: readiness(UNMET_PIA, UNMET_IAM),
-        sending: SENDING,
-      }),
-    )
-    expect(steps[0]).toMatchObject({
-      current: true,
-      state: 'attention',
-      action: 'start',
-      admission: false,
-    })
-    expect(bandOf(steps, false, SENDING)).toEqual({ button: 'start', state: 'attention' })
-  })
-
-  it('the assessment approved, trying-out’s with nothing on file: still not started, F5’s admission, nothing to press', () => {
-    const steps = stepsOf(
-      input({
-        records: records({
-          privacyAssessment: APPROVED,
-          stagingRegistration: null,
-          iamRegistration: null,
-        }),
-        readiness: readiness(MET_PIA, UNMET_IAM),
-        sending: SENDING,
-      }),
-    )
-    expect(steps[1]).toMatchObject({ current: true, ...NOT_STARTED, kind: 'nothing' })
-    expect(bandOf(steps, false, SENDING)).toEqual({
-      button: 'going-live',
-      state: 'notyet',
-    })
-  })
-
-  it('a registration drafted: not started, with the admission, never theirs to send yet', () =>
-    expect(
-      stepsOf(
-        input({
-          records: records({
-            privacyAssessment: APPROVED,
-            stagingRegistration: draftedIam('staging', 'assessed'),
-            iamRegistration: null,
-          }),
-          readiness: readiness(MET_PIA, UNMET_IAM),
-          sending: SENDING,
-        }),
-      )[1],
-    ).toMatchObject({ kind: 'drafted', state: 'notyet', admission: true, action: null }))
 })
 
 describe('needsThem (Decision 15): a step theirs to act on raises the going-live need', () => {
@@ -1283,21 +1106,146 @@ describe('needsThem (Decision 15): a step theirs to act on raises the going-live
     })
     expect(
       needsThem(
+        stepsOf(input({ records: NONE, readiness: readiness(UNMET_PIA, UNMET_IAM) })),
+      ),
+    ).toBe(true)
+    // The mock's default: the assessment with the Privacy Office.
+    expect(needsThem(stepsOf(input()))).toBe(false)
+    // Every step done.
+    expect(
+      needsThem(
         stepsOf(
           input({
-            records: NONE,
-            readiness: readiness(UNMET_PIA, UNMET_IAM),
-            sending: SENDING,
+            records: records({
+              privacyAssessment: PIA({
+                state: 'approved',
+                approvedAt: '2026-09-21T19:00:00.000Z',
+              }),
+            }),
+            readiness: readiness(MET_PIA),
           }),
         ),
       ),
-    ).toBe(true)
-    expect(
-      needsThem(
-        stepsOf(input({ records: NONE, readiness: readiness(UNMET_PIA, UNMET_IAM) })),
-      ),
     ).toBe(false)
-    // The mock's default: the assessment with the Privacy Office.
-    expect(needsThem(stepsOf(input({ sending: SENDING })))).toBe(false)
+  })
+})
+
+/**
+ * F5b TASK 7: F5'S ADMISSION GONE FOR GOOD (Decision 3). The registrations' cards exist, so every
+ * step is the person's to start and send, and `sending` is no longer a parameter: what `stepsOf`
+ * and `bandOf` are given is the records, the checklist and the clock.
+ */
+describe('Task 7: every step theirs, no `sending`, no admission', () => {
+  const APPROVED = PIA({ state: 'approved', approvedAt: '2026-10-01T19:00:00.000Z' })
+
+  it('the assessment approved, trying-out’s with nothing on file: theirs to start, needs you, no admission', () => {
+    const steps = stepsOf(
+      input({
+        records: records({
+          privacyAssessment: APPROVED,
+          stagingRegistration: null,
+          iamRegistration: null,
+        }),
+        readiness: readiness(MET_PIA, UNMET_IAM),
+      }),
+    )
+    expect(steps[1]).toMatchObject({
+      current: true,
+      kind: 'nothing',
+      state: 'attention',
+      owner: 'you',
+      action: 'start',
+    })
+    for (const step of steps) expect('admission' in step).toBe(false)
+  })
+
+  it('a registration drafted: theirs to check and send', () =>
+    expect(
+      stepsOf(
+        input({
+          records: records({
+            privacyAssessment: APPROVED,
+            stagingRegistration: draftedIam('staging', 'assessed'),
+            iamRegistration: null,
+          }),
+          readiness: readiness(MET_PIA, UNMET_IAM),
+        }),
+      )[1],
+    ).toMatchObject({
+      current: true,
+      kind: 'drafted',
+      state: 'attention',
+      label: 'Ready for you to check and send.',
+      action: 'check-and-send',
+    }))
+
+  it('the band: [Start them] while step 1 has nothing on file, read from the steps alone', () => {
+    const steps = stepsOf(
+      input({
+        records: records({
+          privacyAssessment: null,
+          stagingRegistration: null,
+          iamRegistration: null,
+        }),
+        readiness: readiness(UNMET_PIA, UNMET_IAM),
+      }),
+    )
+    expect(bandOf(steps, false)).toEqual({ button: 'start', state: 'attention' })
+    expect(needsThem(steps)).toBe(true)
+  })
+
+  /**
+   * Drafting again keeps a registration's state (the platform's `draftIamRegistration` replaces only
+   * its package): after UBC's questions, or once it has run out, a package drawn since it last went
+   * anywhere is a fresh draft, theirs to check and send, never *[Start]* for ever.
+   */
+  describe('drafted again after UBC’s questions, or once run out', () => {
+    const SENT = '2026-09-20T16:00:00.000Z'
+    const SUBMITTED = '2026-09-20T19:00:00.000Z'
+    const again = (
+      state: 'change_requested' | 'expired',
+      generatedAt: string,
+    ): Schemas['IamRegistration'] =>
+      STAGING({
+        state,
+        changeRequestedFrom: state === 'change_requested' ? 'submitted' : null,
+        registeredAt: null,
+        sentAt: SENT,
+        submittedAt: SUBMITTED,
+        package: fixtures.registrationPackage('staging', 'assessed', generatedAt),
+      })
+    const stagingOf = (registration: Schemas['IamRegistration']) =>
+      stepsOf(
+        input({
+          records: records({
+            privacyAssessment: APPROVED,
+            stagingRegistration: registration,
+            iamRegistration: null,
+          }),
+          readiness: readiness(MET_PIA, UNMET_IAM),
+        }),
+      )[1]
+
+    it.each(['change_requested', 'expired'] as const)(
+      '%s, its package the one sent: [Start], a new draft',
+      (state) =>
+        expect(stagingOf(again(state, '2026-09-20T15:00:00.000Z'))).toMatchObject({
+          current: true,
+          state: 'attention',
+          action: 'start',
+        }),
+    )
+
+    it.each(['change_requested', 'expired'] as const)(
+      '%s, drafted again since: ready for them to check and send',
+      (state) =>
+        expect(stagingOf(again(state, '2026-10-04T16:00:00.000Z'))).toMatchObject({
+          current: true,
+          kind: 'drafted',
+          state: 'attention',
+          label: 'Ready for you to check and send.',
+          action: 'check-and-send',
+        }),
+    )
   })
 })

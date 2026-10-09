@@ -10,26 +10,13 @@ import type { Five } from './checklist.js'
  * F5's S3); the current step is the first one not done, and only it is a card. Nothing measured in
  * days moves, so no step is ever working.
  *
- * **Part one** (`sending: false`, Decision 3): there is nowhere to send a draft until FE-46 lands,
- * so nothing is the person's to press. Every row the design marks *needs you* is drawn as F5 drew
- * it: nothing on file, or a draft, is *not yet* with F5's admission; UBC's questions, a sent-back
- * assessment and a lapsed registration are with the Manifest team. **Part two** (`sending: true`)
- * gives each its action.
+ * **Every step is the person's to start and send** (FE-46 landed; F5b Task 7 drew the registrations'
+ * cards, so F5's admission is gone for good, Decision 3): nothing on file, a draft, UBC's questions,
+ * a sent-back or handed-back record and a lapsed registration each need them, with its action.
  */
 
 export const VANCOUVER = 'America/Vancouver'
 export type StepId = 'assessment' | 'staging' | 'production'
-
-/**
- * WHAT CAN BE SENT NOW (F5b sitting 3): the assessment's card is built (Task 6), the registrations'
- * are Task 7's, so each registration keeps F5's admission, with nothing to press, until then. Task 7
- * sends all three and takes the parameter away (Decision 3).
- */
-export const SENDING: readonly StepId[] = ['assessment']
-/** Whether a step can be sent: every one, none, or those named. */
-export type Sending = boolean | readonly StepId[]
-const sends = (sending: Sending, id: StepId) =>
-  typeof sending === 'boolean' ? sending : sending.includes(id)
 
 /** What a step's record says, before words: what the card's body and other pages key on. */
 export type StepKind =
@@ -72,25 +59,22 @@ export interface Step {
   meta: string
   /** Vancouver days it has waited, when it is waiting and its day can be read. */
   days: number | null
-  /** One sentence more on the card (part two: "The Manifest team will be in touch…"); null when none. */
+  /** One sentence more on the card ("The Manifest team will be in touch…"); null when none. */
   note: string | null
   /** A step to come: what it waits for ("Next, once your trying-out address is registered."). */
   next: string | null
-  /** What the current step's card offers. Always null while `sending` is false (Decision 3). */
+  /** What the current step's card offers: a draft to start, or one to check and send. */
   action: 'start' | 'check-and-send' | null
-  /** F5's honest admission ("Manifest can't start this one for you yet."): only while `sending` is false. */
-  admission: boolean
   /** The record behind it, for the card's body (Tasks 6, 7). */
   record: Schemas['IamRegistration'] | Schemas['PrivacyAssessment'] | null
 }
 
 export interface StepsInput {
   records: Schemas['LaunchRecords']
-  readiness: Schemas['LaunchReadiness']
+  /** The checklist: its items alone are read. */
+  readiness: { items: readonly Schemas['LaunchReadinessItem'][] }
   now: Date
   timeZone?: string | undefined
-  /** What can be sent: false before FE-46 (nothing is the person's to press); `SENDING` in sitting 3. */
-  sending: Sending
 }
 
 const g = words.goingLive
@@ -152,10 +136,9 @@ export function stepOf(
     items: readonly Schemas['LaunchReadinessItem'][]
     now: Date
     timeZone?: string | undefined
-    sending: boolean
   },
 ): Step {
-  const { records, items, now, timeZone, sending } = input
+  const { records, items, now, timeZone } = input
   const record =
     id === 'assessment'
       ? records.privacyAssessment
@@ -168,7 +151,7 @@ export function stepOf(
     current: false,
     next: null,
     record,
-    ...own(id, record, records, items, now, timeZone, sending),
+    ...own(id, record, records, items, now, timeZone),
   }
 }
 
@@ -179,7 +162,6 @@ function own(
   items: readonly Schemas['LaunchReadinessItem'][],
   now: Date,
   timeZone: string | undefined,
-  sending: boolean,
 ): Own {
   const words = s[id]
   // The checklist's verdict: staging's registration has no item of its own (`active` is done).
@@ -192,35 +174,30 @@ function own(
           ? 'iam-registration'
           : undefined),
   )
-  const base = {
-    note: null,
-    days: null,
-    action: null,
-    admission: !sending,
-  } as const
-  /** Theirs to do once something can be sent (part two); the Manifest team's until then. */
-  const theirs = (kind: StepKind, label: string, note: string, teamMeta: string): Own =>
-    sending
-      ? {
-          ...base,
-          kind,
-          state: 'attention',
-          owner: s.owners.you,
-          chip: g.state.attention,
-          label,
-          meta: '',
-          note,
-          action: 'start',
-        }
-      : {
-          ...base,
-          kind,
-          state: 'waiting',
-          owner: s.owners.team,
-          chip: s.withTeam,
-          label,
-          meta: teamMeta,
-        }
+  const base = { note: null, days: null, action: null } as const
+  /** Theirs to draft again and send: UBC's questions, sent back, run out. */
+  const theirs = (kind: StepKind, label: string, note: string): Own => ({
+    ...base,
+    kind,
+    state: 'attention',
+    owner: s.owners.you,
+    chip: g.state.attention,
+    label,
+    meta: '',
+    note,
+    action: 'start',
+  })
+  /** A draft theirs to check and send. */
+  const ready: Own = {
+    ...base,
+    kind: 'drafted',
+    state: 'attention',
+    owner: s.owners.you,
+    chip: s.readyChip,
+    label: s.ready,
+    meta: '',
+    action: 'check-and-send',
+  }
   /** A wait from a day: its label and its Vancouver days, none when the day cannot be read. */
   const wait = (at: string | null, label: (day: string) => string) => {
     const day = at === null ? null : dayWords(at, timeZone)
@@ -253,16 +230,16 @@ function own(
       chip: s.notNeeded,
       label: s.notNeededSaid,
       meta: '',
-      admission: false,
     }
 
-  const drafted =
+  const hasDraft =
     record !== null &&
-    record.state === 'draft' &&
     ('draft' in record ? record.draft !== null : record.package !== null)
+  const drafted = hasDraft && record.state === 'draft'
   // (S3) Drafted again since it last went anywhere (sent to the team, or recorded straight to UBC;
   // then sent back, or handed back, and [Start] again: the review's I4): a fresh draft, theirs to
-  // check and send, whatever came before it.
+  // check and send, whatever came before it. (Task 7) Drafting again keeps a registration's state
+  // (the platform replaces only its package), so the same holds after UBC's questions or a lapse.
   const draftedAt =
     record === null
       ? null
@@ -273,7 +250,7 @@ function own(
     .filter((at): at is string => at !== null)
     .map((at) => Date.parse(at))
   const fresh =
-    drafted &&
+    hasDraft &&
     draftedAt !== null &&
     went.length > 0 &&
     went.every((at) => Date.parse(draftedAt) > at)
@@ -291,20 +268,17 @@ function own(
         chip: s.done,
         label: s.nothingNeeded,
         meta: '',
-        admission: false,
       }
-    return sending
-      ? {
-          ...base,
-          kind: 'nothing',
-          state: 'attention',
-          owner: s.owners.you,
-          chip: s.notStarted,
-          label: s.nothingStarted,
-          meta: s.duration,
-          action: 'start',
-        }
-      : notStarted('nothing')
+    return {
+      ...base,
+      kind: 'nothing',
+      state: 'attention',
+      owner: s.owners.you,
+      chip: s.notStarted,
+      label: s.nothingStarted,
+      meta: s.duration,
+      action: 'start',
+    }
   }
 
   switch (record.state as string) {
@@ -316,35 +290,17 @@ function own(
         record.submittedAt !== null &&
         (record.sentAt === null || dayOf(record.submittedAt) >= dayOf(record.sentAt))
       )
-        return theirs('sent-back', s.sentBack, s.sentBackNote, s.teamHasIt)
+        return theirs('sent-back', s.sentBack, s.sentBackNote)
       // (S3, FE-46 (i)) Handed back by the Manifest team: sent to them since any submission, and
       // drafted still, so theirs to check and send again.
       if (!fresh && record.sentAt !== null && drafted)
-        return sending
-          ? {
-              ...base,
-              kind: 'handed-back',
-              state: 'attention',
-              owner: s.owners.you,
-              chip: s.readyChip,
-              label: s.handedBack,
-              meta: '',
-              note: s.handedBackNote,
-              action: 'check-and-send',
-            }
-          : theirs('handed-back', s.handedBack, s.handedBackNote, s.teamHasIt)
-      return sending
-        ? {
-            ...base,
-            kind: 'drafted',
-            state: 'attention',
-            owner: s.owners.you,
-            chip: s.readyChip,
-            label: s.ready,
-            meta: '',
-            action: 'check-and-send',
-          }
-        : notStarted('drafted')
+        return {
+          ...ready,
+          kind: 'handed-back',
+          label: s.handedBack,
+          note: s.handedBackNote,
+        }
+      return ready
     case 'sent':
       // FE-46 as it landed (contract 1.8.0): with the Manifest team since the owner's send.
       return {
@@ -368,7 +324,7 @@ function own(
       }
     case 'change_requested':
       if ('changeRequestedFrom' in record && record.changeRequestedFrom === 'submitted')
-        return theirs('asked', s.asked, s.askedNote, s.teamHasIt)
+        return fresh ? ready : theirs('asked', s.asked, s.askedNote)
       // A change on file, with UBC (F5's S3), counted from the day it was filed: the platform stamps
       // `submittedAt` then, and a later edit of the record moves only `updatedAt` (the review's I2).
       return {
@@ -380,17 +336,7 @@ function own(
         ...wait(record.submittedAt ?? item?.since ?? record.updatedAt, s.changeAsked),
       }
     case 'expired':
-      return sending
-        ? theirs('expired', s.runOut.said, s.runOut.again, s.runOut.who)
-        : {
-            ...base,
-            kind: 'expired',
-            state: 'waiting',
-            owner: s.owners.team,
-            chip: s.withTeam,
-            label: s.runOut.said,
-            meta: s.runOut.who,
-          }
+      return fresh ? ready : theirs('expired', s.runOut.said, s.runOut.again)
     case 'active':
     case 'approved': {
       const at = 'registeredAt' in record ? record.registeredAt : record.approvedAt
@@ -414,30 +360,20 @@ function own(
         chip: s.done,
         label: done,
         meta: '',
-        admission: false,
       }
     }
     default: {
       // A state from a newer contract: only what is true.
       const day = dayWords(record.updatedAt, timeZone)
       return {
-        ...notStarted('unknown'),
+        ...base,
+        kind: 'unknown',
+        state: 'notyet',
         owner: '',
         chip: s.cantTell,
         label: day === null ? '' : s.recorded(day),
+        meta: s.duration,
       }
-    }
-  }
-
-  function notStarted(kind: StepKind): Own {
-    return {
-      ...base,
-      kind,
-      state: 'notyet',
-      owner: s.owners.team,
-      chip: s.notStarted,
-      label: s.nothingCounting,
-      meta: s.duration,
     }
   }
 }
@@ -457,7 +393,6 @@ export function stepsOf(input: StepsInput): [Step, Step, Step] {
       items: input.readiness.items,
       now: input.now,
       timeZone: input.timeZone,
-      sending: sends(input.sending, id),
     }),
   )
   const at = each.findIndex((step) => step.state !== 'steady')
@@ -491,22 +426,18 @@ export function stepsOf(input: StepsInput): [Step, Step, Step] {
 
 /**
  * THE OVERVIEW'S BAND (Task 3; F5's Decision 3): while any step is not done and the app has not
- * launched. *[Start them]* while step 1 has nothing on file and something can be sent; else
- * *[Going live]*. Its state is the current step's: *needs you* only while that step is theirs.
+ * launched. *[Start them]* while step 1 has nothing on file; else *[Going live]*. Its state is
+ * the current step's: *needs you* only while that step is theirs.
  */
 export function bandOf(
   steps: readonly Step[],
   launched: boolean,
-  sending: Sending,
 ): { button: 'start' | 'going-live'; state: Five } | null {
   if (launched) return null
   const current = steps.find((step) => step.current)
   if (current === undefined) return null
   return {
-    button:
-      sends(sending, 'assessment') && current.n === 1 && current.kind === 'nothing'
-        ? 'start'
-        : 'going-live',
+    button: current.n === 1 && current.kind === 'nothing' ? 'start' : 'going-live',
     state: current.state,
   }
 }

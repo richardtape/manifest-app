@@ -1227,6 +1227,80 @@ describe('Talk it through: a change that answers a refusal, and finding it again
   })
 })
 
+/**
+ * F5b TASK 7 (Decision 13): [TAKE IT OUT] IS A CHANGE OF ITS OWN KIND, `{ words, token, attribute:
+ * { name } }`, its words ours; the attribute's name is held to `DETAIL` (F5's shape for one) and kept
+ * on the conversation as F5's refusal is, so a second press opens the change under way.
+ */
+describe('Take it out: a change that stops asking UBC for an attribute, and finding it again (F5b Task 7)', () => {
+  const SAID = 'Stop asking UBC for their last name: nothing in the app uses it.'
+
+  it('carries the attribute it takes out, beside their words, and is otherwise a change like any other', async () => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const answer = await s.ask({ words: SAID, token: GOOD, attribute: { name: 'sn' } })
+    expect(answer.statusCode).toBe(201)
+    const made = answer.json() as Conversation
+    const asked = s.store
+      .listMessages(made.id)
+      .map((m) => m.body as { kind?: string })
+      .find((b) => b.kind === 'asked')
+    expect(asked).toEqual({
+      kind: 'asked',
+      change: 1,
+      words: SAID,
+      fix: null,
+      attribute: { name: 'sn' },
+    })
+    expect(pieceOf(s.store, made.id)).toMatchObject({ kind: 'change', asked: [SAID] })
+  })
+
+  it.each([
+    [{ words: SAID, token: GOOD, attribute: { name: 'their last name' } }],
+    [{ words: SAID, token: GOOD, attribute: { name: '' } }],
+    [{ words: SAID, token: GOOD, attribute: { name: 'x'.repeat(129) } }],
+    [{ words: SAID, token: GOOD, attribute: { name: 7 } }],
+    [{ words: SAID, token: GOOD, attribute: { name: 'sn', more: 1 } }],
+    [{ words: SAID, token: GOOD, attribute: 'sn' }],
+    [
+      {
+        words: SAID,
+        token: GOOD,
+        attribute: { name: 'sn' },
+        refusal: { approvalId: '55555555-5555-4555-8555-555555555555' },
+      },
+    ],
+    [{ fix: { incidentId: INCIDENT }, token: GOOD, attribute: { name: 'sn' } }],
+  ])('anything else beside the words is refused: %o', async (body) => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const answer = await s.ask(body)
+    expect(answer.statusCode).toBe(400)
+    expect(answer.json()).toEqual({ error: { code: 'CHANGE_INVALID' } })
+  })
+
+  it('answers the change under way for that attribute, so the press opens it again; set aside, another person’s, another attribute, or none, is 404', async () => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const mine = (
+      await s.ask({ words: SAID, token: GOOD, attribute: { name: 'sn' } })
+    ).json() as Conversation
+    const url = (name: string) =>
+      `/api/apps/${PROJECT}/attributes/${encodeURIComponent(name)}/conversation`
+    const found = await s.get(url('sn'))
+    expect(found.statusCode).toBe(200)
+    expect(found.json()).toEqual({ id: mine.id })
+    expect((await s.get(url('sn'), AS_BOB)).statusCode).toBe(404)
+    expect((await s.get(url('mail'))).statusCode).toBe(404)
+    expect((await s.get(url('not a name'))).statusCode).toBe(404)
+    expect((await s.get(url('sn'), '')).statusCode).toBe(401)
+    s.store.setState(mine.id, 'set-aside')
+    const aside = await s.get(url('sn'))
+    expect(aside.statusCode).toBe(404)
+    expect(aside.json()).toEqual({ error: { code: 'NOT_FOUND' } })
+  })
+})
+
 describe('a change’s token id, kept beside nothing secret (F6b D5, Task 3)', () => {
   const TOKEN_ID = NAMED_ID
 

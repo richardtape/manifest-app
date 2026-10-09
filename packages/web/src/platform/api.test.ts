@@ -1046,3 +1046,124 @@ describe('the privacy assessment (F5b Task 6; FE-46 as it landed), in the person
     }
   })
 })
+
+describe('the registrations (F5b Task 7; FE-46 as it landed), in the person’s session', () => {
+  const P = '11111111-1111-4111-8111-111111111111'
+
+  it.each(['staging', 'production'] as const)(
+    'draftIamRegistration(%s) asks for a draft of that registration, with the Idempotency-Key it is given and no body',
+    async (environment) => {
+      const answer = { id: 'record', state: 'draft', environment }
+      const r = await recording(200, answer)
+      try {
+        expect(
+          await createPlatform({ origin: r.origin }).draftIamRegistration(
+            P,
+            environment,
+            'k-1',
+          ),
+        ).toEqual(answer)
+        expect(r.seen).toEqual([
+          {
+            method: 'POST',
+            url: `/v1/projects/${P}/launch-records/iam-registration/${environment}/draft`,
+            key: 'k-1',
+            body: undefined,
+          },
+        ])
+      } finally {
+        await r.close()
+      }
+    },
+  )
+
+  it.each(['staging', 'production'] as const)(
+    'sendIamRegistration(%s) sends the draft read, with the Idempotency-Key it is given',
+    async (environment) => {
+      const answer = { id: 'record', state: 'sent', environment }
+      const r = await recording(200, answer)
+      const body = { draftGeneratedAt: '2026-10-03T16:30:00.000Z' }
+      try {
+        expect(
+          await createPlatform({ origin: r.origin }).sendIamRegistration(
+            P,
+            environment,
+            body,
+            'k-2',
+          ),
+        ).toEqual(answer)
+        expect(r.seen).toEqual([
+          {
+            method: 'POST',
+            url: `/v1/projects/${P}/launch-records/iam-registration/${environment}/send`,
+            key: 'k-2',
+            body,
+          },
+        ])
+      } finally {
+        await r.close()
+      }
+    },
+  )
+
+  it('the send’s refusals are thrown with their codes, every one the contract names', async () => {
+    for (const [status, code] of [
+      [409, 'LAUNCH_DRAFT_REQUIRED'],
+      [409, 'LAUNCH_PIA_NOT_APPROVED'],
+      [409, 'LAUNCH_STAGING_NOT_REGISTERED'],
+      [409, 'LAUNCH_DRAFT_CHANGED'],
+      [409, 'LAUNCH_DRAFT_STALE'],
+      [409, 'LAUNCH_TRANSITION_INVALID'],
+      [409, 'LAUNCH_CHANGE_EMPTY'],
+    ] as const) {
+      const r = await recording(status, { error: { code, message: 'x' } })
+      try {
+        const error = await thrown(() =>
+          createPlatform({ origin: r.origin }).sendIamRegistration(
+            P,
+            'staging',
+            { draftGeneratedAt: '2026-10-03T16:30:00.000Z' },
+            'k-3',
+          ),
+        )
+        expect(refusalOf(error)).toEqual({ kind: 'refused', code, status })
+      } finally {
+        await r.close()
+      }
+    }
+  })
+
+  it('getBuild reads a build by its id (S1: M4: the version on trying-out’s commit is its build’s)', async () => {
+    const answer = { ...fixtures.BUILD, commitSha: 'c'.repeat(40) }
+    const r = await recording(200, answer)
+    try {
+      expect(
+        await createPlatform({ origin: r.origin }).getBuild(fixtures.BUILD_ID),
+      ).toEqual(answer)
+      expect(r.seen).toEqual([
+        {
+          method: 'GET',
+          url: `/v1/builds/${fixtures.BUILD_ID}`,
+          key: undefined,
+          body: undefined,
+        },
+      ])
+    } finally {
+      await r.close()
+    }
+  })
+
+  it('getSpec reads the newest valid manifest’s commit (S1: M4: staging’s draft is drawn from it)', async () => {
+    const r = await recording(200, fixtures.SPEC)
+    try {
+      expect((await createPlatform({ origin: r.origin }).getSpec(P)).commitSha).toBe(
+        fixtures.SPEC.commitSha,
+      )
+      expect(r.seen).toEqual([
+        { method: 'GET', url: `/v1/projects/${P}/spec`, key: undefined, body: undefined },
+      ])
+    } finally {
+      await r.close()
+    }
+  })
+})

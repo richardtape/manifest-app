@@ -10,7 +10,8 @@ import { words } from '../../words.js'
 import { machineryIn } from '../machinery.js'
 import { SUGGESTING } from '../making/token.js'
 import { AssessmentCard, draftViewOf, GAP_IDS, gapWords } from './assessment.js'
-import { SENDING, stepsOf } from './steps.js'
+import type { Stale } from './stale.js'
+import { stepsOf } from './steps.js'
 
 /**
  * F5b TASK 6: THE ASSESSMENT'S CARD (the design's §2, step 1). *[Start]* drafts it in the person's
@@ -66,7 +67,6 @@ const stepFor = (record: PA | null) =>
     readiness: UNMET,
     now: NOW,
     timeZone: TZ,
-    sending: SENDING,
   })[0]
 const SUGGESTION = 'Each student’s name and the responses they post.'
 const rowsOf = (over: Partial<Record<string, Partial<AnswerRow>>> = {}): AnswerRow[] =>
@@ -154,7 +154,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function show(record: PA | null, f = fakes(), handlers: { onChanged?: () => void } = {}) {
+function show(
+  record: PA | null,
+  f = fakes(),
+  handlers: { onChanged?: () => void } = {},
+  stale: Stale = null,
+) {
   const expire = vi.fn()
   const onChanged = handlers.onChanged ?? vi.fn()
   const view = render(
@@ -163,6 +168,7 @@ function show(record: PA | null, f = fakes(), handlers: { onChanged?: () => void
       platform={f.platform}
       ours={f.ours}
       project={PROJECT}
+      stale={stale}
       expire={expire}
       onChanged={onChanged}
     />,
@@ -425,6 +431,7 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
         platform={s.platform}
         ours={s.ours}
         project={PROJECT}
+        stale={null}
         expire={s.expire}
         onChanged={s.onChanged}
       />,
@@ -673,6 +680,7 @@ describe('the next reading, after a press', () => {
         platform={s.platform}
         ours={s.ours}
         project={PROJECT}
+        stale={null}
         expire={s.expire}
         onChanged={s.onChanged}
       />,
@@ -785,5 +793,46 @@ describe('sent back by the Privacy Office: Start drafts it again', () => {
     await settle()
     expect(s.called('draftPrivacyAssessment')).toHaveLength(1)
     expect(within(s.container).queryAllByRole('textbox').length).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * F5b TASK 7: THE ASSESSMENT'S CARD GAINS `changed` (Decision 12): a draft drawn from a version no
+ * longer on trying-out is drafted again, never sent; the new draft is theirs to check and send.
+ */
+describe('a draft drawn from a version no longer on trying-out (Task 7, Decision 12)', () => {
+  const st = words.goingLive.stale
+
+  it('says so, with [Draft it again] and no fields or send', async () => {
+    show(DRAFTED, fakes(), {}, 'changed')
+    expect(screen.getByText(st.changed)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: w.send })).toBeNull()
+    expect(fields()).toEqual([])
+    expect(screen.getByRole('button', { name: st.draftAgain })).toBeTruthy()
+  })
+
+  it('[Draft it again] drafts it in their session, then the new draft is theirs to check and send', async () => {
+    const NEWER = fixtures.assessmentDraft('2026-10-05T18:00:00.000Z')
+    const s = show(
+      DRAFTED,
+      fakes({ draft: () => Promise.resolve({ ...DRAFTED, draft: NEWER }) }),
+      {},
+      'changed',
+    )
+    await act(async () => screen.getByRole('button', { name: st.draftAgain }).click())
+    await settle()
+    expect(s.called('draftPrivacyAssessment')).toEqual([[PROJECT.id, expect.any(String)]])
+    expect(s.onChanged).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(st.changed)).toBeNull()
+    expect(await screen.findAllByRole('textbox')).toHaveLength(GAPS.length)
+  })
+
+  it('any other staleness is not the assessment’s: its draft stands', async () => {
+    for (const stale of ['before-approval', 'nothing-on-trying-out', null] as const) {
+      show(DRAFTED, fakes(), {}, stale)
+      expect(screen.queryByText(st.changed)).toBeNull()
+      expect(await screen.findAllByRole('textbox')).toHaveLength(GAPS.length)
+      cleanup()
+    }
   })
 })

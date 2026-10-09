@@ -31,9 +31,6 @@ export function Steps({
               chip={step.chip}
               clockLabel={step.label}
               clockMeta={step.meta}
-              {...(step.admission
-                ? { admissionTitle: s.admission.title, admissionBody: s.admission.body }
-                : {})}
             />
             {step.note === null ? null : (
               <p className="body-small going-live__step-note">{step.note}</p>
@@ -63,9 +60,9 @@ export function Steps({
   )
 }
 
-/** The card's body: the assessment's second sentence only once there is something to start (part two). */
+/** The card's body: the assessment's says what is filled in for them, and what they answer. */
 function bodyOf(step: Step): string {
-  return step.id === 'assessment' && !step.admission
+  return step.id === 'assessment'
     ? `${s.assessment.body} ${s.assessment.yours}`
     : s[step.id].body
 }
