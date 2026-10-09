@@ -2248,6 +2248,33 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
     notMomentEight()
   })
 
+  it('the walk: every card of it draws its buttons with no warning from React (a list without keys)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      for (const over of [
+        {},
+        {
+          registeredAttributes: [
+            ...fixtures.IAM_REGISTRATION.registeredAttributes,
+            AFFILIATION,
+          ],
+        },
+      ]) {
+        const s = stage({}, { records: records(over) })
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        await within(work()).findByRole('button', { name: words.building.stopHere })
+        await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(1))
+        cleanup()
+      }
+      expect(
+        errors.mock.calls.filter((call) => String(call[0]).includes('unique "key"')),
+      ).toEqual([])
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
   it('agreed: UBC registers it, so we can carry on; [Carry on] builds again', async () => {
     const s = stage(
       {},

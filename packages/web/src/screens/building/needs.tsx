@@ -181,28 +181,10 @@ function DetailCard({
   const waiting = asked?.kind === 'team' || asked?.kind === 'ubc'
   const ask = asked?.kind === 'ask' ? presses.ask : undefined
   // Only what the reader may press (F6b D3), and no empty row when that is nothing (the review's m9).
-  const buttons =
+  const pressable =
     asked?.kind === 'agreed'
-      ? [carryOn(presses), stopHere(presses)]
-      : [
-          ask === undefined ? null : (
-            <Button key="ask" kind="primary" onClick={ask}>
-              {d.ask}
-            </Button>
-          ),
-          presses.leaveOut === undefined ? null : (
-            <Button
-              key="leave"
-              kind={ask === undefined ? 'primary' : 'secondary'}
-              onClick={presses.leaveOut}
-            >
-              {d.leaveOut}
-            </Button>
-          ),
-          // F4 Decision 5: a round that holds its app can always be stopped here.
-          stopHere(presses),
-        ]
-  const pressable = buttons.filter((button) => button !== null)
+      ? presses.build !== undefined || presses.stop !== undefined
+      : ask !== undefined || presses.leaveOut !== undefined || presses.stop !== undefined
   return (
     <Card tone={waiting ? 'waiting' : 'attention'}>
       {/* Each line as NeedsCard draws its two (the walk: a plain <p> stood apart from the rest). */}
@@ -211,14 +193,35 @@ function DetailCard({
           {line}
         </p>
       ))}
-      {working === null && pressable.length === 0 ? null : (
+      {working === null && !pressable ? null : (
         <div ref={actionsRef} className="describe__actions">
           {working !== null ? (
             <span ref={workingRef} tabIndex={-1} role="status">
               <StateChip state="working" label={working} />
             </span>
+          ) : asked?.kind === 'agreed' ? (
+            <>
+              {carryOn(presses)}
+              {stopHere(presses)}
+            </>
           ) : (
-            pressable
+            <>
+              {ask === undefined ? null : (
+                <Button kind="primary" onClick={ask}>
+                  {d.ask}
+                </Button>
+              )}
+              {presses.leaveOut === undefined ? null : (
+                <Button
+                  kind={ask === undefined ? 'primary' : 'secondary'}
+                  onClick={presses.leaveOut}
+                >
+                  {d.leaveOut}
+                </Button>
+              )}
+              {/* F4 Decision 5: a round that holds its app can always be stopped here. */}
+              {stopHere(presses)}
+            </>
           )}
         </div>
       )}
