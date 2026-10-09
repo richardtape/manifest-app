@@ -17,6 +17,8 @@ export type Asked =
 export function askedOf(
   registration: Schemas['IamRegistration'] | null,
   details: string[],
+  /** When its conversation began: a hand-back before it is not its own (the review's I5). */
+  since: string | null = null,
 ): Asked {
   if (registration === null) return { kind: 'ask', after: null }
   const { state } = registration
@@ -36,7 +38,8 @@ export function askedOf(
   const back =
     sentAt !== null &&
     registeredAt !== null &&
-    Date.parse(sentAt) > Date.parse(registeredAt)
+    Date.parse(sentAt) > Date.parse(registeredAt) &&
+    (since === null || Date.parse(sentAt) >= Date.parse(since))
   return { kind: 'ask', after: back ? 'handed-back' : null }
 }
 

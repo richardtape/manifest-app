@@ -17,11 +17,16 @@ const IAM = (
   ...over,
 })
 const SENT_AT = '2026-10-08T17:15:00.000Z'
+/** When the conversation began: a hand-back before it is not its own (the review's I5). */
+const BEGAN = '2026-10-08T16:00:00.000Z'
 const FILED_AT = '2026-10-09T19:00:00.000Z'
 
 describe('askedOf: where it has got to', () => {
   it('nothing asked: theirs to ask', () => {
-    expect(askedOf(IAM(), ['eduPersonAffiliation'])).toEqual({ kind: 'ask', after: null })
+    expect(askedOf(IAM(), ['eduPersonAffiliation'], BEGAN)).toEqual({
+      kind: 'ask',
+      after: null,
+    })
     expect(askedOf(null, ['eduPersonAffiliation'])).toEqual({ kind: 'ask', after: null })
   })
 
@@ -72,12 +77,20 @@ describe('askedOf: where it has got to', () => {
       sentAt: SENT_AT,
       registeredAt: LIVE.registeredAt,
     })
-    expect(askedOf(back, ['eduPersonAffiliation'])).toEqual({
+    expect(askedOf(back, ['eduPersonAffiliation'], BEGAN)).toEqual({
       kind: 'ask',
       after: 'handed-back',
     })
+    // The review's I5: one sent before this conversation began is not its own.
+    expect(askedOf(back, ['eduPersonAffiliation'], '2026-10-09T00:00:00.000Z')).toEqual({
+      kind: 'ask',
+      after: null,
+    })
     // A first launch's send, before it was registered, is no hand-back.
-    expect(askedOf(IAM(), ['eduPersonAffiliation'])).toEqual({ kind: 'ask', after: null })
+    expect(askedOf(IAM(), ['eduPersonAffiliation'], BEGAN)).toEqual({
+      kind: 'ask',
+      after: null,
+    })
   })
 
   it('agreed: active, registering every detail the card names', () => {

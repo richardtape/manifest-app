@@ -2274,8 +2274,17 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
     notMomentEight()
   })
 
-  it('handed back by the Manifest team: said so, and theirs to ask again', async () => {
+  it('the review’s I5: a hand-back before this conversation began is not said', async () => {
     const s = stage({}, { records: records({ sentAt: '2026-09-25T17:15:00.000Z' }) })
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(await within(work()).findByRole('button', { name: ASK })).toBeTruthy()
+    expect(within(work()).queryByText('The Manifest team handed it back.')).toBeNull()
+  })
+
+  it('handed back by the Manifest team: said so, and theirs to ask again', async () => {
+    // Sent after this conversation began (16:00), live again with nothing new registered.
+    const s = stage({}, { records: records({ sentAt: '2026-09-28T16:10:00.000Z' }) })
     await open(s)
     s.state(stuck(), { state: 'paused' })
     expect(
@@ -2464,10 +2473,37 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       expect(await screen.findByText(words.expired.body)).toBeTruthy()
     })
 
-    it('a draft asking for nothing new sends nothing: UBC already shares it, so we can carry on', async () => {
+    it('the review’s I1: a draft asking for nothing new, while UBC still does not share what the card names, sends nothing and claims nothing: read again, and said', async () => {
       const s = stage(
         {},
         { records: records(), draft: drafted([...LIVE.registeredAttributes]) },
+      )
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain(
+        'This changed a moment ago, somewhere else, so nothing was sent.',
+      )
+      expect(s.called('sendIamRegistration')).toEqual([])
+      expect(
+        within(work()).queryByText("UBC's identity team agreed. We can carry on."),
+      ).toBeNull()
+      expect(buttons()).toEqual([ASK, LEAVE_OUT, words.building.stopHere])
+      await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(2))
+    })
+
+    it('a draft asking for nothing new, UBC sharing it now: nothing sent, and we can carry on', async () => {
+      const s = stage(
+        {},
+        {
+          records: records(),
+          draft: () =>
+            drafted([...LIVE.registeredAttributes])().then((one) => ({
+              ...one,
+              registeredAttributes: WITH_IT,
+            })),
+        },
       )
       await open(s)
       s.state(stuck(), { state: 'paused' })
@@ -2493,7 +2529,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       await press(await within(work()).findByRole('button', { name: ASK }))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toContain(
-        "It needs something else from UBC's identity team now. Read it again, then ask.",
+        "What it needs from UBC's identity team has changed, so nothing was sent. Read it again, then ask.",
       )
       expect(s.called('sendIamRegistration')).toEqual([])
       expect(
@@ -2503,6 +2539,64 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       ).toBeTruthy()
       await press(button(ASK))
       await waitFor(() => expect(s.called('sendIamRegistration')).toHaveLength(1))
+    })
+
+    it('the review’s I2 and m10: the draft’s list is the card’s for this stop alone; [Leave it out] leaves out what the card names', async () => {
+      const s = stage(
+        {},
+        { records: records(), draft: drafted([...WITH_IT, 'eduPersonPrincipalName']) },
+      )
+      s.ours.startChange = (projectId, body) => {
+        s.calls.push(['startChange', projectId, body])
+        return new Promise(() => undefined)
+      }
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      await screen.findByRole('alert')
+      await press(button(LEAVE_OUT))
+      await waitFor(() => expect(s.called('startChange')).toHaveLength(1))
+      const [[, body]] = s.called('startChange') as [[string, { words: string }]]
+      expect(body.words).toBe(
+        "Leave whether they're a student or staff and a new detail about the people who sign in out of ‘First build’: UBC's identity team hasn't agreed to share it.",
+      )
+      // The same round carried on, then stopped for something else: that card, never the detail's.
+      s.state(round({ status: 'working' }), { state: 'building' })
+      s.state(round({ status: 'needs-you', needs: { kind: 'moves' } }), {
+        state: 'paused',
+      })
+      expect(await within(work()).findByText(words.building.needs.moves)).toBeTruthy()
+      expect(within(work()).queryByText(/from UBC's identity team/)).toBeNull()
+    })
+
+    it('the review’s I3: after the send, its working words stay until the reading after it lands; then the wait, the focus on its first button', async () => {
+      let land: (records: Schemas['LaunchRecords']) => void = () => undefined
+      const s = stage(
+        {},
+        {
+          records: (n) =>
+            n === 1
+              ? records()()
+              : new Promise((resolve) => {
+                  land = resolve
+                }),
+          draft: drafted(WITH_IT),
+          send: () => Promise.resolve({ ...LIVE, ...sent }),
+        },
+      )
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(2))
+      expect(within(work()).getByText('Sending it to the Manifest team…')).toBeTruthy()
+      noButton(ASK)
+      await act(async () => {
+        land(await records(sent)())
+      })
+      expect(
+        await within(work()).findByText(/^With the Manifest team · sent 28 September/),
+      ).toBeTruthy()
+      await waitFor(() => expect(document.activeElement).toBe(button(LEAVE_OUT)))
     })
 
     it('no detail we could read: any new one the draft asks for is sent', async () => {
@@ -2561,5 +2655,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
     noButton(ASK)
     noButton(LEAVE_OUT)
     expect(chip().textContent).toBe('Waiting on the Manifest team')
+    // The review's m9: nothing of theirs to press, so no empty row of buttons.
+    expect(card().querySelector('.describe__actions')).toBeNull()
   })
 })

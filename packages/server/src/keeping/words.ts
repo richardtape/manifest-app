@@ -159,12 +159,15 @@ export const mailWords = {
           ? `the privacy assessment for ${app}`
           : `the request to register ${app} with UBC's identity team`
       } back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`,
-    /** The review's M8: FE-47's change, handed back: the live registration stands; nothing to send. */
+    /**
+     * The review's M8: FE-47's change, handed back: the live registration stands. F6b Task 14's
+     * D14.6: a *request*, never a *change* (moment 8's act); A6's words otherwise, for Rich.
+     */
     change: {
       subject: (app: string) =>
-        `${app}: your change for UBC's identity team came back from the Manifest team`,
+        `${app}: your request to UBC's identity team came back from the Manifest team`,
       body: (app: string) =>
-        `The Manifest team handed back the change for UBC's identity team, unsent: what UBC registered for ${app} still stands. They'll be in touch about why:`,
+        `The Manifest team handed back the request for UBC's identity team, unsent: what UBC registered for ${app} still stands. They'll be in touch about why:`,
     },
   },
   privacy: {
@@ -287,7 +290,7 @@ export const mailWords = {
   detailAnswered: {
     subject: (app: string) => `${app}: UBC's identity team answered`,
     body: (app: string, title: string) =>
-      `UBC's identity team answered about the new detail "${title}" needs for ${app}. We can carry on where it stopped, in the conversation:`,
+      `UBC's identity team answered about the new detail "${title}" needs for ${app}. The conversation says whether we can carry on:`,
   },
   aDay: {
     subject: (app: string) => `${app}: still waiting for you`,

@@ -184,9 +184,10 @@ export function BuildingScreen({
   const [leaving, setLeaving] = useState(false)
   const leaveOut = async () => {
     const slug = intake.project?.slug
-    const details = round?.needs?.kind === 'detail' ? round.needs.details : []
+    // What the card names (the review's m10): the draft's, once a press redrew it.
+    const left = details ?? []
     if (projectId === null || slug === undefined) return
-    const said = leaveOutWords(details, conversation.title)
+    const said = leaveOutWords(left, conversation.title)
     setNotice(undefined)
     setLeaving(true)
     let step = 'mintToken'
@@ -214,20 +215,31 @@ export function BuildingScreen({
   }
 
   // F6b TASK 14 (D14.2): WHERE A NEW DETAIL'S ASK HAS GOT TO, production's registration read in
-  // their session with the card, and again after a press. A read that fails is theirs to ask: the
-  // press reads the truth. Until it answers, nothing is theirs to ask.
-  // D14.1: what the card names; the draft's, once a press found it asks for more (`named`); and
-  // agreed, once a press found the draft asks for nothing new (`agreed`), for that round.
-  const [named, setNamed] = useState<{ round: number; details: string[] } | null>(null)
-  const [agreed, setAgreed] = useState<number | null>(null)
+  // their session with the card, and again by a press before its working words go (the review's
+  // I3). A read that fails is theirs to ask: the press reads the truth. Until it answers, nothing
+  // is theirs to ask. D14.1, for this stop alone (the review's I1, I2): what the card names, the
+  // draft's once a press found it asks for more (`named`); and agreed, once a press found the draft
+  // asks for nothing new and UBC registers what the card names (`agreed`).
   const asStopped = round?.needs?.kind === 'detail' ? round.needs.details : null
-  const details =
-    named !== null && named.round === round?.round ? named.details : asStopped
-  const stuck = round?.status === 'needs-you' && details !== null
+  const stuck = round?.status === 'needs-you' && asStopped !== null
+  const [named, setNamed] = useState<string[] | null>(null)
+  const [agreed, setAgreed] = useState(false)
+  const details = stuck ? (named ?? asStopped) : null
   const [read, setRead] = useState<Schemas['LaunchRecords'] | 'failed'>()
-  const [reads, setReads] = useState(0)
+  const readNow = async (projectId: string) => {
+    try {
+      setRead(await platform.getLaunchRecords(projectId))
+    } catch (error) {
+      if (refusalOf(error).kind === 'signed-out') return expire()
+      setRead('failed')
+    }
+  }
   useEffect(() => {
-    if (!stuck || projectId === null) return setRead(undefined)
+    if (!stuck || projectId === null) {
+      setNamed(null)
+      setAgreed(false)
+      return setRead(undefined)
+    }
     let live = true
     platform.getLaunchRecords(projectId).then(
       (records) => live && setRead(records),
@@ -240,28 +252,36 @@ export function BuildingScreen({
     return () => {
       live = false
     }
-  }, [stuck, projectId, round?.round, reads])
-  const asked: Asked | undefined =
-    !stuck || round === null
-      ? undefined
-      : agreed === round.round
-        ? { kind: 'agreed' }
-        : read === undefined
-          ? undefined
-          : read === 'failed'
-            ? { kind: 'ask', after: null }
-            : askedOf(read.iamRegistration, details ?? [])
+  }, [stuck, projectId, round?.round])
+  const asked: Asked | undefined = !stuck
+    ? undefined
+    : agreed
+      ? { kind: 'agreed' }
+      : read === undefined
+        ? undefined
+        : read === 'failed'
+          ? { kind: 'ask', after: null }
+          : askedOf(read.iamRegistration, details ?? [], conversation.createdAt)
 
   // F6b TASK 14 (D14.1): [ASK UBC'S IDENTITY TEAM]. Production's registration drafted again (a
   // change, from the newest valid manifest), then that draft sent to the Manifest team, in their
   // session, each call its own key; only what the card named is sent. A draft asking for nothing
-  // new is agreed (UBC shares all it asks); one asking for a detail the card did not name is not
-  // sent, and the card names the draft's. A refusal that means it moved elsewhere is read again,
-  // and said (A6's words: a press never does nothing, silently).
+  // new is agreed only when UBC registers what the card names; one asking for a detail the card
+  // did not name is not sent, and the card names the draft's. A refusal that means it moved
+  // elsewhere, or a draft that says it did, is read again, and said (A6's words: a press never
+  // does nothing, silently).
   const [asking, setAsking] = useState(false)
   const ask = async () => {
-    if (projectId === null || round === null) return
+    if (projectId === null) return
     const said = details ?? []
+    const moved = async () => {
+      await readNow(projectId)
+      setNotice({
+        words: words.goingLive.registration.refused.moved,
+        reference: null,
+        retry: null,
+      })
+    }
     setNotice(undefined)
     setAsking(true)
     let step = 'draftIamRegistration'
@@ -273,9 +293,13 @@ export function BuildingScreen({
       )
       if (drafted.package === null) throw new TypeError('a draft with no package')
       const fresh = freshOf(drafted)
-      if (fresh.length === 0) return setAgreed(round.round)
+      if (fresh.length === 0) {
+        const registered = new Set(drafted.registeredAttributes)
+        if (said.every((detail) => registered.has(detail))) return setAgreed(true)
+        return await moved()
+      }
       if (said.length > 0 && fresh.some((detail) => !said.includes(detail))) {
-        setNamed({ round: round.round, details: fresh })
+        setNamed(fresh)
         return setNotice({
           words: words.building.detail.somethingElse,
           reference: null,
@@ -289,17 +313,10 @@ export function BuildingScreen({
         { draftGeneratedAt: drafted.package.generatedAt },
         crypto.randomUUID(),
       )
-      setReads((n) => n + 1)
+      await readNow(projectId)
     } catch (error) {
       const refusal = refusalOf(error)
-      if (refusal.kind === 'refused' && MOVED.has(refusal.code)) {
-        setReads((n) => n + 1)
-        return setNotice({
-          words: words.goingLive.registration.refused.moved,
-          reference: null,
-          retry: null,
-        })
-      }
+      if (refusal.kind === 'refused' && MOVED.has(refusal.code)) return await moved()
       failed(error, step, () => void ask(), words.building.detail.couldntAsk)
     } finally {
       setAsking(false)
@@ -446,8 +463,8 @@ export function BuildingScreen({
           round={
             arrived
               ? { ...round!, status: 'interrupted', needs: null, forgotten: true }
-              : stuck && details !== asStopped
-                ? { ...round!, needs: { kind: 'detail', details: details ?? [] } }
+              : stuck && named !== null
+                ? { ...round!, needs: { kind: 'detail', details: named } }
                 : round
           }
           connecting={connecting}

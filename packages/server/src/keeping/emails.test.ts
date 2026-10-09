@@ -318,7 +318,7 @@ describe('the words: plain text in our words (C3)', () => {
       "Reading responses: your request to UBC's identity team came back from the Manifest team",
     )
     expect(subject({ kind: 'returned', to: 'identity', change: true })).toBe(
-      "Reading responses: your change for UBC's identity team came back from the Manifest team",
+      "Reading responses: your request to UBC's identity team came back from the Manifest team",
     )
     expect(waiting('finished').subject).toBe("Reading responses: we've finished")
     expect(waiting('needs-you').subject).toBe('Reading responses: we need you')
@@ -423,7 +423,7 @@ describe('the words: plain text in our words (C3)', () => {
     )
     // The review's M8: never "send it again on Going live" for a change; what UBC registered stands.
     expect(body({ kind: 'returned', to: 'identity', change: true })).toBe(
-      "The Manifest team handed back the change for UBC's identity team, unsent: what UBC registered for Reading responses still stands. They'll be in touch about why:",
+      "The Manifest team handed back the request for UBC's identity team, unsent: what UBC registered for Reading responses still stands. They'll be in touch about why:",
     )
     const change = emailsFor(
       { kind: 'returned', to: 'identity', change: true },

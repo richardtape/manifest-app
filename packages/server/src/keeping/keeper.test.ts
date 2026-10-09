@@ -1840,12 +1840,12 @@ describe('your work is waiting (Decision 14)', () => {
   describe('F6b Task 14: a round stopped for a new detail, its change asked for (D14.3, D14.5)', () => {
     const DETAIL = { kind: 'detail' as const, details: ['sn'] }
     let h = 0
-    /** Production's registration, as the keeper kept its events. */
+    /** Production's registration, as the keeper kept its events: before any the stream sends. */
     const kept = (t: { store: Store }, type: string, detail: unknown) =>
       t.store.addHistory({
         id: `k-${++h}`,
         projectId: P1,
-        at: new Date(NOW.getTime() - HOUR).toISOString(),
+        at: '2026-10-01T08:00:00.000Z',
         type,
         detail,
       })
@@ -1923,7 +1923,7 @@ describe('your work is waiting (Decision 14)', () => {
       ])
       const bobs = t.sent[0]!.text
       expect(bobs).toContain(
-        `UBC's identity team answered about the new detail "${t.conversation.title}" needs for Reading responses. We can carry on where it stopped, in the conversation:`,
+        `UBC's identity team answered about the new detail "${t.conversation.title}" needs for Reading responses. The conversation says whether we can carry on:`,
       )
       expect(bobs).toContain(
         `${ORIGIN}/apps/reading-responses/conversations/${t.conversation.id}`,
@@ -1950,6 +1950,39 @@ describe('your work is waiting (Decision 14)', () => {
       expect(t.sent[0]!.text).toContain(`/conversations/${t.conversation.id}`)
     })
 
+    it('the review’s I4: UBC’s answer begins a new wait on its person, never “still waiting for you” since the day it stopped', async () => {
+      scanTimers()
+      try {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL })
+        withUbc(t)
+        t.later(25 * HOUR)
+        vi.advanceTimersByTime(25 * HOUR)
+        t.keeper.start()
+        t.open()[0]!.handlers.event(recorded(12))
+        for (let hour = 1; hour <= 3; hour++) {
+          t.later(HOUR)
+          vi.advanceTimersByTime(HOUR)
+        }
+        await settle()
+        expect(told(t)).toEqual([
+          {
+            to: 'alice@example.test',
+            subject: "Reading responses: UBC's identity team answered",
+          },
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('the review’s m1: nothing asked of UBC for it (no change waited): F6’s email alone', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+      t.open()[0]!.handlers.event(recorded(13))
+      await settle()
+      expect(t.sent.map(({ to }) => to)).toEqual(['alice@example.test'])
+      expect(t.sent[0]!.text).not.toContain('/conversations/')
+    })
+
     it('staging’s answer, UBC’s questions, or no work waiting on a detail: F6’s email alone', async () => {
       for (const [one, needs] of [
         [recorded(9, 'staging'), DETAIL],
@@ -1957,6 +1990,7 @@ describe('your work is waiting (Decision 14)', () => {
         [recorded(11), { kind: 'moves' as const }],
       ] as const) {
         const t = await waiting('building', 'needs-you', { needs, person: BOB })
+        withUbc(t)
         t.open()[0]!.handlers.event(one)
         await settle()
         expect(t.sent.map(({ to }) => to)).toEqual(['alice@example.test'])

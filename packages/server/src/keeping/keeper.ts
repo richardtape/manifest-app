@@ -362,18 +362,15 @@ export function createKeeper({
     if (app === undefined) return
     const members = read ?? store.members(entry.projectId)
     const administrator = administratorOf(entry)
-    // F6b Task 14 (D14.5): UBC answered production's registration: whose work waits on a detail is
-    // told of it, and not told F6's email too.
-    const answered = productionAnswered(entry)
-      ? answeredEmails({
-          app,
-          origin,
-          id: entry.id,
-          waiting: waitingOnDetail(app.projectId),
-        })
-      : []
-    for (const outgoing of answered) void deliver(store, mailer, outgoing, wait)
-    const except = new Set(answered.map((outgoing) => outgoing.key.recipient))
+    // F6b Task 14 (D14.5): UBC answered a change asked of production's registration: whose work
+    // waits on a detail is told of it, and not told F6's email too; and its wait on them begins now
+    // (the review's I4), never "still waiting for you" since the day it stopped.
+    const waiting = productionAnswered(entry) ? waitingOnDetail(app.projectId) : []
+    for (const outgoing of answeredEmails({ app, origin, id: entry.id, waiting }))
+      void deliver(store, mailer, outgoing, wait)
+    for (const { conversation } of waiting)
+      store.setState(conversation.id, conversation.state)
+    const except = new Set(waiting.map(({ conversation }) => conversation.personId))
     const context = {
       app,
       members,
@@ -387,11 +384,16 @@ export function createKeeper({
       void deliver(store, mailer, outgoing, wait)
   }
 
-  /** UBC's answer recorded on production's registration: what it registers, now (D14.5). */
+  /**
+   * UBC's answer recorded on production's registration (what it registers, now), to a change asked
+   * of it: one with the Manifest team or UBC just before this event (D14.5; the review's m1).
+   */
   function productionAnswered(entry: HistoryEntry): boolean {
     if (entry.type !== 'iam_registration.recorded') return false
     const detail = entry.detail as { environment?: unknown; state?: unknown } | null
-    return detail?.environment === 'production' && detail.state === 'active'
+    if (detail?.environment !== 'production' || detail.state !== 'active') return false
+    const before = store.historyOf(entry.projectId).filter((one) => one.id !== entry.id)
+    return changeWaitsOf(before) !== null
   }
 
   /** Each conversation on the app whose round stopped for a new detail, and its person's address. */

@@ -18,7 +18,7 @@ type Context = {
   id: string
   /** The adoption note's question 10: a platform administrator who is not a member did it. */
   administrator: Administrator | null
-  /** F6b Task 14 (D14.5): told of their own work instead, so not told this too. */
+  /** F6b Task 14 (D14.5): who is told of their own work instead, by user id, so not told this too. */
   except?: ReadonlySet<string>
 }
 
@@ -176,7 +176,7 @@ export function emailsFor(happening: Happening, context: Context): Outgoing[] {
         member.role === 'owner' &&
         member.email !== '' &&
         !skip.has(member.userId) &&
-        !(except?.has(member.email) ?? false),
+        !(except?.has(member.userId) ?? false),
     )
     .map((member) => ({
       key: {
