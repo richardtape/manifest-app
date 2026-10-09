@@ -10,6 +10,7 @@ import {
 } from '@manifest-app/ui'
 import type { ReactNode } from 'react'
 import { words } from '../../words.js'
+import type { Asked } from './asked.js'
 import { chipOf, hostOf, linesOf, money } from './model.js'
 import { RoundNeeds, type Presses } from './needs.js'
 
@@ -82,6 +83,7 @@ export function Work({
   presses,
   stoppedBy = null,
   whose = null,
+  asked,
   now,
   timeZone,
 }: {
@@ -97,10 +99,12 @@ export function Work({
   stoppedBy?: { said: string; removed: boolean } | null
   /** F6b D3: whose it is, when not the reader's: the chip names them. */
   whose?: string | null
+  /** F6b Task 14 (D14.2, D14.4): where a new detail's ask has got to; undefined while read. */
+  asked?: Asked | undefined
   now: () => Date
   timeZone: string | undefined
 }) {
-  const chip = chipOf(round, whose)
+  const chip = chipOf(round, whose, asked ?? null)
   const working = round === null || round.status === 'working'
   const stoppable =
     round !== null && (round.status === 'working' || round.status === 'paused')
@@ -135,6 +139,7 @@ export function Work({
           presses={presses}
           stoppedBy={stoppedBy}
           whose={whose}
+          asked={asked}
           now={now}
           timeZone={timeZone}
         />

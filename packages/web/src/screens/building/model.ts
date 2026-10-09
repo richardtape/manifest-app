@@ -1,6 +1,7 @@
 import type { RoundView } from '@manifest-app/server/progress'
 import type { State } from '@manifest-app/ui'
 import { words } from '../../words.js'
+import type { Asked } from './asked.js'
 
 /**
  * MOMENT 6'S SMALL RULES, AS DATA (F3 Task 11): what the chip says, how money and times are
@@ -23,6 +24,8 @@ export const SIGN_IN_REFUSED = 'SIGN_IN_REFUSED'
 export function chipOf(
   round: RoundView | null,
   whose: string | null = null,
+  /** F6b Task 14 (D14.4): where a new detail's ask has got to, read by the page. */
+  asked: Asked | null = null,
 ): {
   state: State
   label: string
@@ -54,6 +57,8 @@ export function chipOf(
     case 'needs-you':
       // A token is handed over without a word: nothing waits on them.
       if (needs?.kind === 'token') return working
+      if (needs?.kind === 'detail' && (asked?.kind === 'team' || asked?.kind === 'ubc'))
+        return { state: 'waiting', label: chip.waitingOn[asked.kind] }
       if (needs?.kind === 'unreachable')
         return { state: 'waiting', label: chip.waitingOn[needs.what] }
       if (needs?.kind === 'refused' && ADMIN.has(needs.code))

@@ -4,6 +4,8 @@ import { Children, useEffect, useRef, type ReactNode, type RefObject } from 'rea
 import { words } from '../../words.js'
 import { monthResetsAt, whenWords } from '../describe/model.js'
 import { SupportReference, useReported } from '../reference.js'
+import { dayWords, vancouverDays } from '../going-live/steps.js'
+import type { Asked } from './asked.js'
 import { detailWords } from './detail.js'
 import { ADMIN, money, SIGN_IN_REFUSED } from './model.js'
 
@@ -20,6 +22,9 @@ export interface Presses {
   /** F6b Decision 10: [Leave it out], their own alone; `leaving` while its change starts. */
   leaveOut?: () => void
   leaving?: boolean
+  /** F6b Task 14 (D14.1, D14.8): [Ask UBC's identity team], their own alone; `asking` while it sends. */
+  ask?: () => void
+  asking?: boolean
 }
 
 /** `plain` is still: a Stop they chose (Rich), which is neither a problem nor a wait. */
@@ -111,53 +116,108 @@ function InterruptedCard({
 }
 
 /**
- * F6b DECISION 9: UBC's identity team must agree first; until FE-47, nothing pretends to ask.
- * MINORS m106: THE FOCUS FOLLOWS [LEAVE IT OUT] (the sign-off's pattern): onto *Starting that
- * change…* while it starts, and back to the card's first button when it did not go through (its
- * notice says why), never lost to the page.
+ * F6b DECISION 9, AND TASK 14 (FE-47): UBC's identity team must agree first, and the person asks
+ * them through the Manifest team (D14.1), reading where it has got to from production's
+ * registration (D14.2: `asked`, the page's reading; undefined while it is read, when nothing is
+ * theirs to ask yet). [Leave it out] stays beside it (D14.7). MINORS m106: THE FOCUS FOLLOWS A
+ * PRESS (the sign-off's pattern): onto its working words while it works, and back to the card's
+ * first button when it did not go through (its notice says why), never lost to the page.
  */
 function DetailCard({
   details,
+  asked,
   presses,
+  now,
+  timeZone,
 }: {
   details: Extract<Needs, { kind: 'detail' }>['details']
+  asked: Asked | undefined
   presses: Presses
+  now: () => Date
+  timeZone: string | undefined
 }) {
   const d = words.building.detail
-  const leaving = presses.leaving === true
+  const steps = words.goingLive.steps
+  const working =
+    presses.asking === true ? d.asking : presses.leaving === true ? d.leavingOut : null
   const workingRef = useRef<HTMLSpanElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
-  const was = useRef(leaving)
+  const was = useRef(working !== null)
   useEffect(() => {
     const before = was.current
-    was.current = leaving
-    if (leaving && !before) workingRef.current?.focus()
-    else if (!leaving && before) actionsRef.current?.querySelector('button')?.focus()
-  }, [leaving])
+    was.current = working !== null
+    if (working !== null && !before) workingRef.current?.focus()
+    else if (working === null && before)
+      actionsRef.current?.querySelector('button')?.focus()
+  }, [working])
+  /** F5b's wait, in its words: "sent 5 October" · "waiting 2 days", in Vancouver days. */
+  const since = (from: string | null, said: (day: string) => string): string[] => {
+    if (from === null) return []
+    const day = dayWords(from, timeZone)
+    const waited = vancouverDays(from, now())
+    return [
+      ...(day === null ? [] : [said(day)]),
+      ...(waited === null ? [] : [steps.waiting(waited)]),
+    ]
+  }
+  const lines: string[] =
+    asked?.kind === 'agreed'
+      ? [d.agreed]
+      : [
+          d.needs(detailWords(details)),
+          ...(asked?.kind === 'team'
+            ? [
+                [steps.withTeam, ...since(asked.sentAt, steps.sent)].join(' · '),
+                steps.production.onward,
+              ]
+            : asked?.kind === 'ubc'
+              ? [[steps.production.with, ...since(asked.since, steps.since)].join(' · ')]
+              : asked?.kind === 'ask' && asked.after === 'handed-back'
+                ? [steps.handedBack, steps.handedBackNote]
+                : asked?.kind === 'ask' && asked.after === 'questions'
+                  ? [steps.asked, steps.askedNote]
+                  : []),
+        ]
+  const waiting = asked?.kind === 'team' || asked?.kind === 'ubc'
+  const ask = asked?.kind === 'ask' ? presses.ask : undefined
   return (
-    <NeedsCard
-      tone="attention"
-      first={d.needs(detailWords(details))}
-      said={d.cannotAskYet}
-      reference={null}
-      actions={actionsRef}
-    >
-      {leaving ? (
-        <span ref={workingRef} tabIndex={-1} role="status">
-          <StateChip state="working" label={d.leavingOut} />
-        </span>
-      ) : (
-        <>
-          {presses.leaveOut === undefined ? null : (
-            <Button kind="primary" onClick={presses.leaveOut}>
-              {d.leaveOut}
-            </Button>
-          )}
-          {/* F4 Decision 5: a round that holds its app can always be stopped here. */}
-          {stopHere(presses)}
-        </>
-      )}
-    </NeedsCard>
+    <Card tone={waiting ? 'waiting' : 'attention'}>
+      {lines.map((line, i) => (
+        <p key={i} className={i === 0 ? 'body-lead' : undefined}>
+          {line}
+        </p>
+      ))}
+      <div ref={actionsRef} className="describe__actions">
+        {working !== null ? (
+          <span ref={workingRef} tabIndex={-1} role="status">
+            <StateChip state="working" label={working} />
+          </span>
+        ) : asked?.kind === 'agreed' ? (
+          <>
+            {carryOn(presses)}
+            {stopHere(presses)}
+          </>
+        ) : (
+          <>
+            {ask === undefined ? null : (
+              <Button kind="primary" onClick={ask}>
+                {d.ask}
+              </Button>
+            )}
+            {presses.leaveOut === undefined ? null : (
+              <Button
+                kind={ask === undefined ? 'primary' : 'secondary'}
+                onClick={presses.leaveOut}
+              >
+                {d.leaveOut}
+              </Button>
+            )}
+            {/* F4 Decision 5: a round that holds its app can always be stopped here. */}
+            {stopHere(presses)}
+          </>
+        )}
+      </div>
+    </Card>
   )
 }
 
@@ -209,6 +269,7 @@ function needCard(
   presses: Presses,
   now: () => Date,
   timeZone: string | undefined,
+  asked: Asked | undefined,
 ): ReactNode {
   const said = words.building.needs
   switch (needs.kind) {
@@ -297,7 +358,15 @@ function needCard(
         <NeedsCard tone="waiting" said={said.cannot(needs.what)} reference={reference} />
       )
     case 'detail':
-      return <DetailCard details={needs.details} presses={presses} />
+      return (
+        <DetailCard
+          details={needs.details}
+          asked={asked}
+          presses={presses}
+          now={now}
+          timeZone={timeZone}
+        />
+      )
     case 'refused':
       if (needs.code === SIGN_IN_REFUSED)
         return (
@@ -332,10 +401,16 @@ function needCard(
 }
 
 /** A need that waits on someone other than its person: said as it is, to whoever reads it. */
-const waitsOnOthers = (needs: Exclude<Needs, { kind: 'token' }>): boolean =>
+const waitsOnOthers = (
+  needs: Exclude<Needs, { kind: 'token' }>,
+  asked: Asked | undefined,
+): boolean =>
   needs.kind === 'unreachable' ||
   needs.kind === 'cannot' ||
-  (needs.kind === 'refused' && (needs.code === SIGN_IN_REFUSED || ADMIN.has(needs.code)))
+  (needs.kind === 'refused' &&
+    (needs.code === SIGN_IN_REFUSED || ADMIN.has(needs.code))) ||
+  // F6b Task 14: a new detail asked for, with the Manifest team or UBC.
+  (needs.kind === 'detail' && (asked?.kind === 'team' || asked?.kind === 'ubc'))
 
 /**
  * WHAT A ROUND NEEDS OF THEM, ONE CARD (F3 Task 11): each `Needs` in the walk-through's words,
@@ -347,11 +422,14 @@ export function RoundNeeds({
   presses,
   stoppedBy = null,
   whose = null,
+  asked,
   now,
   timeZone,
 }: {
   round: RoundView | null
   presses: Presses
+  /** F6b Task 14 (D14.2): where a new detail's ask has got to; undefined while it is read. */
+  asked?: Asked | undefined
   /**
    * F6b Decision 6: who stopped it, when it says something its own person did not do: *"Stopped
    * by Alex."*, or its person taken off the app, said instead of the card.
@@ -398,6 +476,6 @@ export function RoundNeeds({
     !(round.status === 'done' && needs.kind === 'cannot')
   )
     return null
-  if (whose !== null && !waitsOnOthers(needs)) return theirs(presses)
-  return needCard(needs, round.reference, presses, now, timeZone)
+  if (whose !== null && !waitsOnOthers(needs, asked)) return theirs(presses)
+  return needCard(needs, round.reference, presses, now, timeZone, asked)
 }

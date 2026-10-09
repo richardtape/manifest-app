@@ -1,3 +1,4 @@
+import type { Schemas } from '@manifest/contract'
 import type { Conversation, Intake, RoundView, Said } from '@manifest-app/server/progress'
 import { Button, Card } from '@manifest-app/ui'
 import { linkTo, navigate } from '../../router.js'
@@ -7,6 +8,7 @@ import type { Platform } from '../../platform/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 import { words } from '../../words.js'
 import { handOverToken, mintRequest } from '../making/token.js'
+import { askedOf, freshOf, type Asked } from './asked.js'
 import { leaveOutWords } from './detail.js'
 import { kindWords } from './kind.js'
 import { SupportReference } from '../reference.js'
@@ -23,6 +25,17 @@ import { Work } from './work.js'
  */
 /** `retry` null: nothing to try again here (the app switched off: F6 Task 11). */
 type Notice = { words: string; reference: string | null; retry: (() => void) | null }
+
+/**
+ * F6b Task 14: a refusal of production's draft or send that means it moved somewhere else (asked
+ * already, by them or another; drafted again meanwhile): read again, and said.
+ */
+const MOVED = new Set([
+  'LAUNCH_RECORD_SUBMITTED',
+  'LAUNCH_TRANSITION_INVALID',
+  'LAUNCH_CHANGE_EMPTY',
+  'LAUNCH_DRAFT_CHANGED',
+])
 
 /**
  * MOMENT 6, WATCHING IT GET BUILT (F3 Task 11), layout C: the conversation on the left, the
@@ -200,6 +213,99 @@ export function BuildingScreen({
     }
   }
 
+  // F6b TASK 14 (D14.2): WHERE A NEW DETAIL'S ASK HAS GOT TO, production's registration read in
+  // their session with the card, and again after a press. A read that fails is theirs to ask: the
+  // press reads the truth. Until it answers, nothing is theirs to ask.
+  // D14.1: what the card names; the draft's, once a press found it asks for more (`named`); and
+  // agreed, once a press found the draft asks for nothing new (`agreed`), for that round.
+  const [named, setNamed] = useState<{ round: number; details: string[] } | null>(null)
+  const [agreed, setAgreed] = useState<number | null>(null)
+  const asStopped = round?.needs?.kind === 'detail' ? round.needs.details : null
+  const details =
+    named !== null && named.round === round?.round ? named.details : asStopped
+  const stuck = round?.status === 'needs-you' && details !== null
+  const [read, setRead] = useState<Schemas['LaunchRecords'] | 'failed'>()
+  const [reads, setReads] = useState(0)
+  useEffect(() => {
+    if (!stuck || projectId === null) return setRead(undefined)
+    let live = true
+    platform.getLaunchRecords(projectId).then(
+      (records) => live && setRead(records),
+      (error: unknown) => {
+        if (!live) return
+        if (refusalOf(error).kind === 'signed-out') return expire()
+        setRead('failed')
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [stuck, projectId, round?.round, reads])
+  const asked: Asked | undefined =
+    !stuck || round === null
+      ? undefined
+      : agreed === round.round
+        ? { kind: 'agreed' }
+        : read === undefined
+          ? undefined
+          : read === 'failed'
+            ? { kind: 'ask', after: null }
+            : askedOf(read.iamRegistration, details ?? [])
+
+  // F6b TASK 14 (D14.1): [ASK UBC'S IDENTITY TEAM]. Production's registration drafted again (a
+  // change, from the newest valid manifest), then that draft sent to the Manifest team, in their
+  // session, each call its own key; only what the card named is sent. A draft asking for nothing
+  // new is agreed (UBC shares all it asks); one asking for a detail the card did not name is not
+  // sent, and the card names the draft's. A refusal that means it moved elsewhere is read again,
+  // and said (A6's words: a press never does nothing, silently).
+  const [asking, setAsking] = useState(false)
+  const ask = async () => {
+    if (projectId === null || round === null) return
+    const said = details ?? []
+    setNotice(undefined)
+    setAsking(true)
+    let step = 'draftIamRegistration'
+    try {
+      const drafted = await platform.draftIamRegistration(
+        projectId,
+        'production',
+        crypto.randomUUID(),
+      )
+      if (drafted.package === null) throw new TypeError('a draft with no package')
+      const fresh = freshOf(drafted)
+      if (fresh.length === 0) return setAgreed(round.round)
+      if (said.length > 0 && fresh.some((detail) => !said.includes(detail))) {
+        setNamed({ round: round.round, details: fresh })
+        return setNotice({
+          words: words.building.detail.somethingElse,
+          reference: null,
+          retry: null,
+        })
+      }
+      step = 'sendIamRegistration'
+      await platform.sendIamRegistration(
+        projectId,
+        'production',
+        { draftGeneratedAt: drafted.package.generatedAt },
+        crypto.randomUUID(),
+      )
+      setReads((n) => n + 1)
+    } catch (error) {
+      const refusal = refusalOf(error)
+      if (refusal.kind === 'refused' && MOVED.has(refusal.code)) {
+        setReads((n) => n + 1)
+        return setNotice({
+          words: words.goingLive.registration.refused.moved,
+          reference: null,
+          retry: null,
+        })
+      }
+      failed(error, step, () => void ask(), words.building.detail.couldntAsk)
+    } finally {
+      setAsking(false)
+    }
+  }
+
   const presses: Presses =
     theirs === null
       ? {
@@ -210,6 +316,8 @@ export function BuildingScreen({
           stop,
           leaveOut: () => void leaveOut(),
           leaving,
+          ask: () => void ask(),
+          asking,
         }
       : theirs.mayStop
         ? { stop }
@@ -338,7 +446,9 @@ export function BuildingScreen({
           round={
             arrived
               ? { ...round!, status: 'interrupted', needs: null, forgotten: true }
-              : round
+              : stuck && details !== asStopped
+                ? { ...round!, needs: { kind: 'detail', details: details ?? [] } }
+                : round
           }
           connecting={connecting}
           notice={noticeCard}
@@ -347,6 +457,7 @@ export function BuildingScreen({
           presses={presses}
           stoppedBy={stoppedBy}
           whose={theirs?.name ?? null}
+          asked={asked}
           now={now}
           timeZone={timeZone}
         />

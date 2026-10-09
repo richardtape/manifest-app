@@ -931,10 +931,17 @@ Then one more step, and one sentence decides how long it takes.
   - **A new detail about the people who sign in** (a CWL attribute UBC has not registered for the live app): every
     build fails until UBC registers it, so the round stops at once, needing them: *"This change needs <their last
     name> from UBC's identity team, and they must agree to share it first. That may take several days."* (Rich's F5
-    rule: never *"weeks"*). **Asking for it goes through the Manifest team (LTIC) once the platform lands FE-47**;
-    until then *"Manifest can't ask for it for you yet."* and **[Leave it out]** alone: a new change, agreed first,
-    without that detail, and the stuck one stopped. (The platform accepts five details at all; any other is refused
-    at the commit: F6b sitting 1, M1.)
+    rule: never *"weeks"*). **Asking for it goes through the Manifest team (LTIC): FE-47 landed** (F6b Task 14, as
+    built): **[Ask UBC's identity team]** (never moment 8's *[Ask for it]*, nor the console's *"Ask for a change"*)
+    drafts the live registration again as a change and sends it to the Manifest team, in their session, only what
+    the card named (*"Sending it to the Manifest team…"*); then the card waits in F5b's words, *"With the Manifest
+    team · sent 8 October · waiting since today"* · *"They send it on to UBC's identity team."*, then *"With UBC's
+    identity team · since 9 October · waiting 2 days"*, the chip *"Waiting on the Manifest team"* / *"Waiting on
+    UBC's identity team"*, here, in the app's conversations and on no band; handed back, or asked about by UBC,
+    it says so and is theirs to ask again; once UBC registers it, *"UBC's identity team agreed. We can carry on."*
+    **[Carry on]**, and its person is emailed that UBC answered, with a link to it. **[Leave it out]** stays
+    beside it until then: a new change, agreed first, without that detail, and the stuck one stopped. (The
+    platform accepts five details at all; any other is refused at the commit: F6b sitting 1, M1.)
 - **Then, on the app's Overview, *"Waiting to reach your students"***, while the version on trying-out is not the
   one the students have: *"The version from 3 October is on your trying-out address. Your students have the version
   from 18 September."*

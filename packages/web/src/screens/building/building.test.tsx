@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { ManifestApiError, type Schemas } from '@manifest/contract'
+import { fixtures } from '@manifest/mock'
 import type {
   BuildStep,
   Conversation,
@@ -119,7 +120,14 @@ type Refusals = Partial<Record<string, (n: number) => unknown>>
 
 function stage(
   refusals: Refusals = {},
-  options: { members?: Schemas['MemberList'] } = {},
+  options: {
+    members?: Schemas['MemberList']
+    /** F6b Task 14: what `getLaunchRecords` answers, each time it is asked (`n` from 1). */
+    records?: (n: number) => Promise<Schemas['LaunchRecords']>
+    /** F6b Task 14: what production's draft and send answer. */
+    draft?: () => Promise<Schemas['IamRegistration']>
+    send?: () => Promise<Schemas['IamRegistration']>
+  } = {},
 ) {
   const sources: FakeSource[] = []
   const calls: [string, ...unknown[]][] = []
@@ -153,13 +161,23 @@ function stage(
     setAppSecret: never,
     runRehearsal: () => new Promise<never>(() => undefined),
     getLaunchReadiness: never,
-    getLaunchRecords: never,
+    getLaunchRecords: (projectId) => {
+      calls.push(['getLaunchRecords', projectId])
+      const n = calls.filter((c) => c[0] === 'getLaunchRecords').length
+      return options.records === undefined ? never() : options.records(n)
+    },
     getApproval: never,
     requestApproval: never,
     draftPrivacyAssessment: never,
     sendPrivacyAssessment: never,
-    draftIamRegistration: never,
-    sendIamRegistration: never,
+    draftIamRegistration: (projectId, environment, key) => {
+      calls.push(['draftIamRegistration', projectId, environment, key])
+      return options.draft === undefined ? never() : options.draft()
+    },
+    sendIamRegistration: (projectId, environment, body, key) => {
+      calls.push(['sendIamRegistration', projectId, environment, body, key])
+      return options.send === undefined ? never() : options.send()
+    },
     getBuild: never,
     getSpec: never,
     getEnvironment: never,
@@ -1988,13 +2006,14 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
     }
   }
 
-  it("says which detail, that UBC's identity team must agree first, and that we can't ask for it yet: [Leave it out] alone", async () => {
+  it("says which detail, and that UBC's identity team must agree first; while where it has got to is read, [Leave it out] and [Stop here] alone (F6b Task 14)", async () => {
     const s = stage()
     await open(s)
     s.state(stuck(['sn']), { state: 'paused' })
     const work = screen.getByRole('region', { name: words.building.workLabel })
     expect(await within(work).findByText(NEEDS_SN)).toBeTruthy()
-    expect(within(work).getByText(CANT_ASK)).toBeTruthy()
+    // FE-47 landed (Task 14): nothing says we can't ask any more.
+    expect(within(work).queryByText(CANT_ASK)).toBeNull()
     expect(
       within(work)
         .getAllByRole('button')
@@ -2123,5 +2142,424 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
     s.state(stuck(['sn']), { state: 'paused', personId: SAM, byName: 'Sam Helper' })
     expect(await screen.findByText(words.together.waitsFor('Sam Helper'))).toBeTruthy()
     noButton(LEAVE_OUT)
+  })
+})
+
+describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)', () => {
+  const NEEDS =
+    "This change needs whether they're a student or staff from UBC's identity team, and they must agree to share it first. That may take several days."
+  const ASK = "Ask UBC's identity team"
+  const LEAVE_OUT = 'Leave it out'
+  const AFFILIATION = 'eduPersonAffiliation'
+  const stuck = (details: string[] = [AFFILIATION]) =>
+    round(
+      { status: 'needs-you', needs: { kind: 'detail', details } },
+      { pages: { state: 'done' }, holds: { state: 'done' }, build: { state: 'halted' } },
+    )
+  /** The mock's launched records, production's registration patched (`active`, registered 15 September). */
+  const records =
+    (over: Partial<Schemas['IamRegistration']> = {}) =>
+    () =>
+      Promise.resolve({
+        ...fixtures.LAUNCH_RECORDS,
+        iamRegistration: { ...fixtures.IAM_REGISTRATION, ...over },
+      })
+  const work = () => screen.getByRole('region', { name: words.building.workLabel })
+  const buttons = () =>
+    within(work())
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+  const chip = () => work().querySelector('.building__state .mf-chip')!
+  const card = () => work().querySelector('.building__needs .mf-card')!
+  /** Never moment 8's press, nor the console's name for it (D14.6). */
+  const notMomentEight = () => {
+    expect(
+      within(work()).queryByText(/Ask for it|Ask for a change|Asking for it/),
+    ).toBeNull()
+    expect(machineryIn(wordsShown())).toEqual([])
+  }
+
+  it('nothing asked yet: the need, [Ask UBC’s identity team], [Leave it out], [Stop here]; the records read once, in their session', async () => {
+    const s = stage({}, { records: records() })
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(await within(work()).findByRole('button', { name: ASK })).toBeTruthy()
+    expect(within(work()).getByText(NEEDS)).toBeTruthy()
+    expect(buttons()).toEqual([ASK, LEAVE_OUT, words.building.stopHere])
+    expect(chip().textContent).toBe(words.building.chip.needsYou)
+    expect(s.called('getLaunchRecords')).toEqual([[PROJECT.id]])
+    notMomentEight()
+  })
+
+  it('with the Manifest team: since the send, how long, and where it goes next; waiting, and nothing to ask', async () => {
+    const s = stage(
+      {},
+      {
+        records: records({
+          state: 'sent',
+          sentFrom: 'active',
+          sentAt: '2026-09-27T17:15:00.000Z',
+          requestedAttributes: [
+            ...fixtures.IAM_REGISTRATION.registeredAttributes,
+            AFFILIATION,
+          ],
+        }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText(
+        'With the Manifest team · sent 27 September · waiting 1 day',
+      ),
+    ).toBeTruthy()
+    expect(within(work()).getByText(NEEDS)).toBeTruthy()
+    expect(
+      within(work()).getByText('They send it on to UBC’s identity team.'),
+    ).toBeTruthy()
+    expect(buttons()).toEqual([LEAVE_OUT, words.building.stopHere])
+    expect(chip().textContent).toBe('Waiting on the Manifest team')
+    expect(chip().classList.contains('mf-is-waiting')).toBe(true)
+    expect(card().classList.contains('mf-card--waiting')).toBe(true)
+    notMomentEight()
+  })
+
+  it('filed with UBC’s identity team: since it went, and how long; waiting on them', async () => {
+    const s = stage(
+      {},
+      {
+        records: records({
+          state: 'change_requested',
+          changeRequestedFrom: 'active',
+          sentAt: '2026-09-25T17:15:00.000Z',
+          submittedAt: '2026-09-26T19:00:00.000Z',
+        }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText(
+        'With UBC’s identity team · since 26 September · waiting 2 days',
+      ),
+    ).toBeTruthy()
+    expect(buttons()).toEqual([LEAVE_OUT, words.building.stopHere])
+    expect(chip().textContent).toBe('Waiting on UBC’s identity team')
+    notMomentEight()
+  })
+
+  it('agreed: UBC registers it, so we can carry on; [Carry on] builds again', async () => {
+    const s = stage(
+      {},
+      {
+        records: records({
+          registeredAttributes: [
+            ...fixtures.IAM_REGISTRATION.registeredAttributes,
+            AFFILIATION,
+          ],
+          registeredAt: '2026-09-28T15:00:00.000Z',
+          sentAt: '2026-09-25T17:15:00.000Z',
+        }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText("UBC's identity team agreed. We can carry on."),
+    ).toBeTruthy()
+    expect(within(work()).queryByText(NEEDS)).toBeNull()
+    expect(buttons()).toEqual([words.building.carryOn, words.building.stopHere])
+    await press(button(words.building.carryOn))
+    expect(s.called('build')).toEqual([['c-1']])
+    notMomentEight()
+  })
+
+  it('handed back by the Manifest team: said so, and theirs to ask again', async () => {
+    const s = stage({}, { records: records({ sentAt: '2026-09-25T17:15:00.000Z' }) })
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText('The Manifest team handed it back.'),
+    ).toBeTruthy()
+    expect(within(work()).getByText('They’ll be in touch about why.')).toBeTruthy()
+    expect(buttons()).toEqual([ASK, LEAVE_OUT, words.building.stopHere])
+    notMomentEight()
+  })
+
+  it('UBC’s identity team asked about it: said so, and theirs to ask again', async () => {
+    const s = stage(
+      {},
+      {
+        records: records({ state: 'change_requested', changeRequestedFrom: 'submitted' }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText('UBC’s identity team asked about it.'),
+    ).toBeTruthy()
+    expect(
+      within(work()).getByText(
+        'The Manifest team will be in touch with what they asked.',
+      ),
+    ).toBeTruthy()
+    expect(buttons()).toEqual([ASK, LEAVE_OUT, words.building.stopHere])
+  })
+
+  it('a read that fails is theirs to ask, and nothing more is said', async () => {
+    const s = stage(
+      {},
+      {
+        records: () =>
+          Promise.reject(
+            new ManifestApiError(
+              500,
+              { error: { code: 'INTERNAL', message: 'no' } } as never,
+              'getLaunchRecords',
+            ),
+          ),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(await within(work()).findByRole('button', { name: ASK })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  describe('[Ask UBC’s identity team] (D14.1)', () => {
+    const LIVE = fixtures.IAM_REGISTRATION
+    const GENERATED = '2026-09-28T16:31:00.000Z'
+    const attribute = (name: string) => ({
+      name,
+      oid: 'urn:oid:1',
+      purpose: 'p',
+      usedAt: [],
+      justification: 'j',
+      unused: false,
+    })
+    /** Production's change, drafted from the live registration: its package asks for these. */
+    const drafted = (names: string[]) => () =>
+      Promise.resolve({
+        ...LIVE,
+        package: {
+          ...LIVE.package!,
+          generatedAt: GENERATED,
+          attributes: names.map(attribute),
+        },
+      })
+    const WITH_IT = [...LIVE.registeredAttributes, AFFILIATION]
+    const sent = {
+      state: 'sent' as const,
+      sentFrom: 'active' as const,
+      sentAt: GENERATED,
+    }
+    /** The first read: nothing asked; every read after it: as `after`. */
+    const then = (after: Partial<Schemas['IamRegistration']>) => (n: number) =>
+      records(n === 1 ? {} : after)()
+    const refused = (status: number, code: string) => () =>
+      Promise.reject(
+        new ManifestApiError(status, { error: { code, message: 'x' } } as never, 'test'),
+      )
+
+    it('drafts production’s change, then sends that draft to the Manifest team, each with its own key; then reads again, and waits', async () => {
+      const s = stage(
+        {},
+        {
+          records: then(sent),
+          draft: drafted(WITH_IT),
+          send: () => Promise.resolve({ ...LIVE, ...sent }),
+        },
+      )
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      expect(
+        await within(work()).findByText(
+          'With the Manifest team · sent 28 September · waiting since today',
+        ),
+      ).toBeTruthy()
+      const [[projectId, environment, draftKey]] = s.called('draftIamRegistration') as [
+        [string, string, string],
+      ]
+      expect([projectId, environment]).toEqual([PROJECT.id, 'production'])
+      const [[, sentTo, body, sendKey]] = s.called('sendIamRegistration') as [
+        [string, string, unknown, string],
+      ]
+      expect([sentTo, body]).toEqual(['production', { draftGeneratedAt: GENERATED }])
+      expect(draftKey).toMatch(/^[0-9a-f-]{36}$/)
+      expect(sendKey).toMatch(/^[0-9a-f-]{36}$/)
+      expect(sendKey).not.toBe(draftKey)
+      expect(s.called('getLaunchRecords')).toHaveLength(2)
+      const order = s.calls.map((c) => c[0])
+      expect(order.indexOf('draftIamRegistration')).toBeLessThan(
+        order.indexOf('sendIamRegistration'),
+      )
+      expect(chip().textContent).toBe('Waiting on the Manifest team')
+      notMomentEight()
+    })
+
+    it('while it sends: its working words, the focus on them (m106’s pattern)', async () => {
+      const s = stage({}, { records: records(), draft: drafted(WITH_IT) })
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      const sending = await within(work()).findByText('Sending it to the Manifest team…')
+      expect(document.activeElement).toBe(sending.closest('[role="status"]'))
+      notMomentEight()
+    })
+
+    it.each([
+      ['the draft', 'LAUNCH_RECORD_SUBMITTED'],
+      ['the send', 'LAUNCH_TRANSITION_INVALID'],
+      ['the send', 'LAUNCH_CHANGE_EMPTY'],
+    ])(
+      '%s refused %s: it moved somewhere else; read again, and said so, with nothing to report',
+      async (which, code) => {
+        const s = stage(
+          {},
+          {
+            records: then(sent),
+            draft: which === 'the draft' ? refused(409, code) : drafted(WITH_IT),
+            send: refused(409, code),
+          },
+        )
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        await press(await within(work()).findByRole('button', { name: ASK }))
+        const alert = await screen.findByRole('alert')
+        expect(alert.textContent).toContain(
+          'This changed a moment ago, somewhere else, so nothing was sent.',
+        )
+        expect(referenceIn(alert)).toBeUndefined()
+        expect(
+          await within(work()).findByText(/^With the Manifest team · sent 28 September/),
+        ).toBeTruthy()
+        expect(s.called('sendIamRegistration')).toHaveLength(
+          which === 'the draft' ? 0 : 1,
+        )
+      },
+    )
+
+    it('another refusal: said with its reference and Try again, the card as it was, the focus back on its first button', async () => {
+      const s = stage({}, { records: records(), draft: refused(500, 'INTERNAL') })
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain(
+        "We couldn't send it to the Manifest team just now. Nothing has changed.",
+      )
+      expect(referenceIn(alert)).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
+      await waitFor(() => expect(document.activeElement).toBe(button(ASK)))
+      await press(within(alert).getByRole('button', { name: words.building.tryAgain }))
+      expect(s.called('draftIamRegistration')).toHaveLength(2)
+      expect(s.called('sendIamRegistration')).toEqual([])
+    })
+
+    it('signed out while it sends: the page’s own', async () => {
+      const s = stage({}, { records: records(), draft: refused(401, 'UNAUTHENTICATED') })
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      expect(await screen.findByText(words.expired.body)).toBeTruthy()
+    })
+
+    it('a draft asking for nothing new sends nothing: UBC already shares it, so we can carry on', async () => {
+      const s = stage(
+        {},
+        { records: records(), draft: drafted([...LIVE.registeredAttributes]) },
+      )
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      expect(
+        await within(work()).findByText("UBC's identity team agreed. We can carry on."),
+      ).toBeTruthy()
+      expect(s.called('sendIamRegistration')).toEqual([])
+      expect(buttons()).toEqual([words.building.carryOn, words.building.stopHere])
+    })
+
+    it('a draft asking for a detail the card did not name sends nothing: the card names the draft’s, says so, and the next press sends it', async () => {
+      const s = stage(
+        {},
+        {
+          records: then(sent),
+          draft: drafted([...WITH_IT, 'eduPersonPrincipalName']),
+          send: () => Promise.resolve({ ...LIVE, ...sent }),
+        },
+      )
+      await open(s)
+      s.state(stuck(), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain(
+        "It needs something else from UBC's identity team now. Read it again, then ask.",
+      )
+      expect(s.called('sendIamRegistration')).toEqual([])
+      expect(
+        within(work()).getByText(
+          "This change needs whether they're a student or staff and a new detail about the people who sign in from UBC's identity team, and they must agree to share it first. That may take several days.",
+        ),
+      ).toBeTruthy()
+      await press(button(ASK))
+      await waitFor(() => expect(s.called('sendIamRegistration')).toHaveLength(1))
+    })
+
+    it('no detail we could read: any new one the draft asks for is sent', async () => {
+      const s = stage(
+        {},
+        {
+          records: then(sent),
+          draft: drafted(WITH_IT),
+          send: () => Promise.resolve({ ...LIVE, ...sent }),
+        },
+      )
+      await open(s)
+      s.state(stuck([]), { state: 'paused' })
+      await press(await within(work()).findByRole('button', { name: ASK }))
+      await waitFor(() => expect(s.called('sendIamRegistration')).toHaveLength(1))
+    })
+  })
+
+  it("another member's, with the Manifest team: the wait in words, and nothing of theirs to press", async () => {
+    const SAM = 'c0000000-0000-4000-8000-000000000001'
+    const s = stage(
+      {},
+      {
+        members: [
+          {
+            userId: ME.id,
+            puid: 'puid-me',
+            cwlLogin: null,
+            displayName: ME.displayName,
+            email: 'me@ubc.ca',
+            role: 'collaborator',
+          },
+          {
+            userId: SAM,
+            puid: 'puid-sam',
+            cwlLogin: null,
+            displayName: 'Sam Helper',
+            email: 'sam@ubc.ca',
+            role: 'owner',
+          },
+        ],
+        records: records({
+          state: 'sent',
+          sentFrom: 'active',
+          sentAt: '2026-09-28T15:15:00.000Z',
+        }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused', personId: SAM, byName: 'Sam Helper' })
+    expect(
+      await within(work()).findByText(
+        'With the Manifest team · sent 28 September · waiting since today',
+      ),
+    ).toBeTruthy()
+    noButton(ASK)
+    noButton(LEAVE_OUT)
+    expect(chip().textContent).toBe('Waiting on the Manifest team')
   })
 })

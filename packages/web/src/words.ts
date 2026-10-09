@@ -341,8 +341,19 @@ export const words = {
       theUnknown: 'the new detail about the people who sign in',
       needs: (what: string) =>
         `This change needs ${what} from UBC's identity team, and they must agree to share it first. That may take several days.`,
-      /** Until FE-47: nothing pretends to ask. */
-      cannotAskYet: "Manifest can't ask for it for you yet.",
+      /**
+       * F6b TASK 14 (FE-47), ours, for Rich: the press, never moment 8's *Ask for it* nor the
+       * console's *Ask for a change* (D14.6). It sends it to the Manifest team, who send it on.
+       */
+      ask: "Ask UBC's identity team",
+      asking: 'Sending it to the Manifest team…',
+      couldntAsk:
+        "We couldn't send it to the Manifest team just now. Nothing has changed.",
+      /** D14.1: the draft asks for a detail the card did not name; nothing was sent. */
+      somethingElse:
+        "It needs something else from UBC's identity team now. Read it again, then ask.",
+      /** The design's (§1). */
+      agreed: "UBC's identity team agreed. We can carry on.",
       leaveOut: 'Leave it out',
       leavingOut: 'Starting that change…',
       couldntLeaveOut: "We couldn't start that change just now. Nothing has changed.",
