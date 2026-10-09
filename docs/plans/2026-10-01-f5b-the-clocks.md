@@ -56,7 +56,7 @@ administrator to sign off the version on trying-out. Walk-through moments **10 a
 | 1 | 1 | **The measurements** (M1–M8), on 7100 in the platform's window, at Rich's word. **Alone.** Sitting 2 may run before it (it needs no platform), but not Tasks 5–7 | **done 2026-10-03** (`manifest-app-79`, coordinated by `manifest-af`, 7100's window 20:35–21:17 PDT): M1, M3, M6, M7, M8 as written; **M2, M4, M5 corrected (S1)** in Decisions 6 and 12 and Tasks 2, 5 and 7; **FE-55** (a CWL app asking no attribute: its deploy `500`), **m134** (`steps.ts`'s *not needed* key), **m135** (the change planner on an app with no plan); **the `__Host-` adoption's clicked half: Rich's click, 21:12 PDT, *"I did the walk, all looked great."*** |
 | 2 | 2, 3, 4 | **Part one.** The three steps (`steps.ts`) from today's records, *waiting since*, F5's admission kept on the current card; *Going live*, the band, *Your apps*' line, *Trying out*'s line and **[Open it]**; **the sign-off request, whole** | **done 2026-10-02** (`manifest-app-80` on the branch `f5b-s2`, 2026-10-01; **merged by `manifest-app-c0`**, 2026-10-02, after Rich's demo and F6's click): rebased onto `main` (m1–m4 met it: both sides kept, m3 carried onto the step card, `ab3841e`), the review's M9 test (`5b2bbf6`), fast-forwarded (`807347f`); **walked at 1440 and 375 in the mock's seven stages: one defect found and fixed** (`fc0cce1`: a later step unnumbered, the current one read *1.*); the six acceptance scripts pass from a fresh dev database |
 | 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **done 2026-10-08** (`manifest-app-w5`, the coordinated run's A5, mock mode, on the branch `a5-f5b-s3`): FE-46 adopted as it landed (our names matched; Rich's (ii), every gap answered, retires *"Only the Privacy Office can answer this one"*), F6's *what happened* and the steps' hand-back (`49a57ed`, `a03ac6c`); Task 5 (`6c02248`), Task 6 (`6ece1dc`), each **(S3)**; the review's I1–I4 (`87aeffb`); the seven acceptance scripts and the walk in mock mode; m151–m164 |
-| 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **waits for FE-46** |
+| 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **done 2026-10-08** (`manifest-app-w6`, the coordinated run's A6, mock mode, on the branch `a6-f5b-s4`): Task 7 (`fa08f83`) **(S4)**; Rich's hand-back email (`733d127`); the review's I1, M3, M8 (`535ade5`); the seven acceptance scripts and the walk in mock mode; FE-56; m165–m171; m172 found and fixed (`9b8307f`) |
 | 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **waits for FE-46** (and FE-46's own mock half). **(S0)** The platform's sitting 10 has closed (`8ff925f`) |
 
 **Part one runs after F6 is executed** (the roadmap's order). Part two runs when FE-46 has landed on the platform
@@ -825,6 +825,25 @@ export function AssessmentCard(props: {
 
 ## Task 7: The registrations' cards, stale drafts and [Take it out] (sitting 4; FE-46 landed)
 
+> **(S4) Built 2026-10-08 (sitting 4, `fa08f83`, the review's `535ade5`; the dated entry *Sitting 4*).** Where this task's
+> text no longer holds: **`sending` is removed** with F5's admission and every word only it used (`steps.admission`,
+> `teamHasIt`, `runOut.who`, `nothingCounting`), and `bandOf(steps, launched)`; **a registration drafted again after UBC's
+> questions or once run out is a fresh draft**, theirs to check and send (the platform keeps its state and replaces only
+> the package), never *[Start]* for ever; *Trying out*'s line reads trying-out's step from `stepsOf`, so a step they cannot
+> take yet is *not started yet*; `staleOf` is as written, read by *Going live* only for the current step's draft theirs to
+> check and send (`getSpec` for step 2, `getRelease` → `getBuild` for steps 1 and 3; a failed read claims nothing), and a
+> draft the card has just drawn is now's until the page reads again; **every refusal of the send by its code**:
+> `LAUNCH_DRAFT_CHANGED` said and read again, `LAUNCH_DRAFT_STALE` said as *"Drafted before the assessment was approved."*,
+> and `…_RECORD_SUBMITTED`, `…_TRANSITION_INVALID`, `…_DRAFT_REQUIRED`, `…_PIA_NOT_APPROVED`, `…_STAGING_NOT_REGISTERED`,
+> FE-47's `…_CHANGE_EMPTY` and the draft's `LAUNCH_NOT_CWL` read again **and, while the reading stands as it was, said in
+> words of ours** (the review's I1: the design's *"cannot be pressed into"* assumed the reading always moves); an unused
+> attribute does not hold the send, and a draft drawn from another version offers no *[Take it out]* (the review's M3);
+> *[Take it out]*'s words carry the attribute in our words, never its name (*"one more thing about each person"* for a
+> name we have none for); the stale words are `goingLive.stale` (both cards draw them); the registration card's *[Start]*,
+> working, send and *"drafted again"* words are the assessment's; `platform/api.ts` gains `draftIamRegistration`,
+> `sendIamRegistration`, `getBuild`, `getSpec`. **And, at Rich's yes of 16:09** (manifest `8b7db3f`): every owner is
+> emailed when the Manifest team hands a record back (`733d127`, `535ade5`). Every new word is ours, for Rich.
+
 **Files:**
 - Create: `packages/web/src/screens/going-live/{registration.tsx,registration.test.tsx,attributes.ts,attributes.test.ts,stale.ts,stale.test.ts}`
 - Modify: `packages/web/src/platform/{api.ts,api.test.ts}` (**S1: M4**'s `getBuild`, measured to be the field, and
@@ -1276,3 +1295,70 @@ who asked for the sign-off (nothing reads a request back: the row says *asked*).
   agent should suggest *"Not decided yet"* for a gap only UBC can settle (it answers none, and the person writes).
 - **Next:** sitting 4 (Task 7, the registrations' cards), the run's A6: `sendIamRegistration`, `[Take it out]`, stale drafts,
   and the parameter `sending` removed.
+
+### 2026-10-08 — Sitting 4: the registrations' cards, stale drafts and [Take it out]; F5's admission gone (session `manifest-app-w6`, the coordinated run's A6, mock mode)
+
+- **Why, and how:** job A6 of the coordinated run (`2026-10-06-coordination.md`), at `manifest-coord`'s GO; Rich's decisions
+  for the run in manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`), and his
+  16:09 answers to A5's questions (`8b7db3f`). Executed natively (superpowers:executing-plans, TDD, a negative control per
+  test) in the sibling worktree `/Users/rich/Developer/manifest-app-w6`, branch `a6-f5b-s4`, cut from `main` at
+  `0ab3c6d`; every Vitest run gated on the platform's flag. **A HOLD, 16:19–~17:40** (P4's close gates): the code written
+  on, typecheck, lint and format only; its runs after FREE. The ledger: `.superpowers/sdd/2026-10-01-f5b-the-clocks/progress.md`,
+  *Sitting 4*.
+- **Step 0:** contract 1.8.0, 76 operations, with P4's `3504f7c` (the queue's kinds, `since` while sent), `8fe6593` (FE-47:
+  a live registration drafted again as a change and sent, `409 LAUNCH_CHANGE_EMPTY`; FE-55) and `484a7cf` (8b: the mock's
+  `change-with-team`, descriptions only) since A5; typecheck 0, 3160/3160 on the unchanged branch. 8b's notice: clear
+  (typecheck and the stage-reading tests on main).
+- **Task 7** (`fa08f83`): the registrations' cards on *Going live*'s steps 2 and 3 (`registration.tsx`): *[Start]* drafts it
+  in the person's session; *What it asks UBC for*, a line per attribute in our words by name (`attributes.ts`), an unknown
+  name by its purpose, never the entity, an address, the certificate or the metadata; an attribute nothing reads needs
+  them, with *[Take it out]*: a change of our words carrying `{ attribute: { name } }`, held to `DETAIL`, kept on the
+  conversation as F5's refusal is and found again at `GET /api/apps/:projectId/attributes/:name/conversation`; a stale
+  draft (`stale.ts`'s `staleOf`, by structure) drafted again, never sent (the assessment's card too); *[Send it to the
+  Manifest team]* with the draft read; *What you sent* once sent. `sending` and F5's admission gone; a registration drafted
+  again after UBC's questions or a lapse is a fresh draft; *Trying out* reads its step from the sequence; the Overview's
+  and *Your apps*' going-live need from a registration step that needs them (Decision 15). Its (S4) note has every
+  departure.
+- **Rich's yes of 16:09, (b)** (`733d127`), placed with A6 by `manifest-coord` as small: `privacy_assessment.returned` and
+  `iam_registration.returned` emailed once to every owner through the keeper's path, to *Going live*.
+- **Negative controls, each red and restored** (the ledger has each): `staleOf` reading `warnings`; the fresh-draft rule
+  removed; the package's `acsUrl` drawn; a second *[Take it out]* starting a second change; the send without the draft read;
+  `LAUNCH_DRAFT_STALE` unsaid; the read-again refusals said as problems; the assessment's `changed` removed; registrations
+  not theirs in `needsThem`; no stale read on *Going live*; the hand-back's `case` removed; I1's held reading removed.
+- **The whole-branch review** (a fresh reviewer, Opus, read-only, `0ab3c6d..733d127`): **no Critical**; **I1** Important,
+  and **M3** and **M8** raised to Important by their effect, **fixed test-first in `535ade5`**, each red first: **I1** a
+  refusal the card answers by reading again said nothing when the reading stood as it was (an assessment approved with no
+  number recorded; a newest version that signs nobody in while trying-out holds an older one): now said in our words while
+  the step stands as it was, gone once it moves; **M3** a draft drawn from another version offered *[Take it out]*; **M8**
+  FE-47's change handed back (to `active`) was emailed *"send it again on Going live"*: now told as a change, to the
+  Overview. Its other minors: **m165–m171**, in `docs/minors.md`; its M2 is **FE-56** (the platform's send never checks the
+  commit a draft was drawn from).
+- **The gates** on `9b8307f`: typecheck, lint and format clean; `pnpm test` **3247/3247 in 117 files, twice**, under FREE;
+  `pgrep -fl vitest` clear of ours at the start and the close. **m172, found and fixed** (`9b8307f`): A5's assessment row
+  *"a field holding its suggestion says so…"* read the first field before the kept answers filled it, and failed under load
+  twice (a six-file run, then the first close-out run on `f704cf5`'s tree); its fake now answers 200 ms late (red with the
+  old read, green three times with the wait).
+- **The acceptance** in mock mode, from a fresh worktree database (our mock and `pnpm dev:mock` from the worktree, main's
+  resting trees stopped by pid and restarted after), under `manifest-coord`'s *"7105 is yours"* (17:41–17:51): seeing 8/8,
+  going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13, keeping 8 + 12. Our server's log: no
+  `INTERNAL`, no foreign key. Kept as `app-a6-acceptance.sqlite`.
+- **The walk** (Task 7 Step 5, a scratchpad script on `scripts/walk/`, at 1440 and 375): **`MANIFEST_MOCK_RECORDS=assessed`
+  30/30** (step 2's card, its three attributes in our words, `givenName` unread with *[Take it out]*; nothing of the
+  entity, addresses, certificate or metadata; *[Send]* with the draft read; a rewritten `getSpec` → *"Your app has changed
+  since this was drafted."*, *[Draft it again]*; *[Take it out]* → one change of our words carrying `givenName`, pressed
+  again → the same change); **the default 20/20** (step 3 by rewrites: sendable, changed, nothing on trying-out; one walk
+  check of mine was wrong at first: it marked `sn` unread, which that package does not ask). After the review's fixes, a
+  **re-walk at `assessed` 12/12** (18:02–18:06): a changed draft offers no *[Take it out]*; a refused send with the reading
+  unmoved says why and keeps saying it.
+- **For Rich** (new words, every one **ours**): the registration's failed send *"We couldn't send it just now. Nothing is
+  lost."*; *"one more thing about each person"* (an unused attribute we have no words for); I1's five: *"It can't be sent
+  until the Manifest team records the number the Privacy Office gave the assessment."*, *"It can't be sent until your
+  trying-out address is registered."*, *"Your app's newest version doesn't sign anyone in, so there's nothing to
+  register."*, *"It asks UBC for exactly what they registered already, so there's nothing to send."*, *"This changed a
+  moment ago, somewhere else, so nothing was sent."*; the hand-back emails' subjects *"<App>: your privacy assessment came
+  back from the Manifest team"*, *"<App>: your request to UBC's identity team came back from the Manifest team"*, *"<App>:
+  your change for UBC's identity team came back from the Manifest team"*, and their bodies (`keeping/words.ts`,
+  `returned`). **And:** FE-56 (a send of a draft from an older version), to carry or not; m167 (two attributes' words alike,
+  and whether *[Take it out]*'s change should hand the planner the attribute's name).
+- **Next:** sitting 5 (Task 8, the acceptance: `check-clocks.sh`, the whole-branch review, the joint 7100 walk and Rich's
+  click), the run's A8.

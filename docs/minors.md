@@ -250,8 +250,15 @@ review's minors, M1–M10, and two of ours).
 | m160 | A5's review, M10 | In development only (StrictMode), two first reads race, and the second says *failed*, with *[Try again]*, for a moment while the first one's suggestion runs. | `assessment.tsx` (`look`). | S | tests-only |
 | m161 | A5's review, set aside; A5's ruling | **Our agent may read a committed `.env`** (S1: M5's rule reads every text file but a lockfile or Markdown): a secret an app's own repository holds would reach the person's own model call. Leave out `.env*` (and anything named like a key). | `api/assessment.ts` (`NOT_READ`). | S | security |
 | m162 | A5, Task 5's ruling | A suggestion holding a **camelCase brand** (*iPhone*, *eBay*) is dropped as code-like, with the field left empty; so is one with an email address's dotted domain if it ends like a file (`…@ubc.json`). Narrow the camelCase test to names of four or more with a lower-to-upper turn after the first letter. | `packages/server/src/agents/privacy.ts` (`CAMEL`, `FILE_NAME`). | S | faculty-visible |
-| m163 | A5's walk (`with-team`); sitting 2's review, deferred to sitting 3 | **The assessment's card still says *"We fill in what Manifest knows; you answer the rest."*** while it is with the Manifest team, or with UBC: `bodyOf` keys the second sentence on F5's admission, not on the step's kind. Say it only while there is something to start or to check and send. | `packages/web/src/screens/going-live/step-card.tsx` (`bodyOf`). | S | faculty-visible |
+| m163 | A5's walk (`with-team`); sitting 2's review, deferred to sitting 3 | **The assessment's card still says *"We fill in what Manifest knows; you answer the rest."*** while it is with the Manifest team, or with UBC: `bodyOf` keyed the second sentence on F5's admission, and since A6 (Task 7 removed the admission) says it for the assessment always. Say it only while there is something to start or to check and send. | `packages/web/src/screens/going-live/step-card.tsx` (`bodyOf`). | S | faculty-visible |
 | m164 | A5's acceptance (`check-keeping.sh`, half two, 1 run in 2) | **Check 2's own race**: its `fellAt` and an answered look fell in the same millisecond, and `firstMiss` takes the first look at or after `fellAt` whatever it answered, so an answer was read as the first miss and our keeper's true `from` (the next look) as late. Not the keeper. Take the first look that missed (`status` not 200), or set `fellAt` after the flag. | `scripts/check-keeping.ts` (check 2, `firstMiss`). | S | tests-only |
+| m165 | A6's review, M1 | **A failed quiet re-read clears a stale verdict**: *Going live* shown again, its `getRelease`, `getBuild` or `getSpec` refused, and a draft it had just called *"changed"* is offered to send. Keep the reading before's `stale` for the same step and draft (`generatedAt`), m139's pattern. | `packages/web/src/screens/going-live/going-live.tsx` (`staleFor`). | S | faculty-visible |
+| m166 | A6's review, M4 | **The fresh-draft rule loses words**: an `expired` registration drafted since its last send reads *"Ready for you to check and send."* and never says it ran out; one the Manifest team handed back to `change_requested` reads *"UBC's identity team asked about it."* while the email says it came back from the team. Keep the kind's own label and note, with `check-and-send`, as `handed-back` does. | `packages/web/src/screens/going-live/steps.ts` (`fresh`, `change_requested`, `expired`). | S | faculty-visible |
+| m167 | A6's review, M5; A6's ruling | **`uid` and `eduPersonPrincipalName` share our words** (*"their CWL name, to match them with another UBC system"*), so an app asking both lists two identical lines, and *[Take it out]*'s change cannot say which; and the attribute's name, kept on the conversation, never reaches the planner (M7 asked by name; whether the lead maps *"their first name"* to `givenName` is A8's 7100 walk to see). Words for Rich; or hand the name to the planner as context it never shows. | `packages/web/src/words.ts` (`registration.attributes`); `packages/server/src/agents/change.ts`. | S | faculty-visible |
+| m168 | A6's review, M6 | **An attribute flagged unused may not be**: with `usedAtTruncated` the platform read only part of the code, yet the card says *"nothing in it uses it"* as fact and offers *[Take it out]*. Soften the sentence then (words for Rich). | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
+| m169 | A6's review, M7 | **A second *[Take it out]* reopens a finished change for the same attribute for ever**: a name repeats over time, unlike an `approvalId`, so a change that ended (`built`, or the lead left the attribute) is opened again and no new one can start from the card. Leave finished changes out of the lookup, or key it on the draft too. | `packages/server/src/store/db.ts` (`changeForAttribute`). | S | robustness |
+| m170 | A6's review, M9 | `taking` is one flag: with two unused attributes, both buttons show *"Opening a conversation"* while one opens. | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
+| m171 | A6's review, M8 (set aside) | **The hand-back email does not say which address** (trying-out's or the students'): `happenings.ts` drops the event's `environment`. Carry it, and say it (words for Rich). | `packages/server/src/keeping/happenings.ts`, `words.ts` (`returned`). | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -1250,6 +1257,25 @@ Tasks 5 and 6, on the platform's FE-46/47/5 sitting 3 (closed at manifest `2700c
 FE-46 (ii)); *"We couldn't start it just now. Nothing is lost."*; the hand-back's lines, on the card and in the history.
 
 **New:** m151–m164 (*Still true*, above).
+
+### 2026-10-08 — A6: F5b sitting 4, the registrations' cards (`manifest-app-w6`, the coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord`, the coordinated run's job A6 (`plans/2026-10-06-coordination.md`, its row): F5b sitting 4,
+Task 7, on the platform's FE-46/47/5 sittings 3 and 4 (P4's `3504f7c`, `8fe6593`, `484a7cf`). Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-08 09:07 (`4abbbc8`) and his 16:09 answers (`8b7db3f`).
+The record: F5b's dated entry *Sitting 4*.
+
+**Closed:** none of the list's. **m172**, found and fixed in the sitting (`9b8307f`): A5's assessment row *"a field holding
+its suggestion says so…"* read the first field before the kept answers filled it, and failed twice under a whole-suite
+load; its fake now answers 200 ms late (red with the old read) and the row waits for the value. **m163** still true, its
+cause moved (the admission it keyed on is gone).
+
+**The review, the gates, the acceptance and the walk:** F5b's entry (no Critical; I1, and M3 and M8 raised to Important,
+fixed in `535ade5`).
+
+**Ours, for Rich:** F5b's entry, *For Rich*.
+
+**New:** m165–m171 (*Still true*, above); the review's M2 is **FE-56** (`api-findings.md`).
 
 ## Accepted as they are, by Rich
 
