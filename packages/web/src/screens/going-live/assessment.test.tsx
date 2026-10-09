@@ -425,6 +425,43 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     expect(s.called('suggest')).toEqual([])
   })
 
+  // A8's 7100 WALK (F5b sitting 5): the page runs React's development build on the laptop, so
+  // StrictMode reads what is kept twice as the card mounts. The second read came while our agent's
+  // own request was still minting its token, nothing held yet, and said "We couldn't suggest
+  // answers just now" for the ~18 s the real model took. The mock answers at once, so only 7100
+  // showed it.
+  it('in StrictMode, while its own request is still on its way: our agent at work, never "couldn’t suggest", asked once', async () => {
+    let answer: (rows: AnswerRow[]) => void = () => undefined
+    const f = fakes({
+      view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+      suggest: () =>
+        new Promise<AnswerRow[]>((resolve) => {
+          answer = resolve
+        }),
+    })
+    render(
+      <AssessmentCard
+        step={stepFor(DRAFTED)}
+        platform={f.platform}
+        ours={f.ours}
+        project={PROJECT}
+        stale={null}
+        expire={vi.fn()}
+        onChanged={vi.fn()}
+      />,
+      { reactStrictMode: true },
+    )
+    await settle()
+    await settle()
+    expect(screen.queryByText(w.couldntSuggest)).toBeNull()
+    expect(screen.getByText(w.suggesting)).toBeTruthy()
+    expect(f.called('suggest')).toHaveLength(1)
+    answer(rowsOf())
+    await settle()
+    expect(screen.queryByText(w.suggesting)).toBeNull()
+    expect(fields()[0]!.value).toBe(SUGGESTION)
+  })
+
   it('a draft our agent never saw (drafted elsewhere): suggested once, never twice', async () => {
     const s = show(
       DRAFTED,

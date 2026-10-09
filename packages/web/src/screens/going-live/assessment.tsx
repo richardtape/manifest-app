@@ -311,6 +311,9 @@ function Answering({
   const [notice, setNotice] = useState<Notice>()
   // Our agent asked for this draft from this card: never twice.
   const asked = useRef(false)
+  // That request still on its way (A8's 7100 walk): a read meanwhile (StrictMode's second, on the
+  // laptop's development build) finds nothing held yet, and our agent is at work, not failed.
+  const inFlight = useRef(false)
   const poll = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // Answers typed and not yet saved, and the timer that will save each.
   const unsaved = useRef(new Map<string, string>())
@@ -327,6 +330,7 @@ function Answering({
 
   const suggest = useCallback(async () => {
     asked.current = true
+    inFlight.current = true
     setAgent({ state: 'suggesting' })
     let operation = 'mintToken'
     try {
@@ -348,6 +352,8 @@ function Answering({
         return
       }
       failedAt(error, operation)
+    } finally {
+      inFlight.current = false
     }
     // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
   }, [platform, ours, project.id, draft, failedAt])
@@ -362,6 +368,8 @@ function Answering({
         poll.current = setTimeout(() => void look(), POLL_MS)
       } else if (view.suggested) setAgent({ state: 'done' })
       else if (view.answers.length === 0 && !asked.current) void suggest()
+      // Its own request answers for itself (done, or its failure said with a reference).
+      else if (inFlight.current) setAgent({ state: 'suggesting' })
       else setAgent({ state: 'failed', reference: null })
     } catch (error) {
       if (!live.current) return
