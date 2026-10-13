@@ -124,7 +124,7 @@ async function read(
     version,
     createdAt,
     steps,
-    stale: await staleFor(platform, project, steps, records, id, release),
+    stale: await staleFor(platform, project, steps, records, id, release, before),
     rows: rowsOf(readiness, {
       hostname: production?.hostname ?? null,
       approval: decided,
@@ -144,12 +144,24 @@ async function read(
   }
 }
 
+/** The current step's draft, theirs to check and send; null when there is none. */
+function draftedOf(step: Step | undefined) {
+  const record = step?.record ?? null
+  return step === undefined || step.action !== 'check-and-send' || record === null
+    ? null
+    : 'draft' in record
+      ? record.draft
+      : record.package
+}
+
 /**
  * F5b TASK 7: THE CURRENT STEP'S DRAFT, STILL WHAT WOULD BE SENT? (Decision 12, Review Focus 2). Read
  * only for a draft theirs to check and send (S1: M4): trying-out's against the newest valid manifest
  * (`getSpec`), the assessment's and the students' against the version on trying-out's build
- * (`getBuild`); a read that fails claims nothing. The students' address with nothing on trying-out
- * needs no read.
+ * (`getBuild`); **the assessment's with nothing on trying-out against `getSpec`** (MINORS m184: the
+ * contract's `fromCommit`). The students' address with nothing on trying-out needs no read. A read
+ * that fails claims nothing, **unless the reading before told this same draft of this same step**
+ * (MINORS m165, m139's pattern): its word stands, so a draft just called changed is never offered.
  */
 async function staleFor(
   platform: Platform,
@@ -158,25 +170,36 @@ async function staleFor(
   records: Schemas['LaunchRecords'],
   candidateReleaseId: string | null,
   release: Schemas['Release'] | undefined,
+  before: Seen | undefined,
 ): Promise<Stale> {
   const step = steps.find((s) => s.current)
   if (step === undefined) return null
-  const record = step.record
-  const drafted =
-    step.action !== 'check-and-send' || record === null
-      ? null
-      : 'draft' in record
-        ? record.draft
-        : record.package
+  const drafted = draftedOf(step)
   const read = async <T,>(ask: () => Promise<T>) =>
     settle((await Promise.allSettled([Promise.resolve().then(ask)]))[0]!)
   let candidateCommit: string | null = null
   let specCommit: string | null = null
-  if (drafted !== null && step.id === 'staging')
+  // A commit this draft is held against, read and not answered (or its release unread).
+  let unread = false
+  if (
+    drafted !== null &&
+    (step.id === 'staging' || (step.id === 'assessment' && candidateReleaseId === null))
+  ) {
     specCommit = (await read(() => platform.getSpec(project.id)))?.commitSha ?? null
-  else if (drafted !== null && release !== undefined)
+    unread = specCommit === null
+  } else if (drafted !== null && release !== undefined) {
     candidateCommit =
       (await read(() => platform.getBuild(release.buildId)))?.commitSha ?? null
+    unread = candidateCommit === null
+  } else if (drafted !== null && candidateReleaseId !== null) unread = true
+  const was = before?.steps.find((s) => s.current)
+  if (
+    unread &&
+    before !== undefined &&
+    was?.id === step.id &&
+    draftedOf(was)?.generatedAt === drafted?.generatedAt
+  )
+    return before.stale
   const assessment = records.privacyAssessment
   return staleOf({
     step: step.id,

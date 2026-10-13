@@ -20,7 +20,7 @@ export function staleOf(input: {
   drafted: { fromCommit: string; privacyAssessmentReference?: string | null } | null
   /** (S1: M4) The version on trying-out's build's `commitSha` (steps 1 and 3). */
   candidateCommit: string | null
-  /** (S1: M4) `getSpec`'s `commitSha`: staging's draft's source (step 2). */
+  /** (S1: M4) `getSpec`'s `commitSha`: staging's draft's source (step 2), and the assessment's with nothing on trying-out (m184). */
   specCommit: string | null
   candidateReleaseId: string | null
   /** The assessment's `externalTicketRef` once it is approved. */
@@ -30,7 +30,12 @@ export function staleOf(input: {
   if (step === 'production' && input.candidateReleaseId === null)
     return 'nothing-on-trying-out'
   if (drafted === null) return null
-  const now = step === 'staging' ? input.specCommit : input.candidateCommit
+  // MINORS m184: the assessment with nothing on trying-out is drawn from the newest valid manifest
+  // (the contract's `fromCommit`), so it is held against that.
+  const now =
+    step === 'staging' || (step === 'assessment' && input.candidateReleaseId === null)
+      ? input.specCommit
+      : input.candidateCommit
   if (now !== null && now !== drafted.fromCommit) return 'changed'
   if (
     step !== 'assessment' &&

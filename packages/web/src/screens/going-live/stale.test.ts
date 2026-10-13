@@ -53,6 +53,18 @@ describe('staleOf (Decision 12, Review Focus 2)', () => {
     ).toBeNull()
   })
 
+  it('the assessment with nothing on trying-out: held against the newest valid manifest (minors m184)', () => {
+    const none = { ...base, candidateReleaseId: null, candidateCommit: null }
+    expect(
+      staleOf({ ...none, step: 'assessment', specCommit: NEWER, drafted: drafted() }),
+    ).toBe('changed')
+    expect(staleOf({ ...none, step: 'assessment', drafted: drafted() })).toBeNull()
+    // With a version on trying-out, its build's commit alone, whatever the manifest says.
+    expect(
+      staleOf({ ...base, step: 'assessment', specCommit: NEWER, drafted: drafted() }),
+    ).toBeNull()
+  })
+
   it('a commit we could not read claims nothing (getSpec refused, SPEC_INVALID, the build unread)', () => {
     expect(
       staleOf({ ...base, step: 'staging', specCommit: null, drafted: drafted() }),

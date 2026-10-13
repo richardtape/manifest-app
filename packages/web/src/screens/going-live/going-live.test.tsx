@@ -82,6 +82,17 @@ const draftedIam = (
   package: fixtures.registrationPackage(environment, stage, '2026-09-29T16:30:00.000Z'),
 })
 
+/** F5b Task 7: trying-out's registration drafted, or the students'. */
+const STAGING_DRAFTED_OF = (): Schemas['LaunchRecords'] => ({
+  ...APPROVED_ONLY,
+  stagingRegistration: draftedIam('staging'),
+})
+const PRODUCTION_DRAFTED_OF = (): Schemas['LaunchRecords'] => ({
+  ...APPROVED_ONLY,
+  stagingRegistration: fixtures.STAGING_REGISTRATION,
+  iamRegistration: draftedIam('production'),
+})
+
 const refused = (status: number, code: string) =>
   new ManifestApiError(status, { error: { code, message: 'x' } } as never, 'test')
 const never = () => new Promise<never>(() => undefined)
@@ -939,5 +950,129 @@ describe('the registrations’ cards (F5b Task 7)', () => {
     await open(s)
     const steps = await screen.findByRole('list', { name: g.steps.label })
     expect(await within(steps).findByText(st.changed)).toBeTruthy()
+  })
+
+  /**
+   * MINORS m184: nothing serves trying-out, so the assessment's draft is drawn from the newest valid
+   * manifest (the contract's `fromCommit`): it is held against `getSpec`'s commit, never nothing.
+   */
+  const DRAFTED_PIA: Schemas['LaunchRecords'] = {
+    ...NOTHING_RECORDED,
+    privacyAssessment: {
+      ...fixtures.PRIVACY_ASSESSMENT,
+      state: 'draft',
+      reviewer: null,
+      approvedAt: null,
+      externalTicketRef: null,
+      sentAt: null,
+      sentBy: null,
+      gapAnswers: null,
+      submittedAt: null,
+      submittedBy: null,
+      draft: fixtures.assessmentDraft('2026-09-29T16:30:00.000Z'),
+    },
+  }
+  const NOTHING_ON_TRYING_OUT = { ...CLOCKS_UNMET, candidateReleaseId: null }
+
+  it('the assessment’s draft with nothing on trying-out, from a manifest since replaced: changed (minors m184)', async () => {
+    const s = stage({ records: DRAFTED_PIA, readiness: NOTHING_ON_TRYING_OUT })
+    s.platform.getSpec = () =>
+      Promise.resolve({ ...fixtures.SPEC, commitSha: 'f'.repeat(40) })
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.changed)).toBeTruthy()
+    expect(within(steps).getByRole('button', { name: st.draftAgain })).toBeTruthy()
+  })
+
+  it('the assessment’s draft with nothing on trying-out, from the newest manifest: read by getSpec, not stale (minors m184)', async () => {
+    const s = await open(
+      stage({ records: DRAFTED_PIA, readiness: NOTHING_ON_TRYING_OUT }),
+    )
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    await waitFor(() => expect(s.called('getSpec')).toEqual([[PROJECT.id]]))
+    expect(s.called('getBuild')).toEqual([])
+    expect(within(steps).queryByText(st.changed)).toBeNull()
+  })
+
+  /**
+   * MINORS m165: a draft the page has just called changed stays changed when it is shown again and
+   * the read that would say so fails: never offered to send (m139's pattern, for the same step and
+   * the same draft).
+   */
+  it.each([
+    ['the students’ (getBuild)', PRODUCTION_DRAFTED_OF(), 'getBuild'],
+    ['trying-out’s (getSpec)', STAGING_DRAFTED_OF(), 'getSpec'],
+  ] as const)(
+    '%s changed, then shown again with its read refused: still changed, no send (minors m165)',
+    async (_, records, read) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      let failing = false
+      const s = stage(
+        { records, readiness: PIA_MET },
+        { [read]: () => (failing ? refused(503, 'PLATFORM_UNAVAILABLE') : undefined) },
+      )
+      const changed =
+        read === 'getBuild'
+          ? { ...fixtures.BUILD, commitSha: 'e'.repeat(40) }
+          : { ...fixtures.SPEC, commitSha: 'f'.repeat(40) }
+      const original = s.platform[read] as (...args: never[]) => Promise<unknown>
+      ;(s.platform as unknown as Record<string, unknown>)[read] = (...args: never[]) =>
+        original(...args).then(() => changed)
+      await open(s)
+      const steps = await screen.findByRole('list', { name: g.steps.label })
+      expect(await within(steps).findByText(st.changed)).toBeTruthy()
+      failing = true
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      })
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await waitFor(() => expect(s.called(read)).toHaveLength(2))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(within(steps).getByText(st.changed)).toBeTruthy()
+      expect(within(steps).queryByRole('button', { name: g.assessment.send })).toBeNull()
+    },
+  )
+
+  it('drafted again elsewhere meanwhile, and its read refused: the old verdict is not the new draft’s, so it claims nothing (minors m165)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let failing = false
+    const s = stage(
+      { records: PRODUCTION_DRAFTED_OF(), readiness: PIA_MET },
+      { getBuild: () => (failing ? refused(503, 'PLATFORM_UNAVAILABLE') : undefined) },
+    )
+    const original = s.platform.getBuild
+    s.platform.getBuild = (...args) =>
+      original(...args).then(() => ({ ...fixtures.BUILD, commitSha: 'e'.repeat(40) }))
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(await within(steps).findByText(st.changed)).toBeTruthy()
+    failing = true
+    s.world.records = {
+      ...PRODUCTION_DRAFTED_OF(),
+      iamRegistration: {
+        ...draftedIam('production'),
+        package: fixtures.registrationPackage(
+          'production',
+          'assessed',
+          '2026-09-30T17:00:00.000Z',
+        ),
+      },
+    }
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(
+      await within(steps).findByRole('button', { name: g.assessment.send }),
+    ).toBeTruthy()
+    expect(within(steps).queryByText(st.changed)).toBeNull()
   })
 })
