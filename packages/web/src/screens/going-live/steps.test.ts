@@ -261,17 +261,8 @@ describe('stepOf: what each record says', () => {
       label: 'Registered 14 September',
       meta: 'The newest version needs it changed.',
     })
-    expect(
-      one('assessment', {
-        records: records({
-          privacyAssessment: PIA({
-            state: 'approved',
-            approvedAt: '2026-10-03T19:00:00.000Z',
-          }),
-        }),
-        readiness: readiness(UNMET_PIA),
-      }),
-    ).toMatchObject({ kind: 'done-unmet', state: 'waiting' })
+    // MINORS m186: production's alone. The platform's `piaItem` answers an approved assessment
+    // `met`, so the assessment is never done on its record and unmet on the checklist.
   })
 
   it('a state from a newer contract: we can’t tell, and when it was recorded', () =>
@@ -447,6 +438,32 @@ describe('stepOf: what is theirs to start, or check and send', () => {
           readiness: readiness(UNMET_PIA),
         }),
       ).toMatchObject({ kind: 'sent-back', label: 'The Privacy Office sent it back.' }))
+    // MINORS m156: why by day, not by time. An administrator's day is stamped at noon, so a send
+    // at 3 pm that day is still the Office's; and a day is Vancouver's, not UTC's.
+    it.each([
+      [
+        'sent at 3 pm in Vancouver, the Office’s day stamped at noon',
+        '2026-10-02T22:00:00.000Z',
+      ],
+      [
+        'sent at 8 pm in Vancouver, already the next day in UTC',
+        '2026-10-03T03:00:00.000Z',
+      ],
+    ])('%s: the Privacy Office’s, by the Vancouver day', (_, sentAt) =>
+      expect(
+        one('assessment', {
+          records: records({
+            privacyAssessment: PIA({
+              state: 'draft',
+              approvedAt: null,
+              sentAt,
+              submittedAt: '2026-10-02T19:00:00.000Z',
+            }),
+          }),
+          readiness: readiness(UNMET_PIA),
+        }),
+      ).toMatchObject({ kind: 'sent-back', label: 'The Privacy Office sent it back.' }),
+    )
     it('sent back by the Office, or handed back, then drafted again (the draft newer than the last send): a fresh draft, check it and send it', () => {
       for (const submittedAt of [null, '2026-10-02T19:00:00.000Z'])
         expect(
