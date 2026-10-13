@@ -254,6 +254,21 @@ function own(
     draftedAt !== null &&
     went.length > 0 &&
     went.every((at) => Date.parse(draftedAt) > at)
+  // MINORS m166: handed back by the Manifest team to where it was sent from (UBC's questions, or a
+  // lapse), its package the one sent: sent to them on a later Vancouver day than it last went to
+  // UBC (the team's submission is stamped at noon of its day, as the assessment's: S1, M1).
+  const handedBack =
+    !fresh &&
+    hasDraft &&
+    record?.sentAt != null &&
+    record.submittedAt !== null &&
+    dayOf(record.sentAt) > dayOf(record.submittedAt)
+  const backFromTeam: Own = {
+    ...ready,
+    kind: 'handed-back',
+    label: s.handedBack,
+    note: s.handedBackNote,
+  }
   if (
     record === null ||
     (record.state === 'draft' && !drafted && record.submittedAt === null)
@@ -293,13 +308,7 @@ function own(
         return theirs('sent-back', s.sentBack, s.sentBackNote)
       // (S3, FE-46 (i)) Handed back by the Manifest team: sent to them since any submission, and
       // drafted still, so theirs to check and send again.
-      if (!fresh && record.sentAt !== null && drafted)
-        return {
-          ...ready,
-          kind: 'handed-back',
-          label: s.handedBack,
-          note: s.handedBackNote,
-        }
+      if (!fresh && record.sentAt !== null && drafted) return backFromTeam
       return ready
     case 'sent':
       // FE-46 as it landed (contract 1.8.0): with the Manifest team since the owner's send.
@@ -324,7 +333,11 @@ function own(
       }
     case 'change_requested':
       if ('changeRequestedFrom' in record && record.changeRequestedFrom === 'submitted')
-        return fresh ? ready : theirs('asked', s.asked, s.askedNote)
+        return fresh
+          ? ready
+          : handedBack
+            ? backFromTeam
+            : theirs('asked', s.asked, s.askedNote)
       // A change on file, with UBC (F5's S3), counted from the day it was filed: the platform stamps
       // `submittedAt` then, and a later edit of the record moves only `updatedAt` (the review's I2).
       return {
@@ -336,7 +349,12 @@ function own(
         ...wait(record.submittedAt ?? item?.since ?? record.updatedAt, s.changeAsked),
       }
     case 'expired':
-      return fresh ? ready : theirs('expired', s.runOut.said, s.runOut.again)
+      // MINORS m166: drafted again since, it still says it ran out.
+      return fresh
+        ? { ...ready, kind: 'expired', label: s.runOut.said, note: s.runOut.again }
+        : handedBack
+          ? backFromTeam
+          : theirs('expired', s.runOut.said, s.runOut.again)
     case 'active':
     case 'approved': {
       const at = 'registeredAt' in record ? record.registeredAt : record.approvedAt

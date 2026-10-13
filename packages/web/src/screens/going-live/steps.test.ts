@@ -1253,16 +1253,71 @@ describe('Task 7: every step theirs, no `sending`, no admission', () => {
         }),
     )
 
+    it('UBC’s questions, drafted again since: ready for them to check and send', () =>
+      expect(
+        stagingOf(again('change_requested', '2026-10-04T16:00:00.000Z')),
+      ).toMatchObject({
+        current: true,
+        kind: 'drafted',
+        state: 'attention',
+        label: 'Ready for you to check and send.',
+        action: 'check-and-send',
+      }))
+
+    it('run out, drafted again since: still says it ran out, and is theirs to check and send (minors m166)', () =>
+      expect(stagingOf(again('expired', '2026-10-04T16:00:00.000Z'))).toMatchObject({
+        current: true,
+        kind: 'expired',
+        state: 'attention',
+        label: 'Its registration has run out.',
+        note: 'Check it again and send it.',
+        action: 'check-and-send',
+      }))
+
+    /**
+     * MINORS m166: drafted again, sent to the Manifest team, and handed back by them: the record is
+     * back where it was sent from (`change_requested`, or `expired`) with the package they sent, so
+     * it says the team handed it back, as the email does. Told by the Vancouver day, as the
+     * assessment's is: the team's submission is stamped at noon of its day.
+     */
+    const handedBack = (
+      state: 'change_requested' | 'expired',
+      draftedAt: string,
+      sentAt: string,
+    ) =>
+      STAGING({
+        state,
+        changeRequestedFrom: state === 'change_requested' ? 'submitted' : null,
+        registeredAt: null,
+        sentAt,
+        submittedAt: SUBMITTED,
+        package: fixtures.registrationPackage('staging', 'assessed', draftedAt),
+      })
     it.each(['change_requested', 'expired'] as const)(
-      '%s, drafted again since: ready for them to check and send',
+      '%s, sent again and handed back by the Manifest team: their words, theirs to check and send (minors m166)',
       (state) =>
-        expect(stagingOf(again(state, '2026-10-04T16:00:00.000Z'))).toMatchObject({
+        expect(
+          stagingOf(
+            handedBack(state, '2026-10-03T16:00:00.000Z', '2026-10-03T18:00:00.000Z'),
+          ),
+        ).toMatchObject({
           current: true,
-          kind: 'drafted',
+          kind: 'handed-back',
           state: 'attention',
-          label: 'Ready for you to check and send.',
+          label: 'The Manifest team handed it back.',
+          note: 'They’ll be in touch about why.',
           action: 'check-and-send',
         }),
     )
+    it('sent at 3 pm the day the team’s submission is stamped at noon: still UBC’s questions (minors m166)', () =>
+      expect(
+        stagingOf(
+          handedBack(
+            'change_requested',
+            '2026-09-20T21:00:00.000Z',
+            '2026-09-20T22:00:00.000Z',
+          ),
+        ),
+      ).toMatchObject({ kind: 'asked', label: 'UBC’s identity team asked about it.' }))
   })
 })
