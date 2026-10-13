@@ -429,6 +429,10 @@ function Answering({
       else setAgent({ state: 'failed', reference: null })
     } catch (error) {
       if (!live.current) return
+      // MINORS m152: someone our server does not keep as a member yet (just added): our agent is
+      // asked, and its request, whose token proves they are on the app, reads them in.
+      if (error instanceof OurRefusal && error.status === 404 && !asked.current)
+        return void suggest()
       failedAt(error, 'readPrivacyAnswers')
     }
   }, [ours, project.id, generatedAt, suggest, failedAt, saveMissed])

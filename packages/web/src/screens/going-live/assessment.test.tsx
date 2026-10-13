@@ -536,6 +536,25 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     expect(fields()).toHaveLength(GAPS.length)
   })
 
+  it('someone not kept on the app yet (404 on what is kept): our agent is asked, whose request reads them in; never a failure (minors m152)', async () => {
+    let first = true
+    const s = show(
+      DRAFTED,
+      fakes({
+        view: () =>
+          first
+            ? ((first = false), Promise.reject(new OurRefusal('NOT_FOUND', 404)))
+            : Promise.resolve(SUGGESTED),
+      }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    expect(s.called('suggest')).toHaveLength(1)
+    expect(fields()[0]!.value).toBe(SUGGESTION)
+    expect(screen.queryByText(w.couldntSuggest)).toBeNull()
+    expect(reports).toEqual([])
+  })
+
   it('our agent already at it from another tab (409 SUGGESTING): read again until it has answered', async () => {
     let view: AssessmentView = { suggesting: false, suggested: false, answers: [] }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
