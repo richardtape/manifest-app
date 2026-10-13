@@ -5,7 +5,12 @@
 
 **Status:** WRITTEN 2026-10-13, ~15:05 PDT, by `manifest-coord2` (the first run's successor coordinator), at Rich's request: *"set up
 the next co-ordinator agent whose job it will be to get the next set of agents working on the next parts of the platform and the app"*.
-**Awaiting Rich's review**: the opening's first round asks him for it.
+**APPROVED BY RICH AS WRITTEN, 2026-10-13, ~15:57 PDT** (*"Approve as written (Recommended)"*, through `manifest-coord3`'s question
+tool), with his eleven opening answers in manifest's `docs/superpowers/2026-09-30-decisions.md`, entry *"Rich's decisions — 2026-10-13,
+16:01 PDT (session manifest-coord3, the second coordinated run's opening)"* (`c0f969e`). **Two of them change this brief's job tables**:
+question 3 was answered *"Fold them into A1"* — **no P0**: F16(b)'s build goes into S2, the projects-list `500` into Task 7 (S6), the
+replay's clock order into Task 6 (S5), FE-56 stays tracked for later, and **W2 starts on S2's close-out**; question 9 was answered with the
+2026-10-03 night-shift rule (minor spec edits applied by the coordinator, each recorded for his review).
 
 **Goal:** The platform executes **A1, production instances by audience** (`docs/superpowers/plans/2026-10-03-production-instances.md`,
 approved 2026-10-03; eight sittings; contract `1.8.0 → 1.9.0`), with the three open tracked defects and F16(b)'s build placed where Rich
