@@ -7,6 +7,7 @@ import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { Projects } from '../platform/project.js'
+import { idleKeeper, type Keeper } from '../keeping/keeper.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { Source } from '../platform/source.js'
 import { openStore, type Store } from '../store/db.js'
@@ -172,8 +173,8 @@ function fakes(
     },
   }
   const source: Source = {
-    tree: (token, projectId) => {
-      calls.push(['sourceTree', token, projectId])
+    tree: (token, projectId, ref) => {
+      calls.push(['sourceTree', token, projectId, ...(ref === undefined ? [] : [ref])])
       return Promise.resolve({
         commitSha: COMMIT,
         paths: files.map(({ path, size, binary = false }) => ({ path, size, binary })),
@@ -207,6 +208,8 @@ function setUp(
   options: Parameters<typeof fakes>[0] & {
     kept?: boolean
     store?: (store: Store) => Store
+    /** Minors m152: the keeper, for a stranger's members read again. */
+    keeper?: (store: Store) => Keeper
   } = {},
 ) {
   const { dir, remove } = scratchDir()
@@ -232,6 +235,7 @@ function setUp(
     authoring: fake.authoring,
     source: fake.source,
     planModel: fake.planModel,
+    ...(options.keeper === undefined ? {} : { keeper: options.keeper(opened) }),
   })
   cleanups.push(
     () => app.close(),
@@ -358,26 +362,6 @@ describe('POST …/assessment/suggestions: guarded, and held to its shape', () =
       },
     ],
     [
-      '41 facts in a section',
-      {
-        ...BODY,
-        draft: {
-          ...DRAFT,
-          sections: [{ ...DRAFT.sections[0]!, facts: Array(41).fill('A fact.') }],
-        },
-      },
-    ],
-    [
-      'a fact of 501 characters',
-      {
-        ...BODY,
-        draft: {
-          ...DRAFT,
-          sections: [{ ...DRAFT.sections[0]!, facts: ['x'.repeat(501)] }],
-        },
-      },
-    ],
-    [
       'a gap’s id twice',
       {
         ...BODY,
@@ -402,6 +386,26 @@ describe('POST …/assessment/suggestions: guarded, and held to its shape', () =
     expect(codeOf(response)).toBe('REQUEST_INVALID')
     expect(calls).toEqual([])
     expect(rowsOf(file)).toBe('[]')
+  })
+
+  // MINORS m159: one fact too many, or too long, never sinks the request: the facts our agent is
+  // given are the first 40 of a section, each at most 500 characters, the longer dropped.
+  it('a section of 41 facts and a fact of 501 characters: suggested, the facts clipped and the long one dropped (minors m159)', async () => {
+    const model = scripted({ privacy: [SUGGESTED] })
+    const { app } = setUp({ model })
+    const facts = ['x'.repeat(501), ...Array.from({ length: 41 }, (_, n) => `Fact ${n}.`)]
+    const response = await suggest(app, {
+      ...BODY,
+      draft: {
+        ...DRAFT,
+        sections: [{ ...DRAFT.sections[0]!, facts }, ...DRAFT.sections.slice(1)],
+      },
+    })
+    expect(response.statusCode).toBe(200)
+    const said = model.calls[0]!.messages[1]!.content
+    expect(said).toContain('Fact 39.')
+    expect(said).not.toContain('Fact 40.')
+    expect(said).not.toContain('x'.repeat(501))
   })
 
   it('a token whose project is another: 400 TOKEN_NOT_FOR_PROJECT, nothing stored and no session started', async () => {
@@ -690,6 +694,62 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
     expect(readPaths(calls)).toEqual(['manifest.yaml', 'lib/a.js', 'lib/c.js'])
   })
 
+  it('never a committed .env, nor anything named like a key (minors m161)', async () => {
+    const files = [
+      { path: 'manifest.yaml', size: 100 },
+      { path: '.env', size: 100 },
+      { path: '.env.local', size: 100 },
+      { path: 'config/.env.production', size: 100 },
+      { path: 'certs/server.pem', size: 100 },
+      { path: 'keys/app.key', size: 100 },
+      { path: 'keys/app.p12', size: 100 },
+      { path: '.ssh/id_rsa', size: 100 },
+      { path: '.ssh/id_ed25519.pub', size: 100 },
+      { path: '.npmrc', size: 100 },
+      { path: 'lib/environment.js', size: 100 },
+      { path: 'lib/keyboard.js', size: 100 },
+    ]
+    const { app, calls } = setUp({ files })
+    await suggest(app, BODY)
+    expect(readPaths(calls)).toEqual([
+      'manifest.yaml',
+      'lib/environment.js',
+      'lib/keyboard.js',
+    ])
+  })
+
+  // MINORS m158: our agent reads the app as the draft was drawn from it, never a newer version.
+  it('the draft’s own commit, handed by the page: the app read there (minors m158)', async () => {
+    const DRAWN = 'd'.repeat(40)
+    const { app, calls } = setUp()
+    const response = await suggest(app, {
+      ...BODY,
+      draft: { ...DRAFT, fromCommit: DRAWN },
+    })
+    expect(response.statusCode).toBe(200)
+    expect(calls.filter(([name]) => name === 'sourceTree')).toEqual([
+      ['sourceTree', TOKEN, PROJECT_ID, DRAWN],
+    ])
+  })
+
+  it('no commit handed (a page from before it): the newest, as before (minors m158)', async () => {
+    const { app, calls } = setUp()
+    expect((await suggest(app, BODY)).statusCode).toBe(200)
+    expect(calls.filter(([name]) => name === 'sourceTree')).toEqual([
+      ['sourceTree', TOKEN, PROJECT_ID],
+    ])
+  })
+
+  it('a commit that is not one: 400 REQUEST_INVALID, nothing asked (minors m158)', async () => {
+    const { app, calls } = setUp()
+    const response = await suggest(app, {
+      ...BODY,
+      draft: { ...DRAFT, fromCommit: 'main' },
+    })
+    expect(response.statusCode).toBe(400)
+    expect(calls).toEqual([])
+  })
+
   it('no plan written down: suggested all the same, told so', async () => {
     const model = scripted({ privacy: [SUGGESTED] })
     const { app } = setUp({ model, plan: null })
@@ -756,6 +816,65 @@ describe('GET …/assessment (Decision 10): the app’s kept members alone', () 
   it('no draft asked, or one that is not a moment: 400', async () => {
     const { app } = setUp()
     expect((await read(app, { draft: 'yesterday' })).statusCode).toBe(400)
+  })
+})
+
+/**
+ * MINORS m152 (m82's kind, Rich's "Re-read on a stranger"): someone our kept members do not name
+ * yet (just added; or before the keeper read them) who asks our agent has shown, by its token's read
+ * of the project, that they are on it: the members are read again with that token, so what is kept
+ * for the draft is theirs to read and save.
+ */
+describe('POST …/assessment/suggestions by someone our kept members do not name (minors m152)', () => {
+  function reading(then: 'keeps' | Error) {
+    const asked: string[] = []
+    const keeperOf = (store: Store): Keeper => ({
+      ...idleKeeper,
+      readMembers: async (projectId, token) => {
+        asked.push(`${projectId} ${token}`)
+        if (then instanceof Error) throw then
+        store.putMembers(projectId, [
+          ...store.members(projectId),
+          {
+            userId: DANA.id,
+            role: 'collaborator',
+            displayName: DANA.displayName,
+            email: DANA.email,
+          },
+        ])
+      },
+    })
+    return { asked, keeperOf }
+  }
+
+  it('reads the members again with its token, so the draft’s answers are theirs to read and save', async () => {
+    const r = reading('keeps')
+    const { app } = setUp({ keeper: r.keeperOf })
+    expect((await read(app, { as: AS_DANA })).statusCode).toBe(404)
+    expect((await suggest(app, BODY, { as: AS_DANA })).statusCode).toBe(200)
+    expect(r.asked).toEqual([`${PROJECT_ID} ${TOKEN}`])
+    expect((await read(app, { as: AS_DANA })).statusCode).toBe(200)
+    const saved = await save(
+      app,
+      { draft: GENERATED, key: 'collected.app-data', answer: 'Their words.' },
+      { as: AS_DANA },
+    )
+    expect(saved.statusCode).toBe(204)
+  })
+
+  it('a kept member: never read again', async () => {
+    const r = reading('keeps')
+    const { app } = setUp({ keeper: r.keeperOf })
+    expect((await suggest(app, BODY)).statusCode).toBe(200)
+    expect(r.asked).toEqual([])
+  })
+
+  it('the read failing: the suggestion still answers, and what is kept stays 404 to them until the next read', async () => {
+    const r = reading(new PlatformRefusal('PLATFORM_UNAVAILABLE', null))
+    const { app } = setUp({ keeper: r.keeperOf })
+    expect((await suggest(app, BODY, { as: AS_DANA })).statusCode).toBe(200)
+    expect(r.asked).toHaveLength(1)
+    expect((await read(app, { as: AS_DANA })).statusCode).toBe(404)
   })
 })
 

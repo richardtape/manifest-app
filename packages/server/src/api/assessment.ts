@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod/v4'
 import { ANSWER, suggestAnswers, type PrivacyInput } from '../agents/privacy.js'
 import type { Config } from '../config.js'
+import type { Keeper } from '../keeping/keeper.js'
 import { ModelError, modelFor, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -51,6 +52,11 @@ const KEY = z
 const DRAFT = z
   .object({
     generatedAt: MOMENT,
+    /** MINORS m158: the commit it was drawn from; a page from before it hands none. */
+    fromCommit: z
+      .string()
+      .regex(/^[0-9a-f]{40}$/)
+      .optional(),
     sections: z
       .array(
         z
@@ -60,7 +66,13 @@ const DRAFT = z
               .max(40)
               .regex(/^[a-z-]+$/),
             title: z.string().min(1).max(200),
-            facts: z.array(z.string().max(500)).max(40),
+            // MINORS m159: never the request refused for one fact too many or too long: the
+            // first 40 of a section, each at most 500 characters, the longer dropped.
+            facts: z
+              .array(z.string())
+              .transform((facts) =>
+                facts.filter((fact) => fact.length <= 500).slice(0, 40),
+              ),
             gaps: z
               .array(z.object({ key: KEY, ask: z.string().min(1).max(1_000) }).strict())
               .max(8),
@@ -90,9 +102,13 @@ const MOST_FILES = 20
 const MOST_BYTES = 64 * 1024
 /** The whole-branch review's M1 (Review Focus 5): the plan, read up to 32 KiB, never whole. */
 const MOST_PLAN = 32 * 1024
-/** A lockfile or Markdown is never read (Markdown's plan is read as the plan). */
+/**
+ * A lockfile or Markdown is never read (Markdown's plan is read as the plan); **nor a committed
+ * `.env`, nor anything named like a key or a credential** (MINORS m161: a secret an app's own
+ * repository holds never reaches a model call).
+ */
 const NOT_READ =
-  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(md|markdown)$/i
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(md|markdown)$|(^|\/)\.env(\.[^/]*)?$|(^|\/)\.npmrc$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$|\.(pem|key|p12|pfx)$/i
 /** The blueprint's skeleton files, read last: the app's own code says more. */
 const SKELETON = [
   'auth/ubcshib.js',
@@ -155,9 +171,12 @@ export function registerAssessment(
     authoring,
     source,
     planModel,
+    keeper,
   }: {
     config: Config
     store: Store
+    /** MINORS m152: a stranger's members read again with its own token (m82's). */
+    keeper: Pick<Keeper, 'readMembers'>
     projects: Projects
     sessions: AgentSessions
     authoring: Authoring
@@ -173,13 +192,16 @@ export function registerAssessment(
   const suggesting = new Set<string>()
   const at = (projectId: string, generatedAt: string) => `${projectId}\n${generatedAt}`
 
-  /** What our agent is given, read with its token at the app's newest commit. */
+  /**
+   * What our agent is given, read with its token at the commit the draft was drawn from (MINORS
+   * m158: never a newer version than the one assessed), else the app's newest.
+   */
   async function inputOf(
     token: string,
     made: Made,
     draft: DraftView,
   ): Promise<PrivacyInput> {
-    const tree = await source.tree(token, made.id)
+    const tree = await source.tree(token, made.id, draft.fromCommit)
     const plan = await authoring.readPlan(token, made.id, tree.commitSha)
     const data: PrivacyInput['data'] = []
     for (const path of pathsToRead(tree.paths)) {
@@ -258,6 +280,17 @@ export function registerAssessment(
         return refuse(reply, 502, 'PLATFORM_UNAVAILABLE', id)
       }
       if (made.id !== projectId) return refuse(reply, 400, 'TOKEN_NOT_FOR_PROJECT')
+      // MINORS m152 (m82's kind, Rich's "Re-read on a stranger"): someone our kept members do not
+      // name (just added, or before the keeper read them) has shown, by this token's read of the
+      // project, that they are on it; the members are read again with it, so what is kept for the
+      // draft is theirs to read and save. A read that fails keeps the members we had.
+      if (!kept(projectId, who.person.id)) {
+        try {
+          await keeper.readMembers(projectId, token)
+        } catch {
+          // Never logged: nothing of the read may carry the token.
+        }
+      }
 
       const running = at(projectId, draft.generatedAt)
       if (suggesting.has(running)) return refuse(reply, 409, 'SUGGESTING')

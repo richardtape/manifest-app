@@ -273,6 +273,7 @@ export function buildServer(
     authoring,
     source,
     planModel,
+    keeper,
   })
 
   // MOCK MODE ONLY: the browser reaches only us, so we carry `/v1` (and its event stream's

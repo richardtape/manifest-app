@@ -51,6 +51,8 @@ const askOf = (gap: { id: string; text: string }) => gapWords(gap.id) ?? gap.tex
 export function draftViewOf(draft: Draft): DraftView {
   return {
     generatedAt: draft.generatedAt,
+    // MINORS m158: the commit it was drawn from, so our agent reads the app as it was assessed.
+    fromCommit: draft.fromCommit,
     sections: draft.sections.map((section) => ({
       id: section.id,
       title: section.title,

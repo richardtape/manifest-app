@@ -220,6 +220,11 @@ describe('draftViewOf: what our agent is handed of the draft (Decision 7)', () =
     const all = JSON.stringify(view)
     expect(all).not.toContain('manifest.yaml: auth.attributes')
   })
+
+  it('the commit it was drawn from, so our agent reads the app as it was drafted (minors m158)', () => {
+    expect(draftViewOf(DRAFT).fromCommit).toBe(DRAFT.fromCommit)
+    expect(DRAFT.fromCommit).toMatch(/^[0-9a-f]{40}$/)
+  })
 })
 
 describe('gapWords: each gap asked in our words, keyed on its id (FE-46; the design’s §2, FE-9)', () => {

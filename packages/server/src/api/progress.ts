@@ -492,6 +492,8 @@ export interface KeptTokens {
  */
 export interface DraftView {
   generatedAt: string
+  /** MINORS m158: the commit it was drawn from, so our agent reads the app as it was assessed. */
+  fromCommit?: string | undefined
   sections: {
     id: string
     title: string

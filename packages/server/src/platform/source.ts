@@ -35,10 +35,14 @@ export interface Committed {
 }
 
 export interface Source {
-  /** The files at `main`, and the commit read: the next change's base. */
+  /**
+   * The files at `main`, and the commit read: the next change's base. At `ref` when one is named
+   * (MINORS m158: our privacy agent reads the commit a draft was drawn from).
+   */
   tree(
     token: string,
     projectId: string,
+    ref?: string,
   ): Promise<{
     commitSha: string
     paths: { path: string; size: number; binary: boolean }[]
@@ -93,11 +97,14 @@ function fieldsOf(said: unknown): string[] | null {
 
 export function platformSource(origin: string): Source {
   return {
-    tree: (token, projectId) =>
+    tree: (token, projectId, ref) =>
       called(async () => {
         const read = unwrap(
           await tokenClient(origin, token).GET('/v1/projects/{projectId}/tree', {
-            params: { path: { projectId } },
+            params: {
+              path: { projectId },
+              ...(ref === undefined ? {} : { query: { ref } }),
+            },
           }),
           'getTree',
         )
