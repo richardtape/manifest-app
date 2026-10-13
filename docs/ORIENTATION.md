@@ -4,27 +4,17 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-08, 20:12 PDT, by `manifest-coord`, the coordinator of **the coordinated run**
+**Where things stand** *(2026-10-13, 14:50 PDT, by `manifest-coord2`, the successor coordinator of **the coordinated run**
 ([`plans/2026-10-06-coordination.md`](./plans/2026-10-06-coordination.md), approved by Rich 2026-10-08 09:07; his decisions in
-manifest's `docs/superpowers/2026-09-30-decisions.md`, `4abbbc8`; his answer 8 gives this section, the next-job table and the
-roadmap to the coordinator while the run lasts)*: **The run is live.** `manifest-coord` sends each job its GO, holds 7100,
-7105/7102, the HOLD flag and these two documents, and relays Rich's words with their commit; **a session without a GO does no
-job.** **The contract is `1.8.0`** (manifest `7a0e47c`, the platform's FE-46/47/5 sitting 2, Task 2 — FE-5 and FE-53:
-`PendingAction.object`, `PendingObject`, `NamedPerson`, and four REQUIRED fields on `pending_action.created` that a replayed
-pre-1.8.0 event lacks); Task 2b (FE-54) and the mailer follow in the same sitting. **Adopted by the run's A4** (`7d8542c`,
-`9c18ac4`, `5c7558a`): the question card names who or which version. **The run's A1 is DONE** (below). **The run's A2 is DONE**
-(below): the U1 adoption (contract 1.7.0), merged at `8166343`. **A3, the eighth minors round, is DONE** (`manifest-app-w3`, merged at `37beef3`): m137, m139, m138, m144 and its
-review's fixes. **The run's A4 is DONE** (`manifest-app-w4`, merged at `436590c`): F6b sitting 7a and the platform's sitting 2 adopted.
-The platform's sitting 3 CLOSED at manifest `2700cd5` (Tasks 4, 5, 8a: the gaps' stable ids, the
-Manifest team's step, the mock's `with-team` stage; contract still `1.8.0`, 76 operations) and is **ADOPTED by the run's A5**
-(merged at `b836ba2`: F5b sitting 3). The platform's sitting 4 CLOSED at `3565b10` (FE-47, FE-55, the queue's kinds), and sitting 5 (`manifest-p5`: the
-acceptance, the whole-branch review, Rich's clicked half) is under way. **The run's A6 is DONE** (`manifest-app-w6`, merged at
-`bc3df1e`): F5b sitting 4. **The run's A7 is DONE** (`manifest-app-w7`, merged at `870c4d9`): F6b sitting 7b, so **F6b's sitting 7 is done**
-(7a A4's, 7b A7's); its 7100 walk is A8's. **The run's A8, half one, DONE** (`manifest-app-w8`, merged at `57ba9f8`): F5b sitting 5's
-mock half — `scripts/check-clocks.sh` and the whole-branch review's fixes. **Half two** (the joint 7100 walk for F5b part two and
-F6b sitting 7, then Rich's click) waits for the platform's sitting 5 to close (P5, whose own clicked half is staged for Rich). Our server on 7105 is in **mock mode** from the main checkout; Rich's
-edge-mode database is kept as `packages/server/.data/app-edge-ask-my-notes.sqlite`. **7100: real GitHub**, held by the platform's
-sittings in turn until the run's A8 walks it.
+manifest's `docs/superpowers/2026-09-30-decisions.md`, newest entry last; his answer 8 gave this section, the next-job table and the
+roadmap to the coordinator while the run lasted)*: **The run's jobs are all done.** **The run's A8 is DONE** (`manifest-app-w8`,
+merged at `b6ea94f`): **F5b EXECUTED** (sitting 5: `check-clocks.sh`, the whole-branch review and its fixes, the joint 7100 walk,
+and **Rich's click, 2026-10-13: "All worked, no notes"**, manifest `e44849f`, `dd7d9cb`), and **F6b sitting 7 done** (its 7100 walk
+and the same click). A1–A7 are done too (below). **The contract is `1.8.0`** (manifest `7a0e47c`), adopted whole; the platform's
+FE-46/47/5 plan is **EXECUTED** (`9df4db3`), and its next plan is A1, production instances. **FE-57** (every new app's build refused
+on the platform skeleton's `proxy-addr` 2.0.7) is **fixed on the platform** (`5869070`, out of plan, Rich's word `ccc8715`); **FE-58**
+(the project list's `500` while a project is made) is tracked there (`b4fb9b5`). Our server on 7105 rests in **mock mode** from the
+main checkout. **7100: real GitHub**, no platform sitting holds it; Rich's `reading-updates` is live there.
 
 - **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
@@ -35,11 +25,12 @@ sittings in turn until the run's A8 walks it.
 
   | # | Job | Ready? | Waits on | Why here |
   |---|---|---|---|---|
-  | 1 | **Minors, an eighth time: DONE** (the run's A3, `b8e5dfa..37beef3`). Open for a ninth round: **m140** (S, but new faculty-facing words where the building screen says an administrator's wait: for Rich to see), **m141** and **m142** (A8's walk on 7100 decides; a `very-high` change among it), **m104**, **m130**, **m131** (the run's A4, by FE-54 and FE-53), **m111**, **m92** (7100), **m97** (a store change, larger) | A ninth round: not in this run | — | — |
-  | 2 | F5b part two: sittings 3, 4 DONE; **sitting 5 half one DONE** (the run's A8, `57ba9f8`: `check-clocks.sh`, the review, the mock walk); half two (the joint 7100 walk, Rich's click) | Blocked | the platform's sitting 5 closing (P5), then Rich | His order |
-  | 3 | F6b sitting 7: **7a DONE** 2026-10-08 (the run's A4, `436590c`); **7b DONE** 2026-10-08 (the run's A7, `870c4d9`: Task 14, FE-47, the detail asked through the Manifest team) | **DONE** | — | — |
+  | 1 | **Minors, an eighth time: DONE** (the run's A3, `b8e5dfa..37beef3`). Open for a ninth round: **m140** (S, but new faculty-facing words where the building screen says an administrator's wait: for Rich to see), **m141** and **m142** (A8's walk on 7100 decides; a `very-high` change among it), **m104**, **m130**, **m131** (the run's A4, by FE-54 and FE-53), **m111**, **m92** (7100), **m97** (a store change, larger); **m187** (a change already true ends on the *moves* card), **m188** (the restatement copies our prompt's example), **m189** (the blueprint's *why* invents an AI feature, cut mid-sentence), all found on 7100 | A ninth round: ready, at Rich's word | — | — |
+  | 2 | F5b: **EXECUTED 2026-10-13** (the run's A5, A6, A8; `b6ea94f`) | DONE | — | — |
+  | 3 | F6b sitting 7: 7a, 7b DONE; **its 7100 walk 2026-10-09 and Rich's click 2026-10-13 DONE** (the run's A8) | DONE | — | — |
   | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
-  | — | **For Rich:** `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete); **words of ours to read** — A1's `PLAN_MODEL_NONE` sentence, A2's two (*withdrawn*, *carried*), A4's (F6b Task 15's card sentences; the email's *"Your agent asked to …"* / *"<Name>'s agent asked to …"*); **m145** (whether the owners' email and the band should name who or which version, as the card does: new words); m140 (new words); A2's two questions (`ai.models_withdrawn` for owners; a level that rose silently); **A5's words** (the twelve gap questions, its suggestion/answer/start/hand-back lines) and **its two questions** (an email to the owner when the team hands a record back — recommended yes, a small follow-up; whether the agent suggests "Not decided yet" for a gap only UBC can settle — recommended no, as built — both ANSWERED 16:09: approve; yes, the email (built by A6); keep as built); **A6's words** (its failed send, its unnamed attribute, I1's five refusals, the hand-back emails) and **its two questions** (FE-56: carry it or not; m167: should [Take it out]'s change hand the planner the attribute's name); **A7's words** (F6b's entry *Sitting 7b*, *Ours, for Rich*) and **its word question (D14.6, not blocking)**: moment 8's own press is already *[Ask for it]*, so the design's *[Ask for it]* would be one label for two acts — (a) *[Ask UBC's identity team]* (built, recommended), (b) *[Ask UBC for it]*, (c) *[Send it to the Manifest team]*; **A8's question (I1, not blocking)**: production's step when UBC registered one version and the newest asks one attribute more — (a) *needs you*, a press that drafts and sends the change (recommended, a follow-up), (b) now in A8, (c) as built. FE-55 is PLACED (the platform's sitting 4 fixes it, Rich 2026-10-08) | His word | — | Not a sitting |
+  | 5 | **F5b's two follow-ups** (Rich, 2026-10-09 11:24, `6a4ae2a`): **I1 (a)**, production's step done on its record but unmet on the checklist becomes *needs you*, with a press that drafts the change and offers [Send it to the Manifest team] (new words, his to see); **m167, yes**, [Take it out]'s change hands the planner the attribute's name | Ready | — | His rulings |
+  | — | **For Rich:** `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete); **words of ours to read** — A1's `PLAN_MODEL_NONE` sentence, A2's two (*withdrawn*, *carried*), A4's (F6b Task 15's card sentences; the email's *"Your agent asked to …"* / *"<Name>'s agent asked to …"*); **m145** (whether the owners' email and the band should name who or which version, as the card does: new words); m140 (new words); A2's two questions (`ai.models_withdrawn` for owners; a level that rose silently); **A5's words** (the twelve gap questions, its suggestion/answer/start/hand-back lines) and **its two questions** (an email to the owner when the team hands a record back — recommended yes, a small follow-up; whether the agent suggests "Not decided yet" for a gap only UBC can settle — recommended no, as built — both ANSWERED 16:09: approve; yes, the email (built by A6); keep as built); **A6's words** (its failed send, its unnamed attribute, I1's five refusals, the hand-back emails) and **its two questions** (FE-56: carry it or not; m167: should [Take it out]'s change hand the planner the attribute's name); **A7's words** (F6b's entry *Sitting 7b*, *Ours, for Rich*) and **its word question (D14.6, not blocking)**: moment 8's own press is already *[Ask for it]*, so the design's *[Ask for it]* would be one label for two acts — (a) *[Ask UBC's identity team]* (built, recommended), (b) *[Ask UBC for it]*, (c) *[Send it to the Manifest team]* (A6's two, A7's and A8's I1 ANSWERED 2026-10-09 11:24, `6a4ae2a`: FE-56 carried; m167 yes; (a) *[Ask UBC's identity team]*; I1 (a), row 5); **the click's words APPROVED as built** (2026-10-13, `e44849f`); **`Manifest-local-dev/a8-clocks-1`'s unowned leftovers on 7100** (repository, 9 containers, 3 networks, 6 volumes, 2 images, LiteLLM users), his to remove; `reading-updates` stays live; **FE-58's placement** is his. FE-55 is PLACED (the platform's sitting 4 fixes it, Rich 2026-10-08) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
@@ -51,9 +42,10 @@ sittings in turn until the run's A8 walks it.
   1. **Rich's word, every time.** If a platform session is live, ask it for a window: no restart of the control plane, no
      test tier, no `make verify`, and our Vitest held in its windows. If none is live, Rich's word is the window. Never
      run anything in `/Users/rich/Developer/manifest`: read it.
-  2. **7100 now** (2026-10-08, the coordinated run): **real GitHub**, held by the platform's FE-46/47/5 sittings in turn until the
-     run's A8; every platform `pnpm test` truncates its tables (Rich's archived `ask-my-notes` went at P0's run, his answer 5).
-     `f5b-measure-1` and `f6b-measure-1` stay on GitHub, Rich's to remove. **Every restart of the control plane signs everyone
+  2. **7100 now** (2026-10-13, the coordinated run's end): **real GitHub**, no platform sitting holds it; Rich's `reading-updates`
+     is live (his click); `operator` is admin (Rich's grant, 2026-10-13). Every platform `pnpm test` truncates its tables:
+     `a8-clocks-1` lost its row at the platform's 2026-10-13 run and is unowned. `f5b-measure-1` and `f6b-measure-1` stay on GitHub,
+     Rich's to remove. **Every restart of the control plane signs everyone
      out.** Read the latest close-out before planning a walk.
   3. **Our server to edge mode, and say so:**
      - stop the mock-mode tree by pid (§7);
@@ -130,18 +122,16 @@ sittings in turn until the run's A8 walks it.
   …"* for an agent with no name we know. New minors m145–m150. **For A7:** Task 14 is still a sketch, written at its own Step
   0. **For A8's walk:** the card's object is seen on 7100 only through a real agent's question (`members:manage` or a
   production deploy).
-- **The coordinated run's A8, half one, DONE** (2026-10-08, `manifest-app-w8`, mock mode; the record: F5b's dated entry *Sitting
-  5, half one*). **`scripts/check-clocks.sh`** (`078cf86`): F5b's acceptance in mock mode — Privacy answers once per draft (two at
-  once: one `409 SUGGESTING`), kept as typed and carried, refusals keeping nothing, [Take it out]'s change found again and
-  stopped, no launch action or launch record by our server's token, no credential, no machinery; 9/9, each check red under its
-  own control. **Run it after `check-keeping.sh`, with the mock at `MANIFEST_MOCK_RECORDS=drafted
-  MANIFEST_APP_MOCK_REQUESTS=<file>`, as `REQUESTS=<file> bash scripts/check-clocks.sh`** (our `scripts/mock.ts` gains that
-  opt-in request log; nothing of manifest's). **The whole-branch review** (fresh, `9a0b4c9..79c85a4`): no Critical; fixed in
-  `def891e`: **I2** (a draft a card made is never offered again once the record has moved on: `stillAhead`), **I3** (sent from
-  another tab, said and read again), M1, M4, M5; **I1 with Rich**. 3317 tests twice; the seven and `check-clocks.sh` in mock
-  mode; the walk at every stage, before and after the fixes (none 18/18, drafted 17/17, with-team 14/14, assessed 18/18,
-  approved 12/12, pending 20/20, rejected 12/12, default 10/10). **Ours, for Rich:** no new words. New minors m183–m186.
-  **For half two:** see I1's case once on 7100. Its acceptance database is kept as `app-a8-acceptance.sqlite`.
+- **The coordinated run's A8, DONE** (2026-10-08 to 10-13, `manifest-app-w8`; the records: F5b's entries *Sitting 5, half one*
+  and *half two*, F6b's *Sitting 7, the walk on 7100*, `minors.md`'s two A8 entries). Half one (mock mode): `scripts/check-clocks.sh`
+  (`078cf86`; run it after `check-keeping.sh`, the mock at `MANIFEST_MOCK_RECORDS=drafted MANIFEST_APP_MOCK_REQUESTS=<file>`, as `REQUESTS=<file> bash
+  scripts/check-clocks.sh`); the whole-branch review's I2, I3, M1, M4, M5 fixed (`def891e`). Half two (edge mode): the joint walk on `a8-clocks-1` with
+  **`scripts/walk/clocks-7100.ts`** (`4c7c093`, `2d24125`: make, change, page, team, launch, team-watch). A1, A3, A4 and A7 all seen
+  to hold on 7100; m141 and m142 hold; m167's and I1's cases not reached. **Found and fixed there: `be5c376`**, the assessment card's
+  StrictMode read said *couldn't suggest* while our agent worked. **Rich's click**: its first try stopped at the platform's own scan
+  of its `proxy-addr` pin (**FE-57**, fixed on the platform `5869070`); the second, on his `reading-updates`, went all the way,
+  *"All worked, no notes"*, the new words *"Approve as built"*. **FE-58**: the project list's 500 while a project is made (the
+  platform's, tracked `b4fb9b5`). 3318 tests twice; the seven and `check-clocks.sh` in mock mode.
 - **The coordinated run's A7, DONE** (2026-10-08, `manifest-app-w7`, mock mode; the records: F6b's plan, dated entry *Sitting
   7b*, and [`minors.md`](./minors.md)'s A7 entry). **F6b sitting 7b**: a new sign-in detail asked for through the Manifest team
   (FE-47 as it landed, manifest `3565b10`; Task 14 written `c4bec8f`). **Our server** (`568b656`): a round stopped for the
@@ -527,13 +517,11 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     plane yourself. Every platform sitting's first test run truncates its database.
   - **The laptop's on-premise model is `qwen3.8:27b`**; the capable model `default-chat-large`, read from
     `session.models`. **The platform's `make doctor` asks our `GET /api/__doctor`**: keep it.
-- **The machine** *(2026-10-08, the coordinated run)*: **our server on 7105 rests in mock mode from the main checkout**,
-  with our mock on 7102; each acceptance holder runs its own from its worktree and restores main's after (the coordinator's
-  ledger, `manifest/.superpowers/sdd/coordination/ledger.md`, has the pids). **Rich's edge-mode database is kept** as
-  `packages/server/.data/app-edge-ask-my-notes.sqlite` (and `-wal`, `-shm`): his `ask-my-notes` conversations (2026-10-05).
-  His edge-mode server (PID 51537, with the stop-gap) was stopped by Rich at ~09:13 on 2026-10-08 (the classifier refused it
-  to A1); `ask-my-notes` itself was archived on 7100 (instructor, 2026-10-06 16:04). A1's acceptance database is kept beside
-  it as `app-a1-acceptance.sqlite`. *What follows is the machine as of 2026-10-03:*
+- **The machine** *(2026-10-13, the coordinated run's end)*: **7105 mock mode from the main checkout** (`pnpm dev:mock`, node
+  64934), our mock on 7102 (69985); kept in `packages/server/.data`: `app-edge-a8-click.sqlite` (Rich's click),
+  `app-a8-7100-walk.sqlite`, `app-before-a8-7100.sqlite`, `app-a8-acceptance.sqlite`, `app-a1-acceptance.sqlite`, and **Rich's
+  `app-edge-ask-my-notes.sqlite`** (and `-wal`, `-shm`: his `ask-my-notes` conversations, 2026-10-05). 7100: real GitHub,
+  `reading-updates` live; `operator` admin (Rich's grant, 2026-10-13). *What follows is the machine as of 2026-10-03:*
 - **The machine** *(2026-10-03, ~15:30 PDT)*:
   - **Our server on 7105 is in MOCK mode** (`nohup pnpm dev:mock` from the main checkout, one watcher, started 05:07, its log
     in the 1.6.0 adoption's scratchpad, `…/scratchpad/adopt-160/dev-mock.log`; `tsx watch` has restarted it on every server
@@ -676,7 +664,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**3317 tests, 118 files**, at `57ba9f8`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**3318 tests, 118 files**, at `b6ea94f`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
