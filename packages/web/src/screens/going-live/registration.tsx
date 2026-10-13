@@ -29,7 +29,7 @@ type Attribute = Package['attributes'][number]
  * assessment approved with no number recorded, or a version that signs nobody in while trying-out
  * holds an older one, leaves it so), and once the reading moves, its own words say where it is.
  */
-const READ_AGAIN: Readonly<Record<string, string>> = {
+export const READ_AGAIN: Readonly<Record<string, string>> = {
   LAUNCH_RECORD_SUBMITTED: r.refused.moved,
   LAUNCH_TRANSITION_INVALID: r.refused.moved,
   LAUNCH_DRAFT_REQUIRED: r.refused.moved,

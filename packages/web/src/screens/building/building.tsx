@@ -7,6 +7,7 @@ import { OurRefusal, ourReported, reportProblem, type Ours } from '../../ours/ap
 import type { Platform } from '../../platform/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 import { words } from '../../words.js'
+import { READ_AGAIN } from '../going-live/registration.js'
 import { handOverToken, mintRequest } from '../making/token.js'
 import { askedOf, freshOf, type Asked } from './asked.js'
 import { leaveOutWords } from './detail.js'
@@ -27,6 +28,12 @@ import { Work } from './work.js'
 type Notice = { words: string; reference: string | null; retry: (() => void) | null }
 
 /**
+ * MINORS m175: how often a card waiting on a new detail's ask reads where it has got to: a slow
+ * clock, for a wait of days.
+ */
+export const DETAIL_READ_MS = 60_000
+
+/**
  * F6b Task 14: a refusal of production's draft or send that means it moved somewhere else (asked
  * already, by them or another; drafted again meanwhile): read again, and said.
  */
@@ -36,6 +43,16 @@ const MOVED = new Set([
   'LAUNCH_CHANGE_EMPTY',
   'LAUNCH_DRAFT_CHANGED',
 ])
+
+/**
+ * MINORS m181: a refusal of the draft or the send that A6's card already words (F5b's `READ_AGAIN`,
+ * and its stale draft's): read again, and said in those words, never *"We couldn't send it…"* with a
+ * reference and a *Try again* that would fail the same way.
+ */
+const SAID: Readonly<Record<string, string>> = {
+  ...READ_AGAIN,
+  LAUNCH_DRAFT_STALE: words.goingLive.stale.beforeApproval,
+}
 
 /**
  * MOMENT 6, WATCHING IT GET BUILT (F3 Task 11), layout C: the conversation on the left, the
@@ -253,6 +270,27 @@ export function BuildingScreen({
       live = false
     }
   }, [stuck, projectId, round?.round])
+  // MINORS m175: while the card waits, read again on a slow clock, so a page left open sees the
+  // Manifest team file it, hand it back, or UBC agree. Quietly: a read that fails keeps the card as
+  // it was, and none is made while a press reads for itself.
+  const pressing = useRef(false)
+  useEffect(() => {
+    if (!stuck || projectId === null) return
+    let live = true
+    const timer = setInterval(() => {
+      if (pressing.current) return
+      platform.getLaunchRecords(projectId).then(
+        (records) => live && !pressing.current && setRead(records),
+        (error: unknown) => {
+          if (live && refusalOf(error).kind === 'signed-out') expire()
+        },
+      )
+    }, DETAIL_READ_MS)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [stuck, projectId])
   const asked: Asked | undefined = !stuck
     ? undefined
     : agreed
@@ -274,16 +312,13 @@ export function BuildingScreen({
   const ask = async () => {
     if (projectId === null) return
     const said = details ?? []
-    const moved = async () => {
+    const moved = async (said: string = words.goingLive.registration.refused.moved) => {
       await readNow(projectId)
-      setNotice({
-        words: words.goingLive.registration.refused.moved,
-        reference: null,
-        retry: null,
-      })
+      setNotice({ words: said, reference: null, retry: null })
     }
     setNotice(undefined)
     setAsking(true)
+    pressing.current = true
     let step = 'draftIamRegistration'
     try {
       const drafted = await platform.draftIamRegistration(
@@ -317,8 +352,11 @@ export function BuildingScreen({
     } catch (error) {
       const refusal = refusalOf(error)
       if (refusal.kind === 'refused' && MOVED.has(refusal.code)) return await moved()
+      const said = refusal.kind === 'refused' ? SAID[refusal.code] : undefined
+      if (said !== undefined) return await moved(said)
       failed(error, step, () => void ask(), words.building.detail.couldntAsk)
     } finally {
+      pressing.current = false
       setAsking(false)
     }
   }

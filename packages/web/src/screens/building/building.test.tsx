@@ -26,6 +26,7 @@ import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
 import { machineryIn } from '../machinery.js'
 import { mintRequest } from '../making/token.js'
+import { DETAIL_READ_MS } from './building.js'
 
 /**
  * MOMENT 6, WATCHING IT GET BUILT (F3 Task 11), through the whole App: layout C, with our API
@@ -2442,6 +2443,108 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       const sending = await within(work()).findByText('Sending it to the Manifest team…')
       expect(document.activeElement).toBe(sending.closest('[role="status"]'))
       notMomentEight()
+    })
+
+    /**
+     * MINORS m181: a refusal A6's card has words for is said in those words, the records read again,
+     * never "We couldn't send it…" with a reference and a Try again that fails the same way.
+     */
+    it.each([
+      ['the draft', 'LAUNCH_NOT_CWL', words.goingLive.registration.refused.notCwl],
+      ['the send', 'LAUNCH_NOT_CWL', words.goingLive.registration.refused.notCwl],
+      ['the send', 'LAUNCH_DRAFT_STALE', words.goingLive.stale.beforeApproval],
+      [
+        'the send',
+        'LAUNCH_PIA_NOT_APPROVED',
+        words.goingLive.registration.refused.piaNumber,
+      ],
+      [
+        'the send',
+        'LAUNCH_STAGING_NOT_REGISTERED',
+        words.goingLive.registration.refused.tryingOutFirst,
+      ],
+      ['the send', 'LAUNCH_DRAFT_REQUIRED', words.goingLive.registration.refused.moved],
+    ])(
+      '%s refused %s: its own words, read again, nothing to report and nothing to try again (minors m181)',
+      async (which, code, said) => {
+        const s = stage(
+          {},
+          {
+            records: records(),
+            draft: which === 'the draft' ? refused(409, code) : drafted(WITH_IT),
+            send: refused(409, code),
+          },
+        )
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        await press(await within(work()).findByRole('button', { name: ASK }))
+        const alert = await screen.findByRole('alert')
+        expect(alert.textContent).toContain(said)
+        expect(alert.textContent).not.toContain(words.building.detail.couldntAsk)
+        expect(referenceIn(alert)).toBeUndefined()
+        expect(within(alert).queryByRole('button')).toBeNull()
+        await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(2))
+      },
+    )
+
+    /**
+     * MINORS m175: a page left open reads where the ask has got to on a slow clock while the card
+     * waits, so the Manifest team filing it, handing it back or UBC agreeing is seen without a
+     * reload; a slow read that fails keeps what the card said.
+     */
+    it('a page left open sees the Manifest team file it, on the slow clock; a read that fails between keeps the card (minors m175)', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      try {
+        const filed = {
+          state: 'change_requested' as const,
+          changeRequestedFrom: 'active' as const,
+          sentAt: GENERATED,
+          submittedAt: '2026-09-29T19:00:00.000Z',
+        }
+        const s = stage(
+          {},
+          {
+            records: (n: number) =>
+              n === 2
+                ? refused(503, 'PLATFORM_UNAVAILABLE')()
+                : records(n === 1 ? sent : filed)(),
+          },
+        )
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        expect(
+          await within(work()).findByText(/^With the Manifest team · sent 28 September/),
+        ).toBeTruthy()
+        await act(() => vi.advanceTimersByTimeAsync(DETAIL_READ_MS))
+        await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(2))
+        expect(
+          within(work()).getByText(/^With the Manifest team · sent 28 September/),
+        ).toBeTruthy()
+        await act(() => vi.advanceTimersByTimeAsync(DETAIL_READ_MS))
+        expect(
+          await within(work()).findByText(
+            /^With UBC’s identity team · since 29 September/,
+          ),
+        ).toBeTruthy()
+        expect(chip().textContent).toBe('Waiting on UBC’s identity team')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('the slow clock stops once the card is gone (minors m175)', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      try {
+        const s = stage({}, { records: then(sent) })
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        await within(work()).findByRole('button', { name: ASK })
+        s.state(round({ status: 'working' }), { state: 'building' })
+        await act(() => vi.advanceTimersByTimeAsync(3 * DETAIL_READ_MS))
+        expect(s.called('getLaunchRecords')).toHaveLength(1)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it.each([
