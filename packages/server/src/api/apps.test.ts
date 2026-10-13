@@ -1383,6 +1383,19 @@ describe('Take it out: a change that stops asking UBC for an attribute, and find
     expect(aside.statusCode).toBe(404)
     expect(aside.json()).toEqual({ error: { code: 'NOT_FOUND' } })
   })
+
+  it('a change for that attribute already built is finished: 404, so the press starts a new one; one still building is found (minors m169)', async () => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const mine = (
+      await s.ask({ words: SAID, token: GOOD, attribute: { name: 'sn' } })
+    ).json() as Conversation
+    const url = `/api/apps/${PROJECT}/attributes/sn/conversation`
+    s.store.setState(mine.id, 'building')
+    expect((await s.get(url)).json()).toEqual({ id: mine.id })
+    s.store.setState(mine.id, 'built')
+    expect((await s.get(url)).statusCode).toBe(404)
+  })
 })
 
 describe('a change’s token id, kept beside nothing secret (F6b D5, Task 3)', () => {

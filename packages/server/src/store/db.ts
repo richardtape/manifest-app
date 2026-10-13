@@ -261,7 +261,7 @@ export function openStore(file: string): Store {
         .prepare(
           `select conversations.id from messages join conversations on conversations.id = messages.conversation_id
            where conversations.project_id = ? and conversations.person_id = ?
-             and conversations.state != 'set-aside'
+             and conversations.state not in ('set-aside', 'built')
              and json_extract(messages.body, '$.kind') = 'asked'
              and json_extract(messages.body, '$.attribute.name') = ?
            order by conversations.created_at desc, conversations.rowid desc limit 1`,

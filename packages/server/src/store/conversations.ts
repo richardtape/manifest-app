@@ -97,7 +97,9 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
   ): string | undefined
   /**
    * The person's change taking this attribute out of the app's sign-in, the latest, unless it was
-   * set aside: so *[Take it out]* pressed again opens it (F5b Task 7, Decision 13).
+   * set aside: so *[Take it out]* pressed again opens it (F5b Task 7, Decision 13). **Never one
+   * already built** (MINORS m169): a name repeats over time, so a finished change is not the one
+   * the press means, and a new one starts.
    */
   changeForAttribute(
     projectId: string,
