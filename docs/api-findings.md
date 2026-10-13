@@ -1905,6 +1905,34 @@ at `701d882` (contract 1.8.0).*
   (`b4fb9b5`, its roadmap's *Tracked defects found in use*); where it goes is Rich's.
 - **What we do meanwhile:** nothing worked around; the page's read is said as any refused read is, with a reference.
 
+### FE-59 — An administrator's recorded change names no side, so a change filed with UBC reads as UBC's questions
+
+*Found 2026-10-13 by the ninth minors round (`manifest-app-minors9`, the second coordinated run's W3), from m178 (A7's
+review, m6), reading manifest at `1fb75f8` (contract 1.8.0): `launch/records.ts`'s `recordIamRegistration` (the event at
+`:342`) and its `sentNow` stamp (`:263`).*
+
+- **Screen and moment:** a change after launch (FE-47, F6b sitting 7b): the conversation stopped for a new sign-in detail,
+  its chip and the band (*"Waiting on UBC's identity team"*), and the email when UBC answers. Our server tells whose wait
+  it is from the events it keeps (`keeping/happenings.ts`'s `changeWaitsOf`), never from a read.
+- **What we would read:** `iam_registration.recorded` with `state: 'change_requested'`, as an administrator records a change
+  request **they filed directly with UBC** (`active → change_requested`: the platform stamps `submittedAt` for it, a new
+  request to UBC).
+- **What is missing:** the event's detail is `{ state, environment, entityId, externalTicketRef, attributeCount }`. A
+  `change_requested` recorded from `active` (a change with UBC: theirs to answer) and one from `submitted` (UBC's
+  questions: the owner's to answer) read the same; the record says which (`IamRegistration.changeRequestedFrom`), the event
+  does not. So our server leaves the conversation's chip at *needs you* while the card, which reads the record, says *with
+  UBC's identity team*, and D14.5's email follows the wrong wait.
+- **Why it matters:** the person is told the change needs them when it is with UBC, for as long as UBC takes (days), and
+  two of our screens disagree about whose wait it is.
+- **Asked:** `iam_registration.recorded` carries `changeRequestedFrom` (`'active' | 'submitted' | null`) as the record has it.
+  The options otherwise: (b) we infer it from the production state our history holds before the record (fragile: a gap in
+  the stream, or a record we never saw, reads wrong); (c) the keeper reads the record at each such event (a new read for the
+  watch token, held to the keeper's reads by `launch-actions.test.ts`). **Recommended: the event carries it.** Whether the
+  platform carries it is Rich's.
+- **What we do meanwhile:** nothing worked around: an administrator's direct filing reads as the record says on *Going
+  live* and in the detail card, and as *needs you* in the chip and the band until UBC answers. **m178 stays open, pointing
+  here.**
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
