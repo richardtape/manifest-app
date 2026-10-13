@@ -76,7 +76,7 @@ and has not been re-opened; open it before acting on it. `openapi:` lines are th
 | **Landed, the platform's FE-46/47/5 sitting 2, CLOSED 2026-10-08 at `5dd49e5`** (`manifest-p2`, the coordinated run's P2: Task 2 `7a0e47c`, **contract `1.8.0`**; Task 2b `b29700b`; the mailer `b8fdeab`, no contract change; each contract commit told to the front end's live sessions by `manifest-coord` before it landed. **Adopted 2026-10-08 by `manifest-app-w4`**, the run's A4, mock mode) | **FE-5**, **FE-53**, **FE-54** | A question names what it would act on; its event says when it stops waiting and whose agent asks; a change's sensitive fields against the release last approved | **`PendingAction.object: PendingObject \| null`**, required, null on a question asked before 1.8.0 (`member` `{ person, role }`, `member-removal` `{ person }`, `deploy` `{ release { id, commitSha \| null }, environment { id, kind } }`; `NamedPerson` `{ namedBy, value, member \| null }`, `member` null for a non-member and nobody alike; only `addMember`, `removeMember` and `deploy` declare one). **`pending_action.created`** gains four REQUIRED fields, `object`, `expiresAt`, `tokenExpiresAt`, `tokenMintedBy`, which **a replayed pre-1.8.0 event lacks** (the platform's F1: an event is replayed as recorded), so we read them as optional. **`sensitiveSinceApproved: string[] \| null`**, required, on `SpecValidation`, `CreatedProject.spec` and `CommitOutcome.spec` (null before any production approval; **always null in the mock**). The mock's question summary is now *"Add or change a member"*, its fixture's object `member`, `colleague` by CWL login, no member, a helper. 72 operations, 143 codes. **Adopted:** FE-53 `7d8542c` (m130, m131 closed), FE-54 `9c18ac4` and the review's `89c5106` (m104 closed), FE-5 `5c7558a` (F6b Task 15); each below |
 | **Landed, the platform's FE-46/47/5 sitting 3, CLOSED 2026-10-08 at `2700cd5`** (`manifest-p3`, the coordinated run's P3: Task 4 `b3751db`, Task 5 `1d4c8da`, Task 8a `dba83b0`; contract still **`1.8.0`**, **76 operations**; each told to `manifest-coord`, which answered *"land it"* with no app session live. **Adopted 2026-10-08 by `manifest-app-w5`**, the run's A5, mock mode) | **FE-46** | The owner sends each launch record to the Manifest team, which submits it to UBC or hands it back; every gap answered | **`PrivacyAssessmentDraft.sections[].gaps` is `{ id, text }[]`** (stable ids: `collected.app-data`, `stored.staging-cover`, `flows.classification`, `flows.unknown-model`, `retention.removal` or `.declare`, `retention.disposal`, `accountable.platform-contact`, `accountable.breach`, `hosting.production`, `hosting.offshore-ai`, `hosting.repository`; a draft from before reads `<section>.<n>`). **`sendPrivacyAssessment`** and **`sendIamRegistration`** (`launch:submit`, the person's session; `{ draftGeneratedAt?, answers }` for the assessment, **an answer to every gap, once each, 1–2,000 characters, at most 64**, else `400 LAUNCH_GAP_ANSWERS_INVALID`). The two **`submit…`** now the Manifest team's (`launch:record`, administrators), **`return…`** new; state **`sent`** between `draft` and `submitted`; `sentAt`, `sentBy`, `sentFrom`, `gapAnswers`, REQUIRED and nullable; events **`….sent`**, **`….returned`**, `iam_registration.submitted`'s `changeRequest`. The mock's `with-team` stage. **Our names matched what landed** (F5b Task 5–6's (FE-46) proposals). **Adopted:** F6's *what happened* (`49a57ed`); the steps' hand-back and fresh draft (`a03ac6c`, `6ece1dc`); Privacy answers (`6c02248`); the assessment's card (`6ece1dc`); **the registrations' cards and `sendIamRegistration`, by the run's A6** (`fa08f83`, `535ade5`), with the owners' email on a hand-back (`733d127`, Rich's yes of 16:09). Below |
 | **Landed, the platform's FE-46/47/5 sitting 4, CLOSED 2026-10-08 at `3565b10`** (`manifest-p4`, the coordinated run's P4: Task 6 `3504f7c`, Task 7 `8fe6593` and `117618d`, Task 8b `484a7cf`; contract still **`1.8.0`**, 76 operations, **146 codes**. **Adopted 2026-10-08**: the registrations' cards by the run's A6; FE-47 by the run's A7, `manifest-app-w7`, mock mode) | **FE-47**, **FE-55** | A change to a live registration, asked through the Manifest team; a CWL app asking for no attribute refused early, typed | **`draftIamRegistration` of an `active` registration answers a change** (from the newest valid manifest, `package.warnings` saying so); **`sendIamRegistration` from `active`**: `sent`, `sentFrom: 'active'`, `requestedAttributes` the package's, **`409 LAUNCH_CHANGE_EMPTY`** for nothing new; the team files it (`change_requested` from `active`; `iam_registration.submitted` `changeRequest: true`) or hands it back (`active`); the queue's `iam-change-to-file` and `iam-change-request`; who has each record and since when (Task 6); the build's hint names the ask; the mock's **`change-with-team`** stage (a launched app, production's change with the team since yesterday, asking for `eduPersonAffiliation`). FE-55: **`SPEC_CWL_NO_ATTRIBUTES`** at validation and **`409 RELEASE_CWL_NO_ATTRIBUTES`** at deploy. **Adopted:** F6b Task 14, `568b656`, `7e2645c`, `4c8b823`, `278cba4` (the press is *[Ask UBC's identity team]*, never moment 8's *[Ask for it]* nor the console's *"Ask for a change"*). Below |
-| **Landed, the platform's FE-46/47/5 sitting 5's review fix wave, 2026-10-08 at `154f220`** (`manifest-p5`, the coordinated run's P5, before its clicked half; contract still **`1.8.0`**, 76 operations, descriptions only; the mock unchanged. **Read by `manifest-app-w8`**, the run's A8, mock mode) | FE-46, FE-47 | An empty answer names its gap; a change UBC sent back with questions is still a change | **An empty answer is `400 LAUNCH_GAP_ANSWERS_INVALID`** naming its gap (it was `400 REQUEST_INVALID`, naming none); over 2,000 characters stays `REQUEST_INVALID`. **A production change UBC took up and sent back** (`change_requested` from `submitted`, UBC's registration in force) is drafted again from the newest valid manifest and sent as a change (`LAUNCH_CHANGE_EMPTY` applies). Before a first launch, a change on a registration UBC holds in force says where it is (the platform's words). **Nothing of ours moves:** our assessment card trims each answer and holds the send while any is blank (`assessment.tsx`), so neither code is met in its ordinary path; the registration card sends whatever the platform drafts. The sitting's close is adopted at A8's 7100 walk. | **Read; nothing moves** |
+| **Landed, the platform's FE-46/47/5 sitting 5's review fix wave, 2026-10-08 at `154f220`** (`manifest-p5`, the coordinated run's P5, before its clicked half; contract still **`1.8.0`**, 76 operations, descriptions only; the mock unchanged. **Read by `manifest-app-w8`**, the run's A8, mock mode) | FE-46, FE-47 | An empty answer names its gap; a change UBC sent back with questions is still a change | **An empty answer is `400 LAUNCH_GAP_ANSWERS_INVALID`** naming its gap (it was `400 REQUEST_INVALID`, naming none); over 2,000 characters stays `REQUEST_INVALID`. **A production change UBC took up and sent back** (`change_requested` from `submitted`, UBC's registration in force) is drafted again from the newest valid manifest and sent as a change (`LAUNCH_CHANGE_EMPTY` applies). Before a first launch, a change on a registration UBC holds in force says where it is (the platform's words). **Nothing of ours moves:** our assessment card trims each answer and holds the send while any is blank (`assessment.tsx`), so neither code is met in its ordinary path; the registration card sends whatever the platform drafts. The sitting's close is adopted at A8's 7100 walk. **Walked on 7100 by A8, 2026-10-09** (the sitting CLOSED at manifest `9df4db3`, the plan EXECUTED): the owner's three sends, the team's submissions and UBC's answers, a sign-off asked and given, a launch, and FE-47's change filed and registered, each through our page and `operator`'s API on `a8-clocks-1` (F5b's and F6b's entries); recording UBC's answer to a change takes `submitted`, keeping what is registered, then `active` (one state at a time, §9). Its **F16(b)** (should a change UBC holds in force block a first launch?) is the platform's: Rich's (b), a spec action with its A1 (`6a4ae2a`). | **Read; walked on 7100** |
 | **How the two sessions keep in step** | — | Each platform sitting's close-out lists what it changed in the contract; `@manifest/contract` stays buildable at every commit; Rich relays | **Close-out note, Rich relays** |
 
 **Ordered by what it costs the person, most first.** Timing notes say where a sitting is about to be built past
@@ -1848,9 +1848,62 @@ at `484a7cf` (contract 1.8.0, 76 operations): `launch/records.ts`'s `sendIamRegi
 - **Why it matters:** UBC's identity team would register what an older version asked for: an attribute since added fails
   the next build (`SPEC_ATTRIBUTE_NOT_REGISTERED`), and one since removed is asked for with no use. The Manifest team reads
   the package's `warnings`, but a `fromCommit` behind is not among them.
-- **Asked** (not yet carried: Rich's word): `sendIamRegistration` refuses a draft whose `fromCommit` is not what
-  `draftIamRegistration` would draw from now (a new code, or `LAUNCH_DRAFT_STALE` widened), so the person drafts again.
+- **Asked:** `sendIamRegistration` refuses a draft whose `fromCommit` is not what `draftIamRegistration` would draw from
+  now (a new code, or `LAUNCH_DRAFT_STALE` widened), so the person drafts again. **CARRIED by Rich, 2026-10-09, 11:24**
+  (manifest's decisions file, `6a4ae2a`: *"go with your recommendations on all five"*): the platform's, placed with its next
+  plan that touches `launch/records.ts`, in its roadmap's *Tracked defects found in use* (manifest `7e31cea`).
 - **What we do meanwhile:** Decision 12's check at every reading; nothing worked around.
+
+### FE-57 — A fixable finding in a dependency the blueprint pins blocks every build, and no agent has a path
+
+*Found 2026-10-13 at Rich's click (F5b sitting 5, the run's A8, edge mode), reading 7100 through its API and manifest read-only
+at `701d882` (contract 1.8.0).*
+
+- **Screen and moment:** moment 6 (the first build) and every change after it, on any `node-ts-mongo@1` app: Rich's
+  `reading-check-ins` (`6e079aa1-…`) stopped after three builds (`bd9a6936…`, `4a6ef907…`, `b2a0b18e…`), our *tries* card,
+  reference 783B-300E.
+- **What the platform said:** `getBuild`'s `error`, `BUILD_SCAN_BLOCKED: 1 high or critical finding(s) this build introduced:
+  GHSA-jqcg-44mw-7w3h (proxy-addr) … — Update the dependency and rebuild.` The advisory (CVE-2026-90711, fixed in
+  `proxy-addr` 2.0.8) arrived with the 2026-10-09 vulnerability-database refresh: `a8-clocks-1`'s builds of that morning
+  scanned with a database 6.5 days old and passed.
+- **What is missing:** `proxy-addr` 2.0.7 is the platform's own pin (`blueprints/node-ts-mongo/skeleton/package-lock.json`,
+  through express 4.22.2's `~2.0.7`), copied into every app at its creation. The build runs `npm ci`, so clearing it needs a
+  regenerated lockfile entry (the fixed version, its `resolved` and its `integrity`), which only npm or the registry gives.
+  No operation lets an agent refresh a dependency, and the knowledge pack's *"committing the regenerated package-lock.json"*
+  is nothing an agent that writes files can do. **Our lead is held off dependencies by design** (`agents/lead.ts`: the
+  stack is fixed, FE-32), so the build's own hint names an act nobody can take, and every app's next build fails the same way.
+- **Why it matters:** one advisory in a shared pin stops every faculty member's app from building, or being changed, until
+  the platform acts; the person reads a true sentence and cannot do anything about it.
+- **Asked:** the platform keeps the skeleton's lockfile current with each vulnerability-database refresh, and for an app
+  already made either bumps a fixable package within its range at build, or offers an operation that does (the owner's, or an
+  agent's with `source:write`). Meanwhile, the one-entry fix for an app (`node_modules/proxy-addr` to 2.0.8, its
+  `resolved` and `integrity` from the mirror) is the platform's to commit, at the owner's word.
+- **What we do meanwhile:** nothing worked around: our server never reaches the platform's mirror, and our lead never edits
+  a lockfile.
+- **FIXED on the platform, 2026-10-13** (Rich's *"Bump the lockfile now"*, 12:34, manifest's decisions file `ccc8715`; by
+  `manifest-p9`, out of plan): `5869070` sets `proxy-addr` 2.0.8 in the skeleton's lockfile (regenerated against the offline
+  mirror), recorded in its close-out `b4fb9b5` (Grype both ways; a fresh app's build scan-clean). A **new** app seeds 2.0.8;
+  an app seeded before keeps its own lockfile, so its next build is refused the same way until it is bumped (the platform's).
+  Rich's `reading-check-ins` was deleted at his word (never launched); his new app `reading-updates` built at once (14:10:38). **The ask's other half stands:**
+  nothing keeps the skeleton current with the next refresh, and no agent can bump an app's pin.
+
+### FE-58 — The project list answers 500 while a project is being made
+
+*Found 2026-10-13 at Rich's click (F5b sitting 5, the run's A8), by the walk's stand-in reading the list as instructor.*
+
+- **Screen and moment:** *Your apps* (and anything that reads `listProjects`), in the seconds a project is being made
+  (moment 5's *[Make it]*, the page's `createProject` in the person's session).
+- **What happened:** `GET /v1/projects` answered `500 INTERNAL` *"the control plane failed to handle this request"*, twice,
+  each in the seconds after a project of the caller's was created: 12:18:00 PDT (`abe71bc0-c773-4a87-bd63-209f1b85ccf0`, 4 s
+  after `reading-check-ins`) and 14:06:46 (`020808f8-710e-44a9-9706-4c97d2ef207a`, as `reading-updates` was made); every read
+  before and after answered `200`. The platform's reading (its close-out `b4fb9b5`): **the whole list fails while any project
+  its caller can see is between its rows and its repository** (`POST /v1/projects` commits the rows, then creates the
+  repository).
+- **Why it matters:** a person whose page reads the list in that moment (another tab, *Your apps* refreshing) is shown a
+  problem for an app that is being made, and the rest of their apps vanish for that reading.
+- **Asked:** the list answers the rest, and the project being made as such, never `500`. **Tracked by the platform**
+  (`b4fb9b5`, its roadmap's *Tracked defects found in use*); where it goes is Rich's.
+- **What we do meanwhile:** nothing worked around; the page's read is said as any refused read is, with a reference.
 
 ## Not a gap: decisions that are Rich's
 

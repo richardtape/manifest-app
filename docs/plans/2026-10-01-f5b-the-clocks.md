@@ -4,7 +4,8 @@
 > as Rich chooses at approval) to implement this plan task-by-task, one sitting per session. Steps use checkbox (`- [ ]`)
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first. F6 is executed before this plan starts.**
 
-**Status: WRITTEN 2026-10-01** by `manifest-app-d9` with Rich, from the design he approved section by section and then
+**Status: EXECUTED 2026-10-13** (sitting 5, the coordinated run's A8: Rich's click on his own app, *"All worked, no notes"*,
+manifest's decisions file `e44849f` and `dd7d9cb`). **Written 2026-10-01** by `manifest-app-d9` with Rich, from the design he approved section by section and then
 reviewed as a file (*"Approved, write the plan"*), [`2026-10-01-f5b-the-clocks-design.md`](./2026-10-01-f5b-the-clocks-design.md):
 **read it first**. **APPROVED BY RICH, 2026-10-01** (*"Approved, native"*, session `manifest-app-d9`), **to be executed
 natively** (superpowers:executing-plans, as F3 to F6 ran), part one after F6. Written **ahead of the
@@ -57,7 +58,7 @@ administrator to sign off the version on trying-out. Walk-through moments **10 a
 | 2 | 2, 3, 4 | **Part one.** The three steps (`steps.ts`) from today's records, *waiting since*, F5's admission kept on the current card; *Going live*, the band, *Your apps*' line, *Trying out*'s line and **[Open it]**; **the sign-off request, whole** | **done 2026-10-02** (`manifest-app-80` on the branch `f5b-s2`, 2026-10-01; **merged by `manifest-app-c0`**, 2026-10-02, after Rich's demo and F6's click): rebased onto `main` (m1–m4 met it: both sides kept, m3 carried onto the step card, `ab3841e`), the review's M9 test (`5b2bbf6`), fast-forwarded (`807347f`); **walked at 1440 and 375 in the mock's seven stages: one defect found and fixed** (`fc0cce1`: a later step unnumbered, the current one read *1.*); the six acceptance scripts pass from a fresh dev database |
 | 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **done 2026-10-08** (`manifest-app-w5`, the coordinated run's A5, mock mode, on the branch `a5-f5b-s3`): FE-46 adopted as it landed (our names matched; Rich's (ii), every gap answered, retires *"Only the Privacy Office can answer this one"*), F6's *what happened* and the steps' hand-back (`49a57ed`, `a03ac6c`); Task 5 (`6c02248`), Task 6 (`6ece1dc`), each **(S3)**; the review's I1–I4 (`87aeffb`); the seven acceptance scripts and the walk in mock mode; m151–m164 |
 | 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **done 2026-10-08** (`manifest-app-w6`, the coordinated run's A6, mock mode, on the branch `a6-f5b-s4`): Task 7 (`fa08f83`) **(S4)**; Rich's hand-back email (`733d127`); the review's I1, M3, M8 (`535ade5`); the seven acceptance scripts and the walk in mock mode; FE-56; m165–m171; m172 found and fixed (`9b8307f`) |
-| 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **half one done 2026-10-08** (`manifest-app-w8`, the coordinated run's A8, mock mode, on the branch `a8-f5b-s5`): `scripts/check-clocks.sh` (`078cf86`) 9/9, each check red under its own control; the whole-branch review (no Critical; I2, I3 and M1, M4, M5 fixed in `def891e`; **I1 with Rich**); the seven acceptance scripts and `check-clocks.sh`; the walk against the mock, every stage, before and after the fixes; m183–m186. **Half two waits** for the platform's sitting 5 to close (`manifest-p5`): the joint 7100 walk (F5b part two and F6b sitting 7) and **Rich's click** |
+| 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **done 2026-10-13: F5b EXECUTED** (`manifest-app-w8`, the coordinated run's A8). Half one, mock mode, 2026-10-08: `scripts/check-clocks.sh` (`078cf86`) 9/9, each check red under its own control; the whole-branch review (no Critical; I2, I3, M1, M4, M5 fixed `def891e`; I1 Rich's (a), a follow-up); the seven and `check-clocks.sh`; the walk against the mock. Half two, edge mode on 7100, 2026-10-09: the joint walk with F6b sitting 7 on `a8-clocks-1` (`scripts/walk/clocks-7100.ts`, `4c7c093`), a defect found there and fixed (`be5c376`); **Rich's click, 2026-10-13** (after the platform's FE-57 fix, `5869070`): his own app `reading-updates` made, sent through all three steps, signed off, launched, a new detail asked and agreed: *"All worked, no notes"* |
 
 **Part one runs after F6 is executed** (the roadmap's order). Part two runs when FE-46 has landed on the platform
 (**confirmed by Rich**, manifest `ddc76d7`; a spec action is applied, then a sitting builds it); its acceptance needs the
@@ -109,6 +110,15 @@ The design's **D1–D8**, each quoted and dated there. In one line each:
 - **D6.** Our agent suggests the assessment's answers; the faculty member checks and changes them.
 - **D7.** The sign-off is asked with a press and an optional note.
 - **D8.** Approach A: the page makes every platform call; our server adds the one agent.
+
+**And during execution** (manifest's `docs/superpowers/2026-09-30-decisions.md`; each relayed through `manifest-coord`):
+- **2026-10-08, 16:09** (`8b7db3f`): A5's words approved as built; an owner emailed when the Manifest team hands a record back
+  (built by A6, `733d127`); our agent suggests nothing for a gap only UBC can settle.
+- **2026-10-09, 11:24** (`6a4ae2a`, *"go with your recommendations on all five"*): **the whole-branch review's I1, (a)**:
+  production's step done on its record and unmet on the checklist becomes *needs you*, with a press that drafts the change
+  and offers *[Send it to the Manifest team]* (the design's §1 row replaced): **a small follow-up after F5b closes, new words his
+  to see**; **FE-56 carried** to the platform; **m167, yes**: *[Take it out]*'s change hands the planner the attribute's name,
+  a small follow-up.
 
 ### Words proposed for Rich
 
@@ -963,13 +973,13 @@ changeForAttribute(projectId: string, name: string): Promise<{ id: string } | nu
   **(S0)** With `scripts/walk/`, stage by stage (`MANIFEST_MOCK_RECORDS` `none` → `drafted` → `assessed` → `approved`,
   and the default's out-of-order records; `MANIFEST_MOCK_APPROVAL=pending` and `=rejected`), each a restart of our mock
   said first, the default restored at the end; *sent to LTIC* as FE-46's mock half plays it.
-- [ ] **Step 4: On the real platform, at Rich's word**, in a platform window: one app made through our page (a class
+- [x] **Step 4: On the real platform, at Rich's word**, in a platform window: one app made through our page (a class
   audience: FE-44), the assessment started, suggestions checked, sent; **`operator` plays LTIC** (the admin grant):
   records the submission to PRISM, then approval with a PIA number; staging's drafted and sent, recorded `active`;
   production's the same; the sign-off asked, and decided by `operator`; **Mailpit shows LTIC's emails** (FE-46's) and F6's
   *a long wait is over* to the owner.
-- [ ] **Step 5: Rich's click**, the same path, on his own app.
-- [ ] **Step 6: Close out**: the gates twice, the six acceptance scripts, the dated entry, this table, ORIENTATION, the
+- [x] **Step 5: Rich's click**, the same path, on his own app.
+- [x] **Step 6: Close out**: the gates twice, the six acceptance scripts, the dated entry, this table, ORIENTATION, the
   roadmap (**F5b executed only when Step 5 is done**). Commit `docs: F5b sitting 5 — the acceptance, and Rich's click`.
 
 ## What this plan does not build
@@ -1439,3 +1449,85 @@ who asked for the sign-off (nothing reads a request back: the row says *asked*).
 - **Next:** half two, after the platform's sitting 5 closes: the joint 7100 walk (F5b Task 8 Step 4 with F6b sitting 7's
   walk and the run's A1, A3, A4, A6 and A7 notes), then **Rich's click** (Step 5), then Step 6's close-out. **F5b is not
   executed until Step 5.**
+
+### 2026-10-09 — Sitting 5, half two: the joint walk on 7100 (session `manifest-app-w8`, the coordinated run's A8, edge mode)
+
+- **Why, and how:** half two of job A8, after the platform's sitting 5 CLOSED (manifest `9df4db3`: the FE-46/47/5 plan EXECUTED;
+  contract still `1.8.0`), in `manifest-coord`'s window (*"7100 is yours"*, 10:46 PDT), at Rich's yes (`18c6f55`: the window,
+  two real repositories, the click's full path). **7100 on real GitHub** (PID 21604); `operator` already an administrator (no
+  grant). **Our server in edge mode** from the main checkout (no `MANIFEST_APP_PLAN_MODEL`; 10:49), on a fresh database (mock
+  mode's kept as `app-before-a8-7100.sqlite`). The walk: **`scripts/walk/clocks-7100.ts`** (`4c7c093`, its first run its proof;
+  `2d24125`), with `together-7100.ts`'s `app`, `agent` and `tidy`. F6b sitting 7's half of the walk is F6b's entry *Sitting 7,
+  the walk on 7100*.
+- **The walk's app, made through our API as the page drives it:** **`a8-clocks-1`** (`Manifest-local-dev/a8-clocks-1`, a real
+  private repository nothing deletes, named to `manifest-coord`), *"Student reflections"*, a class: the intake's questions
+  answered, the plan agreed (no machinery), the first round built by the real lead in ~2½ min, the draft healthy; **U1 high**;
+  it asks UBC for `ubcEduCwlPuid`, `mail`, `givenName`, `sn`. A first conversation's understanding was refused once,
+  `MODEL_ANSWER_INVALID` (06BE-9D42: two answers off our schema from `default-chat`; the page says it with *[Try again]*), and
+  the next answered at once: a one-off, recorded here.
+- **A3** (the run's eighth minors round, I1): *[Put it on trying-out]* in their session answered healthy in 8.3 s, and
+  `listEnvironments` named the new instance **at once**, and a second later. **PASS.**
+- **A1** (Rich's two `ask-my-notes` defects): a change on the **high** app planned in 10 s (it was never planned before
+  `ec7cf43`), no machinery in any part (m143), built in a minute; a change keeping accommodation notes lifted the app to
+  **very-high**, and a change on the very-high app planned in 10 s (**m141**: within its deadlines). Our store keeps no plan's
+  model; the lead asked and was answered by `default-chat-large` in every round, high and very-high, and nothing was withdrawn
+  when the level rose mid-round (A2's note: under narrowing nothing we use is withdrawn). **m142 holds**: the lead's own moves
+  were read, commit, read, done; the one `getInstanceOutput` was the round's own after its deploy. Whether the planner reads
+  what the draft printed (`e25cdd2`) was not seen: the draft printed nothing the person would ask about. **PASS.** A third
+  change, already true, ended on the *moves* card (`ROUND_MOVES`, 2125-3524): **m187**.
+- **Step 4, Going live through the page** (instructor's presses, headless, at 1440 and 375; `operator` as the Manifest team and
+  UBC by its API). **Every page read 8/8: one clock card, everything inside its card, no machinery outside a closed disclosure.**
+  - **The assessment:** *[Start]* drafted it in their session; **our agent suggested on the real model** (two of seven, in
+    plain words; none for the five only UBC or they can settle, Rich's (c) of 16:09); **found here and fixed test-first**
+    (`be5c376`): the card read *"We couldn't suggest answers just now"* for the ~18 s the model took (StrictMode's second read
+    of the laptop's development build racing the card's own request; the mock answers at once, so no mock walk could show it).
+    Every gap answered, *[Send it to the Manifest team]* → *"With the Manifest team · sent 9 October · waiting since today ·
+    They send it on to UBC's Privacy Office."* → filed → *"With UBC's Privacy Office · since 9 October · waiting since today"*
+    → approved with its number → *"Done · Approved 9 October"*. The platform stamps a submission naming no time at Vancouver
+    noon (`submittedAt` 19:00Z, in the future at 11:14 PDT): our days read *today*, never negative (Review Focus 4).
+  - **Trying-out's registration:** *[Start]* → *What it asks UBC for*: *"a number that tells each person apart, so the app knows
+    them when they come back"*, *"their email address"*, *"their first name"*, *"their last name"* (nothing of the entity, the
+    addresses or the certificate); the platform flagged nothing unread, so **no [Take it out]: m167 not seen on 7100** →
+    sent → filed → `active`. **The students' address:** the same → `active`. The checklist: every record met.
+  - **The sign-off:** *[Ask a Manifest administrator to sign this off]* → *"Anything they should know?…"* → *[Ask them]* → *"A
+    Manifest administrator looks at this next. · asked 9 October · waiting since today · a Manifest administrator"* →
+    `operator` signed it off (its second sign-in asked and typed). **The dry run** passed (10 s, the owner stepped up), and
+    **Let your students in** answered healthy: **launched 18:17:25Z**, `a8-clocks-1.manifest.internal`.
+  - **Mailpit:** the Manifest team's *"…was sent to the Manifest team"* for each record and *"a release is waiting for
+    sign-off"* (FE-46's); the owner's *"UBC's Privacy Office answered"* (*"…approved the privacy assessment for Student
+    reflections. Going live has the rest:"*), *"UBC's identity team answered"* twice, *"signed off"*, *"the dry run worked"*.
+- **I1's case** (production done on its record and unmet on the checklist): **not reached on this run**. The catalogue's five
+  attributes, the app asking four: the fifth went to F6b's walk (A7); Rich ruled it (a), a follow-up, at 11:24 (`6a4ae2a`).
+- **New minors:** m187 (a change already true ends on the *moves* card), m188 (the understanding's restatement copied our
+  prompt's example: *"A page where your students..."*), m189 (the blueprint's *why* invented an AI feature, cut mid-sentence).
+- **Rich's click** (Step 5), staged 2026-10-09 11:40; he took it on 2026-10-13. **Its first try stopped at the first build**
+  (12:18–12:25): his `reading-check-ins` failed three builds, `BUILD_SCAN_BLOCKED` on GHSA-jqcg-44mw-7w3h in `proxy-addr`
+  2.0.7, the platform's own pin, which the 2026-10-09 vulnerability-database refresh had just begun to refuse (our *tries*
+  card, 783B-300E, its words true). Our lead cannot change the stack by design; **FE-57**. At Rich's word (12:34, `ccc8715`)
+  the platform bumped its skeleton's lockfile (`manifest-p9`, `5869070`, out of plan; its tests truncated 7100), and
+  `reading-check-ins` (never launched) was deleted, its repository with it (`deleteProject` 200, 19:35:21Z, as instructor).
+  **Re-staged** 13:49–14:01 (our server in edge mode on a fresh database; check 5/5; the four people new rows; `operator`'s
+  grant refused to `manifest-p9`'s classifier and **run by Rich himself**; the intake model; the stand-in,
+  `clocks-7100.ts team-watch`, playing the Manifest team and UBC). **The second try, his own browser, as instructor:**
+  *"Reading updates"* (`reading-updates`, `Manifest-local-dev/reading-updates`), its first build passing its scan at 14:10
+  (the fix proved live); the assessment sent, filed and approved; the sign-off asked and signed; both registrations sent,
+  filed and registered; the dry run; **launched 14:21:56**; the change *"Show each student's affiliation with UBC (student,
+  staff or faculty) beside their name"* stopped at its detail card, *[Ask UBC's identity team]*, filed, UBC's `submitted`
+  and `active`, the person's email (*"Reading updates: UBC's identity team answered"*, 14:29:01), *[Carry on]*, built at
+  14:34:35. The stand-in answered nine sends; our server recorded no problem. **The platform's one blip:** `GET /v1/projects`
+  `500 INTERNAL` while a project was being made, twice (12:18:00, `abe71bc0-c773-4a87-bd63-209f1b85ccf0`; 14:06:46,
+  `020808f8-710e-44a9-9706-4c97d2ef207a`): **FE-58**, tracked by the platform (`b4fb9b5`).
+- **Rich's words** (manifest's decisions file, the entry of 2026-10-13, 14:36 PDT, `e44849f`, and `dd7d9cb`): **"All worked,
+  no notes"**; the new words seen in the click (*"Sending it to the Manifest team…"*, the chips *"Waiting on the Manifest
+  team"* / *"Waiting on UBC's identity team"*, *"UBC's identity team agreed. We can carry on."*, the new-detail email),
+  **"Approve as built"**; and at 14:37, *"done — it all worked, address reading-updates"*. **F5b is EXECUTED.**
+- **Left as they are** (two real repositories Rich approved, nothing deletes them): `Manifest-local-dev/a8-clocks-1` and
+  `Manifest-local-dev/reading-updates`. After the platform's truncation of 2026-10-13, `a8-clocks-1` has no row on 7100: its
+  repository, and its 9 containers, 3 networks, 6 volumes, 2 images and LiteLLM users, are left unowned, Rich's to remove.
+  `reading-updates` is live on 7100.
+- **The gates** at `2d24125` (the final tree's code): typecheck, lint and format clean; `pnpm test` **3318/3318 in 118 files,
+  twice**, under FREE; `pgrep -fl vitest` clear of ours. **The acceptance** in mock mode from the main checkout, on a fresh
+  database (Rich's edge-mode database kept as `app-edge-a8-click.sqlite`, the walk's as `app-a8-7100-walk.sqlite`): seeing
+  8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13, keeping 8 + 12, then `check-clocks.sh` 9/9
+  with the mock at `drafted`; our server's log: no `INTERNAL`, no foreign key. 7105 rests in **mock mode** from the main checkout,
+  our mock in its default stage.

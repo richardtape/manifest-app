@@ -254,7 +254,7 @@ review's minors, M1–M10, and two of ours).
 | m164 | A5's acceptance (`check-keeping.sh`, half two, 1 run in 2) | **Check 2's own race**: its `fellAt` and an answered look fell in the same millisecond, and `firstMiss` takes the first look at or after `fellAt` whatever it answered, so an answer was read as the first miss and our keeper's true `from` (the next look) as late. Not the keeper. Take the first look that missed (`status` not 200), or set `fellAt` after the flag. | `scripts/check-keeping.ts` (check 2, `firstMiss`). | S | tests-only |
 | m165 | A6's review, M1 | **A failed quiet re-read clears a stale verdict**: *Going live* shown again, its `getRelease`, `getBuild` or `getSpec` refused, and a draft it had just called *"changed"* is offered to send. Keep the reading before's `stale` for the same step and draft (`generatedAt`), m139's pattern. | `packages/web/src/screens/going-live/going-live.tsx` (`staleFor`). | S | faculty-visible |
 | m166 | A6's review, M4 | **The fresh-draft rule loses words**: an `expired` registration drafted since its last send reads *"Ready for you to check and send."* and never says it ran out; one the Manifest team handed back to `change_requested` reads *"UBC's identity team asked about it."* while the email says it came back from the team. Keep the kind's own label and note, with `check-and-send`, as `handed-back` does. | `packages/web/src/screens/going-live/steps.ts` (`fresh`, `change_requested`, `expired`). | S | faculty-visible |
-| m167 | A6's review, M5; A6's ruling | **`uid` and `eduPersonPrincipalName` share our words** (*"their CWL name, to match them with another UBC system"*), so an app asking both lists two identical lines, and *[Take it out]*'s change cannot say which; and the attribute's name, kept on the conversation, never reaches the planner (M7 asked by name; whether the lead maps *"their first name"* to `givenName` is A8's 7100 walk to see). Words for Rich; or hand the name to the planner as context it never shows. | `packages/web/src/words.ts` (`registration.attributes`); `packages/server/src/agents/change.ts`. | S | faculty-visible |
+| m167 | A6's review, M5; A6's ruling | **`uid` and `eduPersonPrincipalName` share our words** (*"their CWL name, to match them with another UBC system"*), so an app asking both lists two identical lines, and *[Take it out]*'s change cannot say which; and the attribute's name, kept on the conversation, never reaches the planner (M7 asked by name; whether the lead maps *"their first name"* to `givenName` is A8's 7100 walk to see). Words for Rich; or hand the name to the planner as context it never shows. **Ruled by Rich, 2026-10-09, 11:24** (`6a4ae2a`): **YES**, *[Take it out]*'s change hands the planner the attribute's name, a small follow-up. Not seen on 7100: the walk's app asked nothing it did not read. | `packages/web/src/words.ts` (`registration.attributes`); `packages/server/src/agents/change.ts`. | S | faculty-visible |
 | m168 | A6's review, M6 | **An attribute flagged unused may not be**: with `usedAtTruncated` the platform read only part of the code, yet the card says *"nothing in it uses it"* as fact and offers *[Take it out]*. Soften the sentence then (words for Rich). | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
 | m169 | A6's review, M7 | **A second *[Take it out]* reopens a finished change for the same attribute for ever**: a name repeats over time, unlike an `approvalId`, so a change that ended (`built`, or the lead left the attribute) is opened again and no new one can start from the card. Leave finished changes out of the lookup, or key it on the draft too. | `packages/server/src/store/db.ts` (`changeForAttribute`). | S | robustness |
 | m170 | A6's review, M9 | `taking` is one flag: with two unused attributes, both buttons show *"Opening a conversation"* while one opens. | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
@@ -273,7 +273,9 @@ review's minors, M1–M10, and two of ours).
 | m184 | A8's review, M6 | **An assessment drafted while nothing is on trying-out is never told stale**: its `fromCommit` is the newest valid manifest (the contract), and with no candidate `staleOf` compares with nothing, so a first week's draft is sent as it stands. Compare with `getSpec`'s commit when there is no candidate. Decision 12 measured only the case with one. | `packages/web/src/screens/going-live/going-live.tsx`, `stale.ts`. | S | faculty-visible |
 | m185 | A8's review, M8 | **One act, two working words**: the assessment's *"Sending it to the Manifest team"* and the detail card's *"Sending it to the Manifest team…"* (m180's kind). Choose one. | `packages/web/src/words.ts`. | S | faculty-visible |
 | m186 | A8's review, M9 | **A test pins a case the platform cannot make**: `steps.test.ts`'s assessment *done on its record, unmet on the checklist*; the platform's `piaItem` answers an approved assessment `met`. Harmless; it documents a path that does not exist. | `packages/web/src/screens/going-live/steps.test.ts`. | S | |
-**Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
+| m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
+| m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
+| m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |**Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
 
@@ -1320,6 +1322,24 @@ I1 with Rich).
 **Ours, for Rich:** no new words.
 
 **New:** m183–m186 (the review's, set aside); **m151** and **m181** widened (the review's M3 and M7), *Still true*, above.
+
+### 2026-10-09 / 2026-10-13 — A8: F5b sitting 5, half two, the joint walk on 7100 and Rich's click (`manifest-app-w8`, the coordinated run, edge mode)
+
+**Who asked:** `manifest-coord`, then `manifest-coord2`, the coordinated run's job A8. Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entries of 2026-10-09 (`18c6f55`, `6a4ae2a`) and 2026-10-13 (`ccc8715`,
+`e44849f`, `dd7d9cb`). The record: F5b's dated entry *Sitting 5, half two* and F6b's *Sitting 7, the walk on 7100*.
+
+**Ruled by Rich, 2026-10-09 11:24** (`6a4ae2a`): **m167, yes** (a follow-up); the whole-branch review's **I1, (a)** (a
+follow-up after F5b; not a minor: F5b's *Decided by Rich*).
+
+**Found and fixed on 7100:** the assessment's card said *"We couldn't suggest answers just now"* while our agent worked
+(`be5c376`).
+
+**Seen on 7100 and not reached:** m141 and m142 hold (F5b's entry); m167's case (no attribute flagged unread); I1's case.
+
+**Ours, for Rich:** the click's new words, **approved as built** (`e44849f`).
+
+**New:** m187–m189, *Still true*, above; FE-57 and FE-58 (`api-findings.md`).
 
 ## Accepted as they are, by Rich
 

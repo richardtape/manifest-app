@@ -5,7 +5,7 @@
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first. F6 is executed (2026-10-02); this plan starts
 > from it, and from F5b's part one (sitting 2, merged).**
 
-**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, split at Rich's word: **7a done 2026-10-08** (FE-5 (a), Task 15), **7b done 2026-10-08** (FE-47, Task 14); its 7100 walk is the coordinated run's A8's). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
+**Status: EXECUTED 2026-10-03** (sitting 6, `manifest-app-a1`: the acceptance passed and Rich clicked it on 7100; sitting 7 stays its own, split at Rich's word: **7a done 2026-10-08** (FE-5 (a), Task 15), **7b done 2026-10-08** (FE-47, Task 14); walked on 7100 by the coordinated run's A8 on 2026-10-09, and **clicked by Rich on 2026-10-13** (*"All worked, no notes"*, manifest `e44849f`): **sitting 7 is done**). **WRITTEN 2026-10-02** by `manifest-app-c0`, after F6's execution (D1), from the design Rich approved as written,
 [`2026-10-01-f6b-working-together-design.md`](./2026-10-01-f6b-working-together-design.md): **read it first**. This plan says how to build it, and the decisions only an implementation needs. **The contract was read for it
 the same day** (manifest `6c77c15`, 1.5.0, 72 operations): most of the design's five measurements are now answered by
 reading, and two findings are written (**FE-49**, **FE-50**, below). **APPROVED BY RICH, 2026-10-02** (*"plan approved,
@@ -61,7 +61,7 @@ moments **17 and 18**, and *Throughout*'s **An agent of their own**.
 | 5 | 11, 12 | ***Agents***: ours and theirs, **[Revoke]**, an agent of their own let in; their agent's questions (the band, the email, the card) | **done 2026-10-02** (`manifest-app-ba`, mock mode): `495af2b`, `f14a877`; the walk's 375 fix `a96a907`; the review's fixes `4c44f2a` (store **version 7**, `watched`). 2638 tests; the walk 35/35 at 1440 and 375; the six acceptance scripts from a fresh dev database. *What executing this plan found*, its entry |
 | 6 | 13 | **The acceptance:** `scripts/check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with two people; **Rich's click**. **Alone, and last** | **done 2026-10-03** (`manifest-app-a1`, mock mode, then **edge mode** in `manifest-71`'s 7100 window): `check-together` (`fee43d9`); the review's two Important fixed (`726bb53`); `scripts/walk/together-7100.ts` (`853d159`, `6b6cb59`, `2054949`, `c4c9649`), its first run on 7100 its proof; **Rich's click** (*"Looks good I think?"*). 2651 tests twice; the seven acceptance scripts from a fresh dev database, twice. *What executing this plan found*, its entry. **F6b EXECUTED** |
 | 7a | 15 | **Split at Rich's word (2026-10-06; the coordinated run's plan, row A4):** FE-5 (a)'s question naming who or which version; **beside it, the platform's sitting 2 adopted** (m130 and m131 by FE-53, m104 by FE-54: [`../minors.md`](../minors.md)) | **done 2026-10-08** (`manifest-app-w4`, the coordinated run's A4, mock mode): Task 15 written `1ae2e4b` and built `5c7558a`; FE-53 `7d8542c` (m130, m131), FE-54 `9c18ac4` (m104); the review's I1 `89c5106`; the records `d29dcc6`. 3026 tests, a clean pair (m150, a load flake, in a third); the seven acceptance scripts in mock mode; the walk 43/43 at 1440 and 375. *What executing this plan found*, its entry |
-| 7b | 14 | FE-47's ask for a new sign-in detail (the design's *[Ask for it]*; built as **[Ask UBC's identity team]**, D14.6) | **done 2026-10-08** (`manifest-app-w7`, the coordinated run's A7, mock mode): Task 14 written `c4bec8f`; built `568b656` (our server) and `7e2645c` (the page); the review's fixes `4c8b823`; the walk's `278cba4`. 3303 tests in 118 files, twice; the seven acceptance scripts in mock mode, twice; the walk 67/67 and 19/19 at 1440 and 375. *What executing this plan found*, its entry. **Its 7100 walk and Rich's click are the run's A8's** |
+| 7b | 14 | FE-47's ask for a new sign-in detail (the design's *[Ask for it]*; built as **[Ask UBC's identity team]**, D14.6) | **done 2026-10-08** (`manifest-app-w7`, the coordinated run's A7, mock mode): Task 14 written `c4bec8f`; built `568b656` (our server) and `7e2645c` (the page); the review's fixes `4c8b823`; the walk's `278cba4`. 3303 tests in 118 files, twice; the seven acceptance scripts in mock mode, twice; the walk 67/67 and 19/19 at 1440 and 375. *What executing this plan found*, its entry. **Walked on 7100 on 2026-10-09 by the run's A8** (`manifest-app-w8`, edge mode, on `a8-clocks-1`: the question card's object for both kinds, and the detail asked through the Manifest team end to end; the entry *Sitting 7, the walk on 7100*); **Rich's click, 2026-10-13**, with F5b's: on his own launched app a new detail asked through *[Ask UBC's identity team]*, filed, agreed and built, *"All worked, no notes"*; his new words *"Approve as built"* (`e44849f`). **Sitting 7 DONE** |
 
 **F6b is executed when sitting 6 is done.** Sitting 7 is its own, later, and does not hold F6b open (as F5b's part two).
 
@@ -996,7 +996,8 @@ can carry on."* **[Carry on]**, and F6's *a long wait is over* email; **[Leave i
   *"It needs something else from UBC's identity team now. Read it again, then ask."* when the draft asks what the card
   did not name. *"Manifest can't ask for it for you yet."* goes. **A departure from the design's word, for Rich.**
   *Rejected:* *[Ask UBC for it]* (moment 8's *Ask for it* inside it); *[Send it to the Manifest team]* (F5b's, for a
-  record the person has read; here nothing is shown but the detail).
+  record the person has read; here nothing is shown but the detail). **Decided by Rich, 2026-10-09, 11:24** (manifest's
+  decisions file, `6a4ae2a`, *"go with your recommendations on all five"*): **(a) [Ask UBC's identity team], as built.**
 - **D14.7. [Leave it out] stays beside it**, secondary now, in every state but agreed: a detail asked for can still be
   left out of this change (the ask goes on with the team).
 - **D14.8. Who presses:** the conversation's own person (F6b D3), owner or helper alike (`launch:submit` is a
@@ -1753,3 +1754,46 @@ team"*, the email *"UBC's identity team answered about the new detail "<title>" 
 whether we can carry on:"*, and A6's hand-back email's *request* for *change*.
 
 **New minors:** m173–m182.
+
+### 2026-10-09 — Sitting 7, the walk on 7100: their agent's question names what it asks for, and a new detail asked through the Manifest team (session `manifest-app-w8`, the coordinated run's A8, edge mode)
+
+- **Why, and how:** the run's A8, half two, its 7100 walk joint with F5b sitting 5's (F5b's dated entry *Sitting 5, half two*
+  has the shared setup), in `manifest-coord`'s window (*"7100 is yours"*, 10:46), at Rich's yes (manifest's decisions file,
+  `18c6f55`: the window, two real repositories, the click's scope). Our server in **edge mode** from the main checkout (no
+  `MANIFEST_APP_PLAN_MODEL`), on a fresh database (mock mode's kept as `app-before-a8-7100.sqlite`); the walk's app
+  `a8-clocks-1` (`Manifest-local-dev/a8-clocks-1`, private), made through our API, launched at 18:17Z; the walk
+  `scripts/walk/clocks-7100.ts` (`4c7c093`) with `together-7100.ts`'s `app`, `agent` and `tidy`.
+- **Task 15 (FE-5 (a)), their agent's question names what it asks for** (the run's A4's note: seen only through a real agent's
+  question): an agent of instructor's own, made on *Agents*, asked `members:manage` → `403 TOKEN_ACTION_PENDING`; the band and
+  the email to instructor alone; the card: *"Your agent 'Reading helper' asked to add someone with the CWL login `student` to
+  Student reflections as a helper."* (someone not on the app, by CWL login in mono) · *"It stops waiting at 11:18am on 10
+  October."* (FE-53's `expiresAt`); *[No]* → *"You said no. It'll find out next time it tries."* A second agent asked a
+  production deploy → the card: *"Your agent 'Release helper' asked to let your students have the version from today,
+  11:00am."* (which version, and where); *[No]*. Both revoked as their owner. **`together-7100.ts`'s *No* waited for the
+  words before m119's** (`3c3a48f`, Rich's): the walk's own, fixed in `4c7c093`.
+- **Task 14 (FE-47), a new detail asked through the Manifest team** (the run's A7's note: mock mode cannot show our server's
+  *waiting*): a change *"Show each student's affiliation with UBC (student, staff or faculty) beside their name on the
+  dashboard."* planned in 10 s and built; the round stopped at once, *needs you* `detail: [eduPersonAffiliation]` (the round read
+  production's registration with the conversation's token, its one allowed read). The card: *"Needs you · This change needs
+  whether they're a student or staff from UBC's identity team, and they must agree to share it first. That may take several
+  days."* [Ask UBC's identity team] [Leave it out] [Stop here] → **pressed** → *"Waiting on the Manifest team"* · *"With the
+  Manifest team · sent 9 October · waiting since today · They send it on to UBC's identity team."*; the platform's queue
+  `iam-change-to-file` (production); our *Conversations* chip *waiting*, `waitsOn: team`; **the band empty**; production
+  `sent` from `active`, asking the four and `eduPersonAffiliation`. `operator` filed it → `change_requested`, the queue's
+  `iam-change-request`, `waitsOn: ubc`, the page *"Waiting on UBC's identity team · With UBC's identity team · since 9 October ·
+  waiting since today"*. UBC's answer `submitted`, then `active` with the detail → the queue empty, the chip *needs you*, the
+  band's question, and **one email** to the person, linked to the conversation: *"Student reflections: UBC's identity team
+  answered"* / *"UBC's identity team answered about the new detail "UBC affiliation labels" needs for Student reflections. The
+  conversation says whether we can carry on:"* (F6's identity email not sent too). The card: *"UBC's identity team agreed. We
+  can carry on."* → **[Carry on]** → built (18:31Z), the draft healthy. **The platform's two refusals the walk met recording
+  UBC's answer out of order** (`change_requested` → `active` is `409 LAUNCH_TRANSITION_INVALID`, *"one at a time"*; a
+  `submitted` that changes what is registered is `400 LAUNCH_RECORD_INVALID`) were the walk's, fixed in `4c7c093`.
+- **Tidy:** every active token on the app is ours (8 active, 0 not ours).
+- **Rich's click** (2026-10-13, with F5b's: F5b's entry *Sitting 5, half two* has its whole story and the first try's stop at the
+  platform's scan, FE-57): on his own launched app *"Reading updates"*, the change *"Show each student's affiliation with UBC
+  (student, staff or faculty) beside their name"* → its detail card → **[Ask UBC's identity team]** (14:28) → filed, UBC's
+  `submitted` and `active` (production now registers `eduPersonAffiliation`) → the email *"Reading updates: UBC's identity team
+  answered"* (14:29:01) → *[Carry on]* → built (14:34:35). **Rich's words** (manifest's decisions file, `e44849f`, `dd7d9cb`):
+  *"All worked, no notes"*; the new words (*"Sending it to the Manifest team…"*, *"Waiting on the Manifest team"* / *"Waiting on
+  UBC's identity team"*, *"UBC's identity team agreed. We can carry on."*, the new-detail email) *"Approve as built"*; D14.6
+  his (a), 2026-10-09 11:24 (`6a4ae2a`). **Sitting 7 is done.**
