@@ -20,6 +20,9 @@
 #
 #   SCAN=<file>  the database the no-credential scan reads (default: ours). A negative control
 #                points it at a copy holding a leaked row.
+#   EXPIRES_AT=<ISO time>  check 1 hands the token over as expiring then, not when the mock says
+#                (minors m64: the mock's every token expires 2026-12-18T09:00Z, so from 18 November
+#                it has under 30 days left). A control hands one with 20 days left: still green.
 #
 # bash 3.2 and the BSD userland (macOS): no associative arrays, no GNU flags. Needs jq and node.
 set -u
@@ -120,18 +123,25 @@ half_one() {
 
   # 1. The Keeping watch token, minted in the person's session (project:read, output:read) and
   #    handed over: kept (201); handed again while it is good (more than 30 days left), current.
+  #    MINORS m64: with under 30 days left (the mock's fixed expiry, from 18 November) our server
+  #    keeps it again (201), as the page would hand it: judged by the first answer's `until`.
   call POST "/v1/projects/$PROJECT/tokens" \
     '{"name":"Keeping watch","capabilities":["project:read","output:read"],"expiresInDays":365}'
-  MINTED=$(jq -c '{token: .secret, tokenId: .token.id, expiresAt: .token.expiresAt}' "$BODY")
+  MINTED=$(jq -c --arg at "${EXPIRES_AT:-}" \
+    '{token: .secret, tokenId: .token.id, expiresAt: (if $at == "" then .token.expiresAt else $at end)}' "$BODY")
   SECRET=$(jq -r '.secret // empty' "$BODY")
   call POST "/api/apps/$PROJECT/keeping" "$MINTED"
   FIRST="$STATUS $(jq -c '{watching}' "$BODY")"
+  UNTIL=$(jq -r '.until // empty' "$BODY")
   call POST "/api/apps/$PROJECT/keeping" "$MINTED"
-  SECOND="$STATUS $(jq -c '{kept}' "$BODY")"
-  if [ "$FIRST" = '201 {"watching":true}' ] && [ "$SECOND" = '200 {"kept":"current"}' ]; then
-    ok 1 "the watch token handed over → $FIRST; again → $SECOND"
+  SECOND="$STATUS $(jq -c 'if has("kept") then {kept} else {watching} end' "$BODY")"
+  AGAIN_UNTIL=$(jq -r '.until // empty' "$BODY")
+  GOOD=$(node -e 'console.log(Date.parse(process.argv[1]) - Date.now() >= 30 * 86400000 ? "yes" : "no")' "$UNTIL")
+  if [ "$GOOD" = yes ]; then WANT='200 {"kept":"current"}'; else WANT='201 {"watching":true}'; fi
+  if [ "$FIRST" = '201 {"watching":true}' ] && [ -n "$UNTIL" ] && [ "$SECOND" = "$WANT" ] && [ "$AGAIN_UNTIL" = "$UNTIL" ]; then
+    ok 1 "the watch token handed over → $FIRST, until $UNTIL; again → $SECOND"
   else
-    no 1 "the watch token handed over, and again" "→ $FIRST; again → $SECOND"
+    no 1 "the watch token handed over, and again" "→ $FIRST, until $UNTIL; again → $SECOND, until $AGAIN_UNTIL (wanted $WANT)"
   fi
 
   # 2. We are watching it, and say who minted it.

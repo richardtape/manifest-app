@@ -74,7 +74,13 @@ export async function ensureWatch(
       if (isStatus(after) && after.tokenId === minted.token.id) kept = 'new'
     }
     if (kept === null || kept === 'current') await revoke(minted.token.id)
-    else if (status.watching && status.mine && status.tokenId !== null)
+    // MINORS m64: the mock mints one fixed id, so its old token can be the one just kept.
+    else if (
+      status.watching &&
+      status.mine &&
+      status.tokenId !== null &&
+      status.tokenId !== minted.token.id
+    )
       await revoke(status.tokenId)
   } catch {
     // Refused, unreachable, or the app switched off meanwhile: the next visit tries again.

@@ -114,6 +114,14 @@ describe('ensureWatch (design §1, Decision 5)', () => {
     expect(f.did).toEqual([`keeping ${P}`, `mint ${P}`, `hand ${P}`, `revoke ${OLD}`])
   })
 
+  it('MINORS m64: the token minted again is the one already kept (the mock mints one fixed id): it is never revoked as the old one', async () => {
+    const f = fakes({
+      status: { watching: true, until: inDays(20), tokenId: NEW, mine: true },
+    })
+    await ensureWatch(f.platform, f.ours, active, NOW)
+    expect(f.did).toEqual([`keeping ${P}`, `mint ${P}`, `hand ${P}`])
+  })
+
   it('watching with 20 days left on someone else’s token: a new one, and theirs left to expire (only its minter may revoke)', async () => {
     const f = fakes({
       status: { watching: true, until: inDays(20), tokenId: OLD, mine: false },
