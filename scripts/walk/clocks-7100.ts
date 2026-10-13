@@ -815,20 +815,30 @@ async function launch() {
 async function teamWatch(minutes: number) {
   const DELAY = 40_000
   const began = Date.now()
-  const owner = await as('instructor')
-  const admin = await as('operator')
   const seen = new Map<string, number>()
   const done = new Set<string>()
   log(`watching the team's queue for ${minutes} minutes, for projects made from now`)
+  /** A read in a person's session, signed in again when their session has ended (a long day). */
+  const read = async (user: string, path: string) => {
+    let answer = await (await as(user)).call('GET', path)
+    if (answer.status === 401) {
+      people.delete(user)
+      answer = await (await as(user)).call('GET', path)
+      log(`${user} signed in again: ${answer.status}`)
+    }
+    if (!ok(answer))
+      log(`${path} as ${user}: ${answer.status} ${short(answer.body, 200)}`)
+    return answer
+  }
   while (Date.now() < began + minutes * 60_000) {
-    const mine = (await owner.call('GET', '/v1/projects')).body as
+    const mine = (await read('instructor', '/v1/projects')).body as
       | { projects?: { id: string; slug: string; createdAt: string }[] }
       | { id: string; slug: string; createdAt: string }[]
     const list = Array.isArray(mine) ? mine : (mine.projects ?? [])
     const watched = new Set(
       list.filter((p) => Date.parse(p.createdAt) >= began).map((p) => p.id),
     )
-    const queue = (await admin.call('GET', '/v1/queue')).body as {
+    const queue = (await read('operator', '/v1/queue')).body as {
       items?: {
         kind: string
         project: { id: string; slug: string }
