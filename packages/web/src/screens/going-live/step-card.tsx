@@ -60,9 +60,13 @@ export function Steps({
   )
 }
 
-/** The card's body: the assessment's says what is filled in for them, and what they answer. */
+/**
+ * The card's body: the assessment's says what is filled in for them, and what they answer, **only
+ * while there is something of theirs to start, or to check and send** (MINORS m163: never while it
+ * is with the Manifest team, or with UBC).
+ */
 function bodyOf(step: Step): string {
-  return step.id === 'assessment'
+  return step.id === 'assessment' && step.action !== null
     ? `${s.assessment.body} ${s.assessment.yours}`
     : s[step.id].body
 }

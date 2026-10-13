@@ -106,6 +106,25 @@ describe('Steps: one card at a time (D2)', () => {
     expect(second!.textContent).not.toContain(s.nothingStarted)
   })
 
+  it('the assessment with the Manifest team or with UBC: nothing is theirs to answer, so the card never says so (minors m163)', () => {
+    const sent: Schemas['LaunchRecords'] = {
+      ...NOTHING,
+      privacyAssessment: {
+        ...fixtures.PRIVACY_ASSESSMENT,
+        state: 'sent',
+        sentAt: '2026-10-02T19:00:00.000Z',
+        submittedAt: null,
+      },
+    }
+    for (const records of [fixtures.LAUNCH_RECORDS, sent]) {
+      render(<Steps steps={steps({ records, readiness: UNMET })} />)
+      const [card] = cards()
+      expect(card!.textContent).toContain(s.assessment.body)
+      expect(card!.textContent).not.toContain(s.assessment.yours)
+      cleanup()
+    }
+  })
+
   it('the steps themselves draw nothing to press: a card’s action is its caller’s (Tasks 6, 7)', () => {
     for (const given of [
       steps(),
