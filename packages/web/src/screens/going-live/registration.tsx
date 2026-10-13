@@ -7,7 +7,7 @@ import { refusalOf } from '../../platform/refusal.js'
 import { navigate } from '../../router.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
-import { pressFailed, type Notice } from '../change/press.js'
+import { pressFailed, useFocusTo, type Notice } from '../change/press.js'
 import { mintRequest } from '../making/token.js'
 import { useLive } from './assessment.js'
 import { attributeWords } from './attributes.js'
@@ -92,7 +92,8 @@ export function RegistrationCard({
   const [made, setMade] = useState<IAM | null>(null)
   const [drafting, setDrafting] = useState(false)
   const [sending, setSending] = useState(false)
-  const [taking, setTaking] = useState(false)
+  // MINORS m170: the attribute being taken out, so only its own press says so.
+  const [taking, setTaking] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ said: string; notice: Notice }>()
   // Review Focus 1: drafted again elsewhere as they sent; said here, so it stays with the new draft.
   const [draftedAgain, setDraftedAgain] = useState(false)
@@ -100,6 +101,8 @@ export function RegistrationCard({
   const [refusedStale, setRefusedStale] = useState<string | null>(null)
   // A refusal the page answers by reading again, and where the step stood when it was met.
   const [refused, setRefused] = useState<{ said: string; at: string } | null>(null)
+  // MINORS m151: each press's place, for the focus after it.
+  const focus = useFocusTo<string>()
   const why =
     refused !== null && refused.at === standing(step, record) ? refused.said : null
   const readAgain = (code: string | null) => {
@@ -134,10 +137,12 @@ export function RegistrationCard({
       setDrafting(false)
       setDraftedAgain(false)
       setMade(drafted)
+      focus.to('drawn')
       onChanged()
     } catch (error) {
       if (!live.current) return
       setDrafting(false)
+      focus.to('draft')
       // (S1: M2) An app that signs nobody in, or sent from elsewhere: the reading says so.
       const code = codeOf(error)
       if (
@@ -190,6 +195,7 @@ export function RegistrationCard({
       if (!live.current) return
       setSending(false)
       const code = codeOf(error)
+      focus.to(code === 'LAUNCH_DRAFT_STALE' ? 'draft' : 'send')
       if (code === 'LAUNCH_DRAFT_CHANGED') {
         setDraftedAgain(true)
         return onChanged()
@@ -211,7 +217,7 @@ export function RegistrationCard({
         `/apps/${encodeURIComponent(project.slug)}/conversations/${encodeURIComponent(id)}`,
       )
     setNotice(undefined)
-    setTaking(true)
+    setTaking(attribute.name)
     let operation = 'changeForAttribute'
     try {
       const under = await ours.changeForAttribute(project.id, attribute.name)
@@ -232,7 +238,8 @@ export function RegistrationCard({
       opened(change.id)
     } catch (error) {
       if (!live.current) return
-      setTaking(false)
+      setTaking(null)
+      focus.to(`take:${attribute.name}`)
       failed(error, operation, r.couldntTakeOut)
     }
   }
@@ -292,7 +299,12 @@ export function RegistrationCard({
               {a.draftedAgain}
             </p>
           ) : null}
-          <p className="body-small going-live__name" id={listId}>
+          <p
+            className="body-small going-live__name"
+            id={listId}
+            ref={focus.at('drawn')}
+            tabIndex={-1}
+          >
             {r.whatItAsks}
           </p>
           <ul className="body-small going-live__asks" aria-labelledby={listId}>
@@ -308,8 +320,11 @@ export function RegistrationCard({
               <p className="body-small" id={`${unusedId}-${attribute.name}`}>
                 {r.unused(asked(attribute))}
               </p>
-              <div className="going-live__row-action">
-                {taking ? (
+              <div
+                className="going-live__row-action"
+                ref={focus.at(`take:${attribute.name}`)}
+              >
+                {taking === attribute.name ? (
                   working(r.takingOut)
                 ) : (
                   <Button
@@ -333,7 +348,7 @@ export function RegistrationCard({
               <p className="body-small">
                 {staleNow === 'changed' ? st.changed : st.beforeApproval}
               </p>
-              <div className="going-live__row-action">
+              <div className="going-live__row-action" ref={focus.at('draft')}>
                 {drafting ? (
                   working(a.drafting)
                 ) : (
@@ -344,7 +359,7 @@ export function RegistrationCard({
               </div>
             </>
           ) : (
-            <div className="going-live__row-action">
+            <div className="going-live__row-action" ref={focus.at('send')}>
               {sending ? (
                 working(a.sending)
               ) : (
@@ -362,7 +377,7 @@ export function RegistrationCard({
           <>
             {alert}
             {whyLine}
-            <div className="going-live__row-action">
+            <div className="going-live__row-action" ref={focus.at('draft')}>
               {drafting ? (
                 working(a.drafting)
               ) : (

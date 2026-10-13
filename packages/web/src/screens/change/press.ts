@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { OurRefusal, ourReported, reportProblem } from '../../ours/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 
@@ -55,4 +55,31 @@ export function useFocusBack<T extends HTMLElement>() {
     if (lost) at.current?.querySelector('button')?.focus()
   })
   return { at, back: () => setOwed(true) }
+}
+
+/**
+ * MINORS m151: `useFocusBack` FOR A CARD WITH SEVERAL PRESSES, each place by name. `at(name)` marks
+ * where a press's button is drawn, or the first sentence of what a press drew (focusable by script
+ * alone, `tabIndex={-1}`); `to(name)` gives that place the focus as it is drawn next (its button,
+ * else the place itself), **only if the focus was lost**, as m4's rule.
+ */
+export function useFocusTo<K extends string>() {
+  const places = useRef(new Map<K, HTMLElement>())
+  const [owed, setOwed] = useState<K | null>(null)
+  useEffect(() => {
+    if (owed === null) return
+    setOwed(null)
+    const lost =
+      document.activeElement === null || document.activeElement === document.body
+    const place = places.current.get(owed)
+    if (lost && place !== undefined) (place.querySelector('button') ?? place).focus()
+  })
+  const at = useCallback(
+    (name: K) => (element: HTMLElement | null) => {
+      if (element === null) places.current.delete(name)
+      else places.current.set(name, element)
+    },
+    [],
+  )
+  return { at, to: setOwed }
 }

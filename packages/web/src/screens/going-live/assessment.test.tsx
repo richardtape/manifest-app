@@ -1020,3 +1020,82 @@ describe('a draft drawn from a version no longer on trying-out (Task 7, Decision
     }
   })
 })
+
+/**
+ * MINORS m151: EVERY PRESS GIVES WAY TO A WORKING CHIP, so the focus falls to the page. A press
+ * that fails gives it back to its own button (only if it was lost: m4's rule); a draft it drew
+ * takes it to the draft's own first sentence, read on from there. Our agent failing by itself,
+ * with nobody pressing, takes nobody's focus.
+ */
+describe('the focus after a press (minors m151)', () => {
+  const st = words.goingLive.stale
+  const pressFocused = async (button: HTMLElement) => {
+    button.focus()
+    await act(async () => button.click())
+    await settle()
+  }
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  it('[Start] that fails: back on [Start], the alert still saying why', async () => {
+    show(null, fakes({ draft: () => Promise.reject(refused(503, 'SOURCE_UNREACHABLE')) }))
+    await pressFocused(button(w.start))
+    expect(screen.getByRole('alert').textContent).toContain(w.couldntStart)
+    expect(document.activeElement).toBe(button(w.start))
+  })
+
+  it('[Start] that draws a draft: on its first sentence, never the page', async () => {
+    show(null)
+    await pressFocused(button(w.start))
+    expect(document.activeElement).toBe(screen.getByText(w.filledIn))
+  })
+
+  it('[Draft it again] that fails: back on it; that draws a draft: on its first sentence', async () => {
+    let fail = true
+    const NEWER = fixtures.assessmentDraft('2026-10-05T18:00:00.000Z')
+    show(
+      DRAFTED,
+      fakes({
+        draft: () =>
+          fail
+            ? Promise.reject(refused(503, 'SOURCE_UNREACHABLE'))
+            : Promise.resolve({ ...DRAFTED, draft: NEWER }),
+      }),
+      {},
+      'changed',
+    )
+    await pressFocused(button(st.draftAgain))
+    expect(document.activeElement).toBe(button(st.draftAgain))
+    fail = false
+    await pressFocused(button(st.draftAgain))
+    expect(document.activeElement).toBe(screen.getByText(w.filledIn))
+  })
+
+  it('[Send it to the Manifest team] that fails: back on it, every answer kept', async () => {
+    show(DRAFTED, fakes({ send: () => Promise.reject(refused(500, 'INTERNAL')) }))
+    await screen.findAllByRole('textbox')
+    fields().forEach((field, i) =>
+      i === 0
+        ? undefined
+        : fireEvent.change(field, { target: { value: `Answer ${i}.` } }),
+    )
+    await pressFocused(button(w.send))
+    expect(screen.getByRole('alert').textContent).toContain(w.couldntSend)
+    expect(document.activeElement).toBe(button(w.send))
+  })
+
+  it('[Try again] that fails: back on it; our agent failing by itself first took nobody’s focus', async () => {
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () => Promise.reject(new OurRefusal('MODEL_UNREACHABLE', 502)),
+      }),
+    )
+    await screen.findByText(w.couldntSuggest)
+    await settle()
+    expect(document.activeElement).toBe(document.body)
+    await pressFocused(button(w.tryAgain))
+    expect(await screen.findByText(w.couldntSuggest)).toBeTruthy()
+    expect(document.activeElement).toBe(button(w.tryAgain))
+  })
+})

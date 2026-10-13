@@ -7,7 +7,7 @@ import type { Platform } from '../../platform/api.js'
 import { refusalOf } from '../../platform/refusal.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
-import { pressFailed, type Notice } from '../change/press.js'
+import { pressFailed, useFocusTo, type Notice } from '../change/press.js'
 import { countOf, tooLong } from '../limits.js'
 import { SUGGESTING } from '../making/token.js'
 import { SupportReference } from '../reference.js'
@@ -114,6 +114,8 @@ export function AssessmentCard({
   // where the step stood when it was met; said while the reading stands as it was.
   const [refused, setRefused] = useState<string | null>(null)
   const why = refused !== null && refused === standing(step, record) ? MOVED : null
+  // MINORS m151: [Start]'s place, and the first sentence of the draft it drew.
+  const focus = useFocusTo<'start' | 'drawn'>()
 
   const start = async () => {
     setNotice(undefined)
@@ -128,10 +130,12 @@ export function AssessmentCard({
       setDrafting(false)
       setDraftedAgain(false)
       setMade(drafted)
+      focus.to('drawn')
       onChanged()
     } catch (error) {
       if (!live.current) return
       setDrafting(false)
+      focus.to('start')
       // Sent from another tab meanwhile: the reading says where it is; never a fault.
       const refusal = refusalOf(error)
       if (refusal.kind === 'refused' && refusal.code === 'LAUNCH_RECORD_SUBMITTED') {
@@ -197,7 +201,7 @@ export function AssessmentCard({
               </Card>
             </div>
           )}
-          <div className="going-live__row-action">
+          <div className="going-live__row-action" ref={focus.at('start')}>
             {drafting ? (
               <span role="status">
                 <StateChip state="working" label={w.drafting} />
@@ -217,6 +221,7 @@ export function AssessmentCard({
           ours={ours}
           project={project}
           expire={expire}
+          firstAt={focus.at('drawn')}
           onSent={() => {
             setDraftedAgain(false)
             onChanged()
@@ -246,7 +251,7 @@ export function AssessmentCard({
               </Card>
             </div>
           )}
-          <div className="going-live__row-action">
+          <div className="going-live__row-action" ref={focus.at('start')}>
             {drafting ? (
               <span role="status">
                 <StateChip state="working" label={w.drafting} />
@@ -284,6 +289,7 @@ function Answering({
   ours,
   project,
   expire,
+  firstAt,
   onSent,
   onDraftedAgain,
   onRead,
@@ -293,6 +299,8 @@ function Answering({
   ours: Ours
   project: Schemas['Project']
   expire: () => void
+  /** MINORS m151: its first sentence, where the focus goes when [Start] drew it. */
+  firstAt: (element: HTMLElement | null) => void
   /** Sent: the page reads again. */
   onSent: () => void
   /** Refused `LAUNCH_DRAFT_CHANGED`: said by the card, and the page reads again. */
@@ -318,6 +326,8 @@ function Answering({
   // Answers typed and not yet saved, and the timer that will save each.
   const unsaved = useRef(new Map<string, string>())
   const saving = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  // MINORS m151: the send's place, and [Try again]'s.
+  const { at: focusAt, to: focusTo } = useFocusTo<'send' | 'try'>()
 
   const failedAt = useCallback(
     (error: unknown, operation: string) => {
@@ -328,35 +338,44 @@ function Answering({
     [expire],
   )
 
-  const suggest = useCallback(async () => {
-    asked.current = true
-    inFlight.current = true
-    setAgent({ state: 'suggesting' })
-    let operation = 'mintToken'
-    try {
-      const minted = await platform.mintToken(project.id, SUGGESTING, crypto.randomUUID())
-      operation = 'suggestPrivacyAnswers'
-      const rows = await ours.suggest(project.id, {
-        token: minted.secret,
-        tokenId: minted.token.id,
-        draft: draftViewOf(draft),
-      })
-      if (!live.current) return
-      setKept(rows)
-      setAgent({ state: 'done' })
-    } catch (error) {
-      if (!live.current) return
-      // At it from another tab, or another person: read again until it has answered.
-      if (error instanceof OurRefusal && error.code === 'SUGGESTING') {
-        poll.current = setTimeout(() => void look(), POLL_MS)
-        return
+  // `pressed`: [Try again], whose failure gives it the focus back; our agent's own first ask takes none.
+  const suggest = useCallback(
+    async (pressed = false) => {
+      asked.current = true
+      inFlight.current = true
+      setAgent({ state: 'suggesting' })
+      let operation = 'mintToken'
+      try {
+        const minted = await platform.mintToken(
+          project.id,
+          SUGGESTING,
+          crypto.randomUUID(),
+        )
+        operation = 'suggestPrivacyAnswers'
+        const rows = await ours.suggest(project.id, {
+          token: minted.secret,
+          tokenId: minted.token.id,
+          draft: draftViewOf(draft),
+        })
+        if (!live.current) return
+        setKept(rows)
+        setAgent({ state: 'done' })
+      } catch (error) {
+        if (!live.current) return
+        // At it from another tab, or another person: read again until it has answered.
+        if (error instanceof OurRefusal && error.code === 'SUGGESTING') {
+          poll.current = setTimeout(() => void look(), POLL_MS)
+          return
+        }
+        failedAt(error, operation)
+        if (pressed) focusTo('try')
+      } finally {
+        inFlight.current = false
       }
-      failedAt(error, operation)
-    } finally {
-      inFlight.current = false
-    }
-    // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
-  }, [platform, ours, project.id, draft, failedAt])
+      // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
+    },
+    [platform, ours, project.id, draft, failedAt, focusTo],
+  )
 
   const look = useCallback(async () => {
     try {
@@ -455,6 +474,7 @@ function Answering({
     } catch (error) {
       if (!live.current) return
       setSending(false)
+      focusTo('send')
       const refusal = refusalOf(error)
       const code = refusal.kind === 'refused' ? refusal.code : null
       // Review Focus 1: someone moved it while the page was open.
@@ -469,7 +489,9 @@ function Answering({
 
   return (
     <div className="going-live__answering">
-      <p className="body-small">{w.filledIn}</p>
+      <p className="body-small" ref={firstAt} tabIndex={-1}>
+        {w.filledIn}
+      </p>
       <Disclosure summary={w.whatFilledIn}>
         {draft.sections.map((section) => (
           <div key={section.id} className="going-live__filled">
@@ -495,8 +517,8 @@ function Answering({
           {agent.reference === null ? null : (
             <SupportReference reference={agent.reference} />
           )}
-          <div className="going-live__row-action">
-            <Button kind="secondary" size="sm" onClick={() => void suggest()}>
+          <div className="going-live__row-action" ref={focusAt('try')}>
+            <Button kind="secondary" size="sm" onClick={() => void suggest(true)}>
               {w.tryAgain}
             </Button>
           </div>
@@ -562,7 +584,7 @@ function Answering({
         </div>
       )}
       {blank ? <p className="body-small">{w.everyQuestion}</p> : null}
-      <div className="going-live__row-action">
+      <div className="going-live__row-action" ref={focusAt('send')}>
         {sending ? (
           <span role="status">
             <StateChip state="working" label={w.sending} />

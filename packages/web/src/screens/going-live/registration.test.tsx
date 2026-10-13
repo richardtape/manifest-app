@@ -685,3 +685,139 @@ describe('a draft this card made, once the record has moved on (the whole-branch
     expect(screen.getByRole('button', { name: a.start })).toBeTruthy()
   })
 })
+
+/**
+ * MINORS m151: EVERY PRESS GIVES WAY TO A WORKING CHIP, so the focus falls to the page. A press
+ * that fails gives it back to its own button, only if it was lost (m4's rule); a draft it drew
+ * takes it to its own first sentence, read on from there.
+ */
+describe('the focus after a press (minors m151)', () => {
+  const pressFocused = async (button: HTMLElement) => {
+    button.focus()
+    await act(async () => button.click())
+    await settle()
+  }
+  const TWO_UNUSED = () => {
+    const pkg = fixtures.registrationPackage('staging', 'assessed', GENERATED)
+    return drafted('staging', GENERATED, {
+      ...pkg,
+      attributes: pkg.attributes.map((x) =>
+        x.name === 'givenName' || x.name === 'mail' ? { ...x, unused: true } : x,
+      ),
+    })
+  }
+
+  it('[Start] that fails: back on [Start], the alert still saying why', async () => {
+    show(
+      'staging',
+      null,
+      fakes({ draft: () => Promise.reject(refused(503, 'AI_BACKEND_UNAVAILABLE')) }),
+    )
+    await pressFocused(screen.getByRole('button', { name: a.start }))
+    expect(screen.getByRole('alert').textContent).toContain(a.couldntStart)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: a.start }))
+  })
+
+  it('[Start] that draws a draft: on what it asks UBC for, never the page', async () => {
+    show('staging', null)
+    await pressFocused(screen.getByRole('button', { name: a.start }))
+    expect(document.activeElement).toBe(screen.getByText(r.whatItAsks))
+  })
+
+  it('[Draft it again] that fails: back on it; that draws a draft: on what it asks', async () => {
+    let fail = true
+    show(
+      'staging',
+      drafted('staging'),
+      fakes({
+        draft: () =>
+          fail
+            ? Promise.reject(refused(503, 'AI_BACKEND_UNAVAILABLE'))
+            : Promise.resolve(drafted('staging', '2026-10-05T18:00:00.000Z')),
+      }),
+      'changed',
+    )
+    await pressFocused(screen.getByRole('button', { name: st.draftAgain }))
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: st.draftAgain }),
+    )
+    fail = false
+    await pressFocused(screen.getByRole('button', { name: st.draftAgain }))
+    expect(document.activeElement).toBe(screen.getByText(r.whatItAsks))
+  })
+
+  it('[Send it to the Manifest team] that fails: back on it', async () => {
+    show(
+      'staging',
+      drafted('staging'),
+      fakes({ send: () => Promise.reject(refused(500, 'INTERNAL')) }),
+    )
+    await pressFocused(screen.getByRole('button', { name: a.send }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: a.send }))
+  })
+
+  it('[Take it out] that fails: back on the one pressed', async () => {
+    const f = fakes()
+    ;(f.ours as unknown as { startChange: () => Promise<never> }).startChange = () =>
+      Promise.reject(refused(503, 'PLATFORM_UNAVAILABLE'))
+    show('staging', TWO_UNUSED(), f)
+    const mail = () =>
+      screen.getByRole('button', {
+        name: r.takeOut,
+        description: r.unused(r.attributes.mail),
+      })
+    await pressFocused(mail())
+    expect(document.activeElement).toBe(mail())
+  })
+
+  it('someone who went on elsewhere while it worked keeps their place', async () => {
+    let fail!: () => void
+    show(
+      'staging',
+      TWO_UNUSED(),
+      fakes({
+        send: () =>
+          new Promise<IAM>(
+            (_, reject) => (fail = () => reject(refused(500, 'INTERNAL'))),
+          ),
+      }),
+    )
+    await pressFocused(screen.getByRole('button', { name: a.send }))
+    const elsewhere = screen.getAllByRole('button', { name: r.takeOut })[0]!
+    elsewhere.focus()
+    await act(async () => fail())
+    await settle()
+    expect(document.activeElement).toBe(elsewhere)
+  })
+})
+
+describe('two attributes nothing reads, one taken out (minors m170)', () => {
+  it('only the one pressed says it is opening a conversation; the other is still a button', async () => {
+    const pkg = fixtures.registrationPackage('staging', 'assessed', GENERATED)
+    show(
+      'staging',
+      drafted('staging', GENERATED, {
+        ...pkg,
+        attributes: pkg.attributes.map((x) =>
+          x.name === 'givenName' || x.name === 'mail' ? { ...x, unused: true } : x,
+        ),
+      }),
+      fakes({ under: () => new Promise<never>(() => undefined) }),
+    )
+    await act(async () =>
+      screen
+        .getByRole('button', {
+          name: r.takeOut,
+          description: r.unused(r.attributes.mail),
+        })
+        .click(),
+    )
+    expect(screen.getAllByText(r.takingOut)).toHaveLength(1)
+    expect(
+      screen.getByRole('button', {
+        name: r.takeOut,
+        description: r.unused(r.attributes.givenName),
+      }),
+    ).toBeTruthy()
+  })
+})
