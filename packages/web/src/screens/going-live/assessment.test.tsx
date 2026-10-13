@@ -97,6 +97,7 @@ function fakes(
     draft?: () => Promise<PA>
     send?: () => Promise<PA>
     suggest?: () => Promise<AnswerRow[]>
+    mint?: () => Promise<never>
   } = {},
 ) {
   const calls: [string, ...unknown[]][] = []
@@ -111,10 +112,17 @@ function fakes(
     },
     mintToken: (...args: unknown[]) => {
       calls.push(['mintToken', ...args])
-      return Promise.resolve({
-        secret: SECRET,
-        token: { ...fixtures.TOKEN, id: TOKEN_ID },
-      })
+      return (
+        options.mint?.() ??
+        Promise.resolve({
+          secret: SECRET,
+          token: { ...fixtures.TOKEN, id: TOKEN_ID },
+        })
+      )
+    },
+    revokeToken: (...args: unknown[]) => {
+      calls.push(['revokeToken', ...args])
+      return Promise.resolve({ ...fixtures.TOKEN, id: TOKEN_ID })
     },
   } as unknown as Platform
   const ours = {
@@ -540,6 +548,37 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     await settle()
     expect(fields()[0]!.value).toBe(SUGGESTION)
     expect(s.called('suggest')).toHaveLength(1)
+  })
+})
+
+/** MINORS m157: our agent's token is its request's alone (our server ends its session before it answers). */
+describe('our agent’s token, revoked once its request answers (minors m157)', () => {
+  const NONE: AssessmentView = { suggesting: false, suggested: false, answers: [] }
+  it.each([
+    ['answered', () => Promise.resolve(rowsOf())],
+    ['failed', () => Promise.reject(new OurRefusal('MODEL_UNREACHABLE', 502))],
+    [
+      'at it already elsewhere (409 SUGGESTING): minted, never used',
+      () => Promise.reject(new OurRefusal('SUGGESTING', 409)),
+    ],
+  ] as const)('%s: the token it was handed is revoked, once', async (_, suggest) => {
+    const s = show(DRAFTED, fakes({ view: () => Promise.resolve(NONE), suggest }))
+    await settle()
+    await settle()
+    expect(s.called('suggest')).toHaveLength(1)
+    expect(s.called('revokeToken')).toEqual([[TOKEN_ID, expect.any(String)]])
+  })
+
+  it('a token that was never minted: nothing to revoke', async () => {
+    const s = show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve(NONE),
+        mint: () => Promise.reject(refused(503, 'PLATFORM_UNAVAILABLE')),
+      }),
+    )
+    await screen.findByText(w.couldntSuggest)
+    expect(s.called('revokeToken')).toEqual([])
   })
 })
 

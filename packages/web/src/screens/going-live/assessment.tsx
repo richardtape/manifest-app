@@ -345,16 +345,18 @@ function Answering({
       inFlight.current = true
       setAgent({ state: 'suggesting' })
       let operation = 'mintToken'
+      let minted: string | null = null
       try {
-        const minted = await platform.mintToken(
+        const token = await platform.mintToken(
           project.id,
           SUGGESTING,
           crypto.randomUUID(),
         )
+        minted = token.token.id
         operation = 'suggestPrivacyAnswers'
         const rows = await ours.suggest(project.id, {
-          token: minted.secret,
-          tokenId: minted.token.id,
+          token: token.secret,
+          tokenId: token.token.id,
           draft: draftViewOf(draft),
         })
         if (!live.current) return
@@ -371,6 +373,11 @@ function Answering({
         if (pressed) focusTo('try')
       } finally {
         inFlight.current = false
+        // MINORS m157: the token is its request's alone (our server ends the session before it
+        // answers), so it is revoked once the request answers, whatever it said: never left on
+        // *Agents* for a day, nor minted for a 409 and never used.
+        if (minted !== null)
+          void platform.revokeToken(minted, crypto.randomUUID()).catch(() => undefined)
       }
       // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
     },
