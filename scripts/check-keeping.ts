@@ -86,6 +86,10 @@ const check = (n: number, name: string, good: boolean, detail: string) =>
 
 // ---- a pretend live address: 302 from the app's own instance, or the edge's 502 ----
 
+/** What the pretend address serves: its app's sign-in, or the edge's nothing behind. */
+const ANSWERED = 302
+const MISSED = 502
+
 interface Pretend {
   server: Server
   url: string
@@ -95,7 +99,7 @@ interface Pretend {
 async function pretendAddress(): Promise<Pretend> {
   const pretend: Pretend = {
     server: createServer((_request, response) => {
-      const status = pretend.answering ? 302 : 502
+      const status = pretend.answering ? ANSWERED : MISSED
       pretend.served.push({ at: Date.now(), status })
       // A CWL app's sign-in, from its own instance (`x-manifest-instance`: S1, M3); or nothing behind.
       response.writeHead(
@@ -351,7 +355,9 @@ try {
     () => ours(store, LIVE.projectId, 'keeping.unreachable').length > 0,
   )
   const unreachable = ours(store, LIVE.projectId, 'keeping.unreachable')[0]
-  const firstMiss = pretend.served.find((s) => s.at >= fellAt)?.at ?? NaN
+  // MINORS m164: the first look that MISSED, never one that answered in the same millisecond.
+  const firstMiss =
+    pretend.served.find((s) => s.at >= fellAt && s.status === MISSED)?.at ?? NaN
   check(
     2,
     'two misses: one keeping.unreachable, from the first miss',
@@ -404,7 +410,9 @@ try {
     () => ours(store, LIVE.projectId, 'keeping.answering').length > 0,
   )
   const answering = ours(store, LIVE.projectId, 'keeping.answering')[0]
-  const firstAnswer = pretend.served.find((s) => s.at >= upAt)?.at ?? NaN
+  // MINORS m164's kind: the first look that ANSWERED.
+  const firstAnswer =
+    pretend.served.find((s) => s.at >= upAt && s.status === ANSWERED)?.at ?? NaN
   const fallFrom = detailOf(ours(store, LIVE.projectId, 'keeping.unreachable')[0]).from
   check(
     5,
