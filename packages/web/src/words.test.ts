@@ -19,3 +19,28 @@ describe('the words (the U1 adoption)', () => {
     expect(all.filter((sentence) => /confidential/i.test(sentence))).toEqual([])
   })
 })
+
+/** Each sentence as a person reads it: a sentence made from its parts, made from two of ours. */
+function said(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (typeof value === 'function')
+    return [String((value as (...parts: string[]) => unknown)('X', 'Y'))]
+  if (value === null || typeof value !== 'object') return []
+  return Object.values(value).flatMap(said)
+}
+
+describe('one card, one apostrophe; one act, one working word (minors m180, m185)', () => {
+  it('the new detail’s card writes the apostrophe as F5b’s wait lines and its chips do: curly, never straight', () => {
+    const card = [
+      ...said(words.building.detail),
+      ...said(words.building.chip.waitingOn),
+      ...said(words.goingLive.steps),
+    ]
+    expect(card.length).toBeGreaterThan(20)
+    expect(card.filter((sentence) => sentence.includes("'"))).toEqual([])
+  })
+
+  it('sending it to the Manifest team is one working word, on the assessment’s, a registration’s and the new detail’s cards', () => {
+    expect(words.goingLive.assessment.sending).toBe(words.building.detail.asking)
+  })
+})

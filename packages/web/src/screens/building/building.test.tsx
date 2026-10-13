@@ -1988,11 +1988,11 @@ describe('the kind of change, on a launched app (F6b Task 8, Decision 8)', () =>
 
 describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', () => {
   const NEEDS_SN =
-    "This change needs their last name from UBC's identity team, and they must agree to share it first. That may take several days."
+    'This change needs their last name from UBC’s identity team, and they must agree to share it first. That may take several days.'
   const CANT_ASK = "Manifest can't ask for it for you yet."
   const LEAVE_OUT = 'Leave it out'
   const SEEDED =
-    "Leave their last name out of ‘First build’: UBC's identity team hasn't agreed to share it."
+    'Leave their last name out of ‘First build’: UBC’s identity team hasn’t agreed to share it.'
   const stuck = (details: string[]) =>
     round(
       { status: 'needs-you', needs: { kind: 'detail', details } },
@@ -2007,7 +2007,7 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
     }
   }
 
-  it("says which detail, and that UBC's identity team must agree first; while where it has got to is read, [Leave it out] and [Stop here] alone (F6b Task 14)", async () => {
+  it('says which detail, and that UBC’s identity team must agree first; while where it has got to is read, [Leave it out] and [Stop here] alone (F6b Task 14)', async () => {
     const s = stage()
     await open(s)
     s.state(stuck(['sn']), { state: 'paused' })
@@ -2040,13 +2040,13 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
     s.state(stuck(['givenName', 'sn']), { state: 'paused' })
     expect(
       await screen.findByText(
-        "This change needs their first name and their last name from UBC's identity team, and they must agree to share it first. That may take several days.",
+        'This change needs their first name and their last name from UBC’s identity team, and they must agree to share it first. That may take several days.',
       ),
     ).toBeTruthy()
     s.state(stuck([]), { state: 'paused' })
     expect(
       await screen.findByText(
-        "This change needs a new detail about the people who sign in from UBC's identity team, and they must agree to share it first. That may take several days.",
+        'This change needs a new detail about the people who sign in from UBC’s identity team, and they must agree to share it first. That may take several days.',
       ),
     ).toBeTruthy()
   })
@@ -2082,7 +2082,7 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
     await press(await screen.findByRole('button', { name: LEAVE_OUT }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(
-      "We couldn't start that change just now. Nothing has changed.",
+      'We couldn’t start that change just now. Nothing has changed.',
     )
     expect(referenceIn(alert)).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
     expect(s.called('stop')).toEqual([])
@@ -2148,8 +2148,8 @@ describe('a new detail about the people who sign in (F6b Task 9, Decision 9)', (
 
 describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)', () => {
   const NEEDS =
-    "This change needs whether they're a student or staff from UBC's identity team, and they must agree to share it first. That may take several days."
-  const ASK = "Ask UBC's identity team"
+    'This change needs whether they’re a student or staff from UBC’s identity team, and they must agree to share it first. That may take several days.'
+  const ASK = 'Ask UBC’s identity team'
   const LEAVE_OUT = 'Leave it out'
   const AFFILIATION = 'eduPersonAffiliation'
   const stuck = (details: string[] = [AFFILIATION]) =>
@@ -2293,7 +2293,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
     await open(s)
     s.state(stuck(), { state: 'paused' })
     expect(
-      await within(work()).findByText("UBC's identity team agreed. We can carry on."),
+      await within(work()).findByText('UBC’s identity team agreed. We can carry on.'),
     ).toBeTruthy()
     expect(within(work()).queryByText(NEEDS)).toBeNull()
     expect(buttons()).toEqual([words.building.carryOn, words.building.stopHere])
@@ -2586,7 +2586,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       await press(await within(work()).findByRole('button', { name: ASK }))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toContain(
-        "We couldn't send it to the Manifest team just now. Nothing has changed.",
+        'We couldn’t send it to the Manifest team just now. Nothing has changed.',
       )
       expect(referenceIn(alert)).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
       await waitFor(() => expect(document.activeElement).toBe(button(ASK)))
@@ -2617,7 +2617,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       )
       expect(s.called('sendIamRegistration')).toEqual([])
       expect(
-        within(work()).queryByText("UBC's identity team agreed. We can carry on."),
+        within(work()).queryByText('UBC’s identity team agreed. We can carry on.'),
       ).toBeNull()
       expect(buttons()).toEqual([ASK, LEAVE_OUT, words.building.stopHere])
       await waitFor(() => expect(s.called('getLaunchRecords')).toHaveLength(2))
@@ -2639,7 +2639,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       s.state(stuck(), { state: 'paused' })
       await press(await within(work()).findByRole('button', { name: ASK }))
       expect(
-        await within(work()).findByText("UBC's identity team agreed. We can carry on."),
+        await within(work()).findByText('UBC’s identity team agreed. We can carry on.'),
       ).toBeTruthy()
       expect(s.called('sendIamRegistration')).toEqual([])
       expect(buttons()).toEqual([words.building.carryOn, words.building.stopHere])
@@ -2659,12 +2659,12 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       await press(await within(work()).findByRole('button', { name: ASK }))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toContain(
-        "What it needs from UBC's identity team has changed, so nothing was sent. Read it again, then ask.",
+        'What it needs from UBC’s identity team has changed, so nothing was sent. Read it again, then ask.',
       )
       expect(s.called('sendIamRegistration')).toEqual([])
       expect(
         within(work()).getByText(
-          "This change needs whether they're a student or staff and a new detail about the people who sign in from UBC's identity team, and they must agree to share it first. That may take several days.",
+          'This change needs whether they’re a student or staff and a new detail about the people who sign in from UBC’s identity team, and they must agree to share it first. That may take several days.',
         ),
       ).toBeTruthy()
       await press(button(ASK))
@@ -2688,7 +2688,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       await waitFor(() => expect(s.called('startChange')).toHaveLength(1))
       const [[, body]] = s.called('startChange') as [[string, { words: string }]]
       expect(body.words).toBe(
-        "Leave whether they're a student or staff and a new detail about the people who sign in out of ‘First build’: UBC's identity team hasn't agreed to share it.",
+        'Leave whether they’re a student or staff and a new detail about the people who sign in out of ‘First build’: UBC’s identity team hasn’t agreed to share it.',
       )
       // The same round carried on, then stopped for something else: that card, never the detail's.
       s.state(round({ status: 'working' }), { state: 'building' })
@@ -2696,7 +2696,7 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
         state: 'paused',
       })
       expect(await within(work()).findByText(words.building.needs.moves)).toBeTruthy()
-      expect(within(work()).queryByText(/from UBC's identity team/)).toBeNull()
+      expect(within(work()).queryByText(/from UBC’s identity team/)).toBeNull()
     })
 
     it('the review’s I3: after the send, its working words stay until the reading after it lands; then the wait, the focus on its first button', async () => {

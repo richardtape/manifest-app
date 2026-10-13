@@ -14,7 +14,7 @@ describe('detailWords', () => {
     [['sn'], 'their last name'],
     [['givenName'], 'their first name'],
     [['mail'], 'their email'],
-    [['eduPersonAffiliation'], "whether they're a student or staff"],
+    [['eduPersonAffiliation'], 'whether they’re a student or staff'],
     [['givenName', 'sn'], 'their first name and their last name'],
     [['mail', 'givenName', 'sn'], 'their email, their first name and their last name'],
   ])('%j is "%s"', (details, said) => {
@@ -44,13 +44,13 @@ describe('detailWords', () => {
 describe('leaveOutWords: [Leave it out]’s change, its first words (Decision 10)', () => {
   it('names the detail and the change it leaves it out of, and why', () => {
     expect(leaveOutWords(['sn'], 'Greet people by name')).toBe(
-      "Leave their last name out of ‘Greet people by name’: UBC's identity team hasn't agreed to share it.",
+      'Leave their last name out of ‘Greet people by name’: UBC’s identity team hasn’t agreed to share it.',
     )
   })
 
   it('none read: the new detail, generically', () => {
     expect(leaveOutWords([], 'Greet people by name')).toBe(
-      "Leave the new detail about the people who sign in out of ‘Greet people by name’: UBC's identity team hasn't agreed to share it.",
+      'Leave the new detail about the people who sign in out of ‘Greet people by name’: UBC’s identity team hasn’t agreed to share it.',
     )
   })
 })

@@ -334,32 +334,32 @@ export const words = {
         givenName: 'their first name',
         sn: 'their last name',
         mail: 'their email',
-        eduPersonAffiliation: "whether they're a student or staff",
+        eduPersonAffiliation: 'whether they’re a student or staff',
       } as Record<string, string>,
       unknown: 'a new detail about the people who sign in',
       /** [Leave it out]'s change names it so when we could not read which. */
       theUnknown: 'the new detail about the people who sign in',
       needs: (what: string) =>
-        `This change needs ${what} from UBC's identity team, and they must agree to share it first. That may take several days.`,
+        `This change needs ${what} from UBC’s identity team, and they must agree to share it first. That may take several days.`,
       /**
        * F6b TASK 14 (FE-47), ours, for Rich: the press, never moment 8's *Ask for it* nor the
        * console's *Ask for a change* (D14.6). It sends it to the Manifest team, who send it on.
        */
-      ask: "Ask UBC's identity team",
+      ask: 'Ask UBC’s identity team',
       asking: 'Sending it to the Manifest team…',
       couldntAsk:
-        "We couldn't send it to the Manifest team just now. Nothing has changed.",
+        'We couldn’t send it to the Manifest team just now. Nothing has changed.',
       /** D14.1: the draft asks for a detail the card did not name; nothing was sent. */
       somethingElse:
-        "What it needs from UBC's identity team has changed, so nothing was sent. Read it again, then ask.",
+        'What it needs from UBC’s identity team has changed, so nothing was sent. Read it again, then ask.',
       /** The design's (§1). */
-      agreed: "UBC's identity team agreed. We can carry on.",
+      agreed: 'UBC’s identity team agreed. We can carry on.',
       leaveOut: 'Leave it out',
       leavingOut: 'Starting that change…',
-      couldntLeaveOut: "We couldn't start that change just now. Nothing has changed.",
+      couldntLeaveOut: 'We couldn’t start that change just now. Nothing has changed.',
       /** [Leave it out]'s change, its first words (Decision 10). */
       leaveOutChange: (what: string, title: string) =>
-        `Leave ${what} out of ‘${title}’: UBC's identity team hasn't agreed to share it.`,
+        `Leave ${what} out of ‘${title}’: UBC’s identity team hasn’t agreed to share it.`,
     },
     /** The five steps (Decision 5), each ticking on its own signal. */
     steps: {
@@ -1021,7 +1021,8 @@ export const words = {
       everyQuestion:
         'Every question needs an answer before it’s sent. “Not decided yet” is an answer.',
       send: 'Send it to the Manifest team',
-      sending: 'Sending it to the Manifest team',
+      /** MINORS m185: one act, one working word, as the new detail's card says it. */
+      sending: 'Sending it to the Manifest team…',
       couldntSend:
         'We couldn’t send it just now. Nothing is lost: your answers are kept.',
       draftedAgain:
