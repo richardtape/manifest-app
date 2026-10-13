@@ -9,7 +9,8 @@ three more of ours), and seven in a sixth (m133 and his rulings of 20:07 and 20:
 accepted as they are), and eight in a seventh (m134, m136 and m135 first; m99 at his ruling of 23:31 PDT; m45 accepted as it
 is), and m143 with A1's two defects (2026-10-08, at his *"(b) Every part + names"*), and four in an eighth (2026-10-08, the
 coordinated run's A3: m137–m139 and m144), and m104, m130 and m131 by the platform's landings (2026-10-08, the coordinated
-run's A4, with F6b's Task 15): see* Already fixed *and its dated entries.*
+run's A4, with F6b's Task 15), and m167 at his *"yes"* (2026-10-13, the second coordinated run's W1; m141 measured on 7100 and
+no longer applies): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -218,7 +219,6 @@ I1 and four of its minors fixed the same round, below).
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
 | m140 | A1, reading the round beside the plan | **The round has the plan's untruth too.** A session that lists none of the three models a round builds with (`modelFor`: `default-chat-large`, `default-chat`, `default-chat-onprem`) needs you as `refused MODEL_NOT_AVAILABLE`, which the building screen words *"Building is waiting on a Manifest administrator."* (`ADMIN`): no administrator holds it. Give it its own code and A1's kind of words (*"…That's Manifest's to put right, not yours."*), new words for Rich. Rarer than the plan's (every app's session lists one of the three today). | `packages/server/src/build/round.ts` (`mostCapable(started.models)`, `needs refused`); `packages/web/src/screens/building/model.ts` (`ADMIN`), `needs.tsx`. | S | faculty-visible |
-| m141 | A1, fix 1 | **The plan's deadlines were measured on `default-chat` alone** (`ASKING_DEADLINES`: a first word in 60 s; S1's M2: 3.5 s cold). Since A1 a `high` app's plan (Rich's own, `ask-my-notes`) is written on `default-chat-large`, which reasons first (13.6 s before a commit in a round), and a `very-high` app's on the on-premise model, whose first word came at 56.8 s on a 4.3k-token prompt in a round (the same M2); a plan's prompt carries the knowledge pack, and a change's now about 1k tokens more of what the draft printed (fix 2). **A `very-high` change is likely to be cut**, *"Our model stopped answering before it finished."* Measure a plan and a change on each on 7100 (**A8's walk must include a `very-high` change**), then give each model its own first-word wait if it needs one. A guess until then (ORIENTATION §7). | `packages/server/src/app.ts` (`planModelFor`'s `ASKING_DEADLINES`). | S | robustness |
 | m142 | A1, fix 2 | **The lead building a change never reads what the draft printed.** The change's planner now does (A1), but it is told never to name code, so the lead gets the cause only as the plan's words in people's terms (*"…signing in works…"*), never the line itself (`COURSE_CODE is required…`). If A8's walk shows the plan alone does not lead it to the cause, give the lead the same lines in its view for a change, as a fix's incident gives it `logTail` (`FIX_FIELD_CAP`). | `packages/server/src/agents/lead.ts` (the change's paragraph); `build/round.ts` (the view). | S | robustness |
 
 **From A4, the platform's sitting 2 adopted and F6b's Task 15** (`manifest-app-w4`, 2026-10-08, the coordinated run; its dated
@@ -254,7 +254,6 @@ review's minors, M1–M10, and two of ours).
 | m164 | A5's acceptance (`check-keeping.sh`, half two, 1 run in 2) | **Check 2's own race**: its `fellAt` and an answered look fell in the same millisecond, and `firstMiss` takes the first look at or after `fellAt` whatever it answered, so an answer was read as the first miss and our keeper's true `from` (the next look) as late. Not the keeper. Take the first look that missed (`status` not 200), or set `fellAt` after the flag. | `scripts/check-keeping.ts` (check 2, `firstMiss`). | S | tests-only |
 | m165 | A6's review, M1 | **A failed quiet re-read clears a stale verdict**: *Going live* shown again, its `getRelease`, `getBuild` or `getSpec` refused, and a draft it had just called *"changed"* is offered to send. Keep the reading before's `stale` for the same step and draft (`generatedAt`), m139's pattern. | `packages/web/src/screens/going-live/going-live.tsx` (`staleFor`). | S | faculty-visible |
 | m166 | A6's review, M4 | **The fresh-draft rule loses words**: an `expired` registration drafted since its last send reads *"Ready for you to check and send."* and never says it ran out; one the Manifest team handed back to `change_requested` reads *"UBC's identity team asked about it."* while the email says it came back from the team. Keep the kind's own label and note, with `check-and-send`, as `handed-back` does. | `packages/web/src/screens/going-live/steps.ts` (`fresh`, `change_requested`, `expired`). | S | faculty-visible |
-| m167 | A6's review, M5; A6's ruling | **`uid` and `eduPersonPrincipalName` share our words** (*"their CWL name, to match them with another UBC system"*), so an app asking both lists two identical lines, and *[Take it out]*'s change cannot say which; and the attribute's name, kept on the conversation, never reaches the planner (M7 asked by name; whether the lead maps *"their first name"* to `givenName` is A8's 7100 walk to see). Words for Rich; or hand the name to the planner as context it never shows. **Ruled by Rich, 2026-10-09, 11:24** (`6a4ae2a`): **YES**, *[Take it out]*'s change hands the planner the attribute's name, a small follow-up. Not seen on 7100: the walk's app asked nothing it did not read. | `packages/web/src/words.ts` (`registration.attributes`); `packages/server/src/agents/change.ts`. | S | faculty-visible |
 | m168 | A6's review, M6 | **An attribute flagged unused may not be**: with `usedAtTruncated` the platform read only part of the code, yet the card says *"nothing in it uses it"* as fact and offers *[Take it out]*. Soften the sentence then (words for Rich). | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
 | m169 | A6's review, M7 | **A second *[Take it out]* reopens a finished change for the same attribute for ever**: a name repeats over time, unlike an `approvalId`, so a change that ended (`built`, or the lead left the attribute) is opened again and no new one can start from the card. Leave finished changes out of the lookup, or key it on the draft too. | `packages/server/src/store/db.ts` (`changeForAttribute`). | S | robustness |
 | m170 | A6's review, M9 | `taking` is one flag: with two unused attributes, both buttons show *"Opening a conversation"* while one opens. | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
@@ -405,6 +404,7 @@ review's minors, M1–M10, and two of ours).
 | **m130**: the faculty-ready adoption, part three (Rich, 2026-10-03, ~12:45 PDT: ask it, FE-53) | A question from an agent made elsewhere stayed in the band, and in the email's time, after it had ended | `7d8542c` (the event's own `expiresAt`; whose agent by its `tokenMintedBy`) |
 | **m131**: its review (Rich: FE-53 gives it its fix) | An expiry a member handed over could shorten another's question | `7d8542c` (no kept expiry read: `tokenEndsOf` gone) |
 | **m144**: A1's acceptance, `check-keeping.sh` | A round still ending when its app was deleted failed `saveRun`'s foreign key, reported `INTERNAL` with a reference nobody saw | `fd76ed6` (its conversation gone: nothing saved, said, traced or reported), `a4b5d92` (the review: a move's trace too) |
+| **m167**: A6's review, M5; A6's ruling (Rich, 2026-10-09, 11:24: *"yes"*, `6a4ae2a`) | `uid` and `eduPersonPrincipalName` share our words, so *[Take it out]*'s change could not say which; the attribute's name, kept on the conversation, never reached the planner | `4d944e1` (the planner and the lead are handed it, never shown: a name like code written into the plan is asked once more, m143's rule; no new words) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1341,6 +1341,47 @@ follow-up after F5b; not a minor: F5b's *Decided by Rich*).
 
 **New:** m187–m189, *Still true*, above; FE-57 and FE-58 (`api-findings.md`).
 
+### 2026-10-13 — W1: m167 at Rich's word; m141 measured; m104, m130 and m131 confirmed (`manifest-app-m167`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord3`, the second coordinated run's job W1 (`plans/2026-10-13-coordination-2.md`, its row). Rich's
+decisions: manifest's `docs/superpowers/2026-09-30-decisions.md`, the entries of 2026-10-09 11:24 (`6a4ae2a`: *m167, yes*)
+and 2026-10-13 16:01 (`c0f969e`: his answer 7 places W1). Built in the worktree `manifest-app-w1` on `w1-m167`, from `387138b`.
+
+**Fixed** (test-first, each new test watched red first):
+- **m167** (`4d944e1`): a change from *[Take it out]* keeps its attribute's name in the conversation's piece
+  (`Piece.attribute`, folded from its `asked` message, as the page has sent it since A6), and hands it to **the change
+  planner** (its own line in what it is given, *"…for you to know which one they mean, never to be written"*; the prompt's
+  new line says the name is for knowing which detail they mean, never written) and to **the lead** (*"The detail it stops
+  asking UBC for, by its name in manifest.yaml's auth.attributes: …"*). A name like code the planner writes into a part
+  anyway (`givenName`, `eduPersonPrincipalName`) is asked once more, m143's rule, and the second answer kept; a name that
+  reads as a plain word (`mail`, `sn`, `uid`) asks nothing more, as m143's printed names. **No new faculty words**, and the
+  state frame's `PieceView` does not carry the name. The two tests that passed before the code (no detail told for any
+  other change; a plain-word name asks nothing more) went red under their own mutation.
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **The lead is handed the name too** (said to `manifest-coord3` before the commit; it had no objection). Rich's ruling names
+  the planner, and the planner writes the plan in words, never the name, so only the lead, who edits manifest.yaml's
+  `auth.attributes`, can act on which one. Rejected: the planner alone (the lead would still map *"their first name"* to
+  `givenName` from words, and *"one more thing about each person"*, ours for a name we have no words for, to nothing).
+  Changing course: one line in `lead.ts`'s `pieceOf`, and the round's `attribute`.
+- **A plain-word name is not held out of the plan**: m143's `namesIn` decides what reads as code. Rejected: every
+  attribute's name as a whole word (a plan saying *mail* in plain English would be asked again). Changing course: hand the
+  name to `slipsIn` beside `namesIn`'s.
+
+**Closed without code:**
+- **m141**, measured within its deadlines on 7100 by A8's walk (F5b's entry *Sitting 5, half two*): *No longer applies*.
+- **m104, m130 and m131**, confirmed closed by A4 (`9c18ac4`, `89c5106`; `7d8542c`): already in *Already fixed* and in no
+  open table; nothing to move.
+
+**The gates:** 3327 tests in 118 files, twice under FREE (3318 before, and m167's nine); typecheck, lint, and prettier on
+the files touched. No acceptance script or walk: no page changed, and what changed is read only by a model.
+
+**Not seen:** whether the real planner keeps the name out of the plan, and the lead takes the right attribute out: 7100's,
+where the platform flags an attribute unread (A8's walk flagged none). Today `auth.attributes` is a catalogue of five, each
+with words of its own, so `uid` and `eduPersonPrincipalName` cannot both be asked yet.
+
+**Ours, for Rich:** no new words. **New:** none.
+
 ## Accepted as they are, by Rich
 
 - **m16** (F5 sitting 4, review, ledger 181): *two millisecond races in the sign-off row*, a decision landing between the
@@ -1364,6 +1405,13 @@ follow-up after F5b; not a minor: F5b's *Decided by Rich*).
 - **F5 sitting 6 (first half), whole-branch review, Minor 5** (ledger 282): *check 2 of a dry run's fix that was never
   built*. Overtaken the same sitting: Rich said *"Build it now"*, the press was built (`71fceba`), and check 2 now runs
   against it.
+
+- **m141** (A1, fix 1): *the plan's deadlines were measured on `default-chat` alone, so a `very-high` change was likely to be
+  cut*. Measured on 7100 by A8's walk (2026-10-09; F5b's dated entry *Sitting 5, half two*, its A1 bullet): a change on the
+  `high` app planned in 10 s, and a change on the same app lifted to `very-high` planned in 10 s, against a first word in
+  60 s; the lead was answered by `default-chat-large` in every round, `high` and `very-high`. Within its deadlines: no model
+  needs a wait of its own. Our store keeps no plan's model, so which one wrote each change was not seen. Closed by W1
+  (2026-10-13), no code changed; `ASKING_DEADLINES` (`packages/server/src/app.ts`) stands.
 
 ## Not minors: decisions waiting on Rich
 
