@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod/v4'
 import { scripted } from '../model/scripted.js'
 import { walkthroughModel } from '../model/walkthrough.js'
 import {
@@ -97,13 +98,14 @@ describe('suggestAnswers: what our agent is given', () => {
     expect(PRIVACY_PROMPT).toMatch(/"we"/)
   })
 
-  it('the answer is held to the platform’s bound on an answer (FE-46: 2,000), never more', () => {
+  // MINORS m159: the platform's bound (FE-46: 2,000) is never a ceiling the model writes to (strict
+  // mode holds a schema's maxLength as it writes, cutting mid-word: ORIENTATION §7), nor one whose
+  // breach sinks every answer at the parse; an answer past it is dropped after (below).
+  it('the platform’s bound on an answer (FE-46: 2,000) is never in the schema the model is held to', () => {
     expect(ANSWER).toBe(2_000)
+    expect(JSON.stringify(z.toJSONSchema(PrivacyAnswer))).not.toContain('maxLength')
     expect(
       PrivacyAnswer.safeParse(answer([{ gap: 0, answer: 'x'.repeat(2_001) }])).success,
-    ).toBe(false)
-    expect(
-      PrivacyAnswer.safeParse(answer([{ gap: 0, answer: 'x'.repeat(2_000) }])).success,
     ).toBe(true)
   })
 })
@@ -173,6 +175,51 @@ describe('suggestAnswers: what comes back, one suggestion per gap, in order', ()
       expect((await suggestAnswers(model, INPUT))[0]).toBeNull()
     },
   )
+
+  it('an answer past the platform’s bound is dropped to no suggestion, the rest kept: one never sinks them all (minors m159)', async () => {
+    const model = scripted({
+      privacy: [
+        answer([
+          { gap: 0, answer: 'Long. '.repeat(334) },
+          { gap: 1, answer: 'y'.repeat(2_000) },
+          { gap: 2, answer: 'They are kept for the term.' },
+        ]),
+      ],
+    })
+    expect(await suggestAnswers(model, INPUT)).toEqual([
+      null,
+      'y'.repeat(2_000),
+      'They are kept for the term.',
+    ])
+  })
+
+  it.each([
+    [
+      'a brand that turns case after its first letter',
+      'Students can post from an iPhone, or list a book on eBay.',
+    ],
+    [
+      'an email address whose domain ends like a file',
+      'Questions about it go to privacy@ubc.json, who answers within a week.',
+    ],
+  ])(
+    'a suggestion holding %s is kept: it reads as a person writes (minors m162)',
+    async (_, words) => {
+      const model = scripted({ privacy: [answer([{ gap: 0, answer: words }])] })
+      expect((await suggestAnswers(model, INPUT))[0]).toBe(words)
+    },
+  )
+
+  it.each([
+    ['a short camelCase name', 'Each record keeps the student’s userId.'],
+    [
+      'a file’s name beside an email address',
+      'Write to help@ubc.ca; the form is in server.js.',
+    ],
+  ])('a suggestion holding %s is still dropped (minors m162)', async (_, words) => {
+    const model = scripted({ privacy: [answer([{ gap: 0, answer: words }])] })
+    expect((await suggestAnswers(model, INPUT))[0]).toBeNull()
+  })
 
   it('a suggestion in plain words, a full stop after an abbreviation included, is kept', async () => {
     const words = 'Each student’s name, e.g. as CWL gives it, and what they post.'

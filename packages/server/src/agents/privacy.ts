@@ -16,11 +16,16 @@ import type { Message, Model } from '../model/client.js'
 /** The platform's bound on an answer (FE-46 as it landed: `ANSWER_MAX`, 2,000). */
 export const ANSWER = 2_000
 
+/**
+ * MINORS m159: the bound is never in the schema. Strict mode holds a schema's `maxLength` as it
+ * writes, cutting mid-word (ORIENTATION §7), and a breach would sink every answer at the parse: an
+ * answer past it is dropped after, alone.
+ */
 export const PrivacyAnswer = z.object({
   answers: z.array(
     z.object({
       gap: z.number().int().min(0),
-      answer: z.string().max(ANSWER).nullable(),
+      answer: z.string().nullable(),
     }),
   ),
 })
@@ -56,12 +61,22 @@ export interface PrivacyInput {
  */
 const FILE_NAME = /\b[\w-]+\.(?:js|mjs|cjs|ts|json|ya?ml|sql|env|html|css)\b/i
 const UNDERSCORED = /\b\w*[A-Za-z0-9]_[A-Za-z0-9]\w*\b/
-const CAMEL = /\b[a-z]+[A-Z][A-Za-z]*\b/
-const technical = (text: string) =>
-  machineryIn(text).length > 0 ||
-  FILE_NAME.test(text) ||
-  UNDERSCORED.test(text) ||
-  CAMEL.test(text)
+/**
+ * MINORS m162: a name of four or more letters turning from lower to upper case after its first
+ * two (`userId`, `getResponses`), never a brand's (*iPhone*, *eBay*).
+ */
+const CAMEL = /\b(?=[A-Za-z]{4})[a-z]{2,}[A-Z][A-Za-z]*\b/
+/** MINORS m162: an email address is a person's to read, whatever its domain ends in. */
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
+const technical = (text: string) => {
+  const words = text.replace(EMAIL, '')
+  return (
+    machineryIn(words).length > 0 ||
+    FILE_NAME.test(words) ||
+    UNDERSCORED.test(words) ||
+    CAMEL.test(words)
+  )
+}
 
 const fileBegins = (path: string) => `--- ${path} begins ---`
 const fileEnds = (path: string) => `--- ${path} ends ---`
@@ -104,6 +119,8 @@ export async function suggestAnswers(
     if (!said.has(gap)) said.set(gap, answer === null ? null : answer.trim())
   return input.gaps.map((gap) => {
     const words = said.get(gap.n) ?? null
-    return words === null || words === '' || technical(words) ? null : words
+    return words === null || words === '' || words.length > ANSWER || technical(words)
+      ? null
+      : words
   })
 }
