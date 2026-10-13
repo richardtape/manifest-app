@@ -98,6 +98,7 @@ function fakes(
     send?: () => Promise<PA>
     suggest?: () => Promise<AnswerRow[]>
     mint?: () => Promise<never>
+    save?: () => Promise<void>
   } = {},
 ) {
   const calls: [string, ...unknown[]][] = []
@@ -136,7 +137,7 @@ function fakes(
     },
     saveAnswer: (...args: unknown[]) => {
       calls.push(['saveAnswer', ...args])
-      return Promise.resolve()
+      return options.save?.() ?? Promise.resolve()
     },
   } as unknown as Ours
   const called = (name: string) =>
@@ -604,6 +605,103 @@ describe('typing saves (Decision 11)', () => {
     expect(s.called('saveAnswer')).toHaveLength(2)
     await act(() => vi.advanceTimersByTimeAsync(2_000))
     expect(s.called('saveAnswer')).toHaveLength(2)
+  })
+
+  // MINORS m153: a save refused (our agent's route not yet holding the draft: 404) is never lost.
+  const refusedOnce = () => {
+    let failing = true
+    return {
+      save: () =>
+        failing
+          ? ((failing = false), Promise.reject(new OurRefusal('NOT_FOUND', 404)))
+          : Promise.resolve(),
+    }
+  }
+  const saved = (s: ReturnType<typeof show>) =>
+    s.called('saveAnswer').map(([, body]) => (body as { answer: string }).answer)
+
+  it('a save refused is tried again as they leave the field, then not again (minors m153)', async () => {
+    const s = show(DRAFTED, fakes(refusedOnce()))
+    await screen.findAllByRole('textbox')
+    await settle()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const field = fields()[1]!
+    fireEvent.change(field, { target: { value: 'Asked them.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.'])
+    fireEvent.blur(field)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them.'])
+    fireEvent.blur(field)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(saved(s)).toHaveLength(2)
+  })
+
+  it('a save refused is tried again at the next read, while our agent is at it (minors m153)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const s = show(
+      DRAFTED,
+      fakes({
+        ...refusedOnce(),
+        view: () =>
+          Promise.resolve({ suggesting: true, suggested: false, answers: rowsOf() }),
+      }),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    fireEvent.change(fields()[1]!, { target: { value: 'Asked them.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.'])
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(s.called('assessment')).toHaveLength(2)
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them.'])
+  })
+
+  it('a save refused while our agent’s first request is on its way is tried again when it answers (minors m153)', async () => {
+    let answer!: () => void
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const s = show(
+      DRAFTED,
+      fakes({
+        ...refusedOnce(),
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () =>
+          new Promise<AnswerRow[]>((resolve) => (answer = () => resolve(rowsOf()))),
+      }),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    fireEvent.change(fields()[1]!, { target: { value: 'Asked them.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.'])
+    await act(async () => answer())
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them.'])
+  })
+
+  it('newer words typed while a save was refused are what is saved next, never the older (minors m153)', async () => {
+    let refuse!: () => void
+    let first = true
+    const s = show(
+      DRAFTED,
+      fakes({
+        save: () =>
+          first
+            ? ((first = false),
+              new Promise<void>(
+                (_, reject) => (refuse = () => reject(new OurRefusal('NOT_FOUND', 404))),
+              ))
+            : Promise.resolve(),
+      }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const field = fields()[1]!
+    fireEvent.change(field, { target: { value: 'Asked them.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    fireEvent.change(field, { target: { value: 'Asked them twice.' } })
+    await act(async () => refuse())
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them twice.'])
   })
 
   it('a paste over the platform’s bound is kept whole and counted, never cut, never saved, and holds the send', async () => {

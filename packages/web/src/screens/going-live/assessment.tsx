@@ -338,6 +338,32 @@ function Answering({
     [expire],
   )
 
+  const save = useCallback(
+    (key: string) => {
+      clearTimeout(saving.current.get(key))
+      saving.current.delete(key)
+      const answer = unsaved.current.get(key)
+      if (answer === undefined) return
+      unsaved.current.delete(key)
+      ours
+        .saveAnswer(project.id, { draft: generatedAt, key, answer })
+        .catch((error: unknown) => {
+          // Nothing is lost: the field keeps it, and the send carries what is on screen.
+          const refusal = refusalOf(error)
+          if (refusal.kind === 'signed-out') return expire()
+          // MINORS m153: and it is kept to save again (as they leave the field, at the next read),
+          // unless newer words of theirs already wait to be saved.
+          if (!unsaved.current.has(key)) unsaved.current.set(key, answer)
+          console.warn(`We could not keep an answer as it was typed: ${String(error)}`)
+        })
+    },
+    [ours, project.id, generatedAt, expire],
+  )
+  /** MINORS m153: what is kept was read (the route holds the draft): try again what a save missed. */
+  const saveMissed = useCallback(() => {
+    for (const key of [...unsaved.current.keys()]) if (!saving.current.has(key)) save(key)
+  }, [save])
+
   // `pressed`: [Try again], whose failure gives it the focus back; our agent's own first ask takes none.
   const suggest = useCallback(
     async (pressed = false) => {
@@ -362,6 +388,7 @@ function Answering({
         if (!live.current) return
         setKept(rows)
         setAgent({ state: 'done' })
+        saveMissed()
       } catch (error) {
         if (!live.current) return
         // At it from another tab, or another person: read again until it has answered.
@@ -381,7 +408,7 @@ function Answering({
       }
       // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
     },
-    [platform, ours, project.id, draft, failedAt, focusTo],
+    [platform, ours, project.id, draft, failedAt, focusTo, saveMissed],
   )
 
   const look = useCallback(async () => {
@@ -389,6 +416,7 @@ function Answering({
       const view = await ours.assessment(project.id, generatedAt)
       if (!live.current) return
       setKept(view.answers)
+      saveMissed()
       if (view.suggesting) {
         setAgent({ state: 'suggesting' })
         poll.current = setTimeout(() => void look(), POLL_MS)
@@ -401,7 +429,7 @@ function Answering({
       if (!live.current) return
       failedAt(error, 'readPrivacyAnswers')
     }
-  }, [ours, project.id, generatedAt, suggest, failedAt])
+  }, [ours, project.id, generatedAt, suggest, failedAt, saveMissed])
 
   useEffect(() => {
     void look()
@@ -419,21 +447,6 @@ function Answering({
     // Read once, for this draft (the card is keyed on it).
   }, [])
 
-  const save = (key: string) => {
-    clearTimeout(saving.current.get(key))
-    saving.current.delete(key)
-    const answer = unsaved.current.get(key)
-    if (answer === undefined) return
-    unsaved.current.delete(key)
-    ours
-      .saveAnswer(project.id, { draft: generatedAt, key, answer })
-      .catch((error: unknown) => {
-        // Nothing is lost: the field keeps it, and the send carries what is on screen.
-        const refusal = refusalOf(error)
-        if (refusal.kind === 'signed-out') expire()
-        else console.warn(`We could not keep an answer as it was typed: ${String(error)}`)
-      })
-  }
   const type = (key: string, answer: string) => {
     setTyped((now) => ({ ...now, [key]: answer }))
     clearTimeout(saving.current.get(key))
