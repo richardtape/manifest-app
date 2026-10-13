@@ -68,6 +68,11 @@ export interface Piece {
   outage: Outage | null
   /** F6b: set aside by a Stop, who and why; null otherwise (the sitting 3 review's I3). */
   stopped: { by: string; why: 'stopped' | 'removed' } | null
+  /**
+   * m167 (Rich, 2026-10-09: yes): a change from *[Take it out]*, the attribute it stops asking UBC
+   * for, by its name: for its planner and the lead, never the person's to read. Null otherwise.
+   */
+  attribute: string | null
 }
 
 /** The latest change asked, whole; a conversation with none is on its first piece. */
@@ -81,6 +86,7 @@ export function pieceOf(store: Store, conversationId: string): Piece {
     dryRun: null,
     outage: null,
     stopped: null,
+    attribute: null,
   }
   for (const { body } of store.listMessages(conversationId)) {
     const said = body as { kind?: unknown }
@@ -100,10 +106,17 @@ export function pieceOf(store: Store, conversationId: string): Piece {
         dryRun: null,
         outage: null,
         stopped: null,
+        attribute: null,
       }
       piece =
         fix === null
-          ? { ...none, kind: 'change', change: asked.change, environment: null }
+          ? {
+              ...none,
+              kind: 'change',
+              change: asked.change,
+              environment: null,
+              attribute: asked.attribute?.name ?? null,
+            }
           : 'dryRun' in fix
             ? // A dry run runs on the live setup.
               {

@@ -273,6 +273,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -339,6 +340,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
     expect(s.store.getConversation(made.id, ALICE.id)?.state).toBe('building')
   })
@@ -367,6 +369,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       dryRun: EVIDENCE,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -394,6 +397,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       dryRun: null,
       outage: OUTAGE,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -1328,7 +1332,11 @@ describe('Take it out: a change that stops asking UBC for an attribute, and find
       fix: null,
       attribute: { name: 'sn' },
     })
-    expect(pieceOf(s.store, made.id)).toMatchObject({ kind: 'change', asked: [SAID] })
+    expect(pieceOf(s.store, made.id)).toMatchObject({
+      kind: 'change',
+      asked: [SAID],
+      attribute: 'sn',
+    })
   })
 
   it.each([

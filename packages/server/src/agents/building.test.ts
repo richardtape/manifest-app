@@ -799,6 +799,7 @@ describe("the lead's view (Decision 3)", () => {
         parts: [
           'What students see: One page listing the weeks. Each response shows its words.',
         ],
+        attribute: null,
       },
     })
     expect(user).toMatch(/The change we agreed/)
@@ -806,6 +807,21 @@ describe("the lead's view (Decision 3)", () => {
     expect(user).toContain(
       '- What students see: One page listing the weeks. Each response shows its words.',
     )
+    expect(user).toContain(CHANGE_PARAGRAPH)
+    // m167: a change from anywhere but [Take it out] names no detail.
+    expect(user).not.toMatch(/auth\.attributes/)
+  })
+
+  it("m167: a change from [Take it out] names the detail it stops asking UBC for, as manifest.yaml's auth.attributes names it", () => {
+    const user = said({
+      ...view([]),
+      change: {
+        asked: ['Stop asking UBC for their first name: nothing in the app uses it.'],
+        parts: [],
+        attribute: 'givenName',
+      },
+    })
+    expect(user).toMatch(/stops asking UBC for[^\n]*auth\.attributes[^\n]*: givenName$/im)
     expect(user).toContain(CHANGE_PARAGRAPH)
   })
 
@@ -952,7 +968,7 @@ describe("the lead's view (Decision 3)", () => {
     const huge = 'x'.repeat(30_000)
     const input: LeadView = {
       ...view([{ path: 'server.js', content: 's'.repeat(10_000) }]),
-      change: { asked: [huge], parts: [huge] },
+      change: { asked: [huge], parts: [huge], attribute: null },
       fix: {
         environment: 'production',
         incident: { ...INCIDENT, logTail: huge, prompt: huge, diffSinceHealthy: huge },
@@ -1189,7 +1205,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         proposal: null,
         settled: false,
         asked: [],
-        change: { asked: ['Also show a word count.'], parts: [] },
+        change: { asked: ['Also show a word count.'], parts: [], attribute: null },
         fix: null,
       }),
       state: {

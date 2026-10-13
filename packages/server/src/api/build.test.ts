@@ -725,6 +725,7 @@ describe('the line on the building routes (F4 Task 6, Review Focus 1)', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 

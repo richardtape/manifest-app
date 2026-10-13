@@ -1092,6 +1092,30 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     expect(s.named('end')).toHaveLength(1)
   })
 
+  it("m167 (Rich, 2026-10-09: yes): [Take it out]'s change hands its planner the attribute's name, as asked with the change", async () => {
+    const model = scripted({ change: [CHANGE] })
+    const s = await setUp(model)
+    s.store.rememberPerson(ALICE)
+    const words =
+      'Stop asking UBC for their CWL name, to match them with another UBC system: nothing in the app uses it.'
+    const response = await s.app.inject({
+      method: 'POST',
+      url: `/api/apps/${PROJECT.id}/conversations`,
+      headers: { cookie: AS_ALICE, origin: ORIGIN, 'content-type': 'application/json' },
+      payload: JSON.stringify({ words, token: TOKEN, attribute: { name: 'uid' } }),
+    })
+    expect(response.statusCode).toBe(201)
+    const id = (response.json() as { id: string }).id
+    const deadline = Date.now() + 2000
+    while (s.store.getConversation(id, ALICE.id)?.state !== 'plan-ready') {
+      if (Date.now() > deadline) throw new Error('never planned')
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    const user = model.calls[0]!.messages[1]!.content
+    expect(user).toContain(words)
+    expect(user).toMatch(/never to be written[^\n]*: uid$/m)
+  })
+
   it('/plan/correction rewrites it with the change so far and their sentence; the marks stay against the agreement', async () => {
     const model = scripted({ change: [CHANGE, NARROWED] })
     const { s, change } = await planned(model)

@@ -52,6 +52,7 @@ describe('pieceOf', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -80,6 +81,7 @@ describe('pieceOf', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -101,6 +103,7 @@ describe('pieceOf', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -124,6 +127,7 @@ describe('pieceOf', () => {
       dryRun: null,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -151,6 +155,7 @@ describe('pieceOf', () => {
       dryRun,
       outage: null,
       stopped: null,
+      attribute: null,
     })
   })
 
@@ -173,6 +178,31 @@ describe('pieceOf', () => {
       dryRun: null,
       outage,
       stopped: null,
+      attribute: null,
     })
+  })
+
+  it('m167: a change from [Take it out] carries the attribute it stops asking UBC for, by its name, with their further words; a change asked after it carries none', () => {
+    const store = fresh()
+    const c = store.createChange(ALICE.id, PROJECT, 'Stop asking UBC', 'ours')
+    const words = 'Stop asking UBC for their first name: nothing in the app uses it.'
+    store.addMessage(c.id, 'person', {
+      ...asked(1, words),
+      attribute: { name: 'givenName' },
+    } satisfies Asked)
+    store.addMessage(c.id, 'person', asked(1, 'And keep their last name'))
+    expect(pieceOf(store, c.id)).toEqual({
+      kind: 'change',
+      change: 1,
+      asked: [words, 'And keep their last name'],
+      incidentId: null,
+      environment: null,
+      dryRun: null,
+      outage: null,
+      stopped: null,
+      attribute: 'givenName',
+    })
+    store.addMessage(c.id, 'person', asked(2, 'Now a bigger title'))
+    expect(pieceOf(store, c.id)).toMatchObject({ change: 2, attribute: null })
   })
 })

@@ -35,8 +35,11 @@ export interface LeadView {
   settled: boolean
   /** This round's questions, and what we went on with: null while it waits for their answer. */
   asked: { ask: string; wentWith: string | null }[]
-  /** F4: the agreed change: their words, and the plan's parts that changed, as they now read. */
-  change: { asked: string[]; parts: string[] } | null
+  /**
+   * F4: the agreed change: their words, and the plan's parts that changed, as they now read; m167:
+   * from *[Take it out]*, the attribute it stops asking UBC for, by its name (else null).
+   */
+  change: { asked: string[]; parts: string[]; attribute: string | null } | null
   /**
    * F4: a fix of ours, when the app did not start on the trying-out address, or (F5 Decision 13)
    * on the live address: what the platform recorded there, or none, and why (`high`: the record of
@@ -185,6 +188,12 @@ function pieceOf(view: LeadView): string[] {
       '',
       'The change we agreed with them, in their words:',
       ...view.change.asked.map((words) => `- "${cut(words, CHANGE_CAP)}"`),
+      // m167: their words name the detail in ours, which two attributes share.
+      ...(view.change.attribute === null
+        ? []
+        : [
+            `The detail it stops asking UBC for, by its name in manifest.yaml's auth.attributes: ${view.change.attribute}`,
+          ]),
       'The parts of the plan it changed, as they now read:',
       ...view.change.parts.map((part) => `- ${cut(part, CHANGE_CAP)}`),
       CHANGE_PARAGRAPH,

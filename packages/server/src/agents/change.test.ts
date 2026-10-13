@@ -465,6 +465,69 @@ describe('the change prompt (walk-through D5, C3)', () => {
     // The review: a fault it reads never pulls a fix nobody asked for into an unrelated change.
     expect(printed[0]).toMatch(/only where it bears on what they asked for now/i)
   })
+
+  it('m167: the name of a detail they stop asking UBC for is for knowing which one they mean, never written', () => {
+    const named = CHANGE_PROMPT.split('\n').filter((line) => /UBC/.test(line))
+    expect(named).toHaveLength(1)
+    expect(named[0]).toMatch(/stop asking UBC for/i)
+    expect(named[0]).toMatch(/which detail they mean/i)
+    expect(named[0]).toMatch(/never write the name/i)
+  })
+})
+
+/**
+ * MINORS m167 (Rich, 2026-10-09, 11:24: *"yes"*; manifest's decisions file, `6a4ae2a`): a change
+ * from *[Take it out]* hands its planner the attribute's name, as context it never shows: `uid` and
+ * `eduPersonPrincipalName` share our words, so the words alone cannot say which.
+ */
+describe('m167: the detail [Take it out] stops asking UBC for, by its name', () => {
+  const TAKE_OUT: ChangeInput = {
+    ...INPUT,
+    asked: [
+      'Stop asking UBC for their CWL name, to match them with another UBC system: nothing in the app uses it.',
+    ],
+    attribute: 'eduPersonPrincipalName',
+  }
+  const SECOND = { ...ANSWER, title: 'Their CWL name' }
+
+  it('is given to the planner by its name, for it alone: never to be written', async () => {
+    const model = scripted({ change: [ANSWER] })
+    await writeChange(model, TAKE_OUT)
+    const user = model.calls[0]!.messages[1]!.content
+    expect(user).toMatch(
+      /stop asking UBC for[^\n]*never to be written[^\n]*: eduPersonPrincipalName$/im,
+    )
+  })
+
+  it('a change from anywhere else is told of no detail', async () => {
+    const model = scripted({ change: [ANSWER] })
+    await writeChange(model, INPUT)
+    expect(model.calls[0]!.messages[1]!.content).not.toMatch(/never to be written/i)
+  })
+
+  it('written into a part anyway, the plan is asked for once more (m143), and that answer kept', async () => {
+    const model = scripted({
+      change: [
+        { ...ANSWER, itKeeps: `${CURRENT.itKeeps} No eduPersonPrincipalName.` },
+        SECOND,
+      ],
+    })
+    const change = await writeChange(model, TAKE_OUT)
+    expect(model.calls).toHaveLength(2)
+    expect(change.title).toBe('Their CWL name')
+  })
+
+  it('a name that reads as a plain word (mail) asks nothing more: only a name like code does (m143)', async () => {
+    const model = scripted({
+      change: [
+        { ...ANSWER, itKeeps: `${CURRENT.itKeeps} We no longer ask UBC for their mail.` },
+        SECOND,
+      ],
+    })
+    const change = await writeChange(model, { ...TAKE_OUT, attribute: 'mail' })
+    expect(model.calls).toHaveLength(1)
+    expect(change.title).toBe('Word count')
+  })
 })
 
 /**

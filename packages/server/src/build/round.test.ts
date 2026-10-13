@@ -2389,8 +2389,8 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     prompt: 'The app could not start on staging: a module it imports is missing.',
   }
 
-  /** A change on the app, agreed and committed: its round is next. */
-  function agreedChange(h: H) {
+  /** A change on the app, agreed and committed: its round is next. m167: from *[Take it out]*, its attribute. */
+  function agreedChange(h: H, attribute?: string) {
     h.store.rememberPerson(ALICE)
     const change = h.store.createChange(ALICE.id, PROJECT.id, 'Word count', WORD_COUNT)
     h.store.addMessage(change.id, 'we', { kind: 'project', project: PROJECT })
@@ -2399,6 +2399,7 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
       change: 1,
       words: WORD_COUNT,
       fix: null,
+      ...(attribute === undefined ? {} : { attribute: { name: attribute } }),
     })
     h.store.savePlan(change.id, {
       ...PLAN,
@@ -2560,6 +2561,16 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(await firstPrompt(first)).not.toMatch(
       /The change we agreed|trying-out address/,
     )
+  })
+
+  it("m167: a change from [Take it out] carries the attribute's name into the lead's view, beside their words", async () => {
+    const { h } = started(
+      { script: STRAIGHT, files: { 'docs/plan.md': TREE_PLAN } },
+      (h) => agreedChange(h, 'givenName'),
+    )
+    const prompt = await firstPrompt(h)
+    expect(prompt).toContain(`- "${WORD_COUNT}"`)
+    expect(prompt).toMatch(/auth\.attributes[^\n]*: givenName$/m)
   })
 
   it("a fix's round starts at the pages, no plan agreed, with staging's incident in its view", async () => {

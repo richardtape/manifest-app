@@ -693,6 +693,7 @@ export function createRounds(deps: RoundDeps): Rounds {
       live.change = {
         asked: piece.asked,
         parts: (plan?.changed ?? []).map((row) => `${HEADINGS[row]}: ${plan![row]}`),
+        attribute: piece.attribute,
       }
     // F5 Task 7: a dry run's fix carries what it saw, and left no incident to read.
     if (piece.kind === 'fix' && piece.dryRun !== null && live.fix === null) {
