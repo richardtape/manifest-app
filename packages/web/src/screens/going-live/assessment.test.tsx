@@ -740,6 +740,45 @@ describe('[Send it to the Manifest team]', () => {
     expect(screen.queryByText(w.everyQuestion)).toBeNull()
   })
 
+  it('while our agent is still at it, the fields empty: nothing said of answers yet (minors m155)', async () => {
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () => new Promise<never>(() => undefined),
+      }),
+    )
+    await screen.findByText(w.suggesting)
+    expect(screen.queryByText(w.everyQuestion)).toBeNull()
+    expect((sendButton() as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('our agent failed: theirs to write, so why is said at once (minors m155)', async () => {
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () => Promise.reject(new OurRefusal('MODEL_UNREACHABLE', 502)),
+      }),
+    )
+    await screen.findByText(w.couldntSuggest)
+    expect(screen.getByText(w.everyQuestion)).toBeTruthy()
+  })
+
+  it('once suggestions are in, each field still empty is marked, and described by why (minors m155)', async () => {
+    show(DRAFTED)
+    await screen.findAllByRole('textbox')
+    await settle()
+    const why = screen.getByText(w.everyQuestion)
+    const marked = (field: HTMLTextAreaElement) =>
+      field.getAttribute('aria-invalid') === 'true' &&
+      (field.getAttribute('aria-describedby') ?? '').split(' ').includes(why.id)
+    expect(why.id).not.toBe('')
+    expect(fields().map(marked)).toEqual(GAPS.map((_, i) => i !== 0))
+    fireEvent.change(fields()[1]!, { target: { value: 'Asked them.' } })
+    expect(marked(fields()[1]!)).toBe(false)
+  })
+
   it('sends the draft read and exactly the answers on screen, in the draft’s order, a fresh key each press; the page reads again', async () => {
     const s = show(DRAFTED)
     await screen.findAllByRole('textbox')

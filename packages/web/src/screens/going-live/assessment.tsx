@@ -473,6 +473,10 @@ function Answering({
     return typed[key] === undefined && row?.answer == null && row?.suggested != null
   }
   const blank = gaps.some((gap) => valueOf(gap.id).trim() === '')
+  // MINORS m155: said once our agent's suggestions are in (or will not come), never while every
+  // field is empty because it is still at work; and each field still empty is marked, and named.
+  const unanswered = blank && (agent.state === 'done' || agent.state === 'failed')
+  const every = `${id}-every`
   const over = gaps.some((gap) => tooLong(valueOf(gap.id), ANSWER_LIMIT))
 
   const send = async () => {
@@ -559,9 +563,11 @@ function Answering({
                     value === ''
                   ? w.noSuggestion
                   : null
+              const empty = unanswered && value.trim() === ''
               const described = [
                 ...(hint === null ? [] : [`${field}-hint`]),
                 ...(count === undefined ? [] : [`${field}-count`]),
+                ...(empty ? [every] : []),
               ].join(' ')
               return (
                 <div key={gap.id} className="mf-field">
@@ -580,6 +586,7 @@ function Answering({
                     rows={3}
                     onChange={(event) => type(gap.id, event.target.value)}
                     onBlur={() => save(gap.id)}
+                    {...(empty ? { 'aria-invalid': true } : {})}
                     {...(described === '' ? {} : { 'aria-describedby': described })}
                   />
                   {count === undefined ? null : (
@@ -603,7 +610,11 @@ function Answering({
           </Card>
         </div>
       )}
-      {blank ? <p className="body-small">{w.everyQuestion}</p> : null}
+      {unanswered ? (
+        <p className="body-small" id={every}>
+          {w.everyQuestion}
+        </p>
+      ) : null}
       <div className="going-live__row-action" ref={focusAt('send')}>
         {sending ? (
           <span role="status">
