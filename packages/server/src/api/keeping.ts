@@ -131,19 +131,18 @@ export function registerKeeping(
     return theirs.filter((kept) => kept.projectId === projectId)
   }
 
-  const linesOn = (kept: KeptApp): Line[] =>
-    linesOf(
-      store.historyOf(kept.projectId),
-      store.members(kept.projectId),
-      kept.launchedAt,
-    )
+  const linesOn = (kept: KeptApp, history = store.historyOf(kept.projectId)): Line[] =>
+    linesOf(history, store.members(kept.projectId), kept.launchedAt)
 
   /**
    * Design §2, source 3: the newest production change that didn't go live, unless a version has
    * reached the students since, or anyone's fix for it is under way (Decision 15).
    */
-  function changeFailed(kept: KeptApp): { incidentId: string; at: string } | undefined {
-    for (const { happening, at } of linesOn(kept)) {
+  function changeFailed(
+    kept: KeptApp,
+    history: ReturnType<Store['historyOf']>,
+  ): { incidentId: string; at: string } | undefined {
+    for (const { happening, at } of linesOn(kept, history)) {
       if (happening.kind === 'reached-students' || happening.kind === 'went-live') return
       if (happening.kind === 'change-failed')
         return store.fixUnderWay(kept.projectId, happening.incidentId)
@@ -157,8 +156,10 @@ export function registerKeeping(
   function needsOn(kept: KeptApp, personId: string, now: number): Need[] {
     const app = refOf(kept)
     const needs: Need[] = []
+    // MINORS m182: the app's history, read once for every kind of need below.
+    const history = store.historyOf(kept.projectId)
     // F6b Task 14 (D14.3): a round stopped for a new detail whose change is with someone else.
-    const change = changeWaitsOf(store.historyOf(kept.projectId))
+    const change = changeWaitsOf(history)
     for (const conversation of store.listConversationsOn(kept.projectId, personId)) {
       const chip = chipOf(
         conversation,
@@ -190,16 +191,13 @@ export function registerKeeping(
       now - Date.parse(outage.recovered.to) < A_DAY_MS
     )
       needs.push({ kind: 'answering-again', app, ...outage.recovered })
-    const failed = changeFailed(kept)
+    const failed = changeFailed(kept, history)
     if (failed !== undefined) needs.push({ kind: 'change-failed', app, ...failed, owner })
     // F6b TASK 12 (Decision 14): their agent's questions, from history, until answered or past their
     // end (FE-53: the event's own); whose, to this reader, by the event's maker (FE-53's
     // `tokenMintedBy`), else where our page let it in (m132: an event recorded before 1.8.0).
     const minted = store.mintedOn(kept.projectId)
-    for (const { maker: said, ...question } of questionsOf(
-      store.historyOf(kept.projectId),
-      now,
-    )) {
+    for (const { maker: said, ...question } of questionsOf(history, now)) {
       const maker =
         said ??
         minted.find((row) => row.tokenId === question.tokenId && row.purpose === 'agent')

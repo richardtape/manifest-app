@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
@@ -492,6 +492,16 @@ describe('GET /api/needs (design §2: the band)', () => {
     keep(t, PROJECT, [memberOf(ALICE)])
     const response = await t.ask('GET', '/api/needs')
     expect([response.statusCode, response.json()]).toEqual([200, { needs: [] }])
+  })
+
+  it('each app’s history is read once for the band, never once for each kind of need (minors m182)', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE)])
+    const reads = vi.spyOn(t.store, 'historyOf')
+    expect((await t.ask('GET', '/api/needs')).statusCode).toBe(200)
+    expect(reads.mock.calls.filter(([projectId]) => projectId === PROJECT)).toHaveLength(
+      1,
+    )
   })
 
   it('a conversation of theirs on an app waiting on them is a question, with its app', async () => {
