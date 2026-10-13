@@ -450,6 +450,9 @@ describe('[Let your students in]: only when ready (moment 14)', () => {
 describe('the press sends exactly the candidate it reads (Review Focus 1)', () => {
   it('re-reads the checklist at the press, and deploys its candidate to production’s environment, with its own Idempotency-Key', async () => {
     const s = await open(stage())
+    // MINORS m150: counted once the page has read (its button needs the reading). The heading is
+    // drawn before the page's first read's effect runs, which under the suite's load can come after.
+    await letIn()
     const reads = s.called('getLaunchReadiness').length
     await pressed(s)
     expect(s.called('getLaunchReadiness').length).toBe(reads + 1)
