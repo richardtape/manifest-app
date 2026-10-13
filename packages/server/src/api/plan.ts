@@ -256,7 +256,7 @@ export function registerPlan(
             asked: piece.asked,
             knowledge: knowledgePack,
             ...(printed === null ? {} : { printed }),
-            // m167: [Take it out]'s change names its attribute, for the planner alone.
+            // m167: [Take it out]'s change names its attribute, for the planner to know, never to write.
             ...(piece.attribute === null ? {} : { attribute: piece.attribute }),
             ...(previous !== null && correction !== undefined
               ? { previous: { ...previous.plan, title: conversation.title }, correction }

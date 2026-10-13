@@ -198,7 +198,7 @@ export async function writeChange(
     )
   const answer = await askAgainForSlips(await ask(), ask, input.current, [
     ...(input.printed?.lines ?? []),
-    // m167: the attribute's name, the planner's alone, is held out of the plan as a printed one is.
+    // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
     ...(input.attribute === undefined ? [] : [input.attribute]),
   ])
   const plan = {
