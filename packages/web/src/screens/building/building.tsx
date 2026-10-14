@@ -9,7 +9,7 @@ import { refusalOf, reported } from '../../platform/refusal.js'
 import { words } from '../../words.js'
 import { READ_AGAIN } from '../going-live/registration.js'
 import { handOverToken, mintRequest } from '../making/token.js'
-import { askedOf, freshOf, type Asked } from './asked.js'
+import { alsoOf, askedOf, freshOf, sameAlso, type Also, type Asked } from './asked.js'
 import { leaveOutWords } from './detail.js'
 import { kindWords } from './kind.js'
 import { SupportReference } from '../reference.js'
@@ -240,6 +240,8 @@ export function BuildingScreen({
   const asStopped = round?.needs?.kind === 'detail' ? round.needs.details : null
   const stuck = round?.status === 'needs-you' && asStopped !== null
   const [named, setNamed] = useState<string[] | null>(null)
+  // MINORS m179: what else a press found the draft would change, named on the card before it is sent.
+  const [also, setAlso] = useState<Also | null>(null)
   const [agreed, setAgreed] = useState(false)
   const details = stuck ? (named ?? asStopped) : null
   const [read, setRead] = useState<Schemas['LaunchRecords'] | 'failed'>()
@@ -254,6 +256,7 @@ export function BuildingScreen({
   useEffect(() => {
     if (!stuck || projectId === null) {
       setNamed(null)
+      setAlso(null)
       setAgreed(false)
       return setRead(undefined)
     }
@@ -337,8 +340,13 @@ export function BuildingScreen({
         if (said.every((detail) => registered.has(detail))) return setAgreed(true)
         return await moved()
       }
-      if (said.length > 0 && fresh.some((detail) => !said.includes(detail))) {
+      const extra = alsoOf(drafted)
+      if (
+        (said.length > 0 && fresh.some((detail) => !said.includes(detail))) ||
+        !sameAlso(extra, also)
+      ) {
         setNamed(fresh)
+        setAlso(extra)
         return setNotice({
           words: words.building.detail.somethingElse,
           reference: null,
@@ -377,6 +385,7 @@ export function BuildingScreen({
           leaving,
           ask: () => void ask(),
           asking,
+          askAlso: also,
         }
       : theirs.mayStop
         ? { stop }

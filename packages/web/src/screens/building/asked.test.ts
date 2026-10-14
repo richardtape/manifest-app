@@ -1,7 +1,7 @@
 import type { Schemas } from '@manifest/contract'
 import { fixtures } from '@manifest/mock'
 import { describe, expect, it } from 'vitest'
-import { askedOf, freshOf } from './asked.js'
+import { alsoOf, askedOf, freshOf } from './asked.js'
 
 /**
  * F6b TASK 14 (D14.2): WHERE A NEW DETAIL'S ASK HAS GOT TO, from production's registration as the
@@ -165,5 +165,58 @@ describe('freshOf: what a change drafted from the live registration asks that UB
   it('nothing new, or no package: none', () => {
     expect(freshOf(drafted(['mail', 'sn']))).toEqual([])
     expect(freshOf(IAM({ package: null }))).toEqual([])
+  })
+})
+
+describe('alsoOf (m179): what else a change drafted from the live registration would change, beyond the new details', () => {
+  const attribute = (name: string) => ({
+    name,
+    oid: 'urn:oid:1',
+    purpose: 'p',
+    usedAt: [],
+    justification: 'j',
+    unused: false,
+  })
+  const drafted = (
+    names: string[],
+    patch: Partial<NonNullable<ReturnType<typeof IAM>['package']>> = {},
+  ) =>
+    IAM({
+      registeredAttributes: ['ubcEduCwlPuid', 'mail', 'sn'],
+      package: { ...LIVE.package!, attributes: names.map(attribute), ...patch },
+    })
+
+  it('a registered detail it no longer asks for, in the registration’s order', () => {
+    expect(alsoOf(drafted(['ubcEduCwlPuid', 'eduPersonAffiliation'])).dropped).toEqual([
+      'mail',
+      'sn',
+    ])
+    expect(alsoOf(drafted(['ubcEduCwlPuid', 'mail', 'sn'])).dropped).toEqual([])
+  })
+
+  it('where people come back to after signing in or out, moved from what UBC registered', () => {
+    const live = drafted(['ubcEduCwlPuid', 'mail', 'sn'])
+    expect(alsoOf(live).moved).toBe(false)
+    expect(
+      alsoOf(drafted(['ubcEduCwlPuid', 'mail', 'sn'], { acsUrl: `${LIVE.acsUrl}/x` }))
+        .moved,
+    ).toBe(true)
+    expect(
+      alsoOf(drafted(['ubcEduCwlPuid', 'mail', 'sn'], { sloUrl: `${LIVE.sloUrl}/x` }))
+        .moved,
+    ).toBe(true)
+  })
+
+  it('nothing registered yet, or no package: nothing else', () => {
+    expect(
+      alsoOf(
+        IAM({
+          registeredAt: null,
+          registeredAttributes: [],
+          package: { ...LIVE.package!, acsUrl: 'https://elsewhere.example/x' },
+        }),
+      ),
+    ).toEqual({ dropped: [], moved: false })
+    expect(alsoOf(IAM({ package: null }))).toEqual({ dropped: [], moved: false })
   })
 })

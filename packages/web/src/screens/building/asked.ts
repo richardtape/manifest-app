@@ -52,3 +52,31 @@ export function freshOf(drafted: Schemas['IamRegistration']): string[] {
   const names = (drafted.package?.attributes ?? []).map((attribute) => attribute.name)
   return [...new Set(names)].filter((name) => !registered.has(name))
 }
+
+/**
+ * MINORS m179: what else a change drafted from the live registration would change, beyond the new
+ * details: a registered detail it no longer asks for (in the registration's order), and where people
+ * come back to after signing in or out, moved from what UBC registered. Nothing before UBC has
+ * registered anything (the record then holds the draft's own addresses).
+ */
+export type Also = { dropped: string[]; moved: boolean }
+
+export function alsoOf(drafted: Schemas['IamRegistration']): Also {
+  const pkg = drafted.package
+  if (pkg === null || drafted.registeredAt === null) return { dropped: [], moved: false }
+  const asked = new Set(pkg.attributes.map((attribute) => attribute.name))
+  return {
+    dropped: drafted.registeredAttributes.filter((name) => !asked.has(name)),
+    moved: pkg.acsUrl !== drafted.acsUrl || pkg.sloUrl !== drafted.sloUrl,
+  }
+}
+
+/** MINORS m179: the same else, as the card names it (none named is nothing else). */
+export function sameAlso(found: Also, named: Also | null): boolean {
+  const shown = named ?? { dropped: [], moved: false }
+  return (
+    found.moved === shown.moved &&
+    found.dropped.length === shown.dropped.length &&
+    found.dropped.every((name) => shown.dropped.includes(name))
+  )
+}

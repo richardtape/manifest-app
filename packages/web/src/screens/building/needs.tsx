@@ -5,7 +5,7 @@ import { words } from '../../words.js'
 import { monthResetsAt, whenWords } from '../describe/model.js'
 import { SupportReference, useReported } from '../reference.js'
 import { dayWords, vancouverDays } from '../going-live/steps.js'
-import type { Asked } from './asked.js'
+import type { Also, Asked } from './asked.js'
 import { detailWords } from './detail.js'
 import { ADMIN, MODEL_NONE, money, SIGN_IN_REFUSED } from './model.js'
 
@@ -25,6 +25,8 @@ export interface Presses {
   /** F6b Task 14 (D14.1, D14.8): [Ask UBC's identity team], their own alone; `asking` while it sends. */
   ask?: () => void
   asking?: boolean
+  /** MINORS m179: what else the press found the draft would change, now named on the card. */
+  askAlso?: Also | null
 }
 
 /** `plain` is still: a Stop they chose (Rich), which is neither a problem nor a wait. */
@@ -165,6 +167,14 @@ function DetailCard({
       ? [d.agreed]
       : [
           d.needs(detailWords(details)),
+          ...(presses.askAlso == null || asked?.kind !== 'ask'
+            ? []
+            : [
+                ...(presses.askAlso.dropped.length === 0
+                  ? []
+                  : [d.alsoDrops(detailWords(presses.askAlso.dropped))]),
+                ...(presses.askAlso.moved ? [d.alsoMoves] : []),
+              ]),
           ...(asked?.kind === 'team'
             ? [
                 [steps.withTeam, ...since(asked.sentAt, steps.sent)].join(' · '),

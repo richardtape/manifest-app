@@ -2725,6 +2725,47 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       await waitFor(() => expect(s.called('sendIamRegistration')).toHaveLength(1))
     })
 
+    it.each([
+      [
+        'stops asking for a registered detail',
+        { attributes: [...WITH_IT.filter((name) => name !== 'sn')].map(attribute) },
+        'It also stops asking UBC’s identity team for their last name.',
+      ],
+      [
+        'moves where people come back to after signing in',
+        { attributes: WITH_IT.map(attribute), acsUrl: `${LIVE.acsUrl}/moved` },
+        'It also changes where people come back to after they sign in or out.',
+      ],
+    ])(
+      'm179: a draft that also %s sends nothing: the card names it, says so, and the next press sends it',
+      async (_, patch, also) => {
+        const s = stage(
+          {},
+          {
+            records: then(sent),
+            draft: () =>
+              Promise.resolve({
+                ...LIVE,
+                package: { ...LIVE.package!, generatedAt: GENERATED, ...patch },
+              }),
+            send: () => Promise.resolve({ ...LIVE, ...sent }),
+          },
+        )
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        expect(within(work()).queryByText(also)).toBeNull()
+        await press(await within(work()).findByRole('button', { name: ASK }))
+        const alert = await screen.findByRole('alert')
+        expect(alert.textContent).toContain(
+          'What it needs from UBC’s identity team has changed, so nothing was sent. Read it again, then ask.',
+        )
+        expect(s.called('sendIamRegistration')).toEqual([])
+        expect(within(work()).getByText(also)).toBeTruthy()
+        await press(button(ASK))
+        await waitFor(() => expect(s.called('sendIamRegistration')).toHaveLength(1))
+      },
+    )
+
     it('the review’s I2 and m10: the draft’s list is the card’s for this stop alone; [Leave it out] leaves out what the card names', async () => {
       const s = stage(
         {},

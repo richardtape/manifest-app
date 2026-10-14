@@ -349,6 +349,13 @@ export const words = {
       asking: 'Sending it to the Manifest team…',
       couldntAsk:
         'We couldn’t send it to the Manifest team just now. Nothing has changed.',
+      /**
+       * MINORS m179, ours, for Rich: what else the draft would change, named on the card before it
+       * is sent: a registered detail it stops asking for, and where people come back to.
+       */
+      alsoDrops: (what: string) =>
+        `It also stops asking UBC’s identity team for ${what}.`,
+      alsoMoves: 'It also changes where people come back to after they sign in or out.',
       /** D14.1: the draft asks for a detail the card did not name; nothing was sent. */
       somethingElse:
         'What it needs from UBC’s identity team has changed, so nothing was sent. Read it again, then ask.',
