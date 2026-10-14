@@ -25,7 +25,7 @@ and has not been re-opened; open it before acting on it. `openapi:` lines are th
 | **Sittings 10–11** | **FE-17**, **FE-18**, **FE-5** (its guide sentence) | A page, not JSON, for a browser refused at `/auth/*`; `@manifest/contract` consumable from a sibling repository; the canonical body hash published | **Fold these three in** |
 | **After the enablement plan, first** | **FE-6**, **FE-25** | The launch path: the three clocks' drafts and state, the staging registration as a tracked object, and an owner's *"please sign this off"* | **The first of the front-end's asks** |
 | **Then** | **FE-19**–**FE-22**, **FE-7**, **FE-3** | Toolkits, integrations, Qdrant, course material; events after a cursor; the sandbox's pretend people (with FE-24's plan) | ordered after the launch path **FE-19 PLACED** in the platform's *BYOA on the laptop* plan (approved 2026-10-13, manifest `2b3dd6d`; after FE-32, before Phase 3). |
-| **Phase 4, as specified** | **FE-4** | Noticing a live app that died | **Phase 4's reconciler (D10)**; the front-end watches meanwhile |
+| **Phase 4, as specified** | **FE-4** | Noticing a live app that died | **Phase 4's reconciler (D10)**; the front-end watches meanwhile. **In part since A1** (contract 1.9.0, 2026-10-14): the platform notices a production member that exits, records it and replaces it; our watch stays, and steps aside while it does (W4) |
 | **Carried 2026-09-28**, at Rich's word | **FE-26**, **FE-27**, **FE-28**, **FE-29**, **FE-30**, **FE-31**, **FE-32** | The mock's session check and its examples; the session cookie's `__Host-` prefix; a refusal's facts as fields (whose limit, when it resets, which session); a request id that reaches the platform's log; a test fixture offered by `listBlueprints`; a way for an agent to get a `package-lock.json` | **Decided by Rich (2026-09-28), each its option (a)**: FE-28, FE-31 and FE-30 before faculty use it for real; FE-29 when the envelope is next touched; FE-32 before a change after launch meets it; FE-27 before our F6, and FE-26 with FE-18. Our half of FE-28 is done. FE-28 matters most; FE-29 and FE-30 serve Rich's support references and plain limits; FE-31 was met on the real platform (2026-09-28). None blocks the platform's sitting 8 |
 | **Landed, the platform's sitting 10** (close-out `5a952f5`, relayed by the platform session, 2026-09-28) | **FE-24**, **FE-17**, **FE-18**, **FE-26**, **FE-27** | — | FE-24's code (`bb32fa6`: a staging instance's output is `403 INSTANCE_OUTPUT_STAGING`, so `InstanceOutput.environmentKind` only ever reads `sandbox`); FE-17 (`c944a71`: a browser refused at `/auth/*` gets a short page, any other caller the envelope); FE-18 (`46399c5`: `dist/`'s types stand alone, `erasableSyntaxOnly`); the mock (`18f3214`, and `c33d4df` under `MANIFEST_MOCK_AGENT_BUDGET=unavailable` only: it refuses a session it did not issue, answers `404` for an id it does not hold, and its sandbox runs); its console calls all 66 operations. FE-26 and FE-27 confirmed by Rich there. **The contract is still 1.4.0, 66 operations, 127 codes.** Our tests follow the mock (`9278ff8`); our typecheck and 853 tests pass against it (F3 sitting 6) |
 | **Landed, the platform's sitting 11** (the guides, `manifest-7c`; close-out `f4f28d6`, relayed by the platform session, 2026-09-28) | — | — | Docs and examples, and published text: `8ef685d` (the slug is called a slug in `checkSlug`'s answers and remedies, and `CSRF_ORIGIN_REFUSED`'s words; the mock's `SLUG_TAKEN` now reads *"a project already has this slug"*, which F2's *Name it* shows verbatim), `08df532` (one description; a gate refusing an internal finding id in public text), `e90de38` (*Building a front-end*). No operation, field, code or event moved. Our one test pinning the mock's slug reason follows it (`a8ffc87`). **Closed out `f4f28d6`, documents only; across the sitting the contract moved TEXT ONLY** (`c90f571`: the SLUG_* codes' summaries say slug, the guides name `agent:session` and `output:read`, a person's actions are browser code; `d82b3a2`: Spec action 9, §8's `SAML_PRIVATE_KEY_PATH` row is `all`, aligned with our `c4e10cc`). Still 1.4.0, 66 operations, 127 codes; no mock behaviour change. Our typecheck and 873 tests pass against it (F4 sitting 1) |
@@ -78,6 +78,8 @@ and has not been re-opened; open it before acting on it. `openapi:` lines are th
 | **Landed, the platform's FE-46/47/5 sitting 4, CLOSED 2026-10-08 at `3565b10`** (`manifest-p4`, the coordinated run's P4: Task 6 `3504f7c`, Task 7 `8fe6593` and `117618d`, Task 8b `484a7cf`; contract still **`1.8.0`**, 76 operations, **146 codes**. **Adopted 2026-10-08**: the registrations' cards by the run's A6; FE-47 by the run's A7, `manifest-app-w7`, mock mode) | **FE-47**, **FE-55** | A change to a live registration, asked through the Manifest team; a CWL app asking for no attribute refused early, typed | **`draftIamRegistration` of an `active` registration answers a change** (from the newest valid manifest, `package.warnings` saying so); **`sendIamRegistration` from `active`**: `sent`, `sentFrom: 'active'`, `requestedAttributes` the package's, **`409 LAUNCH_CHANGE_EMPTY`** for nothing new; the team files it (`change_requested` from `active`; `iam_registration.submitted` `changeRequest: true`) or hands it back (`active`); the queue's `iam-change-to-file` and `iam-change-request`; who has each record and since when (Task 6); the build's hint names the ask; the mock's **`change-with-team`** stage (a launched app, production's change with the team since yesterday, asking for `eduPersonAffiliation`). FE-55: **`SPEC_CWL_NO_ATTRIBUTES`** at validation and **`409 RELEASE_CWL_NO_ATTRIBUTES`** at deploy. **Adopted:** F6b Task 14, `568b656`, `7e2645c`, `4c8b823`, `278cba4` (the press is *[Ask UBC's identity team]*, never moment 8's *[Ask for it]* nor the console's *"Ask for a change"*). Below |
 | **Landed, the platform's FE-46/47/5 sitting 5's review fix wave, 2026-10-08 at `154f220`** (`manifest-p5`, the coordinated run's P5, before its clicked half; contract still **`1.8.0`**, 76 operations, descriptions only; the mock unchanged. **Read by `manifest-app-w8`**, the run's A8, mock mode) | FE-46, FE-47 | An empty answer names its gap; a change UBC sent back with questions is still a change | **An empty answer is `400 LAUNCH_GAP_ANSWERS_INVALID`** naming its gap (it was `400 REQUEST_INVALID`, naming none); over 2,000 characters stays `REQUEST_INVALID`. **A production change UBC took up and sent back** (`change_requested` from `submitted`, UBC's registration in force) is drafted again from the newest valid manifest and sent as a change (`LAUNCH_CHANGE_EMPTY` applies). Before a first launch, a change on a registration UBC holds in force says where it is (the platform's words). **Nothing of ours moves:** our assessment card trims each answer and holds the send while any is blank (`assessment.tsx`), so neither code is met in its ordinary path; the registration card sends whatever the platform drafts. The sitting's close is adopted at A8's 7100 walk. **Walked on 7100 by A8, 2026-10-09** (the sitting CLOSED at manifest `9df4db3`, the plan EXECUTED): the owner's three sends, the team's submissions and UBC's answers, a sign-off asked and given, a launch, and FE-47's change filed and registered, each through our page and `operator`'s API on `a8-clocks-1` (F5b's and F6b's entries); recording UBC's answer to a change takes `submitted`, keeping what is registered, then `active` (one state at a time, §9). Its **F16(b)** (should a change UBC holds in force block a first launch?) is the platform's: Rich's (b), a spec action with its A1 (`6a4ae2a`). | **Read; walked on 7100** |
 | **Landed, the platform's F16(b), in A1's sitting 2, CLOSED 2026-10-13 at `3026a75`** (`manifest-a1-s2`, the second coordinated run's S2: `3bcb269`, the mock's `0c7a2a3`; contract still **`1.8.0`**: no operation, field, code or event. **Read and adopted by `manifest-app-i1`**, the run's W2, F5b Task 9, mock mode) | — (the platform's own review's F16; Rich's (b), `6a4ae2a`) | A change to a registration UBC holds in force does not hold a first launch back | §13's `iam-registration` item for a first launch reads UBC's registration **in force** (`registrationInForce`: `registeredAt` set, not `expired`): covering the release serving staging, **met** whatever change is in flight (with the Manifest team, filed with UBC, UBC's questions), its `why` saying where; not covering it, **unmet**, `since` the change's send. The mock: in force is met; a new stage, `MANIFEST_MOCK_RECORDS=change-before-launch`; **no stage plays in force and uncovered**. **Ours moved** (`a8e6af9`, `1a82cf0`, `0c088b5`): production's step reads its item while in force: met is done, its line saying where a change is; unmet with nothing asked is Rich's I1 (a), *needs you*, [Start] drafting the change, [Send it to the Manifest team]; a change's draft held against `getSpec`; a change asking nothing new (`LAUNCH_CHANGE_EMPTY`) says the way out, trying-out. **Noted for the platform** (not an FE: the API gives us what we need): `drawnFrom`'s comment that the release serving staging cannot ask for what UBC has not registered is false for one built before `registeredAt`, I1's own case. | **Adopted** |
+| **Landed, the platform's A1 (production instances), sittings 4–6, CLOSED 2026-10-14 at `56c0a03`** (`manifest-a1-s4`..`-s6`, the second coordinated run's S4–S6: `163f42c` (Task 5, **contract `1.9.0`**), `68274fa` and `cef3421` (Task 6), `59a540f` (Task 7), `1d40042` (Task 8b); close-outs `33dd89f`, `ab82e35`, `56c0a03`; 76 operations, no new operation or code. **Adopted 2026-10-14 by `manifest-app-190`**, the run's W4, mock mode: [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)) | **FE-58**, **FE-59**, **FE-60**; **FE-4** in part; **FE-62** written | — | **`Environment.instances`** (required; production runs its audience's count, `instance` the set's first, which may be a member that stopped): our `asServed` reads the set's answering member, the platform's `answeringMemberOf`. **`instance.exited`** and **`Incident.cause`**: the platform replaces a production member that stops (FE-4 for a member that exits or stops answering, production only, launched apps only; not an app that answers wrongly); **our watch stays**, and steps aside while the platform replaces (no [Start it again], its email held); once the platform stops replacing, the band and the email say so and offer the agent before [Start it again] (`3a94028`); and an exit's Incident is never *"a change didn't go live"* — told by the events' order, since the watch token is refused `cause` at `high` (FE-62). **FE-58 fixed** (`listProjects` lists a project once its repository is made). **FE-59 landed** (`changeRequestedFrom` on `iam_registration.recorded`: m178 closed). **FE-60 landed** (`requestedAttributes` on `.sent` and `.submitted`: m177 closed). The deploy's answer, `InstanceSummary.serving`, the Fleet and `drawnFrom`'s words: nothing of ours moves |
+| **Placed by `manifest-coord3` under Rich's delegation, 2026-10-14 ~02:02** (manifest `67fa118`, for his review) | **FE-62** | `incident.opened` carries the Incident's `cause`, and a replacement's deploy says it is one | **In B's Task 5** (the load rehearsal, contract `1.10.0`, B's first schema change) |
 | **How the two sessions keep in step** | — | Each platform sitting's close-out lists what it changed in the contract; `@manifest/contract` stays buildable at every commit; Rich relays | **Close-out note, Rich relays** |
 
 **Ordered by what it costs the person, most first.** Timing notes say where a sitting is about to be built past
@@ -265,6 +267,18 @@ raised follows.
   runs. **It is a stop-gap, and FE-4 stays the platform's top item** (walk-through moment 19).
 - **When — decided by Rich, 2026-09-27: Phase 4, as specified** (D10's reconciler). The front-end's watch is
   the stop-gap until then, for longer than recommended. This is still the most consequential item here.
+- **IN PART, A1 (contract 1.9.0, landed 2026-10-14; adopted by W4):** the platform's set watcher (`releases/watch.ts`,
+  every 15 s) notices a production member of a launched app that exits, disappears, or fails its health check for a
+  minute; opens an Incident with its logs (`cause: exit`) and `instance.exited`; and deploys the set again after 0, 60 or
+  240 s, stopping after three in an hour (`exit_stopped`). Measured (A1 sitting 5): a `class` app's member killed, every
+  request answered, two new members serving 6.6 s later. **Still not noticed:** an app that answers wrongly; staging and
+  the draft; anything while the control plane is down. **Our watch stays** (it sees what students see), and steps aside
+  while the platform replaces: the band says *"We're starting it again."*, nobody is offered [Start it again], and the
+  outage's email waits until replacing ends — told once, with the offer, if students still cannot reach it, and to nobody
+  if the replacement brought it back. Once the platform stops replacing (`exit_stopped`), the band and the email say *"It kept
+  stopping, so we stopped starting it again"* and offer [Give this to your agent] with that Incident, then [Start it again]
+  (`manifest-coord3`'s decision under Rich's delegation, manifest `3a94028`). An exit's Incident is never *"a change didn't go
+  live"*.
 
 ---
 
@@ -1905,6 +1919,8 @@ at `701d882` (contract 1.8.0).*
 - **Asked:** the list answers the rest, and the project being made as such, never `500`. **Tracked by the platform**
   (`b4fb9b5`, its roadmap's *Tracked defects found in use*); where it goes is Rich's.
 - **What we do meanwhile:** nothing worked around; the page's read is said as any refused read is, with a reference.
+- **FIXED in A1's Task 7** (manifest `59a540f`, contract 1.9.0: *"A project appears once its repository is made"*;
+  recorded by W4, 2026-10-14). Nothing of ours changes: the page reads the list as before.
 
 ### FE-59 — An administrator's recorded change names no side, so a change filed with UBC reads as UBC's questions
 
@@ -1933,6 +1949,9 @@ review, m6), reading manifest at `1fb75f8` (contract 1.8.0): `launch/records.ts`
 - **What we do meanwhile:** nothing worked around: an administrator's direct filing reads as the record says on *Going
   live* and in the detail card, and as *needs you* in the chip and the band until UBC answers. **m178 stays open, pointing
   here.**
+- **LANDED in A1's sitting 5** (manifest `68274fa`, contract 1.9.0; Rich's placement `40c0f82`), **adopted by W4**
+  (2026-10-14): `changeWaitsOf` reads `changeRequestedFrom: 'active'` as UBC's to answer (and `changeAskedOf` as a change
+  asked of the live registration); `'submitted'`, and a record from before 1.9.0, as before. **m178 closed.**
 
 ### FE-60 — A change sent or filed names no detail, so one detail's wait cannot be told from another's
 
@@ -1966,6 +1985,13 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
   manifest `71928a2`): inside contract 1.9.0, so W4's adoption reads it.
 - **What we do meanwhile:** nothing worked around: a change with the team or UBC is every stopped round's wait, as before.
   **m177 stays open, pointing here.**
+- **LANDED in A1's sitting 5** (manifest `68274fa`, contract 1.9.0; the record's field after the move), **adopted by W4**
+  (2026-10-14): a change out that does not ask for a round's detail still holds it (the chip waits, as is true), but the
+  detail card says *"Another request is with the Manifest team"* (or UBC's identity team) and *"This one can be asked for
+  once that’s answered."*, and when it is answered or handed back, its person is emailed *"you can ask for the new detail
+  now"*, never that theirs was answered (ours, for Rich). An event from before 1.9.0 names nothing, and reads as before.
+  **m177 closed.** Not reached: a change an administrator files with UBC directly (`recorded` `change_requested` from
+  `active`) carries no `requestedAttributes` on its event, so it is every stopped round's, as before (W4's review, Minor 11).
 
 ### FE-61 — A commit names its agent by the token's name, not its id
 
@@ -1982,6 +2008,34 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
   the watch was down.
 - **Options:** (a) `madeThrough.tokenId` beside `tokenName`, additive; (b) leave it. **Ours, at Rich's approval of F7's
   design (2026-10-13 ~20:56): (b) now, (a) if the platform touches `CommitSummary` anyway.** Nothing of F7 waits on it.
+
+### FE-62 — An Incident's event does not say what it is about, and the watch token cannot read it on an app at `high`
+
+*Found 2026-10-14 by W4 (`manifest-app-190`, contract 1.9.0's adoption), reading manifest at `5d2fa93`:
+`observability/event-schemas.ts:319` (`incident.opened`), `releases/watch.ts` (the set watcher), `releases/release.ts:1113–1160`
+(the deploy), and `api/authz-contract.ts`'s `INCIDENT_LOG_CONFIDENTIAL`.*
+
+- **Screen and moment:** *Keeping watch* (moment 19): our server's line, band need and email *"a change didn't go live"*,
+  from a production `incident.opened` after launch.
+- **What we would read:** whether the Incident is a deploy's that never became healthy (a change), or a live member that
+  stopped (`exit`, `exit_stopped`) — `Incident.cause`, published in 1.9.0 for this (manifest `60ec46e`).
+- **What is missing:** `cause` is on the record alone, and `incident.opened` carries `{ incidentId, instanceId, releaseId,
+  environment }`. Our server reads with the *Keeping watch* token, which is refused a `high` or `very-high` app's staging
+  and production Incidents (`INCIDENT_LOG_CONFIDENTIAL`, S9) — and an app that keeps a student's name is `high`. A
+  replacement's own deploy that fails is `cause: deploy` too, though nobody changed anything.
+- **Why it matters:** without it, every exit on every app would email the owners that a change didn't go live, and offer
+  [Give this to your agent] for a change nobody made.
+- **What we do meanwhile (decided (a) by `manifest-coord3` under Rich's delegation, manifest `67fa118`):** the order the
+  platform publishes — a deploy publishes `instance.failed` for its members before its Incident; the exit watcher never
+  does; a replacement names no actor (§26) — so a production Incident is a change only when its instance was heard
+  `instance.failed` and its event names someone (`keeping/happenings.ts`'s `productionSet`). It holds while the platform
+  keeps that order; a gap in the stream between the two events reads as no change, and so does a person's deploy the
+  platform finishes after its restart (it names nobody). The page reads `cause` itself, in the person's session — but
+  `cause: deploy` cannot tell a replacement's failed deploy from a person's, so the Preview says a failed replacement
+  *"Didn't start"* as the last attempt (W4's review, Minor 8).
+- **Asked:** `incident.opened` carries `cause` (as the record has it), and a replacement's deploy events say they are one
+  (`purpose: 'replacement'`, or `replacing`), so the order need not be read. Additive. **Placed by `manifest-coord3` under
+  Rich's delegation, `67fa118`: B's Task 5** (the load rehearsal, contract `1.10.0`, B's first schema change).
 
 ## Not a gap: decisions that are Rich's
 

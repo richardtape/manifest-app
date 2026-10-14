@@ -113,11 +113,17 @@ launch is *"a change didn't go live"***: a line, an email to every owner, and th
    (manifest `67fa118`, ~02:02 PDT), which also **places FE-62 in B's Task 5** (contract 1.10.0) and lets Decisions 1, 3 and 4
    stand. **Open for Rich** (left so in `67fa118`; nothing built for it): a member stopped with replacing stopped while the rest
    of the set still serves is told to nobody, as before A1, though the app runs one copy short until it is deployed again.
+   **Changed by the review (Issue 3):** the set watcher also replaces a member that stopped long ago with no new
+   `instance.exited` (after a person's deploy resets its count, or after its restart), so a window cannot excuse a replacement:
+   **a production Incident that names nobody (`actor` strictly `null`) is never a change**, whatever the window. An event
+   kept before store version 8 has no `actor` and reads as named. The cost: a person's deploy the platform finishes after its
+   own restart names nobody, and its failure goes untold (FE-62 would mend it).
 3. **While the platform is replacing, our outage offers no redeploy.** *Replacing* is read from history, pure: the newest
    production `instance.exited` says `scheduled`; since it, no production `instance.healthy`, no `instance.exited` `stopped`,
    and no `incident.opened` on an instance we heard exit (the stop said on its member); and no more than **10 minutes** past
    its replacement's start (`at + nextInSeconds`; the longest backoff is 240 s and a deploy ~90 s), so a missed event never
-   withholds the offer for ever. While it holds, the band's *down* line says **"We're starting it again."** in place of
+   withholds the offer for ever. **And (the review's Issue 3) a production deploy that names nobody starting**
+   (`instance.provisioning`, `instance.starting`) opens it too: a replacement with no exit heard. While it holds, the band's *down* line says **"We're starting it again."** in place of
    *"Starting it again usually fixes it."* and [Start it again] (or a helper's *"An owner can start it again."*).
 4. **And its email waits until replacing ends.** The fall is written to history at once (the line *"Your students couldn't
    reach it"*), but its owners' email is held: told once, **with the offer**, at the first look after replacing ends while it
@@ -126,6 +132,20 @@ launch is *"a change didn't go live"***: a line, an email to every owner, and th
    `outage:<from>` already claims once), never told *"start it again"* while the platform does, and never left believing it is
    being repaired once it is not. *Rejected:* an email at the fall saying *"we're starting it again"* (then a second email when
    replacing stops: two emails, and new words for both); the email as today (offers the redeploy the platform is doing).
+   **Changed by the review (Issues 2 and 6):** a recovery whose fall nobody was told is no recovery for the next fall (its row
+   says `untold`, and the watch forgets it), or a crash loop whose first fall the replacement healed would make the stop's fall
+   `again`, told to nobody for ever; and a look that began while the platform replaced holds its miss, though the replacement
+   served before the miss came back.
+9. **Once the platform has stopped replacing it, the band and the email say so, never "usually fixes it"** (decided by
+   `manifest-coord3` under Rich's delegation, manifest `3a94028`, on W4's question): `stoppedOf(history)` names the Incident that
+   said the stop (`exit_stopped`: the exit's own when it stopped at the exit, else the one opened on the member that exited), until
+   something on production is healthy, replacing starts again, or a switch-off. The `down` need carries `stopped: { incidentId }`;
+   an owner is offered **[Give this to your agent]** (the production fix press, `WhatWentWrong`, with that Incident: the lead reads
+   its words, or, at `high`, looks for what would stop it) and then **[Start it again]**; a helper is told who can. *Rejected:*
+   keep *"Starting it again usually fixes it"* (untrue after three tries); drop the offer (a person may want it after a fix).
+10. **The page reads `Incident.cause` itself** (its session reads a `high` app's Incidents): on the Preview, a member that
+    stopped while it served (`exit`, `exit_stopped`) is no failed attempt, and the address's own reads *"The same version. It
+    answered, then stopped."*
 5. **After a launch, production's served instance is the set's first healthy member** (`asServed`): the platform's own rule
    for the fleet's `state`, the launch candidate and the classification floor. *Rejected:* reading `instance` (the set's first,
    which may be the exited member while the second serves: the card would say *"It never answered"* of an app every student
@@ -159,8 +179,77 @@ launch is *"a change didn't go live"***: a line, an email to every owner, and th
 6. A fresh review; the gates (`pnpm test` twice under FREE, typecheck, lint, format on our files); the acceptance scripts in
    mock mode under a 7105 grant; this record's *What was built*.
 
-**Words, ours, for Rich (so far):** the band's *"We're starting it again."*; the fact *"Your students can't reach it"* (the
-card's ✓ *"…, since <time>"* without its time).
+## What was built
 
-**Not this job's:** the outage's [What happened?] seed (*"Manifest didn't notice it stop, so there's no record of why"*) is
-untrue of an exit the platform recorded — a new minor if the review agrees; the Fleet (never read); a walk on 7100 (W5's).
+- **`6e2cc76` — Task 1, 1.9.0's shapes on the page** (Decisions 5, 6, 10): `asServed` reads the set's answering member;
+  `stoppedServing`; `releasesToRead` and the Overview's hand-over through `asServed`; the Preview's `attemptFact` passes over an
+  exit's member; seven test fixtures carry `instances` and `cause`; the probe pinned for a set.
+- **`2ed4a14` — Task 2, the keeper** (Decision 2): `productionSet`, `replacingOf`, `changeFailedIn` in `keeping/happenings.ts`;
+  `linesOf`, the band's `change-failed` and the keeper's email read them.
+- **`5716eb8` — Tasks 3, 3b and 4, and the review's fixes** (Decisions 3, 4, 7, 8, 9, and the review's): the `down` need's
+  `replacing` and `stopped`; the held fall (`tellFall`), the untold recovery, the look-start hold; `store.emailedAbout`;
+  `stoppedOf`; `asksFor` and `freedEmails`; `askedOf`'s `other` and the detail card's lines; the band's and the Overview's
+  presses; `check-keeping.ts` in the platform's order. The code was written while a HOLD stood and held as four patches,
+  applied one by one once FREE: each set of tests seen red with no patch (33: 26 of our server's, 7 of the page's), and green
+  only once its patch was in (server 26 → 24 → 18 → 12 → 0 after the final expectation; page 7 → 4 → 2 → 2 → 0).
+- An old card test (`screens.test.tsx`, *"an address that never answered…"*) pinned *"It never answered"* for a launched
+  address with a shape the platform never sends; it now reads 1.9.0's truth (Decision 6). Task 1's own run had not included
+  that file: found at Task 3's red run.
+
+## The review
+
+A fresh read-only review (a subagent of this session; no tests run, under the HOLD) of the three commits, the uncommitted tests
+and the held patches: **2 Critical** — Task 4's patch declared `out` twice (it would not compile); a crash loop ending with
+replacing stopped would never be emailed (an untold recovery made the next fall `again`). **3 Important** — a silent
+replacement's failure (no `instance.exited`: after a person's deploy, or a restart) would email *"a change didn't go live"*;
+`check-keeping.ts`'s check 7 sent a shape the platform never sends; an administrator's direct filing would still read as *"UBC's
+identity team asked for a change"*. **7 Minor** — the look in flight (6, fixed), the words after a stop (7: put to
+`manifest-coord3`, decided `3a94028`, Decision 9), the Preview's failed replacement (8: m199), two vacuous tests (9, fixed), the
+m178 `since` (10, fixed), an administrator's filing names no detail (11: FE-60's note), fixtures and an import (12, fixed). Every
+finding was checked in the code before it was acted on; none was argued.
+
+## Negative controls (each broken once, its test seen red, the file restored and `cmp`-equal)
+
+1. `tellFall`'s replacing check gone: green — the look-start hold covers it (two checks, by design); **with the look-start hold
+   gone too: the five held tests red.** 2. The untold recovery kept as a recovery: Issue 2's test red. 3. The look-start hold
+   gone: Issue 6's test red (a first try left it green: Prettier had split the condition, so the break never applied — seen by
+   `cmp`, then applied). 4. The stop never told: the two stop tests red. 5. m177's `theirs` always true: the two freed-email tests
+   red. 6. The Overview's press while replacing: green — the band draws a press only where `needWords` offers a button; **with
+   `needWords`' replacing branch gone too: both replacing tests red.** 7. `askedOf`'s `other` gone: the two m177 page tests red.
+   And Task 2's own (before the HOLD): the replacement's clause, the healthy that ends replacing, the stop said on its member.
+
+## Gates
+
+**`pnpm test` twice under FREE on `5716eb8`: 3550 tests in 118 files, both clean** (05:19:41–54 and 05:19:58–05:20:11 PDT);
+`pnpm typecheck` and `pnpm lint` clean; `prettier --check` clean on every file of ours. The acceptance scripts in mock mode:
+below, once `manifest-coord3` grants 7105.
+
+## Words, ours, for Rich
+
+- The band, while the platform replaces: *"We're starting it again."*
+- The band, once it has stopped: *"<App>: your students can't reach it, since <time>. It kept stopping, so we stopped starting it
+  again."* and, to an owner, *"Give it to your agent, then start it again once it’s changed."* with [Give this to your agent] and
+  [Start it again].
+- The email, once it has stopped: *"Your students can't reach <App>, since <time> on <day>. It kept stopping, so we stopped
+  starting it again: something in it needs changing first. From its page you can give what happened to your agent, then start it
+  again once it's changed:"*
+- The fact for a live address none of whose members answers: *"Your students can't reach it"*.
+- The Preview's last attempt for a member that stopped while it served: *"The same version. It answered, then stopped."*
+- m177's card: *"Another request is with the Manifest team"* / *"…with UBC’s identity team"*, *"This one can be asked for once
+  that’s answered."*; its email: *"<App>: you can ask for the new detail now"*, *"UBC's identity team answered another request for
+  <App>, not the one for the new detail "<title>" needs. You can ask for it now, from the conversation:"*, and *"The Manifest team
+  handed back another request for <App>, …"*.
+
+## For Rich
+
+- **Open (left so in `67fa118`):** a live member that stopped, with replacing stopped, while the rest of the set still serves is told
+  to nobody — as before A1 — though the app runs one copy short until it is deployed again.
+- **Decided for his review:** `67fa118` (the events' order, FE-62 in B's Task 5), `3a94028` (the words after a stop), and the
+  words above.
+
+## Not built, and why
+
+- **m198** (new): the outage fix's lead is told *"Manifest did not notice it stop"*, untrue of an exit the platform recorded
+  (model-facing). **m199** (new): the Preview says a failed replacement *"Didn't start"* (FE-62's second half).
+- The Fleet (never read); `InstanceSummary.serving` and the deploy's answer (nothing of ours reads them differently); a walk on
+  7100 (W5's).

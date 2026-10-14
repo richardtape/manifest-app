@@ -13,7 +13,8 @@ run's A4, with F6b's Task 15), and m167 at his *"yes"* (2026-10-13, the second c
 no longer applies), and twenty-five in a ninth (2026-10-13, the second coordinated run's W3: m64, and those of m150–m186 that
 needed no new words; m160 found already fixed; m178 written up as FE-59), and nine in a tenth with Rich's A2 (i) (2026-10-13, the
 second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m179, each with new words of ours; m177 written up
-as FE-60): see* Already fixed *and its dated entries.*
+as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4): see* Already fixed *and
+its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -234,8 +235,6 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). **Written up as FE-60** (the tenth round, W6): no event carries `requestedAttributes`, so our server's history cannot tell; placed by Rich in A1's sitting 5 (manifest `71928a2`), so it closes with W4's 1.9.0 adoption. | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | L | faculty-visible |
-| m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. **Written up as FE-59** (the ninth round, 2026-10-13: an API gap is a finding; whether the platform carries it is Rich's). | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`); `api-findings.md`'s FE-59. | S | faculty-visible |
 | m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
 | m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
 | m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
@@ -251,6 +250,14 @@ over `38f6f1b..3ba0cab`; its dated entry, below).
 |---|---|---|---|---|---|
 | m190 | W6's review, Minor 2 | **A wait that is Manifest's or an administrator's is still *needs you* everywhere but the building screen**: our server's chip knows no refusal code (`api/apps.ts`'s `chipOf`, through `waitsOnPerson`), so for `BUILD_MODEL_NONE` (m140), `SIGN_IN_REFUSED` and the `ADMIN` codes the Overview's row says *needs you*, the band has a `question` need, and the keeper sends the minute's *"…because we need you"* and the daily *"still waiting for you"*, while the card says *"That's Manifest's to put right, not yours."* Share the waits-on-others set between the server's `chipOf` and the page's `waitsOnOthers`. | `packages/server/src/api/apps.ts` (`chipOf`), `keeping/keeper.ts`; `packages/web/src/screens/building/needs.tsx` (`waitsOnOthers`). | M | faculty-visible |
 | m191 | W6's review, Minor 5 | **An open waiting page keeps its holder's old clause** (m173): `lineOf` reads production's registration fresh, but nothing republishes a waiting conversation's frame when the keeper hears `iam_registration.sent`, `.submitted` or `.returned`; a reload is right. Republish the app's waiting frames on those events. | `packages/server/src/api/events.ts` (`publishLine`), `keeping/keeper.ts`. | S | faculty-visible |
+
+**From W4, contract 1.9.0's adoption** (`manifest-app-190`, 2026-10-14, the second coordinated run; its dated entry, below, and
+[`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)).
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m198 | W4's Step 0 | **The outage fix's lead is told Manifest did not notice it stop**: *"Manifest did not notice it stop, so there is no record of why, and nothing it wrote while it ran can be read."* Since A1 a live member that exits has an Incident (`cause: exit`, its log tail, readable by our token at `low` and `medium`), so for an outage that was an exit the sentence is untrue and the fix could read that Incident, as the incident fix does. Model-facing only: no person reads it. | `packages/server/src/agents/lead.ts:234`; the outage fix in `build/round.ts`. | M | robustness |
+| m199 | W4's review, Minor 8 | **A replacement that failed is the students' tab's last attempt**: *"Didn't start, … Nobody lost anything."*, while our server calls the same Incident nobody's change; `cause: deploy` cannot tell a replacement's failed deploy from a person's. FE-62's second half (a replacement's deploy says it is one) would let the Preview pass it over. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -1671,6 +1678,29 @@ together 10 + 13, keeping 8 + 12 (20:35–20:39), `check-clocks.sh` 9/9 (20:39);
 
 **Left:** m177 (FE-60), m178 (FE-59); m190, m191 (new); m142, m187–m189 (7100); m97, m183, m68 (store changes); the L ones, and
 the lists before.
+
+### 2026-10-14 — W4: m177 and m178 closed by contract 1.9.0's landing, with FE-4's overlap (`manifest-app-190`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord3`, the second coordinated run's job W4 (`plans/2026-10-13-coordination-2.md`, its row): contract
+1.9.0 adopted (A1's sittings 4–6, closed at manifest `56c0a03`) and FE-4's overlap. Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md` — `c0f969e` (answer 7), `40c0f82` and `71928a2` (FE-59 and FE-60 in A1's sitting 5),
+and, decided by `manifest-coord3` under his delegation for his review, `67fa118` (how our server tells an exit's Incident) and
+`3a94028` (the words once the platform has stopped replacing). The record: [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md).
+
+**Closed** (each test-first, red seen first; `5716eb8`):
+- **m178** (FE-59 landed): a `recorded` `change_requested` with `changeRequestedFrom: 'active'` is the Manifest team filing a change
+  with UBC: UBC's to answer in the chip and the band (`changeWaitsOf`, since the filing), a change asked of the live registration
+  (`changeAskedOf`), and a line *"The Manifest team sent it on to UBC's identity team"* (✓ words), never *"UBC's identity team asked
+  for a change"* nor its owners' email (the review's Issue 5). From `submitted`, and before 1.9.0, as before.
+- **m177** (FE-60 landed): a change out that does not ask for a round's detail still holds the round (the platform refuses a draft
+  while one is out, so the chip's wait is true), but the detail card says *"Another request is with the Manifest team"* (or *UBC’s
+  identity team*), with F5b's days, and *"This one can be asked for once that’s answered."*; and when that change is answered or
+  handed back, its person is emailed *"<App>: you can ask for the new detail now"* — never that theirs was answered or came back.
+  Not reached: an administrator's direct filing names no detail on its event, so it is every round's, as before.
+
+**Ours, for Rich:** m177's three card lines and its email (subject and two bodies); the rest of W4's words are in its record.
+
+**New:** m198, m199 (*Still true*, above).
 
 ## Accepted as they are, by Rich
 
