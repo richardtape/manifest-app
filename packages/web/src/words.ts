@@ -1398,8 +1398,17 @@ export const words = {
      * 'Word count' to finish. It starts by itself.", the title between the two, a link to it.
      */
     waitingBefore: "Waiting for '",
-    waitingAfter: (forYou: boolean) =>
-      `' to finish${forYou ? ', which is waiting for you' : ''}. It starts by itself.`,
+    /** MINORS m173, ours, for Rich: a holder whose new detail is with the Manifest team or UBC. */
+    waitingAfter: (forYou: boolean, on?: 'team' | 'ubc') =>
+      `' to finish${
+        on === 'team'
+          ? ', which is waiting on the Manifest team'
+          : on === 'ubc'
+            ? ', which is waiting on UBC’s identity team'
+            : forYou
+              ? ', which is waiting for you'
+              : ''
+      }. It starts by itself.`,
     /** Ours: the chip at the top of a waiting conversation (waiting on someone). */
     waitingChip: 'Waiting its turn',
     /** Ours: between one conversation ending and the next starting. */

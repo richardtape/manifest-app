@@ -1,3 +1,4 @@
+import { changeWaitsOf, type ChangeWaits } from '../keeping/happenings.js'
 import type { Conversation, Run, Store } from '../store/db.js'
 import type { LineView } from './progress.js'
 
@@ -71,6 +72,19 @@ export function waitsOnPerson(
   }
 }
 
+/**
+ * F6b TASK 14 (D14.3): ON WHOM A ROUND STOPPED FOR A NEW DETAIL WAITS, while a change to production's
+ * registration is with the Manifest team or UBC (`changeWaitsOf`, from the kept history): null for any
+ * other conversation, or when the change is its person's to ask for.
+ */
+export function waitsOnOf(
+  run: Run | undefined,
+  change: ChangeWaits,
+): 'team' | 'ubc' | null {
+  if (change === null || run?.status !== 'needs-you') return null
+  return run.detail?.needs?.kind === 'detail' ? change.on : null
+}
+
 /** Where a waiting conversation is: its place, and who holds the app. Null unless it waits. */
 export function lineOf(
   store: Store,
@@ -81,20 +95,22 @@ export function lineOf(
   const waiting = store.waitingOn(conversation.projectId)
   const place = waiting.findIndex((c) => c.id === conversation.id) + 1
   const holder = holderOf(store, conversation.projectId, busy)
+  if (holder === undefined)
+    return { place: place === 0 ? waiting.length + 1 : place, holder: null }
+  const run = store.latestRun(holder.id)
+  // MINORS m173: its new detail with the Manifest team or UBC is theirs to wait on, not its person's.
+  const on =
+    holder.state === 'building'
+      ? waitsOnOf(run, changeWaitsOf(store.historyOf(conversation.projectId)))
+      : null
   return {
     place: place === 0 ? waiting.length + 1 : place,
-    holder:
-      holder === undefined
-        ? null
-        : {
-            id: holder.id,
-            title: holder.title,
-            by: { id: holder.personId, name: store.personName(holder.personId) },
-            waitingForYou: waitsOnPerson(
-              holder,
-              store.latestRun(holder.id),
-              busy(holder.id),
-            ),
-          },
+    holder: {
+      id: holder.id,
+      title: holder.title,
+      by: { id: holder.personId, name: store.personName(holder.personId) },
+      waitingForYou: on === null && waitsOnPerson(holder, run, busy(holder.id)),
+      ...(on === null ? {} : { waitingOn: on }),
+    },
   }
 }

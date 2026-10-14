@@ -137,7 +137,7 @@ export function WaitingScreen({
                 {holder.title}
               </a>
             )}
-            {w.waitingAfter(holder.waitingForYou)}
+            {w.waitingAfter(holder.waitingForYou, holder.waitingOn)}
           </p>
         )}
         {line === null ? null : <p>{w.place(line.place)}</p>}

@@ -467,6 +467,25 @@ describe('the line: a waiting conversation (Decision 5)', () => {
     expect(screen.getByText('Third in line.')).toBeTruthy()
   })
 
+  it('m173: a holder whose new detail is with the Manifest team or UBC is said as waiting on them, never for you', async () => {
+    const s = await conversation()
+    s.state({}, { line: { place: 1, holder: { ...HOLDER, waitingOn: 'ubc' } } })
+    await screen.findByText(
+      (_, el) =>
+        el?.tagName === 'P' &&
+        el.textContent ===
+          "Waiting for 'Word count' to finish, which is waiting on UBC’s identity team. It starts by itself.",
+    )
+    s.state({}, { line: { place: 1, holder: { ...HOLDER, waitingOn: 'team' } } })
+    await screen.findByText(
+      (_, el) =>
+        el?.tagName === 'P' &&
+        el.textContent ===
+          "Waiting for 'Word count' to finish, which is waiting on the Manifest team. It starts by itself.",
+    )
+    expect(text()).not.toMatch(/which is waiting for you/)
+  })
+
   it('between one ending and the next starting (no holder), it says it starts in a moment', async () => {
     const s = await conversation()
     s.state({}, { line: { place: 1, holder: null } })

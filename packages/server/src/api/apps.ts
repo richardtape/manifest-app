@@ -9,7 +9,7 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import type { Conversation, Run, Store } from '../store/db.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
-import { lineOf, waitsOnPerson } from './line-state.js'
+import { lineOf, waitsOnOf, waitsOnPerson } from './line-state.js'
 import { keepConversationToken, tokenIdOf } from './minted.js'
 import { secretNames } from './token-names.js'
 import type { Asked, DryRunEvidence, Outage } from './piece-state.js'
@@ -205,19 +205,6 @@ export function titleOf(words: string): string {
 
 /** What the platform refused, as the page is told: the token's, or the platform's absence. */
 const NOT_THE_TOKENS = new Set([401, 403, 404])
-
-/**
- * F6b TASK 14 (D14.3): ON WHOM A ROUND STOPPED FOR A NEW DETAIL WAITS, while a change to production's
- * registration is with the Manifest team or UBC (`changeWaitsOf`, from the kept history): null for any
- * other conversation, or when the change is its person's to ask for.
- */
-export function waitsOnOf(
-  run: Run | undefined,
-  change: ChangeWaits,
-): 'team' | 'ubc' | null {
-  if (change === null || run?.status !== 'needs-you') return null
-  return run.detail?.needs?.kind === 'detail' ? change.on : null
-}
 
 /** The five states, for a row of the app's conversations (`20-states.md`). */
 export function chipOf(

@@ -79,6 +79,11 @@ export interface LineView {
     id: string
     title: string
     waitingForYou: boolean
+    /**
+     * MINORS m173: its round stopped for a new detail whose change is with the Manifest team or UBC
+     * (D14.3): their wait, never its person's. Absent otherwise.
+     */
+    waitingOn?: 'team' | 'ubc'
     by: { id: string; name: string }
   } | null
 }

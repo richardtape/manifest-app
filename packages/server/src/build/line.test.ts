@@ -11,6 +11,7 @@ import {
   type Store,
 } from '../store/db.js'
 import { scratchDir } from '../store/testing.js'
+import { NO_DETAIL } from '../api/round-state.js'
 import { createLine, type Line } from './line.js'
 
 /**
@@ -289,6 +290,42 @@ describe('the line (Review Focus 1)', () => {
     s.store.saveRun(run(holder.id, 'working'))
     s.store.setState(holder.id, 'plan-ready')
     expect(forYou()).toBe(true)
+  })
+
+  it('m173: a holder stopped for a new detail whose change is with the Manifest team or UBC waits on them, never for its person', () => {
+    const s = setUp()
+    const holder = on(s, 'Holder', 'building')
+    s.store.saveRun({
+      ...run(holder.id, 'needs-you'),
+      detail: { ...NO_DETAIL, needs: { kind: 'detail', details: ['sn'] } },
+    })
+    const waiting = on(s, 'Waiting', 'waiting')
+    s.line.join(waiting)
+    const said = () =>
+      s.line.position(s.store.getConversation(waiting.id, ALICE.id)!)?.holder
+    // Nothing asked yet: theirs to ask, so it waits for them, as before.
+    expect(said()).toMatchObject({ waitingForYou: true })
+    expect(said()).not.toHaveProperty('waitingOn')
+    let n = 0
+    const heard = (type: string, detail: unknown) =>
+      s.store.addHistory({
+        id: `h-${++n}`,
+        projectId: PROJECT,
+        at: `2026-10-01T08:0${n}:00.000Z`,
+        type,
+        detail,
+      })
+    heard('iam_registration.sent', { environment: 'production', sentFrom: 'active' })
+    expect(said()).toMatchObject({ waitingForYou: false, waitingOn: 'team' })
+    heard('iam_registration.submitted', {
+      environment: 'production',
+      changeRequest: true,
+    })
+    expect(said()).toMatchObject({ waitingForYou: false, waitingOn: 'ubc' })
+    // Handed back: theirs again.
+    heard('iam_registration.returned', { environment: 'production', to: 'active' })
+    expect(said()).toMatchObject({ waitingForYou: true })
+    expect(said()).not.toHaveProperty('waitingOn')
   })
 
   it("a waiting conversation's frame follows its holder: its plan ready, the line says it waits for them", () => {
