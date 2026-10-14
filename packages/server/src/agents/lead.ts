@@ -15,7 +15,7 @@ export interface LeadView {
   /** The blueprint's knowledge pack, whole. */
   pack: string
   paths: string[]
-  /** The files it last read, NEWEST FIRST: they fill what is left of the cap. */
+  /** The files it last read or wrote, as they are now, NEWEST FIRST: they fill the cap's rest. */
   files: { path: string; content: string }[]
   /**
    * Everything the lead is sent, for the model it is sent to: CAPABLE_VIEW_CAP for the capable
@@ -25,6 +25,15 @@ export interface LeadView {
   step: BuildStep
   tries: Record<'build' | 'draft' | 'conflict', number>
   last: { kind: string; report: string } | null
+  /**
+   * W8: this round's landed commits, in order, kept with the run: `last` is one move's alone, and
+   * a lead that read after a commit forgot it and made it again (office-hour-slots, 18 times).
+   */
+  committed: {
+    sha: string
+    account: string
+    changes: { op: 'write' | 'delete'; path: string }[]
+  }[]
   /** Unread words of the person's, verbatim. */
   messages: string[]
   /** On Try a different way: the three that failed. */
@@ -117,6 +126,7 @@ export const CHANGE_PARAGRAPH = [
   'You are changing an app that already works, and people use it.',
   'Read each file before you rewrite it, and write it whole on what is there.',
   'Change only what the agreed change needs: keep everything else as it is.',
+  'Once what it asks for is committed, answer done.',
 ].join(' ')
 
 export const LEAD_PROMPT = [
@@ -124,7 +134,7 @@ export const LEAD_PROMPT = [
   "You write the app from the plan we agreed, on its blueprint. The stack is fixed: never add a package or a dependency, and never change package.json's dependencies or package-lock.json. If what they asked for needs a package the app does not have, say so plainly in your line, and build the rest.",
   'Never write a Dockerfile or an .npmrc, and never a build block in manifest.yaml: the blueprint owns how the app is built.',
   "The app is JavaScript, as ES modules, and server.js is its entry. A relative import names its file exactly, with its extension: './routes/posts.js'. Never put a secret in a file or a message.",
-  'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back.',
+  'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back. A file you committed this round is shown as you wrote it: you need not read it again.',
   "In manifest.yaml, declare data.classification every time, from UBC's four levels: low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords).",
   "An app at high or very-high asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml), and has no embedding model: default-chat and default-embed are approved only to medium, and the platform refuses a model approved below the app's level. If what they asked for needs one, say so plainly in your line, and build the rest.",
   'Each turn you answer with exactly one move:',
@@ -133,7 +143,7 @@ export const LEAD_PROMPT = [
   'In "line" and "account", describe what the person will see, in their words, never code: no file names, no paths, no technical words. "line" is what we are doing now, one short sentence, under 100 characters ("Writing the page students post on."); "account" is what changed ("Two pages, and the rule about who sees what"). Never say "it works".',
   'Ask the person only what only they can answer, and give a default whenever there is a sensible one, so the work goes on while they decide.',
   'For who may sign in and who is staff, ask the sign-in specialist (ask_cwl), then commit what it proposes. Its proposal stays in your view until you commit it: never ask it again for the same thing.',
-  'When the pages are written, answer done.',
+  'When what we agreed is committed (the pages of a new app, or what a change or a fix asks for), answer done. A file you committed this round is in the app as you wrote it: never commit the same change again.',
 ].join('\n')
 
 const STEPS: Record<BuildStep, string> = {
@@ -176,6 +186,23 @@ function proposalOf(proposal: LeadView['proposal']): string[] {
         '',
         "The sign-in specialist's proposal is too large to show beside the rest: ask it for fewer changes.",
       ]
+}
+
+/** W8: WHAT THIS ROUND COMMITTED, ONE LINE A COMMIT, in its own section: none, nothing said. */
+function committedOf(committed: LeadView['committed']): string[] {
+  if (committed.length === 0) return []
+  return [
+    '',
+    'What you have committed this round (each is in the app now, as you wrote it):',
+    ...committed.map(
+      (c) =>
+        `- ${c.sha.slice(0, 7)}: ${c.account} (${c.changes
+          .map((change) =>
+            change.op === 'delete' ? `deleted ${change.path}` : change.path,
+          )
+          .join(', ')})`,
+    ),
+  ]
 }
 
 const cut = (text: string, max: number) =>
@@ -289,6 +316,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
         ]
       : []),
     lastMove(view.last),
+    ...committedOf(view.committed),
     ...proposalOf(view.proposal),
     ...(view.settled && view.proposal === null
       ? [
@@ -308,7 +336,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
         ]
       : []),
     '',
-    'Files you have read, newest first:',
+    'Files you have read or written, as they are now, newest first:',
   ].join('\n')
   // Room for the line that names each file left out (sitting 6: never dropped without a word, and
   // never "read it alone", which sent the lead round its files in a loop).
@@ -327,7 +355,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
     notShown.length === 0
       ? []
       : [
-          `Read, and not shown for want of room: ${notShown.join(', ')}. The files above are the newest you read; one you read again comes to the front, and the oldest give way.`,
+          `Read or written, and not shown for want of room: ${notShown.join(', ')}. The files above are the newest you read or wrote; one you read again comes to the front, and the oldest give way.`,
         ]
   return [{ role: 'user', content: [head, ...shown, ...leftOut].join('\n') }]
 }

@@ -633,6 +633,7 @@ describe("the lead's view (Decision 3)", () => {
     step: 'pages',
     tries: { build: 0, draft: 0, conflict: 0 },
     last: { kind: 'commit', report: 'Committed 23ed148: added routes/posts.js.' },
+    committed: [],
     messages: ['Can a late post still count?'],
     failures: [],
     proposal: null,
@@ -706,7 +707,9 @@ describe("the lead's view (Decision 3)", () => {
     expect(user).toMatch(/proposal, not yet committed/i)
     expect(user).toContain(proposal.summary)
     for (const change of proposal.changes) expect(user).toContain(change.content)
-    expect(user).toContain('Read, and not shown for want of room: routes/b.js.')
+    expect(user).toContain(
+      'Read or written, and not shown for want of room: routes/b.js.',
+    )
     const none = lead
       .brief(view(files))
       .map((m) => m.content)
@@ -734,7 +737,9 @@ describe("the lead's view (Decision 3)", () => {
     expect(user).toContain(input.plan)
     expect(user).toContain(input.pack)
     expect(user).toContain(files[0]!.content)
-    expect(user).toContain('Read, and not shown for want of room: routes/a.js.')
+    expect(user).toContain(
+      'Read or written, and not shown for want of room: routes/a.js.',
+    )
     expect(user).not.toMatch(/read it alone/)
     expect(user).toContain('Can a late post still count?')
     expect(user).toContain('Committed 23ed148')
@@ -768,7 +773,7 @@ describe("the lead's view (Decision 3)", () => {
       .join('\n')
     expect(sent(view(files))).toBeLessThanOrEqual(VIEW_CAP)
     const left =
-      /Read, and not shown for want of room: ([^.]+(?:\.[a-z]+)?(?:, [^,.]+\.[a-z]+)*)\./.exec(
+      /Read or written, and not shown for want of room: ([^.]+(?:\.[a-z]+)?(?:, [^,.]+\.[a-z]+)*)\./.exec(
         small,
       )?.[1]
     const shownWhole = files.filter((f) => small.includes(f.content)).map((f) => f.path)
@@ -1151,6 +1156,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         step: 'pages' as const,
         tries: { build: 0, draft: 0, conflict: 0 },
         last: state.last,
+        committed: [],
         messages: [],
         failures: [],
         proposal: null,
@@ -1200,6 +1206,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         step: 'pages' as const,
         tries: { build: 0, draft: 0, conflict: 0 },
         last: state.last,
+        committed: [],
         messages: [],
         failures: [],
         proposal: null,

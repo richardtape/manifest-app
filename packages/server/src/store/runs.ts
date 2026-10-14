@@ -104,6 +104,16 @@ export interface RunDetail {
    */
   launched?: boolean
   /**
+   * W8: each commit of the lead's that landed this round, in order — its sha, its account, and
+   * what it wrote or deleted — for the lead's view, so it never makes a commit again for want of
+   * remembering it (office-hour-slots' loop). Absent on a run saved before it.
+   */
+  committed?: {
+    sha: string
+    account: string
+    changes: { op: 'write' | 'delete'; path: string }[]
+  }[]
+  /**
    * Minors m12: saved `interrupted` only because a restart forgot its token while it waited its
    * turn (`withoutToken`): no work was under way, so nothing of ours to report. False after a
    * restart under its work (`interruptedOnBoot`); absent on a run saved before it.

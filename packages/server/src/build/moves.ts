@@ -301,7 +301,7 @@ const askPerson = defineTool({
 const done = defineTool({
   kind: 'done',
   describe:
-    'done { line, cannot, account }: the pages are written. account is what changed this round, as one sentence the person reads ("Word counts appear as students write, and beside each response."). cannot is what they asked for that needs a piece we cannot install, in their words ("the formatted text box"), or null.',
+    'done { line, cannot, account }: what we agreed is committed. account is what changed this round, as one sentence the person reads ("Word counts appear as students write, and beside each response."). cannot is what they asked for that needs a piece we cannot install, in their words ("the formatted text box"), or null.',
   input: z.object({
     line: LINE,
     cannot: z.string().min(1).max(120).nullable(),

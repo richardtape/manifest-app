@@ -767,7 +767,9 @@ describe('the five steps, each on its own signal (Decision 5)', () => {
       () => leadPrompts(onprem).length >= 2,
       () => onprem.did,
     )
-    expect(leadPrompts(onprem)[1]).toMatch(/Read, and not shown for want of room: /)
+    expect(leadPrompts(onprem)[1]).toMatch(
+      /Read or written, and not shown for want of room: /,
+    )
     expect(
       Object.values(BIG).filter((c) => leadPrompts(onprem)[1]!.includes(c)).length,
     ).toBeLessThan(3)
@@ -1178,6 +1180,33 @@ describe('someone else changed the app (SOURCE_CONFLICT)', () => {
       '3'.repeat(40),
     ])
     expect(leadPrompts(h)[1]).toMatch(/someone else changed/i)
+  })
+
+  it('W8: after it, no file is shown as it was (none is as it is now) until it is read again; a commit before it is still said', async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [read('server.js'), commit(), commit(), read('routes/weeks.js'), done()],
+      },
+      tree: (n) => ({ commitSha: `${n}`.repeat(40) }),
+      commit: (n) => {
+        if (n === 2) throw new PlatformRefusal('SOURCE_CONFLICT', 409)
+      },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    const prompts = leadPrompts(h)
+    // Before it: the file read, and the page committed.
+    expect(prompts[2]).toContain('--- server.js')
+    expect(prompts[2]).toContain(`--- public/weeks.html\n${PAGE}`)
+    // After it: neither, though the commit before it is still in the app, and said.
+    expect(prompts[3]).toMatch(/someone else changed/i)
+    expect(prompts[3]).not.toContain('--- server.js')
+    expect(prompts[3]).not.toContain('--- public/weeks.html')
+    expect(prompts[3]).toMatch(
+      /^- c100000: One page listing the weeks \(public\/weeks\.html\)$/m,
+    )
+    // Read again, it is shown again.
+    expect(prompts[4]).toContain('--- routes/weeks.js')
   })
 })
 
@@ -1664,6 +1693,32 @@ describe('a restart (Review Focus 3)', () => {
     )
     expect(second.sessionStarts[0]?.token).toBe(NEW_TOKEN)
     expect(second.store.latestRun(first.id)?.sessionIds).toEqual(['session-1', 'after-1'])
+  })
+
+  it("W8: interrupted after a commit, Carry on's first move still says what this round committed (kept with the run)", async () => {
+    const first = await startedRound({
+      script: { lead: [read('server.js'), commit(), read('routes/weeks.js')] },
+    })
+    // The fourth move is asked, and never answered: the server ends there.
+    await until(
+      () => leadPrompts(first.h).length === 4,
+      () => first.h.did,
+    )
+    const second = harness(
+      { script: { lead: [] }, sessionIds: 'after' },
+      first.h.file,
+      first.h.store,
+    )
+    second.rounds.interruptedOnBoot()
+    second.rounds.carryOn(second.store.getConversation(first.id, ALICE.id)!, NEW_TOKEN)
+    await until(
+      () => leadPrompts(second).length === 1,
+      () => second.did,
+    )
+    expect(leadPrompts(second)[0]).toMatch(/What you have committed this round/)
+    expect(leadPrompts(second)[0]).toMatch(
+      /^- c100000: One page listing the weeks \(public\/weeks\.html\)$/m,
+    )
   })
 
   it('reaching the front of the line with no token held (withoutToken): interrupted, marked forgotten, since no work was under way (m12)', () => {
@@ -2571,6 +2626,85 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     const prompt = await firstPrompt(h)
     expect(prompt).toContain(`- "${WORD_COUNT}"`)
     expect(prompt).toMatch(/auth\.attributes[^\n]*: givenName$/m)
+  })
+
+  /** W8: the fix, as office-hour-slots' first commit wrote it (467d4bc), and the commit that made it. */
+  const FIXED =
+    "import express from 'express'\nconst app = express()\n// any time this week\n"
+  const FIX_ACCOUNT = 'Times on any day of this week are taken'
+  const commitFix = () =>
+    commit([write('server.js', FIXED)], {
+      line: 'Taking times on any day of this week.',
+      account: FIX_ACCOUNT,
+    })
+
+  it("W8: a change's commit stays in the lead's view after the read that follows it, with its account and its file, so it is never made again (office-hour-slots' loop, 7329-495E)", async () => {
+    const { h, id } = started(
+      {
+        script: {
+          lead: [read('server.js'), commitFix(), read('routes/weeks.js'), done()],
+        },
+        files: { 'docs/plan.md': TREE_PLAN },
+        autoBuild: true,
+      },
+      agreedChange,
+    )
+    await untilStatus(h, id, 'done')
+    const prompts = leadPrompts(h)
+    expect(prompts).toHaveLength(4)
+    for (const prompt of prompts.slice(0, 2))
+      expect(prompt).not.toMatch(/What you have committed this round/)
+    // After the read that follows the commit, the run's last move is that read: the commit is
+    // still said, in its own section.
+    for (const prompt of prompts.slice(2)) {
+      expect(prompt).toMatch(/What you have committed this round/)
+      expect(prompt).toMatch(
+        new RegExp(`^- c100000: ${FIX_ACCOUNT} \\(server\\.js\\)$`, 'm'),
+      )
+    }
+  })
+
+  it('W8: a file the lead committed stays in its view as it wrote it, never to be read again to be seen; a read after it comes first', async () => {
+    const { h, id } = started(
+      {
+        script: {
+          lead: [read('server.js'), commitFix(), read('routes/weeks.js'), done()],
+        },
+        files: { 'docs/plan.md': TREE_PLAN },
+        autoBuild: true,
+      },
+      agreedChange,
+    )
+    await untilStatus(h, id, 'done')
+    const prompts = leadPrompts(h)
+    // Straight after the commit, with no read between: the file as committed, never as it was.
+    expect(prompts[2]).toContain(`--- server.js\n${FIXED}`)
+    expect(prompts[2]).not.toContain(FILES['server.js'])
+    // A read after it: both shown, the newest first.
+    const after = prompts[3]!
+    expect(after).toContain(`--- server.js\n${FIXED}`)
+    expect(after.indexOf('--- routes/weeks.js')).toBeLessThan(
+      after.indexOf('--- server.js'),
+    )
+  })
+
+  it('W8: a change ends once what it asks is committed: its paragraph and the rules say so, and never to commit the same change again', async () => {
+    const { h } = started(
+      { script: STRAIGHT, files: { 'docs/plan.md': TREE_PLAN } },
+      agreedChange,
+    )
+    const prompt = await firstPrompt(h)
+    expect(prompt).toContain('Once what it asks for is committed, answer done.')
+    expect(prompt).toMatch(/never commit the same change again/i)
+    const { h: fix } = started({ script: STRAIGHT }, fixing)
+    expect(await firstPrompt(fix)).toContain(
+      'Once what it asks for is committed, answer done.',
+    )
+    // A first round has the rules, not the change's paragraph.
+    const { h: first } = started({ script: STRAIGHT })
+    const firstRound = await firstPrompt(first)
+    expect(firstRound).toMatch(/never commit the same change again/i)
+    expect(firstRound).not.toContain('Once what it asks for is committed, answer done.')
   })
 
   it("a fix's round starts at the pages, no plan agreed, with staging's incident in its view", async () => {

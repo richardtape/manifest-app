@@ -542,8 +542,12 @@ export function createRounds(deps: RoundDeps): Rounds {
   async function readTree(live: Live) {
     const tree = await source.tree(live.token, live.projectId)
     record(live, 'getTree', tree.commitSha, null)
-    // Someone else's commit since: nothing the lead read is as it is now (F4 Decision 9).
-    if (tree.commitSha !== live.base) live.known.clear()
+    // Someone else's commit since: nothing the lead read is as it is now (F4 Decision 9), so
+    // nothing it read or wrote is shown as it was (W8).
+    if (tree.commitSha !== live.base) {
+      live.known.clear()
+      live.files = []
+    }
     live.base = tree.commitSha
     live.paths = tree.paths.map((entry) => entry.path)
     const packageJson = await source.file(
@@ -854,6 +858,12 @@ export function createRounds(deps: RoundDeps): Rounds {
           if (!live.paths.includes(change.path)) live.paths = [...live.paths, change.path]
           if (change.path === 'package.json') live.packageJson = parsed(change.content)
         }
+        // W8: what it wrote stays in its view, as it is now, newest first: dropped, the lead read
+        // it again to see it, and with no memory of the commit made it again (office-hour-slots).
+        const written = changes.flatMap((change) =>
+          change.op === 'write' ? [{ path: change.path, content: change.content }] : [],
+        )
+        live.files = [...written, ...live.files]
         for (const change of changes) live.known.add(change.path)
         d.landed = true
         live.landed = changes
@@ -952,6 +962,15 @@ export function createRounds(deps: RoundDeps): Rounds {
                   ...changes.map((c) => c.path),
                 ],
               }
+              // W8: and for the lead, kept with the run (its last move is one move's alone).
+              d.committed = [
+                ...(d.committed ?? []),
+                {
+                  sha: live.base,
+                  account,
+                  changes: changes.map(({ op, path }) => ({ op, path })),
+                },
+              ]
             }
             return result
           },
@@ -978,6 +997,7 @@ export function createRounds(deps: RoundDeps): Rounds {
         conflict: live.run.tries['conflict'] ?? 0,
       },
       last: state.last,
+      committed: d.committed ?? [],
       messages: words.slice(d.heard).map((word) => word.text),
       failures: d.failures,
       proposal: live.proposal,
