@@ -118,7 +118,7 @@ checklist item (`privacy-assessment`, `iam-registration`; staging has none):
 | the assessment sent back (`draft` again; **M1**) | needs you | *"The Privacy Office sent it back. The Manifest team will be in touch about why."* · check it and send it again |
 | run out (`expired`) | needs you | *"Its registration has run out. Check it again and send it."* |
 | done (`approved` / `active`, its item met) | steady | *"Approved 3 October"* / *"Registered 3 October"* |
-| done on its record, unmet on the checklist | waiting on someone | F5's (S3): *"With the Manifest team."* · *"The newest version needs it changed."* |
+| done on its record, unmet on the checklist | waiting on someone | F5's (S3): *"With the Manifest team."* · *"The newest version needs it changed."* **Replaced for the students' address by F5b Task 9** (Rich's I1 (a), 2026-10-09, `6a4ae2a`): *needs you*, [Start] drafting the change, [Send it to the Manifest team]; covering what goes live while a change is in flight, done (the platform's F16(b)) |
 | an app that signs nobody in (**M2**) | steady | both registrations: *"Not needed: it doesn't sign anyone in."* |
 | a state from a newer contract | not yet | F5's *"We can't tell…"*: only what is true |
 

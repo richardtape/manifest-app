@@ -59,7 +59,7 @@ administrator to sign off the version on trying-out. Walk-through moments **10 a
 | 3 | 5, 6 | **Part two, when FE-46 lands.** The *Privacy answers* agent, our store's next version and its routes; the assessment's card: **[Start]**, the disclosure, the fields, **[Send it to the Manifest team]** | **done 2026-10-08** (`manifest-app-w5`, the coordinated run's A5, mock mode, on the branch `a5-f5b-s3`): FE-46 adopted as it landed (our names matched; Rich's (ii), every gap answered, retires *"Only the Privacy Office can answer this one"*), F6's *what happened* and the steps' hand-back (`49a57ed`, `a03ac6c`); Task 5 (`6c02248`), Task 6 (`6ece1dc`), each **(S3)**; the review's I1–I4 (`87aeffb`); the seven acceptance scripts and the walk in mock mode; m151–m164 |
 | 4 | 7 | The registrations' cards: the plain words, **[Take it out]**, stale drafts, every refusal; F5's admission gone for good | **done 2026-10-08** (`manifest-app-w6`, the coordinated run's A6, mock mode, on the branch `a6-f5b-s4`): Task 7 (`fa08f83`) **(S4)**; Rich's hand-back email (`733d127`); the review's I1, M3, M8 (`535ade5`); the seven acceptance scripts and the walk in mock mode; FE-56; m165–m171; m172 found and fixed (`9b8307f`) |
 | 5 | 8 | **The acceptance:** `scripts/check-clocks.sh` in mock mode; the whole-branch review; the walk on 7100 at Rich's word; **Rich's click**. **Alone, and last** | **done 2026-10-13: F5b EXECUTED** (`manifest-app-w8`, the coordinated run's A8). Half one, mock mode, 2026-10-08: `scripts/check-clocks.sh` (`078cf86`) 9/9, each check red under its own control; the whole-branch review (no Critical; I2, I3, M1, M4, M5 fixed `def891e`; I1 Rich's (a), a follow-up); the seven and `check-clocks.sh`; the walk against the mock. Half two, edge mode on 7100, 2026-10-09: the joint walk with F6b sitting 7 on `a8-clocks-1` (`scripts/walk/clocks-7100.ts`, `4c7c093`), a defect found there and fixed (`be5c376`); **Rich's click, 2026-10-13** (after the platform's FE-57 fix, `5869070`): his own app `reading-updates` made, sent through all three steps, signed off, launched, a new detail asked and agreed: *"All worked, no notes"* |
-| 6 | 9 | **A follow-up, after F5b (Rich's I1 (a), `6a4ae2a`), when the platform's F16(b) lands:** the students' address *needs you* when UBC's registration in force no longer covers what goes live, **[Start]** drafting the change and **[Send it to the Manifest team]**; production's step read by its item while UBC's registration is in force (F16(b)) | **in progress** (`manifest-app-i1`, the second coordinated run's W2, mock mode, on the branch `w2-i1a`): Task 9 written at its Step 0 |
+| 6 | 9 | **A follow-up, after F5b (Rich's I1 (a), `6a4ae2a`), when the platform's F16(b) lands:** the students' address *needs you* when UBC's registration in force no longer covers what goes live, **[Start]** drafting the change and **[Send it to the Manifest team]**; production's step read by its item while UBC's registration is in force (F16(b)) | **done 2026-10-13** (`manifest-app-i1`, the second coordinated run's W2, mock mode, on the branch `w2-i1a`): Task 9 written at its Step 0 (`c36f515`), built (`a8e6af9`) **(S6)**; the fresh review's I1 and the re-review's Important fixed (`1a82cf0`, `0c088b5`: a change asking UBC for nothing new says the way out, trying-out); the seven acceptance scripts and `check-clocks.sh` in mock mode; the walk at 1440 and 375 (35/35, 15/15); m195–m197 |
 
 **Part one runs after F6 is executed** (the roadmap's order). Part two runs when FE-46 has landed on the platform
 (**confirmed by Rich**, manifest `ddc76d7`; a spec action is applied, then a sitting builds it); its acceptance needs the
@@ -991,6 +991,21 @@ changeForAttribute(projectId: string, name: string): Promise<{ id: string } | nu
 ruling:** 2026-10-09, 11:24 (`6a4ae2a`), the whole-branch review's I1, **(a)**: *needs you*, with a press that drafts the
 change and offers *[Send it to the Manifest team]*, new words his to see (rejected: (b) inside A8; (c) as built).*
 
+> **(S6) Built 2026-10-13 (sitting 6, `a8e6af9`; the fresh review's fixes `1a82cf0` and the re-review's `0c088b5`; the dated
+> entry *Sitting 6*).** Where this task's text no longer holds: **D9.6 (the review's I1): a change asking UBC for nothing
+> new is nothing to send or start again.** The platform draws a change from the newest valid manifest and refuses one that
+> asks for exactly what UBC registered, at the same ACS and SLO (`LAUNCH_CHANGE_EMPTY`), while the version on trying-out may
+> still ask more (I1's own case: built before UBC registered production). So `asksNothingNew` (pure, the platform's rule)
+> makes a drawn change on the record *needs you* with no press, and the card says the way out, *"Your newest version needs
+> nothing more from UBC's identity team: put it on your trying-out address."* before *Trying out*: told by structure **only
+> while the newest version is still the one it was drawn from** (the re-review: `draftedOf` hands it to `staleFor`, so a
+> newest version moved on since reads *"Your app has changed since this was drafted."* with [Draft it again]), and by
+> `LAUNCH_CHANGE_EMPTY` on [Send] or `LAUNCH_NOT_CWL` on [Start] while the reading stands as it was. **Only an `unmet` item
+> is I1** (a verdict neither met nor unmet holds nothing back, as before F16(b)); in force and met, a state we do not know
+> says nothing of a change, and `submitted` reads *"A change is with UBC's identity team."*; `inForce` answers a boolean; a
+> later step's phrase is *"not started yet"*, never the team's; the assessment's unreachable `done-unmet` (D9.5) shares the
+> new `needsChange` sentence. Every new word is ours, for Rich.
+
 **What landed (F16(b), read at `3026a75`; no contract change: no operation, field, code or event).** §13's `iam-registration`
 item, for a first launch, reads **UBC's registration in force** (`launch/records.ts`'s `registrationInForce`: `registeredAt`
 set and the state not `expired`; a lapse clears `registeredAt`), the predicate a launched app's item already used:
@@ -1054,6 +1069,7 @@ alone, `change-before-launch` reads *"With the Manifest team · sent …"*, wait
 | I1 (a): the card's meta, replacing *"The newest version needs it changed."* (what goes live is trying-out's, not the newest) | *"The version on your trying-out address needs it changed."* |
 | I1 (a): the card's note | *"Start the change, check it, then send it to the Manifest team."* |
 | D9.1: production done, a change in flight (the line's meta) | *"A change is with the Manifest team."* · *"A change is with UBC's identity team."* · *"UBC's identity team asked about a change."* |
+| **(S6)** D9.6: a change asking UBC for nothing new, the card (before *Trying out*) | *"Your newest version needs nothing more from UBC's identity team: put it on your trying-out address."* |
 
 The chip is *"Needs you"* and the label *"Registered 14 September"* (both today's). After the send, today's `sent` row:
 *"With the Manifest team · sent 13 October · waiting since today"* · *"They send it on to UBC's identity team."*
@@ -1079,7 +1095,7 @@ export function inForce(record: Step['record']): boolean
 export function staleOf(input: { /* … */; change?: boolean }): Stale
 ```
 
-- [ ] **Step 1: Tests, failing first.**
+- [x] **Step 1: Tests, failing first.**
   - **`stepOf('production')`, in force** (the fixture: `active`, sent 10 September, registered 15 September UTC):
     - item **unmet**, nothing drawn since → `needs-change`, `attention`, owner *you*, chip *"Needs you"*, label *"Registered
       14 September"*, meta and note the new words, `action: 'start'`;
@@ -1107,21 +1123,21 @@ export function staleOf(input: { /* … */; change?: boolean }): Stale
     *"A change is with the Manifest team."*. The test pinning *"With the Manifest team"* · *"The newest version needs it
     changed."* is replaced by I1 (a)'s.
   - `machineryIn` empty over the new words; `words.test.ts` holds them free of *confidential*.
-- [ ] **Step 2: Red.** **Step 3: Implement.**
-- [ ] **Step 4: Green; controls**, each restored by `cmp`: in force read as `active` alone (`change-before-launch`'s line
+- [x] **Step 2: Red.** **Step 3: Implement.**
+- [x] **Step 4: Green; controls**, each restored by `cmp`: in force read as `active` alone (`change-before-launch`'s line
   waits again: red); `needs-change`'s action `null` (the [Start] test red); `staleOf`'s `change` ignored (the
   held-to-`getSpec` test red); the met branch removed (the change's done lines red).
-- [ ] **Step 5: Walk it against the mock** (`scripts/walk/`, 1440 and 375; our server and mock from the worktree under
+- [x] **Step 5: Walk it against the mock** (`scripts/walk/`, 1440 and 375; our server and mock from the worktree under
   `manifest-coord3`'s 7105 grant): `approved` with the checklist's `iam-registration` rewritten `unmet` (DevTools `Fetch` at
   the response stage): the card *needs you*, [Start] → the change drawn, in our words → [Send it to the Manifest team],
   **the send's request carrying the drawn draft's `generatedAt`** (the mock remembers nothing, so its answer is not the
   proof); `change-before-launch`: three done lines, the change's whereabouts on the third, *[Let your students in]*. At
   every stage one clock card at most, its children inside it, no machinery outside a closed disclosure.
-- [ ] **Step 6: The review** (fresh, read-only, superpowers:requesting-code-review): Critical and Important fixed
+- [x] **Step 6: The review** (fresh, read-only, superpowers:requesting-code-review): Critical and Important fixed
   test-first; Minor recorded.
-- [ ] **Step 7: The gates**: typecheck, lint, format on our files; `pnpm test` twice, each gated on the platform's flag; the
+- [x] **Step 7: The gates**: typecheck, lint, format on our files; `pnpm test` twice, each gated on the platform's flag; the
   seven acceptance scripts and `check-clocks.sh` in mock mode under the grant.
-- [ ] **Step 8: Commit** `feat(web): I1 (a) — the students' address needs you when UBC's registration no longer covers what
+- [x] **Step 8: Commit** `feat(web): I1 (a) — the students' address needs you when UBC's registration no longer covers what
   goes live: [Start] drafts the change, [Send it to the Manifest team] sends it; F16(b) read`; the close-out (this table,
   the dated entry; ORIENTATION's and the roadmap's lines to `manifest-coord3`, Rich's answer 10).
 
@@ -1674,3 +1690,68 @@ who asked for the sign-off (nothing reads a request back: the row says *asked*).
   8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13, keeping 8 + 12, then `check-clocks.sh` 9/9
   with the mock at `drafted`; our server's log: no `INTERNAL`, no foreign key. 7105 rests in **mock mode** from the main checkout,
   our mock in its default stage.
+
+### 2026-10-13 — Sitting 6: Task 9, I1 (a), with the platform's F16(b) read (session `manifest-app-i1`, the second coordinated run's W2, mock mode)
+
+- **Why, and how:** job W2 of the second coordinated run (`2026-10-13-coordination-2.md`, its row), at `manifest-coord3`'s GO.
+  Rich's words: manifest's `docs/superpowers/2026-09-30-decisions.md`, the entries of 2026-10-09 11:24 (`6a4ae2a`: the
+  whole-branch review's I1, **(a)**) and 2026-10-13 16:01 (`c0f969e`: answer 3 put F16(b)'s build in A1's sitting 2, answer 7
+  places W2, answer 10 gives ORIENTATION and the roadmap to the coordinator, answer 11 accepted our earlier words), with his
+  ~18:14 words (`40c0f82`). **G5 met before a line was built:** F16(b) on manifest's `main` (`3bcb269`, the mock's `0c7a2a3`,
+  A1's sitting 2 closed at `3026a75`); contract `1.8.0` unchanged (`7a0e47c`). Executed natively in the worktree
+  `/Users/rich/Developer/manifest-app-w2`, branch `w2-i1a`, cut from `main` at `38f6f1b`; every Vitest run gated on the
+  platform's flag (FREE throughout).
+- **Step 0:** Task 9 written in full (`c36f515`), as F6b's Tasks 14 and 15 were: what F16(b) moved (`registrationInForce`: an
+  in-force registration covering the release serving staging is met whatever change is in flight; uncovered, unmet since the
+  change's send), when I1's case arises (a release built before production's `registeredAt`, or a moved `auth.callback` or
+  `auth.logout`), Decisions D9.1–D9.5, the words.
+- **Built** (`a8e6af9`), test-first: production's step read by its item while UBC's registration is in force: met → done,
+  its line saying where a change is (so the mock's `change-before-launch` reads three done lines under an offered *[Let your
+  students in]*, never *"With the Manifest team"*, waiting); unmet with nothing asked → **`needs-change`, needs you**, the
+  card's own [Start] drafting the change, then *What it asks UBC for* and [Send it to the Manifest team]; a change drawn since
+  it last went anywhere, or handed back, theirs to check and send; a change's draft held against `getSpec` (D9.4).
+- **The fresh review** (Opus, read-only, `38f6f1b..a8e6af9`): **no Critical**. **I1, Important, fixed** (`1a82cf0`): the
+  platform draws a change from the newest valid manifest and refuses one asking nothing new (`LAUNCH_CHANGE_EMPTY`), while
+  trying-out's version may still ask more, so *[Take it out]*, or a newer version already without the attribute, led to a
+  [Send] refused every time under *Needs you*: now the way out is said (D9.6, the task's (S6) note). M1–M4, M6 and M7 fixed
+  with it; **M5 for Rich** (below). **The re-review of `1a82cf0`: one Important, fixed** (`0c088b5`): the *nothing new* verdict
+  was never read against the newest version again, so a version moved on since (an attribute added back; a callback moved,
+  which no build check reads) kept a sentence no longer true with nothing to press; now it is *changed*, with [Draft it
+  again]. Its Minor recorded: **m197**.
+- **Controls**, each red, then restored by `cmp`: in force read as `active` alone (3 red); `needs-change`'s action `null` (3,
+  then 6); `staleOf`'s `change` ignored (1); the met branch removed (12); *asks nothing new* read as ready (1); the way out
+  never drawn (4); a refusal's code ignored (2); M2's verdict (1); M3's phrase (1); `draftedOf` ignoring the change (2); the
+  way out before the stale word (3); the change not the card's to read (4).
+- **The gates** on `0c088b5`: typecheck, lint and format clean; `pnpm test` **3423/3423 in 118 files, twice** under FREE (3396
+  before; Task 9's 27); `pgrep -fl vitest` clear of ours.
+- **The acceptance**, in mock mode from the worktree on a fresh `.data`, our mock from the worktree, at `manifest-coord3`'s
+  *"7105 is yours"* (18:53–19:05; main's trees stopped by pid, restored after): `check-seeing.sh` 8/8, `check-going-live.sh` 8/8,
+  `check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh` 10 + 13, `check-keeping.sh`
+  8 + 12, each exit 0; then the mock at `drafted` and `check-clocks.sh` 9/9. Our server's log: no `INTERNAL`, no foreign key.
+  Kept as `app-w2-i1a-acceptance.sqlite` in the main checkout's `.data`.
+- **Step 5, the walk against the mock** (`scripts/walk/`, its script in the session's scratchpad, 1440 and 375): **`approved`
+  with the checklist's `iam-registration` rewritten unmet** (no mock stage plays it), 35/35: one clock card, *Needs you*,
+  *"Registered 14 September · The version on your trying-out address needs it changed."*, the note, [Start] → the change
+  drawn in our words inside its card → [Send it to the Manifest team], **the send's body exactly `{ draftGeneratedAt }` of the
+  drawn draft** → *"With the Manifest team · sent 13 October · waiting since today"* · *"They send it on to UBC's identity
+  team."*; a drawn change asking nothing new → no press, the way out and *Trying out* inside the card. **`change-before-launch`**,
+  15/15: no clock card, three done lines, *"Registered 14 September · A change is with the Manifest team."*, *[Let your
+  students in]* offered. No machinery outside a closed disclosure or a hostname; everything fits. **A walk control:**
+  `change-before-launch` with in force read as `active` alone, red (*"A change is with the Manifest team."* never drawn),
+  restored. **No page defect**; two readings recorded as m195 and m196.
+- **Not seen:** I1's case on the real platform (7100: a release built before production's registration is recorded; W5's walk
+  if it meets one), and the platform's real draft of a change while in force.
+- **Ours, for Rich (new words):** *"The version on your trying-out address needs it changed."* (replacing F5's *"The newest
+  version needs it changed."*), *"Start the change, check it, then send it to the Manifest team."*, the done line's *"A change
+  is with the Manifest team."* / *"A change is with UBC's identity team."* / *"UBC's identity team asked about a change."*, and
+  the way out, *"Your newest version needs nothing more from UBC's identity team: put it on your trying-out address."*
+- **For Rich (the review's M5):** in force and met with UBC's questions on a change, the step is done and its line says
+  *"UBC's identity team asked about a change."*: steady, no press, no need raised (D9.1: nothing on *Going live* waits on it).
+  It names something that is the person's to answer, with nowhere on *Going live* to answer it (a change from a conversation
+  is answered on its detail card, A7's).
+- **For the platform** (through `manifest-coord3`, to its sitting 5, which edits the file): `launch/records.ts`'s `drawnFrom`
+  says *"the release serving staging cannot ask for what UBC has not registered — its build is refused until UBC registers
+  it"*; that is false for a release built before production's `registeredAt` (I1's case) and for a moved callback. Not an
+  FE: the API gives us what we need.
+- **New minors:** m195 (at 375 the card's clock label wraps to three lines), m196 (a refusal's way out under the step's
+  *"Start the change…"* note), m197 (a refusal's way out held while the record stands).
