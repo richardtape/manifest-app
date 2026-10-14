@@ -1650,7 +1650,10 @@ the review's Minor 8 (its clause removed; its lapse branch removed). Every sourc
 
 **The gates:** at `d22dc01`, `pnpm test` **3454 tests in 118 files, twice under FREE** (18:56:17, 18:56:36; 3396 at `38f6f1b`:
 58 new), `pnpm typecheck`, `pnpm lint`, prettier on every file touched, all clean. Contract 1.8.0, unchanged (F16(b)'s mock
-change, manifest `0c7a2a3`, beside it).
+change, manifest `0c7a2a3`, beside it). **Rebased** onto `82e20ea` (W2's I1 (a), merged at `55771e0`, and the coordinator's
+sweep: one conflict, this file's *Still true* tail, both kept) and FE-60's placement recorded (`95c3326`): `pnpm test` **3481
+tests in 118 files, twice under FREE** (20:34:02, 20:34:20, after the platform's sitting 3 HOLD), typecheck, lint and prettier
+clean.
 
 **The acceptance**, in mock mode, from the worktree at `d22dc01` on a fresh `.data`, against our mock from the worktree (main's
 trees stopped by pid at `manifest-coord3`'s *"7105 is yours"*, 19:05, after W2 handed them back): `check-seeing.sh` 8/8,
@@ -1659,7 +1662,10 @@ trees stopped by pid at `manifest-coord3`'s *"7105 is yours"*, 19:05, after W2 h
 must exist before it runs: the mock writes it at its first request). Our server's log held no `FOREIGN KEY` or `INTERNAL`. The
 mock streams no `ai.models_withdrawn` and no registration event, so A2's (i), m171, m173, m174 and m176 are seen in their tests
 alone. Its database is kept as `app-w6-minors10-acceptance.sqlite`. Main's mock mode restored from the main checkout (19:13)
-and both ports handed back.
+and both ports handed back. **Again on the rebased tree** (`95c3326`, at `manifest-coord3`'s second grant: W2's and this
+round's `words.ts` met there first), a fresh `.data`: seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12,
+together 10 + 13, keeping 8 + 12 (20:35–20:39), `check-clocks.sh` 9/9 (20:39); no `FOREIGN KEY` or `INTERNAL`; kept as
+`app-w6-minors10-acceptance-2.sqlite`; main's mock mode restored (20:41).
 
 **No walk in a browser**: the GO asked none; the cards' and emails' words are held by their tests (jsdom and pure).
 
