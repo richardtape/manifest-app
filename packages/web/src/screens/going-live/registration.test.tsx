@@ -335,6 +335,21 @@ describe('what it asks UBC for, in our words (Decision 14)', () => {
     expect(screen.getByRole('button', { name: r.takeOut })).toBeTruthy()
   })
 
+  it('m168: when Manifest read only part of the app, nothing found is said as nothing found, never as fact; [Take it out] still offered', () => {
+    show(
+      'staging',
+      drafted('staging', GENERATED, {
+        ...fixtures.registrationPackage('staging', 'assessed', GENERATED),
+        usedAtTruncated: true,
+      }),
+    )
+    expect(screen.getByText(r.unusedPartly(r.attributes.givenName))).toBeTruthy()
+    expect(screen.queryByText(r.unused(r.attributes.givenName))).toBeNull()
+    expect(
+      screen.getByRole('button', { name: r.takeOut }).getAttribute('aria-describedby'),
+    ).toBeTruthy()
+  })
+
   it('every attribute read: no [Take it out]', () => {
     show(
       'staging',

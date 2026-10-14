@@ -364,7 +364,7 @@ export function RegistrationCard({
             <div key={attribute.name} className="going-live__unused">
               {/* The whole-branch review's M4: each [Take it out] described by its own sentence. */}
               <p className="body-small" id={`${unusedId}-${attribute.name}`}>
-                {r.unused(asked(attribute))}
+                {(pkg.usedAtTruncated ? r.unusedPartly : r.unused)(asked(attribute))}
               </p>
               <div
                 className="going-live__row-action"
