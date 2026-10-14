@@ -20,6 +20,11 @@ type Context = {
   administrator: Administrator | null
   /** F6b Task 14 (D14.5): who is told of their own work instead, by user id, so not told this too. */
   except?: ReadonlySet<string>
+  /**
+   * MINORS m174: UBC's answer is to a change asked of production's live registration (with the
+   * Manifest team or UBC just before it: `changeAskedOf`), so it is said as the change's.
+   */
+  change?: boolean
 }
 
 /** An email's words, before it has a recipient: what it says, and the one page it links to. */
@@ -32,7 +37,7 @@ const nameOf = (members: KeptMember[], userId: string | null) =>
 
 function said(
   happening: Happening,
-  { app, members, at, id, administrator }: Context,
+  { app, members, at, id, administrator, change }: Context,
 ): Said | null {
   // The question 10 (Rich: the emails too): an administrator is named where a member would be.
   const whoOf = (by: string | null) =>
@@ -92,6 +97,21 @@ function said(
         page: goingLive,
       }
     case 'answered': {
+      // m174: after the launch, a change's answer is the change's, and Going live says nothing of
+      // it: the Overview, as the hand-back of a change is (the review's M8).
+      if (
+        happening.by === 'identity' &&
+        happening.environment === 'production' &&
+        change === true &&
+        app.launchedAt !== null
+      )
+        return {
+          kind: 'over',
+          what: id,
+          subject: w.identity.subject(name),
+          body: w.identity.change(name, happening.state),
+          page: overview,
+        }
       const office = happening.by === 'identity' ? w.identity : w.privacy
       return {
         kind: 'over',
@@ -110,7 +130,7 @@ function said(
             kind: 'over',
             what: id,
             subject: w.returned.subject(name, happening.to),
-            body: w.returned.body(name, happening.to),
+            body: w.returned.body(name, happening.to, happening.environment),
             page: goingLive,
           }
     case 'member-added': {
@@ -278,6 +298,33 @@ export function answeredEmails(context: {
     subject: w.detailAnswered.subject(app.name),
     text: textOf(
       w.detailAnswered.body(app.name, conversation.title),
+      appPage(origin, app, `/conversations/${encodeURIComponent(conversation.id)}`),
+      w.lastLine.asked(app.name),
+    ),
+  }))
+}
+
+/**
+ * MINORS m176: A CHANGE HANDED BACK (FE-47's, to `active`), once to the person of each conversation
+ * whose round stopped for a new detail, linked to that conversation, where [Ask UBC's identity team]
+ * waits; keyed by the event and the conversation, as D14.5's answer is.
+ */
+export function handedBackEmails(context: {
+  app: KeptApp
+  origin: string
+  id: string
+  waiting: { conversation: Conversation; to: string }[]
+}): Outgoing[] {
+  const { app, origin, id, waiting } = context
+  return waiting.map(({ conversation, to }) => ({
+    key: {
+      kind: 'over',
+      happening: `${app.projectId}:${id}:${conversation.id}`,
+      recipient: to,
+    },
+    subject: w.detailReturned.subject(app.name),
+    text: textOf(
+      w.detailReturned.body(app.name, conversation.title),
       appPage(origin, app, `/conversations/${encodeURIComponent(conversation.id)}`),
       w.lastLine.asked(app.name),
     ),

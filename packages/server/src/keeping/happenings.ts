@@ -34,10 +34,18 @@ const byOf = (detail: Detail): string | null => text(detail.userId) ?? null
 function recorded(detail: Detail, by: 'identity' | 'privacy'): Happening | null {
   const state = text(detail.state)
   if (state === undefined) return null
-  return state === 'submitted'
-    ? { kind: 'submitted', to: by }
-    : { kind: 'answered', by, state }
+  if (state === 'submitted') return { kind: 'submitted', to: by }
+  const environment = registrationOf(detail)
+  return environment === undefined
+    ? { kind: 'answered', by, state }
+    : { kind: 'answered', by, state, environment }
 }
+
+/** Which of an app's two registrations an event is about, where it says (m171, m174). */
+const registrationOf = (detail: Detail): 'staging' | 'production' | undefined =>
+  detail.environment === 'staging' || detail.environment === 'production'
+    ? detail.environment
+    : undefined
 
 export function happeningOf(entry: HistoryEntry): Happening | null {
   const detail = detailOf(entry)
@@ -81,11 +89,16 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
       return { kind: 'submitted', to: 'identity' }
     case 'privacy_assessment.submitted':
       return { kind: 'submitted', to: 'privacy' }
-    case 'iam_registration.returned':
+    case 'iam_registration.returned': {
       // FE-47: a change to a live registration, handed back, returns it to `active` unchanged.
-      return detail.to === 'active'
-        ? { kind: 'returned', to: 'identity', change: true }
-        : { kind: 'returned', to: 'identity' }
+      const environment = registrationOf(detail)
+      return {
+        kind: 'returned',
+        to: 'identity',
+        ...(detail.to === 'active' ? { change: true as const } : {}),
+        ...(environment === undefined ? {} : { environment }),
+      }
+    }
     case 'privacy_assessment.returned':
       return { kind: 'returned', to: 'privacy' }
     case 'iam_registration.recorded':
@@ -430,6 +443,28 @@ export function questionsOf(entries: HistoryEntry[], now: number): WaitingQuesti
       },
     ]
   })
+}
+
+/**
+ * MINORS m174: the request with the Manifest team or UBC is a change to production's live
+ * registration (FE-47: sent from `active`, or filed with UBC as a change request), not a first
+ * registration or a renewal: production's newest send or filing says.
+ */
+export function changeAskedOf(entries: HistoryEntry[]): boolean {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!
+    if (
+      entry.type !== 'iam_registration.sent' &&
+      entry.type !== 'iam_registration.submitted'
+    )
+      continue
+    const detail = detailOf(entry)
+    if (detail.environment !== 'production') continue
+    return entry.type === 'iam_registration.sent'
+      ? detail.sentFrom === 'active'
+      : detail.changeRequest === true
+  }
+  return false
 }
 
 /** F6b TASK 14 (D14.3): a change to production's registration, with the Manifest team or UBC. */

@@ -377,9 +377,23 @@ export type Happening =
   /** The Manifest team sent it on to UBC (an administrator recorded it). */
   | { kind: 'submitted'; to: 'identity' | 'privacy' }
   /** The Manifest team handed it back to its owner, unsubmitted. */
-  /** `change`: FE-47's change to a live registration, handed back to `active` (the review's M8). */
-  | { kind: 'returned'; to: 'identity' | 'privacy'; change?: true }
-  | { kind: 'answered'; by: 'identity' | 'privacy'; state: string }
+  /**
+   * `change`: FE-47's change to a live registration, handed back to `active` (the review's M8).
+   * `environment` (m171): which registration, where the event names it.
+   */
+  | {
+      kind: 'returned'
+      to: 'identity' | 'privacy'
+      change?: true
+      environment?: 'staging' | 'production'
+    }
+  /** `environment` (m174): which registration UBC's identity team answered about. */
+  | {
+      kind: 'answered'
+      by: 'identity' | 'privacy'
+      state: string
+      environment?: 'staging' | 'production'
+    }
   | {
       kind: 'member-added'
       userId: string

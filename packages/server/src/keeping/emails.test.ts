@@ -311,6 +311,57 @@ describe('the words: plain text in our words (C3)', () => {
     expect(long.text).toContain('It was down for 1 hour and 1 minute.')
   })
 
+  it('m171, ours, for Rich: a registration handed back says which, the trying-out address’s or the students’', () => {
+    const back = (environment: 'staging' | 'production') =>
+      emailsFor({ kind: 'returned', to: 'identity', environment }, context())[0]!.text
+    expect(back('staging')).toContain(
+      "The Manifest team handed back the request to register your trying-out address for Reading responses with UBC's identity team, unsent. They'll be in touch about why. Check it, then send it again, on Going live:",
+    )
+    expect(back('production')).toContain(
+      "The Manifest team handed back the request to register your students' address for Reading responses with UBC's identity team, unsent. They'll be in touch about why. Check it, then send it again, on Going live:",
+    )
+    // An event kept from before, naming neither: as before.
+    expect(emailsFor({ kind: 'returned', to: 'identity' }, context())[0]!.text).toContain(
+      "The Manifest team handed the request to register Reading responses with UBC's identity team back, unsent.",
+    )
+  })
+
+  it('m174, ours, for Rich: UBC’s answer to a change, after the launch, says the change and links the Overview', () => {
+    const answered = (
+      state: string,
+      patch: Partial<Parameters<typeof emailsFor>[1]> = {},
+      environment: 'staging' | 'production' = 'production',
+    ) =>
+      emailsFor(
+        { kind: 'answered', by: 'identity', state, environment },
+        context({ change: true, ...patch }),
+      )[0]!
+    const overview = `${ORIGIN}/apps/reading-responses\n`
+    const active = answered('active')
+    expect(active.subject).toBe("Reading responses: UBC's identity team answered")
+    expect(active.text).toContain(
+      "UBC's identity team answered the request to change what Reading responses asks about the people who sign in. What happened is on its page:",
+    )
+    expect(active.text).toContain(overview)
+    expect(answered('change_requested').text).toContain(
+      "UBC's identity team asked about the request to change what Reading responses asks about the people who sign in. What happened is on its page:",
+    )
+    expect(
+      machineryIn(active.text.replace(`${ORIGIN}/apps/reading-responses`, '')),
+    ).toEqual([])
+    // No change asked, before the launch, or staging's: F6's words and Going live, as before.
+    for (const one of [
+      answered('active', { change: false }),
+      answered('active', { app: { ...APP, launchedAt: null } }),
+      answered('active', {}, 'staging'),
+    ]) {
+      expect(one.text).toContain(
+        "UBC's identity team registered Reading responses. Going live has the rest:",
+      )
+      expect(one.text).toContain(`${ORIGIN}/apps/reading-responses/going-live`)
+    }
+  })
+
   it("A2's (i), ours, for Rich: a model the live app uses withdrawn, narrowed or revoked, since when, and what they can do", () => {
     const narrowed = emailsFor(
       { kind: 'models-withdrawn', environment: 'production', revoked: false },

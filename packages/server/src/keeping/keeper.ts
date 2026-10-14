@@ -10,12 +10,19 @@ import type { HistoryEntry, KeptApp, KeptMember } from '../store/keeping.js'
 import {
   answeredEmails,
   emailsFor,
+  handedBackEmails,
   questionEmails,
   stoppedEmail,
   waitingEmail,
   type StoppedWhy,
 } from './emails.js'
-import { administratorOf, changeWaitsOf, happeningOf, questionsOf } from './happenings.js'
+import {
+  administratorOf,
+  changeAskedOf,
+  changeWaitsOf,
+  happeningOf,
+  questionsOf,
+} from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
 import {
   answerOf,
@@ -365,9 +372,18 @@ export function createKeeper({
     // F6b Task 14 (D14.5): UBC answered a change asked of production's registration: whose work
     // waits on a detail is told of it, and not told F6's email too; and its wait on them begins now
     // (the review's I4), never "still waiting for you" since the day it stopped.
-    const waiting = productionAnswered(entry) ? waitingOnDetail(app.projectId) : []
-    for (const outgoing of answeredEmails({ app, origin, id: entry.id, waiting }))
-      void deliver(store, mailer, outgoing, wait)
+    const out = answeredOut(entry)
+    // D14.5, as it was: UBC registers production now, a request having been out.
+    const answered = out && productionActive(entry)
+    // m174: and it was a change of the live registration, so the owners read it as the change's.
+    const change = out && changeAskedOf(before(entry))
+    // MINORS m176: a change handed back is told, the same way, to whose work waits on its detail.
+    const back = productionHandedBack(entry)
+    const waiting = answered || back ? waitingOnDetail(app.projectId) : []
+    const told = back
+      ? handedBackEmails({ app, origin, id: entry.id, waiting })
+      : answeredEmails({ app, origin, id: entry.id, waiting })
+    for (const outgoing of told) void deliver(store, mailer, outgoing, wait)
     for (const { conversation } of waiting)
       store.setState(conversation.id, conversation.state)
     const except = new Set(waiting.map(({ conversation }) => conversation.personId))
@@ -379,21 +395,37 @@ export function createKeeper({
       id: entry.id,
       administrator,
       except,
+      change,
     }
     for (const outgoing of emailsFor(happening, context))
       void deliver(store, mailer, outgoing, wait)
   }
 
+  /** What the keeper held before this event. */
+  const before = (entry: HistoryEntry) =>
+    store.historyOf(entry.projectId).filter((one) => one.id !== entry.id)
+
   /**
-   * UBC's answer recorded on production's registration (what it registers, now), to a change asked
-   * of it: one with the Manifest team or UBC just before this event (D14.5; the review's m1).
+   * UBC's answer recorded on production's registration, to a request with the Manifest team or UBC
+   * just before this event (D14.5; the review's m1). Its recording `submitted` is the team's own
+   * filing, never an answer.
    */
-  function productionAnswered(entry: HistoryEntry): boolean {
+  function answeredOut(entry: HistoryEntry): boolean {
     if (entry.type !== 'iam_registration.recorded') return false
     const detail = entry.detail as { environment?: unknown; state?: unknown } | null
-    if (detail?.environment !== 'production' || detail.state !== 'active') return false
-    const before = store.historyOf(entry.projectId).filter((one) => one.id !== entry.id)
-    return changeWaitsOf(before) !== null
+    if (detail?.environment !== 'production' || detail.state === 'submitted') return false
+    return changeWaitsOf(before(entry)) !== null
+  }
+
+  /** What UBC registers on production, now (D14.5). */
+  const productionActive = (entry: HistoryEntry) =>
+    (entry.detail as { state?: unknown } | null)?.state === 'active'
+
+  /** MINORS m176: FE-47's change to production's live registration, handed back to `active`. */
+  const productionHandedBack = (entry: HistoryEntry) => {
+    if (entry.type !== 'iam_registration.returned') return false
+    const detail = entry.detail as { environment?: unknown; to?: unknown } | null
+    return detail?.environment === 'production' && detail.to === 'active'
   }
 
   /** Each conversation on the app whose round stopped for a new detail, and its person's address. */

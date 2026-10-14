@@ -2006,6 +2006,80 @@ describe('your work is waiting (Decision 14)', () => {
       expect(t.sent[0]!.text).not.toContain('/conversations/')
     })
 
+    it('m174: after the launch, the other owner reads UBC’s answer to the change, linked to the Overview', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+      t.store.putApp(appOf(P1, { launchedAt: '2026-09-30T17:00:00.000Z' }))
+      withUbc(t)
+      t.open()[0]!.handlers.event(recorded(14))
+      await settle()
+      expect(t.sent.map(({ to }) => to)).toEqual([
+        'bob@example.test',
+        'alice@example.test',
+      ])
+      expect(t.sent[1]!.text).toContain(
+        "UBC's identity team answered the request to change what Reading responses asks about the people who sign in. What happened is on its page:",
+      )
+      expect(t.sent[1]!.text).toContain(`${ORIGIN}/apps/reading-responses\n`)
+    })
+
+    it('m174: a renewal after the launch (not a change) is F6’s email, as before', async () => {
+      const t = await waiting('building', 'needs-you', { needs: { kind: 'moves' } })
+      t.store.putApp(appOf(P1, { launchedAt: '2026-09-30T17:00:00.000Z' }))
+      kept(t, 'iam_registration.submitted', {
+        environment: 'production',
+        changeRequest: false,
+      })
+      t.open()[0]!.handlers.event(recorded(15))
+      await settle()
+      expect(t.sent[0]!.text).toContain(
+        "UBC's identity team registered Reading responses.",
+      )
+    })
+
+    const handedBack = (n: number) =>
+      event(n, 'iam_registration.returned', { environment: 'production', to: 'active' })
+
+    it('m176: a change handed back is told to the person whose work waits on it, linked to their work; the owners as before', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+      withTeam(t)
+      const handlers = t.open()[0]!.handlers
+      handlers.event(handedBack(16))
+      handlers.event(handedBack(16))
+      await settle()
+      expect(told(t)).toEqual([
+        {
+          to: 'bob@example.test',
+          subject:
+            "Reading responses: your request to UBC's identity team came back from the Manifest team",
+        },
+        {
+          to: 'alice@example.test',
+          subject:
+            "Reading responses: your request to UBC's identity team came back from the Manifest team",
+        },
+      ])
+      const bobs = t.sent[0]!.text
+      expect(bobs).toContain(
+        `The Manifest team handed back the request about the new detail "${t.conversation.title}" needs for Reading responses, unsent. They'll be in touch about why. You can ask again from the conversation:`,
+      )
+      expect(bobs).toContain(
+        `${ORIGIN}/apps/reading-responses/conversations/${t.conversation.id}`,
+      )
+      expect(bobs).toContain(
+        "You're getting this because you asked us to work on Reading responses.",
+      )
+      expect(t.sent[1]!.text).not.toContain('/conversations/')
+    })
+
+    it('m176: an owner whose work waits is told the once, of their work', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL })
+      withTeam(t)
+      t.open()[0]!.handlers.event(handedBack(17))
+      await settle()
+      expect(t.sent.map(({ to }) => to)).toEqual(['alice@example.test'])
+      expect(t.sent[0]!.text).toContain(`/conversations/${t.conversation.id}`)
+    })
+
     it('staging’s answer, UBC’s questions, or no work waiting on a detail: F6’s email alone', async () => {
       for (const [one, needs] of [
         [recorded(9, 'staging'), DETAIL],

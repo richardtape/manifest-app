@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Happening } from '../api/progress.js'
 import type { HistoryEntry, KeptMember } from '../store/keeping.js'
 import {
+  changeAskedOf,
   changeWaitsOf,
   fromOf,
   gapsOf,
@@ -125,14 +126,20 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
     [
       'iam_registration.returned',
       { environment: 'production', to: 'change_requested' },
-      { kind: 'returned', to: 'identity' },
+      { kind: 'returned', to: 'identity', environment: 'production' },
+    ],
+    // m171: which registration came back, the trying-out address's or the students'.
+    [
+      'iam_registration.returned',
+      { environment: 'staging', to: 'draft' },
+      { kind: 'returned', to: 'identity', environment: 'staging' },
     ],
     ['privacy_assessment.returned', { to: 'draft' }, { kind: 'returned', to: 'privacy' }],
     // FE-47: a change to a live registration handed back returns it to `active`, unchanged.
     [
       'iam_registration.returned',
       { environment: 'production', to: 'active' },
-      { kind: 'returned', to: 'identity', change: true },
+      { kind: 'returned', to: 'identity', change: true, environment: 'production' },
     ],
     [
       'iam_registration.recorded',
@@ -143,12 +150,17 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
         attributeCount: 2,
         externalTicketRef: 'IAM-1',
       },
-      { kind: 'answered', by: 'identity', state: 'active' },
+      { kind: 'answered', by: 'identity', state: 'active', environment: 'production' },
     ],
     [
       'iam_registration.recorded',
       { state: 'change_requested', environment: 'production', externalTicketRef: null },
-      { kind: 'answered', by: 'identity', state: 'change_requested' },
+      {
+        kind: 'answered',
+        by: 'identity',
+        state: 'change_requested',
+        environment: 'production',
+      },
     ],
     [
       'privacy_assessment.recorded',
@@ -1030,6 +1042,25 @@ describe('changeWaitsOf: a change to production’s registration still with some
       on: 'team',
       since: DAY3,
     })
+  })
+
+  it('m174: changeAskedOf — the request out is a change to the live registration (sent from active, filed as a change request), not a first or a renewal', () => {
+    const sentFrom = (from: string) =>
+      entry('iam_registration.sent', { environment: 'production', sentFrom: from })
+    const filed = (changeRequest: boolean) =>
+      entry('iam_registration.submitted', { environment: 'production', changeRequest })
+    expect(changeAskedOf([sentFrom('active')])).toBe(true)
+    expect(changeAskedOf([sentFrom('active'), filed(true)])).toBe(true)
+    expect(changeAskedOf([sentFrom('expired'), filed(false)])).toBe(false)
+    expect(changeAskedOf([sentFrom('draft')])).toBe(false)
+    expect(changeAskedOf([])).toBe(false)
+    // Staging's are not production's.
+    expect(
+      changeAskedOf([
+        sentFrom('active'),
+        entry('iam_registration.sent', { environment: 'staging', sentFrom: 'draft' }),
+      ]),
+    ).toBe(true)
   })
 
   it('a detail it cannot read is passed over, never a crash', () => {

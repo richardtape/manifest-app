@@ -212,6 +212,12 @@ export const mailWords = {
             ? `UBC's identity team asked for a change to the request for ${app}.`
             : `UBC's identity team answered about ${app}.`
       } Going live has the rest:`,
+    /**
+     * MINORS m174, ours, for Rich: after the launch, UBC's answer to a change of what the app asks
+     * about the people who sign in; the event names no detail, so it says *answered*, never *agreed*.
+     */
+    change: (app: string, state: string) =>
+      `UBC's identity team ${state === 'change_requested' ? 'asked about' : 'answered'} the request to change what ${app} asks about the people who sign in. What happened is on its page:`,
   },
   /**
    * Rich, 2026-10-08 16:09 (A5's question (b)): the Manifest team handed a record back, unsent.
@@ -222,12 +228,23 @@ export const mailWords = {
       to === 'privacy'
         ? `${app}: your privacy assessment came back from the Manifest team`
         : `${app}: your request to UBC's identity team came back from the Manifest team`,
-    body: (app: string, to: 'identity' | 'privacy') =>
-      `The Manifest team handed ${
-        to === 'privacy'
-          ? `the privacy assessment for ${app}`
-          : `the request to register ${app} with UBC's identity team`
-      } back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`,
+    body: (
+      app: string,
+      to: 'identity' | 'privacy',
+      /** MINORS m171, ours, for Rich: which registration, as Going live's steps name them. */
+      environment?: 'staging' | 'production',
+    ) =>
+      to === 'identity' && environment !== undefined
+        ? `The Manifest team handed back the request to register ${
+            environment === 'staging'
+              ? 'your trying-out address'
+              : "your students' address"
+          } for ${app} with UBC's identity team, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`
+        : `The Manifest team handed ${
+            to === 'privacy'
+              ? `the privacy assessment for ${app}`
+              : `the request to register ${app} with UBC's identity team`
+          } back, unsent. They'll be in touch about why. Check it, then send it again, on Going live:`,
     /**
      * The review's M8: FE-47's change, handed back: the live registration stands. F6b Task 14's
      * D14.6: a *request*, never a *change* (moment 8's act); A6's words otherwise, for Rich.
@@ -365,6 +382,16 @@ export const mailWords = {
     subject: (app: string) => `${app}: UBC's identity team answered`,
     body: (app: string, title: string) =>
       `UBC's identity team answered about the new detail "${title}" needs for ${app}. The conversation says whether we can carry on:`,
+  },
+  /**
+   * MINORS m176, ours, for Rich: a change handed back, to the person whose work stopped for its new
+   * detail, beside D14.5's answer; the subject the owners' hand-back's.
+   */
+  detailReturned: {
+    subject: (app: string) =>
+      `${app}: your request to UBC's identity team came back from the Manifest team`,
+    body: (app: string, title: string) =>
+      `The Manifest team handed back the request about the new detail "${title}" needs for ${app}, unsent. They'll be in touch about why. You can ask again from the conversation:`,
   },
   aDay: {
     subject: (app: string) => `${app}: still waiting for you`,
