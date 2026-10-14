@@ -209,7 +209,10 @@ export function emailsFor(happening: Happening, context: Context): Outgoing[] {
  * is, to each owner, by its maker as the event names them (FE-53), else as our page kept it.
  */
 export function questionEmails(
-  question: Omit<WaitingQuestion, 'maker'>,
+  question: Omit<WaitingQuestion, 'maker' | 'object'> & {
+    /** MINORS m145: what it would act on, when the event says (FE-5 (a)). */
+    object?: WaitingQuestion['object']
+  },
   context: {
     app: KeptApp
     members: KeptMember[]
@@ -245,6 +248,7 @@ export function questionEmails(
             whose,
             question.action,
             question.expiresAt,
+            question.object ?? null,
           ),
           appPage(origin, app, '/agents'),
           w.lastLine.owner(app.name),

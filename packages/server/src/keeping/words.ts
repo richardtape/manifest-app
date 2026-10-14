@@ -1,4 +1,5 @@
 import type { Whose } from '../api/progress.js'
+import type { Asks, Who } from './happenings.js'
 
 /**
  * EVERY SENTENCE OF EVERY EMAIL (F6 D3), in one file, as `packages/web/src/words.ts` holds the
@@ -83,6 +84,56 @@ export function actionWords(action: string, app: string): string {
   return Object.hasOwn(ACTIONS, action)
     ? ACTIONS[action]!(app)
     : `do something on ${app} that an owner must allow`
+}
+
+/** MINORS m145: whom, as the card says it (D15.2); a PUID or an id never (C3). */
+const whomWords = (who: Who) =>
+  who === null
+    ? 'someone'
+    : 'name' in who
+      ? who.name
+      : 'login' in who
+        ? `someone with the CWL login ${who.login}`
+        : `someone with the email ${who.email}`
+
+const roleOn = (role: 'owner' | 'collaborator', app: string) =>
+  role === 'owner' ? `an owner of ${app}` : `a helper on ${app}`
+
+/** Where a version goes, as the page names each address. */
+const DEPLOY: Record<'sandbox' | 'staging' | 'production', (version: string) => string> =
+  {
+    production: (version) => `let your students have ${version}`,
+    staging: (version) => `put ${version} on your trying-out address`,
+    sandbox: (version) => `put ${version} on your draft address`,
+  }
+
+/**
+ * MINORS m145, ours, for Rich: what their agent asked to do, as the card on *Agents* says it (FE-5
+ * (a)): the act, and the card's honest line where it has one. A version is never dated here: the
+ * watch reads no release (F6's Global Constraints), so *which* stays on the card.
+ */
+export function asksWords(asks: Asks, app: string): { act: string; line: string | null } {
+  switch (asks.kind) {
+    case 'member':
+      return {
+        act: asks.member
+          ? `make ${whomWords(asks.who)} ${roleOn(asks.role, app)}`
+          : `add ${whomWords(asks.who)} to ${app} as ${asks.role === 'owner' ? 'an owner' : 'a helper'}`,
+        line: asks.who === null ? "We can't tell who that is." : null,
+      }
+    case 'member-removal':
+      return {
+        act: `take ${whomWords(asks.who)} off ${app}`,
+        line: asks.who === null ? "We can't tell who that is." : null,
+      }
+    case 'deploy':
+      return {
+        act: DEPLOY[asks.environment](
+          asks.ours ? `a new version of ${app}` : 'a version',
+        ),
+        line: asks.ours ? null : `It isn't a version of ${app}.`,
+      }
+  }
 }
 
 export const mailWords = {
@@ -297,8 +348,13 @@ export const mailWords = {
       whose: Whose,
       action: string,
       expiresAt: string,
-    ) =>
-      `${tokenName === null ? agentUnnamed(whose) : agentNamed(whose, tokenName)} asked to ${actionWords(action, app)}. It stops waiting at ${clockOf(expiresAt)} on ${dayOf(expiresAt)}. Answer it on its page:`,
+      asks: Asks | null = null,
+    ) => {
+      const said = asks === null ? null : asksWords(asks, app)
+      const act = said === null ? actionWords(action, app) : said.act
+      const line = said?.line == null ? '' : ` ${said.line}`
+      return `${tokenName === null ? agentUnnamed(whose) : agentNamed(whose, tokenName)} asked to ${act}.${line} It stops waiting at ${clockOf(expiresAt)} on ${dayOf(expiresAt)}. Answer it on its page:`
+    },
   },
   /**
    * F6b TASK 14 (D14.5): A LONG WAIT OVER, to the person whose work stopped for a new detail, when

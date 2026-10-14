@@ -310,6 +310,72 @@ const ANSWERED = new Set([
   'pending_action.expired',
 ])
 
+/**
+ * MINORS m145: whom a question names, as the card says it (FE-5 (a), D15.2): a member by their name;
+ * anyone else as the request named them, by CWL login or email; never a PUID or an id (null: we
+ * cannot say who).
+ */
+export type Who = { name: string } | { login: string } | { email: string } | null
+
+/** MINORS m145: what an agent's question would act on, read from the event as the card reads it. */
+export type Asks =
+  | { kind: 'member'; who: Who; role: Role; member: boolean }
+  | { kind: 'member-removal'; who: Who }
+  | { kind: 'deploy'; environment: 'sandbox' | 'staging' | 'production'; ours: boolean }
+
+const isDetail = (value: unknown): value is Detail =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function whoOf(person: unknown): { who: Who; member: boolean } | undefined {
+  if (!isDetail(person)) return undefined
+  const member = person.member
+  if (isDetail(member)) {
+    const name = text(member.displayName)
+    return name === undefined ? undefined : { who: { name }, member: true }
+  }
+  if (member !== null) return undefined
+  const value = text(person.value)
+  if (value !== undefined && person.namedBy === 'cwlLogin')
+    return { who: { login: value }, member: false }
+  if (value !== undefined && person.namedBy === 'email')
+    return { who: { email: value }, member: false }
+  return { who: null, member: false }
+}
+
+/** `pending_action.created`'s `object` (contract 1.8.0); null for none, or one we cannot read. */
+export function asksOf(object: unknown): Asks | null {
+  if (!isDetail(object)) return null
+  switch (object.kind) {
+    case 'member': {
+      const person = whoOf(object.person)
+      const asked = role(object.role)
+      return person === undefined || asked === undefined
+        ? null
+        : { kind: 'member', who: person.who, role: asked, member: person.member }
+    }
+    case 'member-removal': {
+      const person = whoOf(object.person)
+      return person === undefined ? null : { kind: 'member-removal', who: person.who }
+    }
+    case 'deploy': {
+      const environment = isDetail(object.environment)
+        ? object.environment.kind
+        : undefined
+      const release = isDetail(object.release) ? object.release : undefined
+      if (
+        (environment !== 'sandbox' &&
+          environment !== 'staging' &&
+          environment !== 'production') ||
+        release === undefined
+      )
+        return null
+      return { kind: 'deploy', environment, ours: text(release.commitSha) !== undefined }
+    }
+    default:
+      return null
+  }
+}
+
 /** An agent's question still waiting, as `pending_action.created` said it. */
 export interface WaitingQuestion {
   pendingActionId: string
@@ -324,6 +390,8 @@ export interface WaitingQuestion {
   expiresAt: string
   /** Who made the agent that asked, as the event says since `1.8.0` (FE-53's `tokenMintedBy`); else null. */
   maker: string | null
+  /** MINORS m145: what it would act on, as the event says since `1.8.0` (FE-5 (a)); else null. */
+  object: Asks | null
 }
 
 /**
@@ -358,6 +426,7 @@ export function questionsOf(entries: HistoryEntry[], now: number): WaitingQuesti
         at: entry.at,
         expiresAt: new Date(expires).toISOString(),
         maker: text(detail.tokenMintedBy) ?? null,
+        object: asksOf(detail.object),
       },
     ]
   })

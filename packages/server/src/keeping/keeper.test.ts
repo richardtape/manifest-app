@@ -1042,6 +1042,29 @@ describe('the emails (Task 5: D3, once each)', () => {
       )
     })
 
+    it('m145: what it would act on, as the event names it, is said in the email', async () => {
+      const t = await live([member(ALICE), member(BOB, 'collaborator'), carol])
+      t.handlers.event(
+        event(6, 'pending_action.created', {
+          pendingActionId: Q,
+          tokenId: T,
+          action: 'members:manage',
+          object: {
+            kind: 'member',
+            person: { namedBy: 'cwlLogin', value: 'jdoe', member: null },
+            role: 'collaborator',
+          },
+          expiresAt: '2026-10-01T20:00:00.000Z',
+          tokenExpiresAt: '2026-10-01T20:00:00.000Z',
+          tokenMintedBy: ALICE,
+        }),
+      )
+      await settle()
+      expect(t.sent[0]!.text).toMatch(
+        /^Your agent asked to add someone with the CWL login jdoe to Reading responses as a helper\. It stops waiting at /,
+      )
+    })
+
     it('an agent our page did not make, its maker unsaid (a replayed older event): "An agent"', async () => {
       const t = await live()
       t.handlers.event(created(6))

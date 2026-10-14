@@ -786,6 +786,7 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
         at: AT,
         expiresAt: '2026-10-04T17:00:00.000Z',
         maker: null,
+        object: null,
       },
     ])
   })
@@ -817,6 +818,7 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
         at: AT,
         expiresAt: '2026-10-03T20:00:00.000Z',
         maker: BOB,
+        object: null,
       },
     ])
     expect(questionsOf([sooner], Date.parse('2026-10-03T20:00:00.000Z'))).toEqual([])
@@ -884,6 +886,52 @@ describe('questionsOf: their agent’s questions still waiting (F6b Task 12, Dec
     expect(questionsOf([asked(Q1)], Date.parse('2026-10-04T16:59:59.000Z'))).toHaveLength(
       1,
     )
+  })
+
+  it('m145: what it would act on, as the event names it (FE-5 (a)), read as the card reads it; none we can read is null', () => {
+    const asked = (object: unknown) =>
+      questionsOf(
+        [
+          entry('pending_action.created', {
+            pendingActionId: 'p1',
+            tokenId: 't1',
+            action: 'members:manage',
+            object,
+          }),
+        ],
+        Date.parse('2026-10-01T18:00:00.000Z'),
+      )[0]?.object
+    expect(
+      asked({
+        kind: 'member',
+        person: {
+          namedBy: 'cwlLogin',
+          value: 'colleague',
+          member: { userId: BOB, displayName: 'Test Colleague' },
+        },
+        role: 'collaborator',
+      }),
+    ).toEqual({
+      kind: 'member',
+      who: { name: 'Test Colleague' },
+      role: 'collaborator',
+      member: true,
+    })
+    expect(
+      asked({
+        kind: 'member-removal',
+        person: { namedBy: 'puid', value: 'ABCD', member: null },
+      }),
+    ).toEqual({ kind: 'member-removal', who: null })
+    expect(
+      asked({
+        kind: 'deploy',
+        release: { id: R1, commitSha: null },
+        environment: { id: 'e', kind: 'staging' },
+      }),
+    ).toEqual({ kind: 'deploy', environment: 'staging', ours: false })
+    expect(asked(undefined)).toBeNull()
+    expect(asked({ kind: 'member', person: {}, role: 'boss' })).toBeNull()
   })
 
   it('an action the platform adds later is still a question, by its name', () => {

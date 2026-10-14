@@ -197,9 +197,9 @@ export function registerKeeping(
     // end (FE-53: the event's own); whose, to this reader, by the event's maker (FE-53's
     // `tokenMintedBy`), else where our page let it in (m132: an event recorded before 1.8.0).
     const minted = store.mintedOn(kept.projectId)
-    for (const { maker: said, ...question } of questionsOf(history, now)) {
+    for (const question of questionsOf(history, now)) {
       const maker =
-        said ??
+        question.maker ??
         minted.find((row) => row.tokenId === question.tokenId && row.purpose === 'agent')
           ?.personId
       const whose: Whose =
@@ -213,7 +213,20 @@ export function registerKeeping(
                       .members(kept.projectId)
                       .find((member) => member.userId === maker)?.displayName ?? null),
             }
-      needs.push({ kind: 'agent-asks', app, ...question, owner, whose })
+      // Its fields, named: the maker is said as whose, and (m145) what it would act on is the
+      // email's alone; the band says the action, as before.
+      const { pendingActionId, tokenId, action, at, expiresAt } = question
+      needs.push({
+        kind: 'agent-asks',
+        app,
+        pendingActionId,
+        tokenId,
+        action,
+        at,
+        expiresAt,
+        owner,
+        whose,
+      })
     }
     return needs
   }

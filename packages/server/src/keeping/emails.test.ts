@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
 import type { Conversation, Happening } from '../api/progress.js'
 import type { EmailKind, KeptApp, KeptMember, Outgoing } from '../store/keeping.js'
+import { asksOf } from './happenings.js'
 import {
   emailsFor,
   questionEmails,
@@ -735,6 +736,122 @@ describe('questionEmails: their agent’s question, to the owners (F6b Task 12, 
     expect(first(asked('members:manage', null, STRANGER)[0]!)).toMatch(
       /^An agent asked to /,
     )
+  })
+
+  describe('m145, ours, for Rich: what it would act on, as the card says it (FE-5 (a)), when the event names it', () => {
+    const named = (object: unknown, action = 'members:manage') =>
+      questionEmails(
+        { ...question(action), object: asksOf(object) },
+        {
+          app: APP,
+          members: MEMBERS,
+          origin: ORIGIN,
+          tokenName: 'Claude Code',
+          maker: ALICE,
+        },
+      )[0]!.text.split('\n')[0]
+    const person = (namedBy: string, value: string, member: unknown = null) => ({
+      namedBy,
+      value,
+      member,
+    })
+    const STOPS = 'It stops waiting at 10:12am on 4 October. Answer it on its page:'
+
+    it.each([
+      [
+        'a member, by their name, made a helper',
+        {
+          kind: 'member',
+          person: person('cwlLogin', 'colleague', {
+            userId: BOB,
+            displayName: 'Test Colleague',
+          }),
+          role: 'collaborator',
+        },
+        "Your agent 'Claude Code' asked to make Test Colleague a helper on Reading responses.",
+      ],
+      [
+        'a member made an owner',
+        {
+          kind: 'member',
+          person: person('userId', BOB, { userId: BOB, displayName: 'Bob Helper' }),
+          role: 'owner',
+        },
+        "Your agent 'Claude Code' asked to make Bob Helper an owner of Reading responses.",
+      ],
+      [
+        'someone new, by CWL login',
+        { kind: 'member', person: person('cwlLogin', 'jdoe'), role: 'collaborator' },
+        "Your agent 'Claude Code' asked to add someone with the CWL login jdoe to Reading responses as a helper.",
+      ],
+      [
+        'someone new, by email',
+        { kind: 'member', person: person('email', 'j.doe@ubc.ca'), role: 'owner' },
+        "Your agent 'Claude Code' asked to add someone with the email j.doe@ubc.ca to Reading responses as an owner.",
+      ],
+      [
+        'someone named only by a PUID: never the PUID, and we say we can’t tell',
+        { kind: 'member', person: person('puid', 'ABCD1234EFGH'), role: 'collaborator' },
+        "Your agent 'Claude Code' asked to add someone to Reading responses as a helper. We can't tell who that is.",
+      ],
+      [
+        'a member taken off',
+        {
+          kind: 'member-removal',
+          person: person('userId', BOB, { userId: BOB, displayName: 'Bob Helper' }),
+        },
+        "Your agent 'Claude Code' asked to take Bob Helper off Reading responses.",
+      ],
+    ])('%s', (_, object, said) => {
+      expect(named(object)).toBe(`${said} ${STOPS}`)
+    })
+
+    const deploy = (kind: string, commitSha: string | null = 'a'.repeat(40)) => ({
+      kind: 'deploy',
+      release: { id: R1, commitSha },
+      environment: { id: 'env-1', kind },
+    })
+    it.each([
+      ['production', null, 'let your students have a new version of Reading responses.'],
+      [
+        'staging',
+        null,
+        'put a new version of Reading responses on your trying-out address.',
+      ],
+      ['sandbox', null, 'put a new version of Reading responses on your draft address.'],
+      [
+        'production',
+        'elsewhere',
+        "let your students have a version. It isn't a version of Reading responses.",
+      ],
+    ])('a version to %s (%s)', (kind, elsewhere, said) => {
+      expect(
+        named(
+          deploy(kind, elsewhere === null ? 'a'.repeat(40) : null),
+          'release:promote',
+        ),
+      ).toBe(`Your agent 'Claude Code' asked to ${said} ${STOPS}`)
+    })
+
+    it('an object we cannot read, or none, says the action alone (as before 1.8.0)', () => {
+      for (const object of [null, { kind: 'quota', amount: 5 }, { kind: 'member' }, 'x'])
+        expect(named(object)).toBe(
+          `Your agent 'Claude Code' asked to change who's on Reading responses. ${STOPS}`,
+        )
+    })
+
+    it('no machinery, no id, no PUID', () => {
+      const text = questionEmails(
+        {
+          ...question('release:promote'),
+          object: asksOf(deploy('staging')),
+        },
+        { app: APP, members: MEMBERS, origin: ORIGIN, tokenName: null, maker: null },
+      )[0]!.text
+      const link = `${ORIGIN}/apps/reading-responses/agents`
+      expect(machineryIn(text.replace(link, ''))).toEqual([])
+      for (const id of [R1, 'env-1', P]) expect(text).not.toContain(id)
+    })
   })
 
   it.each([
