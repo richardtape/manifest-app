@@ -842,10 +842,10 @@ describe('(F5b Task 9) a change to the students’ registration in force', () =>
   })
   const more = asking([...live.registeredAttributes, 'eduPersonAffiliation'])
   const same = asking(live.registeredAttributes)
-  const drawnWith = (pkg: typeof base): IAM => ({
+  const drawnWith = (pkg: typeof base, at = DRAWN_AT): IAM => ({
     ...live,
-    package: pkg,
-    updatedAt: DRAWN_AT,
+    package: { ...pkg, generatedAt: at },
+    updatedAt: at,
   })
   const tryingOut = () =>
     screen.queryByRole('link', { name: words.goingLive.toTryingOut })
@@ -922,6 +922,46 @@ describe('(F5b Task 9) a change to the students’ registration in force', () =>
     expect(screen.getByText(r.refused.notCwl)).toBeTruthy()
     expect(screen.queryByText(r.nothingNew)).toBeNull()
     expect(tryingOut()).toBeNull()
+  })
+
+  it('(the re-review) a nothing-new change the newest version has moved past: changed, [Draft it again], never the way out', async () => {
+    const s = show(
+      'production',
+      drawnWith(same),
+      fakes({
+        draft: () => Promise.resolve(drawnWith(more, '2026-10-05T16:00:00.000Z')),
+      }),
+      'changed',
+    )
+    expect(screen.getByText(st.changed)).toBeTruthy()
+    expect(screen.queryByText(r.nothingNew)).toBeNull()
+    expect(tryingOut()).toBeNull()
+    // Drawn again from the newest: it asks something new, so it is theirs to send.
+    await press(st.draftAgain)
+    expect(s.called('draftIamRegistration')).toEqual([
+      [PROJECT.id, 'production', expect.any(String)],
+    ])
+    expect(screen.getByText(r.attributes.eduPersonAffiliation)).toBeTruthy()
+    expect(screen.getByRole('button', { name: a.send })).toBeTruthy()
+    expect(screen.queryByText(r.nothingNew)).toBeNull()
+  })
+
+  it('(the re-review) a fresh draft theirs to check and send that asks nothing new but is stale: [Draft it again] first', () => {
+    // UBC's questions on a change, drafted again since: check and send (D9.3's `ready`).
+    show(
+      'production',
+      {
+        ...drawnWith(same),
+        state: 'change_requested',
+        changeRequestedFrom: 'submitted',
+        submittedAt: '2026-10-02T19:00:00.000Z',
+      },
+      fakes(),
+      'changed',
+    )
+    expect(screen.getByText(st.changed)).toBeTruthy()
+    expect(screen.getByRole('button', { name: st.draftAgain })).toBeTruthy()
+    expect(screen.queryByText(r.nothingNew)).toBeNull()
   })
 
   it('its words name no machinery', async () => {

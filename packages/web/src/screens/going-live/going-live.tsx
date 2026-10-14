@@ -144,10 +144,19 @@ async function read(
   }
 }
 
-/** The current step's draft, theirs to check and send; null when there is none. */
+/**
+ * The current step's draft, theirs to check and send; null when there is none. **And a change asking
+ * UBC for nothing new** (F5b Task 9, the re-review): nothing to send, but still held against the
+ * newest version, which may have moved on since and need UBC again.
+ */
 function draftedOf(step: Step | undefined) {
   const record = step?.record ?? null
-  return step === undefined || step.action !== 'check-and-send' || record === null
+  return step === undefined ||
+    !(
+      step.action === 'check-and-send' ||
+      (step.kind === 'needs-change' && step.action === null)
+    ) ||
+    record === null
     ? null
     : 'draft' in record
       ? record.draft

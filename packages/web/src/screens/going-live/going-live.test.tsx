@@ -1268,3 +1268,66 @@ describe('the students’ address while UBC’s registration is in force (F5b Ta
     expect(machineryIn(wordsOn())).toEqual([])
   })
 })
+
+/**
+ * THE RE-REVIEW (F5b Task 9): a change on the record that asks UBC for nothing new is still held
+ * against the newest valid manifest. Moved on since, it is *changed*, with [Draft it again]; not, the
+ * way out to trying-out.
+ */
+describe('a change asking UBC for nothing new, held against the newest version (F5b Task 9)', () => {
+  const live = fixtures.IAM_REGISTRATION
+  const base = fixtures.registrationPackage(
+    'production',
+    'assessed',
+    '2026-09-29T16:30:00.000Z',
+  )
+  const records: Schemas['LaunchRecords'] = {
+    ...fixtures.LAUNCH_RECORDS,
+    privacyAssessment: APPROVED_ONLY.privacyAssessment,
+    iamRegistration: {
+      ...live,
+      package: {
+        ...base,
+        fromCommit: fixtures.SPEC.commitSha,
+        acsUrl: live.acsUrl,
+        sloUrl: live.sloUrl,
+        attributes: live.registeredAttributes.map((name) => ({
+          ...base.attributes[0]!,
+          name,
+        })),
+      },
+      updatedAt: '2026-09-29T16:30:00.000Z',
+    },
+  }
+  const readiness: Schemas['LaunchReadiness'] = {
+    ...PIA_MET,
+    items: PIA_MET.items.map((i) =>
+      i.id === 'iam-registration' ? { ...i, state: 'unmet' as const, since: null } : i,
+    ),
+  }
+  const card = async () => {
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    await jobs()
+    return within(steps).getAllByRole('listitem')[2]!
+  }
+
+  it('the newest version the one it was drawn from: the way out, read by getSpec', async () => {
+    const s = await open(stage({ records, readiness }))
+    const third = await card()
+    expect(await within(third).findByText(g.registration.nothingNew)).toBeTruthy()
+    expect(within(third).queryByRole('button')).toBeNull()
+    expect(s.called('getSpec')).toEqual([[PROJECT.id]])
+    expect(s.called('getBuild')).toEqual([])
+  })
+
+  it('the newest version moved on since: changed, and [Draft it again], never the way out', async () => {
+    const s = stage({ records, readiness })
+    s.platform.getSpec = () =>
+      Promise.resolve({ ...fixtures.SPEC, commitSha: 'f'.repeat(40) })
+    await open(s)
+    const third = await card()
+    expect(await within(third).findByText(g.stale.changed)).toBeTruthy()
+    expect(within(third).getByRole('button', { name: g.stale.draftAgain })).toBeTruthy()
+    expect(within(third).queryByText(g.registration.nothingNew)).toBeNull()
+  })
+})

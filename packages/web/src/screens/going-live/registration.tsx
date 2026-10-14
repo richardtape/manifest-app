@@ -170,9 +170,13 @@ export function RegistrationCard({
   // What is theirs to check: the reading's draft, or the newer one this card just drew; never once
   // the reading has moved on (sent, or sent from elsewhere: the assessment's I1), nor once it has it
   // or anything since (UBC's questions, however long the tab stayed open: the whole-branch review's I2).
-  const theirs = step.action === 'check-and-send' ? (record?.package ?? null) : null
+  // F5b Task 9 (the re-review): a change on the record asking UBC for nothing new is theirs to read
+  // too, held against the newest version like any draft, and drawn again when it has moved on.
+  const unsent = step.kind === 'needs-change' && step.action === null
+  const theirs =
+    step.action === 'check-and-send' || unsent ? (record?.package ?? null) : null
   const fresh =
-    step.action === null ||
+    (step.action === null && !unsent) ||
     made?.package == null ||
     !stillAhead(made.package.generatedAt, record)
       ? null
@@ -191,13 +195,15 @@ export function RegistrationCard({
   // F5b TASK 9 (the review's I1): A CHANGE TO THE STUDENTS' REGISTRATION IN FORCE THAT ASKS UBC FOR
   // NOTHING NEW (drawn so, read so, or refused so while the reading stands) is never offered to send
   // or start again, which the platform would refuse each time: the newest version asks no more than
-  // UBC registered, while the version on trying-out asks more, so the way out is trying-out.
+  // UBC registered, while the version on trying-out asks more, so the way out is trying-out. **Only
+  // while the newest version is the one it was drawn from** (the re-review): moved on since, it is
+  // *changed*, with [Draft it again].
   const nothingNew =
     environment === 'production' &&
     record !== null &&
     inForce(record) &&
+    staleNow !== 'changed' &&
     ((pkg !== null && asksNothingNew(pkg, record)) ||
-      (step.kind === 'needs-change' && step.action === null) ||
       (held !== null && NOTHING_NEW.has(held.code)))
 
   const send = async (sent: Package) => {
