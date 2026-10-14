@@ -259,3 +259,63 @@ overlap, 3b, m177 and m178 are seen in their tests alone (W5's walk on 7100 sees
   (model-facing). **m199** (new): the Preview says a failed replacement *"Didn't start"* (FE-62's second half).
 - The Fleet (never read); `InstanceSummary.serving` and the deploy's answer (nothing of ours reads them differently); a walk on
   7100 (W5's).
+
+## Addendum: W7, owners told once when their app runs one copy short
+
+*Written 2026-10-14 by `manifest-app-w7`, job W7 of the second coordinated run (a small follow-up of W4's), coordinated by
+`manifest-coord3`. Rich's word: manifest `8e04181` (his *"Re: 3: yes"*, 07:31 PDT), on the case `67fa118` left open. Built in the
+worktree `manifest-app-w7`, branch `w7-one-short`, from our `2d13b6d`; contract 1.9.0. Mock mode only. **This is the job's Step 0**,
+written before any code.*
+
+**Rich's answer, as recorded:** a production member stopped, the platform's replacing stopped, while the rest of the set still
+serves — *"the app's owners are told ONCE (an email and a quiet line on the page; no band need), in new words of ours, his to read
+after. … the keeper reads instance.exited replacement 'stopped' and the set still serving. Rejected: tell nobody (as before A1)."*
+
+### Decisions (ours)
+
+11. **The stop is the one `stoppedOf` already reads** (Decision 9): an `instance.exited` with `replacement: 'stopped'` (its own
+    `exit_stopped` Incident just before it), or an Incident opened on a member heard exiting (replacing stopped after failed
+    replacements). The keeper cannot read `cause` at `high` (FE-62), so no third signal. **One stop lasts until something on
+    production is healthy, replacing starts again, or a switch-off** — `stoppedOf`'s own ends — and a second exit inside it (a
+    `large_course` app's next member) is the same stop: never told twice. It is named by its **first** Incident and dated by it.
+12. **"The rest still serves" is our watch's own answer, never the event's.** No event says how many members are left, and a
+    `solo` app's stop leaves nothing serving: at the moment the stop is heard our watch may still read *answering* from a look
+    a few seconds old, so the event alone would tell a dead app it is one copy short (then W4's outage email a minute later: two
+    emails, one untrue). So it is **decided by the first look begun after the stop was heard** that settles our watch: the look
+    answers and our watch is answering — **told**; our watch is down (two misses, or down already as the stop came) — **never
+    told** as one copy short, since W4's outage path tells it (*"It kept stopping, so we stopped starting it again"*); one miss
+    alone settles nothing (the next look decides); switched off (`410`) settles nothing. A look begun before the stop was heard
+    decides nothing: what it found may predate the exit.
+13. **The decision is written to history once**, `keeping.short:<projectId>:<the stop's first Incident>` at the stop's time,
+    `{ from }` when told and `{ from, untold: true }` when our watch was down (as W4's untold recovery is): so a restart, a replay
+    or the next look never decides it again, and a stop told down is never told short after a recovery. **Told:** one email to
+    each owner (D3's `trouble`, keyed `one-short:<from>`, claimed once), and a line in *what happened* — the history and, on the
+    Overview and *Your apps*, *Since you were last here* — for every member. **No band need** (Rich: it is not an outage), so no
+    press: the words offer none. A helper reads the line alone (`emailsFor`'s owners).
+14. **Mock mode tells nothing** (no look: `probing` is false) and the mock streams no `instance.exited` (W4): the keeper's unit
+    tests drive it with the platform's events in the platform's order. No finding: nothing here needs the mock to stream it.
+    W5's walk on 7100 may meet it (a `class` app's member killed until replacing stops).
+
+### Words proposed (ours, for Rich; C3: *copies*, never *instance*)
+
+- The line: *"Running one copy short: one kept stopping, so we stopped starting it again. Your students can still reach it."*
+- The email's subject: *"<App>: running one copy short"*.
+- The email's body: *"Your students can still reach <App>, but since <time> on <day> it has been running one copy short: one of its
+  copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students.
+  What happened is on its page:"* — *a version reaches your students*: any person's deploy to the live address starts its whole
+  set again (a new version let through, or *Start it again* once it is down).
+
+### The task (test-first, one commit)
+
+1. `happenings.ts`: `productionSet` keeps the stop's first Incident and its time; `shortSinceOf(history)`; `keeping.short` read
+   as `{ kind: 'one-short', from }` (none when `untold`); the `Happening` gains it.
+2. `keeper.ts`: the look reads the stop as it begins and, after `observe`, decides it (Decision 12), writing `keeping.short` once
+   and telling the owners (`tell`).
+3. `emails.ts`, `keeping/words.ts`: the email. `web/src/words.ts`, `screens/keeping/lines.ts`: the line.
+4. Tests first, each seen red: `happenings.test.ts` (the stop's first Incident across a second exit; its ends; the line, and
+   none when untold), `keeper.test.ts` (told once with the rest serving; a `solo` app's stop told only by W4's outage email;
+   one miss then an answer, told; a look begun before the stop decides nothing; a restart tells nothing again; a second exit
+   inside the stop tells nothing; a helper is not emailed), `emails.test.ts` (C3, the one link, owners only),
+   `lines.test.ts` (the line).
+5. A fresh review; `minors.md` and `api-findings.md` if anything is found; the gates (`pnpm test` twice under FREE, typecheck,
+   lint, format on our files); the acceptance scripts in mock mode under a 7105 grant; *What was built* below.
