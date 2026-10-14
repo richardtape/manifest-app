@@ -84,7 +84,8 @@
    3 min). **Rejected:** keeping 30 s (sol's build stops as it did); a bound for sol alone (the session names only the alias
    `default-chat-large`: we cannot tell which model answers); no quiet bound (a dead socket waits for the ceiling, 15 minutes in a
    round); a guessed number such as 60 s for a round (nothing measured says 60 rather than 90). **The proof's sol build reads
-   `longestQuietMs` from the trace**: if sol pauses past 120 s there, this is revisited with that number.
+   `longestQuietMs` from the trace**: if sol pauses past 120 s there, this is revisited with that number. *(The proof measured it: one
+   call's longest quiet 42,886 ms, inside the bound, and past the old 30 s: below.)*
 6. **Plans on the capable model.** `planModel`'s default becomes `default-chat-large`: used when the session offers it, else
    `modelFor`'s order (`default-chat-large`, `default-chat`, `default-chat-onprem`), else our `PLAN_MODEL_NONE` — the floor unchanged.
    `MANIFEST_APP_PLAN_MODEL` still names another. The assessment's suggestions read the same setting, as at Rich's demo.
@@ -181,3 +182,42 @@ and `pnpm lint` clean; `prettier --check` clean on every file of ours. **The acc
 9/9** (14:07:26). Our server's log held no `FOREIGN KEY` or `INTERNAL`. The database kept as `app-w8-acceptance.sqlite` in the main
 checkout's `.data`; the mock back at its default stage from the main checkout, left up; our mock-mode server stopped, 7105 left
 down. Mock mode's model is the walk-through's, so the lead's new view is seen in its tests alone: the proof is 7100's.
+
+## The proof on 7100
+
+*After the merge (main `bee8c9e`, then `87f75e2` with F7 sitting 1 on top), at `manifest-coord4`'s *"7100 IS YOURS"* (real GitHub,
+the capable model `gpt-6-luna`). Our server in edge mode from the main checkout on the demo's database (it holds the change), with no
+`MANIFEST_APP_PLAN_MODEL`: its start line *"manifest-app (edge) on http://127.0.0.1:7105, asking http://127.0.0.1:7100, who at
+https://app.manifest.internal"*, and `readConfig({}).planModel` is `default-chat-large`. Walks in this session's scratchpad (`proof/`),
+headless Chrome with fresh profiles, the laptop IdP's test passwords under Rich's standing yes.*
+
+**On luna — the same change, PASSED.** *Office hour slots* has one conversation, *Post Office Hours*; its round 2 is the change
+(*"Adding times always says 'Times must be in the selected week…' even for Thursday 2–3pm this week. Fix it so I can post my
+times."*, run `0d68add2`), left *Stopped* after its 40 moves. As `instructor`, its own **Carry on** (14:11:31 PDT; the classifier let
+the press through): the lead read `server.js`; read `public/app.js` and `public/index.html`; read `server.js`; **committed
+`server.js` once** (`f0acad4`, *"The date check now compares calendar days directly when validating available times."*); and
+**answered done on its next move** — 5 moves, no second commit. Built (18 s), released, put on the draft address: *"It started and
+answered. Ready on your draft address."* (14:12:51). The trace's `longestQuietMs`, call by call: 0, 27, 60, **798** (the commit's:
+9,412 characters, its first word at 14.8 s), 69 ms. Then on `office-hour-slots.sandbox.manifest.internal` (14:14:27): as `instructor`,
+Date Thursday 15 October, 14:00–15:00, **Add times → *"4 available times added."*** (never *"Times must be in the selected week…"*);
+the instructor's *Show available times* and `student`'s, in a browser of its own, both list Thursday 2:00, 2:15, 2:30 and 2:45 PM
+(the student's `403` on the instructor's schedule is the app's own staff rule).
+
+**A classifier note:** at 14:10 a plain read of our own `round.ts` (its `carryOn`) was refused *"[Production Deploy]"*; per §7 it was
+not routed around (the walk did not need it), and it was told to `manifest-coord4`.
+
+**On sol — one new change, PASSED.** `manifest-a1-s8` repointed the capable model to `gpt-6.1-sol` (7100 restarted 14:15:18; one
+call answered *"ready"*, no fallback). As `instructor`, *Ask for a change* on *Office hour slots*: *"Show each open time with its end
+too, like 'Thursday, October 15, 2:00–2:15 PM', for students and for me."* (14:16:06). **The change's plan was written on
+`default-chat-large` — sol — in 14 s** (Decision 6, on the real model), and agreed (*Yes, change it*, 14:16:22). The round (run
+`dd5b17ae`): read; **committed once** (`51aa8c2`: `public/app.js`, `public/index.html`); **done on its next move** — 3 moves; built,
+released, deployed, *"It started and answered. Ready on your draft address."* (14:18:00). Its calls: first word 2.3 s, 2.7 s in all,
+longest quiet 104 ms; **first word 6.2 s, 57.9 s in all, 14,808 characters, longest quiet 42,886 ms**; 2.0 s, 2.7 s, 91 ms; no
+fallback. **That 42.9-s silence mid-answer is sol's pause (`6AC4-EEB5`), measured at last**: the old 30-s guard would have stopped it
+*"Our model stopped answering"*; the new 120-s bound (Decision 5) let it finish. On the draft, as `student`: *"Thursday, October 15,
+2:00–2:15 PM … 2:45–3:00 PM"*.
+
+**For Rich: luna or sol to keep.** Sol wrote the plan in 14 s and the change in 3 moves (about 2 minutes from *Yes* to the draft), but
+thinks unseen for up to ~43 s mid-answer: inside our bounds now (120 s in a round), and a plan's pause past 60 s would still stop it
+(`ASKING_DEADLINES`). Luna streams steadily (its longest quiet 798 ms) and took 5 moves (about 80 s) on the harder fix. Either now ends
+a change once it is committed.
