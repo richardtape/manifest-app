@@ -11,7 +11,9 @@ is), and m143 with A1's two defects (2026-10-08, at his *"(b) Every part + names
 coordinated run's A3: m137–m139 and m144), and m104, m130 and m131 by the platform's landings (2026-10-08, the coordinated
 run's A4, with F6b's Task 15), and m167 at his *"yes"* (2026-10-13, the second coordinated run's W1; m141 measured on 7100 and
 no longer applies), and twenty-five in a ninth (2026-10-13, the second coordinated run's W3: m64, and those of m150–m186 that
-needed no new words; m160 found already fixed; m178 written up as FE-59): see* Already fixed *and its dated entries.*
+needed no new words; m160 found already fixed; m178 written up as FE-59), and nine in a tenth with Rich's A2 (i) (2026-10-13, the
+second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m179, each with new words of ours; m177 written up
+as FE-60): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -215,7 +217,6 @@ I1 and four of its minors fixed the same round, below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m140 | A1, reading the round beside the plan | **The round has the plan's untruth too.** A session that lists none of the three models a round builds with (`modelFor`: `default-chat-large`, `default-chat`, `default-chat-onprem`) needs you as `refused MODEL_NOT_AVAILABLE`, which the building screen words *"Building is waiting on a Manifest administrator."* (`ADMIN`): no administrator holds it. Give it its own code and A1's kind of words (*"…That's Manifest's to put right, not yours."*), new words for Rich. Rarer than the plan's (every app's session lists one of the three today). | `packages/server/src/build/round.ts` (`mostCapable(started.models)`, `needs refused`); `packages/web/src/screens/building/model.ts` (`ADMIN`), `needs.tsx`. | S | faculty-visible |
 | m142 | A1, fix 2 | **The lead building a change never reads what the draft printed.** The change's planner now does (A1), but it is told never to name code, so the lead gets the cause only as the plan's words in people's terms (*"…signing in works…"*), never the line itself (`COURSE_CODE is required…`). If A8's walk shows the plan alone does not lead it to the cause, give the lead the same lines in its view for a change, as a fix's incident gives it `logTail` (`FIX_FIELD_CAP`). | `packages/server/src/agents/lead.ts` (the change's paragraph); `build/round.ts` (the view). | S | robustness |
 
 **From A4, the platform's sitting 2 adopted and F6b's Task 15** (`manifest-app-w4`, 2026-10-08, the coordinated run; its dated
@@ -223,7 +224,6 @@ entry, below; the fresh review's minors).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m145 | A4, Task 15's scope | **The owners' email and the band say the action alone** (*"…asked to change who's on Reading responses."*) while the card names who or which version (FE-5 (a)); `pending_action.created` carries the same `object`. Say it in the email's body as the card does (new words, for Rich), or keep the card the one place it is said. | `packages/server/src/keeping/emails.ts` (`questionEmails`), `keeping/words.ts` (`agentAsks`). | S | faculty-visible |
 | m146 | A4's review, M1 and M7 | ***Agents* reads each waiting deploy's release again at every read** (after an answer, a revoke, a mint): a quiet failure turns *"the version from 18 September, 3:12pm"* into *"a version"* and *"We couldn't read which version just now."* while the person decides (m139's kind, and its rule: a version's date never changes). And the reads begin only after the page's four. Keep the days by release id across reads, read only an id not yet known, from when `listPendingActions` answers. | `packages/web/src/screens/agents/agents.tsx` (the effect's release reads). | S | faculty-visible |
 | m147 | A4's review, M2 | A role the contract adds later would read as *"a helper"* (`o.member` and `o.add` say *helper* for anything not `owner`). It cannot arrive unseen: both take `'owner' \| 'collaborator'`, so typecheck fails at that contract's adoption. Say an unknown role by the platform's summary, as an unknown kind is. | `packages/web/src/screens/agents/question.tsx` (`saidOf`), `words.ts`. | S | faculty-visible |
 | m148 | A4's review, M5 | The owners' email names an agent by our `minted` row even when the event names another maker: a member who kept someone else's token id (m122's kind) has their chosen name said beside the true maker. Use the row's name only when the event names no maker, or names the row's person. | `packages/server/src/keeping/keeper.ts` (`asked`). | S | robustness |
@@ -234,22 +234,25 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m154 | A5's review, M4 | **A spent month, or no model the session offers, reads as a fault**: *"We couldn't suggest answers just now…"*, a problem filed, and *[Try again]*, which cannot work until the month resets; the allowance our server sends is thrown away. Say whose month and when it resets, as the plan step does (new words, for Rich). | `assessment.tsx` (`failedAt`); `words.ts`. | S | faculty-visible |
-| m168 | A6's review, M6 | **An attribute flagged unused may not be**: with `usedAtTruncated` the platform read only part of the code, yet the card says *"nothing in it uses it"* as fact and offers *[Take it out]*. Soften the sentence then (words for Rich). | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
-| m171 | A6's review, M8 (set aside) | **The hand-back email does not say which address** (trying-out's or the students'): `happenings.ts` drops the event's `environment`. Carry it, and say it (words for Rich). | `packages/server/src/keeping/happenings.ts`, `words.ts` (`returned`). | S | faculty-visible |
-| m173 | A7, Task 14's D14.3 (*Not here*) | **The line's holder waiting on UBC is said as waiting for its person**: a change waiting its turn behind a round stopped for a new detail, whose change is with the Manifest team or UBC, still reads the holder as *"…which is waiting for you"* (`LineView.holder.waitingForYou`), for days. Carry `changeWaitsOf` into `lineOf`, and say whose wait it is (words for Rich). | `packages/server/src/api/line-state.ts`; `packages/web/src/screens/change/waiting.tsx`. | S | faculty-visible |
-| m174 | A7, Task 14's D14.5 | **F6's identity email after a launch points to Going live**: when UBC's answer to a change is recorded, an owner whose own work is not waiting on the detail is sent F6's *"UBC's identity team registered <App>. Going live has the rest:"*, and *Going live* after a launch says nothing of the change. Say the change, and link the Overview (as A6's hand-back email does). | `packages/server/src/keeping/emails.ts`, `words.ts` (`identity`). | S | faculty-visible |
-| m176 | A7's review, I6 (its rest) | **A change handed back is told to owners alone, linked to the Overview**: a helper who asked for the new detail is never emailed, and the email does not link the conversation stopped for it, where *[Ask UBC's identity team]* waits. Email that conversation's person, as D14.5 does for UBC's answer (words for Rich). | `packages/server/src/keeping/emails.ts`, `keeper.ts`. | S | faculty-visible |
 | m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). **Written up as FE-60** (the tenth round, W6): no event carries `requestedAttributes`, so our server's history cannot tell; open on it. | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | L | faculty-visible |
 | m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. **Written up as FE-59** (the ninth round, 2026-10-13: an API gap is a finding; whether the platform carries it is Rich's). | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`); `api-findings.md`'s FE-59. | S | faculty-visible |
-| m179 | A7's review, m7 | **`freshOf` sees only details added**: a draft that also drops a registered detail, or moves the sign-in or sign-out address, is sent without the card naming it. | `packages/web/src/screens/building/asked.ts`. | S | |
 | m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
 | m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
 | m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
-| m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |**Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
+| m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |
 | m195 | W2's walk (F5b Task 9) | **At 375, I1 (a)'s card wraps its clock label to three lines**: *"Registered / 14 / September"* beside the longer *"The version on your trying-out address needs it changed."* (`ClockItem`'s label and meta share one row). Nothing runs past (the walk's layout check passes), but it reads poorly. Shorter words (Rich's to read), or the row stacked at narrow widths at source. | `packages/ui` (`ClockItem`), `words.ts` (`goingLive.steps.needsChange`). | S | faculty-visible |
 | m196 | W2's walk (F5b Task 9) | **While a refusal's way out is said, the step's note still says *"Start the change, check it, then send it to the Manifest team."***: [Start] refused `LAUNCH_NOT_CWL`, or [Send] refused `LAUNCH_CHANGE_EMPTY` before the reading holds the draft, leaves the step as it was (the note is the step's, from the record) while the card offers no press and says *"Your newest version needs nothing more…"*. On the real platform a drawn change is kept, so the next reading drops the note; a refused draft keeps nothing, so it stays. Let the card's way out reach the step's note, or say the note only while [Start] is offered. | `screens/going-live/step-card.tsx`, `registration.tsx`. | S | faculty-visible |
 | m197 | W2's re-review, Minor | **A refusal's way out outlives its truth while the record stands**: held per refusal as `why` is (Task 7's review I1), so if the newest version changes meanwhile (an attribute added back, `auth.callback` moved), *"Your newest version needs nothing more from UBC's identity team…"* stays until the record moves or the page is opened again. The structural case is re-read against `getSpec` (`0c088b5`); the refusal's is not. | `screens/going-live/registration.tsx` (`held`, `NOTHING_NEW`). | S | faculty-visible |
+
+**From the tenth round's review** (`manifest-app-spare`, 2026-10-13, the second coordinated run's W6; a fresh read-only reviewer
+over `38f6f1b..3ba0cab`; its dated entry, below).
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m190 | W6's review, Minor 2 | **A wait that is Manifest's or an administrator's is still *needs you* everywhere but the building screen**: our server's chip knows no refusal code (`api/apps.ts`'s `chipOf`, through `waitsOnPerson`), so for `BUILD_MODEL_NONE` (m140), `SIGN_IN_REFUSED` and the `ADMIN` codes the Overview's row says *needs you*, the band has a `question` need, and the keeper sends the minute's *"…because we need you"* and the daily *"still waiting for you"*, while the card says *"That's Manifest's to put right, not yours."* Share the waits-on-others set between the server's `chipOf` and the page's `waitsOnOthers`. | `packages/server/src/api/apps.ts` (`chipOf`), `keeping/keeper.ts`; `packages/web/src/screens/building/needs.tsx` (`waitsOnOthers`). | M | faculty-visible |
+| m191 | W6's review, Minor 5 | **An open waiting page keeps its holder's old clause** (m173): `lineOf` reads production's registration fresh, but nothing republishes a waiting conversation's frame when the keeper hears `iam_registration.sent`, `.submitted` or `.returned`; a reload is right. Republish the app's waiting frames on those events. | `packages/server/src/api/events.ts` (`publishLine`), `keeping/keeper.ts`. | S | faculty-visible |
+
+**Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
 
@@ -406,6 +409,15 @@ review's minors, M1–M10, and two of ours).
 | **m184**: A8's review, M6 | An assessment drafted with nothing on trying-out was never told stale | `4f952bf` (held against `getSpec`'s commit, the contract's `fromCommit` then) |
 | **m185**: A8's review, M8 | One act, two working words | `1e95652` (*"Sending it to the Manifest team…"*) |
 | **m186**: A8's review, M9 | A test pinned a case the platform cannot make | `259b989` (production's alone: the platform's `piaItem` answers an approved assessment met) |
+| **m140**: A1, reading the round beside the plan | The round's own "no model" was said as an administrator's wait | `384fc86` (its own refusal, `BUILD_MODEL_NONE`: *"Waiting on Manifest"*, A1's kind of words) |
+| **m145**: A4, Task 15's scope | The owners' email said the action alone, while the card named who or which version | `a1e46f0`, `41eb210` (the card's words from the event's `object`; a version undated, the watch reading no release; never *new*) |
+| **m154**: A5's review, M4 | A spent month, or no model, read as a fault on the assessment's card | `6e57baa`, `40b131a` (whose month and when it resets, or A1's sentence, for our own refusals alone; no report, no *Try again*) |
+| **m168**: A6's review, M6 | An attribute flagged unused when Manifest read only part of the app was said as fact | `f883f9b`, `41eb210` (*"If you’re not sure, leave it in."*) |
+| **m171**: A6's review, M8 | The hand-back email did not say which registration | `27fca13` |
+| **m173**: A7, Task 14's D14.3 | The line's holder waiting on the Manifest team or UBC was said as waiting for its person | `c4ac4da` (`LineView.holder.waitingOn`) |
+| **m174**: A7, Task 14's D14.5 | F6's identity email after a launch pointed to Going live | `27fca13`, `41eb210` (`changeAskedOf`: a change's answer said as the change's, linked to the Overview) |
+| **m176**: A7's review, I6 | A change handed back was told to owners alone, linked to the Overview | `27fca13` (`handedBackEmails`: to whose work waits on the detail, linked to it) |
+| **m179**: A7's review, m7 | `freshOf` saw only details added | `bd90b22` (`alsoOf`: a drop or a move named on the card before it is sent) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1529,6 +1541,129 @@ main checkout (17:15) and both ports handed back.
 **Ours, for Rich:** no new words. **Left, needing new words** (his to see): m154, m168, m171, m173, m174, m176, m177, m179.
 **Left, needing a decision:** m178 (FE-59). **Not this round's:** m140, m145 (new words), m142, m187–m189 (7100), m97, m183,
 m68 (store changes), the L ones, and the lists before.
+
+### 2026-10-13 — a tenth round: the minors that needed new words, and A2's (i) (`manifest-app-spare`, the second coordinated run's W6, mock mode only)
+
+**Who asked:** `manifest-coord3`, the second coordinated run's job W6, added by Rich at ~18:14 (manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-13 16:01, `c0f969e`, and its appended ~18:14 words, `40c0f82`,
+item 4: *"A TENTH MINORS ROUND NOW, in mock mode, beside the run: m145, m140, m154, m168, m171, m173, m174, m176, m177, m179
+and A2's (i) — the words drafted by us, his to read after"*; A2's (ii) NO). Built in the worktree `manifest-app-w6` on
+`w6-minors-10`, from `38f6f1b`; merged by fast-forward. Nothing of his was asked or taken here.
+
+**A2's (i), Rich's yes** (`41c5d38`, `0c95602`): *Keeping watch* tells an app's owners when a model their app's own AI uses is
+withdrawn. **Checked first:** the platform's `ai.models_withdrawn` (its start's sweep of running apps' AI keys,
+`ai/app-key-sweep.ts`) is published on the project's stream, which a token reads with `project:read` alone and filters by no
+type (`api/routes/events.ts`): our watch token reads it, so **no finding**. `happeningOf` reads it as `models-withdrawn` (where,
+and whether the key was revoked; the models never named); a line of what happened wherever it was, the live address's only
+once the app went live (before it, the dry run's); and an email to every owner for the live address alone, once live
+(Decision 15's rule), linked to the Overview: one per app per hour (the review's Minor 3), judged live by the event's own
+time (Minor 4).
+
+**Fixed** (each test-first, red seen first; *Already fixed*, above, has the rows):
+- **m140** (`384fc86`): the round's own "no model" is its own refusal, `BUILD_MODEL_NONE`, chipped *"Waiting on Manifest"* (as
+  FE-37's `SIGN_IN_REFUSED`); a model the gateway refuses keeps the administrator's wait.
+- **m145** (`a1e46f0`, `41eb210`): `questionsOf` reads `pending_action.created`'s `object` (`asksOf`, as the card's `saidOf`
+  reads it), and the owners' email says the act in the card's words, with its honest line where it has one. The band says the
+  action, as before (its need's fields named, so the object never reaches it).
+- **m154** (`6e57baa`, `40b131a`): `OurRefusal` keeps the allowance our server sends; the assessment's card says whose month
+  and when it resets, or A1's sentence for no model, with no report and no *Try again*. Our own "no model" is now
+  `SUGGEST_MODEL_NONE` (the review's I1): the platform's or gateway's `MODEL_NOT_AVAILABLE` passed on, and a budget refusal
+  naming no allowance (a session's cap), stay failures as before.
+- **m168** (`f883f9b`, `41eb210`): with `usedAtTruncated`, nothing found is said as that.
+- **m171** (`27fca13`): `returned` keeps its `environment`; the hand-back email says which registration.
+- **m173** (`c4ac4da`): `lineOf` reads production's registration from the kept history (`waitsOnOf`, moved beside it from
+  `apps.ts`); the holder gains `waitingOn: 'team' | 'ubc'`, absent otherwise.
+- **m174** (`27fca13`, `41eb210`): `changeAskedOf` tells a change of the live registration (sent from `active`; filed as a
+  change request; sent from UBC's questions while in force, the review's Minor 8) from a first registration or a renewal; after
+  the launch, UBC's answer to a change is said as the change's to the owners not told of their own work, linked to the
+  Overview. D14.5's own rule is unchanged.
+- **m176** (`27fca13`): FE-47's change handed back is emailed to the person of each conversation stopped for a new detail
+  (`handedBackEmails`), linked to it; they are not sent the owners' hand-back too, and their wait begins now.
+- **m179** (`bd90b22`): `alsoOf` reads what else a change drafted from the live registration would do (a registered detail
+  dropped; the sign-in or sign-out address moved from what UBC registered, once registered); D14.1's rule covers them: a
+  press that finds either sends nothing, names it on the card, says so, and the next press sends what the card names.
+
+**Written up instead:** **m177** as **FE-60** (`3ba0cab`, `d22dc01`): no event carries `requestedAttributes`, so our server's
+history cannot tell one detail's change from another's; asked, `iam_registration.sent` and `.submitted` carry it, as FE-59
+asks of `recorded`. m177 stays open, pointing there (now L). Its placement is Rich's, beside FE-59.
+
+**Ours, for Rich** (his to read after; every one new):
+- A2's (i), the line: *"A model it uses for your students is no longer allowed with the information it holds"* (or *"…on your
+  trying-out address"*, *"…on your draft address"*); revoked: *"Its AI stopped working for your students: the models it uses are
+  no longer allowed with the information it holds"*. The emails: *"<App>: a model it uses is no longer allowed"* · *"Since 10:03am
+  on 1 October, a model <App> uses for your students is no longer allowed with the information it holds. Anything in it that
+  uses that model is refused; the rest still works. You can ask us to change it to a model that's allowed, from its page:"*;
+  revoked, *"<App>: its AI stopped working for your students"* · *"Since …, the models <App> uses for your students are no longer
+  allowed with the information it holds, so its AI has stopped working. The rest of it still works. You can ask us to change it
+  to models that are allowed, from its page:"*.
+- m140: *"We can't build this app yet: none of the AI it may use is one we build with. That's Manifest's to put right, not
+  yours. Nothing is lost."*
+- m145: the email's act, the card's words: *"…asked to make Test Colleague a helper on <App>."*, *"…add someone with the CWL
+  login jdoe to <App> as a helper."*, *"…take Bob Helper off <App>."*, *"…let your students have a version of <App>."*, *"…put a
+  version of <App> on your trying-out address."*; and its lines *"We can't tell who that is."*, *"It isn't a version of <App>."*
+- m154: *"You’ve used your $10.00 AI allowance for this month, so we can’t suggest answers until it resets at <when>. You can
+  write them yourself meanwhile."*; *"We can’t suggest answers for this app: none of the AI it may use is one we write with.
+  That’s Manifest’s to put right, not yours. You can write them yourself."*
+- m168: *"Your app asks UBC for <their first name>, but we found nothing that uses it in the part of your app we could read. If
+  you’re not sure, leave it in. UBC’s identity team will ask why it’s needed."*
+- m171: *"The Manifest team handed back the request to register your trying-out address (your students' address) for <App>
+  with UBC's identity team, unsent. They'll be in touch about why. Check it, then send it again, on Going live:"*
+- m173: *"Waiting for '<title>' to finish, which is waiting on the Manifest team."* / *"…on UBC’s identity team."*
+- m174: *"UBC's identity team answered (asked about) the request to change what <App> asks about the people who sign in. What
+  happened is on its page:"*
+- m176: *"The Manifest team handed back the request about the new detail "<title>" needs for <App>, unsent. They'll be in touch
+  about why. You can ask again from the conversation:"* (subject: the owners' hand-back's).
+- m179: *"It also stops asking UBC’s identity team for <their last name>."*; *"It also changes where people come back to after
+  they sign in or out."*
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **A2's (i)**: an email for the live address alone, once live; a line for every address. **Rejected:** an email for the draft
+  and trying-out addresses too (three a start, of addresses no student uses: Decision 15's rule); a need on the band for a
+  revoked key (Rich's (i) asked for telling; (ii) was no). Changing course: `emails.ts`'s one case.
+- **m145**: a version undated in the email. **Rejected:** reading the release (a fourth read for the watch token, against F6's
+  Global Constraints, `launch-actions.test.ts`). The band unchanged (the row names the email).
+- **m154, m140**: our own codes, as A1's `PLAN_MODEL_NONE`. **Rejected:** keying on the status (a code says what it is).
+- **m174**: a change told from a renewal by production's newest send or filing (`changeAskedOf`), and D14.5's trigger left as it
+  was. **Rejected:** the change's words for every post-launch answer (a renewal is no change).
+- **m179**: not sent until the card names it, then sent at the next press, as D14.1's new detail. **Rejected:** refusing to send
+  (a dead end: the newest manifest always drafts the same).
+
+**The review** (a fresh read-only reviewer over `38f6f1b..3ba0cab`, running nothing): **no Critical**; C3 held, older shapes
+safe, every test red without its fix. Fixed after it, each test-first or under a control: **I1** and **Minor 9** (`40b131a`,
+above); **Minor 3** and **Minor 4** (`0c95602`); **Minor 6** (*"a version"*, never *new*: a version of this app may be an older
+one, put back), **Minor 7** (m168 asked a faculty member to check code they cannot read) and **Minor 8** (`41eb210`); **Minor
+10** (`d22dc01`: FE-60 first overstated the wait: the platform refuses a second draft while one is out, so the harm is what the
+person is told). **Recorded as minors:** **m190** (Minor 2: our server's chip, the band and the keeper's emails know no refusal
+code, so a wait that is Manifest's or an administrator's is *needs you* outside the building screen; true before this round
+for `SIGN_IN_REFUSED` and the `ADMIN` codes) and **m191** (Minor 5: an open waiting page keeps its holder's old clause until
+its next frame). **Its declined list, ruled:** the sentences' style (Rich's, after); m177 unbuilt (FE-60); no band need for
+A2; no email for a draft or trying-out address; *asked about* for an administrator's own filing (FE-59's); m171's production
+hand-back to UBC's questions after the launch still linking Going live (before this round, outside m171); D14.5's and m176's
+emails to a waiting person whose detail was not the change's (FE-60's); `historyOf` per frame in `lineOf` (the chip already
+reads it); an agent's address-only change called a change to *"what <App> asks"* (our page never sends one): **all left as
+they are.**
+
+**Controls.** Every new test red against the code before it, but the guards green by design, each then red under its own
+control: A2's live-only line and launched-only email; m140's chip; m145's keeper wiring (the object dropped); m174's renewal;
+the review's Minor 8 (its clause removed; its lapse branch removed). Every source restored and the suite run again after.
+
+**The gates:** at `d22dc01`, `pnpm test` **3454 tests in 118 files, twice under FREE** (18:56:17, 18:56:36; 3396 at `38f6f1b`:
+58 new), `pnpm typecheck`, `pnpm lint`, prettier on every file touched, all clean. Contract 1.8.0, unchanged (F16(b)'s mock
+change, manifest `0c7a2a3`, beside it).
+
+**The acceptance**, in mock mode, from the worktree at `d22dc01` on a fresh `.data`, against our mock from the worktree (main's
+trees stopped by pid at `manifest-coord3`'s *"7105 is yours"*, 19:05, after W2 handed them back): `check-seeing.sh` 8/8,
+`check-going-live.sh` 8/8, `check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh`
+10 + 13, `check-keeping.sh` 8 + 12 (19:06–19:10), then the mock at `drafted` and `check-clocks.sh` 9/9 (19:11; its request log
+must exist before it runs: the mock writes it at its first request). Our server's log held no `FOREIGN KEY` or `INTERNAL`. The
+mock streams no `ai.models_withdrawn` and no registration event, so A2's (i), m171, m173, m174 and m176 are seen in their tests
+alone. Its database is kept as `app-w6-minors10-acceptance.sqlite`. Main's mock mode restored from the main checkout (19:13)
+and both ports handed back.
+
+**No walk in a browser**: the GO asked none; the cards' and emails' words are held by their tests (jsdom and pure).
+
+**Left:** m177 (FE-60), m178 (FE-59); m190, m191 (new); m142, m187–m189 (7100); m97, m183, m68 (store changes); the L ones, and
+the lists before.
 
 ## Accepted as they are, by Rich
 
