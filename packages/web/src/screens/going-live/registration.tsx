@@ -213,6 +213,7 @@ export function RegistrationCard({
   const takeOut = async (attribute: Attribute) => {
     const said = r.takeOutWords(asked(attribute))
     const opened = (id: string) =>
+      live.current &&
       navigate(
         `/apps/${encodeURIComponent(project.slug)}/conversations/${encodeURIComponent(id)}`,
       )
@@ -331,6 +332,8 @@ export function RegistrationCard({
                     kind="secondary"
                     size="sm"
                     describedBy={`${unusedId}-${attribute.name}`}
+                    // The review's Minor 3: one change at a time, never a second while one opens.
+                    disabled={taking !== null}
                     onClick={() => void takeOut(attribute)}
                   >
                     {r.takeOut}

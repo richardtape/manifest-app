@@ -813,11 +813,11 @@ describe('two attributes nothing reads, one taken out (minors m170)', () => {
         .click(),
     )
     expect(screen.getAllByText(r.takingOut)).toHaveLength(1)
-    expect(
-      screen.getByRole('button', {
-        name: r.takeOut,
-        description: r.unused(r.attributes.givenName),
-      }),
-    ).toBeTruthy()
+    const other = screen.getByRole('button', {
+      name: r.takeOut,
+      description: r.unused(r.attributes.givenName),
+    }) as HTMLButtonElement
+    // The review's Minor 3: never a second change started while the first opens.
+    expect(other.disabled).toBe(true)
   })
 })
