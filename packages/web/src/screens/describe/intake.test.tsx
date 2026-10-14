@@ -817,12 +817,46 @@ describe('Name it (moment 4, before Make it)', () => {
       .filter((r) => (r as HTMLInputElement).name === 'name-it-name')
       .filter((r) => (r as HTMLInputElement).checked)
 
-  it("W8 (W5's finding 3): names that arrive after the naming step's end are offered with none chosen — Something else, chosen while nothing was offered, gives way", async () => {
+  it("W8 (W5's finding 3): the naming step's end before its names (as our server sends them) is still names on their way: nothing chosen, then the names offered with none chosen", async () => {
     const s = stage()
     await naming(s)
     await waitFor(() => expect(s.called('names')).toHaveLength(1))
     s.say({ kind: 'step', step: 'naming', state: 'now' })
     // As our server sends them (work.ts): the step's end, then the state with its names.
+    s.say({ kind: 'step', step: 'naming', state: 'done' })
+    expect(screen.getByText(words.steps.naming)).toBeTruthy()
+    expect(screen.queryByLabelText(words.nameIt.somethingElse)).toBeNull()
+    expect(screen.queryByLabelText(words.nameIt.nameLabel)).toBeNull()
+    s.state(
+      { state: 'naming' },
+      { round: 1, understood: UNDERSTOOD, names: NAMES, namesAsked: 1 },
+    )
+    await waitFor(() => expect(screen.getByLabelText(/Reading responses/)).toBeTruthy())
+    expect(checkedNames()).toEqual([])
+    expect(screen.queryByLabelText(words.nameIt.nameLabel)).toBeNull()
+  })
+
+  /** The stream reconnects while names are thought of (Important 3's shape), and the work goes on. */
+  async function reconnectedWhileNaming(s: ReturnType<typeof stage>) {
+    await naming(s)
+    await waitFor(() => expect(s.called('names')).toHaveLength(1))
+    s.say({ kind: 'step', step: 'naming', state: 'now' })
+    act(() => {
+      const source = s.sources.at(-1)!
+      source.readyState = 0
+      source.onerror?.(new Event('error'))
+    })
+    s.state({ state: 'naming' }, { round: 1, understood: UNDERSTOOD })
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(words.nameIt.somethingElse) as HTMLInputElement).checked,
+      ).toBe(true),
+    )
+  }
+
+  it('W8: Something else, chosen for them while nothing was on its way, gives way when names arrive after all', async () => {
+    const s = stage()
+    await reconnectedWhileNaming(s)
     s.say({ kind: 'step', step: 'naming', state: 'done' })
     s.state(
       { state: 'naming' },
@@ -865,13 +899,11 @@ describe('Name it (moment 4, before Make it)', () => {
 
   it('W8: a name they typed while nothing was offered keeps Something else, and their words, when the names arrive', async () => {
     const s = stage()
-    await naming(s)
-    await waitFor(() => expect(s.called('names')).toHaveLength(1))
-    s.say({ kind: 'step', step: 'naming', state: 'now' })
-    s.say({ kind: 'step', step: 'naming', state: 'done' })
+    await reconnectedWhileNaming(s)
     fireEvent.change(await screen.findByLabelText(words.nameIt.nameLabel), {
       target: { value: 'My reading board' },
     })
+    s.say({ kind: 'step', step: 'naming', state: 'done' })
     s.state(
       { state: 'naming' },
       { round: 1, understood: UNDERSTOOD, names: NAMES, namesAsked: 1 },

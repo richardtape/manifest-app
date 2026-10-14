@@ -1089,6 +1089,69 @@ describe('three tries, then ask (Decision 7)', () => {
     h.emit('build.failed', { buildId: `build-${n}`, reason: 'npm ci failed' })
   }
 
+  it("W8 (the review's I1): sent back by a failed build, the lead is told what failed after its commits until one lands, and a done before then says so", async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('server.js'),
+          commit(),
+          done(),
+          read('routes/weeks.js'),
+          done(),
+          commit(),
+          done(),
+        ],
+        explaining: [EXPLAINED],
+      },
+    })
+    await failBuild(h, 1)
+    await until(
+      () => h.started.length === 2,
+      () => viewOf(h, id),
+    )
+    const prompts = leadPrompts(h)
+    // After the read that follows the failure: still said, below what it committed.
+    expect(prompts[4]).toMatch(/What you have committed this round/)
+    expect(prompts[4]).toMatch(
+      /^Since your last commit, this failed, and nothing is committed after it:$/m,
+    )
+    expect(prompts[4]).toContain('Building it failed.')
+    // A done before a commit lands is told why, never "nothing is committed yet".
+    expect(prompts[5]).toContain(
+      'Nothing is committed since it failed: fix it with a commit, then answer done.',
+    )
+    expect(prompts[5]).not.toContain('Nothing is committed yet in this round')
+    // A commit landed: the failure leaves the view.
+    expect(prompts[6]).not.toMatch(/Since your last commit, this failed/)
+    h.emit('build.succeeded', { buildId: 'build-2' })
+    await untilStatus(h, id, 'done')
+  })
+
+  it("W8 (the review's I1): Carry on after three failed builds tells the lead what failed last, though its last move is none", async () => {
+    const { h, id } = await startedRound({ script: failing })
+    await failBuild(h, 1)
+    await failBuild(h, 2)
+    await failBuild(h, 3)
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => leadPrompts(h).length >= 7,
+      () => h.did,
+    )
+    const after = leadPrompts(h)[6]!
+    expect(after).toContain('Your last move: none yet.')
+    expect(after).toMatch(
+      /^Since your last commit, this failed, and nothing is committed after it:$/m,
+    )
+    expect(after).toContain('Building it failed.')
+    await until(
+      () => h.started.length === 4,
+      () => h.did,
+    )
+    h.emit('build.succeeded', { buildId: 'build-4' })
+    await untilStatus(h, id, 'done')
+  })
+
   it('three failed builds: needs you, with the note, the tries, the exact words, and whether anything is serving', async () => {
     const { h, id } = await startedRound({ script: failing })
     await failBuild(h, 1)
@@ -2959,6 +3022,35 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
       'createCommit c100000',
       'startBuild c200000',
     ])
+  })
+
+  it("W8 (the review's Minor 2): after our own commit of their words, a docs/plan.md the lead read is no longer shown as it was", async () => {
+    const heldCommit = held<unknown>()
+    const { h, id, conversation } = started({
+      script: {
+        lead: [read('docs/plan.md'), () => heldCommit.promise, done(), done()],
+        explaining: [EXPLAINED],
+      },
+      files: { 'docs/plan.md': TREE_PLAN },
+    })
+    await until(
+      () => leadPrompts(h).length === 2,
+      () => h.did,
+    )
+    expect(leadPrompts(h)[1]).toContain(`--- docs/plan.md\n${TREE_PLAN}`)
+    h.rounds.message(conversation, 'Show the count beside each name, please.')
+    heldCommit.resolve(commit())
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    h.buildStatus.set('build-1', 'failed')
+    h.emit('build.failed', { buildId: 'build-1', reason: 'npm ci failed' })
+    await until(
+      () => leadPrompts(h).length >= 4,
+      () => viewOf(h, id),
+    )
+    expect(leadPrompts(h)[3]).not.toContain('--- docs/plan.md')
   })
 
   it('a docs/plan.md that no longer reads back as ours (minors m28): left as it is, and their words not marked noted, so a later round can still add them', async () => {

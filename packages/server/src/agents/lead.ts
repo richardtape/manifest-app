@@ -34,6 +34,8 @@ export interface LeadView {
     account: string
     changes: { op: 'write' | 'delete'; path: string }[]
   }[]
+  /** W8 (the review's I1): what failed after those commits, until a commit lands; else null. */
+  unfixed: string | null
   /** Unread words of the person's, verbatim. */
   messages: string[]
   /** On Try a different way: the three that failed. */
@@ -116,6 +118,8 @@ const LAST_CAP = 12_000
 const PROPOSAL_CAP = 24_000
 /** A change's words and parts, and each thing a fix's record says: whole enough, never the view. */
 const CHANGE_CAP = 4_000
+/** W8 (the review's Minor 4): what this round committed, newest kept: never the files' room. */
+const COMMITTED_CAP = 4_000
 const FIX_FIELD_CAP = 2_000
 
 /**
@@ -134,7 +138,7 @@ export const LEAD_PROMPT = [
   "You write the app from the plan we agreed, on its blueprint. The stack is fixed: never add a package or a dependency, and never change package.json's dependencies or package-lock.json. If what they asked for needs a package the app does not have, say so plainly in your line, and build the rest.",
   'Never write a Dockerfile or an .npmrc, and never a build block in manifest.yaml: the blueprint owns how the app is built.',
   "The app is JavaScript, as ES modules, and server.js is its entry. A relative import names its file exactly, with its extension: './routes/posts.js'. Never put a secret in a file or a message.",
-  'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back. A file you committed this round is shown as you wrote it: you need not read it again.',
+  'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back. A file you committed this round stays in your view as you wrote it: you need not read it again.',
   "In manifest.yaml, declare data.classification every time, from UBC's four levels: low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords).",
   "An app at high or very-high asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml), and has no embedding model: default-chat and default-embed are approved only to medium, and the platform refuses a model approved below the app's level. If what they asked for needs one, say so plainly in your line, and build the rest.",
   'Each turn you answer with exactly one move:',
@@ -143,7 +147,7 @@ export const LEAD_PROMPT = [
   'In "line" and "account", describe what the person will see, in their words, never code: no file names, no paths, no technical words. "line" is what we are doing now, one short sentence, under 100 characters ("Writing the page students post on."); "account" is what changed ("Two pages, and the rule about who sees what"). Never say "it works".',
   'Ask the person only what only they can answer, and give a default whenever there is a sensible one, so the work goes on while they decide.',
   'For who may sign in and who is staff, ask the sign-in specialist (ask_cwl), then commit what it proposes. Its proposal stays in your view until you commit it: never ask it again for the same thing.',
-  'When what we agreed is committed (the pages of a new app, or what a change or a fix asks for), answer done. A file you committed this round is in the app as you wrote it: never commit the same change again.',
+  'When what we agreed is committed (the pages of a new app, or what a change or a fix asks for), answer done: never commit the same change again.',
 ].join('\n')
 
 const STEPS: Record<BuildStep, string> = {
@@ -188,20 +192,47 @@ function proposalOf(proposal: LeadView['proposal']): string[] {
       ]
 }
 
-/** W8: WHAT THIS ROUND COMMITTED, ONE LINE A COMMIT, in its own section: none, nothing said. */
-function committedOf(committed: LeadView['committed']): string[] {
-  if (committed.length === 0) return []
+/**
+ * W8: WHAT THIS ROUND COMMITTED, ONE LINE A COMMIT, in its own section, the newest kept within
+ * COMMITTED_CAP and the oldest counted; none, nothing said. Then what failed since, if anything did.
+ */
+function committedOf(
+  committed: LeadView['committed'],
+  unfixed: LeadView['unfixed'],
+): string[] {
+  const lines = committed.map(
+    (c) =>
+      `- ${c.sha.slice(0, 7)}: ${c.account} (${c.changes
+        .map((change) =>
+          change.op === 'delete' ? `deleted ${change.path}` : change.path,
+        )
+        .join(', ')})`,
+  )
+  const kept: string[] = []
+  let room = COMMITTED_CAP
+  for (const line of [...lines].reverse()) {
+    if (line.length + 1 > room) break
+    kept.unshift(line)
+    room -= line.length + 1
+  }
+  const earlier = lines.length - kept.length
   return [
-    '',
-    'What you have committed this round (each is in the app now, as you wrote it):',
-    ...committed.map(
-      (c) =>
-        `- ${c.sha.slice(0, 7)}: ${c.account} (${c.changes
-          .map((change) =>
-            change.op === 'delete' ? `deleted ${change.path}` : change.path,
-          )
-          .join(', ')})`,
-    ),
+    ...(lines.length === 0
+      ? []
+      : [
+          '',
+          'What you have committed this round:',
+          ...(earlier === 0 ? [] : [`- and ${earlier} earlier commits`]),
+          ...kept,
+        ]),
+    ...(unfixed === null
+      ? []
+      : [
+          '',
+          'Since your last commit, this failed, and nothing is committed after it:',
+          cut(unfixed, CHANGE_CAP),
+          'Fix it with a commit, then answer done.',
+        ]),
   ]
 }
 
@@ -316,7 +347,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
         ]
       : []),
     lastMove(view.last),
-    ...committedOf(view.committed),
+    ...committedOf(view.committed, view.unfixed),
     ...proposalOf(view.proposal),
     ...(view.settled && view.proposal === null
       ? [

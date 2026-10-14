@@ -152,7 +152,14 @@ export function NameIt({
   useEffect(() => {
     if (naming !== undefined) setAsking(false)
   }, [naming])
-  const waitingForNames = namingNow || asking || checking
+  /**
+   * W8 (W5's finding 3): THE NAMING STEP'S END BEFORE ITS NAMES. Our server sends the step's end,
+   * then the state that carries what it said (work.ts), so a step done whose names are not here yet,
+   * or not yet checked, is names on their way. A step that never ends (a restart) leaves this false.
+   */
+  const namesComing =
+    naming?.state === 'done' && (intake.names === null || offers === undefined)
+  const waitingForNames = namingNow || asking || checking || namesComing
   const askNames = (slugs: string[], otherwise: () => void) => {
     setAsking(true)
     void ours.names(id, slugs).catch(() => {
@@ -260,9 +267,9 @@ export function NameIt({
   const shownOffers = offers ?? (waitingForNames ? undefined : [])
   const alone = shownOffers !== undefined && shownOffers.length === 0
   /**
-   * W8 (W5's finding 3): SOMETHING ELSE CHOSEN FOR THEM, never by them. Our server sends the naming
-   * step's end before the names (work.ts), so for a moment nothing is on its way and nothing is
-   * offered; when names come after it, the choice gives way, unless they have typed a name.
+   * W8 (W5's finding 3): SOMETHING ELSE CHOSEN FOR THEM, never by them: when names come after all
+   * (the stream reconnected while the work went on), the choice gives way, unless they have typed a
+   * name.
    */
   const chosenForThem = useRef(false)
   useEffect(() => {

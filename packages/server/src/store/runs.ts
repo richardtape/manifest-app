@@ -114,6 +114,12 @@ export interface RunDetail {
     changes: { op: 'write' | 'delete'; path: string }[]
   }[]
   /**
+   * W8 (the review's I1): what failed after those commits (a build, the draft, our own check), kept
+   * until a commit lands: the failure's report is one move's, and a lead told only what it committed
+   * answered done. Absent on a run saved before it.
+   */
+  unfixed?: string | null
+  /**
    * Minors m12: saved `interrupted` only because a restart forgot its token while it waited its
    * turn (`withoutToken`): no work was under way, so nothing of ours to report. False after a
    * restart under its work (`interruptedOnBoot`); absent on a run saved before it.

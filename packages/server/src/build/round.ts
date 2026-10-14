@@ -134,6 +134,9 @@ const WAITS = { pollMs: 30_000, buildMs: 15 * 60_000, draftMs: 5 * 60_000 }
 
 const NOTHING_COMMITTED =
   'Nothing is committed yet in this round: write the pages as commits first, then answer done.'
+/** W8 (the review's I1): sent back by a failure, with commits before it. */
+const NOTHING_SINCE =
+  'Nothing is committed since it failed: fix it with a commit, then answer done.'
 const CONFLICT =
   'Someone else changed the app while we worked, and nothing of that commit was written. The files are as they are now: read what you need, and commit again on them.'
 const STEP_WORDS = { build: 'Building it', draft: 'Putting it on the draft address' }
@@ -866,6 +869,7 @@ export function createRounds(deps: RoundDeps): Rounds {
         live.files = [...written, ...live.files]
         for (const change of changes) live.known.add(change.path)
         d.landed = true
+        d.unfixed = null
         live.landed = changes
       },
       keep(files) {
@@ -936,7 +940,11 @@ export function createRounds(deps: RoundDeps): Rounds {
         return {
           ...tool,
           guard: (input: never, context: RoundContext) =>
-            d.landed ? (tool.guard?.(input, context) ?? null) : NOTHING_COMMITTED,
+            d.landed
+              ? (tool.guard?.(input, context) ?? null)
+              : (d.committed?.length ?? 0) > 0
+                ? NOTHING_SINCE
+                : NOTHING_COMMITTED,
         }
       if (tool.kind === 'commit')
         return {
@@ -998,6 +1006,7 @@ export function createRounds(deps: RoundDeps): Rounds {
       },
       last: state.last,
       committed: d.committed ?? [],
+      unfixed: d.unfixed ?? null,
       messages: words.slice(d.heard).map((word) => word.text),
       failures: d.failures,
       proposal: live.proposal,
@@ -1137,6 +1146,8 @@ export function createRounds(deps: RoundDeps): Rounds {
         live.base = made.commitSha
         live.plan = markdown
         live.known.delete(PLAN_FILE)
+        // W8 (the review's Minor 2): nor shown as it was.
+        live.files = live.files.filter((file) => file.path !== PLAN_FILE)
         break
       } catch (error) {
         // Someone moved main: read it again, and add their words once more on it.
@@ -1175,7 +1186,11 @@ export function createRounds(deps: RoundDeps): Rounds {
     if (!keepMoves) live.run.moves = 0
     live.run.sameRefusal = null
     live.run.last = last
-    if (fix) d.landed = false
+    if (fix) {
+      d.landed = false
+      // W8: what failed stays in the lead's view until a commit lands, past this one move.
+      d.unfixed = last?.report ?? null
+    }
     d.buildId = null
     d.releaseId = null
     d.instanceId = null
@@ -1774,6 +1789,8 @@ export function createRounds(deps: RoundDeps): Rounds {
           live.run.sameRefusal = null
           live.run.last = null
           d.landed = false
+          // W8: its last move is none, so what failed last is said beside what it committed.
+          d.unfixed = d.tried.filter((t) => t.what === step).at(-1)?.text ?? null
           d.buildId = null
           d.releaseId = null
           d.instanceId = null

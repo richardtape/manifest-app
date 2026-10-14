@@ -634,6 +634,7 @@ describe("the lead's view (Decision 3)", () => {
     tries: { build: 0, draft: 0, conflict: 0 },
     last: { kind: 'commit', report: 'Committed 23ed148: added routes/posts.js.' },
     committed: [],
+    unfixed: null,
     messages: ['Can a late post still count?'],
     failures: [],
     proposal: null,
@@ -641,6 +642,27 @@ describe("the lead's view (Decision 3)", () => {
     asked: [],
     change: null,
     fix: null,
+  })
+
+  it("W8 (the review's Minor 4): what this round committed is said within its own room, the newest kept and the oldest counted, so it never pushes every file out", () => {
+    const committed = Array.from({ length: 120 }, (_, i) => ({
+      sha: `${String(i).padStart(3, '0')}`.padEnd(40, 'a'),
+      account: `Commit number ${i}, ${'a long account of what changed '.repeat(5)}`,
+      changes: [{ op: 'write' as const, path: `routes/r${i}.js` }],
+    }))
+    const user = lead
+      .brief({ ...view([{ path: 'server.js', content: '// the server' }]), committed })
+      .map((m) => m.content)
+      .join('\n')
+    const section = user.slice(
+      user.indexOf('What you have committed this round'),
+      user.indexOf('Files you have read'),
+    )
+    expect(section.length).toBeLessThanOrEqual(4_200)
+    expect(section).toContain('- 119aaaa: Commit number 119,')
+    expect(section).not.toContain('Commit number 0,')
+    expect(section).toMatch(/^- and \d+ earlier commits$/m)
+    expect(user).toContain('--- server.js\n// the server')
   })
 
   it('what it asked and what we went on with, and a settled proposal, are said; neither when there is none', () => {
@@ -1157,6 +1179,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         tries: { build: 0, draft: 0, conflict: 0 },
         last: state.last,
         committed: [],
+        unfixed: null,
         messages: [],
         failures: [],
         proposal: null,
@@ -1207,6 +1230,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         tries: { build: 0, draft: 0, conflict: 0 },
         last: state.last,
         committed: [],
+        unfixed: null,
         messages: [],
         failures: [],
         proposal: null,
