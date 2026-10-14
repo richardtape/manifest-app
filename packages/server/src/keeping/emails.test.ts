@@ -135,6 +135,22 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
     [{ kind: 'returned', to: 'identity' }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'returned', to: 'privacy' }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'returned', to: 'identity', change: true }, 'over', OWNERS, `${P}:e0000001`],
+    // A2's (i) (Rich, 2026-10-13 ~18:14): the live address's AI lost a model, to every owner; the
+    // draft's or trying-out's is a line of what happened, never an email.
+    [
+      { kind: 'models-withdrawn', environment: 'production', revoked: false },
+      'trouble',
+      OWNERS,
+      `${P}:e0000001`,
+    ],
+    [
+      { kind: 'models-withdrawn', environment: 'production', revoked: true },
+      'trouble',
+      OWNERS,
+      `${P}:e0000001`,
+    ],
+    [{ kind: 'models-withdrawn', environment: 'staging', revoked: true }, null, [], ''],
+    [{ kind: 'models-withdrawn', environment: 'sandbox', revoked: false }, null, [], ''],
     [{ kind: 'switched-off', by: ALICE }, null, [], ''],
     [{ kind: 'switched-on', by: ALICE }, null, [], ''],
     [{ kind: 'renamed', from: 'a', to: 'b', by: ALICE }, null, [], ''],
@@ -151,6 +167,17 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
 
   it('a change that did not go live, before the first launch, emails nobody (Decision 15)', () => {
     const happening: Happening = { kind: 'change-failed', incidentId: INC, releaseId: R1 }
+    expect(emailsFor(happening, context({ app: { ...APP, launchedAt: null } }))).toEqual(
+      [],
+    )
+  })
+
+  it("A2's (i): the live address's AI losing a model before the first launch emails nobody", () => {
+    const happening: Happening = {
+      kind: 'models-withdrawn',
+      environment: 'production',
+      revoked: true,
+    }
     expect(emailsFor(happening, context({ app: { ...APP, launchedAt: null } }))).toEqual(
       [],
     )
@@ -192,6 +219,8 @@ const every: [string, Outgoing, string][] = [
       [{ kind: 'change-failed', incidentId: INC, releaseId: R1 }, ''],
       [{ kind: 'unreachable', from: FROM }, ''],
       [{ kind: 'answering-again', from: FROM, to: TO }, ''],
+      [{ kind: 'models-withdrawn', environment: 'production', revoked: false }, ''],
+      [{ kind: 'models-withdrawn', environment: 'production', revoked: true }, ''],
       [{ kind: 'signed-off', releaseId: R1 }, '/going-live'],
       [{ kind: 'turned-down', releaseId: R1 }, '/going-live'],
       [{ kind: 'dry-run', passed: true }, '/going-live'],
@@ -279,6 +308,29 @@ describe('the words: plain text in our words (C3)', () => {
       context(),
     )[0]!
     expect(long.text).toContain('It was down for 1 hour and 1 minute.')
+  })
+
+  it("A2's (i), ours, for Rich: a model the live app uses withdrawn, narrowed or revoked, since when, and what they can do", () => {
+    const narrowed = emailsFor(
+      { kind: 'models-withdrawn', environment: 'production', revoked: false },
+      context(),
+    )[0]!
+    expect(narrowed.subject).toBe(
+      'Reading responses: a model it uses is no longer allowed',
+    )
+    expect(narrowed.text).toContain(
+      "Since 10:03am on 1 October, a model Reading responses uses for your students is no longer allowed with the information it holds. Anything in it that uses that model is refused; the rest still works. You can ask us to change it to a model that's allowed, from its page:",
+    )
+    const revoked = emailsFor(
+      { kind: 'models-withdrawn', environment: 'production', revoked: true },
+      context(),
+    )[0]!
+    expect(revoked.subject).toBe(
+      'Reading responses: its AI stopped working for your students',
+    )
+    expect(revoked.text).toContain(
+      'Since 10:03am on 1 October, the models Reading responses uses for your students are no longer allowed with the information it holds, so its AI has stopped working. The rest of it still works. You can ask us to change it to models that are allowed, from its page:',
+    )
   })
 
   it('the subjects, as Rich was shown them', () => {

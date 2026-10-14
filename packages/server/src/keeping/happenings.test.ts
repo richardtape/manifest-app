@@ -252,6 +252,41 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
         to: '2026-10-01T17:07:00.000Z',
       },
     ],
+    // A2's (i) (Rich, 2026-10-13 ~18:14: yes): a model the app's own AI uses, withdrawn at the
+    // platform's start, as the platform's example writes it: narrowed, or revoked when none is left.
+    [
+      'ai.models_withdrawn',
+      {
+        instanceId: I1,
+        environment: 'production',
+        withdrawn: ['ubc-gpt-mini'],
+        models: ['default-chat-onprem'],
+        revoked: false,
+      },
+      { kind: 'models-withdrawn', environment: 'production', revoked: false },
+    ],
+    [
+      'ai.models_withdrawn',
+      {
+        instanceId: I1,
+        environment: 'staging',
+        withdrawn: ['default-chat'],
+        models: [],
+        revoked: true,
+      },
+      { kind: 'models-withdrawn', environment: 'staging', revoked: true },
+    ],
+    [
+      'ai.models_withdrawn',
+      {
+        instanceId: I1,
+        environment: 'sandbox',
+        withdrawn: ['x'],
+        models: [],
+        revoked: true,
+      },
+      { kind: 'models-withdrawn', environment: 'sandbox', revoked: true },
+    ],
     // Never a line: machinery, drafts, sign-on, our own bookkeeping, and what a newer contract adds.
     [
       'iam_registration.drafted',
@@ -286,6 +321,9 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
     ['project.renamed', { from: 'a' }, null],
     ['keeping.unreachable', {}, null],
     ['keeping.answering', { from: '2026-10-01T17:03:00.000Z' }, null],
+    ['ai.models_withdrawn', { environment: 'production', withdrawn: ['x'] }, null],
+    ['ai.models_withdrawn', { environment: 'elsewhere', revoked: false }, null],
+    ['ai.key_rotated', { environment: 'production', models: ['default-chat'] }, null],
   ]
 
   it.each(cases)('%s %j', (type, detail, want) => {
@@ -435,6 +473,25 @@ describe('linesOf: Decision 2, the lines chosen when read', () => {
       kind: 'change-failed',
       incidentId: INC,
       releaseId: R2,
+    })
+  })
+
+  it("A2's (i): a model withdrawn is a line wherever it was; on the live address, only once it went live", () => {
+    const withdrawn = (environment: string, minute: number) =>
+      entry(
+        'ai.models_withdrawn',
+        { instanceId: I1, environment, withdrawn: ['x'], models: [], revoked: true },
+        at(minute),
+      )
+    const before = [withdrawn('production', 4), withdrawn('staging', 5)]
+    expect(linesOf(before, MEMBERS, null).map((line) => line.happening)).toEqual([
+      { kind: 'models-withdrawn', environment: 'staging', revoked: true },
+    ])
+    const after = [...launch(), withdrawn('production', 30)]
+    expect(linesOf(after, MEMBERS, LAUNCHED_AT)[0]?.happening).toEqual({
+      kind: 'models-withdrawn',
+      environment: 'production',
+      revoked: true,
     })
   })
 

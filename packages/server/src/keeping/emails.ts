@@ -67,6 +67,19 @@ function said(
         body: w.answering.body(name, happening.from, happening.to),
         page: overview,
       }
+    // A2's (i) (Rich, 2026-10-13 ~18:14): the live address's AI, once it went live (Decision 15's
+    // rule); a draft's or trying-out's is a line of what happened alone.
+    case 'models-withdrawn': {
+      if (happening.environment !== 'production' || app.launchedAt === null) return null
+      const said = happening.revoked ? w.withdrawn.revoked : w.withdrawn.narrowed
+      return {
+        kind: 'trouble',
+        what: id,
+        subject: said.subject(name),
+        body: said.body(name, at),
+        page: overview,
+      }
+    }
     case 'signed-off':
       return { kind: 'over', what: id, ...words(w.signedOff, name), page: goingLive }
     case 'turned-down':

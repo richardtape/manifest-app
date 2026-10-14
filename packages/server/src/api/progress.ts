@@ -394,6 +394,15 @@ export type Happening =
   | { kind: 'unreachable'; from: string }
   | { kind: 'answering-again'; from: string; to: string }
   /**
+   * A2's (i) (Rich, 2026-10-13 ~18:14: yes): the platform withdrew a model the app's own AI uses, at
+   * its start (`ai.models_withdrawn`): narrowed to the rest, or `revoked` when none it uses is left.
+   */
+  | {
+      kind: 'models-withdrawn'
+      environment: 'sandbox' | 'staging' | 'production'
+      revoked: boolean
+    }
+  /**
    * The adoption note's question 10: a platform administrator who is not a member worked on the app
    * in a way no other line says (a secret set, its code changed, an agent let in…). `linesOf`'s
    * alone, one per act, its line's `administrator` saying who and why; no event reads as it.

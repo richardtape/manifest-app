@@ -120,6 +120,18 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
       const to = text(detail.to)
       return from && to ? { kind: 'renamed', from, to, by: byOf(detail) } : null
     }
+    // A2's (i): where it was, and whether the app's AI kept any model (the models are never named).
+    case 'ai.models_withdrawn': {
+      const environment = detail.environment
+      if (
+        (environment !== 'sandbox' &&
+          environment !== 'staging' &&
+          environment !== 'production') ||
+        typeof detail.revoked !== 'boolean'
+      )
+        return null
+      return { kind: 'models-withdrawn', environment, revoked: detail.revoked }
+    }
     case 'keeping.unreachable': {
       const from = text(detail.from)
       return from === undefined ? null : { kind: 'unreachable', from }
@@ -197,7 +209,8 @@ const whomOf = (happening: Happening): string | null =>
  * Decision 2: oldest first in, newest first out. The live address's own happenings count only once
  * the app went live (the held `project.launched`, else the kept app's `launchedAt`: a watch begun
  * after the replay of 50 stopped reaching the launch): before it, a production instance is the dry
- * run's (S1: M2), and a production incident is a first launch's try, which F5's page shows. A
+ * run's (S1: M2), and a production incident is a first launch's try, which F5's page shows (and a
+ * model withdrawn there, the dry run's: A2's (i)). A
  * production healthy is a new version only when its release differs from the one served before it
  * (the launch's, or the last healthy's): so the launch's own healthy is the launch's line, and a
  * restart, or a healthy with nothing held before it, is no line.
@@ -227,7 +240,12 @@ export function linesOf(
       serving = happening.releaseId
       if (!isLive(entry.at) || before === null || before === happening.releaseId)
         happening = null
-    } else if (happening?.kind === 'change-failed' && !isLive(entry.at)) {
+    } else if (
+      (happening?.kind === 'change-failed' ||
+        (happening?.kind === 'models-withdrawn' &&
+          happening.environment === 'production')) &&
+      !isLive(entry.at)
+    ) {
       happening = null
     }
     // A line that says who did it names the administrator; any other act of theirs is a line of its

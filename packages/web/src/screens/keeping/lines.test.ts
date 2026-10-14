@@ -139,6 +139,22 @@ describe('lineWords: every happening (the table in Words proposed for Rich)', ()
       { kind: 'answering-again', from: AT, to: '2026-10-01T17:07:00.000Z' },
       'Answering again. It was down for 4 minutes.',
     ],
+    // A2's (i), ours, for Rich: where, as the page says each address; never the models' names.
+    [
+      'a model withdrawn for the students',
+      { kind: 'models-withdrawn', environment: 'production', revoked: false },
+      'A model it uses for your students is no longer allowed with the information it holds',
+    ],
+    [
+      'every model withdrawn on trying-out',
+      { kind: 'models-withdrawn', environment: 'staging', revoked: true },
+      'Its AI stopped working on your trying-out address: the models it uses are no longer allowed with the information it holds',
+    ],
+    [
+      'a model withdrawn on the draft',
+      { kind: 'models-withdrawn', environment: 'sandbox', revoked: false },
+      'A model it uses on your draft address is no longer allowed with the information it holds',
+    ],
   ])('%s', (_name, happening, said) => {
     expect(lineWords(line(happening), TZ)).toBe(said)
   })
@@ -245,6 +261,9 @@ describe('lineWords: every happening (the table in Words proposed for Rich)', ()
       { kind: 'unreachable', from: AT },
       { kind: 'answering-again', from: AT, to: AT },
       { kind: 'answered', by: 'identity', state: 'active' },
+      { kind: 'models-withdrawn', environment: 'production', revoked: true },
+      { kind: 'models-withdrawn', environment: 'staging', revoked: false },
+      { kind: 'models-withdrawn', environment: 'sandbox', revoked: true },
     ]
     expect(machineryIn(all.map((h) => lineWords(line(h))).join(' '))).toEqual([])
     const op = { name: 'Operator One', reason: 'Asked by the owner' }

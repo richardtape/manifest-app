@@ -680,6 +680,21 @@ export const words = {
       unreachable: "Your students couldn't reach it", // ✓
       answering: (howLong: string) => `Answering again. It was down for ${howLong}.`, // ✓
       /**
+       * A2's (i) (Rich, 2026-10-13 ~18:14: yes): the platform withdrew a model the app's own AI uses,
+       * where, as the page names each address; the models never named. Ours, for Rich.
+       */
+      withdrawn: {
+        narrowed: (where: string) =>
+          `A model it uses ${where} is no longer allowed with the information it holds`,
+        revoked: (where: string) =>
+          `Its AI stopped working ${where}: the models it uses are no longer allowed with the information it holds`,
+        where: {
+          production: 'for your students',
+          staging: 'on your trying-out address',
+          sandbox: 'on your draft address',
+        },
+      },
+      /**
        * The adoption note's question 10, Rich's words (2026-10-03, through `manifest-94`): a platform
        * administrator who is not a member, named as the platform names them in place of who did it
        * (*"Operator One, a Manifest administrator, switched it off"*); an act of theirs no other line

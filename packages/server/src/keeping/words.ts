@@ -111,6 +111,24 @@ export const mailWords = {
     body: (app: string, from: string, to: string) =>
       `${app} is answering again, since ${clockOf(to)} on ${dayOf(to)}. It was down for ${howLong(from, to)}. What happened is on its page:`,
   },
+  /**
+   * A2's (i) (Rich, 2026-10-13 ~18:14: yes; ours, for him to read after): the platform withdrew a
+   * model the live app's own AI uses, at its start, because it is now allowed only with less
+   * sensitive information than the app holds. Narrowed: the rest of its AI works; revoked: none of it.
+   * The models are never named, and the cause is said as the person knows it (their information).
+   */
+  withdrawn: {
+    narrowed: {
+      subject: (app: string) => `${app}: a model it uses is no longer allowed`,
+      body: (app: string, at: string) =>
+        `Since ${clockOf(at)} on ${dayOf(at)}, a model ${app} uses for your students is no longer allowed with the information it holds. Anything in it that uses that model is refused; the rest still works. You can ask us to change it to a model that's allowed, from its page:`,
+    },
+    revoked: {
+      subject: (app: string) => `${app}: its AI stopped working for your students`,
+      body: (app: string, at: string) =>
+        `Since ${clockOf(at)} on ${dayOf(at)}, the models ${app} uses for your students are no longer allowed with the information it holds, so its AI has stopped working. The rest of it still works. You can ask us to change it to models that are allowed, from its page:`,
+    },
+  },
   signedOff: {
     subject: (app: string) => `${app}: signed off`,
     body: (app: string) =>
