@@ -281,7 +281,7 @@ type Agent =
   | { state: 'suggesting' }
   | { state: 'done' }
   | { state: 'failed'; reference: string | null }
-  | { state: 'month'; spent: Spent | null }
+  | { state: 'month'; spent: Spent }
   | { state: 'none' }
 
 /**
@@ -417,10 +417,15 @@ function Answering({
           return
         }
         // MINORS m154: whose month, and when it comes back; or no model we write with. Said, never
-        // reported, and no Try again: neither can work until it changes.
-        if (error instanceof OurRefusal && error.code === 'MODEL_BUDGET_EXHAUSTED')
+        // reported, and no Try again: neither can work until it changes. The review: only the month
+        // our server names (a refusal naming none may be a session's cap), and only our own "none".
+        if (
+          error instanceof OurRefusal &&
+          error.code === 'MODEL_BUDGET_EXHAUSTED' &&
+          error.allowance !== null
+        )
           return setAgent({ state: 'month', spent: error.allowance })
-        if (error instanceof OurRefusal && error.code === 'MODEL_NOT_AVAILABLE')
+        if (error instanceof OurRefusal && error.code === 'SUGGEST_MODEL_NONE')
           return setAgent({ state: 'none' })
         failedAt(error, operation)
         if (pressed) focusTo('try')
@@ -576,11 +581,11 @@ function Answering({
       ) : agent.state === 'month' ? (
         <p role="status" className="body-small">
           {w.monthSpent(
-            agent.spent?.monthlyUsd == null
+            agent.spent.monthlyUsd === null
               ? null
               : `$${agent.spent.monthlyUsd.toFixed(2)}`,
             whenWords(
-              agent.spent?.resetsAt == null
+              agent.spent.resetsAt === null
                 ? monthResetsAt(new Date())
                 : new Date(agent.spent.resetsAt),
               undefined,

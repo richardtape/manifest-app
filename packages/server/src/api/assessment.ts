@@ -264,7 +264,9 @@ export function registerAssessment(
       const model = session.models.includes(config.planModel)
         ? config.planModel
         : modelFor(session.models)
-      if (model === undefined) throw new Refusal(409, 'MODEL_NOT_AVAILABLE')
+      // The review of m154: our own, as the plan's PLAN_MODEL_NONE and the round's BUILD_MODEL_NONE:
+      // the platform's or the gateway's MODEL_NOT_AVAILABLE, passed on, is another thing.
+      if (model === undefined) throw new Refusal(409, 'SUGGEST_MODEL_NONE')
       const input = await inputOf(token, made, draft)
       const said = await suggestAnswers(planModel(session.key, model), input)
       const keys = draft.sections.flatMap((section) => section.gaps.map((gap) => gap.key))

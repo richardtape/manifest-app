@@ -530,7 +530,7 @@ describe('POST …/assessment/suggestions: on the person’s agent session (Deci
     expect(used).toEqual([[KEY, 'default-chat-onprem']])
   })
 
-  it('a session that offers no model we can ask: 409 MODEL_NOT_AVAILABLE, the session ended, the gaps kept to answer', async () => {
+  it('a session that offers no model we can ask: 409 SUGGEST_MODEL_NONE (ours, as the plan’s and the round’s: the review of m154), the session ended, the gaps kept to answer', async () => {
     const { app, calls, store } = setUp({
       start: () =>
         Promise.resolve({
@@ -544,7 +544,7 @@ describe('POST …/assessment/suggestions: on the person’s agent session (Deci
     })
     const response = await suggest(app, BODY)
     expect(response.statusCode).toBe(409)
-    expect(codeOf(response)).toBe('MODEL_NOT_AVAILABLE')
+    expect(codeOf(response)).toBe('SUGGEST_MODEL_NONE')
     expect(calls.at(-1)).toEqual(['end', TOKEN, 'session-privacy'])
     expect(store.answersFor(PROJECT_ID, GENERATED).map((row) => row.key)).toEqual([
       'collected.app-data',

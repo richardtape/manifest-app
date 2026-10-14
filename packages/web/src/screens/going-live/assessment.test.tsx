@@ -590,7 +590,7 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
       DRAFTED,
       fakes({
         view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
-        suggest: () => Promise.reject(new OurRefusal('MODEL_NOT_AVAILABLE', 409)),
+        suggest: () => Promise.reject(new OurRefusal('SUGGEST_MODEL_NONE', 409)),
       }),
     )
     expect(await screen.findByText(w.noModel)).toBeTruthy()
@@ -599,6 +599,33 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     // Our agent's suggestions will not come: an empty answer is said as one (m155).
     expect(screen.getByText(w.everyQuestion)).toBeTruthy()
   })
+
+  it.each([
+    [
+      'the platform’s or the gateway’s MODEL_NOT_AVAILABLE, passed on',
+      new OurRefusal('MODEL_NOT_AVAILABLE', 502),
+    ],
+    [
+      'a budget refusal that names no allowance (a session’s cap, not the month)',
+      new OurRefusal('MODEL_BUDGET_EXHAUSTED', 409),
+    ],
+  ])(
+    'the review of m154: %s is a failure as before: said, reported, and Try again',
+    async (_, refusal) => {
+      show(
+        DRAFTED,
+        fakes({
+          view: () =>
+            Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+          suggest: () => Promise.reject(refusal),
+        }),
+      )
+      expect(await screen.findByText(w.couldntSuggest)).toBeTruthy()
+      expect(reports).toHaveLength(1)
+      expect(screen.getByRole('button', { name: w.tryAgain })).toBeTruthy()
+      expect(screen.queryByText(w.noModel)).toBeNull()
+    },
+  )
 
   it('someone not kept on the app yet (404 on what is kept): our agent is asked, whose request reads them in; never a failure (minors m152)', async () => {
     let first = true
