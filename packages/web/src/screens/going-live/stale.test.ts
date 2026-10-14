@@ -65,6 +65,40 @@ describe('staleOf (Decision 12, Review Focus 2)', () => {
     ).toBeNull()
   })
 
+  it('(Task 9, D9.4) a change to the students’ registration in force: held against the newest valid manifest, never trying-out’s version', () => {
+    const change = { ...base, step: 'production' as const, change: true }
+    // The app has moved on past trying-out: the change is drawn from the newest, so it is now's.
+    expect(staleOf({ ...change, candidateCommit: NEWER, drafted: drafted() })).toBeNull()
+    expect(staleOf({ ...change, specCommit: NEWER, drafted: drafted() })).toBe('changed')
+    // Never "put a version on trying-out first": a change is not drawn from it.
+    expect(
+      staleOf({
+        ...change,
+        candidateReleaseId: null,
+        candidateCommit: null,
+        drafted: drafted(),
+      }),
+    ).toBeNull()
+    expect(
+      staleOf({
+        ...change,
+        candidateReleaseId: null,
+        candidateCommit: null,
+        drafted: null,
+      }),
+    ).toBeNull()
+    // Not a change: trying-out's, as before.
+    expect(
+      staleOf({
+        ...base,
+        step: 'production',
+        change: false,
+        candidateCommit: NEWER,
+        drafted: drafted(),
+      }),
+    ).toBe('changed')
+  })
+
   it('a commit we could not read claims nothing (getSpec refused, SPEC_INVALID, the build unread)', () => {
     expect(
       staleOf({ ...base, step: 'staging', specCommit: null, drafted: drafted() }),

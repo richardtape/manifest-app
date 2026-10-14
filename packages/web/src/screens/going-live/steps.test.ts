@@ -252,18 +252,40 @@ describe('stepOf: what each record says', () => {
     ).toMatchObject({ kind: 'done', label: 'Registered' })
   })
 
-  it('done on its record, unmet on the checklist: with the Manifest team, never done (F5’s S3)', () => {
+  it('(Task 9, I1 (a)) registered, and no longer covering what goes live: needs you, never done, its [Start] drafting the change', () => {
     expect(one('production', { readiness: readiness(UNMET_IAM) })).toMatchObject({
+      kind: 'needs-change',
+      state: 'attention',
+      owner: 'you',
+      chip: 'Needs you',
+      label: 'Registered 14 September',
+      meta: 'The version on your trying-out address needs it changed.',
+      note: 'Start the change, check it, then send it to the Manifest team.',
+      days: null,
+      action: 'start',
+    })
+  })
+
+  it('(D9.5) the assessment approved and unmet: as before, with the Manifest team (unreachable: MINORS m186)', () =>
+    // The platform's `piaItem` answers an approved assessment `met`, so the assessment is never
+    // done on its record and unmet on the checklist; nothing of it is the person's to draft again.
+    expect(
+      one('assessment', {
+        records: records({
+          privacyAssessment: PIA({
+            state: 'approved',
+            approvedAt: '2026-10-03T19:00:00.000Z',
+          }),
+        }),
+        readiness: readiness(UNMET_PIA),
+      }),
+    ).toMatchObject({
       kind: 'done-unmet',
       state: 'waiting',
       owner: 'the Manifest team',
       chip: 'With the Manifest team',
-      label: 'Registered 14 September',
-      meta: 'The newest version needs it changed.',
-    })
-    // MINORS m186: production's alone. The platform's `piaItem` answers an approved assessment
-    // `met`, so the assessment is never done on its record and unmet on the checklist.
-  })
+      label: 'Approved 3 October',
+    }))
 
   it('a state from a newer contract: we can’t tell, and when it was recorded', () =>
     expect(
@@ -281,6 +303,251 @@ describe('stepOf: what each record says', () => {
       chip: 'We can’t tell right now',
       label: 'recorded 1 October',
     }))
+})
+
+describe('stepOf: the students’ address while UBC’s registration is in force (Task 9: I1 (a), F16(b))', () => {
+  // The fixture: `active`, sent 10 September, filed the same day, registered 15 September (UTC: the
+  // evening of 14 September in Vancouver), its package the one sent, drawn the morning of the 10th.
+  /** A change drawn from the live registration: the newest valid manifest's, one attribute more. */
+  const change = (generatedAt: string) => {
+    const pkg = fixtures.registrationPackage('production', 'sent', generatedAt)
+    return {
+      ...pkg,
+      attributes: [
+        ...pkg.attributes,
+        { ...pkg.attributes[0]!, name: 'eduPersonAffiliation', unused: false },
+      ],
+    }
+  }
+  const MET_IAM = item('iam-registration')
+  const unmetSince = (since: string | null) =>
+    item('iam-registration', { state: 'unmet', since })
+
+  it('a change drawn and not sent, while it no longer covers what goes live: theirs to check and send', () => {
+    const drawn = IAM({
+      package: change('2026-10-04T16:00:00.000Z'),
+      updatedAt: '2026-10-04T16:00:00.000Z',
+    })
+    expect(
+      one('production', {
+        records: records({ iamRegistration: drawn }),
+        readiness: readiness(UNMET_IAM),
+      }),
+    ).toMatchObject({
+      kind: 'drafted',
+      state: 'attention',
+      owner: 'you',
+      chip: 'Ready for you',
+      label: 'Ready for you to check and send.',
+      action: 'check-and-send',
+    })
+    // Recorded by an administrator, never sent through us: drawn after UBC registered it is enough.
+    expect(
+      one('production', {
+        records: records({
+          iamRegistration: { ...drawn, sentAt: null, sentBy: null, submittedAt: null },
+        }),
+        readiness: readiness(UNMET_IAM),
+      }),
+    ).toMatchObject({ kind: 'drafted', action: 'check-and-send' })
+  })
+
+  it('a change the Manifest team handed back (live again, sent since UBC registered it): theirs to check and send again', () =>
+    expect(
+      one('production', {
+        records: records({
+          iamRegistration: IAM({
+            sentAt: '2026-10-02T17:15:00.000Z',
+            package: change('2026-10-02T16:45:00.000Z'),
+            updatedAt: '2026-10-03T18:00:00.000Z',
+          }),
+        }),
+        readiness: readiness(UNMET_IAM),
+      }),
+    ).toMatchObject({
+      kind: 'handed-back',
+      state: 'attention',
+      label: 'The Manifest team handed it back.',
+      note: 'They’ll be in touch about why.',
+      action: 'check-and-send',
+    }))
+
+  it('(F16(b)) covering what goes live, a change in flight: done, its line saying where the change is', () => {
+    const inFlight = (over: Partial<Schemas['IamRegistration']>) =>
+      one('production', {
+        records: records({
+          iamRegistration: IAM({
+            requestedAttributes: [
+              'eduPersonAffiliation',
+              'givenName',
+              'mail',
+              'sn',
+              'ubcEduCwlPuid',
+            ],
+            package: change('2026-10-02T16:45:00.000Z'),
+            ...over,
+          }),
+        }),
+        readiness: readiness(MET_IAM),
+      })
+    const done = {
+      kind: 'done',
+      state: 'steady',
+      chip: 'Done',
+      label: 'Registered 14 September',
+      note: null,
+      days: null,
+      action: null,
+    }
+    expect(
+      inFlight({ state: 'sent', sentFrom: 'active', sentAt: '2026-10-02T17:15:00.000Z' }),
+    ).toMatchObject({ ...done, meta: 'A change is with the Manifest team.' })
+    expect(
+      inFlight({
+        state: 'change_requested',
+        changeRequestedFrom: 'active',
+        submittedAt: '2026-10-03T19:00:00.000Z',
+      }),
+    ).toMatchObject({ ...done, meta: 'A change is with UBC’s identity team.' })
+    expect(
+      inFlight({
+        state: 'change_requested',
+        changeRequestedFrom: 'submitted',
+        submittedAt: '2026-10-03T19:00:00.000Z',
+      }),
+    ).toMatchObject({ ...done, meta: 'UBC’s identity team asked about a change.' })
+    // A change drawn and never sent, while it covers: nothing on Going live waits on it.
+    expect(
+      inFlight({ requestedAttributes: null, updatedAt: '2026-10-04T16:00:00.000Z' }),
+    ).toMatchObject({ ...done, meta: '' })
+  })
+
+  it('not covering what goes live, a change in flight: whoever has it, as before', () => {
+    expect(
+      one('production', {
+        records: records({
+          iamRegistration: IAM({
+            state: 'sent',
+            sentFrom: 'active',
+            sentAt: '2026-10-02T17:15:00.000Z',
+            package: change('2026-10-02T16:45:00.000Z'),
+          }),
+        }),
+        readiness: readiness(unmetSince('2026-10-02T17:15:00.000Z')),
+      }),
+    ).toMatchObject({
+      kind: 'sent',
+      state: 'waiting',
+      owner: 'the Manifest team',
+      chip: 'With the Manifest team',
+      label: 'sent 2 October',
+      meta: 'waiting 3 days',
+      note: 'They send it on to UBC’s identity team.',
+    })
+    expect(
+      one('production', {
+        records: records({
+          iamRegistration: IAM({
+            state: 'change_requested',
+            changeRequestedFrom: 'submitted',
+            submittedAt: '2026-10-03T19:00:00.000Z',
+          }),
+        }),
+        readiness: readiness(UNMET_IAM),
+      }),
+    ).toMatchObject({ kind: 'asked', state: 'attention', action: 'start' })
+  })
+
+  it('not in force (run out): as before, whatever the checklist says', () => {
+    for (const verdict of [UNMET_IAM, MET_IAM])
+      expect(
+        one('production', {
+          records: records({
+            iamRegistration: IAM({ state: 'expired', registeredAt: null }),
+          }),
+          readiness: readiness(verdict),
+        }),
+      ).toMatchObject({ kind: 'expired', state: 'attention', action: 'start' })
+  })
+
+  it('I1 (a) is the current step, and the band and the Overview’s need say it needs them', () => {
+    const steps = stepsOf(
+      input({
+        records: records({
+          privacyAssessment: PIA({
+            state: 'approved',
+            approvedAt: '2026-09-21T19:00:00.000Z',
+          }),
+        }),
+        readiness: readiness(MET_PIA, UNMET_IAM),
+      }),
+    )
+    expect(steps.map((s) => s.current)).toEqual([false, false, true])
+    expect(steps[2]).toMatchObject({ kind: 'needs-change', action: 'start' })
+    expect(bandOf(steps, false)).toEqual({ button: 'going-live', state: 'attention' })
+    expect(needsThem(steps)).toBe(true)
+    expect(phraseOf(steps[2])).toBe('waiting for you')
+  })
+
+  it('(F16(b)) the mock’s change-before-launch: every step done, none current, no band', () => {
+    // `MANIFEST_MOCK_RECORDS=change-before-launch` (manifest 0c7a2a3): the assessment approved,
+    // both registered, production's change with the Manifest team, the item met.
+    const steps = stepsOf(
+      input({
+        records: records({
+          privacyAssessment: PIA({
+            state: 'approved',
+            approvedAt: '2026-09-21T19:00:00.000Z',
+          }),
+          iamRegistration: IAM({
+            state: 'sent',
+            sentFrom: 'active',
+            sentAt: '2026-10-04T17:15:00.000Z',
+            requestedAttributes: [
+              'eduPersonAffiliation',
+              'givenName',
+              'mail',
+              'sn',
+              'ubcEduCwlPuid',
+            ],
+            package: change('2026-10-04T16:45:00.000Z'),
+          }),
+        }),
+        readiness: readiness(
+          MET_PIA,
+          item('iam-registration', {
+            why: `${MET_IAM.why} A change is with the Manifest team since October 4, 2026 (asking for eduPersonAffiliation, givenName, mail, sn, ubcEduCwlPuid); until UBC registers it, releases are checked against what it registered.`,
+          }),
+        ),
+      }),
+    )
+    expect(steps.map((s) => [s.current, s.state])).toEqual([
+      [false, 'steady'],
+      [false, 'steady'],
+      [false, 'steady'],
+    ])
+    expect(bandOf(steps, false)).toBeNull()
+    expect(needsThem(steps)).toBe(false)
+  })
+
+  it('the new words name no machinery', () => {
+    const said = [
+      one('production', { readiness: readiness(UNMET_IAM) }),
+      ...(['sent', 'change_requested'] as const).map((state) =>
+        one('production', {
+          records: records({
+            iamRegistration: IAM({
+              state,
+              sentFrom: state === 'sent' ? 'active' : null,
+              changeRequestedFrom: state === 'sent' ? null : 'active',
+            }),
+          }),
+          readiness: readiness(MET_IAM),
+        }),
+      ),
+    ].flatMap((s) => [s.label, s.meta, s.note ?? ''])
+    expect(machineryIn(said.join(' '))).toEqual([])
+  })
 })
 
 describe('stepOf: what is theirs to start, or check and send', () => {

@@ -303,7 +303,7 @@ describe('the page: letting your students in (moment 11)', () => {
     expect(steps.textContent).toContain('Registered 14 September')
   })
 
-  it('a registration the checklist counts unmet never says done: it is with the Manifest team (Rich, 2026-09-30)', async () => {
+  it('a registration the checklist counts unmet never says done (Rich, 2026-09-30): a step to come, saying what it needs (F5b Task 9)', async () => {
     await open(
       stage({
         readiness: {
@@ -318,8 +318,10 @@ describe('the page: letting your students in (moment 11)', () => {
     const third = within(screen.getByRole('list', { name: g.steps.label })).getAllByRole(
       'listitem',
     )[2]!
-    expect(third.querySelector('.mf-chip')?.textContent).toBe(g.steps.withTeam)
+    // The assessment is with UBC, so the students' address is not theirs yet: never done.
+    expect(third.querySelector('.mf-chip')?.textContent).toBe(g.state.notyet)
     expect(third.textContent).toContain(g.steps.needsChange)
+    expect(third.textContent).not.toContain(g.steps.done)
   })
 
   it('every step done: three steady lines, and no card', async () => {
@@ -1105,5 +1107,164 @@ describe('the registrations’ cards (F5b Task 7)', () => {
       await within(steps).findByRole('button', { name: g.assessment.send }),
     ).toBeTruthy()
     expect(within(steps).queryByText(st.changed)).toBeNull()
+  })
+})
+
+/**
+ * F5b TASK 9: THE STUDENTS' ADDRESS WHILE UBC'S REGISTRATION IS IN FORCE (I1 (a), Rich's (a), 2026-10-09;
+ * the platform's F16(b)). Registered, and no longer covering what goes live, with nothing asked: it needs
+ * them, its own [Start] drafting the change in their session, then [Send it to the Manifest team].
+ * Covering it, a change in flight holds nothing back.
+ */
+describe('the students’ address while UBC’s registration is in force (F5b Task 9)', () => {
+  const st = g.stale
+  /** The assessment approved, both addresses registered (the fixtures'). */
+  const REGISTERED: Schemas['LaunchRecords'] = {
+    ...fixtures.LAUNCH_RECORDS,
+    privacyAssessment: APPROVED_ONLY.privacyAssessment,
+  }
+  const iamUnmet = (since: string | null = null): Schemas['LaunchReadiness'] => ({
+    ...PIA_MET,
+    items: PIA_MET.items.map((i) =>
+      i.id === 'iam-registration' ? { ...i, state: 'unmet' as const, since } : i,
+    ),
+  })
+  /** A change drawn from the live registration: the newest valid manifest's, one attribute more. */
+  const change = (generatedAt: string) => {
+    const pkg = fixtures.registrationPackage('production', 'assessed', generatedAt)
+    return {
+      ...pkg,
+      attributes: [
+        ...pkg.attributes,
+        { ...pkg.attributes[0]!, name: 'eduPersonAffiliation', unused: false },
+      ],
+    }
+  }
+  const third = async () => {
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    await jobs()
+    return within(steps).getAllByRole('listitem')[2]!
+  }
+
+  it('I1 (a): needs you, its note, and [Start]; pressed, the change drafted in their session, then [Send it to the Manifest team] sends what was drawn', async () => {
+    const s = stage({ records: REGISTERED, readiness: iamUnmet() })
+    const drawn: Schemas['IamRegistration'] = {
+      ...fixtures.IAM_REGISTRATION,
+      package: change('2026-09-30T18:00:00.000Z'),
+      updatedAt: '2026-09-30T18:00:00.000Z',
+    }
+    const drafts: unknown[][] = []
+    const sends: unknown[][] = []
+    s.platform.draftIamRegistration = (...args) => {
+      drafts.push(args)
+      return Promise.resolve(drawn)
+    }
+    s.platform.sendIamRegistration = (...args) => {
+      sends.push(args)
+      const sent: Schemas['IamRegistration'] = {
+        ...drawn,
+        state: 'sent',
+        sentFrom: 'active',
+        sentAt: '2026-09-30T18:30:00.000Z',
+        requestedAttributes: drawn.package!.attributes.map((a) => a.name),
+        updatedAt: '2026-09-30T18:30:00.000Z',
+      }
+      s.world.records = { ...REGISTERED, iamRegistration: sent }
+      s.world.readiness = iamUnmet(sent.sentAt)
+      return Promise.resolve(sent)
+    }
+    await open(s)
+    const card = await third()
+    expect(clocks()).toHaveLength(1)
+    expect(card.querySelector('.mf-clockitem__title')?.textContent).toBe(
+      g.steps.production.title,
+    )
+    expect(card.querySelector('.mf-chip')?.textContent).toBe(g.state.attention)
+    expect(card.textContent).toContain('Registered 14 September')
+    expect(card.textContent).toContain(g.steps.needsChange)
+    expect(card.textContent).toContain(g.steps.startChange)
+    expect(within(card).queryByRole('button', { name: g.assessment.send })).toBeNull()
+    await act(async () => {
+      within(card).getByRole('button', { name: g.assessment.start }).click()
+    })
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0]!.slice(0, 2)).toEqual([PROJECT.id, 'production'])
+    expect(await within(card).findByText(g.registration.whatItAsks)).toBeTruthy()
+    expect(card.textContent).toContain(g.registration.attributes.eduPersonAffiliation)
+    await act(async () => {
+      within(card).getByRole('button', { name: g.assessment.send }).click()
+    })
+    expect(sends).toHaveLength(1)
+    expect(sends[0]!.slice(0, 3)).toEqual([
+      PROJECT.id,
+      'production',
+      { draftGeneratedAt: '2026-09-30T18:00:00.000Z' },
+    ])
+    // Read again: with the Manifest team since today, who send it on.
+    await waitFor(() =>
+      expect(card.querySelector('.mf-chip')?.textContent).toBe(g.steps.withTeam),
+    )
+    expect(card.textContent).toContain(g.steps.production.onward)
+    expect(machineryIn(wordsOn())).toEqual([])
+  })
+
+  it('a change drawn and not sent is held against the newest valid manifest (getSpec), never trying-out’s build (D9.4)', async () => {
+    const s = stage({
+      records: {
+        ...REGISTERED,
+        iamRegistration: {
+          ...fixtures.IAM_REGISTRATION,
+          package: change('2026-09-29T16:30:00.000Z'),
+          updatedAt: '2026-09-29T16:30:00.000Z',
+        },
+      },
+      readiness: iamUnmet(),
+    })
+    // The app has moved on: trying-out's build is not the newest valid manifest.
+    s.platform.getBuild = () =>
+      Promise.resolve({ ...fixtures.BUILD, commitSha: 'e'.repeat(40) })
+    await open(s)
+    const card = await third()
+    expect(
+      await within(card).findByRole('button', { name: g.assessment.send }),
+    ).toBeTruthy()
+    expect(within(card).queryByText(st.changed)).toBeNull()
+    expect(s.called('getSpec')).toEqual([[PROJECT.id]])
+    expect(s.called('getBuild')).toEqual([])
+  })
+
+  it('(F16(b)) covering what goes live, a change with the Manifest team: three done lines, no card, and [Let your students in]', async () => {
+    const READY: Schemas['LaunchReadiness'] = {
+      ...fixtures.LAUNCH_READINESS,
+      ready: true,
+      items: fixtures.LAUNCH_READINESS.items.map((i) => ({
+        ...i,
+        state: 'met' as const,
+      })),
+    }
+    await open(
+      stage({
+        readiness: READY,
+        records: {
+          ...REGISTERED,
+          iamRegistration: {
+            ...fixtures.IAM_REGISTRATION,
+            state: 'sent',
+            sentFrom: 'active',
+            sentAt: '2026-09-29T17:15:00.000Z',
+            requestedAttributes: ['eduPersonAffiliation', 'givenName', 'mail', 'sn'],
+            package: change('2026-09-29T16:45:00.000Z'),
+            updatedAt: '2026-09-29T17:15:00.000Z',
+          },
+        },
+      }),
+    )
+    expect(await screen.findByRole('button', { name: g.letIn.button })).toBeTruthy()
+    const line = await third()
+    expect(clocks()).toHaveLength(0)
+    expect(line.querySelector('.mf-chip')?.textContent).toBe(g.steps.done)
+    expect(line.textContent).toContain('Registered 14 September')
+    expect(line.textContent).toContain('A change is with the Manifest team.')
+    expect(machineryIn(wordsOn())).toEqual([])
   })
 })

@@ -15,7 +15,7 @@ import { Steps } from './step-card.js'
 import { AssessmentCard } from './assessment.js'
 import { RegistrationCard } from './registration.js'
 import { staleOf, type Stale } from './stale.js'
-import { stepsOf, type Step } from './steps.js'
+import { inForce, stepsOf, type Step } from './steps.js'
 
 const g = words.goingLive
 
@@ -181,9 +181,14 @@ async function staleFor(
   let specCommit: string | null = null
   // A commit this draft is held against, read and not answered (or its release unread).
   let unread = false
+  // F5b Task 9 (D9.4): a change to the students' registration in force is drawn from the newest
+  // valid manifest, so it is held against that, never the version on trying-out.
+  const change = step.id === 'production' && inForce(step.record)
   if (
     drafted !== null &&
-    (step.id === 'staging' || (step.id === 'assessment' && candidateReleaseId === null))
+    (step.id === 'staging' ||
+      change ||
+      (step.id === 'assessment' && candidateReleaseId === null))
   ) {
     specCommit = (await read(() => platform.getSpec(project.id)))?.commitSha ?? null
     unread = specCommit === null
@@ -202,6 +207,7 @@ async function staleFor(
     candidateReleaseId,
     approvedReference:
       assessment?.state === 'approved' ? assessment.externalTicketRef : null,
+    change,
   })
   // Only the commit's word is kept: what needs no commit (drafted before approval) is this
   // reading's own (the review's Minor 6).

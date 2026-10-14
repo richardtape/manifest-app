@@ -972,7 +972,20 @@ export const words = {
       /** Drafted, not sent. */
       ready: 'Ready for you to check and send.',
       readyChip: 'Ready for you',
-      needsChange: 'The newest version needs it changed.',
+      /**
+       * F5b TASK 9 (I1 (a), Rich's (a), 2026-10-09), **ours, for Rich**: UBC's registration in force
+       * no longer covers what goes live, and nothing is asked. What goes live is the version on
+       * trying-out, never "the newest" (F5's S3 said *"The newest version needs it changed."*).
+       */
+      needsChange: 'The version on your trying-out address needs it changed.',
+      /** F5b Task 9, **ours, for Rich**: I1 (a)'s card; its [Start] drafts the change. */
+      startChange: 'Start the change, check it, then send it to the Manifest team.',
+      /**
+       * F5b Task 9 (D9.1, the platform's F16(b)), **ours, for Rich**: done, and a change to it in
+       * flight, which no first launch waits for: where the change is, on the step's line.
+       */
+      changeWith: (whose: string) => `A change is with ${whose}.`,
+      changeQuestions: 'UBC’s identity team asked about a change.',
       nothingNeeded: 'Nothing more needed.',
       done: 'Done',
       /** (S1: M2) An app that signs nobody in. */

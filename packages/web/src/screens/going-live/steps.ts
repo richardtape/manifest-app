@@ -13,6 +13,10 @@ import type { Five } from './checklist.js'
  * **Every step is the person's to start and send** (FE-46 landed; F5b Task 7 drew the registrations'
  * cards, so F5's admission is gone for good, Decision 3): nothing on file, a draft, UBC's questions,
  * a sent-back or handed-back record and a lapsed registration each need them, with its action.
+ *
+ * **The students' address while UBC's registration is in force** (Task 9) is read by its checklist
+ * item, as the platform reads it (F16(b)): covering what goes live, it is done whatever change is in
+ * flight; not covering it with nothing asked, it needs them, its [Start] drafting the change (I1 (a)).
  */
 
 export const VANCOUVER = 'America/Vancouver'
@@ -35,8 +39,13 @@ export type StepKind =
   | 'handed-back'
   | 'expired'
   | 'done'
-  /** Done on its record, unmet on the checklist (F5's S3). */
+  /** Done on its record, unmet on the checklist (F5's S3): the assessment's alone (MINORS m186). */
   | 'done-unmet'
+  /**
+   * (Task 9, I1 (a)) UBC's registration in force no longer covers what goes live, and nothing is
+   * asked: theirs, its [Start] drafting the change.
+   */
+  | 'needs-change'
   /** (S1: M2) An app that signs nobody in: neither registration is needed. */
   | 'not-needed'
   | 'unknown'
@@ -124,6 +133,20 @@ export function vancouverDays(from: string, now: Date): number | null {
   const at = new Date(from)
   if (Number.isNaN(at.getTime())) return null
   return Math.max(0, vancouverDay(now) - vancouverDay(at))
+}
+
+/**
+ * UBC'S REGISTRATION IN FORCE (F5b Task 9; the platform's `registrationInForce`, F16(b)): registered,
+ * and not lapsed since (a lapse clears `registeredAt`). A change to it with the Manifest team, filed
+ * with UBC, or sent back with UBC's questions does not unregister it.
+ */
+export function inForce(record: Step['record']): record is Schemas['IamRegistration'] {
+  return (
+    record !== null &&
+    'registeredAt' in record &&
+    record.registeredAt !== null &&
+    record.state !== 'expired'
+  )
 }
 
 type Own = Omit<Step, 'id' | 'n' | 'current' | 'next' | 'record'>
@@ -269,6 +292,66 @@ function own(
     label: s.handedBack,
     note: s.handedBackNote,
   }
+
+  // F5b TASK 9: THE STUDENTS' ADDRESS WHILE UBC'S REGISTRATION IS IN FORCE, READ BY ITS ITEM. The
+  // platform holds a first launch to the registration in force (F16(b)), never to `active` alone.
+  if (id === 'production' && item !== undefined && inForce(record)) {
+    const at = record.registeredAt
+    const registered = words.done(at === null ? null : dayWords(at, timeZone))
+    // D9.1: covering what goes live, it is done whatever change is in flight; its line says where.
+    if (item.state === 'met')
+      return {
+        ...base,
+        kind: 'done',
+        state: 'steady',
+        owner: words.whose,
+        chip: s.done,
+        label: registered,
+        meta:
+          record.state === 'sent'
+            ? s.changeWith(s.owners.team)
+            : record.state === 'change_requested' &&
+                record.changeRequestedFrom === 'submitted'
+              ? s.changeQuestions
+              : record.state === 'active'
+                ? ''
+                : s.changeWith(words.whose),
+      }
+    // Not covering it, and nothing asked: theirs (I1 (a)). A change in flight is whoever has it,
+    // below, as before.
+    if (record.state === 'active') {
+      // D9.3: a change drawn since it last went anywhere (UBC's registering it included), theirs to
+      // check and send; one the Manifest team handed back (live again, sent since UBC registered
+      // it), theirs to check and send again (A7's `askedOf` reads a hand-back the same way).
+      const since = [record.sentAt, record.submittedAt, at].filter(
+        (when): when is string => when !== null,
+      )
+      if (
+        draftedAt !== null &&
+        since.every((when) => Date.parse(draftedAt) > Date.parse(when))
+      )
+        return ready
+      if (
+        hasDraft &&
+        record.sentAt !== null &&
+        at !== null &&
+        Date.parse(record.sentAt) > Date.parse(at)
+      )
+        return backFromTeam
+      return {
+        ...base,
+        kind: 'needs-change',
+        state: 'attention',
+        owner: s.owners.you,
+        chip: g.state.attention,
+        label: registered,
+        meta: s.needsChange,
+        note: s.startChange,
+        action: 'start',
+      }
+    }
+  }
+
   if (
     record === null ||
     (record.state === 'draft' && !drafted && record.submittedAt === null)
@@ -486,6 +569,7 @@ export function phraseOf(step: Step): string {
     case 'handed-back':
     case 'expired':
     case 'done-unmet':
+    case 'needs-change':
       return step.state === 'attention' ? p.yours : p.with(s.owners.team, null)
     case 'done':
       return p.done

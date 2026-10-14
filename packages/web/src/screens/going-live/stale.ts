@@ -25,15 +25,23 @@ export function staleOf(input: {
   candidateReleaseId: string | null
   /** The assessment's `externalTicketRef` once it is approved. */
   approvedReference: string | null
+  /**
+   * (F5b Task 9, D9.4) A change to the students' registration in force (`inForce`): the platform
+   * draws it from the newest valid manifest, never the version on trying-out.
+   */
+  change?: boolean
 }): Stale {
   const { step, drafted } = input
-  if (step === 'production' && input.candidateReleaseId === null)
+  const change = step === 'production' && input.change === true
+  if (step === 'production' && !change && input.candidateReleaseId === null)
     return 'nothing-on-trying-out'
   if (drafted === null) return null
   // MINORS m184: the assessment with nothing on trying-out is drawn from the newest valid manifest
   // (the contract's `fromCommit`), so it is held against that.
   const now =
-    step === 'staging' || (step === 'assessment' && input.candidateReleaseId === null)
+    step === 'staging' ||
+    change ||
+    (step === 'assessment' && input.candidateReleaseId === null)
       ? input.specCommit
       : input.candidateCommit
   if (now !== null && now !== drafted.fromCommit) return 'changed'
