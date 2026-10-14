@@ -1045,6 +1045,15 @@ export const words = {
       suggesting: 'Reading your app’s plan to suggest answers…',
       couldntSuggest:
         'We couldn’t suggest answers just now. You can write them yourself, or try again.',
+      /**
+       * MINORS m154, ours, for Rich: a spent month, as the plan says it (whose, and when it resets,
+       * in their own time); the amount when our server could say it.
+       */
+      monthSpent: (amount: string | null, when: string) =>
+        `You’ve used your ${amount === null ? '' : `${amount} `}AI allowance for this month, so we can’t suggest answers until it resets at ${when}. You can write them yourself meanwhile.`,
+      /** MINORS m154, ours, for Rich: A1's sentence for the plan, said of suggesting answers. */
+      noModel:
+        'We can’t suggest answers for this app: none of the AI it may use is one we write with. That’s Manifest’s to put right, not yours. You can write them yourself.',
       tryAgain: 'Try again',
       suggested:
         'Suggested from your app’s plan and what it’s built from. Check it, and change anything that isn’t right.',

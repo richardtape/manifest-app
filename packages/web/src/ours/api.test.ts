@@ -287,6 +287,46 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
   })
 })
 
+describe('m154: a spent month says whose allowance and when it resets', () => {
+  const answer = (status: number, body: unknown) =>
+    vi.fn(async () => new Response(JSON.stringify(body), { status }))
+  it('OurRefusal reads the allowance our server sends; none, or one not as ours sends it, is null', async () => {
+    const allowance = { monthlyUsd: 10, resetsAt: '2026-11-01T07:00:00.000Z' }
+    vi.stubGlobal(
+      'fetch',
+      answer(409, { error: { code: 'MODEL_BUDGET_EXHAUSTED', allowance } }),
+    )
+    const spent = await createOurs()
+      .intake('c-1', {})
+      .catch((e: unknown) => e)
+    expect(spent).toMatchObject({ code: 'MODEL_BUDGET_EXHAUSTED', allowance })
+    vi.stubGlobal(
+      'fetch',
+      answer(409, {
+        error: {
+          code: 'MODEL_BUDGET_EXHAUSTED',
+          allowance: { monthlyUsd: null, resetsAt: null },
+        },
+      }),
+    )
+    expect(
+      await createOurs()
+        .intake('c-1', {})
+        .catch((e: unknown) => e),
+    ).toMatchObject({ allowance: { monthlyUsd: null, resetsAt: null } })
+    for (const odd of [undefined, 'ten', { monthlyUsd: 'ten', resetsAt: null }]) {
+      vi.stubGlobal(
+        'fetch',
+        answer(409, { error: { code: 'MODEL_BUDGET_EXHAUSTED', allowance: odd } }),
+      )
+      const refused = await createOurs()
+        .intake('c-1', {})
+        .catch((e: unknown) => e)
+      expect((refused as OurRefusal).allowance).toBeNull()
+    }
+  })
+})
+
 describe("m124: our refusal relaying the platform's keeps its request id (FE-30)", () => {
   const answer = (status: number, body: unknown) =>
     vi.fn(async () => new Response(JSON.stringify(body), { status }))

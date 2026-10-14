@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OurRefusal, type Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
+import { monthResetsAt, whenWords } from '../describe/model.js'
 import { machineryIn } from '../machinery.js'
 import { SUGGESTING } from '../making/token.js'
 import { AssessmentCard, draftViewOf, GAP_IDS, gapWords } from './assessment.js'
@@ -534,6 +535,69 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     expect(reports).toHaveLength(1)
     expect(screen.getByRole('button', { name: w.tryAgain })).toBeTruthy()
     expect(fields()).toHaveLength(GAPS.length)
+  })
+
+  it('m154: a spent month says whose allowance and when it comes back: no reference, no Try again, the fields theirs', async () => {
+    const resets = '2026-11-01T07:00:00.000Z'
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () =>
+          Promise.reject(
+            new OurRefusal('MODEL_BUDGET_EXHAUSTED', 409, null, {
+              monthlyUsd: 10,
+              resetsAt: resets,
+            }),
+          ),
+      }),
+    )
+    expect(
+      await screen.findByText(
+        w.monthSpent('$10.00', whenWords(new Date(resets), undefined)),
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(w.couldntSuggest)).toBeNull()
+    expect(screen.queryByRole('button', { name: w.tryAgain })).toBeNull()
+    expect(reports).toEqual([])
+    expect(fields()).toHaveLength(GAPS.length)
+  })
+
+  it('m154: a spent month whose amount and reset our server could not say: this month’s, the first of next month', async () => {
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () =>
+          Promise.reject(
+            new OurRefusal('MODEL_BUDGET_EXHAUSTED', 409, null, {
+              monthlyUsd: null,
+              resetsAt: null,
+            }),
+          ),
+      }),
+    )
+    expect(
+      await screen.findByText(
+        w.monthSpent(null, whenWords(monthResetsAt(new Date()), undefined)),
+      ),
+    ).toBeTruthy()
+    expect(reports).toEqual([])
+  })
+
+  it('m154: no model the app may use is one we write with: Manifest’s to put right; no reference, no Try again', async () => {
+    show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve({ suggesting: false, suggested: false, answers: [] }),
+        suggest: () => Promise.reject(new OurRefusal('MODEL_NOT_AVAILABLE', 409)),
+      }),
+    )
+    expect(await screen.findByText(w.noModel)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: w.tryAgain })).toBeNull()
+    expect(reports).toEqual([])
+    // Our agent's suggestions will not come: an empty answer is said as one (m155).
+    expect(screen.getByText(w.everyQuestion)).toBeTruthy()
   })
 
   it('someone not kept on the app yet (404 on what is kept): our agent is asked, whose request reads them in; never a failure (minors m152)', async () => {

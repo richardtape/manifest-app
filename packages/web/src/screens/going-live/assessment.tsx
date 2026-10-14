@@ -2,12 +2,13 @@ import type { Schemas } from '@manifest/contract'
 import type { AnswerRow, DraftView } from '@manifest-app/server/progress'
 import { Button, Card, Disclosure, FieldCount, StateChip } from '@manifest-app/ui'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { OurRefusal, type Ours } from '../../ours/api.js'
+import { OurRefusal, type Ours, type Spent } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { refusalOf } from '../../platform/refusal.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
 import { pressFailed, useFocusTo, type Notice } from '../change/press.js'
+import { monthResetsAt, whenWords } from '../describe/model.js'
 import { countOf, tooLong } from '../limits.js'
 import { SUGGESTING } from '../making/token.js'
 import { SupportReference } from '../reference.js'
@@ -270,12 +271,18 @@ export function AssessmentCard({
   )
 }
 
-/** Our agent, for this draft: reading what is kept, at work, answered, or failed (with its reference). */
+/**
+ * Our agent, for this draft: reading what is kept, at work, answered, or failed (with its
+ * reference); or (m154) unable to, until the month resets, or until Manifest offers a model we
+ * write with: neither is a fault, nor theirs.
+ */
 type Agent =
   | { state: 'reading' }
   | { state: 'suggesting' }
   | { state: 'done' }
   | { state: 'failed'; reference: string | null }
+  | { state: 'month'; spent: Spent | null }
+  | { state: 'none' }
 
 /**
  * A DRAFT, CHECKED AND SENT. What is kept for it is read once (never paid for twice); a draft our
@@ -409,6 +416,12 @@ function Answering({
           poll.current = setTimeout(() => void look(), POLL_MS)
           return
         }
+        // MINORS m154: whose month, and when it comes back; or no model we write with. Said, never
+        // reported, and no Try again: neither can work until it changes.
+        if (error instanceof OurRefusal && error.code === 'MODEL_BUDGET_EXHAUSTED')
+          return setAgent({ state: 'month', spent: error.allowance })
+        if (error instanceof OurRefusal && error.code === 'MODEL_NOT_AVAILABLE')
+          return setAgent({ state: 'none' })
         failedAt(error, operation)
         if (pressed) focusTo('try')
       } finally {
@@ -495,7 +508,12 @@ function Answering({
   const blank = gaps.some((gap) => valueOf(gap.id).trim() === '')
   // MINORS m155: said once our agent's suggestions are in (or will not come), never while every
   // field is empty because it is still at work; and each field still empty is marked, and named.
-  const unanswered = blank && (agent.state === 'done' || agent.state === 'failed')
+  const unanswered =
+    blank &&
+    (agent.state === 'done' ||
+      agent.state === 'failed' ||
+      agent.state === 'month' ||
+      agent.state === 'none')
   const every = `${id}-every`
   const over = gaps.some((gap) => tooLong(valueOf(gap.id), ANSWER_LIMIT))
 
@@ -554,6 +572,24 @@ function Answering({
       {agent.state === 'suggesting' ? (
         <p role="status">
           <StateChip state="working" label={w.suggesting} />
+        </p>
+      ) : agent.state === 'month' ? (
+        <p role="status" className="body-small">
+          {w.monthSpent(
+            agent.spent?.monthlyUsd == null
+              ? null
+              : `$${agent.spent.monthlyUsd.toFixed(2)}`,
+            whenWords(
+              agent.spent?.resetsAt == null
+                ? monthResetsAt(new Date())
+                : new Date(agent.spent.resetsAt),
+              undefined,
+            ),
+          )}
+        </p>
+      ) : agent.state === 'none' ? (
+        <p role="status" className="body-small">
+          {w.noModel}
         </p>
       ) : agent.state === 'failed' ? (
         <div role="status" className="going-live__suggest-failed">

@@ -81,6 +81,19 @@ export function reportProblem(problem: {
   return reference
 }
 
+/** MINORS m154: a spent month, as our server says it (either may be unknown). */
+export type Spent = { monthlyUsd: number | null; resetsAt: string | null }
+
+/** Our server's `error.allowance`, as it sends it; anything else is none. */
+function spentOf(value: unknown): Spent | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { monthlyUsd, resetsAt } = value as Record<string, unknown>
+  return (monthlyUsd === null || typeof monthlyUsd === 'number') &&
+    (resetsAt === null || typeof resetsAt === 'string')
+    ? { monthlyUsd, resetsAt }
+    : null
+}
+
 /**
  * What our API refused: its code and status. Nothing answering at all is `UNREACHABLE`. A
  * refusal of ours that relays the platform's carries the platform's request id (FE-30, m124).
@@ -90,6 +103,8 @@ export class OurRefusal extends Error {
     readonly code: string,
     readonly status: number | null,
     readonly requestId: string | null = null,
+    /** MINORS m154: a spent month's, whose allowance and when it resets, as our server says. */
+    readonly allowance: Spent | null = null,
   ) {
     super(status === null ? code : `${code} (${status})`)
     this.name = 'OurRefusal'
@@ -155,12 +170,15 @@ async function call(
     if (code === undefined && [502, 503, 504].includes(response.status))
       throw new OurRefusal('UNREACHABLE', response.status)
     noticeRefusal(code)
-    const relayed = (json as { error?: { platformRequestId?: unknown } } | undefined)
-      ?.error?.platformRequestId
+    const error = (
+      json as { error?: { platformRequestId?: unknown; allowance?: unknown } } | undefined
+    )?.error
+    const relayed = error?.platformRequestId
     throw new OurRefusal(
       typeof code === 'string' ? code : 'UNEXPECTED',
       response.status,
       typeof relayed === 'string' ? relayed : null,
+      spentOf(error?.allowance),
     )
   }
   return json
