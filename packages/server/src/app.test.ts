@@ -82,7 +82,7 @@ describe('readConfig', () => {
       platformOrigin: 'http://127.0.0.1:7100',
       sessionOrigin: 'https://app.manifest.internal',
       modelGateway: 'http://127.0.0.1:7106/v1',
-      planModel: 'default-chat',
+      planModel: 'default-chat-large',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
     })
@@ -95,7 +95,7 @@ describe('readConfig', () => {
       platformOrigin: 'http://127.0.0.1:7102',
       sessionOrigin: 'http://127.0.0.1:7102',
       modelGateway: 'http://127.0.0.1:7106/v1',
-      planModel: 'default-chat',
+      planModel: 'default-chat-large',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
     })
@@ -131,7 +131,7 @@ describe('readConfig', () => {
       mailFrom: 'Manifest <noreply@example.test>',
     })
   })
-  it('writes plans on the model it is told, default-chat unless told otherwise (Task 9)', () => {
+  it('writes plans on the model it is told, the capable model unless told otherwise (Task 9; W8: Rich, e2377ab)', () => {
     expect(readConfig({ MANIFEST_APP_PLAN_MODEL: 'capable-chat' }).planModel).toBe(
       'capable-chat',
     )

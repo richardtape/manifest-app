@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
-import type { Config } from '../config.js'
+import { readConfig, type Config } from '../config.js'
 import { ModelError, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
@@ -167,6 +167,8 @@ async function setUp(
   model: Model = scripted({ plan: [PLAN] }),
   options: Parameters<typeof fakes>[0] = {},
   file?: string,
+  /** Config's plan model: `default-chat`, named, unless a test asks for another (W8: the default). */
+  planModel = 'default-chat',
 ) {
   let where = file
   if (where === undefined) {
@@ -206,7 +208,7 @@ async function setUp(
     platformOrigin: platform.origin,
     sessionOrigin: platform.origin,
     modelGateway: GATEWAY,
-    planModel: 'default-chat',
+    planModel,
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
   }
@@ -578,6 +580,51 @@ describe('POST /api/conversations/:id/plan: written on the person’s agent sess
     expect(answer.state?.conversation.state).toBe('plan-ready')
     expect(s.asked).toEqual([model])
     expect(s.keys).toEqual([KEY])
+  })
+
+  /** W8: Rich chose plans on the capable model (e2377ab); the floor below it is unchanged. */
+  it.each([
+    [
+      'the capable model, when the session offers it',
+      ['default-chat', 'default-chat-large', 'default-embed'],
+      'default-chat-large',
+    ],
+    [
+      'default-chat, when it is all the session offers',
+      ['default-chat', 'default-embed'],
+      'default-chat',
+    ],
+    [
+      "the on-premise chat model, for a very-high app's session",
+      ['default-chat-onprem', 'default-chat-onprem-reasoning', 'default-embed'],
+      'default-chat-onprem',
+    ],
+  ] as const)(
+    'W8: with no model named, the plan is written on %s',
+    async (_, models, model) => {
+      const s = await setUp(
+        undefined,
+        offering([...models]),
+        undefined,
+        readConfig({}).planModel,
+      )
+      const conversation = made(s)
+      const answer = await post(s, conversation.id, 'plan')
+      expect(answer.refusal).toBeUndefined()
+      expect(s.asked).toEqual([model])
+    },
+  )
+
+  it('W8: with no model named, a session offering none we write plans on is still our own PLAN_MODEL_NONE', async () => {
+    const s = await setUp(
+      undefined,
+      offering(['default-embed', 'ubc-qwen-27b']),
+      undefined,
+      readConfig({}).planModel,
+    )
+    const answer = await post(s, made(s).id, 'plan')
+    expect(answer.refusal).toMatchObject({ code: 'PLAN_MODEL_NONE' })
+    expect(s.asked).toEqual([])
   })
 
   it('a token the platform refuses is TOKEN_REFUSED, and dropped', async () => {

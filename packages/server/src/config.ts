@@ -36,9 +36,10 @@ export interface Config {
    */
   modelGateway: string
   /**
-   * THE MODEL THE PLAN IS WRITTEN ON (F2 Task 9), and only if the agent session offers it:
-   * never another. `default-chat` on the laptop; `MANIFEST_APP_PLAN_MODEL` names another,
-   * such as the capable model once the platform offers it.
+   * THE MODEL THE PLAN IS WRITTEN ON FIRST (F2 Task 9), when the agent session offers it; else the
+   * most capable it lists (A1), else our own `PLAN_MODEL_NONE`. W8: the capable model,
+   * `default-chat-large`, as Rich chose (e2377ab); `MANIFEST_APP_PLAN_MODEL` names another. The
+   * assessment's suggestions are written on it too.
    */
   planModel: string
   /**
@@ -71,7 +72,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     platformOrigin: PLATFORM[mode],
     sessionOrigin: SESSION[mode],
     modelGateway: 'http://127.0.0.1:7106/v1',
-    planModel: env['MANIFEST_APP_PLAN_MODEL'] ?? 'default-chat',
+    planModel: env['MANIFEST_APP_PLAN_MODEL'] ?? 'default-chat-large',
     smtpUrl: env['MANIFEST_APP_SMTP_URL'] ?? 'smtp://127.0.0.1:7111',
     mailFrom:
       env['MANIFEST_APP_MAIL_FROM'] ?? 'Manifest <manifest@app.manifest.internal>',
