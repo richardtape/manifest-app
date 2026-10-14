@@ -893,13 +893,9 @@ describe('questionEmails: their agent’s question, to the owners (F6b Task 12, 
       environment: { id: 'env-1', kind },
     })
     it.each([
-      ['production', null, 'let your students have a new version of Reading responses.'],
-      [
-        'staging',
-        null,
-        'put a new version of Reading responses on your trying-out address.',
-      ],
-      ['sandbox', null, 'put a new version of Reading responses on your draft address.'],
+      ['production', null, 'let your students have a version of Reading responses.'],
+      ['staging', null, 'put a version of Reading responses on your trying-out address.'],
+      ['sandbox', null, 'put a version of Reading responses on your draft address.'],
       [
         'production',
         'elsewhere',

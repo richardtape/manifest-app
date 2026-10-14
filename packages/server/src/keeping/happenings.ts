@@ -460,9 +460,24 @@ export function changeAskedOf(entries: HistoryEntry[]): boolean {
       continue
     const detail = detailOf(entry)
     if (detail.environment !== 'production') continue
-    return entry.type === 'iam_registration.sent'
-      ? detail.sentFrom === 'active'
-      : detail.changeRequest === true
+    if (entry.type === 'iam_registration.submitted') return detail.changeRequest === true
+    if (detail.sentFrom === 'active') return true
+    // The tenth round's review, Minor 8: sent back from UBC's questions is a change while the
+    // registration is in force (the platform's rule), as production's last registration says.
+    return detail.sentFrom === 'change_requested' && inForce(entries.slice(0, i))
+  }
+  return false
+}
+
+/** Production registered by UBC and not lapsed since, as the newest such record says. */
+function inForce(entries: HistoryEntry[]): boolean {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!
+    const detail = detailOf(entry)
+    if (entry.type !== 'iam_registration.recorded' || detail.environment !== 'production')
+      continue
+    if (detail.state === 'active') return true
+    if (detail.state === 'expired') return false
   }
   return false
 }

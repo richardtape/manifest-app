@@ -1053,6 +1053,24 @@ describe('changeWaitsOf: a change to production’s registration still with some
     expect(changeAskedOf([sentFrom('active'), filed(true)])).toBe(true)
     expect(changeAskedOf([sentFrom('expired'), filed(false)])).toBe(false)
     expect(changeAskedOf([sentFrom('draft')])).toBe(false)
+    // The review's Minor 8: sent back from UBC's questions while registered (FE-47's rule:
+    // `records.ts` counts it a change while the registration is in force), not before.
+    const registered = entry('iam_registration.recorded', {
+      state: 'active',
+      environment: 'production',
+    })
+    expect(changeAskedOf([registered, sentFrom('change_requested')])).toBe(true)
+    expect(changeAskedOf([sentFrom('change_requested')])).toBe(false)
+    expect(
+      changeAskedOf([
+        registered,
+        entry('iam_registration.recorded', {
+          state: 'expired',
+          environment: 'production',
+        }),
+        sentFrom('change_requested'),
+      ]),
+    ).toBe(false)
     expect(changeAskedOf([])).toBe(false)
     // Staging's are not production's.
     expect(

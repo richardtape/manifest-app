@@ -1130,10 +1130,11 @@ export const words = {
         `Your app asks UBC for ${it}, but nothing in it uses it. UBC’s identity team will ask why.`,
       /**
        * MINORS m168, ours, for Rich: Manifest read only part of the app (`usedAtTruncated`), so
-       * nothing found is said as that, never as fact.
+       * nothing found is said as that, never as fact; what they can do is keep it (the review's
+       * Minor 7: they cannot read the code).
        */
       unusedPartly: (it: string) =>
-        `Your app asks UBC for ${it}, and we found nothing in it that uses it. We could only read part of your app, so check before you take it out. UBC’s identity team will ask why it’s needed.`,
+        `Your app asks UBC for ${it}, but we found nothing that uses it in the part of your app we could read. If you’re not sure, leave it in. UBC’s identity team will ask why it’s needed.`,
       takeOut: 'Take it out',
       /** [Take it out]'s change, in their name (the design's §2). */
       takeOutWords: (it: string) =>

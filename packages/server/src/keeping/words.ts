@@ -128,9 +128,8 @@ export function asksWords(asks: Asks, app: string): { act: string; line: string 
       }
     case 'deploy':
       return {
-        act: DEPLOY[asks.environment](
-          asks.ours ? `a new version of ${app}` : 'a version',
-        ),
+        // The review's Minor 6: never *new*: a version of this app may be an older one, put back.
+        act: DEPLOY[asks.environment](asks.ours ? `a version of ${app}` : 'a version'),
         line: asks.ours ? null : `It isn't a version of ${app}.`,
       }
   }
