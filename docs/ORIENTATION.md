@@ -4,16 +4,17 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-13, 17:16 PDT, by `manifest-coord3`, the coordinator of **the second coordinated run**
+**Where things stand** *(2026-10-13, 19:09 PDT, by `manifest-coord3`, the coordinator of **the second coordinated run**
 ([`plans/2026-10-13-coordination-2.md`](./plans/2026-10-13-coordination-2.md), approved by Rich 2026-10-13 ~15:57; his decisions in
-manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 16:01, `c0f969e`; his answer 10 gives this section, the next-job
-table and the roadmap to the coordinator while the run lasts)*: **The second run is under way.** The platform executes **A1, production
-instances** (its sitting 1 now; F16(b)'s build and the projects-list `500`, FE-58, are folded into its sittings 2 and 6 at Rich's answer
-3). Ours: **W1 DONE** (m167, merged at `3c9dd8e`); **W3 DONE** (a ninth minors round, mock mode, merged at `5c2ba89`; FE-59 raised); **W2** (I1 (a)) after the
-platform's sitting 2, **W4** (contract 1.9.0) after its sitting 6, **W5** (a 7100 walk) after its sitting 8. **The contract is `1.8.0`**
-until A1's sitting 4. The first coordinated run is done (its jobs below: F5b EXECUTED, F6b sitting 7 done, U1 and 1.8.0 adopted). Our
-server on 7105 rests in **mock mode** from the main checkout. **7100: real GitHub**, held by the platform's sittings one at a time;
-Rich's `reading-updates` goes at the platform's first test run (his answer 2).
+manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 16:01, `c0f969e`, and the words appended to it; his answer 10 gives
+this section, the next-job table and the roadmap to the coordinator while the run lasts)*: **The second run is under way.** The platform
+executes **A1, production instances**: sittings 1 and 2 DONE (F16(b) built there, `3bcb269`, `0c7a2a3`), sitting 3 now; the
+projects-list `500` (FE-58) is folded into its sitting 6, **FE-59 and FE-60 into its sitting 5** (Rich, `40c0f82`, `71928a2`). Ours:
+**W1 DONE** (m167, `3c9dd8e`); **W3 DONE** (a ninth minors round, `5c2ba89`; FE-59); **W2 DONE** (I1 (a), F5b sitting 6, Task 9,
+`55771e0`); **W6** (a tenth minors round, the new-words minors and A2's (i), Rich's 18:14 word) running; **W4** (contract 1.9.0) after
+the platform's sitting 6, **W5** (a 7100 walk) after its sitting 8. **The contract is `1.8.0`** until A1's sitting 4. The first
+coordinated run is done (its jobs below). Our server on 7105 rests in **mock mode** from the main checkout. **7100: real GitHub**, held
+by the platform's sittings one at a time, empty since its sitting 1 (`operator`'s admin grant gone with the users table).
 
 - **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
@@ -24,12 +25,12 @@ Rich's `reading-updates` goes at the platform's first test run (his answer 2).
 
   | # | Job | Ready? | Waits on | Why here |
   |---|---|---|---|---|
-  | 1 | **Minors, a ninth time: DONE** (the second run's W3, `manifest-app-minors9`, merged at `5c2ba89`: twenty-five fixed, m160 found already fixed, m178 written up as FE-59). Open for a tenth round: **new words, his to see** — m140, m145, m154, m168, m171, m173, m174, m176, m177, m179; **a decision** — m178 (FE-59); **7100** — m142, m187–m189, m111, m92; **store changes** — m97, m183, m68; and the L ones. Closed by W1: m141; m104, m130, m131 confirmed (A4) | A tenth round: at Rich's word | — | — |
+  | 1 | **Minors, a tenth time: RUNNING** (the second run's W6, `manifest-app-spare`, mock mode, Rich's 18:14 word, `40c0f82`): the new-words minors m140, m145, m154, m168, m171, m173, m174, m176, m179 and A2's (i) (owners told when a model their app uses is withdrawn); m177 written up as **FE-60**. The ninth round DONE (W3, `5c2ba89`). Still open after it: **7100** — m142, m187–m189, m111, m92; **store changes** — m97, m183, m68; **decisions** — m178 (FE-59), m177 (FE-60), both placed in the platform's A1 sitting 5; and the L ones | Running (W6) | — | Rich's word |
   | 2 | F5b: **EXECUTED 2026-10-13** (the run's A5, A6, A8; `b6ea94f`) | DONE | — | — |
   | 3 | F6b sitting 7: 7a, 7b DONE; **its 7100 walk 2026-10-09 and Rich's click 2026-10-13 DONE** (the run's A8) | DONE | — | — |
   | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
-  | 5 | **F5b's two follow-ups** (Rich, 2026-10-09 11:24, `6a4ae2a`): **m167 DONE** (the second run's W1, `4d944e1`, merged at `3c9dd8e`); **I1 (a)** is W2's: production's step done on its record but unmet on the checklist becomes *needs you*, with a press that drafts the change and offers [Send it to the Manifest team] (new words, his to see) | I1 (a): waits | The platform's A1 sitting 2 close-out on manifest's `main` (F16(b)'s build, Rich's answer 3, `c0f969e`) | His rulings |
-  | — | **For Rich:** `f5b-measure-1` and `f6b-measure-1` on GitHub (his to delete); **`Manifest-local-dev/a8-clocks-1`'s unowned leftovers on 7100** (repository, 9 containers, 3 networks, 6 volumes, 2 images, LiteLLM users) and, once the platform's first test run empties 7100, **`reading-updates`'s** (his answer 2), his to remove; **new words** — **m145** (whether the owners' email and the band should name who or which version, as the card does), m140, and the ninth round's new-words minors (row 1); **A7's words** (F6b's entry *Sitting 7b*, *Ours, for Rich*); A2's two questions (`ai.models_withdrawn` for owners; a level that rose silently); **FE-59** (W3's, `54571a0`): whether the platform's `iam_registration.recorded` carries `changeRequestedFrom` (recommended: yes), so an administrator's change filed with UBC is never told to the owner as UBC's questions (m178). **Answered 2026-10-13 16:01** (manifest `c0f969e`): every word of ours built before the second run **ACCEPTED AS BUILT** (answer 11: A1's `PLAN_MODEL_NONE` sentence, A2's two, A4's card sentences and the email's *"Your agent asked to …"*, A5's twelve gap questions and hand-back lines, A6's failed send, unnamed attribute, I1's five refusals and hand-back emails); **FE-58 placed** in the platform's A1 Task 7 (answer 3). Earlier: the click's words approved (`e44849f`); A5's questions (16:09, 10-08); A6's two, A7's D14.6 and A8's I1 (`6a4ae2a`: FE-56 carried; m167 yes, built by W1; (a) *[Ask UBC's identity team]*; I1 (a), row 5); FE-55 placed and fixed | His word | — | Not a sitting |
+  | 5 | **F5b's two follow-ups** (Rich, 2026-10-09 11:24, `6a4ae2a`): **m167 DONE** (the second run's W1, `4d944e1`, merged at `3c9dd8e`); **I1 (a) DONE** (the second run's W2, `manifest-app-i1`, F5b Task 9, merged at `55771e0`) | DONE | — | — |
+  | — | **For Rich — new words of ours to read** (built this run, his to read after): **W2's** — *"The version on your trying-out address needs it changed."* (replacing *"The newest version…"*), *"Start the change, check it, then send it to the Manifest team."*, the done line's *"A change is with the Manifest team."* / *"…with UBC's identity team."* / *"UBC's identity team asked about a change."*, and the way out, *"Your newest version needs nothing more from UBC's identity team: put it on your trying-out address."*; W2's review's M5 (in force and met with UBC's questions on a change, the step is done and says *"UBC's identity team asked about a change."* — steady, no press — naming something theirs to answer with nowhere on Going live to answer it; a change from a conversation is answered on its detail card); **W6's** (its entry, when merged). **Answered 2026-10-13** (manifest `c0f969e`, `40c0f82`, `71928a2`): every word of ours built before this run ACCEPTED AS BUILT (answer 11), and A7's remaining words too; A2's (i) yes (W6), (ii) no; FE-58 placed in the platform's A1 Task 7; **FE-59 and FE-60 placed in its sitting 5**; a tenth round now (W6); `Manifest-local-dev`'s six unowned repositories (`a8-clocks-1`, `f5b-measure-1`, `f6-watch`, `f6b-measure-1`, `keep-walk-1002`, `reading-updates`) DELETED by Rich, their mirrors gone, `ask-my-notes` kept; `reading-updates`' and `a8-clocks-1`'s leftovers on 7100 removed (the platform's sitting 2). Earlier: the click's words approved (`e44849f`); A5's, A6's, A7's D14.6 and A8's I1 (`6a4ae2a`) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
@@ -81,6 +82,18 @@ Rich's `reading-updates` goes at the platform's first test run (his answer 2).
   7. **Before a click on an app our fresh database never saw** (F6b sitting 6): moving `app.sqlite` aside forgets every id
      our page minted before, so *Agents* would list old tokens under *Your agents*: **`together-7100.ts tidy` revokes every
      active token our server does not know, as its minter**.
+- **The second coordinated run's W2, DONE** (2026-10-13, `manifest-app-i1`, mock mode; the record: F5b's dated entry *Sitting 6*).
+  **F5b Task 9, I1 (a)** at Rich's (a) (`6a4ae2a`), with **the platform's F16(b) adopted** (`3bcb269`, `0c7a2a3`; contract 1.8.0
+  unchanged): production's step reads its checklist item while UBC's registration is in force — covering what goes live it is done
+  whatever change is in flight, its line saying where (*"A change is with the Manifest team."* …); not covering it with nothing asked it
+  **needs you**, the card's own [Start] drafting the change and [Send it to the Manifest team] (`a8e6af9`); a change's draft held
+  against `getSpec` (the newest valid manifest, where the platform draws it); a change asking UBC for nothing new
+  (`LAUNCH_CHANGE_EMPTY`) says the way out, *"Your newest version needs nothing more from UBC's identity team: put it on your trying-out
+  address."* (the review's I1, `1a82cf0`), only while the newest version is the one it was drawn from (the re-review, `0c088b5`). A
+  fresh review: no Critical. 3423 tests in 118 files twice under FREE; the seven (seeing 8/8, going-live 8/8, slice 8/8, describing
+  18/18, building 12/12, together 10 + 13, keeping 8 + 12) and `check-clocks.sh` 9/9 in mock mode; the walk at 1440 and 375
+  (`approved`, the iam item rewritten unmet, 35/35; `change-before-launch` 15/15). Kept as `app-w2-i1a-acceptance.sqlite`. **Ours, for
+  Rich:** the six sentences in the For Rich row. New minors m195–m197. **Not seen:** I1's case on 7100 (W5's walk if it meets one).
 - **The second run's W3, a ninth minors round, DONE** (2026-10-13, `manifest-app-minors9`, mock mode; the record: `minors.md`'s
   dated entry). **Twenty-five fixed test-first:** m64 (`check-keeping.sh`'s check 1 judged by the first answer's `until`, past 18
   November; the page never revokes the id it just minted), m150 (the press test's flake found: counted once the page has read), m151
@@ -535,7 +548,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     `session.models`. **The platform's `make doctor` asks our `GET /api/__doctor`**: keep it.
 - **The machine** *(2026-10-13, 17:16, the second run)*: **7105 mock mode from the main checkout** (`pnpm dev:mock` 57419, its
   `tsx watch` 57475 restarting node on each merge — 60708 at `5c2ba89`), our mock on 7102 (`pnpm mock` 57418, node 57457); kept in
-  `packages/server/.data`: `app-w3-minors9-acceptance.sqlite` (W3's), `app-edge-a8-click.sqlite` (Rich's click),
+  `packages/server/.data`: `app-w2-i1a-acceptance.sqlite` (W2's), `app-w3-minors9-acceptance.sqlite` (W3's), `app-edge-a8-click.sqlite` (Rich's click),
   `app-a8-7100-walk.sqlite`, `app-before-a8-7100.sqlite`, `app-a8-acceptance.sqlite`, `app-a1-acceptance.sqlite`, and **Rich's
   `app-edge-ask-my-notes.sqlite`** (and `-wal`, `-shm`: his `ask-my-notes` conversations, 2026-10-05). 7100: real GitHub,
   held by the platform's A1 sittings one at a time; its tables emptied by sitting 1 (`reading-updates` let go at Rich's word; `operator`'s
@@ -682,7 +695,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**3396 tests, 118 files**, at `5c2ba89`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**3423 tests, 118 files**, at `55771e0`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
