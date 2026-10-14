@@ -12,6 +12,7 @@ import { registerMinted } from './api/minted.js'
 import { registerPlan } from './api/plan.js'
 import { registerProblems } from './api/problems.js'
 import { registerProject } from './api/project.js'
+import { registerTheirAgents } from './api/their-agents.js'
 import { endWork } from './api/work-end.js'
 import { createWork, Refused } from './api/work.js'
 import { beginPiece, createLine, type Line } from './build/line.js'
@@ -264,6 +265,8 @@ export function buildServer(
   registerBuild(app, { config, store, hub, work, tokens, rounds, line })
   registerApps(app, { config, store, hub, projects, tokens, line, keeper })
   registerMinted(app, { config, store })
+  // F7 Task 1: their agents' work, read from our own history.
+  registerTheirAgents(app, { config, store })
   // F5b Task 5: Privacy answers, on the person's agent session, with a token the page minted.
   registerAssessment(app, {
     config,

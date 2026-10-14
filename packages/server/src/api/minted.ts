@@ -25,6 +25,23 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  */
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/
 
+/**
+ * F7 D7.2: EVERY ID OUR SERVER KEEPS AS OURS ON AN APP, EXPIRED INCLUDED: each minted row but an
+ * agent's (an agent of their own is theirs, F6b D5), the watch, and every watch we were ever handed.
+ * A conversation's token expires; what it did is still ours. An id our store lost reads as theirs.
+ */
+export function oursOn(store: Store, projectId: string): Set<string> {
+  const watch = store.watchOf(projectId)
+  return new Set([
+    ...(watch === undefined ? [] : [watch.tokenId]),
+    ...store.watchedOn(projectId).map((one) => one.tokenId),
+    ...store
+      .mintedOn(projectId)
+      .filter((row) => row.purpose !== 'agent')
+      .map((row) => row.tokenId),
+  ])
+}
+
 /** A token id handed over beside a secret: absent, or an id. Undefined when it is neither. */
 export function tokenIdOf(value: unknown): string | null | undefined {
   if (value === undefined) return null

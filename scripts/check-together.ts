@@ -17,7 +17,7 @@
  *
  * Its negative controls are made by hand, each red on its own check (the sitting's entry): a
  * helper's write to another's allowed (`mayAct`), the re-read path removed (`keepMembers`), an
- * email to the helper (`questionEmails`).
+ * email to the helper (`questionEmails`); F7's, our conversations' tokens left out of `oursOn` (check 12).
  */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -27,6 +27,8 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHub } from '../packages/server/src/api/events.js'
+import { keepConversationToken } from '../packages/server/src/api/minted.js'
+import type { TheirAgent } from '../packages/server/src/api/progress.js'
 import { buildServer } from '../packages/server/src/app.js'
 import { readConfig, type Config } from '../packages/server/src/config.js'
 import { createKeeper } from '../packages/server/src/keeping/keeper.js'
@@ -199,15 +201,22 @@ const current = (projectId: string) => {
   if (one === undefined) throw new Error(`no stream open for ${projectId}`)
   return one
 }
-const emit = (projectId: string, type: string, detail: unknown) =>
+const emit = (projectId: string, type: string, detail: unknown, actor: unknown = null) =>
   current(projectId).handlers.event({
     id: randomUUID(),
     type,
     subject: 'project:x',
     detail,
     at: new Date().toISOString(),
-    actor: null,
+    actor,
   } satisfies ProjectEvent)
+/** An agent's act, as `EventFrame.actor` names it (F7 Task 1): the token, and its maker. */
+const byAgent = (tokenId: string, name: string, maker: Person) => ({
+  name: maker.displayName,
+  asAdministrator: false,
+  reason: null,
+  token: { id: tokenId, name },
+})
 
 // ---- Mailpit, by this run's mark ----
 
@@ -629,7 +638,62 @@ try {
     `${all.length} of ours: ${JSON.stringify(all.map((m) => `${m.Subject.replace(APP.name, '<App>')} → ${m.To.map((t) => t.Address.split('.')[0]).join(',')}`))}`,
   )
 
-  // 12. No credential in the clear: every table, the watch sealed only, the token ids ids only.
+  // 12. F7 Task 1: their agent's work, read from our history. An agent our server never kept
+  //     commits, builds and puts a version on the trying-out address; Alice's conversation's token,
+  //     kept as ours, commits too. A member reads one agent of theirs with three acts, none of ours.
+  const theirs = randomUUID()
+  const oursToo = randomUUID()
+  keepConversationToken(store, {
+    tokenId: oursToo,
+    projectId: APP.projectId,
+    personId: ALICE.id,
+    conversationId: alices.id,
+  })
+  const agentName = `Claude Code ${RUN}`
+  const bobs = byAgent(theirs, agentName, BOB)
+  const buildId = randomUUID()
+  emit(APP.projectId, 'repository.committed', { commitSha: 'c1', tokenId: theirs }, bobs)
+  emit(APP.projectId, 'build.started', { buildId, commitSha: 'c1' }, bobs)
+  emit(APP.projectId, 'build.succeeded', { buildId }, bobs)
+  emit(
+    APP.projectId,
+    'instance.healthy',
+    { instanceId: randomUUID(), releaseId: randomUUID(), environment: 'staging' },
+    bobs,
+  )
+  emit(
+    APP.projectId,
+    'repository.committed',
+    { commitSha: 'c2', tokenId: oursToo },
+    byAgent(oursToo, 'Word count', ALICE),
+  )
+  await until(
+    () =>
+      store
+        .historyOf(APP.projectId)
+        .filter((e) => e.actor !== null && e.actor !== undefined).length >= 5,
+  )
+  const read = await ask(ALICE, 'GET', `/api/apps/${APP.projectId}/their-agents`)
+  const agents = read.json as TheirAgent[]
+  const strangerReads = (
+    await ask(CAROL, 'GET', `/api/apps/${APP.projectId}/their-agents`)
+  ).status
+  check(
+    12,
+    "their agent's work (F7): one agent of theirs, deployed, built, changed; none of ours; a stranger 404",
+    read.status === 200 &&
+      agents.length === 1 &&
+      agents[0]!.tokenId === theirs &&
+      agents[0]!.name === agentName &&
+      agents[0]!.maker === BOB.displayName &&
+      JSON.stringify(agents[0]!.acts.map((a) => a.kind)) ===
+        JSON.stringify(['deployed', 'built', 'changed']) &&
+      !JSON.stringify(agents).includes(oursToo) &&
+      strangerReads === 404,
+    `→ ${read.status} ${JSON.stringify(agents.map((a) => ({ ours: a.tokenId === oursToo, theirs: a.tokenId === theirs, acts: a.acts.map((one) => one.kind) })))}; Carol → ${strangerReads}`,
+  )
+
+  // 13. No credential in the clear: every table, the watch sealed only, the token ids ids only.
   const db = new DatabaseSync(file, { readOnly: true })
   const tables = db
     .prepare("select name from sqlite_master where type = 'table'")
@@ -641,7 +705,7 @@ try {
   db.close()
   const leaked = dump.match(/(^|[^A-Za-z0-9_])(mft_|sk-)[A-Za-z0-9_-]{0,12}/g) ?? []
   check(
-    12,
+    13,
     'no mft_ and no sk- in any table',
     leaked.length === 0 && tables.some((t) => t.name === 'minted'),
     `${tables.length} tables, ${dump.length} bytes, ${minted.length} minted rows; leaked ${JSON.stringify(leaked)}`,
@@ -664,7 +728,7 @@ try {
     }).catch(() => undefined)
   const left = await ourMail().catch(() => [] as Mail[])
   check(
-    13,
+    14,
     "our messages deleted from Mailpit's shared inbox",
     left.length === 0,
     `${mine.length} deleted, ${left.length} left`,

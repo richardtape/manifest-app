@@ -534,6 +534,53 @@ export interface KeptTokens {
   agents: { tokenId: string }[]
 }
 
+/** F7 TASK 1 (design §5b): where a version goes, in our words: sandbox, staging, production. */
+export type Place = 'draft' | 'trying-out' | 'students'
+/** F7 TASK 1 (design §5b): one act of an agent of theirs, from history; the page words it. */
+export type AgentAct =
+  | { kind: 'changed'; at: string }
+  /** Started, no end yet. */
+  | { kind: 'building'; at: string; buildId: string }
+  | { kind: 'built'; at: string; buildId: string }
+  | { kind: 'build-failed'; at: string; buildId: string }
+  /** D7.3: one act per version, place and run, at the run's first instance. */
+  | { kind: 'deployed'; at: string; releaseId: string; place: Place }
+  | { kind: 'deploy-failed'; at: string; releaseId: string; place: Place }
+  | { kind: 'secret-set' | 'secret-cleared'; at: string; place: Place }
+  | {
+      kind: 'asked'
+      at: string
+      pendingActionId: string
+      action: string
+      /** The platform's object (FE-5 (a)), as the card reads it; null for an older question. */
+      object: unknown
+      /** As the event said it (FE-53); null for a question from before it. */
+      expiresAt: string | null
+      answer: { said: 'yes' | 'no' | 'stopped'; by: string | null; at: string } | null
+    }
+  | { kind: 'secret-refused'; at: string }
+  | { kind: 'ai-started'; at: string }
+
+/**
+ * F7 TASK 1 (design §5a): AN AGENT OF THEIRS THAT HAS ACTED ON THE APP
+ * (`GET /api/apps/:projectId/their-agents`): any token in the app's history our server does not keep
+ * as ours (D7.2). Everything we have seen it do, and no more: a gap in our watch is a gap.
+ */
+export interface TheirAgent {
+  tokenId: string
+  /** The token's name, as its newest event gave it (`actor.token.name`); empty if none did. */
+  name: string
+  /** Its maker's name, as its newest event gave it (`actor.name`). Whose it is, the page tells by `Token.mintedBy`. */
+  maker: string
+  lastAt: string
+  /** A build it started has no end in history. */
+  building: boolean
+  /** One of its questions is still waiting: no answer, not past its end. */
+  asking: boolean
+  /** Newest first. */
+  acts: AgentAct[]
+}
+
 /**
  * F5b TASK 5: THE PRIVACY ASSESSMENT'S DRAFT, AS THE PAGE HANDS IT TO US (Decision 7): our server may
  * never read a launch record, so the page sends what our agent needs of the draft it read, held to
