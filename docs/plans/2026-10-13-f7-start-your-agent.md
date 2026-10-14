@@ -63,7 +63,7 @@ nodemailer 10.0.13. **No new dependency.**
 
 | Sitting | Tasks | Delivers | Builds against | Status |
 |---|---|---|---|---|
-| 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's, landed at manifest `163f42c`) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | |
+| 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's, landed at manifest `163f42c`) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | **done 2026-10-14** (`manifest-app-f7-s1`, the second coordinated run, mock mode): `adf65e5`, the review's I1 and I2 `1bf8195`, check 12's own fix `2fa01e9`; rebased onto W8's `bee8c9e`. 3635 tests in 120 files twice under FREE there; the seven and `check-clocks.sh` in mock mode (together 10 + 14), before the rebase |
 | 2 | 2, 3 | **The page**: their agents' rows in *Conversations* and each one's page; *"… is working on it too"* | Mock mode, as sitting 1 | |
 | 3 | 4 | **Preset permissions, Manifest's layer**, and the powers line, on today's form | Mock mode, as sitting 1 | |
 | 4 | 5 | **Our building agent reads each toolkit's pack** (Rich's X1 (a)). **Alone**, so it lands as early as it can: **BP's Task 6b** (the blueprint's `AGENTS.md` slimmed) **is gated on it having landed on our `main`** | **Mock mode, after BP's sitting 4** (its Task 6a: `listToolkits`, `getToolkit`, `getToolkitKnowledgePack`, `Blueprint.toolkits`, and the mock's toolkit fixtures in the same commit); contract **~1.12.0** (BP's sitting 2 bumps it) | |
@@ -201,13 +201,18 @@ The design's §11 table stands. **New here** (each in `words.ts`, or `keeping/wo
    `tokenName` (a name a person could copy, F6b D5). *Cost:* a gap while our watch was down is a gap, and the page says *"everything we've
    seen it do"*.
 2. **D7.2 Ours are every id our server keeps, expired included** (`oursOn`, from `minted` but its `agent` rows, the watch, every watch
-   ever handed over). A conversation's token expires; its old commits are still ours. An id our store lost (a fresh database) reads as
+   ever handed over). **(S1, the review's I1:** someone taken off keeps their conversations' and privacy answers' ids as ours —
+   `forgetMintedOf` forgets their own agents' alone, amending F6b's *"their `minted` rows forgotten"*; for Rich's review.**)** A
+   conversation's token expires; its old commits are still ours. An id our store lost (a fresh database) reads as
    theirs, exactly as on *Agents* today (ORIENTATION §7, item 7: `together-7100.ts tidy` before a click).
 3. **D7.3 A deploy is one act per version, place and run** (BR's BF-M2), across a set of instances (A1). **A run starts** when an
    `instance.healthy` or `instance.failed` names, for its place, a release other than the one that place last answered with in history
    (anyone's, ours and persons' included); **the instances of one run are one act**, at its first; within a run an `instance.failed`
    is an act only when no `instance.healthy` follows it. So the same release put back in a place after another (a rollback, a restore)
-   is a new act. A1's replacement of an exited member carries no token, so it is no act of theirs. **Production is a place too** (*"Let
+   is a new act. A1's replacement of an exited member carries no token, so it is no act of theirs. **(S1, the review's I2:** a run
+   continues only for **whoever began it** — its token, else the person — or an instance naming nobody, A1's replacement: a set fails
+   or answers whole, so the same release put on by someone else is their own deploy, a new run; *"a release other than the one that
+   place last answered with"* is read as *the release of the place's current run*, healthy or failed.**)** **Production is a place too** (*"Let
    your students have the version from …"*): their agent reaches it only by a retry after an owner's yes, and the design's §5b table did not
    list it. *Rejected:* one act per instance (A1's sets make several); one per `(release, place)` for ever (BF-M2: a rollback is lost).
 4. **D7.4 The token of an act** is `actor.token.id`, and else `detail.tokenId` where its type carries one (`repository.committed`,
@@ -436,7 +441,7 @@ export function registerTheirAgents(app: FastifyInstance, deps: { config: Config
 // GET /api/apps/:projectId/their-agents → 200 TheirAgent[] | 404 { error: { code: 'NOT_FOUND' } }
 ```
 
-- [ ] **Step 1: Tests, failing first** (`their-work.test.ts`, entries built with a small `entry(type, detail, actor)` helper; `actor` is
+- [x] **Step 1: Tests, failing first** (`their-work.test.ts`, entries built with a small `entry(type, detail, actor)` helper; `actor` is
   `{ name: 'Sam Helper', asAdministrator: false, reason: null, token: { id: T, name: 'Claude Code' } }`):
   - **Ours left out:** an entry whose `actor.token.id` is in `ours` is no act; one with `actor.token: null` (a person) is no act; one
     with `actor` absent (an event kept before version 8, or ours: `keeping.*`) is no act.
@@ -462,21 +467,23 @@ export function registerTheirAgents(app: FastifyInstance, deps: { config: Config
     has a history to read); **ours left out by `oursOn`**: a kept conversation token's commit, an expired one's, a watch's, a privacy
     answers' — none appear (Review Focus 2); **the answer holds no `detail`, no `humanMessage`, no `commitSha`, no secret's `name`**
     (`JSON.stringify` of the answer holds none of the fixture's strings for them); the no-credential scan unchanged.
-  - **`check-together.ts` gains check 9**, in-process: the keeper hears a `repository.committed`, a `build.started`, a `build.succeeded`
+  - **`check-together.ts` gains check 9** **(S1: check 12** — the script already had 13; the credential scan and Mailpit's cleanup
+    became 13 and 14, so *together* is 10 + 14; and the run's checks 6 and 8 hear two asking agents of theirs, so the check finds the
+    agent it drove and holds the others to *asked* alone**)**, in-process: the keeper hears a `repository.committed`, a `build.started`, a `build.succeeded`
     and an `instance.healthy` (staging) from a token our server never kept, and one `repository.committed` from a kept conversation token;
     `GET …/their-agents` as a member answers one agent with three acts (`deployed`, `built`, `changed`), none of ours.
-- [ ] **Step 2: Run them; red** (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] && pnpm vitest run
+- [x] **Step 2: Run them; red** (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] && pnpm vitest run
   packages/server/src/keeping/their-work.test.ts packages/server/src/api/their-agents.test.ts`): `theirWorkOf` and the route do not exist.
-- [ ] **Step 3: Implement.** `theirWorkOf` folds `history` in order (`historyOf` is ordered by `at`, then insertion): a `Map` per token
+- [x] **Step 3: Implement.** `theirWorkOf` folds `history` in order (`historyOf` is ordered by `at`, then insertion): a `Map` per token
   of acts, a `Map` of builds by `buildId` (started → `building`; an end replaces it), a `Map` of the release each place last answered with (every actor's) and a `Map` of runs by `${environment} ${run}` (D7.3),
   a `Map` of questions by `pendingActionId`; every field read as `unknown` through `happenings.ts`'s `text()` pattern (copied into the
   file, as each fold there keeps its own). `oursOn` is `/minted`'s set, made a function (the minted rows but `agent`, `watchOf`, every
   `watchedOn` row **without** its expiry filter, D7.2); `/minted` keeps its own expiry filter for its answer. The route guards as
   `/minted` does (`kept`), then answers `theirWorkOf(store.historyOf(projectId), oursOn(store, projectId), new Date())`.
-- [ ] **Step 4: Green; controls** — each red on its own test, then restored: `oursOn` without the watches (a watch's act appears); the
+- [x] **Step 4: Green; controls** — each red on its own test, then restored: `oursOn` without the watches (a watch's act appears); the
   deploy keyed by `instanceId` (three acts); the deploy keyed by `(release, place)` without its run (the rollback's second act lost); the
   route without its guard (the stranger answered). `pnpm typecheck`, `pnpm lint`.
-- [ ] **Step 5: Commit** `feat(server): their agents' work — what each agent of theirs did, read from our history, for the app's members`.
+- [x] **Step 5: Commit** `feat(server): their agents' work — what each agent of theirs did, read from our history, for the app's members`.
 
 ## Task 2: Their agents in *Conversations*, and each one's page (sitting 2)
 
@@ -891,6 +898,51 @@ reads exactly what `Blueprint.toolkits` names).
 ---
 
 ## What executing this plan found
+
+### 2026-10-14 — Sitting 1: their agent's work, on our server (`manifest-app-f7-s1`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord4`, at Rich's *"1-3 early, the rest with BP"* (manifest `2b3dd6d`) and its own placement beside W8 under his
+delegation (`5fad350`, ~13:26 PDT). Worktree `manifest-app-f7-s1`, branch `f7-s1` from `main` `c92def2`. **Step 0:** contract **1.9.0**
+(76 operations, 146 codes), nothing in manifest's `packages/contract` or `packages/mock` since `56c0a03`; 3576 tests in 118 files under
+FREE. No landing to record.
+
+**Built** (`adf65e5`): **`theirWorkOf`** (`keeping/their-work.ts`, pure), a fold over the keeper's `history` into each agent of theirs —
+any token there our server does not keep as ours — and its acts typed as the design's §5b; **`oursOn`** (`api/minted.ts`): every minted
+row but an agent's, the watch, every watch ever handed over, expired included (D7.2); **`GET /api/apps/:projectId/their-agents`**
+(`api/their-agents.ts`) for the app's kept members alone, else `404`, never an event's words, a commit's id or message, or a secret's
+name, storing nothing; `AgentAct`, `TheirAgent`, `Place` in `api/progress.ts`; `check-together.ts`'s **check 12** (S1, above). Red first;
+the plan's four negative controls each red on its own test (`oursOn` without the watches; a deploy keyed by `instanceId`; by `(release,
+place)` without its run; the route without its guard).
+
+**Rulings** (the ledger's, each with its cost): the check numbered 12; `/minted` not rebuilt on `oursOn` (its answer needs each id's
+purpose, title and its own expiry filter); D7.3's *"last answered with"* read as the current run's release (else each failing instance of
+one failed set would be its own act); `asking` for a question from before FE-53 waits a day from when it was heard, as the band's
+`questionsOf` (the act's `expiresAt` stays null as sent); the `asked` act's `object` is the platform's as sent (the card's own input), not
+`asksOf`'s summary; `name` is `''` where no event named the token; an `instance.*` entry with no actor still moves its place's run, and a
+build's end with no actor still ends a build of theirs we saw start (found reading the fold; red first).
+
+**The review** (fresh, Opus, read-only): **no Critical**; **I1** — `forgetMintedOf` forgot a removed person's conversation and privacy
+rows, so what our lead did with their tokens read for good as *their agent* (Review Focus 2; *Agents* hides it, since it lists active
+tokens and `removeMember` revokes them): **fixed** (`1bf8195`), only their own agents' ids are forgotten — **a ruling amending F6b's plan
+item 5, for Rich's review** (recorded by `manifest-coord4`); `build.test.ts`'s F6b Task 4 case follows it. **I2** — a deploy's run went
+on for whoever put the same release on next, so their failure became someone else's success, and their put-on of a release that failed
+for us or a person was lost: **fixed** (`1bf8195`), a run continues only for whoever began it, or an instance naming nobody. Each red
+first. Seven Minor: six deferred as **m205–m210** in [`../minors.md`](../minors.md); the seventh (check 12 not yet run) met by the
+acceptance. **A note on the plan**: D7.4's fallback (a person's actor with the detail's `tokenId`) serves a case the contract says cannot
+happen, while an event kept before store version 8 that names its token is excluded (the plan's own test); it stands.
+
+**The acceptance** (13:53–14:00, mock mode, the worktree's fresh database; 7105 given by `manifest-coord4`, W8's edge-mode server
+stopped for it and left down; 7102 restarted at `drafted` with a request log for `check-clocks.sh`, then in its default stage): seeing
+8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, **together 10 + 14** (check 12 first failed on its own expectation —
+the run's checks 6 and 8 hear two asking agents of theirs, rightly listed — fixed in `2fa01e9`; its control, `oursOn` without the
+conversations' tokens, red on 12 alone), keeping 8 + 12, `check-clocks.sh` 9/9. Our server's log held no `FOREIGN KEY` or `INTERNAL`.
+Kept as `app-f7-s1-acceptance.sqlite` in the main checkout's `.data`. **The gates:** 3616 tests in 120 files twice under FREE before the
+rebase; **rebased onto W8's `bee8c9e`** (`minors.md` its one conflict: W8 took m204, ours renumbered m205–m210), 3635 in 120 twice under
+FREE, typecheck, lint, `format:check`.
+
+**Ours, for Rich: no new words** (our server only; the page words the acts at sitting 2). **For Rich's review:** I1's ruling, above.
+**Not seen:** a real agent's events (mock mode's are its one person's, `BY_ME`, with no token): sitting 7's walk. **Next:** sitting 2
+(Tasks 2 and 3, the page), mock mode, at the coordinator's word.
 
 ### 2026-10-13 — The plan revised to BR's review (session `manifest-app-byoa-plan`, the BYOA planning run's BF, documents only)
 

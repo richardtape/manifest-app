@@ -270,6 +270,18 @@ dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adopt
 | m203 | W7's review, Minor 3 | **A fall's line can miss *Since you were last here***: `keeping.unreachable` is dated by the first miss but written a minute or more later (or after a restart), so a visit in between never shows it there (the history does). W7's own line is dated by the look that wrote it. | `packages/server/src/keeping/keeper.ts` (`changed`). | S | faculty-visible |
 | m204 | W8's review (pre-existing) | **A commit that landed with its answer lost** (a restart, or the connection cut after the platform wrote it): the round never hears it, so `RunDetail.committed` lacks it and `landed` may be false; the next leg's tree read clears the view rightly, but the lead's recommit is `SOURCE_NOTHING_TO_COMMIT` (its files already so) while its done is refused as nothing committed, so the round cannot end but by its moves. A commit refused as leaving every file as it was could count as landed when the tree's head moved since the round last knew it. | `packages/server/src/build/round.ts` (`movesFor`'s `done` guard, `unchanged`), `build/moves.ts` (`commit`). | S | robustness |
 
+**From F7 sitting 1, their agent's work on our server** (`manifest-app-f7-s1`, 2026-10-14, the second coordinated run; the plan's dated
+entry, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md), and its dated entry below).
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m205 | F7 s1's review, Minor 1 | **A deploy that failed, then answered, keeps the failure's time**: a run's `deploy-failed` turned `deployed` stays at its first instance (D7.3's *"at its first"*), so its `lastAt` and its row's place in *Conversations* can be hours early. **For Rich, on the plan:** Review Focus 4's *"failed then healthy"* was written for a set failing in part; A1's sets fail or answer whole, so the same deployer's failed-then-healthy is a retry, where two acts (*tried … never answered*, then *put on*) would both be true. | `packages/server/src/keeping/their-work.ts` (the run's flip). | S | faculty-visible |
+| m206 | F7 s1's review, Minor 2 | **A gap in our watch does not reset the runs**: a rollback inside a `keeping.gap`, then their agent putting the earlier release back, reads as the same run, so no act. Clearing the runs at a gap costs at most a duplicate act. | `packages/server/src/keeping/their-work.ts` (`runs`). | S | robustness |
+| m207 | F7 s1's review, Minor 3 | **An agent's maker is taken from any acting entry**, not guarded as its name is (only an entry naming that token): contradictory data only, by the contract (`tokenId` is null when a person acts in their own session). | `packages/server/src/keeping/their-work.ts` (`agentOf`). | S | robustness |
+| m208 | F7 s1's review, Minor 4 | **A question's `object` is passed on whole**: where `namedBy` is `puid` or `userId`, `person.value` is a PUID or an id, which the card never shows (D15.2) and `listPendingActions` already gives the page; a field later added to `PendingObject` would pass unseen. Narrow it to what the card reads (Task 2, or here). | `packages/server/src/keeping/their-work.ts` (`pending_action.created`). | S | robustness |
+| m209 | F7 s1's review, Minor 5 | **A question from before FE-53 keeps `expiresAt: null` on its act** while the agent's `asking` counts a day from when it was heard: per act, the page cannot tell a lapsed old question from a waiting one. Carry the computed end, as `questionsOf` does, or Task 2 reads null and unanswered as possibly lapsed. | `packages/server/src/keeping/their-work.ts`, `api/progress.ts` (`AgentAct`). | S | faculty-visible |
+| m210 | F7 s1's review, Minor 6 | **Ordering's edges**: agents tied on `lastAt` stay in first-seen order; `localeCompare` is a collation where history is ordered bytewise by SQLite, and the contract's `date-time` allows mixed precisions. Ordering by history's own index needs no comparator. | `packages/server/src/keeping/their-work.ts` (the sorts). | S | robustness |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1735,6 +1747,16 @@ under his delegation). The record: [`plans/2026-10-14-w8-the-leads-loop.md`](./p
 **Ours, for Rich: no new words** (the lead's prompt is the model's).
 
 **New:** m204 (*Still true*, above), from its fresh review.
+
+### 2026-10-14 — F7 sitting 1: their agent's work, on our server (`manifest-app-f7-s1`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord4`, at Rich's *"1-3 early, the rest with BP"* (manifest `2b3dd6d`). The record: the plan's dated entry,
+[`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md).
+
+**No minor closed. No new words.** The fresh review's I1 and I2 fixed (`1bf8195`); **I1 amends F6b's plan item 5** — someone taken off
+an app now has only their own agents' ids forgotten, their conversations' and privacy answers' staying ours — a ruling for Rich's review.
+
+**New:** m205–m210 (*Still true*, above), from its fresh review.
 
 ## Accepted as they are, by Rich
 
