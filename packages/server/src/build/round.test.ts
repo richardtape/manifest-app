@@ -175,7 +175,12 @@ function scriptedModel(script: Script, fallback: (agent: string, n: number) => b
               : 'default-chat-large',
             fallback: fallback(agent, index),
             usage: { in: 100, out: 10 },
-            received: { chars: JSON.stringify(answer).length, firstWordMs: 5, ms: 10 },
+            received: {
+              chars: JSON.stringify(answer).length,
+              firstWordMs: 5,
+              ms: 10,
+              longestQuietMs: 0,
+            },
           })
           return answer
         },
@@ -2108,7 +2113,12 @@ describe('the fallback (Rich: carry on, and say so; Decision 4)', () => {
 })
 
 describe('a stall (F5 Decision 14, Review Focus 2)', () => {
-  const RECEIVED: Received = { chars: 2_354, firstWordMs: 13_600, ms: 43_600 }
+  const RECEIVED: Received = {
+    chars: 2_354,
+    firstWordMs: 13_600,
+    ms: 43_600,
+    longestQuietMs: 30_000,
+  }
   const stall = (why: 'quiet' | 'ceiling') =>
     new ModelError(why === 'quiet' ? 'MODEL_STALLED' : 'MODEL_TOO_LONG', null, RECEIVED)
   const models = (h: H, id: string) =>
@@ -2272,6 +2282,7 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
           chars: whole.length,
           firstWordMs: expect.any(Number),
           ms: expect.any(Number),
+          longestQuietMs: expect.any(Number),
         },
       })),
       {
@@ -2285,6 +2296,7 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
           chars: partial.length,
           firstWordMs: expect.any(Number),
           ms: expect.any(Number),
+          longestQuietMs: expect.any(Number),
         },
         stalled: 'quiet',
       },

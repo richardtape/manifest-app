@@ -446,6 +446,7 @@ describe('openAiCompatible: when the gateway refuses (LiteLLM 1.98.0, as the pla
       chars: '{"restatement":'.length,
       firstWordMs: expect.any(Number),
       ms: expect.any(Number),
+      longestQuietMs: expect.any(Number),
     })
     const refusedFirst = await codeOf(
       openAiCompatible({ baseUrl: 'http://127.0.0.1:9', key: KEY, model: 'm' }).complete(
@@ -518,6 +519,7 @@ describe('openAiCompatible: which model answered (F3 Task 3, Decision 4)', () =>
     chars: GOOD.length,
     firstWordMs: expect.any(Number),
     ms: expect.any(Number),
+    longestQuietMs: expect.any(Number),
   }
 
   it("hears the chunks' model, the last chunk's usage, no fallback, and what was received (S1: M2's shape)", async () => {
@@ -652,15 +654,15 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     )
   }
 
-  it("the deadlines S1 set: a round's 120 s to a first word, 30 s between words, 15 min in all; the intake's and the plan's 60 s, 30 s, 3 min", () => {
+  it("the deadlines: a round's 120 s to a first word, 15 min in all; the intake's and the plan's 60 s, 3 min (S1); and W8: quiet between words as long as the wait for the first word, 120 s and 60 s (a model that thinks unseen before its first word may think unseen mid-answer: sol, 6AC4-EEB5)", () => {
     expect(ROUND_DEADLINES).toEqual({
       firstWordMs: 120_000,
-      quietMs: 30_000,
+      quietMs: 120_000,
       ceilingMs: 15 * 60_000,
     })
     expect(ASKING_DEADLINES).toEqual({
       firstWordMs: 60_000,
-      quietMs: 30_000,
+      quietMs: 60_000,
       ceilingMs: 3 * 60_000,
     })
   })
@@ -687,12 +689,41 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
         model: 'default-chat-large',
         fallback: false,
         usage: { in: 4300, out: 13 },
-        received: { chars: GOOD.length, firstWordMs: 29_000, ms: 13 * 29_000 },
+        received: {
+          chars: GOOD.length,
+          firstWordMs: 29_000,
+          ms: 13 * 29_000,
+          longestQuietMs: 29_000,
+        },
       },
     ])
   })
 
-  it('quiet past 30 s mid-answer: MODEL_STALLED, what came counted, the request aborted, never asked again', async () => {
+  it("W8: a pause mid-answer past the old 30 s (sol's, 6AC4-EEB5: its first words at 20 s, then quiet) is waited for: the answer arrives whole, and its longest quiet is traced", async () => {
+    const gateway = paced()
+    const heard: Answered[] = []
+    const result = asked(gateway, (a) => heard.push(a))
+    const [first, rest] = [GOOD.slice(0, 20), GOOD.slice(20)]
+    await vi.advanceTimersByTimeAsync(20_000)
+    gateway.words(first)
+    await vi.advanceTimersByTimeAsync(95_000)
+    expect(gateway.requests[0]!.signal.aborted).toBe(false)
+    gateway.words(rest)
+    gateway.usage(10_000, 300)
+    gateway.done()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await result).toEqual({
+      value: { restatement: 'A page where your students post', scale: 'class' },
+    })
+    expect(heard[0]!.received).toEqual({
+      chars: GOOD.length,
+      firstWordMs: 20_000,
+      ms: 115_000,
+      longestQuietMs: 95_000,
+    })
+  })
+
+  it('quiet past 120 s mid-answer: MODEL_STALLED, what came counted, its quiet the deadline, the request aborted, never asked again', async () => {
     const gateway = paced()
     const heard: Answered[] = []
     const result = asked(gateway, (a) => heard.push(a))
@@ -700,7 +731,7 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     gateway.words('{"restatement":')
     await vi.advanceTimersByTimeAsync(1_000)
     gateway.words(' "A page')
-    await vi.advanceTimersByTimeAsync(29_999)
+    await vi.advanceTimersByTimeAsync(119_999)
     expect(gateway.requests[0]!.signal.aborted).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
     const { error } = (await result) as { error: ModelError }
@@ -709,7 +740,8 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     expect(error.received).toEqual({
       chars: '{"restatement": "A page'.length,
       firstWordMs: 13_600,
-      ms: 13_600 + 1_000 + 30_000,
+      ms: 13_600 + 1_000 + 120_000,
+      longestQuietMs: 120_000,
     })
     expect(gateway.requests[0]!.signal.aborted).toBe(true)
     await vi.advanceTimersByTimeAsync(60_000)
@@ -728,7 +760,12 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     await vi.advanceTimersByTimeAsync(1)
     const { error } = (await result) as { error: ModelError }
     expect(error.code).toBe('MODEL_STALLED')
-    expect(error.received).toEqual({ chars: 0, firstWordMs: null, ms: 120_000 })
+    expect(error.received).toEqual({
+      chars: 0,
+      firstWordMs: null,
+      ms: 120_000,
+      longestQuietMs: null,
+    })
     expect(gateway.requests[0]!.signal.aborted).toBe(true)
     expect(gateway.requests).toHaveLength(1)
   })
@@ -753,20 +790,26 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
       chars: GOOD.length,
       firstWordMs: 200_000,
       ms: 200_000,
+      longestQuietMs: 20_000,
     })
   })
 
-  it('a model that reasons, then goes quiet past 30 s: MODEL_STALLED, with no first word and nothing of the answer counted', async () => {
+  it('a model that reasons, then goes quiet past 120 s: MODEL_STALLED, with no first word and nothing of the answer counted', async () => {
     const gateway = paced()
     const result = asked(gateway)
     await vi.advanceTimersByTimeAsync(10_000)
     gateway.thinks('Weighing the weeks. ')
-    await vi.advanceTimersByTimeAsync(29_999)
+    await vi.advanceTimersByTimeAsync(119_999)
     expect(gateway.requests[0]!.signal.aborted).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
     const { error } = (await result) as { error: ModelError }
     expect(error.code).toBe('MODEL_STALLED')
-    expect(error.received).toEqual({ chars: 0, firstWordMs: null, ms: 40_000 })
+    expect(error.received).toEqual({
+      chars: 0,
+      firstWordMs: null,
+      ms: 130_000,
+      longestQuietMs: 120_000,
+    })
   })
 
   it('a gateway that takes the request and never answers it: MODEL_STALLED at the first-word deadline', async () => {
@@ -776,7 +819,12 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     await vi.advanceTimersByTimeAsync(120_000)
     const { error } = (await result) as { error: ModelError }
     expect([error.code, error.status]).toEqual(['MODEL_STALLED', null])
-    expect(error.received).toEqual({ chars: 0, firstWordMs: null, ms: 120_000 })
+    expect(error.received).toEqual({
+      chars: 0,
+      firstWordMs: null,
+      ms: 120_000,
+      longestQuietMs: null,
+    })
     expect(gateway.requests[0]!.signal.aborted).toBe(true)
   })
 
@@ -792,7 +840,12 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     }
     const { error } = (await result) as { error: ModelError }
     expect(error.code).toBe('MODEL_TOO_LONG')
-    expect(error.received).toEqual({ chars: sent, firstWordMs: 2_000, ms: 15 * 60_000 })
+    expect(error.received).toEqual({
+      chars: sent,
+      firstWordMs: 2_000,
+      ms: 15 * 60_000,
+      longestQuietMs: 20_000,
+    })
     expect(gateway.requests[0]!.signal.aborted).toBe(true)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(gateway.requests).toHaveLength(1)
@@ -818,6 +871,30 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     gateways[1]!.done()
     expect((await result).scale).toBe('class')
     expect(n).toBe(2)
+  })
+
+  it('W8: a plan on the capable model that pauses 45 s mid-answer is waited for (the asking deadlines, the default)', async () => {
+    const gateway = paced()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const result = openAiCompatible({
+      baseUrl: 'http://gateway.test/v1',
+      key: KEY,
+      model: 'default-chat-large',
+      fetch: gateway.fetch,
+    })
+      .complete('plan', Guess, MESSAGES)
+      .catch((e: unknown) => e as ModelError)
+    await vi.advanceTimersByTimeAsync(5_000)
+    gateway.words(GOOD.slice(0, 20))
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(gateway.requests[0]!.signal.aborted).toBe(false)
+    gateway.words(GOOD.slice(20))
+    gateway.done()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await result).toEqual({
+      restatement: 'A page where your students post',
+      scale: 'class',
+    })
   })
 
   it('the asking deadlines are the default: no first word by 60 s is MODEL_STALLED', async () => {

@@ -87,7 +87,12 @@ function lead(script: unknown[]) {
             model: 'default-chat-large',
             fallback: false,
             usage: null,
-            received: { chars: JSON.stringify(answer).length, firstWordMs: 5, ms: 10 },
+            received: {
+              chars: JSON.stringify(answer).length,
+              firstWordMs: 5,
+              ms: 10,
+              longestQuietMs: 0,
+            },
           })
           return answer
         },

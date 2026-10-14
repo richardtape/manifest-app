@@ -324,7 +324,12 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
           model: session.model,
           fallback: false,
           usage: null,
-          received: { chars: JSON.stringify(answer).length, firstWordMs: 0, ms: 0 },
+          received: {
+            chars: JSON.stringify(answer).length,
+            firstWordMs: 0,
+            ms: 0,
+            longestQuietMs: 0,
+          },
         } satisfies Answered)
         return answer
       },

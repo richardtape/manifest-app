@@ -34,6 +34,12 @@ export type Received = {
   chars: number
   firstWordMs: number | null
   ms: number
+  /**
+   * W8: the longest it was quiet once its words or reasoning began, as the quiet deadline measures
+   * it (the silence it was cut for included); null when none began. Sol's pause (6AC4-EEB5) could
+   * not be read from a first word and a whole: now every call's is.
+   */
+  longestQuietMs: number | null
 }
 
 /**
@@ -168,17 +174,27 @@ export interface Deadlines {
  * A ROUND'S (S1: M2, on the gateway): the on-campus lead's first word came at 56.8 s on a 4.3k-token
  * prompt, and the capable model reasons for 13.6 s before a commit; the longest gap between words
  * anywhere was 667 ms. Nobody waits on the page for a round, and a call that answers is paid for.
+ * W8: QUIET BETWEEN WORDS AS LONG AS THE WAIT FOR THE FIRST. `gpt-6.1-sol` thinks unseen (its
+ * reasoning is never streamed: no reasoning chunk, no comment), 1.9–20 s before its first word, and
+ * once went quiet past 30 s after its first words (6AC4-EEB5); seven measured calls (sol's and luna's,
+ * W8's task) never paused past 333 ms, so its pause has no measured length: a model that may think
+ * unseen before its first word is given as long when it thinks unseen mid-answer. What it costs: a
+ * stream that dies silently mid-answer is said 90 s later, in a round nobody waits on the page for.
  */
 export const ROUND_DEADLINES: Deadlines = {
   firstWordMs: 120_000,
-  quietMs: 30_000,
+  quietMs: 120_000,
   ceilingMs: 15 * 60_000,
 }
 
-/** THE INTAKE'S AND THE PLAN'S (S1: M2): `default-chat`'s first word came at 3.5 s cold, 0.14 s warm. */
+/**
+ * THE INTAKE'S AND THE PLAN'S (S1: M2): `default-chat`'s first word came at 3.5 s cold, 0.14 s warm.
+ * W8: the plan is written on the capable model now, which may pause as a round's does: quiet as long
+ * as the wait for the first word, so a silent death mid-answer is said 30 s later, while they wait.
+ */
 export const ASKING_DEADLINES: Deadlines = {
   firstWordMs: 60_000,
-  quietMs: 30_000,
+  quietMs: 60_000,
   ceilingMs: 3 * 60_000,
 }
 
@@ -242,10 +258,17 @@ export function openAiCompatible(options: {
           }
           let chars = 0
           let firstWordMs: number | null = null
+          // W8: when the last chunk came once words or reasoning began, and the longest quiet since.
+          let lastAt: number | null = null
+          let longestQuietMs: number | null = null
           const received = (): Received => ({
             chars,
             firstWordMs,
             ms: Date.now() - started,
+            longestQuietMs:
+              why === 'quiet' && lastAt !== null
+                ? Math.max(longestQuietMs ?? 0, Date.now() - lastAt)
+                : longestQuietMs,
           })
           // To the first word from the request; then between words; and the whole.
           let quiet = setTimeout(() => stop('quiet'), deadlines.firstWordMs)
@@ -314,6 +337,11 @@ export function openAiCompatible(options: {
                 if (arriving) {
                   clearTimeout(quiet)
                   quiet = setTimeout(() => stop('quiet'), deadlines.quietMs)
+                  const now = Date.now()
+                  if (lastAt !== null)
+                    longestQuietMs = Math.max(longestQuietMs ?? 0, now - lastAt)
+                  else longestQuietMs = 0
+                  lastAt = now
                 }
                 named ??= chunk.model
                 if (chunk.usage !== null) usage = chunk.usage

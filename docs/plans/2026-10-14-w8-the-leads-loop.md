@@ -63,6 +63,28 @@
    call, at `manifest-coord4`'s word, since only it holds the gateway's key. The bound is then chosen from the measurement and written
    here, with what it costs: a stream that dies silently mid-answer is said that much later. Nobody waits on the page for a round; a
    plan (Decision 6) does have someone waiting, so `ASKING_DEADLINES` is weighed beside it.
+
+   **Measured** (2026-10-14 13:37–13:40 PDT, by `manifest-a1-s8` at `manifest-coord4`'s word, from inside `manifest-litellm` straight
+   to UBC's gateway, our `gaps.py`, the key never printed). Two bodies: the first (~29k characters in) drew a 30-token *read*; the
+   second (~55k in, every file of the app in view, *"all of it in `server.js`"*) drew from luna the whole file (5,944 tokens, 13,049
+   characters) and from sol a short answer each time (282–334 tokens out, only 238–740 characters streamed). Seven calls:
+   | | first line | longest quiet once words began | reasoning chunks | SSE comments |
+   |---|---|---|---|---|
+   | sol ×3, body 1 | 1.8–3.0 s | 113–126 ms | 0 | 0 |
+   | luna ×1, body 1 | 2.4 s | 34 ms | 0 | 0 |
+   | sol ×3, body 2 | 7.1–12.6 s | 163–333 ms | 0 | 0 |
+   | luna ×1, body 2 | 23.2 s | 242 ms (103 ms between words) | 0 | 0 |
+
+   So: **sol thinks unseen** — most of its tokens are never streamed, and nothing (no reasoning chunk, no comment) arrives while it
+   thinks, before its first word (up to 20.0 s in `6AC4-EEB5`) or, once, after it; **its pause was not reproduced**, so it has no measured
+   length. **Chosen: quiet between words as long as the wait for the first word** — `ROUND_DEADLINES.quietMs` 30 s → **120 s**,
+   `ASKING_DEADLINES.quietMs` 30 s → **60 s** (the plan now runs on the capable model): a model that may think unseen for that long
+   before its first word is given as long when it does so mid-answer. **What it costs:** a stream that dies silently mid-answer is said
+   90 s later in a round (nobody waits on the page for it), 30 s later in the intake or a plan (someone does). The ceilings stay (15 min,
+   3 min). **Rejected:** keeping 30 s (sol's build stops as it did); a bound for sol alone (the session names only the alias
+   `default-chat-large`: we cannot tell which model answers); no quiet bound (a dead socket waits for the ceiling, 15 minutes in a
+   round); a guessed number such as 60 s for a round (nothing measured says 60 rather than 90). **The proof's sol build reads
+   `longestQuietMs` from the trace**: if sol pauses past 120 s there, this is revisited with that number.
 6. **Plans on the capable model.** `planModel`'s default becomes `default-chat-large`: used when the session offers it, else
    `modelFor`'s order (`default-chat-large`, `default-chat`, `default-chat-onprem`), else our `PLAN_MODEL_NONE` — the floor unchanged.
    `MANIFEST_APP_PLAN_MODEL` still names another. The assessment's suggestions read the same setting, as at Rich's demo.
