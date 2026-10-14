@@ -63,9 +63,10 @@ const FILE_NAME = /\b[\w-]+\.(?:js|mjs|cjs|ts|json|ya?ml|sql|env|html|css)\b/i
 const UNDERSCORED = /\b\w*[A-Za-z0-9]_[A-Za-z0-9]\w*\b/
 /**
  * MINORS m162: a name of four or more letters turning from lower to upper case after its first
- * two (`userId`, `getResponses`), never a brand's (*iPhone*, *eBay*).
+ * two, a lower-case letter after the turn (`userId`, `getResponses`); never a brand's (*iPhone*,
+ * *eBay*, *macOS*, *myUBC*: the review's Minor 9).
  */
-const CAMEL = /\b(?=[A-Za-z]{4})[a-z]{2,}[A-Z][A-Za-z]*\b/
+const CAMEL = /\b(?=[A-Za-z]{4})[a-z]{2,}[A-Z][a-z][A-Za-z]*\b/
 /** MINORS m162: an email address is a person's to read, whatever its domain ends in. */
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 const technical = (text: string) => {

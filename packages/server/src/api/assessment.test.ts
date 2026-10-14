@@ -117,6 +117,8 @@ function fakes(
     start?: () => Promise<Awaited<ReturnType<AgentSessions['start']>>>
     files?: File[]
     plan?: string | null
+    /** The review's Minor 8: the tree at a named commit refused, as the platform no longer finds it. */
+    lost?: boolean
   } = {},
 ) {
   const calls: Call[] = []
@@ -175,6 +177,8 @@ function fakes(
   const source: Source = {
     tree: (token, projectId, ref) => {
       calls.push(['sourceTree', token, projectId, ...(ref === undefined ? [] : [ref])])
+      if (ref !== undefined && options.lost === true)
+        return Promise.reject(new PlatformRefusal('SOURCE_COMMIT_NOT_FOUND', 404))
       return Promise.resolve({
         commitSha: COMMIT,
         paths: files.map(({ path, size, binary = false }) => ({ path, size, binary })),
@@ -706,8 +710,19 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
       { path: '.ssh/id_rsa', size: 100 },
       { path: '.ssh/id_ed25519.pub', size: 100 },
       { path: '.npmrc', size: 100 },
+      // The review's Minor 7: the rest of .env*, and what is named like a credential.
+      { path: '.envrc', size: 100 },
+      { path: '.env-local', size: 100 },
+      { path: 'config/credentials.json', size: 100 },
+      { path: 'config/secrets.yaml', size: 100 },
+      { path: 'gcp/service-account-prod.json', size: 100 },
+      { path: 'android/release.keystore', size: 100 },
+      { path: 'certs/app.jks', size: 100 },
+      { path: '.netrc', size: 100 },
+      { path: '.pgpass', size: 100 },
       { path: 'lib/environment.js', size: 100 },
       { path: 'lib/keyboard.js', size: 100 },
+      { path: 'lib/secretary.js', size: 100 },
     ]
     const { app, calls } = setUp({ files })
     await suggest(app, BODY)
@@ -715,6 +730,7 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
       'manifest.yaml',
       'lib/environment.js',
       'lib/keyboard.js',
+      'lib/secretary.js',
     ])
   })
 
@@ -740,14 +756,30 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
     ])
   })
 
-  it('a commit that is not one: 400 REQUEST_INVALID, nothing asked (minors m158)', async () => {
+  it('a commit that is not one: never the request refused, the newest read (the review’s Minor 8)', async () => {
     const { app, calls } = setUp()
     const response = await suggest(app, {
       ...BODY,
       draft: { ...DRAFT, fromCommit: 'main' },
     })
-    expect(response.statusCode).toBe(400)
-    expect(calls).toEqual([])
+    expect(response.statusCode).toBe(200)
+    expect(calls.filter(([name]) => name === 'sourceTree')).toEqual([
+      ['sourceTree', TOKEN, PROJECT_ID],
+    ])
+  })
+
+  it('a commit the platform no longer finds: the newest read, never a failure (the review’s Minor 8)', async () => {
+    const DRAWN = 'd'.repeat(40)
+    const { app, calls } = setUp({ lost: true })
+    const response = await suggest(app, {
+      ...BODY,
+      draft: { ...DRAFT, fromCommit: DRAWN },
+    })
+    expect(response.statusCode).toBe(200)
+    expect(calls.filter(([name]) => name === 'sourceTree')).toEqual([
+      ['sourceTree', TOKEN, PROJECT_ID, DRAWN],
+      ['sourceTree', TOKEN, PROJECT_ID],
+    ])
   })
 
   it('no plan written down: suggested all the same, told so', async () => {

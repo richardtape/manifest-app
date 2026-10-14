@@ -198,6 +198,11 @@ describe('suggestAnswers: what comes back, one suggestion per gap, in order', ()
       'a brand that turns case after its first letter',
       'Students can post from an iPhone, or list a book on eBay.',
     ],
+    // The review's Minor 9: two lower-case letters before the turn, then capitals.
+    [
+      'a brand of capitals after a short start',
+      'Students sign in through myUBC on a Mac running macOS.',
+    ],
     [
       'an email address whose domain ends like a file',
       'Questions about it go to privacy@ubc.json, who answers within a week.',

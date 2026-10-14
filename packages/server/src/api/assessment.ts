@@ -53,10 +53,13 @@ const DRAFT = z
   .object({
     generatedAt: MOMENT,
     /** MINORS m158: the commit it was drawn from; a page from before it hands none. */
+    // The review's Minor 8: one that is not a commit's id is read as none, never the request refused.
     fromCommit: z
       .string()
-      .regex(/^[0-9a-f]{40}$/)
-      .optional(),
+      .optional()
+      .transform((at) =>
+        at !== undefined && /^[0-9a-f]{40}$/.test(at) ? at : undefined,
+      ),
     sections: z
       .array(
         z
@@ -107,8 +110,20 @@ const MOST_PLAN = 32 * 1024
  * `.env`, nor anything named like a key or a credential** (MINORS m161: a secret an app's own
  * repository holds never reaches a model call).
  */
-const NOT_READ =
-  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(md|markdown)$|(^|\/)\.env(\.[^/]*)?$|(^|\/)\.npmrc$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$|\.(pem|key|p12|pfx)$/i
+const NOT_READ = new RegExp(
+  [
+    '(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock)$',
+    '\\.(md|markdown)$',
+    // m161, and the review's Minor 7: every .env*, a key, and what is named like a credential.
+    '(^|/)\\.env[^/]*$',
+    '(^|/)\\.(npmrc|netrc|pgpass)$',
+    '(^|/)id_(rsa|dsa|ecdsa|ed25519)(\\.pub)?$',
+    '\\.(pem|key|p12|pfx|keystore|jks)$',
+    '(^|/)(credentials?|secrets?)(\\.[^/]*)?$',
+    '(^|/)service-account[^/]*$',
+  ].join('|'),
+  'i',
+)
 /** The blueprint's skeleton files, read last: the app's own code says more. */
 const SKELETON = [
   'auth/ubcshib.js',
@@ -201,7 +216,19 @@ export function registerAssessment(
     made: Made,
     draft: DraftView,
   ): Promise<PrivacyInput> {
-    const tree = await source.tree(token, made.id, draft.fromCommit)
+    // The review's Minor 8: a commit the platform no longer finds is read as the newest, as before.
+    const tree = await source
+      .tree(token, made.id, draft.fromCommit)
+      .catch((error: unknown) => {
+        if (
+          draft.fromCommit !== undefined &&
+          error instanceof PlatformRefusal &&
+          (error.code === 'SOURCE_COMMIT_NOT_FOUND' ||
+            error.code === 'SOURCE_REF_NOT_FOUND')
+        )
+          return source.tree(token, made.id)
+        throw error
+      })
     const plan = await authoring.readPlan(token, made.id, tree.commitSha)
     const data: PrivacyInput['data'] = []
     for (const path of pathsToRead(tree.paths)) {
