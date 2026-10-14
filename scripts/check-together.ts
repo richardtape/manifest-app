@@ -640,7 +640,8 @@ try {
 
   // 12. F7 Task 1: their agent's work, read from our history. An agent our server never kept
   //     commits, builds and puts a version on the trying-out address; Alice's conversation's token,
-  //     kept as ours, commits too. A member reads one agent of theirs with three acts, none of ours.
+  //     kept as ours, commits too. A member reads that agent with three acts; every other agent there
+  //     is one whose question checks 6 and 8 heard (an agent of theirs that asked); none is ours.
   const theirs = randomUUID()
   const oursToo = randomUUID()
   keepConversationToken(store, {
@@ -675,20 +676,25 @@ try {
   )
   const read = await ask(ALICE, 'GET', `/api/apps/${APP.projectId}/their-agents`)
   const agents = read.json as TheirAgent[]
+  const driven = agents.find((one) => one.tokenId === theirs)
+  const others = agents.filter((one) => one.tokenId !== theirs)
+  const watchId = store.watchOf(APP.projectId)?.tokenId ?? 'no watch'
   const strangerReads = (
     await ask(CAROL, 'GET', `/api/apps/${APP.projectId}/their-agents`)
   ).status
   check(
     12,
-    "their agent's work (F7): one agent of theirs, deployed, built, changed; none of ours; a stranger 404",
+    "their agent's work (F7): theirs deployed, built, changed; the others only the questions heard; none of ours; a stranger 404",
     read.status === 200 &&
-      agents.length === 1 &&
-      agents[0]!.tokenId === theirs &&
-      agents[0]!.name === agentName &&
-      agents[0]!.maker === BOB.displayName &&
-      JSON.stringify(agents[0]!.acts.map((a) => a.kind)) ===
+      driven !== undefined &&
+      driven.name === agentName &&
+      driven.maker === BOB.displayName &&
+      JSON.stringify(driven.acts.map((a) => a.kind)) ===
         JSON.stringify(['deployed', 'built', 'changed']) &&
+      others.length === 2 &&
+      others.every((one) => one.acts.every((a) => a.kind === 'asked')) &&
       !JSON.stringify(agents).includes(oursToo) &&
+      !JSON.stringify(agents).includes(watchId) &&
       strangerReads === 404,
     `→ ${read.status} ${JSON.stringify(agents.map((a) => ({ ours: a.tokenId === oursToo, theirs: a.tokenId === theirs, acts: a.acts.map((one) => one.kind) })))}; Carol → ${strangerReads}`,
   )
