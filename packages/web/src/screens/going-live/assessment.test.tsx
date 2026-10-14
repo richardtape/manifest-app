@@ -555,6 +555,43 @@ describe('drafted: what Manifest filled in, and what only they can say', () => {
     expect(reports).toEqual([])
   })
 
+  it('the same in StrictMode, both first reads refused 404: our agent at work, never "couldn’t suggest", nothing reported (the review’s I1)', async () => {
+    let answer: (rows: AnswerRow[]) => void = () => undefined
+    let reads = 0
+    const f = fakes({
+      view: () =>
+        ++reads <= 2
+          ? Promise.reject(new OurRefusal('NOT_FOUND', 404))
+          : Promise.resolve(SUGGESTED),
+      suggest: () =>
+        new Promise<AnswerRow[]>((resolve) => {
+          answer = resolve
+        }),
+    })
+    render(
+      <AssessmentCard
+        step={stepFor(DRAFTED)}
+        platform={f.platform}
+        ours={f.ours}
+        project={PROJECT}
+        stale={null}
+        expire={vi.fn()}
+        onChanged={vi.fn()}
+      />,
+      { reactStrictMode: true },
+    )
+    await settle()
+    await settle()
+    expect(reads).toBe(2)
+    expect(screen.queryByText(w.couldntSuggest)).toBeNull()
+    expect(screen.getByText(w.suggesting)).toBeTruthy()
+    expect(f.called('suggest')).toHaveLength(1)
+    expect(reports).toEqual([])
+    answer(rowsOf())
+    await settle()
+    expect(fields()[0]!.value).toBe(SUGGESTION)
+  })
+
   it('our agent already at it from another tab (409 SUGGESTING): read again until it has answered', async () => {
     let view: AssessmentView = { suggesting: false, suggested: false, answers: [] }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -592,6 +629,24 @@ describe('our agent’s token, revoked once its request answers (minors m157)', 
     await settle()
     expect(s.called('suggest')).toHaveLength(1)
     expect(s.called('revokeToken')).toEqual([[TOKEN_ID, expect.any(String)]])
+  })
+
+  // The review's I2: cut by our own deadline, or the edge's empty 5xx: our server may still be at
+  // work on that token (its reads, the model, ending the session), so it is left to its day.
+  it.each([
+    ['cut by our deadline', new OurRefusal('UNREACHABLE', null)],
+    ['the edge’s empty 502', new OurRefusal('UNREACHABLE', 502)],
+  ])('%s: never revoked, as our server may still be using it', async (_, refusal) => {
+    const s = show(
+      DRAFTED,
+      fakes({
+        view: () => Promise.resolve(NONE),
+        suggest: () => Promise.reject(refusal),
+      }),
+    )
+    await screen.findByText(w.couldntSuggest)
+    expect(s.called('suggest')).toHaveLength(1)
+    expect(s.called('revokeToken')).toEqual([])
   })
 
   it('a token that was never minted: nothing to revoke', async () => {
@@ -725,6 +780,36 @@ describe('typing saves (Decision 11)', () => {
     fireEvent.change(field, { target: { value: 'Asked them twice.' } })
     await act(async () => refuse())
     await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them twice.'])
+  })
+
+  it('an older save refused after a newer one was kept is never saved again over it (the review’s Minor 4)', async () => {
+    let refuse!: () => void
+    let first = true
+    const s = show(
+      DRAFTED,
+      fakes({
+        save: () =>
+          first
+            ? ((first = false),
+              new Promise<void>(
+                (_, reject) => (refuse = () => reject(new OurRefusal('NOT_FOUND', 404))),
+              ))
+            : Promise.resolve(),
+      }),
+    )
+    await screen.findAllByRole('textbox')
+    await settle()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const field = fields()[1]!
+    fireEvent.change(field, { target: { value: 'Asked them.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    fireEvent.change(field, { target: { value: 'Asked them twice.' } })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(saved(s)).toEqual(['Asked them.', 'Asked them twice.'])
+    await act(async () => refuse())
+    fireEvent.blur(field)
+    await act(() => vi.advanceTimersByTimeAsync(0))
     expect(saved(s)).toEqual(['Asked them.', 'Asked them twice.'])
   })
 

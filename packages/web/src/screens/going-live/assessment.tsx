@@ -328,6 +328,8 @@ function Answering({
   // Answers typed and not yet saved, and the timer that will save each.
   const unsaved = useRef(new Map<string, string>())
   const saving = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  // The latest answer handed to a save, by gap: a refused save is kept again only if it still is.
+  const handed = useRef(new Map<string, string>())
   // MINORS m151: the send's place, and [Try again]'s.
   const { at: focusAt, to: focusTo } = useFocusTo<'send' | 'try'>()
 
@@ -347,6 +349,7 @@ function Answering({
       const answer = unsaved.current.get(key)
       if (answer === undefined) return
       unsaved.current.delete(key)
+      handed.current.set(key, answer)
       ours
         .saveAnswer(project.id, { draft: generatedAt, key, answer })
         .catch((error: unknown) => {
@@ -355,7 +358,9 @@ function Answering({
           if (refusal.kind === 'signed-out') return expire()
           // MINORS m153: and it is kept to save again (as they leave the field, at the next read),
           // unless newer words of theirs already wait to be saved.
-          if (!unsaved.current.has(key)) unsaved.current.set(key, answer)
+          // The review's Minor 4: nor over newer words already handed to a save of their own.
+          if (!unsaved.current.has(key) && handed.current.get(key) === answer)
+            unsaved.current.set(key, answer)
           console.warn(`We could not keep an answer as it was typed: ${String(error)}`)
         })
     },
@@ -374,6 +379,8 @@ function Answering({
       setAgent({ state: 'suggesting' })
       let operation = 'mintToken'
       let minted: string | null = null
+      // Our server answered (its rows, or a refusal of its own): the request, and its token, are over.
+      let answered = false
       try {
         const token = await platform.mintToken(
           project.id,
@@ -387,11 +394,15 @@ function Answering({
           tokenId: token.token.id,
           draft: draftViewOf(draft),
         })
+        answered = true
         if (!live.current) return
         setKept(rows)
         setAgent({ state: 'done' })
         saveMissed()
       } catch (error) {
+        // The review's I2: never one cut before our server answered (our deadline, the edge's
+        // empty 5xx): it may still be at work on that token, which is left to its day.
+        answered = error instanceof OurRefusal && error.code !== 'UNREACHABLE'
         if (!live.current) return
         // At it from another tab, or another person: read again until it has answered.
         if (error instanceof OurRefusal && error.code === 'SUGGESTING') {
@@ -403,9 +414,9 @@ function Answering({
       } finally {
         inFlight.current = false
         // MINORS m157: the token is its request's alone (our server ends the session before it
-        // answers), so it is revoked once the request answers, whatever it said: never left on
+        // answers), so it is revoked once our server has answered, whatever it said: never left on
         // *Agents* for a day, nor minted for a 409 and never used.
-        if (minted !== null)
+        if (minted !== null && answered)
           void platform.revokeToken(minted, crypto.randomUUID()).catch(() => undefined)
       }
       // `look` is the read below, which calls this one: it is found when the 409 is met, never earlier.
@@ -433,6 +444,9 @@ function Answering({
       // asked, and its request, whose token proves they are on the app, reads them in.
       if (error instanceof OurRefusal && error.status === 404 && !asked.current)
         return void suggest()
+      // Its own request answers for itself (the review's I1: StrictMode's second read, refused as
+      // the first was, while that request is on its way).
+      if (inFlight.current) return
       failedAt(error, 'readPrivacyAnswers')
     }
   }, [ours, project.id, generatedAt, suggest, failedAt, saveMissed])
