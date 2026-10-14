@@ -28,7 +28,10 @@ export interface MintedStatements {
   keepMinted(row: Minted): void
   /** An app's, oldest first. */
   mintedOn(projectId: string): Minted[]
-  /** One person's on one app (F6b Decision 5: taken off it). */
+  /**
+   * One person's agents on one app (F6b Decision 5: taken off it). Their conversations' and privacy
+   * answers' ids stay, ours for good: what those tokens did is still our work (F7 D7.2, the review's I1).
+   */
   forgetMintedOf(projectId: string, personId: string): void
 }
 
@@ -84,10 +87,9 @@ export function mintedStatements(db: DatabaseSync): MintedStatements {
     },
 
     forgetMintedOf(projectId, personId) {
-      db.prepare('delete from minted where project_id = ? and person_id = ?').run(
-        projectId,
-        personId,
-      )
+      db.prepare(
+        "delete from minted where project_id = ? and person_id = ? and purpose = 'agent'",
+      ).run(projectId, personId)
     },
   }
 }

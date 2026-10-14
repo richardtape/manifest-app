@@ -93,7 +93,7 @@ describe('the token ids kept (F6b D5)', () => {
     expect(store.mintedOn(P1)).toEqual([conversationToken(alices.id)])
   })
 
-  it('forgets one person’s on one app, and nobody else’s', () => {
+  it('forgets one person’s agents on one app, and nobody else’s', () => {
     const { store } = fresh()
     const { alices } = people(store)
     store.keepMinted(conversationToken(alices.id))
@@ -102,6 +102,18 @@ describe('the token ids kept (F6b D5)', () => {
     store.forgetMintedOf(P1, BOB.id)
     expect(store.mintedOn(P1)).toEqual([conversationToken(alices.id)])
     expect(store.mintedOn(P2)).toEqual([agentToken(T3, BOB.id, P2)])
+  })
+
+  it('F7 D7.2 (the review’s I1): keeps the ids of their conversations’ and privacy answers’ tokens, ours for good', () => {
+    const { store } = fresh()
+    const { alices } = people(store)
+    const bobs = { ...conversationToken(alices.id, T2), personId: BOB.id }
+    const privacy: Minted = { ...agentToken(T3, BOB.id), purpose: 'privacy', name: null }
+    store.keepMinted(bobs)
+    store.keepMinted(privacy)
+    store.keepMinted(agentToken(T1, BOB.id))
+    store.forgetMintedOf(P1, BOB.id)
+    expect(store.mintedOn(P1)).toEqual([bobs, privacy])
   })
 
   it('forgetting the app (F6 Decision 11) forgets its token ids too', () => {

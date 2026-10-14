@@ -215,7 +215,8 @@ export function buildServer(
   })
   // F6b DECISION 5: SOMEONE TAKEN OFF AN APP has their work here ended, as Stop ends it, recorded
   // `removed`: theirs waiting first, so a round's stop never lets one of theirs start; their
-  // conversations' tokens dropped and their token ids forgotten.
+  // conversations' tokens dropped and their own agents' ids forgotten (their conversations' ids stay
+  // ours: F7 D7.2).
   keeper.onRemoved((projectId, personId) => {
     const theirs = store.listConversationsOn(projectId, personId)
     const waitingFirst = [

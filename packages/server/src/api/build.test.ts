@@ -1240,7 +1240,7 @@ describe('working on it together (F6b D3, Task 2)', () => {
       mintedAt: new Date().toISOString(),
     })
 
-  it('taken off the app (F6b Task 4): their round stopped, theirs waiting set aside, their tokens dropped and forgotten, and the line moves on', async () => {
+  it('taken off the app (F6b Task 4): their round stopped, theirs waiting set aside, their tokens dropped, their own agent’s id forgotten (their conversations’ stay ours: F7 D7.2), and the line moves on', async () => {
     const r = removing()
     const s = setUp(AT_BUILD, { keeper: r.keeper })
     together(s)
@@ -1255,6 +1255,16 @@ describe('working on it together (F6b D3, Task 2)', () => {
       [alices, ALICE],
     ] as const)
       keepToken(s, conversation, person)
+    s.store.keepMinted({
+      tokenId: '0f000000-0000-4000-8000-00000000a9e7',
+      projectId: PROJECT.id,
+      personId: BOB.id,
+      purpose: 'agent',
+      conversationId: null,
+      name: 'Claude Code',
+      expiresAt: '2026-11-01T00:00:00.000Z',
+      mintedAt: new Date().toISOString(),
+    })
 
     r.remove(s, BOB)
 
@@ -1270,7 +1280,11 @@ describe('working on it together (F6b D3, Task 2)', () => {
       undefined,
     ])
     expect(s.tokens.get(alices.id)).toBe(TOKEN)
-    expect(s.store.mintedOn(PROJECT.id).map((m) => m.conversationId)).toEqual([alices.id])
+    expect(s.store.mintedOn(PROJECT.id).map((m) => m.conversationId)).toEqual([
+      bobs.id,
+      bobsNext.id,
+      alices.id,
+    ])
     // Its work in flight returned: the app is free, and Alice's change, next, starts by itself.
     await until(() => s.store.conversationById(alices.id)?.state === 'plan-ready', 3000)
   })

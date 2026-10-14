@@ -209,6 +209,36 @@ describe('GET /api/apps/:projectId/their-agents (F7 Task 1)', () => {
     expect(answer.map((one) => one.tokenId)).toEqual([LET_IN])
   })
 
+  it('someone taken off (the review’s I1): what their conversations’ tokens did stays ours; their own agent becomes theirs', async () => {
+    const s = setUp()
+    const bobs = s.store.createChange(BOB.id, PROJECT, 'Reading list', 'A reading list.')
+    s.store.keepMinted({
+      tokenId: CONVERSATION_ID,
+      projectId: PROJECT,
+      personId: BOB.id,
+      purpose: 'conversation',
+      conversationId: bobs.id,
+      name: null,
+      expiresAt: null,
+      mintedAt: '2026-10-01T00:00:00.000Z',
+    })
+    s.store.keepMinted({
+      tokenId: LET_IN,
+      projectId: PROJECT,
+      personId: BOB.id,
+      purpose: 'agent',
+      conversationId: null,
+      name: 'Claude Code',
+      expiresAt: '2026-11-01T00:00:00.000Z',
+      mintedAt: '2026-10-01T00:00:00.000Z',
+    })
+    heard(s.store, 'repository.committed', COMMIT, CONVERSATION_ID)
+    heard(s.store, 'repository.committed', COMMIT, LET_IN)
+    s.store.forgetMintedOf(PROJECT, BOB.id)
+    const answer = (await s.get(AS_ALICE)).json() as TheirAgent[]
+    expect(answer.map((one) => one.tokenId)).toEqual([LET_IN])
+  })
+
   it('never an event’s own words, a commit’s id or message, or a secret’s name (Review Focus 3, C3)', async () => {
     const s = setUp()
     heard(

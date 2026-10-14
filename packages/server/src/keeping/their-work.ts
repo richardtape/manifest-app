@@ -99,11 +99,20 @@ type Deploy = {
   releaseId: string
   place: Place
 }
-/** D7.3: the run a place is in: the release it names, and its one act if the run is theirs. */
+/**
+ * D7.3: the run a place is in: the release it names, who began it (a token's id, a person's name, or
+ * nobody), and its one act if the run is theirs. A set fails or answers whole (A1), so an instance
+ * of the same release by someone else is their own deploy: a new run (the review's I2).
+ */
 interface Run {
   releaseId: string
+  by: string | undefined
   act: Deploy | null
 }
+
+/** Who began a deploy: its token, else the person; nobody where the event names neither. */
+const deployerOf = (acting: Acting | undefined): string | undefined =>
+  acting?.tokenId ?? (acting?.name === undefined ? undefined : `person ${acting.name}`)
 
 export function theirWorkOf(
   history: HistoryEntry[],
@@ -144,13 +153,19 @@ export function theirWorkOf(
       if (place === undefined || releaseId === undefined) continue
       const healthy = entry.type === 'instance.healthy'
       const run = runs.get(place)
-      if (run !== undefined && run.releaseId === releaseId) {
+      const by = deployerOf(acting)
+      // An instance that names nobody (A1's replacement, a wake) is the run's, whoever began it.
+      if (
+        run !== undefined &&
+        run.releaseId === releaseId &&
+        (by === undefined || by === run.by)
+      ) {
         if (healthy && run.act !== null) run.act.kind = 'deployed'
         continue
       }
       const tokenId = acting?.tokenId
       if (!theirs(tokenId) || acting === undefined) {
-        runs.set(place, { releaseId, act: null })
+        runs.set(place, { releaseId, by, act: null })
         continue
       }
       const done: Deploy = {
@@ -159,7 +174,7 @@ export function theirWorkOf(
         releaseId,
         place,
       }
-      runs.set(place, { releaseId, act: done })
+      runs.set(place, { releaseId, by, act: done })
       act(tokenId, acting, done)
       continue
     }

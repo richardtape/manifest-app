@@ -222,6 +222,22 @@ describe('theirWorkOf: a deploy is one act per version, place and run (D7.3, Rev
     ])
   })
 
+  it('the review’s I2 (a): their failed version put on by someone else stays their failure', () => {
+    const tried = failed('r2', 'production')
+    expect(actsOf([tried, healthy('r2', 'production', PERSON)])).toEqual([
+      { kind: 'deploy-failed', at: tried.at, releaseId: 'r2', place: 'students' },
+    ])
+  })
+
+  it('the review’s I2 (b): a version that failed for ours or a person, put on by their agent, is their act', () => {
+    for (const before of [agent(OURS), PERSON]) {
+      const put = healthy('r5', 'sandbox')
+      expect(actsOf([failed('r5', 'sandbox', before), put], [OURS])).toEqual([
+        { kind: 'deployed', at: put.at, releaseId: 'r5', place: 'draft' },
+      ])
+    }
+  })
+
   it('a replacement that names nobody (A1) is no act, and its release is still the place’s', () => {
     const one = healthy('r1', 'production')
     expect(actsOf([one, healthy('r1', 'production', null)])).toEqual([
