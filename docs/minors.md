@@ -10,7 +10,8 @@ accepted as they are), and eight in a seventh (m134, m136 and m135 first; m99 at
 is), and m143 with A1's two defects (2026-10-08, at his *"(b) Every part + names"*), and four in an eighth (2026-10-08, the
 coordinated run's A3: m137–m139 and m144), and m104, m130 and m131 by the platform's landings (2026-10-08, the coordinated
 run's A4, with F6b's Task 15), and m167 at his *"yes"* (2026-10-13, the second coordinated run's W1; m141 measured on 7100 and
-no longer applies): see* Already fixed *and its dated entries.*
+no longer applies), and twenty-five in a ninth (2026-10-13, the second coordinated run's W3: m64, and those of m150–m186 that
+needed no new words; m160 found already fixed; m178 written up as FE-59): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -120,12 +121,8 @@ green; nothing it found costs the demo).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m64 | F6's whole-branch review, M1 | `check-keeping.sh`'s check 1 goes red from **18 November 2026**: the mock mints every token with a fixed `expiresAt` (`2026-12-18T09:00Z`), so 30 days before it our server no longer counts it good and the second hand answers `201`, not `200 current`. From then on, mock mode re-mints on every app page and revokes the id it has just handed (the same fixed id). | `scripts/check-keeping.sh:119`; `packages/web/src/screens/keeping/watch.ts:63` (the revoke); the mock's token fixture (the platform's). | S | scripts |
 | m68 | F6's whole-branch review, M5 | An app's history grows without bound, and each `/api/needs` and `/api/since` load reads every kept app's whole history up to three times. Fine at pilot scale. | `packages/server/src/api/keeping.ts:114`, `:126`, `:202`. | M | robustness |
 
-**m64.** Date-proof the harness: hand twice and accept `200 current` or, past the fixed date, check the second answer
-against the first's `until`; and in `watch.ts` never revoke an id equal to the one just minted. Control: set the fake
-clock past 18 November and see check 1's new form stay green while the old one goes red.
 **m68.** Read each history once per request, or keep the newest outage and lines per app; measure first.
 
 **From F6 sitting 7's walk on 7100 and Rich's click** (`manifest-app-c0`, 2026-10-02).
@@ -230,7 +227,6 @@ entry, below; the fresh review's minors).
 | m146 | A4's review, M1 and M7 | ***Agents* reads each waiting deploy's release again at every read** (after an answer, a revoke, a mint): a quiet failure turns *"the version from 18 September, 3:12pm"* into *"a version"* and *"We couldn't read which version just now."* while the person decides (m139's kind, and its rule: a version's date never changes). And the reads begin only after the page's four. Keep the days by release id across reads, read only an id not yet known, from when `listPendingActions` answers. | `packages/web/src/screens/agents/agents.tsx` (the effect's release reads). | S | faculty-visible |
 | m147 | A4's review, M2 | A role the contract adds later would read as *"a helper"* (`o.member` and `o.add` say *helper* for anything not `owner`). It cannot arrive unseen: both take `'owner' \| 'collaborator'`, so typecheck fails at that contract's adoption. Say an unknown role by the platform's summary, as an unknown kind is. | `packages/web/src/screens/agents/question.tsx` (`saidOf`), `words.ts`. | S | faculty-visible |
 | m148 | A4's review, M5 | The owners' email names an agent by our `minted` row even when the event names another maker: a member who kept someone else's token id (m122's kind) has their chosen name said beside the true maker. Use the row's name only when the event names no maker, or names the row's person. | `packages/server/src/keeping/keeper.ts` (`asked`). | S | robustness |
-| m150 | A4's gates (2026-10-08, ~13:10, on `4f605e1` + A4) | **A flake in *Going live*'s press test**, under the whole suite's load alone: *"re-reads the checklist at the press, and deploys its candidate…"* (`live.test.tsx:445`) read `getLaunchReadiness` **twice** after its baseline, not once, in one run of four (3026 tests; 0 in 10 runs of the file alone). Some re-read of the page's (`going-live.tsx`: a showing, a gate, the press's `readAgain`) lands between the press and the assertion when the suite is slow. Not A4's code (it touches neither file); the test unchanged since 2026-10-03. Find which read, then wait for it or count only the press's. | `packages/web/src/screens/going-live/live.test.tsx` (`:445`), `going-live.tsx` (its reads). | S | tests-only |
 | m149 | A4's review, M6 | Untested: the release re-read after an answer or a revoke on *Agents* (with m146); an unknown environment kind said by the summary; and `check-together.ts` sends `pending_action.created` in the pre-1.8.0 shape only (the event's own end and maker are held by unit tests alone). | `packages/web/src/screens/agents/agents.test.tsx`, `question.test.tsx`; `scripts/check-together.ts`. | S | tests-only |
 
 **From A5, F5b sitting 3** (`manifest-app-w5`, 2026-10-08, the coordinated run; F5b's dated entry *Sitting 3*; the fresh
@@ -238,40 +234,16 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m151 | A5's review, M1 | **The focus falls to the page after the assessment card's presses**: *[Start]*, *[Send it to the Manifest team]* and *[Try again]* each give way to a working chip, and on a failure (and on *[Start]*'s success) nothing takes the focus back. The sign-off's press, beside it, uses `useFocusBack` (m4). **And the registration card's** (A8's review, M3): *[Start]*, *[Send it to the Manifest team]*, *[Draft it again]* and *[Take it out]* give way the same. | `packages/web/src/screens/going-live/assessment.tsx` (`AssessmentCard`, `Answering`), `registration.tsx`. | S | faculty-visible |
-| m152 | A5's review, M2 | **Someone our store does not keep as a member** (just added, m82's kind, or before the keeper read the members) is answered `404` by `GET …/assessment`, which the card says as our agent failing, with a reference, every view; *[Try again]* suggests through the POST (no membership needed), and then every save is `404`, silent, so their edits are gone at a reload. Read the members again on a stranger, as `apps.ts` does (m82), or say nothing for that `404`. | `packages/server/src/api/assessment.ts` (`kept`); `assessment.tsx` (`look`, `save`). | S | faculty-visible |
-| m153 | A5's review, M3; A5's own ruling | **A save that fails is lost**: it says nothing on the page (the field keeps the words, and the send carries what is on screen), and an answer typed in the second between the first read answering none and our agent's route holding the draft is `404`, already out of `unsaved`, so leaving the field never tries again. Keep a refused save to try again on blur and at the next read. | `assessment.tsx` (`save`). | S | robustness |
 | m154 | A5's review, M4 | **A spent month, or no model the session offers, reads as a fault**: *"We couldn't suggest answers just now…"*, a problem filed, and *[Try again]*, which cannot work until the month resets; the allowance our server sends is thrown away. Say whose month and when it resets, as the plan step does (new words, for Rich). | `assessment.tsx` (`failedAt`); `words.ts`. | S | faculty-visible |
-| m155 | A5's review, M5 | *"Every question needs an answer before it's sent."* shows while our agent is still reading (every field empty), and names no field. Show it once suggestions are in, and mark the empty fields. | `assessment.tsx` (`blank`). | S | faculty-visible |
-| m156 | A5's review, M6 | The steps tests do not show why a hand-back is told **by day**: their same-day row sends at 16:00Z before the 19:00Z stamp, which a plain time comparison passes too. Add a send at 3 pm in Vancouver against the noon stamp, and a moment on another UTC day than Vancouver's. | `packages/web/src/screens/going-live/steps.test.ts`. | S | tests-only |
-| m157 | A5's review, M7 | **Our agent's token outlives its use**: one is minted for each suggestion attempt (a day, `agent:session`) and never revoked after the POST answers; on `409 SUGGESTING` it is minted and never used. Each is on *Agents* for a day, as ours. Revoke it once the POST answers (or mint only when the read says none is at it). | `assessment.tsx` (`suggest`). | S | robustness |
-| m158 | A5's review, M8 | **Our agent reads the newest commit**, not the one the draft was drawn from (`fromCommit`), so a suggestion can describe a version newer than the one assessed. Task 7's stale check covers the draft itself; the agent could read `fromCommit` (the page would hand it in `DraftView`). | `packages/server/src/api/assessment.ts` (`inputOf`); `progress.ts` (`DraftView`). | S | robustness |
-| m159 | A5's review, M9 | **One bad item sinks the whole suggestion**: a single answer over 2,000 characters fails the parse (paid for, then nothing), and a section over 40 facts refuses the request. Drop or clip the item instead. | `packages/server/src/agents/privacy.ts` (`PrivacyAnswer`), `api/assessment.ts` (`DRAFT`). | S | robustness |
-| m160 | A5's review, M10 | In development only (StrictMode), two first reads race, and the second says *failed*, with *[Try again]*, for a moment while the first one's suggestion runs. | `assessment.tsx` (`look`). | S | tests-only |
-| m161 | A5's review, set aside; A5's ruling | **Our agent may read a committed `.env`** (S1: M5's rule reads every text file but a lockfile or Markdown): a secret an app's own repository holds would reach the person's own model call. Leave out `.env*` (and anything named like a key). | `api/assessment.ts` (`NOT_READ`). | S | security |
-| m162 | A5, Task 5's ruling | A suggestion holding a **camelCase brand** (*iPhone*, *eBay*) is dropped as code-like, with the field left empty; so is one with an email address's dotted domain if it ends like a file (`…@ubc.json`). Narrow the camelCase test to names of four or more with a lower-to-upper turn after the first letter. | `packages/server/src/agents/privacy.ts` (`CAMEL`, `FILE_NAME`). | S | faculty-visible |
-| m163 | A5's walk (`with-team`); sitting 2's review, deferred to sitting 3 | **The assessment's card still says *"We fill in what Manifest knows; you answer the rest."*** while it is with the Manifest team, or with UBC: `bodyOf` keyed the second sentence on F5's admission, and since A6 (Task 7 removed the admission) says it for the assessment always. Say it only while there is something to start or to check and send. | `packages/web/src/screens/going-live/step-card.tsx` (`bodyOf`). | S | faculty-visible |
-| m164 | A5's acceptance (`check-keeping.sh`, half two, 1 run in 2) | **Check 2's own race**: its `fellAt` and an answered look fell in the same millisecond, and `firstMiss` takes the first look at or after `fellAt` whatever it answered, so an answer was read as the first miss and our keeper's true `from` (the next look) as late. Not the keeper. Take the first look that missed (`status` not 200), or set `fellAt` after the flag. | `scripts/check-keeping.ts` (check 2, `firstMiss`). | S | tests-only |
-| m165 | A6's review, M1 | **A failed quiet re-read clears a stale verdict**: *Going live* shown again, its `getRelease`, `getBuild` or `getSpec` refused, and a draft it had just called *"changed"* is offered to send. Keep the reading before's `stale` for the same step and draft (`generatedAt`), m139's pattern. | `packages/web/src/screens/going-live/going-live.tsx` (`staleFor`). | S | faculty-visible |
-| m166 | A6's review, M4 | **The fresh-draft rule loses words**: an `expired` registration drafted since its last send reads *"Ready for you to check and send."* and never says it ran out; one the Manifest team handed back to `change_requested` reads *"UBC's identity team asked about it."* while the email says it came back from the team. Keep the kind's own label and note, with `check-and-send`, as `handed-back` does. | `packages/web/src/screens/going-live/steps.ts` (`fresh`, `change_requested`, `expired`). | S | faculty-visible |
 | m168 | A6's review, M6 | **An attribute flagged unused may not be**: with `usedAtTruncated` the platform read only part of the code, yet the card says *"nothing in it uses it"* as fact and offers *[Take it out]*. Soften the sentence then (words for Rich). | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
-| m169 | A6's review, M7 | **A second *[Take it out]* reopens a finished change for the same attribute for ever**: a name repeats over time, unlike an `approvalId`, so a change that ended (`built`, or the lead left the attribute) is opened again and no new one can start from the card. Leave finished changes out of the lookup, or key it on the draft too. | `packages/server/src/store/db.ts` (`changeForAttribute`). | S | robustness |
-| m170 | A6's review, M9 | `taking` is one flag: with two unused attributes, both buttons show *"Opening a conversation"* while one opens. | `packages/web/src/screens/going-live/registration.tsx`. | S | faculty-visible |
 | m171 | A6's review, M8 (set aside) | **The hand-back email does not say which address** (trying-out's or the students'): `happenings.ts` drops the event's `environment`. Carry it, and say it (words for Rich). | `packages/server/src/keeping/happenings.ts`, `words.ts` (`returned`). | S | faculty-visible |
 | m173 | A7, Task 14's D14.3 (*Not here*) | **The line's holder waiting on UBC is said as waiting for its person**: a change waiting its turn behind a round stopped for a new detail, whose change is with the Manifest team or UBC, still reads the holder as *"…which is waiting for you"* (`LineView.holder.waitingForYou`), for days. Carry `changeWaitsOf` into `lineOf`, and say whose wait it is (words for Rich). | `packages/server/src/api/line-state.ts`; `packages/web/src/screens/change/waiting.tsx`. | S | faculty-visible |
 | m174 | A7, Task 14's D14.5 | **F6's identity email after a launch points to Going live**: when UBC's answer to a change is recorded, an owner whose own work is not waiting on the detail is sent F6's *"UBC's identity team registered <App>. Going live has the rest:"*, and *Going live* after a launch says nothing of the change. Say the change, and link the Overview (as A6's hand-back email does). | `packages/server/src/keeping/emails.ts`, `words.ts` (`identity`). | S | faculty-visible |
-| m175 | A7, Task 14's D14.2 | **The detail card reads production's registration on load and after its own press only**: a page left open does not see the Manifest team file it, hand it back, or UBC agree (the email, and a reload, do). Read it again on a slow clock while the card waits, as `readFor` reads trying-out. | `packages/web/src/screens/building/building.tsx`. | S | faculty-visible |
 | m176 | A7's review, I6 (its rest) | **A change handed back is told to owners alone, linked to the Overview**: a helper who asked for the new detail is never emailed, and the email does not link the conversation stopped for it, where *[Ask UBC's identity team]* waits. Email that conversation's person, as D14.5 does for UBC's answer (words for Rich). | `packages/server/src/keeping/emails.ts`, `keeper.ts`. | S | faculty-visible |
 | m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | S | faculty-visible |
-| m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`). | S | faculty-visible |
+| m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. **Written up as FE-59** (the ninth round, 2026-10-13: an API gap is a finding; whether the platform carries it is Rich's). | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`); `api-findings.md`'s FE-59. | S | faculty-visible |
 | m179 | A7's review, m7 | **`freshOf` sees only details added**: a draft that also drops a registered detail, or moves the sign-in or sign-out address, is sent without the card naming it. | `packages/web/src/screens/building/asked.ts`. | S | |
-| m180 | A7's review, m8 | **Two apostrophes on one card**: `building.detail`'s sentences (Task 9's and Task 14's) write *UBC's* straight, F5b's wait lines and the chips curly. Choose one for the card. | `packages/web/src/words.ts`. | S | faculty-visible |
-| m181 | A7's review, m11 | **`LAUNCH_NOT_CWL` and `LAUNCH_DRAFT_STALE` from the press** are said as *"We couldn't send it…"* with a reference and a *Try again* that fails the same way; A6's card gives each its words. **And** (A8's review, M7) `LAUNCH_PIA_NOT_APPROVED`, `LAUNCH_STAGING_NOT_REGISTERED` and `LAUNCH_DRAFT_REQUIRED` the same: F5b's `READ_AGAIN` (`registration.tsx`) has words for each; reuse the table. | `packages/web/src/screens/building/building.tsx` (`ask`). | S | faculty-visible |
-| m182 | A7's review, m13 | **The band reads each app's whole history three times** (lines, questions, and now `changeWaitsOf`): read it once per app. | `packages/server/src/api/keeping.ts` (`needsOn`). | S | |
 | m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
-| m184 | A8's review, M6 | **An assessment drafted while nothing is on trying-out is never told stale**: its `fromCommit` is the newest valid manifest (the contract), and with no candidate `staleOf` compares with nothing, so a first week's draft is sent as it stands. Compare with `getSpec`'s commit when there is no candidate. Decision 12 measured only the case with one. | `packages/web/src/screens/going-live/going-live.tsx`, `stale.ts`. | S | faculty-visible |
-| m185 | A8's review, M8 | **One act, two working words**: the assessment's *"Sending it to the Manifest team"* and the detail card's *"Sending it to the Manifest team…"* (m180's kind). Choose one. | `packages/web/src/words.ts`. | S | faculty-visible |
-| m186 | A8's review, M9 | **A test pins a case the platform cannot make**: `steps.test.ts`'s assessment *done on its record, unmet on the checklist*; the platform's `piaItem` answers an approved assessment `met`. Harmless; it documents a path that does not exist. | `packages/web/src/screens/going-live/steps.test.ts`. | S | |
 | m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
 | m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
 | m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |**Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
@@ -405,6 +377,32 @@ review's minors, M1–M10, and two of ours).
 | **m131**: its review (Rich: FE-53 gives it its fix) | An expiry a member handed over could shorten another's question | `7d8542c` (no kept expiry read: `tokenEndsOf` gone) |
 | **m144**: A1's acceptance, `check-keeping.sh` | A round still ending when its app was deleted failed `saveRun`'s foreign key, reported `INTERNAL` with a reference nobody saw | `fd76ed6` (its conversation gone: nothing saved, said, traced or reported), `a4b5d92` (the review: a move's trace too) |
 | **m167**: A6's review, M5; A6's ruling (Rich, 2026-10-09, 11:24: *"yes"*, `6a4ae2a`) | `uid` and `eduPersonPrincipalName` share our words, so *[Take it out]*'s change could not say which; the attribute's name, kept on the conversation, never reached the planner | `4d944e1` (the planner and the lead are handed it, never shown: a name like code written into the plan is asked once more, m143's rule; no new words) |
+| **m64**: F6's whole-branch review, M1 | `check-keeping.sh`'s check 1 would go red from 18 November 2026 (the mock's every token expires `2026-12-18T09:00Z`), and mock mode then revoked the token id it had just handed | `14eb891` (check 1 judged by the first answer's `until`, `EXPIRES_AT=` for its control; the page never revokes as old the id it just minted) |
+| **m150**: A4's gates | A flake in *Going live*'s press test, under the whole suite's load alone | `580d25e` (the heading draws before the page's first read's effect runs: counted once the page has read) |
+| **m151**: A5's review, M1; A8's review, M3 | The focus fell to the page after the assessment card's and the registration card's presses | `9678802` (`useFocusTo`, a keyed `useFocusBack`: a failure gives it back to its own button, only if lost; a draft drawn takes it to its first sentence; our agent's own failure takes none) |
+| **m152**: A5's review, M2 | Someone our store did not keep as a member yet was answered `404` by what is kept, said as our agent failing, and their saves lost | `fc61b41` (our agent's request reads the members again with its token, m82's), `62d024a` (the card's first read refused `404` asks our agent), `5dd9135` (the review's I1: in StrictMode too) |
+| **m153**: A5's review, M3; A5's ruling | A save that failed was lost | `cda0261` (kept to save again as they leave the field, at the next read, and when our agent answers, never over newer words), `5dd9135` (the review's Minor 4: nor over a newer save already made) |
+| **m155**: A5's review, M5 | *"Every question needs an answer…"* shown while our agent was still reading, naming no field | `c0b9c4a` (said once suggestions are in, or will not come; each field still empty `aria-invalid` and described by it) |
+| **m156**: A5's review, M6 | The steps tests did not show why a hand-back is told by day | `259b989` (a 3 pm send against the Office's noon stamp; an 8 pm send already the next day in UTC) |
+| **m157**: A5's review, M7 | Our agent's token outlived its use: a day on *Agents*, and one minted for a `409` never used | `c781a6f` (revoked once its request answers), `5dd9135` (the review's I2: only once our server has answered, never when our deadline or the edge cut it) |
+| **m158**: A5's review, M8 | Our agent read the newest commit, not the one the draft was drawn from | `fc61b41` (the page hands `fromCommit`; `Source.tree` at a ref), `a22c164` (the review's Minor 8: one that is not a commit's id, or one no longer found, reads the newest) |
+| **m159**: A5's review, M9 | One bad item sank the whole suggestion | `17ad9f5` (no `maxLength` in the schema the model writes to; an answer past 2,000 characters dropped alone), `fc61b41` (a section's facts clipped to 40, one over 500 characters dropped) |
+| **m160**: A5's review, M10 | In development (StrictMode), two first reads raced and the second said *failed* | `be5c376` (A8's 7100 walk; found already fixed by the ninth round, its test red under a control) |
+| **m161**: A5's review, set aside; A5's ruling | Our agent could read a committed `.env` | `fc61b41`, `a22c164` (the review's Minor 7: every `.env*`, a key or keystore, `.npmrc`, `.netrc`, `.pgpass`, and anything named like credentials, secrets or a service account) |
+| **m162**: A5, Task 5's ruling | A suggestion holding a camelCase brand, or an email address ending like a file, was dropped | `17ad9f5`, `a22c164` (the review's Minor 9: *macOS*, *myUBC*) |
+| **m163**: A5's walk; sitting 2's review | The assessment's card said *"…you answer the rest."* while with the Manifest team or UBC | `8b2feca` (only while something is theirs to start, or to check and send) |
+| **m164**: A5's acceptance | `check-keeping.sh`'s check 2 read an answer served in the fall's millisecond as its first miss | `d246673` (the first look that missed; check 5's, the first that answered) |
+| **m165**: A6's review, M1 | A failed quiet re-read cleared a stale verdict, and a draft just called changed was offered to send | `4f952bf` (the reading before's word kept for the same step's same draft), `7c18b0e` (the review's Minor 6: only its *changed*; *drafted before approval* is this reading's) |
+| **m166**: A6's review, M4 | The fresh-draft rule lost words: run out and drafted again; handed back by the team to UBC's questions | `c17b97b` (the kind's own words, with check and send; a hand-back told by the Vancouver day) |
+| **m169**: A6's review, M7 | A second *[Take it out]* reopened a finished change for the same attribute for ever | `f11c2fa` (a built change left out of the lookup) |
+| **m170**: A6's review, M9 | `taking` was one flag: both buttons said they were opening | `9678802`, `a9d7b0e` (the review's Minor 3: the other waits, disabled) |
+| **m175**: A7, Task 14's D14.2 | The detail card read production's registration on load and after its press only | `1770b61` (read again every minute while the card waits, a failed read keeping it), `59717ba` (the review's Minor 5: never over a press's newer reading) |
+| **m180**: A7's review, m8 | Two apostrophes on one card | `1e95652` (curly, as F5b's wait lines and the chips) |
+| **m181**: A7's review, m11; A8's review, M7 | Five `LAUNCH_*` refusals from the detail card's press said as *"We couldn't send it…"*, with a *Try again* that failed the same way | `1770b61` (F5b's `READ_AGAIN` words, and its stale draft's) |
+| **m182**: A7's review, m13 | The band read each app's whole history three times | `84e73eb` |
+| **m184**: A8's review, M6 | An assessment drafted with nothing on trying-out was never told stale | `4f952bf` (held against `getSpec`'s commit, the contract's `fromCommit` then) |
+| **m185**: A8's review, M8 | One act, two working words | `1e95652` (*"Sending it to the Manifest team…"*) |
+| **m186**: A8's review, M9 | A test pinned a case the platform cannot make | `259b989` (production's alone: the platform's `piaItem` answers an approved assessment met) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1381,6 +1379,153 @@ where the platform flags an attribute unread (A8's walk flagged none). Today `au
 with words of its own, so `uid` and `eduPersonPrincipalName` cannot both be asked yet.
 
 **Ours, for Rich:** no new words. **New:** none.
+
+### 2026-10-13 — a ninth round: m64, and the A5–A8 cards' cluster that needs no new words (`manifest-app-minors9`, the second coordinated run's W3, mock mode only)
+
+**Who asked:** `manifest-coord3`, the second coordinated run's job W3 (`plans/2026-10-13-coordination-2.md`, its row). Rich's
+decisions: manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-13 16:01 (`c0f969e`): his answer 7
+placed W3 with *"the ninth minors round's batch as listed"* (m64, the A5–A8 cluster m151–m186 needing no new words, the
+tests-only m150, m156, m160, m164; not the new-words, 7100-only, store-change or L minors). Nothing of his was asked or taken
+here. Built in the worktree `manifest-app-w3` on `w3-minors-9`, from `387138b`; rebased onto `90c9d4f` (W1's m167 and its
+sweep, no conflict) before the gates; merged by fast-forward. The platform's HOLD (A1 sitting 1's `[M5]`, 16:25–16:43 PDT)
+held the second batch's red runs until its FREE.
+
+**Fixed** (each test-first, red seen first; *Already fixed*, above, has the rows):
+- **m64** (`14eb891`): `check-keeping.sh`'s check 1 is judged by the first answer's `until`: with 30 days or more left, the
+  second hand-over is `200 current`; with fewer (the mock's every token expires `2026-12-18T09:00Z`, so from 18 November),
+  `201` again, the same `until`. `EXPIRES_AT=<time>` hands the token as expiring then, for its control. And the page never
+  revokes as old the token id it has just minted (the mock mints one fixed id): a new `watch.test.ts` case.
+- **m150** (`580d25e`): found. `open()` returns at *Going live*'s heading, which is drawn while the page is still loading,
+  before its first read's effect is sure to have run; RTL's trailing `setTimeout(0)` can beat React's `setImmediate` under
+  the suite's load, so the baseline was 0 and the press's read made two. Counted once the page has read (its button needs
+  the reading).
+- **m151** (`9678802`): `useFocusTo` (`change/press.ts`), a keyed `useFocusBack` for a card with several presses: on the
+  assessment's card and a registration's, a press that fails gives the focus back to its own button, **only if it was
+  lost** (m4's rule); a draft drawn by *[Start]* or *[Draft it again]* takes it to the draft's first sentence (*"We've
+  filled in…"*, *"What it asks UBC for"*, focusable by script alone); our agent failing by itself takes nobody's.
+- **m152** (`fc61b41`, `62d024a`): our agent's request from someone our kept members do not name reads the members again
+  with its token (m82's, Rich's *"Re-read on a stranger"*), so what is kept is theirs to read and save; the card's first
+  read refused `404` asks our agent instead of saying it failed.
+- **m153** (`cda0261`): a refused save is kept to save again as they leave the field, at the next read, and when our agent's
+  request answers, never over newer words of theirs.
+- **m155** (`c0b9c4a`): *"Every question needs an answer…"* is said once our agent's suggestions are in (or will not come),
+  never while it is still at work; each field still empty is `aria-invalid` and described by it. No visual mark: that is a
+  design-system change, left.
+- **m156** (`259b989`): why a hand-back is told by day: a 3 pm send against the Office's noon stamp (red under a by-time
+  control), and an 8 pm send already the next day in UTC (red under a by-time and a by-UTC-day control). *The commit's
+  message says both are red under both; the 3 pm one is not under the by-UTC-day control (the review's Minor 10).*
+- **m157** (`c781a6f`): our agent's token is revoked once its request answers (our server ends the session before it
+  answers), and one minted for a `409 SUGGESTING` is never left unused on *Agents* for a day.
+- **m158** (`fc61b41`): the page hands the draft's `fromCommit` in `DraftView`, and our agent reads the app's tree there
+  (`Source.tree`'s optional `ref`).
+- **m159** (`17ad9f5`, `fc61b41`): the answer's 2,000 is never in the schema the model writes to (strict mode would cut
+  mid-word, ORIENTATION §7) and an answer past it is dropped alone; a section's facts are clipped to 40, one over 500
+  characters dropped, never the request refused.
+- **m161** (`fc61b41`): a committed `.env`, a key and `.npmrc` are never read by our agent.
+- **m162** (`17ad9f5`): a brand's case (*iPhone*, *eBay*) and an email address whose domain ends like a file are a person's
+  words: a name like code needs two lower-case letters before its turn, and addresses are set aside before the file test.
+- **m163** (`8b2feca`): the assessment's card says *"…you answer the rest."* only while the step is theirs.
+- **m164** (`d246673`): check 2 takes the first look that **missed**, check 5 the first that **answered**.
+- **m165** (`4f952bf`): a commit read that fails keeps the reading before's word on the same step's same draft
+  (`generatedAt`), so a draft just called changed is never offered to send.
+- **m166** (`c17b97b`): a registration run out and drafted again keeps *"Its registration has run out."* with *"Check it again
+  and send it."*; one the Manifest team handed back to UBC's questions or to its lapse says the team handed it back, as the
+  email does, told by the Vancouver day (the team's submission is stamped at noon of its day, as the assessment's: S1, M1).
+- **m169** (`f11c2fa`): a change already built is left out of `changeForAttribute`, so *[Take it out]* starts a new one.
+- **m170** (`9678802`): only the attribute being taken out says *"Opening a conversation"*.
+- **m175** (`1770b61`): while the detail card waits, production's registration is read again every minute
+  (`DETAIL_READ_MS`), a failed read keeping the card, none while a press reads.
+- **m180** (`1e95652`): the new detail's card writes its apostrophes curly, as F5b's wait lines and its chips do (*"UBC’s
+  identity team"*, *"hasn’t"*, *"they’re"*); `words.test.ts` holds the card's every sentence to it.
+- **m181** (`1770b61`): the detail card's press refused `LAUNCH_NOT_CWL`, `LAUNCH_DRAFT_STALE`, `LAUNCH_PIA_NOT_APPROVED`,
+  `LAUNCH_STAGING_NOT_REGISTERED` or `LAUNCH_DRAFT_REQUIRED` is read again and said in A6's words (F5b's `READ_AGAIN`,
+  exported, and its stale draft's), with no reference and no *Try again*.
+- **m182** (`84e73eb`): the band reads each app's history once per request.
+- **m184** (`4f952bf`): an assessment drafted with nothing on trying-out is held against `getSpec`'s commit, which is what the
+  contract says its `fromCommit` then is.
+- **m185** (`1e95652`): one working word, *"Sending it to the Manifest team…"*, on every card (the assessment's had no
+  ellipsis).
+- **m186** (`259b989`): the done-on-record, unmet-on-checklist case is production's alone: the platform's `piaItem` answers
+  an approved assessment `met`.
+
+**Found already fixed:** **m160**, by A8's `be5c376` (the 7100 walk's StrictMode read); its test went red under a control
+(the in-flight branch removed). **Written up instead:** **m178** as **FE-59** (`3466ac7`, `api-findings.md`):
+`iam_registration.recorded` names no `changeRequestedFrom`, so an administrator's change filed with UBC reads as UBC's
+questions; asked, the event carries it (`manifest-coord3`: an API gap is a finding, and whether the platform carries it is
+Rich's). m178 stays open, pointing there.
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **m151**: a draft drawn takes the focus to its own first sentence, so a screen reader reads on in order. **Rejected:** the
+  first field (it skips what Manifest filled in, and our agent's words land in it), and the first button (on a registration
+  that is *[Take it out]*, before what it asks is read). Changing course: the one place each card names `drawn`.
+- **m152**: both halves (our server reads the members again; the card asks our agent on a `404`), rather than one. The
+  re-read runs **whenever the asker is not among the kept members, none kept included** (m82 reads only when some are kept):
+  the row names *"before the keeper read the members"*.
+- **m155**: no visual mark on an empty field: the design system has no error state, and colour alone is not allowed.
+- **m159**: an over-long answer is **dropped** (the field empty, *"We couldn't suggest an answer…"*), never clipped mid-word.
+- **m165**: kept on **every** reading, not only a quiet one (m139 kept decisions only on quiet readings because a decision can
+  change and a reading they asked for says its trouble; a commit read's failure is said nowhere, and keeping *changed* is
+  never less safe than claiming nothing).
+- **m166**: a handed-back registration is the person's **to check and send** (the platform sends from UBC's questions or a
+  lapse as it is), as a handed-back draft is.
+- **m169**: `built` is finished; a `failed` change stays found, to carry on.
+- **m175**: every minute, while the card waits: one read; a wait of days.
+- **m180**: curly, F5b's and the chips' (the registration card's are all curly); `building.detail`'s sentences changed, the
+  steps' and the chips' not. The walkthrough's copy of the words is not touched (typography only).
+- **m185**: the ellipsis form, as most working words have.
+
+**The review** (a fresh read-only reviewer over `387138b..3f24139`, the round's first nineteen commits, running nothing): **no
+Critical**; nothing of Rich's taken, no new words, no infrastructure shown, no launch record read by our server, no token
+logged. Fixed after it, each test-first or under a control: **I1** (`5dd9135`: in StrictMode both first reads are refused
+`404` for a stranger; the second, while our agent's own request was on its way, drew *"We couldn't suggest…"* with a report:
+a read refused while that request is out now says nothing); **I2** (`5dd9135`: m157 revoked when our deadline or the edge's
+empty 5xx cut the request, while our server might still be using the token: revoked only once our server has answered);
+**Minor 3** (`a9d7b0e`: m170 let a second *[Take it out]* start mid-request: the other waits, disabled, and a change opened
+after the card has gone navigates nowhere); **Minor 4** (`5dd9135`: m153 could save an older answer over a newer one already
+saved: a refused save is kept again only while it is the latest handed); **Minor 5** (`59717ba`: m175's read begun before a
+press and answering after it drew over the press's: a press counter); **Minor 6** (`7c18b0e`: m165 kept a verdict wholesale,
+hiding a *drafted before approval* this reading could tell: only *changed* is kept); **Minor 7** (`a22c164`: m161 broadened to
+every `.env*`, `.netrc`, `.pgpass`, keystores and names like credentials, secrets or a service account); **Minor 8**
+(`a22c164`: m158 refused the request for a `fromCommit` that was not a commit's id, and failed on one no longer found: both
+read the newest); **Minor 9** (`a22c164`: m162 still dropped *macOS* and *myUBC*: a name like code needs a lower-case letter
+after its turn). **Minor 10** is the m156 commit message's overclaim, recorded above, not rewritten. **Its declined list,
+ruled:** m166 on the same Vancouver day as the team's noon stamp still reads as UBC's questions (the day rule's limit, as the
+assessment's); m64's `current` path in mock mode still revokes the mock's fixed id (the next visit mints again); the mock
+past 18 December (its token expired; not this minor's); m181's *"Drafted before the assessment was approved."* on a card that
+has just drafted (the words the row asks to reuse, reachable only in a race); m155's *[Send]* held with no sentence while our
+agent works (its working chip says why); m159's other bounds (gaps, asks, titles) still refuse (the row names facts); m162's
+address-shaped file names (contrived); `useFocusTo`'s callback refs re-attached each render (harmless); m175's effect's
+dependencies (as its neighbour's): **all left as they are.**
+
+**Controls.** Every new test red against the code before it, but the guards green by design, each then red under its own
+control: m151's someone-elsewhere-keeps-their-place (the `lost` check removed) and our agent's own failure taking no focus,
+m152's kept member never read again, m156's two cases (by time; by UTC day), m158's no-commit case (a ref always named),
+m162's still-dropped names (no camelCase check; an address swallowing the sentence), m165's any-draft case, m166's 3 pm case
+(by time), m175's stopped clock. **Written after their fix, so seen red only under a control:** m153's newer-words guard and
+its retry when our agent answers, m155's failed-agent case. **Further controls on tests red first:** m153's retry at a read,
+m158's commit check, m159's 40th fact, m161's pattern made too broad, m165's nothing kept (run again after the review's Minor
+6), m175's failed read said as failed, the review's Minor 5 (the counter ignored). m150's control made the page's first read
+20 ms late: the old form *"expected 2 to be 1"*, the flake's own shape. `control.py` and `control-m150.sh` in the session's
+scratchpad; every source restored by hash.
+
+**The gates:** at `a22c164` (rebased), `pnpm test` **3396 tests in 118 files, twice under FREE** (17:04–17:05; 3327 at
+`90c9d4f`: 69 new), `pnpm typecheck`, `pnpm lint`, prettier on every file touched (the shell script aside), all clean.
+Contract 1.8.0, unchanged.
+
+**The acceptance**, in mock mode, from the worktree on a fresh `.data`, against our mock from the worktree (main's trees
+stopped by pid at `manifest-coord3`'s *"7105 is yours"*, 17:06): `check-seeing.sh` 8/8, `check-going-live.sh` 8/8,
+`check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh` 10 + 13, `check-keeping.sh`
+8 + 12 (17:07–17:11), then the mock at `drafted` and `check-clocks.sh` 9/9 (17:13). **m64's control:** `EXPIRES_AT` 20 days
+out, the new check 1 green (`201` again, the same `until`), `387138b`'s red (`201 {"kept":null}`). **m164's control:** the
+fall stamped a look early, the new check 2 green, the old red (its first miss an answered look). Our server's log held no
+`FOREIGN KEY` or `INTERNAL`. Its database is kept as `app-w3-minors9-acceptance.sqlite`. Main's mock mode restored from the
+main checkout (17:15) and both ports handed back.
+
+**No walk in a browser**: the GO asked none; the cards' states and focus are held by their tests (jsdom).
+
+**Ours, for Rich:** no new words. **Left, needing new words** (his to see): m154, m168, m171, m173, m174, m176, m177, m179.
+**Left, needing a decision:** m178 (FE-59). **Not this round's:** m140, m145 (new words), m142, m187–m189 (7100), m97, m183,
+m68 (store changes), the L ones, and the lists before.
 
 ## Accepted as they are, by Rich
 
