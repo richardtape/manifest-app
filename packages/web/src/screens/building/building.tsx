@@ -274,13 +274,16 @@ export function BuildingScreen({
   // Manifest team file it, hand it back, or UBC agree. Quietly: a read that fails keeps the card as
   // it was, and none is made while a press reads for itself.
   const pressing = useRef(false)
+  // The review's Minor 5: presses begun, so a slow read begun before one never draws after it.
+  const pressed = useRef(0)
   useEffect(() => {
     if (!stuck || projectId === null) return
     let live = true
     const timer = setInterval(() => {
       if (pressing.current) return
+      const before = pressed.current
       platform.getLaunchRecords(projectId).then(
-        (records) => live && !pressing.current && setRead(records),
+        (records) => live && pressed.current === before && setRead(records),
         (error: unknown) => {
           if (live && refusalOf(error).kind === 'signed-out') expire()
         },
@@ -319,6 +322,7 @@ export function BuildingScreen({
     setNotice(undefined)
     setAsking(true)
     pressing.current = true
+    pressed.current += 1
     let step = 'draftIamRegistration'
     try {
       const drafted = await platform.draftIamRegistration(

@@ -2532,6 +2532,42 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
       }
     })
 
+    it('a slow read begun before a press, answering after it, never draws over the press’s own (the review’s Minor 5)', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      try {
+        let late: () => void = () => undefined
+        const s = stage(
+          {},
+          {
+            records: (n: number) =>
+              n === 2
+                ? new Promise<Schemas['LaunchRecords']>((resolve) => {
+                    late = () => void records()().then(resolve)
+                  })
+                : records(n === 1 ? {} : sent)(),
+            draft: drafted(WITH_IT),
+            send: () => Promise.resolve({ ...LIVE, ...sent }),
+          },
+        )
+        await open(s)
+        s.state(stuck(), { state: 'paused' })
+        await within(work()).findByRole('button', { name: ASK })
+        await act(() => vi.advanceTimersByTimeAsync(DETAIL_READ_MS))
+        expect(s.called('getLaunchRecords')).toHaveLength(2)
+        await press(button(ASK))
+        const waits = /^With the Manifest team · sent 28 September/
+        expect(await within(work()).findByText(waits)).toBeTruthy()
+        await act(async () => late())
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(within(work()).getByText(waits)).toBeTruthy()
+        expect(within(work()).queryByRole('button', { name: ASK })).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('the slow clock stops once the card is gone (minors m175)', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
       try {
