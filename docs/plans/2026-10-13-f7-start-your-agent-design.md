@@ -300,6 +300,11 @@ and no page.
 - **`Token.revokedBy`** (BP's plan names it, stamped by every revoke path) is read only on the agent's page (*"Alex revoked it on
   13 October."*); *Agents* lists the active alone, as built.
 
+> *Annotated 2026-10-13, after BR's review (manifest `1fa72d6`, BF-M4), not rewritten:* `token.revoked` carries **four** fields, `{ tokenId,
+> tokenName, mintedBy, revokedBy }` — BP added `tokenName` at BF's asking (its plan's Decision 8), so our keeper names the agent in its email
+> with no fallback — and is published by **every** `revokeToken`, the minter's own included. The plan's *What the contract says* has it
+> (`2026-10-13-f7-start-your-agent.md`).
+
 **6b. The rate: neither set nor shown.** BP's §3a lets a person set requests a minute at mint (absent, the maximum of 600). A
 faculty member cannot act on requests a minute (`10-language.md`, *Numbers*), the quotas (6c) bound what is shared, and BP confirms
 nothing is gained by sending one (its answer 3). *Rejected:* a *"how fast"* choice at mint; the rate on the row. *Cost of changing

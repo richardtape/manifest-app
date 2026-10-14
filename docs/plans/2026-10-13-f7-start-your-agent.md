@@ -4,12 +4,15 @@
 > as Rich chooses at approval) to implement this plan task-by-task, one sitting per session. Steps use checkbox (`- [ ]`)
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first, then the design this plan argues from.**
 
-**Status: WRITTEN 2026-10-13, from 21:03 PDT**, by `manifest-app-byoa-plan` (job BF of the bring-your-own-agent planning run,
-coordinated by `manifest-byoa-coord`; its brief [`2026-10-13-byoa-planning.md`](./2026-10-13-byoa-planning.md)), documents only,
-from the design **Rich approved whole at ~20:56 PDT**, [`2026-10-13-f7-start-your-agent-design.md`](./2026-10-13-f7-start-your-agent-design.md)
-(manifest `3fe5299`): **read it first**. This plan says how to build it, and the decisions only an implementation needs. **Not yet
-reviewed** (the run's BR, `manifest-byoa-review`, reviews it beside the platform's plan) **nor approved by Rich.** Nothing in it runs in
-this run: an approved plan joins the roadmap's queue where Rich places it.
+**Status: REVISED 2026-10-13, from 21:37 PDT, to BR's fresh review** (manifest `1fa72d6`,
+`docs/superpowers/plans/2026-10-13-review-of-byoa-plans.md`: *"approve with the fixes"*, five Minor of its own and its share of the
+cross-plan findings; *What the review found, and where it went*, below) **and Rich's answer to its question X1** (manifest `327ca2f`,
+~21:32 PDT: *"(a) F7 gains a task"*, **Task 5**, which widens the approved scope by that task alone). **WRITTEN 2026-10-13 from 21:03
+PDT** (`34c6b8d`) by `manifest-app-byoa-plan` (job BF of the bring-your-own-agent planning run, coordinated by `manifest-byoa-coord`; its
+brief [`2026-10-13-byoa-planning.md`](./2026-10-13-byoa-planning.md)), documents only, from the design **Rich approved whole at ~20:56
+PDT**, [`2026-10-13-f7-start-your-agent-design.md`](./2026-10-13-f7-start-your-agent-design.md) (manifest `3fe5299`): **read it first**.
+This plan says how to build it, and the decisions only an implementation needs. **Not yet approved by Rich**: he approves both plans
+after both revisions. Nothing in it runs in this run: an approved plan joins the roadmap's queue where Rich places it.
 
 **Goal:** A faculty member who runs their own coding agent starts it on their app from *Agents*: they say which agent and what it may
 do, copy one setup and one prompt, and their agent builds through Manifest's own tools; everyone on the app then sees what that agent
@@ -25,6 +28,9 @@ did beside our own agents' work, and an owner can stop any agent on the app. *Th
 - **The setup and the prompt are pure functions of the page's origin, the key and the app's name** (`screens/agents/setup.ts`), drawn
   once in the key's card and kept nowhere (F6b's Review Focus 4, unchanged).
 - **The keeper hears BP's `token.revoked`**: the maker's email, a line in *What happened*, and a stopped round's reason.
+- **Our building agent reads each toolkit's pack beside its blueprint's** (Rich's X1 (a), Task 5): `platformProjects.knowledgePack`
+  reads `Blueprint.toolkits` and each `getToolkitKnowledgePack`, under one cap, so BP's slimming of the blueprint's `AGENTS.md` (its
+  Task 6b) takes no rule from our lead, our planner or our privacy answers' agent.
 
 **Tech Stack:** F6b's: TypeScript 5, Node 24, Fastify 5, React 19, Vite 8, Vitest 2.1.9, `zod` 3.25.76 through `zod/v4`, `node:sqlite`,
 nodemailer 10.0.13. **No new dependency.**
@@ -33,12 +39,15 @@ nodemailer 10.0.13. **No new dependency.**
 - **[`2026-10-13-f7-start-your-agent-design.md`](./2026-10-13-f7-start-your-agent-design.md)**: §0–§13, approved whole (`3fe5299`).
   **This plan argues from it**; where they disagree, the design wins until Rich says otherwise.
 - **BP's plan**, manifest `docs/superpowers/plans/2026-10-13-byoa-on-the-laptop.md` (`1ae8c70` and after; not yet reviewed or approved):
-  what the platform will offer, each quoted here as *"BP's plan names"*; its design (`e5a0c08`), approved.
+  what the platform will offer, each quoted here as *"BP's plan names"*; its design (`e5a0c08`), approved. **The split and the order
+  agreed with BP** at the review (X1, X3, X5, X7: below, *What the review found*).
+- **BR's review**, manifest `1fa72d6`, and **Rich's X1 (a)**, manifest `327ca2f`.
 - [`../walkthrough.md`](../walkthrough.md), *Throughout*'s *An agent of their own* (l. 1121): the faculty member's words, with the
   design's §12 departures carried into it by the tasks that build them.
 - [`../api-findings.md`](../api-findings.md): FE-5 (a), FE-11, FE-49, FE-50, FE-51, FE-52, FE-53 (landed), **FE-61** (written with the
   design, `e2d4d4b`, approved as (b)).
-- manifest's `openapi.json` (read 2026-10-13 at **1.8.0**, 65 paths); `design/system/10-language.md`, `20-states.md`; read-only.
+- manifest's `openapi.json` (read 2026-10-13 at **1.8.0**, 65 paths; BR re-read it at **1.9.0**, `163f42c`, A1's landed);
+  `design/system/10-language.md`, `20-states.md`; read-only.
 
 ---
 
@@ -46,19 +55,22 @@ nodemailer 10.0.13. **No new dependency.**
 
 | Sitting | Tasks | Delivers | Builds against | Status |
 |---|---|---|---|---|
-| 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's sitting 4, under way 2026-10-13) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | |
+| 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's, landed at manifest `163f42c`) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | |
 | 2 | 2, 3 | **The page**: their agents' rows in *Conversations* and each one's page; *"… is working on it too"* | Mock mode, as sitting 1 | |
 | 3 | 4 | **Preset permissions, Manifest's layer**, and the powers line, on today's form | Mock mode, as sitting 1 | |
-| 4 | 5, 6, 7 | **What BP's plan makes showable**: an owner revokes any agent (FE-11 (b)); `token.revoked` heard (the maker's email, *What happened*, a stopped round); the last day's counts (`Token.usage`) | **Mock mode, after BP's sitting 7** (its Task 9: the mock serves `Token.usage`, `revokedBy` and `token.revoked`; contract **~1.12.0**) | |
-| 5 | 8 | ***Start your agent***: which agent, the setup shown once, the prompt, the tool's own layer | **Mock mode, after BP's sitting 7**, with BP's Task 1 block *"For the front end — word for word"* as its Task 8 Step 4 corrected it | |
-| 6 | 9 | **The acceptance**: `check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with a real Claude Code; **Rich's click, with BP's**. **Alone, and last** | **Edge mode**, in BP's sitting 8 window (its Task 10's clicked half), at Rich's word | |
+| 4 | 5 | **Our building agent reads each toolkit's pack** (Rich's X1 (a)). **Alone**, so it lands as early as it can: **BP's Task 6b** (the blueprint's `AGENTS.md` slimmed) **is gated on it having landed on our `main`** | **Mock mode, after BP's sitting 4** (its Task 6a: `listToolkits`, `getToolkit`, `getToolkitKnowledgePack`, `Blueprint.toolkits`, and the mock's toolkit fixtures in the same commit); contract **~1.12.0** (BP's sitting 2 bumps it) | |
+| 5 | 6, 7, 8 | **What BP's plan makes showable**: an owner revokes any agent (FE-11 (b)); `token.revoked` heard (the maker's email, *What happened*, a stopped round); the last day's counts (`Token.usage`) | **Mock mode, after BP's sitting 4**: its sittings 2–4 bring `Token.usage`, `Token.revokedBy` and `token.revoked` **with the mock's fixtures in each** (BR's BP-I4). The mock's scripted `token.revoked` frame (BP's Task 9, sitting 7) is read by sitting 7; here check 10 injects it in-process | |
+| 6 | 9 | ***Start your agent***: which agent, the setup shown once, the prompt, the tool's own layer | **Mock mode, after BP's sittings 6 and 7** (`/mcp` through the edge; `x-manifest-alongside` since its sitting 5), with BP's Task 1 block *"For the front end — word for word"* as its Task 8 Step 4 corrected it | |
+| 7 | 10 | **The acceptance**: `check-together.sh` in mock mode; the whole-branch review; the walk on 7100 with a real Claude Code; **Rich's click, with BP's**. **Alone, and last** | **Edge mode**, in **BP's sitting 8b** window (BP splits its sitting 8: 8a its own acceptance, 8b the shared clicks), at Rich's word. **Its prerequisites** (BF-M3, X7): **a fresh vulnerability database** (Rich's `make refresh-vulndb`, the network on, within seven days of the window), and **a launched fixture**, `launch-app`, launched by `make demo-production` green that day on driver 1 | |
 
-**F7 is executed when sitting 6 is done.**
+**F7 is executed when sitting 7 is done.**
 
 **Nothing that names `/mcp` lands before BP's sitting 6** (the edge serves `/mcp`): the setup and the prompt are untrue before it
-(design §9). Sittings 1–3 are true of today's platform — agents act over `/v1`, and today's mint takes a preset — and may run as soon as
+(design §9). **Sitting 4 lands before BP's Task 6b**, by BP's gate: if it has not landed when BP's 8a opens, BP's acceptance runs with
+`AGENTS.md` whole and 6b waits (agreed with BP). Sittings 1–3 are true of today's platform — agents act over `/v1`, and today's mint takes a preset — and may run as soon as
 Rich places this plan, before any of BP's. **None of their code reads a field A1's 1.9.0, B's 1.10.0 or FE-32's 1.11.0 changes**, save A1's
-instance events (Task 1: a deploy is one act across a set of instances; `instance.exited`, A1's sitting 5, is not an act).
+instance events (Task 1: a deploy is one act across a set of instances, and a new one each time the place changes hands; `instance.exited`,
+A1's sitting 5, is not an act).
 
 **Every sitting starts** with `pgrep -fl vitest`, `ListAgents` (tell a live coordinator and the platform's live session our name and
 ports: 7102 our mock, 7105 our server), and **Step 0** (*Adopting what lands*). **Every Vitest run is gated on the platform's flag in the
@@ -76,11 +88,12 @@ fixture** where the mock's own cannot show an agent of theirs (the mock's events
 
 **Adopting what lands (Step 0).** At each sitting's start: re-read `openapi.json` (version, operations, codes, the `x-manifest-alongside`
 extension once BP's sitting 6 lands); `pnpm typecheck`; `pnpm test`; record any landing in `api-findings.md` the same day; **restart
-`pnpm mock`** when its fixtures moved. **Sitting 4's Step 0 adopts BP's contract** (its sittings 2, 3 and 7): `MintTokenRequest.rateLimit`
-(unsent, D7.8), `Token.usage`, `Token.revokedBy`, `token.revoked`, `429 TOKEN_QUOTA_EXHAUSTED`, `RATE_LIMITED`'s `limit`; their names are
-BP's, and ours (marked **(BP)** below) are renamed to match, test-first, before the task. **Sitting 5's Step 0 reads BP's Task 1 README
-block** (its *"For the front end — word for word"*, as its Task 8 Step 4 corrected it from the real edge) and **corrects Task 8's
-strings to it, each marked (S5)**.
+`pnpm mock`** when its fixtures moved. **Sitting 4's Step 0 adopts BP's toolkits** (its Task 6a: `Blueprint.toolkits`,
+`getToolkitKnowledgePack`) and records the packs' sizes (Task 5). **Sitting 5's Step 0 adopts the rest of BP's contract so far** (its
+sittings 2–4): `MintTokenRequest.rateLimit` (unsent, D7.8), `Token.usage`, `Token.revokedBy`, `token.revoked`, `429 TOKEN_QUOTA_EXHAUSTED`,
+`RATE_LIMITED`'s `limit`. Every such name is BP's, and ours (marked **(BP)** below) are renamed to match, test-first, before the task.
+**Sitting 6's Step 0 reads BP's Task 1 README block** (its *"For the front end — word for word"*, as its Task 8 Step 4 corrected it from the
+real edge, X4's three answers in it) and **corrects Task 9's strings to it, each marked (S6)**.
 
 ---
 
@@ -100,6 +113,10 @@ The design's answers (manifest `3fe5299`, 2026-10-13 ~20:56 PDT), in one line ea
   minutes — **never holding our line; ours never waits for it**.
 - **Q4. The rest, as written**: §0, §3, §4 (the prompt), §6 (an owner's [Revoke] on a colleague's agent, *"We'll tell <Name>."*, the
   maker emailed; the rate neither set nor shown; the last day's counts and a spent quota with its time), §7, §8–§13; **FE-61 as (b)**.
+- **X1 (a)** (manifest `327ca2f`, ~21:32 PDT, at BR's review): **F7 gains one small task** — our building agent reads each
+  `Blueprint.toolkits` pack beside the blueprint's (Task 5) — and **BP's Task 6 change to node-ts-mongo's `AGENTS.md` waits for it to
+  land**; the design's §4 (BP's) *"points to a toolkit for the rest"* stands. *Rejected:* `AGENTS.md` left whole with copies held equal by a
+  test; as written.
 - **Carried, binding:** only faculty build (FE-39, F4a's D7); a step-up is the platform's page; the five states; C3; *we*, everywhere;
   every refusal says what is still true; ours are told from theirs by the ids we keep (F6b D5); an owner answers an agent's question, a
   helper reads *"An owner answers this."* (FE-50).
@@ -115,7 +132,7 @@ The design's §11 table stands. **New here** (each in `words.ts`, or `keeping/wo
 | Revoking | *"We can't tell right now whether you can revoke it."* (the reader's role unknown, as m114's for answering) |
 | The email | subject *"<App>: <Revoker> revoked your agent"* · body *"<Revoker> revoked your agent '<name>' on <App>. It can't do anything on <App> now. You can let another in on Agents:"*, the link, and F6's last line |
 | A stopped round's email | *"Your change to <App> stopped because <Revoker> revoked the agent working on it. You can read where we got to in the conversation:"* · *"Building <App> stopped because <Revoker> revoked the agent working on it. …"* |
-| The setup | *"Made. Now start <agent> with it:"* (replacing *"Made. Give your agent this key:"* where an agent is chosen) |
+| The setup | *"Made. Now start <agent> with it:"* (replacing *"Made. Give your agent this key:"* where an agent is chosen) · *"Copy this into your terminal, in the folder you'll start Claude Code from:"* (where its scope is per directory, D7.14) · *"and this in the same terminal, before you start Codex:"* (**replacing the design's §3 *"and this to your terminal's settings:"***, which would keep the key in a profile past its token: BR's X4) |
 
 ---
 
@@ -143,16 +160,29 @@ The design's §11 table stands. **New here** (each in `words.ts`, or `keeping/wo
 - **`token.revoked { tokenId, tokenName, mintedBy, revokedBy }`**, published by **every `revokeToken`**, the minter's own included (its
   Decision 8); a removal's revokes are said by `member.removed`, an archive's by `project.archived`, as today. **`Token.revokedBy: uuid |
   null`**, stamped by every revoke path — its Task 4, sitting 3. **`revokeToken`** is widened to the minter, an owner or an administrator.
-- **`/mcp`** on the origin the API is on, declared in the document's **`x-manifest-alongside`** — its Task 8, sitting 6.
-- **The tool set**: every operation whose effective `security` admits `delegatedToken`, **less the WebSocket** (`streamProjectEvents`,
-  `x-manifest-websocket`), each named by its `operationId`, plus `waitForBuild` and `waitForPerson`; every `GET` and both composites
-  `readOnlyHint`, every `DELETE` `destructiveHint` (its Decision 10). At 1.8.0, 33 `GET`s.
+- **`/mcp`** on the origin the API is on — through the edge from its Task 8, sitting 6.
+- **The tool set, published** (X3, agreed with BP): the document's **`x-manifest-alongside`** carries the `/mcp` entry `{ method: 'POST',
+  path: '/mcp', servedBy: 'manifest-mcp', why, notTools: [{ operationId, why }], composites: [{ name, readOnly: true, why }] }` from its
+  Task 7, sitting 5. **A tool** is an operation whose effective `security` admits `delegatedToken`, that is not a WebSocket
+  (`x-manifest-websocket`), and that is not in `notTools`; plus the composites. **A read tool** is such an operation whose method is `GET`,
+  plus the composites. `notTools` is `streamProjectEvents` (a WebSocket), `startAgentSession` (it answers a model key) and
+  `getOpenApiDocument` (1.2 MB); `composites` are `waitForBuild` and `waitForPerson`. Every `GET` and both composites `readOnlyHint`.
+- **Toolkits** (its Task 6a, sitting 4): `listToolkits`, `getToolkit`, `getToolkitKnowledgePack` (`ToolkitKnowledgePack = { toolkit,
+  files: KnowledgePackFile[] }`), any credential; **`Blueprint.toolkits: string[]`** (`node-ts-mongo@1` → `['cwl@1', 'models@1']`); the
+  mock's toolkit fixtures in the same commit. **Its Task 6b** slims the blueprint's `AGENTS.md` (each CWL and model library rule keeps its
+  heading and one sentence, pointing to the toolkit) **only once our Task 5 has landed** (Rich's X1 (a)).
 - **Task 1's README block, *"For the front end — word for word"***: each client's exact command or table with `$MANIFEST_TOKEN` for the
   token, where it stores the header per scope, its CA setting, how a person lets read tools run without asking (the rule, the tools as the
-  client spells them), its tool timeout; corrected from the real edge at its Task 8 Step 4. **BP's belief, unmeasured**: `claude mcp add
+  client spells them), its tool timeout, **and X4's three**: how each client's form keeps the key out of `~/.zsh_history` (or that it
+  cannot); which scope and which directory the person runs it in (Claude Code's local scope is per directory, and an agent working only
+  through Manifest's tools has no app folder); whether Codex's variable can be per session rather than in a profile. Corrected from the
+  real edge at its Task 8 Step 4. **BP's belief, unmeasured**: `claude mcp add
   --transport http manifest https://app.manifest.internal/mcp --header "Authorization: Bearer $MANIFEST_TOKEN"` (default scope local);
   Codex's `[mcp_servers.manifest]` with `url` and `bearer_token_env_var = "MANIFEST_TOKEN"`; the laptop's `NODE_EXTRA_CA_CERTS`.
-- **The mock** serves `Token.usage`, `rateLimit` echoed, `TOKEN_QUOTA_EXHAUSTED`'s switch and `token.revoked` — its Task 9, sitting 7.
+- **The mock**: `Token.usage` (one fixture with a spent `builds` and its `resetsAt`), `Token.revokedBy`, `rateLimit` echoed and
+  `TOKEN_QUOTA_EXHAUSTED`'s switch arrive **with BP's sittings 2–4** (BR's BP-I4); **a scripted `token.revoked`** on the project's stream
+  when it answers `DELETE /v1/tokens/{id}`, `revokedBy` the mock's session user and `mintedBy` another for the collaborator's fixture token,
+  with **its Task 9, sitting 7** (X5, agreed with BP).
 
 ---
 
@@ -165,26 +195,34 @@ The design's §11 table stands. **New here** (each in `words.ts`, or `keeping/wo
 2. **D7.2 Ours are every id our server keeps, expired included** (`oursOn`, from `minted` but its `agent` rows, the watch, every watch
    ever handed over). A conversation's token expires; its old commits are still ours. An id our store lost (a fresh database) reads as
    theirs, exactly as on *Agents* today (ORIENTATION §7, item 7: `together-7100.ts tidy` before a click).
-3. **D7.3 A deploy is one act per version and place**, across a set of instances (A1): `instance.healthy` for `(releaseId, environment)`
-   once, at its first; `instance.failed` for the same pair only when no `instance.healthy` follows it. **Production is a place too**
-   (*"Let your students have the version from …"*): their agent reaches it only by a retry after an owner's yes, and the design's §5b
-   table did not list it. *Rejected:* one act per instance (A1's sets make several).
+3. **D7.3 A deploy is one act per version, place and run** (BR's BF-M2), across a set of instances (A1). **A run starts** when an
+   `instance.healthy` or `instance.failed` names, for its place, a release other than the one that place last answered with in history
+   (anyone's, ours and persons' included); **the instances of one run are one act**, at its first; within a run an `instance.failed`
+   is an act only when no `instance.healthy` follows it. So the same release put back in a place after another (a rollback, a restore)
+   is a new act. A1's replacement of an exited member carries no token, so it is no act of theirs. **Production is a place too** (*"Let
+   your students have the version from …"*): their agent reaches it only by a retry after an owner's yes, and the design's §5b table did not
+   list it. *Rejected:* one act per instance (A1's sets make several); one per `(release, place)` for ever (BF-M2: a rollback is lost).
 4. **D7.4 The token of an act** is `actor.token.id`, and else `detail.tokenId` where its type carries one (`repository.committed`,
    `app_secret.*`, `agent_session.started`, `pending_action.*`). An answer (`pending_action.confirmed`/`.rejected`/`.expired`) is no act of
    its own: it completes its question's act by `pendingActionId`, naming who answered by the answer's `actor.name`.
 5. **D7.5 *At work* is decided on the page**, from `listTokens` read in the person's session (`lastUsedAt` within five minutes of now, the
-   token active) or a build of its with no end in our answer; **re-read every minute while the page is open** (m175's rule for a detail
-   card). *Rejected:* our server deciding it (it cannot read `listTokens`).
+   token active), **or a build of its that `getBuild` answers `running`** — read for each `building` act's `buildId` at each read (BR's
+   BF-M1): history's *"no end"* alone is never enough, because a gap in our watch would keep it on for ever. A failed `getBuild` is not at
+   work (never *working* on a guess). **Re-read every minute while the page is open** (m175's rule for a detail card). The *Conversations*
+   chip's `working` follows the same rule. *Rejected:* our server deciding it (it cannot read `listTokens`); a bound on the build's age (the
+   platform states no builder bound to read; `getBuild` is exact).
 6. **D7.6 An agent's page lives under *Agents***, `/apps/:slug/agents/:tokenId` (route `app-agent`): one place for every agent with
    access; *Conversations*' row and *Agents*' row both link there. A token id that is neither in our answer nor in `listTokens` is the
    page's *not found* (`words.notFound`).
 7. **D7.7 The read tools are a list kept in the page** (`screens/agents/tools.ts`, `READ_TOOLS`), **held by a test that derives it from
-   `@manifest/contract/openapi.json`** by BP's rule, so a contract that adds a `GET` fails the test until the list is updated, as BP's
-   coverage gate fails. *Rejected:* importing `openapi.json` into the bundle (its size, for one list).
+   `@manifest/contract/openapi.json`'s `x-manifest-alongside` `/mcp` entry** (X3): its `notTools` and `composites`, published by BP, and
+   **no exception of our own** — so a new non-tool or a new `GET` moves BP's gate and our test together, and the rule never names a tool
+   `/mcp` does not serve. *Rejected:* importing `openapi.json` into the bundle (its size, for one list); hard-coding *"less
+   `streamProjectEvents`"* (BR's X3: `startAgentSession` and `getOpenApiDocument` are non-tools too).
 8. **D7.8 No `rateLimit` at mint** (design §6b; BP's answer 3: absent is the maximum, 600). A test holds the mint's body to exactly
    `{ name, capabilities, expiresInDays }`.
 9. **D7.9 *Choose for yourself* starts with nothing ticked** (F6b's rule, kept inside that choice); switching back to a preset forgets the
-   ticks. **[Make it] waits for a choice of agent** once Task 8 lands (the name is filled from it); before Task 8 the form has no such
+   ticks. **[Make it] waits for a choice of agent** once Task 9 lands (the name is filled from it); before Task 9 the form has no such
    choice.
 10. **D7.10 The revoke's email is one per `token.revoked`, to its maker alone, never when `revokedBy === mintedBy`**, and only to a kept
     member (the address is theirs). Its key is the event's id, so a replay sends nothing again. The *What happened* line is every
@@ -194,6 +232,26 @@ The design's §11 table stands. **New here** (each in `words.ts`, or `keeping/wo
 12. **D7.12 The last day's counts say only what is not zero**, in the order *changes to its code* (`commits`), *builds*, *versions put on
     your draft or trying-out address* (`deploys`), *new pieces added* (`resolutions`); **a spent one** is `used >= allowed`, said with its
     `resetsAt` in the person's zone (`whenOf`); a spent one with `resetsAt` null (none expected) says no time.
+13. **D7.13 Our agents read one text: the blueprint's pack, then each toolkit's** (Rich's X1 (a), Task 5). `platformProjects.knowledgePack`
+    reads `getBlueprint` for `Blueprint.toolkits`, then `getKnowledgePack`, then `getToolkitKnowledgePack` for each toolkit in that order,
+    each file under `## toolkit <ref>: <path>` after the blueprint's `## <path>`s. **One cap over the whole, `PACK_CHARS = 24,000`** (F3's,
+    for a small model), cut at its end with today's line. **The sitting's Step 0 records the real sizes** (the blueprint's `AGENTS.md` is
+    13,015 characters at manifest `3fe5299`, before 6b); **if the three together are over the cap, it stops and asks Rich** rather than cut a
+    toolkit's rules (X1's defect again) or raise F3's cap on its own. A blueprint that names no toolkits (an older contract, or the mock
+    before BP's sitting 4) reads as today. **A toolkit pack refused refuses the read**, as the blueprint's refusal does today: a plan is
+    never written without the rules. Its signature is unchanged, so the planner (`agents/plan.ts`), the lead (`build/round.ts`) and the
+    privacy answers' agent (`api/assessment.ts`) all read the toolkits with no change of their own. *Rejected:* a cap per pack (a toolkit's
+    rules cut while the blueprint's are whole); the toolkits before the blueprint (its pack names the skeleton the toolkits assume).
+14. **D7.14 The setup's sentences follow the block** (X4). **Claude Code**: *"Copy this into your terminal, once:"* where its scope is the
+    person's (user); ***"Copy this into your terminal, in the folder you'll start Claude Code from:"*** where it is per directory (local).
+    **Codex**: its variable **per session** — ***"and this in the same terminal, before you start Codex:"*** — never *"to your terminal's
+    settings"*, which would keep the key in a profile past its token's end; **if the block finds Codex's variable can live only in a
+    profile, Codex is not offered** (*Another agent* stays). **The shell's history**: the copy is the block's form that keeps the key out of
+    `~/.zsh_history`; where the block says a client's form cannot, that residual is recorded for Rich at sitting 6's close, never worked
+    around by a form of ours. These replace the design's §3 *"and this to your terminal's settings:"* (a departure, for Rich, below).
+15. **D7.15 An agent-run client never touches Rich's own configuration** (X2). Every Claude Code a sitting's walk runs uses a throwaway
+    `CLAUDE_CONFIG_DIR` under the session's scratchpad, removed at the step's end; a Codex, a throwaway `CODEX_HOME`. **Only Rich's own click
+    uses his configuration, by his hand.**
 
 ---
 
@@ -204,10 +262,31 @@ answered in BP's plan instead (the revoke event and its token's name, `Token.rev
 
 ## What waits on the platform
 
-- **BP's sittings 2, 3 and 7** (`Token.usage`; FE-11 (b) and `token.revoked`; the mock serving both): F7's sitting 4.
-- **BP's sitting 6 and its Task 1 block** (`/mcp` through the edge; each client's setup word for word): F7's sitting 5.
-- **BP's sitting 8** (its acceptance, Rich's clicked half): F7's sitting 6, in the same window.
+- **BP's sitting 4** (its Task 6a: the toolkits served, with the mock's): F7's sitting 4. **And BP's Task 6b waits on F7's sitting 4.**
+- **BP's sittings 2–4** (`Token.usage`; FE-11 (b), `token.revoked` and `Token.revokedBy`; the mock's fixtures with each): F7's sitting 5.
+- **BP's sittings 5–7** (`x-manifest-alongside` with `notTools` and `composites`; `/mcp` through the edge; the mock's `token.revoked` frame;
+  its Task 1 block corrected): F7's sitting 6.
+- **BP's sitting 8b** (the shared clicks, after its 8a): F7's sitting 7, in the same window, with its two prerequisites.
 - **Nothing else.** Sittings 1–3 need no platform change.
+
+## What the review found, and where it went
+
+BR's fresh review (manifest `1fa72d6`), read whole: §2 (BF), *Cross-plan* and *Safety*. **Every finding of ours is fixed; none argued.** X6
+is `manifest-coord3`'s (two other plans' version lines), not ours.
+
+| Finding | What it said | Where it went |
+|---|---|---|
+| **BF-M1** (Minor) | A build whose end the watch missed reads *working* for ever | **Fixed**: D7.5 — `building` is at work only while `getBuild` answers `running`; Task 3's `at-work.test.ts` gains the case (a build with no end in history that `getBuild` answers `succeeded` → not at work; its read failing → not) and Task 2's chip follows it |
+| **BF-M2** (Minor) | A deploy deduped per `(release, place)` for ever loses a rollback | **Fixed**: D7.3 — one act per version, place and **run**; Task 1 gains the case (r1, then r2 by a person, then r1 again → two acts) |
+| **BF-M3** (Minor) | The click's production step needs a launched app, and its prerequisites are unnamed | **Fixed**: Task 10 and sitting 7 name them — a fresh vulnerability database (Rich's `make refresh-vulndb`, the network on, within seven days) and `launch-app`, launched by `make demo-production` green that day on driver 1. **The fixture differs from BR's *"make demo-launch's"***, agreed with BP: `launch-app` is one fixed slug its owner `instructor` keeps, where `demo-launch` makes a new `launchpath-*` slug each run, so both plans' clicks meet on one app |
+| **BF-M4** (Minor) | The design's §6a lists three fields of `token.revoked` | **Fixed**: the design annotated under §6a (not rewritten): four fields, with `tokenName` |
+| **BF-M5** (Minor) | Layer 2's rule lets every read run unasked, personal data included | **Fixed**: Review Focus 6, one line; no product change |
+| **X1** (Important) | BP's Task 6 moves CWL and model know-how out of the one pack our building agent reads | **Fixed at Rich's (a)** (`327ca2f`): **Task 5**, sitting 4, alone (D7.13); agreed with BP: its Task 6 splits — 6a (sitting 4) serves the toolkits with the mock's; 6b (the slimming) is gated on our Task 5 having landed, at the open of BP's 8a or after |
+| **X2** (Important) | Agent-run Claude Code writes a token into Rich's own configuration | **Fixed**: D7.15; Task 10 Step 3 uses a throwaway `CLAUDE_CONFIG_DIR` under the scratchpad, removed after; only Rich's click uses his |
+| **X3** (Important) | The read-tool set must come from one list | **Fixed**: D7.7 and Task 9's test derive it from `x-manifest-alongside`'s `/mcp` entry (`notTools`, `composites`), agreed with BP, no exception hard-coded |
+| **X4** (Minor) | Task 1's block lacks shell history, directory and Codex's per-session answers | **Fixed**: BP's block gains the three; D7.14 consumes them (the folder, a per-session variable, Codex not offered if only a profile works, the history residual for Rich) |
+| **X5** (Minor) | Sitting 4 (now 5) waits on fixtures BP's Task 9 does not list | **Fixed**: the sittings table's waits; agreed with BP: fixtures with its sittings 2–4, a scripted `token.revoked` in its Task 9 |
+| **X7** (Minor) | *"One click proves both plans"* needs one window, named | **Fixed**: sitting 7 in BP's 8b window, agreed with BP; the prerequisites named in both plans |
 
 ## Global Constraints
 
@@ -222,24 +301,33 @@ answered in BP's plan instead (the revoke event and its token's name, `Token.rev
   over `words.agents` holds it.
 - **Five states only; *we*, everywhere**; a duration only when real (*"working on it too"* has none).
 - **Never a commit message, a build's reason or an event's `humanMessage` on a screen** (Q3; C3).
-- **Nothing that names `/mcp` or BP's tools lands before BP's sitting 6** (sitting 5 alone draws them).
+- **Nothing that names `/mcp` or BP's tools lands before BP's sitting 6** (sitting 6 alone draws them).
+- **An agent-run client never touches Rich's own configuration** (D7.15): a throwaway `CLAUDE_CONFIG_DIR` or `CODEX_HOME` under the
+  scratchpad, removed at the step's end.
 
 ## Review Focus
 
 1. **The key in a copy it must not be in.** After [Make it]: [Copy the prompt] copies no `mft_`; the prompt's text on screen holds none;
    `sessionStorage`, `localStorage` and every request to our server hold none; after [Done], and after a reload, no `mft_` is in the page.
-   **Pinned in Task 8.**
+   **Pinned in Task 9.**
 2. **Our own work read as theirs.** A conversation token whose minted row is kept, expired or not, and every watch ever handed over, never
    appear in `…/their-agents`; a privacy answers' token neither. Only an id our store never kept appears (D7.2). **Pinned in Task 1.**
 3. **A stranger, or someone taken off the app, reading another's agent.** `…/their-agents` answers `404 NOT_FOUND` to anyone our kept
    members do not name, while kept members exist (F6b's sharing rule); its answer holds no raw `detail`, no `humanMessage`, no commit
    message, no secret's name. **Pinned in Task 1.**
-4. **A deploy across a set of instances, and a partial failure** (A1): three `instance.healthy` for one release and place are one act; an
-   `instance.failed` then an `instance.healthy` for the same pair is *put on*, never *never answered*; an `instance.exited` (A1's sitting 5)
-   is no act. **Pinned in Task 1.**
+4. **A deploy across a set of instances, a partial failure, and a rollback** (A1, BF-M2): three `instance.healthy` for one release and
+   place are one act; an `instance.failed` then an `instance.healthy` for the same pair is *put on*, never *never answered*; the same
+   release put back after another is a second act; an `instance.exited` (A1's sitting 5) is no act. **Pinned in Task 1.**
 5. **An owner revoking a colleague's agent while its question waits.** The revoke ends the question (FE-52); the card goes at the re-read;
    `colleague` gets one email saying it was revoked (never *"your agent is asking something"* after it); the owner who revoked is emailed
    nothing; revoking one's own agent emails nobody. **Pinned in Tasks 6 and 7.**
+6. **The read rule lets personal data run unasked** (BR's BF-M5). Layer 2's rule, when BP's block offers one, lets every read tool run
+   without asking — `listMembers` (the app's people: names, emails, PUIDs) and `getInstanceOutput` among them — into the agent's provider.
+   **That is the person's choice when they copy it**, and the flow BP's policy section's P1 and P2 put to UBC; no product change. **Pinned in
+   Task 9** only as far as a test can: the rule names no write, and is offered beside its sentence alone.
+7. **A plan written without a toolkit's rules** (X1). Once BP's 6b lands, a lead or planner that reads the blueprint's pack alone keeps a
+   rule's name and loses how to obey it (*Never write an origin into `auth.callback`*). The pack read refuses rather than drop a toolkit, and
+   the cap never cuts a toolkit while the blueprint is whole. **Pinned in Task 5.**
 
 ---
 
@@ -250,29 +338,31 @@ packages/server/src/
   keeping/their-work.ts        theirWorkOf: their agents' acts from history, pure                     Task 1
   api/their-agents.ts          GET /api/apps/:projectId/their-agents, kept members alone              Task 1
   api/minted.ts                oursOn(store, projectId): every id kept as ours (exported)             Task 1
-  api/progress.ts              AgentAct, TheirAgent; Happening 'agent-revoked'                        Tasks 1, 6
+  api/progress.ts              AgentAct, TheirAgent; Happening 'agent-revoked'                        Tasks 1, 7
   app.ts                       registerTheirAgents                                                    Task 1
-  keeping/{happenings,emails,words,keeper}.ts   token.revoked: the line, the maker's email, a stop   Task 6
+  platform/project.ts          knowledgePack: the blueprint's pack, then each toolkit's, one cap      Task 5
+  keeping/{happenings,emails,words,keeper}.ts   token.revoked: the line, the maker's email, a stop   Task 7
 packages/web/src/
   ours/api.ts                  theirAgents(projectId)                                                 Task 2
   router.ts  app.tsx           app-agent: /apps/:slug/agents/:tokenId                                 Task 2
   screens/agents/their-work.ts actWords, whoseAgent: pure                                             Task 2
-  screens/agents/agent.tsx     an agent's page; who revoked it; the last day's counts                 Tasks 2, 5, 7
+  screens/agents/agent.tsx     an agent's page; who revoked it; the last day's counts                 Tasks 2, 6, 8
   screens/change/conversations.tsx   their agents' rows                                               Task 2
   screens/agents/at-work.ts    atWorkOf: pure                                                         Task 3
   screens/agents/at-work.tsx   AtWork: "… is working on it too", read every minute                    Task 3
   screens/change/{conversations,waiting,ask}.tsx   AtWork drawn                                       Task 3
   screens/agents/presets.ts    PRESETS, presetOf: pure                                                Task 4
-  screens/agents/agents.tsx    the presets, the powers line; [Revoke] by role; the counts; the setup  Tasks 4, 5, 7, 8
-  screens/agents/model.ts      Capability exported; mayRevoke, usageWords: pure                       Tasks 4, 5, 7
-  screens/keeping/lines.ts     'agent-revoked' in What happened                                       Task 6
-  screens/agents/tools.ts      READ_TOOLS (held to the contract by its test)                          Task 8
-  screens/agents/setup.ts      setupOf, promptOf: pure                                                Task 8
-  screens/agents/setup.tsx     Setup: the numbered copies in the key's card                           Task 8
+  screens/agents/agents.tsx    the presets, the powers line; [Revoke] by role; the counts; the setup  Tasks 4, 6, 8, 9
+  screens/agents/model.ts      Capability exported; mayRevoke, usageWords: pure                       Tasks 4, 6, 8
+  screens/keeping/lines.ts     'agent-revoked' in What happened                                       Task 7
+  screens/agents/tools.ts      READ_TOOLS (held to x-manifest-alongside by its test)                  Task 9
+  screens/agents/setup.ts      setupOf, promptOf: pure                                                Task 9
+  screens/agents/setup.tsx     Setup: the numbered copies in the key's card                           Task 9
   words.ts
-scripts/check-together.ts      their agents' read; token.revoked's one email                          Tasks 1, 6, 9
-scripts/walk/byoa-7100.ts      the walk on 7100 with a real agent                                      Task 9
-docs/walkthrough.md          Throughout's An agent of their own: the design's §12                     Tasks 2, 4, 5, 8
+scripts/check-together.ts      their agents' read; token.revoked's one email                          Tasks 1, 7, 10
+scripts/walk/byoa-7100.ts      the walk on 7100 with a real agent                                      Task 10
+docs/agents.md               what our agents read: the toolkits' packs beside the blueprint's         Task 5
+docs/walkthrough.md          Throughout's An agent of their own: the design's §12                     Tasks 2, 4, 6, 9
 ```
 
 ---
@@ -349,7 +439,9 @@ export function registerTheirAgents(app: FastifyInstance, deps: { config: Config
     for `T` (D7.4's fallback).
   - **A deploy** (D7.3, Review Focus 4): three `instance.healthy { releaseId: 'r1', environment: 'staging' }` → one `deployed`
     `trying-out` at the first's `at`; `instance.failed` then `instance.healthy` for `r1`/`sandbox` → one `deployed` `draft`;
-    `instance.failed` alone → `deploy-failed`; `production` → `students`; `instance.exited` → nothing; an unknown `environment` → nothing.
+    `instance.failed` alone → `deploy-failed`; `production` → `students`; `instance.exited` → nothing; an unknown `environment` → nothing;
+    **a rollback** (BF-M2, D7.3): `T`'s `r1` healthy on `staging`, then a person's `r2` healthy there (no act of `T`'s), then `T`'s `r1`
+    healthy there again → **two** `deployed` acts for `T`, each at its run's first instance.
   - **A question:** `pending_action.created { pendingActionId: 'p1', tokenId: T, action: 'release:promote', object: {…}, expiresAt }` →
     `asked`, `answer: null`, `asking: true` while `now` < `expiresAt`, `false` after; then `pending_action.confirmed { pendingActionId: 'p1' }`
     with `actor.name: 'Alex Owner'` → `answer: { said: 'yes', by: 'Alex Owner' }` and `asking: false`; `.rejected` → `no`; `.expired` →
@@ -368,13 +460,14 @@ export function registerTheirAgents(app: FastifyInstance, deps: { config: Config
 - [ ] **Step 2: Run them; red** (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] && pnpm vitest run
   packages/server/src/keeping/their-work.test.ts packages/server/src/api/their-agents.test.ts`): `theirWorkOf` and the route do not exist.
 - [ ] **Step 3: Implement.** `theirWorkOf` folds `history` in order (`historyOf` is ordered by `at`, then insertion): a `Map` per token
-  of acts, a `Map` of builds by `buildId` (started → `building`; an end replaces it), a `Map` of deploys by `${releaseId} ${environment}`,
+  of acts, a `Map` of builds by `buildId` (started → `building`; an end replaces it), a `Map` of the release each place last answered with (every actor's) and a `Map` of runs by `${environment} ${run}` (D7.3),
   a `Map` of questions by `pendingActionId`; every field read as `unknown` through `happenings.ts`'s `text()` pattern (copied into the
   file, as each fold there keeps its own). `oursOn` is `/minted`'s set, made a function (the minted rows but `agent`, `watchOf`, every
   `watchedOn` row **without** its expiry filter, D7.2); `/minted` keeps its own expiry filter for its answer. The route guards as
   `/minted` does (`kept`), then answers `theirWorkOf(store.historyOf(projectId), oursOn(store, projectId), new Date())`.
 - [ ] **Step 4: Green; controls** — each red on its own test, then restored: `oursOn` without the watches (a watch's act appears); the
-  deploy keyed by `instanceId` (three acts); the route without its guard (the stranger answered). `pnpm typecheck`, `pnpm lint`.
+  deploy keyed by `instanceId` (three acts); the deploy keyed by `(release, place)` without its run (the rollback's second act lost); the
+  route without its guard (the stranger answered). `pnpm typecheck`, `pnpm lint`.
 - [ ] **Step 5: Commit** `feat(server): their agents' work — what each agent of theirs did, read from our history, for the app's members`.
 
 ## Task 2: Their agents in *Conversations*, and each one's page (sitting 2)
@@ -425,18 +518,19 @@ export function AgentPage(props: { platform: Platform; ours: Ours; project: Sche
   - ***Conversations*** (recording fakes; `ours.conversationsOn`, `ours.theirAgents`, `platform.listTokens`): their agents' rows **among
     ours by time**, newest first (an agent's `lastAt` against a conversation's `updatedAt`); each row *"Sam Helper · Their agent 'Claude
     Code'"*, the reader's own *"Rich Tape (you) · Your agent 'Claude Code'"*, the title a link to `/apps/<slug>/agents/<tokenId>`; **its chip**:
-    `asking` → `attention` *"It's asking something"* (a helper reads *"Needs an owner"*), `building` → `working`, else none and the row's
-    time from `lastAt`; a revoked token (`revokedAt`) → *"… · revoked"*, an expired one → *"… · stopped working"*; **their read refused
+    `asking` → `attention` *"It's asking something"* (a helper reads *"Needs an owner"*), at work by Task 3's `atWorkOf` → `working`
+    (D7.5: a `building` act counts only while `getBuild` answers `running`), else none and the row's time from `lastAt`; a revoked token (`revokedAt`) → *"… · revoked"*, an expired one → *"… · stopped working"*; **their read refused
     keeps ours listed** with *"We couldn't read what other agents have done just now."*; no agent of theirs → the list exactly as today.
   - **The agent's page**: *"What your agent 'Claude Code' has done"* / *"What Sam Helper's agent 'Claude Code' has done"*; *"It works on
     Reading responses directly, not through us. This is everything we've seen it do."*; acts newest first under *Today*, *Yesterday*, a day
-    (the person's zone), each *"2:14pm · <words>"*; a revoked one *"It was revoked on 13 October."* (who did it waits for Task 5's
+    (the person's zone), each *"2:14pm · <words>"*; a revoked one *"It was revoked on 13 October."* (who did it waits for Task 6's
     `revokedBy`, **(BP)**); an expired one *"It stopped working on 13 November."*; an agent with no acts but
     listed → *"We haven't seen it do anything yet."*; an id in neither → not found; **every release a deploy names read once with
     `getRelease`**, a failed read *"a version"*, signed out the shell's; **no button on the page** (revoking stays on *Agents*) and *"Back to
     Agents"*; `machineryIn` empty.
   - ***Agents***: each of their rows gains *"What it has done"*, linked to its page; ours gain nothing.
-- [ ] **Step 2: Red. Step 3: Implement** (*Conversations* gains a `platform` prop, passed by `app.tsx`; the merged list is a local union
+- [ ] **Step 2: Red. Step 3: Implement** (*Conversations* gains a `platform` prop, passed by `app.tsx`, and takes its chip's *at work* from
+  Task 3's `atWorkOf` once Task 3 lands in the same sitting; the merged list is a local union
   `{ kind: 'ours'; row: AppConversation } | { kind: 'theirs'; agent: TheirAgent; whose: Whose; token: Schemas['Token'] | null }`).
 - [ ] **Step 4: Green; controls:** a commit's message drawn on the page (a fixture whose `detail` carries one: red on `machineryIn` and on
   the no-message test); their rows before ours whatever their time (red). Each restored. **Walk it** (1440, 375; their read and
@@ -451,23 +545,31 @@ export function AgentPage(props: { platform: Platform; ours: Ours; project: Sche
 - Modify: `screens/change/{conversations,waiting,ask}.tsx` (+ `change.test.tsx`), `words.ts` (`agents.work.atWork`, `.both`)
 
 **Interfaces:**
-- Consumes: Task 2's `whoseAgent`, `agentTitle`, `ours.theirAgents`; `platform.listTokens`; `activeOf` (`screens/agents/model.ts`).
+- Consumes: Task 2's `whoseAgent`, `agentTitle`, `ours.theirAgents`; `platform.listTokens`, `platform.getBuild`; `activeOf`
+  (`screens/agents/model.ts`).
 - Produces:
 
 ```ts
 // screens/agents/at-work.ts — pure (D7.5)
 export const AT_WORK_MS = 5 * 60_000
-export function atWorkOf(agents: TheirAgent[], tokens: Schemas['Token'][], now: Date): TheirAgent[]
-// at work: its token active (activeOf) and lastUsedAt within AT_WORK_MS of now, or agent.building; newest lastUsedAt first
+/** Each `building` act's build as `getBuild` answered it at this read; absent when its read failed. */
+export type Builds = ReadonlyMap<string, Schemas['Build']['status']>
+export function atWorkOf(agents: TheirAgent[], tokens: Schemas['Token'][], builds: Builds, now: Date): TheirAgent[]
+// at work: its token active (activeOf) and lastUsedAt within AT_WORK_MS of now, or a `building` act whose build reads `running`
+// (BF-M1); newest lastUsedAt first
+export function buildsAsked(agents: TheirAgent[]): string[]   // each `building` act's buildId, once
 // screens/agents/at-work.tsx
 export function AtWork(props: { platform: Platform; ours: Ours; project: Schemas['Project']; me: Pick<Schemas['Me'], 'id'>;
   starting?: boolean; expire: () => void; now?: () => Date }): JSX.Element | null
-// reads ours.theirAgents and platform.listTokens, then every minute while mounted; draws nothing when none is at work
+// reads ours.theirAgents, platform.listTokens and getBuild for buildsAsked, then every minute while mounted; draws nothing when none is
+// at work
 ```
 
 - [ ] **Step 1: Tests, failing first.**
-  - **`atWorkOf`**: `lastUsedAt` 4m59s ago → at work; 5m01s → not; never used and not building → not; building with `lastUsedAt` an hour
-    ago → at work; a revoked or expired token used a minute ago → not; ours never (they are not in `theirAgents`).
+  - **`atWorkOf`**: `lastUsedAt` 4m59s ago → at work; 5m01s → not; never used and not building → not; a `building` act whose build reads
+    `running`, `lastUsedAt` an hour ago → at work; **a `building` act whose build `getBuild` answers `succeeded` or `failed` → not** (the
+    watch missed its end, BF-M1); **its `getBuild` failed (absent from `builds`) → not**; a revoked or expired token used a minute ago →
+    not; ours never (they are not in `theirAgents`).
   - **`AtWork`**: one at work → *"Sam Helper's agent 'Claude Code' is working on it too."* with **[See what it's done]** (a link to its
     page) and the `working` state's dot, **no duration and no elapsed count**; the reader's own → *"Your agent 'Claude Code' is working on
     it too."*; two → two lines; none → nothing drawn; `starting` (the change box) adds *"If you both change the same thing, we read its
@@ -476,8 +578,8 @@ export function AtWork(props: { platform: Platform; ours: Ours; project: Schemas
   - **Where it is drawn**: at the top of *Conversations*; on a waiting conversation beside our holder line (`waiting.tsx`); in the change
     box (`ask.tsx`) with `starting`. **It never changes our line**: a conversation waits on our holder alone, and a person may start a
     change while their agent is at work (the press is not disabled; the test presses it).
-- [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `AT_WORK_MS` at an hour (the 5m01s test red); the press disabled while
-  one is at work (red). Each restored. **Walk it** (1440, 375).
+- [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `AT_WORK_MS` at an hour (the 5m01s test red); `building` counted
+  without `getBuild` (BF-M1's case red); the press disabled while one is at work (red). Each restored. **Walk it** (1440, 375).
 - [ ] **Step 5: Commit** `feat(web): an agent of theirs at work is said beside ours, and never holds our line`.
 
 ## Task 4: Preset permissions, Manifest's layer, and the powers line (sitting 3)
@@ -522,7 +624,54 @@ export function capabilitiesOf(preset: PresetKey, ticked: ReadonlySet<string>): 
   Each restored. **Walk it** (1440, 375): the three choices, a mint with *Build*, the key.
 - [ ] **Step 5: Commit** `feat(web): Agents — three preset choices, Build and try it out first, and what always comes back as a question`.
 
-## Task 5: An owner revokes any agent on the app (FE-11 (b)) (sitting 4; BP's sitting 3 landed)
+## Task 5: Our building agent reads each toolkit's pack (Rich's X1 (a)) (sitting 4, alone; BP's sitting 4 landed)
+
+**Why here, and alone.** BP's Task 6b slims node-ts-mongo's `AGENTS.md`: each CWL and model library rule keeps its heading and one sentence,
+and its detail moves to `toolkits/{cwl,models}/agents/*.md`. **Our lead, our planner and our privacy answers' agent read
+`getKnowledgePack` alone** (`platform/project.ts`), so without this task they would keep a rule's name and lose how to obey it — *Never
+write an origin into `auth.callback`* (`AGENTS.md:31`), the class of defect `ask-my-notes` found. **BP's 6b is gated on this task having
+landed on our `main`** (agreed with BP); it needs BP's 6a (the toolkits served, with the mock's fixtures in the same commit).
+
+**Files:**
+- Modify: `packages/server/src/platform/project.ts` (`platformProjects.knowledgePack`), `platform/adapters.test.ts` (its
+  *knowledgePack* describe), `docs/agents.md` (what the lead, the planner and the privacy answers' agent are given: the toolkits' packs)
+
+**Interfaces:**
+- Consumes **(BP)**: `getBlueprint` → `Blueprint.toolkits: string[]`; `getToolkitKnowledgePack` (`/v1/toolkits/{toolkitRef}/knowledge-pack`,
+  as BP's route names it) → `{ toolkit, files: KnowledgePackFile[] }`; `getKnowledgePack`, as today.
+- Produces: **`Projects.knowledgePack(token, blueprint): Promise<string>` — the signature unchanged** (D7.13), so `agents/plan.ts`,
+  `build/round.ts` and `api/assessment.ts` change nothing. Its text: the blueprint's files as today (`## <path>`, `AGENTS.md` first as the
+  platform sends it), then each toolkit's in `Blueprint.toolkits` order (`## toolkit <ref>: <path>`), joined by blank lines, **one cap
+  over the whole** (`PACK_CHARS = 24_000`, today's `CUT` line at its end).
+
+- [ ] **Step 0: Measure the packs.** Record, in the sitting's entry, the size in characters of the blueprint's pack and of each toolkit's,
+  as the mock's fixtures answer them and as manifest's files hold them (`blueprints/node-ts-mongo/agents/`, `toolkits/*/agents/`, read,
+  never changed; 13,015 for `AGENTS.md` at `3fe5299`, before 6b). **If the three together are over 24,000, stop and ask Rich** (D7.13):
+  never cut a toolkit's rules, and never raise F3's cap on our own.
+- [ ] **Step 1: Tests, failing first** (`adapters.test.ts`, its fake platform, as the describe's existing cases):
+  - **Two toolkits**: `getBlueprint('node-ts-mongo@1')` answers `toolkits: ['cwl@1', 'models@1']` → the reads, in order: the blueprint
+    (`/v1/blueprints/node-ts-mongo%401`), its pack (`…/knowledge-pack`), `cwl@1`'s pack, `models@1`'s pack (`fake.seen`'s URLs, each with the
+    conversation's own token); the text: `## AGENTS.md` and its content first, then `## toolkit cwl@1: CWL.md`, then `## toolkit models@1:
+    MODELS.md`.
+  - **No toolkits** (`toolkits: []`, or the field absent: an older contract) → today's text exactly (the existing case unchanged), and no
+    toolkit read.
+  - **One cap over the whole** (Review Focus 7): a blueprint pack of 20,000 characters and a toolkit's of 10,000 → 24,000 in all, ending
+    in *"(The rest is left out.)"*, the blueprint's text whole; a blueprint of 1,000 and two toolkits of 1,000 → nothing cut.
+  - **A refusal refuses the read**: `getToolkitKnowledgePack` `404` or `503` → the read throws `refusalFrom`'s refusal, as the blueprint's
+    pack's refusal does (the existing case's shape), and so does a refused `getBlueprint`; never a text without that toolkit.
+  - `machineryIn` is not asked of it: the pack is context for our agents, never shown (as today).
+- [ ] **Step 2: Run them; red** (`[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ] && pnpm vitest run
+  packages/server/src/platform/adapters.test.ts`): no toolkit is read.
+- [ ] **Step 3: Implement** in `platformProjects.knowledgePack`: `getBlueprint`, then `getKnowledgePack`, then each
+  `getToolkitKnowledgePack` in order (sequential: three small reads, once per plan or round); the parts joined, then today's cut.
+- [ ] **Step 4: Green; controls** — each red on its own test, then restored: the toolkits appended before the blueprint (the order case
+  red); the cap applied per pack (the cap case red); a toolkit's refusal swallowed (the refusal case red). `pnpm typecheck`, `pnpm lint`.
+  **The acceptance scripts in mock mode** (`check-describing.sh` and `check-building.sh` read a plan and a round on the mock's blueprint, now
+  with its toolkits).
+- [ ] **Step 5: Commit** `feat(server): our building agent reads each toolkit's pack beside its blueprint's (Rich's X1 (a), FE-19)`.
+  **Then tell BP**, through a live coordinator, the commit's sha: **BP's Task 6b may land.**
+
+## Task 6: An owner revokes any agent on the app (FE-11 (b)) (sitting 5; BP's sitting 3 landed)
 
 **Files:**
 - Modify: `screens/agents/model.ts` (+ `model.test.ts`), `screens/agents/agents.tsx` (+ `agents.test.tsx`), `screens/agents/agent.tsx`
@@ -553,10 +702,10 @@ export function mayRevoke(row: Row, meId: string, role: 'owner' | 'helper' | 'un
   - **(BP)** the platform's refusal for a collaborator is `403` (BP's Review Focus: *"A collaborator revoking the owner's token: 403"*),
     where today it is `404`: both are held, by code.
 - [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** [Revoke] for a helper on another's (red); the confirm without *"We'll
-  tell …"* for a colleague's (red). Each restored. **Walk it** as `instructor` and as `colleague`'s fixture.
+  tell …"* for a colleague's (red). Each restored. **Walk it** as `instructor` and with the mock's collaborator's fixture token (BP's).
 - [ ] **Step 5: Commit** `feat(web): Agents — an owner revokes any agent on the app, and its maker is told (FE-11 (b))`.
 
-## Task 6: `token.revoked`, heard (sitting 4; BP's sitting 3 landed)
+## Task 7: `token.revoked`, heard (sitting 5; BP's sitting 3 landed)
 
 **Files:**
 - Modify: `packages/server/src/keeping/{happenings.ts,emails.ts,words.ts,keeper.ts}` (+ tests), `api/progress.ts` (`Happening`),
@@ -595,7 +744,7 @@ export function revokedEmail(happening: Extract<Happening, { kind: 'agent-revoke
   Each restored.
 - [ ] **Step 5: Commit** `feat(server,web): a revoked agent is said — its maker emailed, What happened, and a round it stopped`.
 
-## Task 7: The last day's counts, and a spent quota (sitting 4; BP's sitting 2 landed)
+## Task 8: The last day's counts, and a spent quota (sitting 5; BP's sitting 2 landed)
 
 **Files:**
 - Modify: `screens/agents/model.ts` (+ `model.test.ts`), `screens/agents/agents.tsx`, `screens/agents/agent.tsx` (+ their tests),
@@ -620,11 +769,11 @@ export function usageWords(usage: Schemas['TokenUsage'][] | undefined, now: Date
     many new pieces to the app as …"*; `resetsAt` tomorrow → *"…from 4:12pm tomorrow"* (`whenOf`'s day); `resetsAt` null when spent → the
     first sentence alone (D7.12); an unknown `counts` → skipped; **never *"of 500"*** (the allowed number never in the text).
   - ***Agents*** draws `counts` on each of their rows (after *Last used*), `spent` beneath, no chip; ours draw none. **The agent's page**
-    draws them under its lead.
+    draws them under its lead. **The walk** reads the mock's fixture with a spent `builds` (BP's).
 - [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `allowed` drawn (red); a zero drawn (red). Each restored.
 - [ ] **Step 5: Commit** `feat(web): Agents — what each agent of theirs did in the last day, and when a spent limit lifts`.
 
-## Task 8: *Start your agent*: which agent, the setup shown once, the prompt (sitting 5; BP's sittings 6 and 7 landed)
+## Task 9: *Start your agent*: which agent, the setup shown once, the prompt (sitting 6; BP's sittings 6 and 7 landed)
 
 **Files:**
 - Create: `packages/web/src/screens/agents/tools.ts`, `tools.test.ts`; `setup.ts`, `setup.test.ts`; `setup.tsx`, `setup.test.tsx`
@@ -632,17 +781,17 @@ export function usageWords(usage: Schemas['TokenUsage'][] | undefined, now: Date
   your agent*, the design's §12)
 
 **Interfaces:**
-- Consumes: BP's Task 1 block (read at Step 0, its strings corrected here **(S5)**); `@manifest/contract/openapi.json` (in the test
-  alone); `CopyButton` (`screens/preview/try-it-as.tsx`); Task 4's form.
+- Consumes: BP's Task 1 block (read at Step 0, its strings corrected here **(S6)**, X4's three answers in it); `@manifest/contract/openapi.json`
+  (in the test alone: its `x-manifest-alongside` `/mcp` entry, X3); `CopyButton` (`screens/preview/try-it-as.tsx`); Task 4's form.
 - Produces:
 
 ```ts
 // screens/agents/tools.ts (D7.7)
-/** Every Manifest read tool, by its operationId, plus the two composites: BP's rule, held to the contract by tools.test.ts. */
+/** Every Manifest read tool, by its operationId, and the composites: held to x-manifest-alongside's /mcp entry by tools.test.ts. */
 export const READ_TOOLS: readonly string[]
 // screens/agents/setup.ts — pure
 export type Client = 'claude-code' | 'codex' | 'another'
-/** The clients BP's Task 1 found connecting (S5); 'another' always. */
+/** The clients BP's Task 1 found connecting, and Codex only with a per-session variable (S6, D7.14); 'another' always. */
 export const CLIENTS: readonly Client[]
 export interface Copy { said: string; text: string; copyName: string }  // our sentence, their tool's text (mono), the copy's name
 export function setupOf(client: Client, context: { origin: string; key: string }): Copy[]
@@ -653,22 +802,27 @@ export function Setup(props: { client: Client; origin: string; secret: string; a
 ```
 
 - [ ] **Step 1: Tests, failing first.**
-  - **`READ_TOOLS`** (`tools.test.ts`, Node, importing `@manifest/contract/openapi.json`): equals, as a set, every operation whose
-    effective `security` (its own, else the document's) admits `delegatedToken` and whose method is `get`, **less `streamProjectEvents`**
-    (`x-manifest-websocket`), **plus `waitForBuild` and `waitForPerson`**; never `createCommit`, `deploy` or any `DELETE`. A contract that adds
-    a `GET` turns it red until the list is updated (its control: delete one name, red).
-  - **`setupOf`, each client exactly as BP's block says (S5)**, `origin` `https://app.manifest.internal` and key `mft_x_y`:
-    - `claude-code`: `[0]` *"Copy this into your terminal, once:"* and the block's command with the key in place of `$MANIFEST_TOKEN` (or,
-      if the block keeps the key in a variable, the block's two lines: the variable's, then the command — **as the block says**);
-      `[1]`, **only if the block gives a read rule**, *"So it reads without asking you each time, and asks before it changes anything:"*
-      and the rule naming `READ_TOOLS` as the block spells them (`mcp__manifest__getTree` …), **never `mcp__manifest` whole**; then *"Then
-      paste this into Claude Code:"* and `promptOf(app)`.
-    - `codex`: *"Add this to Codex's settings:"* (the table), *"and this to your terminal's settings:"* (the key's variable), the read rule
-      if any, *"Then paste this into Codex:"*; **absent from `CLIENTS`** if the block says *"not measured"*.
+  - **`READ_TOOLS`** (`tools.test.ts`, Node, importing `@manifest/contract/openapi.json`; X3, D7.7): equals, as a set, every operation
+    whose effective `security` (its own, else the document's) admits `delegatedToken`, that is not `x-manifest-websocket`, **that is not in
+    the `/mcp` entry's `notTools`**, and whose method is `get` — **plus the entry's `composites` marked `readOnly`**. No operation id is
+    named in the test as an exception. So `getOpenApiDocument` and `streamProjectEvents` are absent (BP's `notTools`), `waitForBuild` and
+    `waitForPerson` present, never `createCommit`, `deploy` or any `DELETE`. A document whose entry gains a non-tool, or a contract with a new
+    `GET`, turns it red until the list is updated (its control: delete one name, red).
+  - **`setupOf`, each client exactly as BP's block says (S6)**, `origin` `https://app.manifest.internal` and key `mft_x_y`:
+    - `claude-code`: `[0]` **D7.14's sentence for its scope** — *"Copy this into your terminal, once:"* (user scope) or *"Copy this into your
+      terminal, in the folder you'll start Claude Code from:"* (local) — and the block's command, **in the block's form that keeps the key
+      out of the shell's history**, the key in place of `$MANIFEST_TOKEN` exactly where the block puts it; `[1]`, **only if the block gives a
+      read rule**, *"So it reads without asking you each time, and asks before it changes anything:"* and the rule naming `READ_TOOLS` as the
+      block spells them (`mcp__manifest__getTree` …), **never `mcp__manifest` whole**; then *"Then paste this into Claude Code:"* and
+      `promptOf(app)`.
+    - `codex`: *"Add this to Codex's settings:"* (the table), ***"and this in the same terminal, before you start Codex:"*** (the key's
+      variable, for that session alone: D7.14), the read rule if any, *"Then paste this into Codex:"*; **absent from `CLIENTS`** if the block
+      says *"not measured"*, or that its variable lives only in a profile.
     - `another`: *"It reaches Manifest's tools at"* `https://app.manifest.internal/mcp`; *"and sends this with every request:"*
       `Authorization: Bearer mft_x_y`; the prompt.
     - **Every copy's address is `origin` + `/mcp`**; in mock mode `http://127.0.0.1:7105/mcp`; **the laptop's certificate in none** (Q1);
-      the key in exactly the copies the block puts it in, **never in the prompt** (Review Focus 1).
+      the key in exactly the copies the block puts it in, **never in the prompt** (Review Focus 1); **no copy says *"terminal's settings"***
+      or writes the key into a profile (D7.14).
   - **`promptOf`**: exactly the design's §4 words for *Reading responses*; a name with `"` kept as typed; **no `mft_`, no id, no project id**;
     `machineryIn(promptOf(app))` empty **including mono**; none of *blueprint*, *knowledge pack*, *sandbox*, *staging*.
   - **The form**: *Start your agent* (the heading) and *"For an agent you run yourself, such as Claude Code or Codex."*; the three choices
@@ -680,32 +834,40 @@ export function Setup(props: { client: Client; origin: string; secret: string; a
     [Done] forgets it all. **Review Focus 1**: [Copy the prompt] writes no `mft_` to the clipboard (a fake `navigator.clipboard`);
     `sessionStorage` and `localStorage` empty; `ours.keepAgent` sent `{ tokenId, name, expiresAt }` alone; after [Done] and after a
     re-render from a reload, no `mft_` anywhere in the document; **a refused mint** says F6b's *"We couldn't make it just now. Nothing has
-    changed."* and draws no setup.
+    changed."* and draws no setup. **Review Focus 6**: the read rule's copy is drawn only beside its sentence, and names no write.
   - **At 375**: every copy's block wraps inside its card (`overflow-wrap: anywhere`; the walk measures no sideways scroll).
 - [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** the key in the prompt (red on Review Focus 1's tests); `mcp__manifest`
-  whole in the rule (red); the certificate's line in a copy (red). Each restored. **Walk it** (1440, 375) against the mock with BP's
-  fixtures: each client, each copy, [Done].
+  whole in the rule (red); a `notTools` entry left in `READ_TOOLS` (red); the certificate's line in a copy (red); Codex's variable in a
+  profile (red). Each restored. **Walk it** (1440, 375) against the mock with BP's fixtures: each client, each copy, [Done].
 - [ ] **Step 5: Commit** `feat(web): Start your agent — which agent, its setup in its own words shown once, and a prompt without the key`.
+- [ ] **Close note:** where BP's block says a client's form **cannot** keep the key out of the shell's history, the sitting's entry records
+  it for Rich as a residual (D7.14), in one line, with the client and what the block says.
 
-## Task 9: The acceptance (sitting 6, alone; BP's sitting 8 window)
+## Task 10: The acceptance (sitting 7, alone; BP's sitting 8b window)
 
-- [ ] **Step 0:** the platform's landings (BP's sittings 1–8's contract, the mock's fixtures, its Task 8 Step 4's corrected block);
-  re-read `openapi.json`; restart `pnpm mock`.
+- [ ] **Step 0:** the platform's landings (BP's sittings 1–8a's contract, the mock's fixtures and its scripted `token.revoked`, its Task 8
+  Step 4's corrected block); re-read `openapi.json`; restart `pnpm mock`. **The prerequisites, checked before the window opens** (BF-M3,
+  X7): **the vulnerability database refreshed within seven days** (Rich's `make refresh-vulndb`, the network on: his to run); **`make
+  demo-production` green that day on driver 1**, so `launch-app` is launched and its owner is `instructor`. Either missing: the window waits,
+  said to Rich.
 - [ ] **Step 1: Against the mock and Mailpit.** `scripts/check-together.sh` and `.ts`, checks 1–10 (9: their agents' read; 10:
-  `token.revoked`'s one email). **Negative controls, each red on its own check**: a kept conversation token's commit listed as theirs; an
-  email to the revoker.
+  `token.revoked`'s one email), and the mock's own scripted `token.revoked` heard by our keeper (BP's Task 9). **Negative controls, each red
+  on its own check**: a kept conversation token's commit listed as theirs; an email to the revoker.
 - [ ] **Step 2: The whole-branch review** (a fresh reviewer, the most capable model, read-only, dispatched at the sitting's start), its
   findings fixed test-first.
-- [ ] **Step 3: On the real platform** (at Rich's word, in BP's sitting 8 window; our server in edge mode, said; `instructor` and
-  `colleague`; the laptop's `NODE_EXTRA_CA_CERTS` set in the agent's shell by the walk's own steps, never on a screen). A walk,
-  `scripts/walk/byoa-7100.ts` (built as `together-7100.ts` is, step by step, its first run its proof; `tidy` first, ORIENTATION §7 item 7):
-  `make` an app (a slug never used; a real repository Rich deletes); as `instructor` on *Agents*: *Claude Code*, *Build and try it out*,
-  [Make it]; **the copied command run in a scratch shell and the copied prompt given to a real Claude Code** with a small change asked;
-  *Conversations* shows *"Your agent 'Claude Code'"* and *"… is working on it too"* while it works; its page says *changed*, *built*, *put
-  … on your trying-out address*; it asks to let students have it (a launched app: `launch`) — the card names the version; *[Yes, once]*
-  with the step-up (typed by the walk at Rich's word); it retries once and it goes through; as `colleague`, an agent of their own made;
-  as `instructor`, it revoked; `colleague`'s email in Mailpit word for word; the last day's counts on its row.
-- [ ] **Step 4: Rich's click, with BP's** (the design's §0 *Success*, steps 1–4).
+- [ ] **Step 3: On the real platform** (at Rich's word, in BP's sitting 8b window, after BP's fix wave and its own clicks; our server in edge
+  mode, said; `instructor` and `colleague`). **Every client this step runs is a throwaway's** (D7.15, X2): Claude Code with
+  `CLAUDE_CONFIG_DIR=<scratchpad>/claude-config` (and Codex, if offered, with `CODEX_HOME=<scratchpad>/codex-home`), the laptop's
+  `NODE_EXTRA_CA_CERTS` set in that shell alone, **all of it removed at the step's end**; **Rich's own configuration is never touched**. A
+  walk, `scripts/walk/byoa-7100.ts` (built as `together-7100.ts` is, step by step, its first run its proof; `tidy` first, ORIENTATION §7
+  item 7), **on `launch-app`**: as `instructor`, the app opened in our page (our watch minted); on *Agents*: *Claude Code*, *Build and try
+  it out*, [Make it]; **the copied command run in the throwaway shell and the copied prompt given to that Claude Code** with a small change
+  asked; *Conversations* shows *"Your agent 'Claude Code'"* and *"… is working on it too"* while it works; its page says *changed*,
+  *built*, *put … on your trying-out address*; it asks to let students have it — the card names the version; *[Yes, once]* with the step-up
+  (typed by the walk at Rich's word); it retries once and it goes through (*"Let your students have the version from …"* on its page); as
+  `colleague`, an agent of their own made; as `instructor`, it revoked; `colleague`'s email in Mailpit word for word; the last day's counts
+  on its row.
+- [ ] **Step 4: Rich's click, with BP's**, by his hand and in his own configuration (the design's §0 *Success*, steps 1–4, on `launch-app`).
 - [ ] **Close:** the gates twice; the dated entry; this table; ORIENTATION; the roadmap. **F7 is executed only when Step 4 is done.**
 
 ---
@@ -713,13 +875,28 @@ export function Setup(props: { client: Client; origin: string; secret: string; a
 ## What this plan does not build
 
 The design's §13, whole: anything of Phase 5; an agent thinking on a Manifest key; stopping their agent short of revoking it; their
-agent's own words on any screen, and its acts in *What happened* or *Since you were last here* (but its revoke, Task 6); the rate at mint,
+agent's own words on any screen, and its acts in *What happened* or *Since you were last here* (but its revoke, Task 7); the rate at mint,
 and quotas a person sets; revoking our own agents from *Agents*; a downloadable settings file; a prompt carrying the key. **And here:** a
-table of their agents' acts (history is one, D7.1); `madeThrough.tokenId` (FE-61, (b)).
+table of their agents' acts (history is one, D7.1); `madeThrough.tokenId` (FE-61, (b)); **a toolkit our agents choose by themselves** (Task 5
+reads exactly what `Blueprint.toolkits` names).
 
 ---
 
 ## What executing this plan found
+
+### 2026-10-13 — The plan revised to BR's review (session `manifest-app-byoa-plan`, the BYOA planning run's BF, documents only)
+
+Revised from 21:37 PDT to BR's fresh review (manifest `1fa72d6`: approve with the fixes) and Rich's X1 (a) (`327ca2f`). **Ten tasks in seven
+sittings** (nine in six before): **Task 5**, our building agent reading each toolkit's pack, is new, its own sitting 4; Tasks 5–9 became 6–10
+and sittings 4–6 became 5–7. **Eleven findings fixed, none argued** (*What the review found, and where it went*); BF-M3's fixture is
+`launch-app` (`make demo-production`'s), agreed with BP, where BR named `make demo-launch`'s. **Agreed with BP** (`manifest-byoa-plan`,
+~21:40): its Task 6 splits into 6a (sitting 4: the toolkits served, the mock's fixtures with them) and 6b (the slimming, gated on our Task 5
+having landed, at the open of its 8a or after); `x-manifest-alongside`'s `/mcp` entry publishes `notTools` (`streamProjectEvents`,
+`startAgentSession`, `getOpenApiDocument`) and `composites` from its Task 7 (sitting 5); the mock's `Token.usage` and `revokedBy` with its
+sittings 2–4 and a scripted `token.revoked` with its Task 9; the shared window is its 8b with our sitting 7, on `launch-app`. **One departure
+for Rich**: the design's §3 *"and this to your terminal's settings:"* becomes *"and this in the same terminal, before you start Codex:"*
+(D7.14: a profile would keep the key past its token), and Claude Code's line names the folder where its scope is per directory. The design
+is annotated under §6a (BF-M4), not rewritten. **No code changed; no Vitest ran.** Next: Rich approves both plans.
 
 ### 2026-10-13 — The plan written (session `manifest-app-byoa-plan`, the BYOA planning run's BF, documents only)
 
