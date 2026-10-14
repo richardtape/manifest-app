@@ -1,6 +1,6 @@
 # W8: a change that ends, a guard that waits for a model that pauses, plans on the capable model, and *Something else*
 
-**Status:** WRITTEN 2026-10-14, ~14:05 PDT, by `manifest-app-w8`, job W8 of the second coordinated run (coordinator
+**Status:** WRITTEN 2026-10-14, ~13:33 PDT, by `manifest-app-w8`, job W8 of the second coordinated run (coordinator
 `manifest-coord4`), **at its Step 0, before any code**. Built in the worktree `manifest-app-w8`, branch `w8-lead-loop`, from our
 `c92def2`; contract 1.9.0 (adopted `299c4b0`). The code in mock mode; its proof on 7100 in edge mode, after the merge.
 
@@ -88,9 +88,11 @@
 6. **Plans on the capable model.** `planModel`'s default becomes `default-chat-large`: used when the session offers it, else
    `modelFor`'s order (`default-chat-large`, `default-chat`, `default-chat-onprem`), else our `PLAN_MODEL_NONE` — the floor unchanged.
    `MANIFEST_APP_PLAN_MODEL` still names another. The assessment's suggestions read the same setting, as at Rich's demo.
-7. ***Something else* is chosen for them only when nothing is on its way and nothing will be offered.** Names arrived and not yet
-   checked are on their way; and *Something else* chosen by `alone`, not by them, gives way when names are offered, unless they have
-   typed a name.
+7. ***Something else* is chosen for them only when nothing is on its way and nothing will be offered.** The naming step *done* with
+   its names not yet here, or not yet checked, is names on their way (our server sends the step's end, then the state that carries
+   them: `api/work.ts`); a step that never ends (a restart) leaves nothing waiting, as Review Focus 3 asks. And *Something else*
+   chosen by `alone`, not by them, gives way when names arrive after all (the stream reconnected while the work went on), unless
+   they have typed a name. *(Corrected at the review: the first half was written so here and built only after its Minor 6.)*
 
 **No new words for faculty.** The lead's prompt is the model's; nothing a person reads changes.
 
@@ -125,4 +127,57 @@ platform session, **one build or change on sol**, read from the trace (`longestQ
 
 ## What was built
 
-*(Written at the close.)*
+*Written 2026-10-14 by `manifest-app-w8`, in the worktree, before the merge; the proof's record follows it.*
+
+- **`3588d32` — part 1, a change ends** (Decisions 1–4): `RunDetail.committed` (each landed commit's sha, account and files, kept
+  with the run); the lead's view draws it under *"What you have committed this round:"*; `wrote()` keeps each written file at the
+  front of the view as written, and `readTree` drops every shown file when the tree moved under us; `LEAD_PROMPT`'s end rule
+  (*"When what we agreed is committed (the pages of a new app, or what a change or a fix asks for), answer done: never commit the
+  same change again."*), its read rule (*"A file you committed this round stays in your view as you wrote it: you need not read it
+  again."*), and `CHANGE_PARAGRAPH`'s *"Once what it asks for is committed, answer done."*; `done`'s own line says *what we agreed
+  is committed*. Five tests red first.
+- **`6970e13` — part 2, the stall guard** (Decision 5): `Received.longestQuietMs` in every model row of the trace; quiet as long as
+  the wait for the first word (rounds 120 s, asking 60 s). Red first.
+- **`701fd8f` — part 3, plans on the capable model** (Decision 6): `Config.planModel` defaults to `default-chat-large`. Red first.
+- **`3daa634` — part 4, *Something else*** (Decision 7's second half). Red first.
+- **`03519e5` — the review's fixes** (below): `RunDetail.unfixed` and `NOTHING_SINCE` (I1); `docs/plan.md` dropped from the view
+  after our own commit of their words (Minor 2); the claims softened (Minor 3); `COMMITTED_CAP` (Minor 4); `namesComing` (Minor 6,
+  Decision 7's first half). Each red first.
+
+### The review
+
+A fresh read-only review of the branch (a subagent of this session; no tests run): **no Critical. One Important — I1:** after a
+failed build (`backToPages(fix)`, or the tries' *Carry on*) the run kept `committed` but set `landed` false, and the failure lived only
+in `last`: one read later the lead saw what it had committed and the rule to answer done, answered done, and was refused *"Nothing is
+committed yet in this round"*, which its view contradicted — three such refusals end the round `ROUND_MOVES`. **Fixed:** what failed
+is kept (`unfixed`) and said under what it committed, *"Since your last commit, this failed, and nothing is committed after it:"* …
+*"Fix it with a commit, then answer done."*, until a commit lands; a done before then is told *"Nothing is committed since it failed:
+fix it with a commit, then answer done."* **Minors:** 2 (`noteTheirWords` left a `docs/plan.md` the lead had read shown as it was)
+fixed; 3 (*"in the app now, as you wrote it"* overclaims after someone else's commit or a restart) fixed by saying less; 4 (the
+committed section unbounded in the view's head) fixed, 4,000 characters, the newest kept and the oldest counted; 5 (one of part 4's
+tests passes without the fix) kept as the guard it is; 6 (Decision 7's first half unbuilt, a frame of *Something else* alone and its
+field focused, then unmounted) fixed at the root; 7 (`client.ts`) none — two silences are not counted by design: the one before a
+stream breaks mid-answer, and the one before its normal end; 8 (pre-existing, not W8's) recorded as **m204**. C3: nothing new reaches
+a faculty member (`RunDetail.committed` and `unfixed` are not sent to the page: `api/round-state.ts` names its fields).
+
+### Negative controls (each broken once, its test seen red, the file restored)
+
+Part 1: the section never drawn (three tests red); the commits kept in memory only, never with the run (the restart's test alone red);
+a written file dropped, as before (two red); files kept across someone else's commit (the conflict's red); the change paragraph's
+end gone (red); the rules' *never again* gone (red). Part 2: a round's quiet back to 30 s (four red: the bound, sol's pause, the two
+stalls past 120 s); asking's back to 30 s (the bound, and the plan's 45-s pause); the gaps never measured (four red); the silence it
+was cut for left out (the two stalls red). Part 3: the default back to `default-chat` (its three tests, seen red first). Part 4 and
+Minor 6: the step's end not names on their way (red); *Something else* never giving way (red); giving way over a typed name (red).
+The review's: the failure not kept; the tries' *Carry on* not saying it; done told *"nothing is committed yet"*; a landed commit
+leaving the failure said; `docs/plan.md` shown as it was; no room kept — each red.
+
+### Gates
+
+**`pnpm test` twice under FREE on `03519e5`'s tree: 3595 tests in 118 files, both clean** (14:00:57–14:01:24 PDT); `pnpm typecheck`
+and `pnpm lint` clean; `prettier --check` clean on every file of ours. **The acceptance in mock mode**, at `manifest-coord4`'s
+*"7105 AND 7102 ARE YOURS"* (7105 already down): `pnpm dev:mock` from the worktree at `03519e5` on a fresh `.data`, the mock as it was
+(main checkout, default stage): **seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, together 10 + 13, keeping
+8 + 12** (14:02:15–14:06:42 PDT); then the mock restarted from the main checkout at `drafted` with its request log, **`check-clocks.sh`
+9/9** (14:07:26). Our server's log held no `FOREIGN KEY` or `INTERNAL`. The database kept as `app-w8-acceptance.sqlite` in the main
+checkout's `.data`; the mock back at its default stage from the main checkout, left up; our mock-mode server stopped, 7105 left
+down. Mock mode's model is the walk-through's, so the lead's new view is seen in its tests alone: the proof is 7100's.

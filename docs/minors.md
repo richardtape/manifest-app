@@ -268,6 +268,7 @@ dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adopt
 | m201 | W7's review, Minor 2 | **"It kept stopping" after one exit**: the platform also stops replacing when a replacement is refused before it starts (its `exit_stopped` Incident says *"replacing it was refused"*), after a single exit; our words say it *kept stopping* — W4's approved band and email (`3a94028`) and W7's alike. The keeper cannot read the Incident at `high`, and no event says which; FE-62's `cause` would not either. | `packages/server/src/keeping/words.ts` (`unreachable.stopped`, `oneShort`), `web/src/words.ts` (`downStopped`, `oneShort`). | S | faculty-visible |
 | m202 | W7's review (optional) | **"The rest still serves" is any routed answer**: a member failing its health check but still running is an exit to the platform (a minute of failed passes) and is never killed; if the edge still routes it now and then, our look's answer could be that member's, not the rest's. The probe could keep `x-manifest-instance` and count only a member not heard exiting. | `packages/server/src/keeping/probe.ts`, `keeper.ts` (`settleShort`). | S | robustness |
 | m203 | W7's review, Minor 3 | **A fall's line can miss *Since you were last here***: `keeping.unreachable` is dated by the first miss but written a minute or more later (or after a restart), so a visit in between never shows it there (the history does). W7's own line is dated by the look that wrote it. | `packages/server/src/keeping/keeper.ts` (`changed`). | S | faculty-visible |
+| m204 | W8's review (pre-existing) | **A commit that landed with its answer lost** (a restart, or the connection cut after the platform wrote it): the round never hears it, so `RunDetail.committed` lacks it and `landed` may be false; the next leg's tree read clears the view rightly, but the lead's recommit is `SOURCE_NOTHING_TO_COMMIT` (its files already so) while its done is refused as nothing committed, so the round cannot end but by its moves. A commit refused as leaving every file as it was could count as landed when the tree's head moved since the round last knew it. | `packages/server/src/build/round.ts` (`movesFor`'s `done` guard, `unchanged`), `build/moves.ts` (`commit`). | S | robustness |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -1723,6 +1724,17 @@ could still reach it."* and the email *"<App>: running one copy short"* / *"Your
 the next time a version reaches your students. What happened is on its page:"*
 
 **New:** m200–m203 (*Still true*, above), from its fresh review.
+
+### 2026-10-14 — W8: the lead's change-round loop, the stall guard for a model that pauses, plans on the capable model, *Something else* (`manifest-app-w8`, the second coordinated run, mock mode, then 7100)
+
+**Who asked:** `manifest-coord4`, the second coordinated run's job W8, at Rich's *"We definitely need to make a note to fix this
+behaviour. This seems fundamental to the app working."* (manifest `e2377ab`), `72a5c3e` (sol's stall) and `5fad350` (W8's scope,
+under his delegation). The record: [`plans/2026-10-14-w8-the-leads-loop.md`](./plans/2026-10-14-w8-the-leads-loop.md).
+
+**No minor closed.** W5's finding 3 (*Something else* kept selected when the names arrive) fixed as part 4, never a numbered minor.
+**Ours, for Rich: no new words** (the lead's prompt is the model's).
+
+**New:** m204 (*Still true*, above), from its fresh review.
 
 ## Accepted as they are, by Rich
 
