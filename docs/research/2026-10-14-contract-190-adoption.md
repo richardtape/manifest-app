@@ -221,8 +221,14 @@ finding was checked in the code before it was acted on; none was argued.
 ## Gates
 
 **`pnpm test` twice under FREE on `5716eb8`: 3550 tests in 118 files, both clean** (05:19:41–54 and 05:19:58–05:20:11 PDT);
-`pnpm typecheck` and `pnpm lint` clean; `prettier --check` clean on every file of ours. The acceptance scripts in mock mode:
-below, once `manifest-coord3` grants 7105.
+`pnpm typecheck` and `pnpm lint` clean; `prettier --check` clean on every file of ours. **The acceptance in mock mode**, at
+`manifest-coord3`'s *"7105 is yours"* (05:22, beside A1 sitting 8's demos): main's resting trees stopped by pid; `pnpm mock` and
+`pnpm dev:mock` from the worktree at `5716eb8` on a fresh `.data`: **seeing 8/8, going-live 8/8, slice 8/8, describing 18/18,
+building 12/12, together 10 + 13, keeping 8 + 12** (05:22:55–05:27:17; `check-keeping.sh`'s check 7 in the platform's order, as
+the review's Issue 4 corrected it), then the mock at `drafted` with its request log and **`check-clocks.sh` 9/9** (05:27:44). Our
+server's log held no `FOREIGN KEY` or `INTERNAL`. The mock streams no `instance.exited` and no registration event, so FE-4's
+overlap, 3b, m177 and m178 are seen in their tests alone (W5's walk on 7100 sees a member killed). Its database is kept as
+`app-w4-190-acceptance.sqlite`. Main's mock mode restored from the main checkout (05:28) and both ports handed back.
 
 ## Words, ours, for Rich
 
