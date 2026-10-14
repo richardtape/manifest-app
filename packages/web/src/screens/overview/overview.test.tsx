@@ -645,7 +645,11 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
   })
 
   it('the band, when our server says the live address is down: its words and Start it again, a press here (Task 10)', async () => {
-    ours({ needs: [{ kind: 'down', app, from: AT, owner: true }] })
+    ours({
+      needs: [
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
+      ],
+    })
     await open(`/apps/${SLUG}`)
     const band = await screen.findByRole('region', { name: k.band.label })
     expect(band.textContent).toContain(k.band.down(PROJECT.name, '10:03am'))
@@ -654,8 +658,50 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
     expect(machineryIn(document.body.textContent ?? '')).toEqual([])
   })
 
+  it("contract 1.9.0: down while the platform starts it again: we say so, and no press, an owner's included (FE-4's overlap)", async () => {
+    ours({
+      needs: [
+        { kind: 'down', app, from: AT, owner: true, replacing: true, stopped: null },
+      ],
+    })
+    await open(`/apps/${SLUG}`)
+    const band = await screen.findByRole('region', { name: k.band.label })
+    expect(band.textContent).toContain("We're starting it again.")
+    expect(within(band).queryByRole('button')).toBeNull()
+    expect(within(band).queryByRole('link')).toBeNull()
+  })
+
+  it('contract 1.9.0: down after the platform stopped replacing it: its agent (the Incident that says so) and Start it again, both presses here (manifest 3a94028)', async () => {
+    ours({
+      needs: [
+        {
+          kind: 'down',
+          app,
+          from: AT,
+          owner: true,
+          replacing: false,
+          stopped: { incidentId: 'n-stop' },
+        },
+      ],
+    })
+    await open(`/apps/${SLUG}`)
+    const band = await screen.findByRole('region', { name: k.band.label })
+    expect(band.textContent).toContain(
+      'It kept stopping, so we stopped starting it again.',
+    )
+    expect(band.textContent).not.toContain(k.band.downOwner)
+    expect(
+      within(band).getByRole('button', { name: 'Give this to your agent' }),
+    ).toBeTruthy()
+    expect(within(band).getByRole('button', { name: k.band.startAgain })).toBeTruthy()
+  })
+
   it('a helper: the same words, who can start it again, and no press (Review Focus 5)', async () => {
-    ours({ needs: [{ kind: 'down', app, from: AT, owner: false }] })
+    ours({
+      needs: [
+        { kind: 'down', app, from: AT, owner: false, replacing: false, stopped: null },
+      ],
+    })
     await open(`/apps/${SLUG}`)
     const band = await screen.findByRole('region', { name: k.band.label })
     expect(band.textContent).toContain(k.band.downHelper)
@@ -674,7 +720,11 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
   })
 
   it('back from signing in again (then=start-again): said, the same button, never pressed by itself, and the address without it (Decision 10)', async () => {
-    ours({ needs: [{ kind: 'down', app, from: AT, owner: true }] })
+    ours({
+      needs: [
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
+      ],
+    })
     const s = await open(`/apps/${SLUG}?then=start-again`)
     const band = await screen.findByRole('region', { name: k.band.label })
     expect(band.textContent).toContain(words.goingLive.letIn.again)
@@ -881,7 +931,7 @@ describe('F6 Task 11: end of term on the Overview (moment 20, design §5)', () =
     const app = { projectId: fixtures.PROJECT_ID, name: PROJECT.name, slug: SLUG }
     const AT = '2026-10-01T17:03:00.000Z'
     quiet(false, [
-      { kind: 'down', app, from: AT, owner: true },
+      { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
       { kind: 'answering-again', app, from: AT, to: '2026-10-01T17:07:00.000Z' },
       { kind: 'change-failed', app, incidentId: 'inc-1', at: AT, owner: true },
       { kind: 'question', app, conversationId: 'c-1', title: 'Word count', since: AT },

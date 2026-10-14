@@ -155,6 +155,13 @@ export const mailWords = {
     subject: (app: string) => `${app}: your students can't reach it`,
     body: (app: string, from: string) =>
       `Your students can't reach ${app}, since ${clockOf(from)} on ${dayOf(from)}. We can see that, not why. Starting it again usually fixes it, and you can do that from its page:`,
+    /**
+     * Contract 1.9.0 (`manifest-coord3`'s decision under Rich's delegation, manifest 3a94028): the
+     * platform tried to start it again and stopped (three times this hour, or refused), so never
+     * "usually fixes it": what happened to their agent first, then Start it again. Ours, for Rich (W4).
+     */
+    stopped: (app: string, from: string) =>
+      `Your students can't reach ${app}, since ${clockOf(from)} on ${dayOf(from)}. It kept stopping, so we stopped starting it again: something in it needs changing first. From its page you can give what happened to your agent, then start it again once it's changed:`,
   },
   answering: {
     subject: (app: string) => `${app} is answering again`,
@@ -391,6 +398,18 @@ export const mailWords = {
       `${app}: your request to UBC's identity team came back from the Manifest team`,
     body: (app: string, title: string) =>
       `The Manifest team handed back the request about the new detail "${title}" needs for ${app}, unsent. They'll be in touch about why. You can ask again from the conversation:`,
+  },
+  /**
+   * MINORS m177 (FE-60, contract 1.9.0), ours, for Rich: another detail's change, answered by UBC or
+   * handed back by the Manifest team, to the person whose work stopped for a detail it did not ask
+   * for: theirs can be asked for now.
+   */
+  detailFreed: {
+    subject: (app: string) => `${app}: you can ask for the new detail now`,
+    answered: (app: string, title: string) =>
+      `UBC's identity team answered another request for ${app}, not the one for the new detail "${title}" needs. You can ask for it now, from the conversation:`,
+    returned: (app: string, title: string) =>
+      `The Manifest team handed back another request for ${app}, not the one for the new detail "${title}" needs. You can ask for it now, from the conversation:`,
   },
   aDay: {
     subject: (app: string) => `${app}: still waiting for you`,

@@ -31,7 +31,14 @@ describe('the band (NeedsBand)', () => {
   it('each need is a line naming its app, with its button', () => {
     const needs: PageNeed[] = [
       { kind: 'question', app, conversationId: 'c-1', title: 'Word count', since: AT },
-      { kind: 'down', app: other, from: AT, owner: true },
+      {
+        kind: 'down',
+        app: other,
+        from: AT,
+        owner: true,
+        replacing: false,
+        stopped: null,
+      },
       { kind: 'answering-again', app, from: AT, to: '2026-10-01T17:07:00.000Z' },
       { kind: 'change-failed', app, incidentId: 'n', at: AT, owner: true },
       { kind: 'going-live', app: other },
@@ -59,7 +66,12 @@ describe('the band (NeedsBand)', () => {
 
   it('a helper sees the same words, who can start it again, and no button (Review Focus 5)', () => {
     render(
-      <NeedsBand needs={[{ kind: 'down', app, from: AT, owner: false }]} timeZone={TZ} />,
+      <NeedsBand
+        needs={[
+          { kind: 'down', app, from: AT, owner: false, replacing: false, stopped: null },
+        ]}
+        timeZone={TZ}
+      />,
     )
     const band = screen.getByRole('region', { name: b.label })
     expect(band.textContent).toContain(b.downHelper)

@@ -179,6 +179,19 @@ export function needWords(
       }
     case 'down': {
       const said = b.down(name, clockWords(need.from, timeZone))
+      // Contract 1.9.0: the platform is starting it again itself: nobody's press (FE-4's overlap).
+      if (need.replacing) return { says: `${said} ${b.downReplacing}`, button: null }
+      // And when it has stopped (manifest 3a94028): the stop, never "usually fixes it"; the owner to their
+      // agent first (the Incident that says so), then Start it again, both on the app's page.
+      if (need.stopped !== null) {
+        const stopped = b.downStopped(name, clockWords(need.from, timeZone))
+        return need.owner
+          ? {
+              says: `${stopped} ${b.downStoppedOwner}`,
+              button: { label: b.giveIt, href: appPath(need.app) },
+            }
+          : { says: `${stopped} ${b.downHelper}`, button: null }
+      }
       return need.owner
         ? {
             says: `${said} ${b.downOwner}`,

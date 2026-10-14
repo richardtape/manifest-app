@@ -362,6 +362,14 @@ export const words = {
       alsoDrops: (what: string) =>
         `It also stops asking UBC’s identity team for ${what}.`,
       alsoMoves: 'It also changes where people come back to after they sign in or out.',
+      /**
+       * MINORS m177 (FE-60, contract 1.9.0), ours, for Rich: a request with the Manifest team or UBC
+       * that does not ask for this detail (another one), with its days as F5b says them, and when
+       * this one can be asked.
+       */
+      otherTeam: 'Another request is with the Manifest team',
+      otherUbc: 'Another request is with UBC’s identity team',
+      otherAfter: 'This one can be asked for once that’s answered.',
       /** D14.1: the draft asks for a detail the card did not name; nothing was sent. */
       somethingElse:
         'What it needs from UBC’s identity team has changed, so nothing was sent. Read it again, then ask.',
@@ -737,6 +745,18 @@ export const words = {
         `${app}: your students can't reach it, since ${since}. We can see that, not why.`, // ✓
       downOwner: 'Starting it again usually fixes it.', // ✓
       downHelper: 'An owner can start it again.', // ✓
+      /**
+       * Contract 1.9.0 (FE-4's overlap): the platform is starting it again itself (a live member
+       * stopped), so nobody is offered the press meanwhile. Ours, for Rich (W4).
+       */
+      downReplacing: "We're starting it again.",
+      /**
+       * Contract 1.9.0 (`manifest-coord3`'s decision under Rich's delegation, manifest 3a94028): the
+       * platform tried to start it again and stopped, so never "usually fixes it". Ours, for Rich (W4).
+       */
+      downStopped: (app: string, since: string) =>
+        `${app}: your students can't reach it, since ${since}. It kept stopping, so we stopped starting it again.`,
+      downStoppedOwner: 'Give it to your agent, then start it again once it’s changed.',
       startAgain: 'Start it again', // ✓
       answering: (app: string, since: string, howLong: string) =>
         `${app}: answering again since ${since}. It was down for ${howLong}.`, // ✓

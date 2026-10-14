@@ -100,6 +100,8 @@ export interface KeepingStatements {
   heldOf(projectId: string, ids: string[]): string[]
   /** True when this call claimed it (state `sending`, its words kept); false when it was ever claimed. */
   claimEmail(outgoing: Outgoing): boolean
+  /** Whether any email about this happening (`<projectId>:<what>`) was ever claimed, for anyone. */
+  emailedAbout(happening: string): boolean
   emailDone(key: EmailKey, state: 'sent' | 'failed', tries: number): void
   /** Claimed, never finished: a restart's to finish, words and all (Review Focus 1). */
   emailsUnfinished(): Outgoing[]
@@ -398,6 +400,13 @@ export function keepingStatements(
           now(),
         )
       return changes === 1
+    },
+
+    emailedAbout(happening) {
+      return (
+        db.prepare('select 1 from emails where happening = ? limit 1').get(happening) !==
+        undefined
+      )
     },
 
     emailDone(key, state, tries) {

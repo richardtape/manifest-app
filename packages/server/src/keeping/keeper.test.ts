@@ -153,13 +153,24 @@ const OFF: Probed = { status: 410, routed: false }
 function fakeProbe() {
   const asked: string[] = []
   let answer = UP
+  let gate: Promise<void> | undefined
   return {
     probe: async (url: string) => {
       asked.push(url)
+      if (gate !== undefined) await gate
       return answer
     },
     asked,
     answer: (next: Probed) => void (answer = next),
+    /** The next looks stay out until released: a probe still out while events arrive. */
+    hold() {
+      let release: () => void = () => undefined
+      gate = new Promise((resolve) => (release = resolve))
+      return () => {
+        gate = undefined
+        release()
+      }
+    },
   }
 }
 
@@ -1169,7 +1180,12 @@ describe('the emails (Task 5: D3, once each)', () => {
 
 describe("contract 1.9.0: an exit's Incident is never \"a change didn't go live\" (FE-4's overlap, A1)", () => {
   const LAUNCHED = '2026-09-30T17:00:00.000Z'
-  const PERSON = { id: ALICE, name: 'Alice Instructor', asAdministrator: false }
+  const PERSON = {
+    name: 'Alice Instructor',
+    asAdministrator: false,
+    reason: null,
+    token: null,
+  }
   const CHANGE = "Reading responses: a change didn't go live"
 
   /** A launched app, handed, its first replay over: what follows is news. */
@@ -1220,6 +1236,28 @@ describe("contract 1.9.0: an exit's Incident is never \"a change didn't go live\
           nextInSeconds: 0,
         }),
       ),
+    )
+    await settle()
+    expect(t.sent).toEqual([])
+  })
+
+  it("a replacement the platform starts with no exit heard (after a person's deploy, or its restart) that fails: nobody told, though replacing had stopped (the review's Issue 3)", async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(1, 'incident.opened', production('i-live', { incidentId: 'n-1' })),
+    )
+    t.handlers.event(
+      event(
+        2,
+        'instance.exited',
+        production('i-live', { replacement: 'stopped', nextInSeconds: null }),
+      ),
+    )
+    t.handlers.event(
+      event(3, 'instance.failed', production('i-silent', { state: 'failed' })),
+    )
+    t.handlers.event(
+      event(4, 'incident.opened', production('i-silent', { incidentId: 'n-2' })),
     )
     await settle()
     expect(t.sent).toEqual([])
@@ -2152,6 +2190,61 @@ describe('your work is waiting (Decision 14)', () => {
       expect(t.sent[1]!.text).not.toContain('/conversations/')
     })
 
+    describe('m177 (FE-60, contract 1.9.0): a change for another detail', () => {
+      const filedFor = (t: { store: Store }, requested: string[]) =>
+        kept(t, 'iam_registration.submitted', {
+          environment: 'production',
+          changeRequest: true,
+          requestedAttributes: requested,
+        })
+      const sentFor = (t: { store: Store }, requested: string[]) =>
+        kept(t, 'iam_registration.sent', {
+          environment: 'production',
+          sentFrom: 'active',
+          requestedAttributes: requested,
+        })
+      const FREE_SUBJECT = 'Reading responses: you can ask for the new detail now'
+
+      it('UBC answered a change for another detail: its person is told they can ask now, never that UBC answered about theirs', async () => {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+        filedFor(t, ['eduPersonAffiliation'])
+        t.open()[0]!.handlers.event(recorded(30))
+        await settle()
+        const bobs = t.sent.filter((one) => one.to === 'bob@example.test')
+        expect(bobs.map((one) => one.subject)).toEqual([FREE_SUBJECT])
+        expect(bobs[0]!.text).toContain(
+          `UBC's identity team answered another request for Reading responses, not the one for the new detail "${t.conversation.title}" needs. You can ask for it now, from the conversation:`,
+        )
+        expect(bobs[0]!.text).toContain(
+          `${ORIGIN}/apps/reading-responses/conversations/${t.conversation.id}`,
+        )
+        expect(bobs[0]!.text).not.toContain('answered about')
+      })
+
+      it('UBC answered the change for its own detail: D14.5, as before', async () => {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+        filedFor(t, ['sn', 'eduPersonAffiliation'])
+        t.open()[0]!.handlers.event(recorded(31))
+        await settle()
+        const bobs = t.sent.filter((one) => one.to === 'bob@example.test')
+        expect(bobs.map((one) => one.subject)).toEqual([
+          "Reading responses: UBC's identity team answered",
+        ])
+      })
+
+      it('the Manifest team handed back a change for another detail: its person is told they can ask now, never that theirs came back', async () => {
+        const t = await waiting('building', 'needs-you', { needs: DETAIL, person: BOB })
+        sentFor(t, ['eduPersonAffiliation'])
+        t.open()[0]!.handlers.event(handedBack(32))
+        await settle()
+        const bobs = t.sent.filter((one) => one.to === 'bob@example.test')
+        expect(bobs.map((one) => one.subject)).toEqual([FREE_SUBJECT])
+        expect(bobs[0]!.text).toContain(
+          `The Manifest team handed back another request for Reading responses, not the one for the new detail "${t.conversation.title}" needs. You can ask for it now, from the conversation:`,
+        )
+      })
+    })
+
     it('m176: an owner whose work waits is told the once, of their work', async () => {
       const t = await waiting('building', 'needs-you', { needs: DETAIL })
       withTeam(t)
@@ -2350,6 +2443,194 @@ describe('the live-address watch (Task 6: Decision 8, design §4)', () => {
     expect(ours(t)).toEqual([])
     expect(t.sent).toEqual([])
     expect(t.keeper.outage(P1)).toEqual({ state: 'off' })
+  })
+
+  describe("contract 1.9.0: while the platform replaces a live member that stopped (FE-4's overlap)", () => {
+    /** Heard now, by the keeper's own clock. */
+    const now = (t: ReturnType<typeof setUp>, one: ProjectEvent): ProjectEvent => ({
+      ...one,
+      at: t.now().toISOString(),
+    })
+    const production = (more: Record<string, unknown>) => ({
+      instanceId: 'i-live',
+      releaseId: 'r-1',
+      environmentId: 'env-p',
+      environment: 'production',
+      ...more,
+    })
+    const exited = (t: ReturnType<typeof setUp>) =>
+      now(
+        t,
+        event(
+          1,
+          'instance.exited',
+          production({
+            reason: 'exited',
+            exitCode: 1,
+            attempt: 1,
+            replacement: 'scheduled',
+            nextInSeconds: 0,
+          }),
+        ),
+      )
+    const handlers = (t: ReturnType<typeof setUp>) => t.open()[0]!.handlers
+
+    it('a fall while it replaces is written and told to nobody; told once, with the offer, at the first look that still misses after replacing stops', async () => {
+      const t = await watchedLive()
+      handlers(t).event(exited(t))
+      t.p.answer(DOWN)
+      const [from] = await minutes(t, 3)
+      expect(ours(t)).toEqual([{ type: 'keeping.unreachable', detail: { from } }])
+      expect(t.sent).toEqual([])
+      // The stop, said on the member that stopped (exit_stopped): nothing more is started.
+      handlers(t).event(
+        now(t, event(2, 'incident.opened', production({ incidentId: 'n-2' }))),
+      )
+      await settle()
+      expect(t.sent).toEqual([])
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      // The platform stopped replacing it (manifest 3a94028): the stop, and the agent, never "usually fixes it".
+      expect(t.sent[0]!.text).toContain(
+        'It kept stopping, so we stopped starting it again: something in it needs changing first.',
+      )
+      expect(t.sent[0]!.text).not.toContain('Starting it again usually fixes it')
+      await minutes(t, 3)
+      expect(subjects(t)).toEqual([CANT_REACH])
+    })
+
+    it('a fall the replacement brings back is told to nobody, nor its recovery; the history keeps both', async () => {
+      const t = await watchedLive()
+      handlers(t).event(exited(t))
+      t.p.answer(DOWN)
+      const [from] = await minutes(t, 2)
+      handlers(t).event(
+        now(
+          t,
+          event(
+            2,
+            'instance.healthy',
+            production({ instanceId: 'i-new', state: 'healthy' }),
+          ),
+        ),
+      )
+      t.p.answer(UP)
+      const [to] = await minutes(t, 3)
+      // Told to nobody, so no recovery for the next fall either (the review's Issue 2).
+      expect(ours(t)).toEqual([
+        { type: 'keeping.unreachable', detail: { from } },
+        { type: 'keeping.answering', detail: { from, to, untold: true } },
+      ])
+      expect(t.sent).toEqual([])
+    })
+
+    it("a fall the replacement brought back is no recovery for the next: a later fall, replacing stopped, is told once with the offer (the review's Issue 2)", async () => {
+      const t = await watchedLive()
+      handlers(t).event(exited(t))
+      t.p.answer(DOWN)
+      await minutes(t, 2)
+      handlers(t).event(
+        now(
+          t,
+          event(
+            2,
+            'instance.healthy',
+            production({ instanceId: 'i-new', state: 'healthy' }),
+          ),
+        ),
+      )
+      t.p.answer(UP)
+      await minutes(t, 3)
+      expect(t.sent).toEqual([])
+      await minutes(t, 5)
+      // It stops again, and the platform stops replacing it (three this hour): its Incident, then its exit.
+      handlers(t).event(
+        now(
+          t,
+          event(
+            4,
+            'incident.opened',
+            production({ instanceId: 'i-new', incidentId: 'n-4' }),
+          ),
+        ),
+      )
+      handlers(t).event(
+        now(
+          t,
+          event(
+            3,
+            'instance.exited',
+            production({
+              instanceId: 'i-new',
+              reason: 'exited',
+              exitCode: 1,
+              attempt: 4,
+              replacement: 'stopped',
+              nextInSeconds: null,
+            }),
+          ),
+        ),
+      )
+      t.p.answer(DOWN)
+      await minutes(t, 2)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      // The platform stopped replacing it (manifest 3a94028): the stop, and the agent, never "usually fixes it".
+      expect(t.sent[0]!.text).toContain(
+        'It kept stopping, so we stopped starting it again: something in it needs changing first.',
+      )
+      expect(t.sent[0]!.text).not.toContain('Starting it again usually fixes it')
+    })
+
+    it("a look still out when the replacement serves: its miss is held, never told (the review's Issue 6)", async () => {
+      const t = await watchedLive()
+      handlers(t).event(exited(t))
+      t.p.answer(DOWN)
+      await minutes(t, 1)
+      const release = t.p.hold()
+      t.later(MINUTE)
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      handlers(t).event(
+        now(
+          t,
+          event(
+            2,
+            'instance.healthy',
+            production({ instanceId: 'i-new', state: 'healthy' }),
+          ),
+        ),
+      )
+      release()
+      await settle()
+      expect(ours(t).map(({ type }) => type)).toEqual(['keeping.unreachable'])
+      expect(t.sent).toEqual([])
+      t.p.answer(UP)
+      await minutes(t, 3)
+      expect(t.sent).toEqual([])
+    })
+
+    it('ten minutes with no word from the platform: told at the first look that still misses after them', async () => {
+      const t = await watchedLive()
+      handlers(t).event(exited(t))
+      t.p.answer(DOWN)
+      await minutes(t, 10)
+      expect(t.sent).toEqual([])
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      // No stop was said: the offer, as ever.
+      expect(t.sent[0]!.text).toContain('Starting it again usually fixes it')
+    })
+
+    it('a fall told before the platform heard the exit is not told again, and its recovery is told', async () => {
+      const t = await watchedLive()
+      t.p.answer(DOWN)
+      await minutes(t, 2)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      handlers(t).event(exited(t))
+      await minutes(t, 2)
+      t.p.answer(UP)
+      await minutes(t, 3)
+      expect(subjects(t)).toEqual([CANT_REACH, ANSWERING_AGAIN])
+    })
   })
 
   it('outage: answering for an app never looked at, and read from history in mock mode', async () => {

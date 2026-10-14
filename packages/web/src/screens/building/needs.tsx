@@ -175,18 +175,33 @@ function DetailCard({
                   : [d.alsoDrops(detailWords(presses.askAlso.dropped))]),
                 ...(presses.askAlso.moved ? [d.alsoMoves] : []),
               ]),
-          ...(asked?.kind === 'team'
-            ? [
-                [steps.withTeam, ...since(asked.sentAt, steps.sent)].join(' · '),
-                steps.production.onward,
+          ...(asked?.kind === 'team' && asked.other === true
+            ? // MINORS m177 (FE-60): another request out; this one can be asked once it is answered.
+              [
+                [d.otherTeam, ...since(asked.sentAt, steps.sent)].join(' · '),
+                d.otherAfter,
               ]
-            : asked?.kind === 'ubc'
-              ? [[steps.production.with, ...since(asked.since, steps.since)].join(' · ')]
-              : asked?.kind === 'ask' && asked.after === 'handed-back'
-                ? [steps.handedBack, steps.handedBackNote]
-                : asked?.kind === 'ask' && asked.after === 'questions'
-                  ? [steps.asked, steps.askedNote]
-                  : []),
+            : asked?.kind === 'ubc' && asked.other === true
+              ? [
+                  [d.otherUbc, ...since(asked.since, steps.since)].join(' · '),
+                  d.otherAfter,
+                ]
+              : asked?.kind === 'team'
+                ? [
+                    [steps.withTeam, ...since(asked.sentAt, steps.sent)].join(' · '),
+                    steps.production.onward,
+                  ]
+                : asked?.kind === 'ubc'
+                  ? [
+                      [steps.production.with, ...since(asked.since, steps.since)].join(
+                        ' · ',
+                      ),
+                    ]
+                  : asked?.kind === 'ask' && asked.after === 'handed-back'
+                    ? [steps.handedBack, steps.handedBackNote]
+                    : asked?.kind === 'ask' && asked.after === 'questions'
+                      ? [steps.asked, steps.askedNote]
+                      : []),
         ]
   const waiting = asked?.kind === 'team' || asked?.kind === 'ubc'
   const ask = asked?.kind === 'ask' ? presses.ask : undefined

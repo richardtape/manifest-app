@@ -5,13 +5,14 @@ import type { Schemas } from '@manifest/contract'
  * page reads it (FE-47 as it landed), beside the details the round stopped for.
  * - `ask`: theirs to ask for; `after` says why again (the Manifest team handed the last one back, or
  *   UBC's identity team asked about it).
- * - `team`: with the Manifest team, since the send; `ubc`: with UBC's identity team, since it went.
+ * - `team`: with the Manifest team, since the send; `ubc`: with UBC's identity team, since it went;
+ *   `other` (m177, FE-60): that request does not ask for every detail the card names (another one).
  * - `agreed`: UBC registers every detail the card names, so the round can carry on.
  */
 export type Asked =
   | { kind: 'ask'; after: 'handed-back' | 'questions' | null }
-  | { kind: 'team'; sentAt: string | null }
-  | { kind: 'ubc'; since: string | null }
+  | { kind: 'team'; sentAt: string | null; other?: true }
+  | { kind: 'ubc'; since: string | null; other?: true }
   | { kind: 'agreed' }
 
 export function askedOf(
@@ -22,12 +23,19 @@ export function askedOf(
 ): Asked {
   if (registration === null) return { kind: 'ask', after: null }
   const { state } = registration
-  if (state === 'sent') return { kind: 'team', sentAt: registration.sentAt }
+  // MINORS m177 (FE-60): the request out names what it asks for; one that does not hold every
+  // detail the card names is another request (none named: this card's, as before).
+  const requested = registration.requestedAttributes
+  const other =
+    requested !== null && !details.every((detail) => requested.includes(detail))
+      ? { other: true as const }
+      : {}
+  if (state === 'sent') return { kind: 'team', sentAt: registration.sentAt, ...other }
   if (
     state === 'submitted' ||
     (state === 'change_requested' && registration.changeRequestedFrom === 'active')
   )
-    return { kind: 'ubc', since: registration.submittedAt }
+    return { kind: 'ubc', since: registration.submittedAt, ...other }
   if (state === 'change_requested') return { kind: 'ask', after: 'questions' }
   if (state !== 'active') return { kind: 'ask', after: null }
   const registered = new Set(registration.registeredAttributes)

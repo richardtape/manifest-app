@@ -313,15 +313,68 @@ describe('needWords: each need, its sentence and its button', () => {
   })
 
   it('down, to an owner: Start it again', () => {
-    const need: Need = { kind: 'down', app, from: AT, owner: true }
+    const need: Need = {
+      kind: 'down',
+      app,
+      from: AT,
+      owner: true,
+      replacing: false,
+      stopped: null,
+    }
     expect(needWords(need, TZ)).toEqual({
       says: `${b.down('Reading responses', '10:03am')} ${b.downOwner}`,
       button: { label: b.startAgain, href: '/apps/reading-responses' },
     })
   })
 
+  it("contract 1.9.0: down while the platform starts it again (FE-4's overlap): we say so, and nobody is offered the press", () => {
+    for (const owner of [true, false]) {
+      const need: Need = {
+        kind: 'down',
+        app,
+        from: AT,
+        owner,
+        replacing: true,
+        stopped: null,
+      }
+      expect(needWords(need, TZ)).toEqual({
+        says: `${b.down('Reading responses', '10:03am')} We're starting it again.`,
+        button: null,
+      })
+    }
+  })
+
+  it('contract 1.9.0: down after the platform stopped replacing it (manifest 3a94028): the stop, never "usually fixes it"; the owner to their agent, then Start it again', () => {
+    const stopped = { incidentId: 'n-stop' }
+    expect(
+      needWords(
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped },
+        TZ,
+      ),
+    ).toEqual({
+      says: "Reading responses: your students can't reach it, since 10:03am. It kept stopping, so we stopped starting it again. Give it to your agent, then start it again once it’s changed.",
+      button: { label: 'Give this to your agent', href: '/apps/reading-responses' },
+    })
+    expect(
+      needWords(
+        { kind: 'down', app, from: AT, owner: false, replacing: false, stopped },
+        TZ,
+      ),
+    ).toEqual({
+      says: "Reading responses: your students can't reach it, since 10:03am. It kept stopping, so we stopped starting it again. An owner can start it again.",
+      button: null,
+    })
+  })
+
   it('down, to a helper (Review Focus 5): no button, and who can', () => {
-    const need: Need = { kind: 'down', app, from: AT, owner: false }
+    const need: Need = {
+      kind: 'down',
+      app,
+      from: AT,
+      owner: false,
+      replacing: false,
+      stopped: null,
+    }
     expect(needWords(need, TZ)).toEqual({
       says: `${b.down('Reading responses', '10:03am')} ${b.downHelper}`,
       button: null,
@@ -407,12 +460,12 @@ describe('needsStillTrue: a switched-off app’s needs are its questions alone (
   const off = { projectId: 'off', name: 'Reading responses', slug: 'reading-responses' }
   const on = { projectId: 'on', name: 'Class check-ins', slug: 'class-check-ins' }
   const needs: PageNeed[] = [
-    { kind: 'down', app: off, from: AT, owner: true },
+    { kind: 'down', app: off, from: AT, owner: true, replacing: false, stopped: null },
     { kind: 'answering-again', app: off, from: AT, to: '2026-10-01T17:07:00.000Z' },
     { kind: 'change-failed', app: off, incidentId: 'n', at: AT, owner: true },
     { kind: 'going-live', app: off },
     { kind: 'question', app: off, conversationId: 'c', title: 'Word count', since: AT },
-    { kind: 'down', app: on, from: AT, owner: true },
+    { kind: 'down', app: on, from: AT, owner: true, replacing: false, stopped: null },
     // F6b Task 12: a switch-off revokes every token, so nothing could be said yes to.
     {
       kind: 'agent-asks',

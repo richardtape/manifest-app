@@ -579,10 +579,136 @@ describe('GET /api/needs (design §2: the band)', () => {
       again: false,
     })
     expect((await t.ask('GET', '/api/needs')).json()).toEqual({
-      needs: [{ kind: 'down', app: refOf(), from, owner: true }],
+      needs: [
+        {
+          kind: 'down',
+          app: refOf(),
+          from,
+          owner: true,
+          replacing: false,
+          stopped: null,
+        },
+      ],
     })
     expect((await t.ask('GET', '/api/needs', AS_BOB)).json()).toEqual({
-      needs: [{ kind: 'down', app: refOf(), from, owner: false }],
+      needs: [
+        {
+          kind: 'down',
+          app: refOf(),
+          from,
+          owner: false,
+          replacing: false,
+          stopped: null,
+        },
+      ],
+    })
+  })
+
+  it("contract 1.9.0: down while the platform replaces a live member that stopped: replacing, so nobody is offered Start it again (FE-4's overlap)", async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE), memberOf(BOB, 'collaborator')])
+    const from = ago(2 * 60_000)
+    happened(
+      t,
+      PROJECT,
+      'instance.exited',
+      {
+        instanceId: 'i-1',
+        releaseId: 'r-1',
+        environmentId: 'env-p',
+        environment: 'production',
+        reason: 'exited',
+        exitCode: 1,
+        attempt: 2,
+        replacement: 'scheduled',
+        nextInSeconds: 60,
+      },
+      ago(3 * 60_000),
+    )
+    t.outages.set(PROJECT, {
+      state: 'down',
+      from,
+      answers: 0,
+      answered: null,
+      again: false,
+    })
+    expect((await t.ask('GET', '/api/needs')).json()).toEqual({
+      needs: [
+        { kind: 'down', app: refOf(), from, owner: true, replacing: true, stopped: null },
+      ],
+    })
+    // Once the replacement serves, it is theirs again.
+    happened(
+      t,
+      PROJECT,
+      'instance.healthy',
+      {
+        instanceId: 'i-2',
+        releaseId: 'r-1',
+        environment: 'production',
+        state: 'healthy',
+      },
+      ago(60_000),
+    )
+    expect((await t.ask('GET', '/api/needs')).json()).toEqual({
+      needs: [
+        {
+          kind: 'down',
+          app: refOf(),
+          from,
+          owner: true,
+          replacing: false,
+          stopped: null,
+        },
+      ],
+    })
+  })
+
+  it('contract 1.9.0: down after the platform stopped replacing it: the Incident that says so, for its agent (manifest 3a94028)', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE)])
+    const from = ago(2 * 60_000)
+    const production = { instanceId: 'i-1', releaseId: 'r-1', environment: 'production' }
+    happened(
+      t,
+      PROJECT,
+      'incident.opened',
+      { ...production, incidentId: 'n-stop' },
+      ago(3 * 60_000),
+    )
+    happened(
+      t,
+      PROJECT,
+      'instance.exited',
+      {
+        ...production,
+        environmentId: 'env-p',
+        reason: 'exited',
+        exitCode: 1,
+        attempt: 4,
+        replacement: 'stopped',
+        nextInSeconds: null,
+      },
+      ago(3 * 60_000),
+    )
+    t.outages.set(PROJECT, {
+      state: 'down',
+      from,
+      answers: 0,
+      answered: null,
+      again: false,
+    })
+    expect((await t.ask('GET', '/api/needs')).json()).toEqual({
+      needs: [
+        {
+          kind: 'down',
+          app: refOf(),
+          from,
+          owner: true,
+          replacing: false,
+          stopped: { incidentId: 'n-stop' },
+        },
+      ],
     })
   })
 
@@ -694,11 +820,24 @@ describe('GET /api/needs (design §2: the band)', () => {
       answered: null,
       again: false,
     })
+    // A deploy's failure, in the platform's order: a change, were the app switched on (W4's review, Issue 9).
+    happened(
+      t,
+      PROJECT,
+      'instance.failed',
+      { environment: 'production', instanceId: 'i-2', releaseId: 'r-2', state: 'failed' },
+      ago(HOUR),
+    )
     happened(
       t,
       PROJECT,
       'incident.opened',
-      { environment: 'production', incidentId: 'n-1', releaseId: 'r-2' },
+      {
+        environment: 'production',
+        incidentId: 'n-1',
+        instanceId: 'i-2',
+        releaseId: 'r-2',
+      },
       ago(HOUR),
     )
     const waiting = waitingOnThem(t, ALICE.id, PROJECT)

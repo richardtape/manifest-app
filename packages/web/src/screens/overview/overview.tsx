@@ -18,6 +18,7 @@ import { StartItAgain, WhatHappened } from '../keeping/start-again.js'
 import { releasesToRead, servingFact, type Said } from '../preview/facts.js'
 import { KIND } from '../preview/preview.js'
 import { TroubleNotice, type Trouble } from '../trouble.js'
+import { WhatWentWrong } from '../trying-out/parts.js'
 import { asServed, audienceWords, beforeLaunch } from '../your-apps/model.js'
 import { Band } from './band.js'
 import { NewVersion } from './new-version.js'
@@ -335,7 +336,30 @@ export function Overview({
             timeZone={timeZone}
             press={(need) =>
               // TASK 10: the band's presses are here, on the app's own page; a helper has none.
-              need.kind === 'down' && need.owner ? (
+              need.kind === 'down' && need.owner && need.stopped !== null ? (
+                // Contract 1.9.0 (manifest 3a94028): replacing stopped: its agent first, then Start it again.
+                <>
+                  <WhatWentWrong
+                    platform={platform}
+                    ours={ours}
+                    project={project}
+                    incidentId={need.stopped.incidentId}
+                    environment="production"
+                    expire={expire}
+                    label={k.band.giveIt}
+                  />
+                  <StartItAgain
+                    platform={platform}
+                    ours={ours}
+                    project={project}
+                    arrived={back === 'start-again'}
+                    onDone={() => setKeepingAttempt((n) => n + 1)}
+                    expire={expire}
+                    now={now}
+                    timeZone={timeZone}
+                  />
+                </>
+              ) : need.kind === 'down' && need.owner && !need.replacing ? (
                 <StartItAgain
                   platform={platform}
                   ours={ours}

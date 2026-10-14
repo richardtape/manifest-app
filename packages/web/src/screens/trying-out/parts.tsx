@@ -259,6 +259,7 @@ export function WhatWentWrong({
   incidentId,
   environment = 'staging',
   expire,
+  label = t.whatWentWrong,
 }: {
   platform: Platform
   ours: Ours
@@ -267,6 +268,8 @@ export function WhatWentWrong({
   /** Where it did not start: trying-out's (F4's fix, sent as F4 sent it) or the live address. */
   environment?: 'staging' | 'production'
   expire: () => void
+  /** Its press's words: *What went wrong*, or the band's *Give this to your agent* (contract 1.9.0). */
+  label?: string
 }) {
   const [pressing, setPressing] = useState(false)
   const [reference, setReference] = useState<Notice>()
@@ -316,7 +319,7 @@ export function WhatWentWrong({
       )}
       <div className="describe__actions">
         <Button kind="secondary" disabled={pressing} onClick={() => void press()}>
-          {t.whatWentWrong}
+          {label}
         </Button>
       </div>
     </>

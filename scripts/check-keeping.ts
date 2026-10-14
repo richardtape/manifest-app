@@ -153,13 +153,18 @@ function emit(projectId: string, event: ProjectEvent) {
   ;(sent[projectId] ??= []).push(event)
   current(projectId).handlers.event(event)
 }
-const eventOf = (type: string, detail: unknown, at = new Date()): ProjectEvent => ({
+const eventOf = (
+  type: string,
+  detail: unknown,
+  at = new Date(),
+  actor: ProjectEvent['actor'] = null,
+): ProjectEvent => ({
   id: randomUUID(),
   type,
   subject: 'project:x',
   detail,
   at: at.toISOString(),
-  actor: null,
+  actor,
 })
 
 // ---- Mailpit: our messages, by this run's mark ----
@@ -327,14 +332,39 @@ try {
   sent[DRAFT.projectId] = []
   replay(DRAFT.projectId, [])
 
-  // A change that didn't go live, on each app; someone added to the live one by Alice.
-  const incident = () => ({
-    environment: 'production',
-    incidentId: randomUUID(),
-    releaseId: randomUUID(),
-  })
-  emit(LIVE.projectId, eventOf('incident.opened', incident()))
-  emit(DRAFT.projectId, eventOf('incident.opened', incident()))
+  // A change that didn't go live, on each app; someone added to the live one by Alice. In the
+  // platform's order for a deploy that failed (contract 1.9.0 tells an exit's Incident by it): its
+  // instance failed, then the Incident on it, both naming who deployed.
+  const failedDeploy = (projectId: string) => {
+    const instanceId = randomUUID()
+    const releaseId = randomUUID()
+    const by = {
+      name: ALICE.displayName,
+      asAdministrator: false,
+      reason: null,
+      token: null,
+    }
+    emit(
+      projectId,
+      eventOf(
+        'instance.failed',
+        { environment: 'production', instanceId, releaseId, state: 'failed' },
+        new Date(),
+        by,
+      ),
+    )
+    emit(
+      projectId,
+      eventOf(
+        'incident.opened',
+        { environment: 'production', incidentId: randomUUID(), instanceId, releaseId },
+        new Date(),
+        by,
+      ),
+    )
+  }
+  failedDeploy(LIVE.projectId)
+  failedDeploy(DRAFT.projectId)
   membersOf.set(LIVE.projectId, [ALICE, BOB, CAROL])
   emit(
     LIVE.projectId,

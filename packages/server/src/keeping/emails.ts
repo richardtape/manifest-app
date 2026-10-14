@@ -64,7 +64,10 @@ function said(
         kind: 'trouble',
         what: `outage:${happening.from}`,
         subject: w.unreachable.subject(name),
-        body: w.unreachable.body(name, happening.from),
+        body:
+          happening.stopped === true
+            ? w.unreachable.stopped(name, happening.from)
+            : w.unreachable.body(name, happening.from),
         page: overview,
       }
     case 'answering-again':
@@ -303,6 +306,35 @@ export function answeredEmails(context: {
     subject: w.detailAnswered.subject(app.name),
     text: textOf(
       w.detailAnswered.body(app.name, conversation.title),
+      appPage(origin, app, `/conversations/${encodeURIComponent(conversation.id)}`),
+      w.lastLine.asked(app.name),
+    ),
+  }))
+}
+
+/**
+ * MINORS m177 (FE-60, contract 1.9.0): ANOTHER DETAIL'S CHANGE ANSWERED OR HANDED BACK, once to the
+ * person of each conversation whose round stopped for a detail that change did not ask for: they can
+ * ask for theirs now (a draft was refused while it was out). Keyed by the event and the
+ * conversation, as D14.5's answer is; linked to that conversation.
+ */
+export function freedEmails(context: {
+  app: KeptApp
+  origin: string
+  id: string
+  waiting: { conversation: Conversation; to: string }[]
+  why: 'answered' | 'returned'
+}): Outgoing[] {
+  const { app, origin, id, waiting, why } = context
+  return waiting.map(({ conversation, to }) => ({
+    key: {
+      kind: 'over',
+      happening: `${app.projectId}:${id}:${conversation.id}`,
+      recipient: to,
+    },
+    subject: w.detailFreed.subject(app.name),
+    text: textOf(
+      w.detailFreed[why](app.name, conversation.title),
       appPage(origin, app, `/conversations/${encodeURIComponent(conversation.id)}`),
       w.lastLine.asked(app.name),
     ),

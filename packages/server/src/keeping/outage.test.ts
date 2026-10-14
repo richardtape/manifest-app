@@ -188,6 +188,14 @@ describe('outageFrom (Decision 8, Review Focus 1: an open outage survives a rest
     expect(outage).toMatchObject({ state: 'down', again: true })
   })
 
+  it("a recovery told to nobody (untold: the platform brought it back while it was held) is no recovery for the next fall (contract 1.9.0, W4's review, Issue 2)", () =>
+    expect(
+      outageFrom([
+        entry('keeping.unreachable', { from: at(3) }, at(3)),
+        entry('keeping.answering', { from: at(3), to: at(5), untold: true }, at(5)),
+      ]),
+    ).toEqual(ANSWERING))
+
   it('with an answering row after it: answering, with that recovery', () => {
     expect(
       outageFrom([

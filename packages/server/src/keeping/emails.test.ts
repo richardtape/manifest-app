@@ -572,6 +572,10 @@ describe('the words: plain text in our words (C3)', () => {
     expect(body({ kind: 'unreachable', from: FROM })).toBe(
       "Your students can't reach Reading responses, since 10:03am on 1 October. We can see that, not why. Starting it again usually fixes it, and you can do that from its page:",
     )
+    // Contract 1.9.0 (manifest 3a94028): the platform stopped replacing it, so never "usually fixes it".
+    expect(body({ kind: 'unreachable', from: FROM, stopped: true })).toBe(
+      "Your students can't reach Reading responses, since 10:03am on 1 October. It kept stopping, so we stopped starting it again: something in it needs changing first. From its page you can give what happened to your agent, then start it again once it's changed:",
+    )
     expect(body({ kind: 'answering-again', from: FROM, to: TO })).toBe(
       'Reading responses is answering again, since 10:07am on 1 October. It was down for 4 minutes. What happened is on its page:',
     )

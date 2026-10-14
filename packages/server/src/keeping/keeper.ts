@@ -10,6 +10,7 @@ import type { HistoryEntry, KeptApp, KeptMember } from '../store/keeping.js'
 import {
   answeredEmails,
   emailsFor,
+  freedEmails,
   handedBackEmails,
   questionEmails,
   stoppedEmail,
@@ -18,11 +19,14 @@ import {
 } from './emails.js'
 import {
   administratorOf,
+  asksFor,
   changeAskedOf,
   changeFailedIn,
   changeWaitsOf,
   happeningOf,
   questionsOf,
+  replacingOf,
+  stoppedOf,
 } from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
 import {
@@ -383,14 +387,30 @@ export function createKeeper({
     const change = out && changeAskedOf(before(entry))
     // MINORS m176: a change handed back is told, the same way, to whose work waits on its detail.
     const back = productionHandedBack(entry)
-    const waiting = answered || back ? waitingOnDetail(app.projectId) : []
-    const told = back
-      ? handedBackEmails({ app, origin, id: entry.id, waiting })
-      : answeredEmails({ app, origin, id: entry.id, waiting })
+    const stopped = answered || back ? waitingOnDetail(app.projectId) : []
+    // MINORS m177 (FE-60): the change out, and what it asked for: a round stopped for another detail
+    // is told it can ask now, never that its own was answered or handed back.
+    const changeOut = stopped.length === 0 ? null : changeWaitsOf(before(entry))
+    const theirs = (details: string[]) =>
+      changeOut === null || asksFor(changeOut, details)
+    const waiting = stopped.filter(({ details }) => theirs(details))
+    const freed = stopped.filter(({ details }) => !theirs(details))
+    const told = [
+      ...(back
+        ? handedBackEmails({ app, origin, id: entry.id, waiting })
+        : answeredEmails({ app, origin, id: entry.id, waiting })),
+      ...freedEmails({
+        app,
+        origin,
+        id: entry.id,
+        waiting: freed,
+        why: back ? 'returned' : 'answered',
+      }),
+    ]
     for (const outgoing of told) void deliver(store, mailer, outgoing, wait)
-    for (const { conversation } of waiting)
+    for (const { conversation } of stopped)
       store.setState(conversation.id, conversation.state)
-    const except = new Set(waiting.map(({ conversation }) => conversation.personId))
+    const except = new Set(stopped.map(({ conversation }) => conversation.personId))
     const context = {
       app,
       members,
@@ -435,15 +455,16 @@ export function createKeeper({
   /** Each conversation on the app whose round stopped for a new detail, and its person's address. */
   function waitingOnDetail(
     projectId: string,
-  ): { conversation: Conversation; to: string }[] {
+  ): { conversation: Conversation; to: string; details: string[] }[] {
     return store.conversationsOn(projectId).flatMap((conversation) => {
       const run = store.latestRun(conversation.id)
       const to = store.personEmail(conversation.personId)
+      const needs = run?.detail?.needs
       return conversation.state === 'building' &&
         run?.status === 'needs-you' &&
-        run.detail?.needs?.kind === 'detail' &&
+        needs?.kind === 'detail' &&
         to !== undefined
-        ? [{ conversation, to }]
+        ? [{ conversation, to, details: needs.details }]
         : []
     })
   }
@@ -691,6 +712,13 @@ export function createKeeper({
   async function lookAt(app: KeptApp & { studentsUrl: string }): Promise<void> {
     const { projectId } = app
     const at = now().toISOString()
+    // W4's review, Issue 6: a look that may find the fall (one miss already, or down) remembers whether
+    // the platform was replacing as it began, so a miss that comes back after the replacement served
+    // is held too, never told.
+    const before = outageOf(projectId)
+    const heldAtStart =
+      (before.state === 'missed' || before.state === 'down') &&
+      replacingOf(store.historyOf(projectId), Date.parse(at))
     inFlight.add(projectId)
     try {
       const { status, routed } = await probe(app.studentsUrl)
@@ -702,6 +730,15 @@ export function createKeeper({
       )
       outages.set(projectId, outage)
       if (change !== null) changed(projectId, change)
+      // Contract 1.9.0: a fall held while the platform started it again is told by the first look
+      // that still misses once it is not (FE-4's overlap).
+      if (
+        outage.state === 'down' &&
+        outage.answers === 0 &&
+        !outage.again &&
+        !heldAtStart
+      )
+        tellFall(projectId, outage.from)
     } catch {
       // A look that failed is no answer at all: the next minute looks again.
     } finally {
@@ -712,10 +749,18 @@ export function createKeeper({
   /**
    * An outage's start or end: written to history once, and told to every owner (D3), but never a
    * fall within 30 minutes of a recovery, nor its recovery (Review Focus 3): those rows say
-   * `again`, and are told to nobody.
+   * `again`, and are told to nobody. Since contract 1.9.0 a fall is told by the look that found it
+   * (`tellFall`), and a recovery only after a fall that was told.
    */
   function changed(projectId: string, change: Change): void {
     const { from, again } = change
+    // W4's review, Issue 2: a recovery whose fall nobody was told (the platform brought it back while
+    // it was held) is told to nobody either, and is no recovery for the next fall: the history says
+    // `untold`, and the watch forgets it, so a fall within 30 minutes is not `again`, told to nobody.
+    const untold =
+      change.kind === 'recovered' &&
+      !again &&
+      !store.emailedAbout(`${projectId}:outage:${from}`)
     const entry: HistoryEntry =
       change.kind === 'fell'
         ? {
@@ -730,14 +775,38 @@ export function createKeeper({
             projectId,
             at: change.to,
             type: 'keeping.answering',
-            detail: again ? { from, to: change.to, again } : { from, to: change.to },
+            detail: again
+              ? { from, to: change.to, again }
+              : untold
+                ? { from, to: change.to, untold }
+                : { from, to: change.to },
           }
-    if (!store.addHistory(entry) || again) return
+    if (untold) outages.set(projectId, { state: 'answering', recovered: null })
+    if (!store.addHistory(entry) || again || untold || change.kind === 'fell') return
+    tell(entry, { kind: 'answering-again', from, to: change.to })
+  }
+
+  /**
+   * AN OUTAGE'S FALL, TOLD TO EVERY OWNER ONCE (its key), unless the platform is starting it again
+   * itself (contract 1.9.0, FE-4's overlap: `replacingOf`): then held, and told by the first look
+   * that still misses once it is not (the platform stopped, or ten minutes passed without a word).
+   * Nobody is told *"Starting it again usually fixes it"* while the platform does, nor told twice.
+   */
+  function tellFall(projectId: string, from: string): void {
+    if (store.emailedAbout(`${projectId}:outage:${from}`)) return
+    const history = store.historyOf(projectId)
+    if (replacingOf(history, now().getTime())) return
+    // The platform stopped replacing it (manifest 3a94028): said so, never "usually fixes it".
+    const stopped = stoppedOf(history) !== null
     tell(
-      entry,
-      change.kind === 'fell'
-        ? { kind: 'unreachable', from }
-        : { kind: 'answering-again', from, to: change.to },
+      {
+        id: `keeping.unreachable:${projectId}:${from}`,
+        projectId,
+        at: from,
+        type: 'keeping.unreachable',
+        detail: { from },
+      },
+      stopped ? { kind: 'unreachable', from, stopped } : { kind: 'unreachable', from },
     )
   }
 

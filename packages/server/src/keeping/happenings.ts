@@ -35,6 +35,14 @@ function recorded(detail: Detail, by: 'identity' | 'privacy'): Happening | null 
   const state = text(detail.state)
   if (state === undefined) return null
   if (state === 'submitted') return { kind: 'submitted', to: by }
+  // FE-59 (contract 1.9.0; W4's review, Issue 5): a change an administrator filed with UBC from the live
+  // registration is the Manifest team sending it on, never UBC asking for a change.
+  if (
+    by === 'identity' &&
+    state === 'change_requested' &&
+    detail.changeRequestedFrom === 'active'
+  )
+    return { kind: 'submitted', to: by }
   const environment = registrationOf(detail)
   return environment === undefined
     ? { kind: 'answered', by, state }
@@ -165,7 +173,11 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
  * `cause` is on the record alone, which our watch token is refused for an app at `high` or above
  * (S9), so it is told by the order the platform publishes (W4, decided by `manifest-coord3`, manifest
  * `67fa118`; FE-62 asks for `cause` on the event): a deploy publishes `instance.failed` for its members
- * BEFORE its Incident, the exit watcher never does. A replacement names nobody (§26).
+ * BEFORE its Incident, the exit watcher never does. And a replacement names nobody (§26: `actor` is null
+ * exactly when no person's request caused it), so a deploy that names nobody is the platform's own —
+ * including the replacements it starts with no exit heard (a member that stopped long ago, after a
+ * person's deploy or its restart; W4's review, Issue 3). An event kept before store version 8 has no
+ * `actor` at all, and is read as named.
  */
 const REPLACING_MS = 10 * 60_000
 
@@ -174,21 +186,29 @@ function productionSet() {
   const failed = new Set<string>()
   /** Instances that stopped while they served. */
   const exited = new Set<string>()
-  /** While the platform replaces: the moment of its last word on it (an exit's start, a try's end). */
+  /**
+   * While the platform replaces: the moment of its last word on it (an exit's start, a replacement's
+   * start, a try's end).
+   */
   let replacing: number | null = null
-  const actorless = (entry: HistoryEntry) =>
-    entry.actor === null || entry.actor === undefined
+  /** Each production instance's newest Incident; and the one that said replacing stopped (3a94028). */
+  const incidentOf = new Map<string, string>()
+  let stop: string | null = null
+  const nobody = (entry: HistoryEntry) => entry.actor === null
   const replacingAt = (at: number) => replacing !== null && at - replacing <= REPLACING_MS
   return {
-    /** A production Incident a person's change would answer for: a deploy's, and not a replacement's. */
+    /** A production Incident a person's change would answer for: a deploy's, and someone's. */
     isChange(entry: HistoryEntry): boolean {
       const instanceId = text(detailOf(entry).instanceId)
-      if (instanceId === undefined || !failed.has(instanceId)) return false
-      return !(replacingAt(Date.parse(entry.at)) && actorless(entry))
+      return instanceId !== undefined && failed.has(instanceId) && !nobody(entry)
     },
     replacingAt,
+    stopped: () => stop,
     see(entry: HistoryEntry): void {
-      if (entry.type === 'project.archived') replacing = null
+      if (entry.type === 'project.archived') {
+        replacing = null
+        stop = null
+      }
       const detail = detailOf(entry)
       if (detail.environment !== 'production') return
       const instanceId = text(detail.instanceId)
@@ -197,21 +217,40 @@ function productionSet() {
         case 'instance.failed':
           if (instanceId !== undefined) failed.add(instanceId)
           // A replacement that failed: the platform tries again after its backoff.
-          if (replacingAt(at) && actorless(entry)) replacing = at
+          if (replacingAt(at) && nobody(entry)) replacing = at
+          return
+        case 'instance.provisioning':
+        case 'instance.starting':
+          // A deploy nobody asked for: the platform replacing a member that stopped.
+          if (nobody(entry)) {
+            replacing = at
+            stop = null
+          }
           return
         case 'instance.exited': {
           if (instanceId !== undefined) exited.add(instanceId)
           const next = typeof detail.nextInSeconds === 'number' ? detail.nextInSeconds : 0
           replacing = detail.replacement === 'scheduled' ? at + next * 1000 : null
+          // Stopped at the exit: its own Incident, opened just before it (`exit_stopped`).
+          stop =
+            detail.replacement === 'stopped' && instanceId !== undefined
+              ? (incidentOf.get(instanceId) ?? null)
+              : null
           return
         }
         case 'incident.opened':
           // Replacing stopped, said on the member that stopped (`exit_stopped`): its own Incident
           // came before its `instance.exited`.
-          if (instanceId !== undefined && exited.has(instanceId)) replacing = null
+          if (instanceId !== undefined && exited.has(instanceId)) {
+            replacing = null
+            stop = text(detail.incidentId) ?? null
+          }
+          if (instanceId !== undefined && text(detail.incidentId) !== undefined)
+            incidentOf.set(instanceId, text(detail.incidentId)!)
           return
         case 'instance.healthy':
           replacing = null
+          stop = null
           return
       }
     },
@@ -219,14 +258,27 @@ function productionSet() {
 }
 
 /**
- * Whether the platform is replacing a live member that stopped, now: an exit said `scheduled`, and
- * since it nothing healthy on production, no stop, no switch-off, and no more than ten minutes since
- * its last word (so a missed event never holds the offer back for ever: the longest backoff is 240 s).
+ * Whether the platform is replacing a live member that stopped, now: an exit said `scheduled`, or a
+ * deploy nobody asked for starting; and since it nothing healthy on production, no stop, no
+ * switch-off, and no more than ten minutes since its last word (so a missed event never holds the
+ * offer back for ever: the longest backoff is 240 s).
  */
 export function replacingOf(entries: HistoryEntry[], now: number): boolean {
   const set = productionSet()
   for (const entry of entries) set.see(entry)
   return set.replacingAt(now)
+}
+
+/**
+ * CONTRACT 1.9.0 (manifest 3a94028): THE PLATFORM HAS STOPPED REPLACING A LIVE MEMBER — three
+ * replacements this hour, or one refused — and the Incident that says so (`exit_stopped`): nothing more
+ * starts until a person deploys. Null once something on production is healthy again, replacing starts
+ * again, or the app is switched off.
+ */
+export function stoppedOf(entries: HistoryEntry[]): string | null {
+  const set = productionSet()
+  for (const entry of entries) set.see(entry)
+  return set.stopped()
 }
 
 /** Whether a production Incident is a change that didn't go live, by what was heard before it. */
@@ -534,12 +586,20 @@ export function questionsOf(entries: HistoryEntry[], now: number): WaitingQuesti
 export function changeAskedOf(entries: HistoryEntry[]): boolean {
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i]!
+    const detail = detailOf(entry)
+    // MINORS m178 (FE-59): a change an administrator filed with UBC from the live registration.
+    if (
+      entry.type === 'iam_registration.recorded' &&
+      detail.environment === 'production' &&
+      detail.state === 'change_requested' &&
+      detail.changeRequestedFrom === 'active'
+    )
+      return true
     if (
       entry.type !== 'iam_registration.sent' &&
       entry.type !== 'iam_registration.submitted'
     )
       continue
-    const detail = detailOf(entry)
     if (detail.environment !== 'production') continue
     if (entry.type === 'iam_registration.submitted') return detail.changeRequest === true
     if (detail.sentFrom === 'active') return true
@@ -563,8 +623,33 @@ function inForce(entries: HistoryEntry[]): boolean {
   return false
 }
 
-/** F6b TASK 14 (D14.3): a change to production's registration, with the Manifest team or UBC. */
-export type ChangeWaits = { on: 'team' | 'ubc'; since: string } | null
+/**
+ * F6b TASK 14 (D14.3): a change to production's registration, with the Manifest team or UBC; and
+ * (m177, FE-60, contract 1.9.0) what it asks UBC for, where its event names it.
+ */
+export type ChangeWaits = {
+  on: 'team' | 'ubc'
+  since: string
+  requested?: string[]
+} | null
+
+/** MINORS m177 (FE-60): `requestedAttributes` on a send or a filing, where it names some. */
+function requestedOf(detail: Detail): { requested?: string[] } {
+  const named = detail.requestedAttributes
+  return Array.isArray(named) && named.every((name) => typeof name === 'string')
+    ? { requested: named as string[] }
+    : {}
+}
+
+/**
+ * MINORS m177 (FE-60): whether the change out asks UBC for every detail a round stopped for; one
+ * that names nothing (an event from before 1.9.0) asks for all, as before. The wait is the same
+ * either way (a draft is refused while one is out); what its person is told is not.
+ */
+export function asksFor(change: NonNullable<ChangeWaits>, details: string[]): boolean {
+  const { requested } = change
+  return requested === undefined || details.every((detail) => requested.includes(detail))
+}
 
 /**
  * F6b TASK 14 (D14.3): WHO HAS A CHANGE TO PRODUCTION'S REGISTRATION, from history, which the keeper
@@ -582,13 +667,24 @@ export function changeWaitsOf(entries: HistoryEntry[]): ChangeWaits {
     const detail = detailOf(entry)
     if (detail.environment !== 'production' || entry.type === 'iam_registration.drafted')
       continue
-    if (entry.type === 'iam_registration.submitted') return { on: 'ubc', since: entry.at }
+    if (entry.type === 'iam_registration.submitted')
+      return { on: 'ubc', since: entry.at, ...requestedOf(detail) }
     if (entry.type === 'iam_registration.recorded' && detail.state === 'submitted') {
       recordedAt = entry.at
       continue
     }
-    if (recordedAt !== null) return { on: 'ubc', since: recordedAt }
-    return entry.type === 'iam_registration.sent' ? { on: 'team', since: entry.at } : null
+    // MINORS m178 (FE-59): an administrator filed a change with UBC (from `active`): UBC's to
+    // answer. From `submitted` it is UBC's questions, the person's; before 1.9.0 it named neither.
+    if (
+      entry.type === 'iam_registration.recorded' &&
+      detail.state === 'change_requested' &&
+      detail.changeRequestedFrom === 'active'
+    )
+      return { on: 'ubc', since: entry.at }
+    const sent = entry.type === 'iam_registration.sent'
+    if (recordedAt !== null)
+      return { on: 'ubc', since: recordedAt, ...(sent ? requestedOf(detail) : {}) }
+    return sent ? { on: 'team', since: entry.at, ...requestedOf(detail) } : null
   }
   return recordedAt === null ? null : { on: 'ubc', since: recordedAt }
 }

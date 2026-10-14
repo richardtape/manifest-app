@@ -410,7 +410,8 @@ export type Happening =
   | { kind: 'switched-off'; by: string | null }
   | { kind: 'switched-on'; by: string | null }
   | { kind: 'renamed'; from: string; to: string; by: string | null }
-  | { kind: 'unreachable'; from: string }
+  /** `stopped` (contract 1.9.0, manifest 3a94028): the platform has stopped replacing it. */
+  | { kind: 'unreachable'; from: string; stopped?: true }
   | { kind: 'answering-again'; from: string; to: string }
   /**
    * A2's (i) (Rich, 2026-10-13 ~18:14: yes): the platform withdrew a model the app's own AI uses, at
@@ -466,7 +467,22 @@ export type Need =
       title: string
       since: string
     }
-  | { kind: 'down'; app: AppRef; from: string; owner: boolean }
+  /**
+   * Contract 1.9.0 (FE-4's overlap): `replacing`, the platform is starting it again itself (a live
+   * member stopped, `replacingOf`): nobody is offered *Start it again* meanwhile.
+   */
+  | {
+      kind: 'down'
+      app: AppRef
+      from: string
+      owner: boolean
+      replacing: boolean
+      /**
+       * Contract 1.9.0 (manifest 3a94028): the platform has stopped replacing it, and the Incident that
+       * says so, for its agent: [Give this to your agent], then [Start it again] once it is changed.
+       */
+      stopped: { incidentId: string } | null
+    }
   | { kind: 'answering-again'; app: AppRef; from: string; to: string }
   | { kind: 'change-failed'; app: AppRef; incidentId: string; at: string; owner: boolean }
   /**

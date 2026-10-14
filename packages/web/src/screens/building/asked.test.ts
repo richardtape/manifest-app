@@ -63,6 +63,40 @@ describe('askedOf: where it has got to', () => {
     })
   })
 
+  it('m177 (FE-60): a request with the team or UBC that does not ask for this card’s details is another request', () => {
+    const registered = LIVE.registeredAttributes
+    expect(
+      askedOf(
+        IAM({ state: 'sent', sentAt: SENT_AT, requestedAttributes: [...registered] }),
+        ['eduPersonAffiliation'],
+      ),
+    ).toEqual({ kind: 'team', sentAt: SENT_AT, other: true })
+    expect(
+      askedOf(
+        IAM({ state: 'submitted', submittedAt: FILED_AT, requestedAttributes: ['sn'] }),
+        ['eduPersonAffiliation'],
+      ),
+    ).toEqual({ kind: 'ubc', since: FILED_AT, other: true })
+  })
+
+  it('m177: one that asks for every detail the card names, or names nothing, is this card’s, as before', () => {
+    expect(
+      askedOf(
+        IAM({
+          state: 'sent',
+          sentAt: SENT_AT,
+          requestedAttributes: [...LIVE.registeredAttributes, 'eduPersonAffiliation'],
+        }),
+        ['eduPersonAffiliation'],
+      ),
+    ).toEqual({ kind: 'team', sentAt: SENT_AT })
+    expect(
+      askedOf(IAM({ state: 'sent', sentAt: SENT_AT, requestedAttributes: null }), [
+        'eduPersonAffiliation',
+      ]),
+    ).toEqual({ kind: 'team', sentAt: SENT_AT })
+  })
+
   it('UBC’s questions (change_requested from submitted): theirs to ask again, and said why', () => {
     const questions = IAM({ state: 'change_requested', changeRequestedFrom: 'submitted' })
     expect(askedOf(questions, ['eduPersonAffiliation'])).toEqual({

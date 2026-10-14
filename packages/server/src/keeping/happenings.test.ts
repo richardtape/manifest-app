@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Happening } from '../api/progress.js'
 import type { HistoryEntry, KeptMember } from '../store/keeping.js'
 import {
+  asksFor,
   changeAskedOf,
   changeWaitsOf,
   fromOf,
@@ -10,6 +11,7 @@ import {
   linesOf,
   questionsOf,
   replacingOf,
+  stoppedOf,
 } from './happenings.js'
 
 /**
@@ -152,6 +154,18 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
         externalTicketRef: 'IAM-1',
       },
       { kind: 'answered', by: 'identity', state: 'active', environment: 'production' },
+    ],
+    // FE-59 (contract 1.9.0, the review of W4's Issue 5): a change an administrator filed with UBC from
+    // the live registration is the Manifest team sending it on, never UBC asking.
+    [
+      'iam_registration.recorded',
+      {
+        state: 'change_requested',
+        environment: 'production',
+        externalTicketRef: 'IAM-2',
+        changeRequestedFrom: 'active',
+      },
+      { kind: 'submitted', to: 'identity' },
     ],
     [
       'iam_registration.recorded',
@@ -463,9 +477,15 @@ describe('linesOf: Decision 2, the lines chosen when read', () => {
   it('an app that never launched has no new versions and no failed changes on the live address', () => {
     const entries = [
       entry('instance.healthy', healthy('production', I_DRY, R1), at(2)),
+      // A deploy's failure, in the platform's order: after a launch it would be a change (W4's review, Issue 9).
+      entry(
+        'instance.failed',
+        { ...healthy('production', I2, R1), state: 'failed' },
+        at(3),
+      ),
       entry(
         'incident.opened',
-        { incidentId: INC, releaseId: R1, environment: 'production' },
+        { incidentId: INC, instanceId: I2, releaseId: R1, environment: 'production' },
         at(4),
       ),
       entry('rehearsal.completed', { passed: false, releaseId: R1 }, at(5)),
@@ -573,7 +593,12 @@ describe("contract 1.9.0: an exit's Incident is never a change that didn't go li
     entry('project.launched', { releaseId: R1, instanceId: I1 }, LAUNCHED),
   ]
   const I4 = 'i4000000-0000-4000-8000-000000000004'
-  const PERSON = { id: ALICE, name: 'Alice Owner', asAdministrator: false }
+  const PERSON = {
+    name: 'Alice Owner',
+    asAdministrator: false,
+    reason: null,
+    token: null,
+  }
   const failed = (
     instanceId: string,
     releaseId: string,
@@ -680,17 +705,28 @@ describe("contract 1.9.0: an exit's Incident is never a change that didn't go li
       ]),
     ).toHaveLength(1))
 
-  it('once the replacement serves, a deploy that failed is a change again, whoever started it', () =>
+  it('once the replacement serves, a person’s deploy that failed is a change', () =>
     expect(
       changes([
         ...live(),
         opened(I1, R1, 20, null),
         exited(I1, 20),
         entry('instance.healthy', healthy('production', I2, R1), at(21)),
-        failed(I4, R2, 22, null),
-        opened(I4, R2, 22, null),
+        failed(I4, R2, 22),
+        opened(I4, R2, 22),
       ]),
     ).toHaveLength(1))
+
+  it('a deploy that names nobody is never a change, outside any window too (the platform’s replacement of a member stopped long ago: after a person’s deploy, or a restart; the review’s Issue 3)', () =>
+    expect(
+      changes([
+        ...live(),
+        opened(I1, R1, 20, null),
+        exited(I1, 20, 'stopped'),
+        failed(I4, R1, 50, null),
+        opened(I4, R1, 50, null),
+      ]),
+    ).toEqual([]))
 })
 
 describe("contract 1.9.0: replacingOf — the platform is replacing a live member that stopped (FE-4's overlap)", () => {
@@ -782,10 +818,101 @@ describe("contract 1.9.0: replacingOf — the platform is replacing a live membe
     expect(replacingOf(entries, at(19))).toBe(false)
   })
 
+  it('a replacement started with no exit heard (a member stopped long ago, after a person’s deploy or a restart): its nobody-named start is replacing (the review’s Issue 3)', () => {
+    const starting = (actor: unknown) => ({
+      ...entry(
+        'instance.provisioning',
+        {
+          instanceId: I2,
+          releaseId: R1,
+          environment: 'production',
+          environmentId: 'env-1',
+          state: 'provisioning',
+        },
+        iso(0),
+      ),
+      actor,
+    })
+    expect(replacingOf([starting(null)], at(1))).toBe(true)
+    expect(
+      replacingOf(
+        [
+          starting({
+            name: 'Alice Owner',
+            asAdministrator: false,
+            reason: null,
+            token: null,
+          }),
+        ],
+        at(1),
+      ),
+    ).toBe(false)
+  })
+
   it('switched off: not replacing', () =>
     expect(replacingOf([exited(0), entry('project.archived', {}, iso(1))], at(2))).toBe(
       false,
     ))
+})
+
+describe('contract 1.9.0: stoppedOf — the platform has stopped replacing a live member, and the Incident that says so (manifest 3a94028)', () => {
+  const iso = (minute: number) => new Date(Date.UTC(2026, 9, 1, 16, minute)).toISOString()
+  const opened = (incidentId: string, instanceId: string, minute: number) =>
+    entry(
+      'incident.opened',
+      { incidentId, instanceId, releaseId: R1, environment: 'production' },
+      iso(minute),
+    )
+  const exited = (instanceId: string, minute: number, replacement: string) =>
+    entry(
+      'instance.exited',
+      {
+        instanceId,
+        releaseId: R1,
+        environmentId: 'env-1',
+        environment: 'production',
+        reason: 'exited',
+        exitCode: 1,
+        attempt: replacement === 'stopped' ? 4 : 1,
+        replacement,
+        nextInSeconds: replacement === 'stopped' ? null : 0,
+      },
+      iso(minute),
+    )
+
+  it('nothing stopped: none', () => {
+    expect(stoppedOf([])).toBeNull()
+    expect(stoppedOf([opened('n-1', I1, 0), exited(I1, 0, 'scheduled')])).toBeNull()
+  })
+
+  it('an exit with replacing stopped: its own Incident, opened just before it', () =>
+    expect(stoppedOf([opened('n-1', I1, 0), exited(I1, 0, 'stopped')])).toBe('n-1'))
+
+  it('the stop said later, on the member that exited (exit_stopped): that Incident', () =>
+    expect(
+      stoppedOf([opened('n-1', I1, 0), exited(I1, 0, 'scheduled'), opened('n-2', I1, 6)]),
+    ).toBe('n-2'))
+
+  it('something healthy on production since, or a switch-off, ends it', () => {
+    const stopped = [opened('n-1', I1, 0), exited(I1, 0, 'stopped')]
+    expect(
+      stoppedOf([
+        ...stopped,
+        entry('instance.healthy', healthy('production', I2, R1), iso(9)),
+      ]),
+    ).toBeNull()
+    expect(stoppedOf([...stopped, entry('project.archived', {}, iso(9))])).toBeNull()
+  })
+
+  it('replacing again (a later exit scheduled) ends it', () =>
+    expect(
+      stoppedOf([
+        opened('n-1', I1, 0),
+        exited(I1, 0, 'stopped'),
+        opened('n-3', I2, 30),
+        exited(I2, 30, 'scheduled'),
+      ]),
+    ).toBeNull())
 })
 
 describe('linesOf: a platform administrator who is not a member (the adoption note’s question 10, EventFrame.actor)', () => {
@@ -965,6 +1092,106 @@ describe('linesOf: a platform administrator who is not a member (the adoption no
         administrator: null,
       },
     ])
+  })
+})
+
+describe('contract 1.9.0: FE-59 and FE-60 land (m178, m177)', () => {
+  const DAY1 = '2026-10-08T17:15:00.000Z'
+  const DAY2 = '2026-10-09T19:00:00.000Z'
+  const recorded = (from: string | undefined, at = DAY2) =>
+    entry(
+      'iam_registration.recorded',
+      {
+        state: 'change_requested',
+        environment: 'production',
+        entityId: 'sp',
+        externalTicketRef: 'IAM-1',
+        attributeCount: 5,
+        ...(from === undefined ? {} : { changeRequestedFrom: from }),
+      },
+      at,
+    )
+  const sent = (requested: string[] | null | undefined, at = DAY1) =>
+    entry(
+      'iam_registration.sent',
+      {
+        environment: 'production',
+        sentFrom: 'active',
+        ...(requested === undefined ? {} : { requestedAttributes: requested }),
+      },
+      at,
+    )
+  const filed = (requested: string[] | null, at = DAY2) =>
+    entry(
+      'iam_registration.submitted',
+      {
+        environment: 'production',
+        sentAt: '2026-10-09',
+        externalTicketRef: 'IAM-1',
+        changeRequest: true,
+        requestedAttributes: requested,
+      },
+      at,
+    )
+
+  it("m178: a change an administrator filed with UBC (recorded change_requested from active) is UBC's to answer", () =>
+    expect(changeWaitsOf([recorded('active')])).toEqual({ on: 'ubc', since: DAY2 }))
+
+  it("m178: since the filing, though UBC's receipt is recorded after it (the review's Issue 10)", () =>
+    expect(
+      changeWaitsOf([
+        recorded('active', DAY1),
+        entry(
+          'iam_registration.recorded',
+          {
+            state: 'submitted',
+            environment: 'production',
+            entityId: 'sp',
+            externalTicketRef: 'IAM-1',
+            attributeCount: 5,
+          },
+          DAY2,
+        ),
+      ]),
+    ).toEqual({ on: 'ubc', since: DAY1 }))
+
+  it("m178: UBC's questions (from submitted), and a record from before 1.9.0, are the person's, as before", () => {
+    expect(changeWaitsOf([recorded('submitted')])).toBeNull()
+    expect(changeWaitsOf([recorded(undefined)])).toBeNull()
+  })
+
+  it('m178: the change an administrator filed is a change asked of the live registration', () => {
+    expect(changeAskedOf([recorded('active')])).toBe(true)
+    expect(changeAskedOf([recorded('submitted')])).toBe(false)
+  })
+
+  it('m177: what a change asks for, as sent and as filed, comes with its wait', () => {
+    expect(changeWaitsOf([sent(['sn'])])).toEqual({
+      on: 'team',
+      since: DAY1,
+      requested: ['sn'],
+    })
+    expect(changeWaitsOf([sent(['sn', 'mail']), filed(['sn', 'mail'])])).toEqual({
+      on: 'ubc',
+      since: DAY2,
+      requested: ['sn', 'mail'],
+    })
+  })
+
+  it("m177: a change that names nothing (before 1.9.0, or null) is every detail's, as before", () => {
+    expect(changeWaitsOf([sent(undefined)])).toEqual({ on: 'team', since: DAY1 })
+    expect(changeWaitsOf([sent(null)])).toEqual({ on: 'team', since: DAY1 })
+  })
+
+  it("m177: asksFor — a change asks for a round's details only when it names them all; one that names nothing, for all", () => {
+    const named = changeWaitsOf([sent(['sn', 'mail'])])!
+    expect(asksFor(named, ['sn'])).toBe(true)
+    expect(asksFor(named, ['sn', 'mail'])).toBe(true)
+    expect(asksFor(named, ['eduPersonAffiliation'])).toBe(false)
+    expect(asksFor(named, ['sn', 'eduPersonAffiliation'])).toBe(false)
+    expect(asksFor(changeWaitsOf([sent(undefined)])!, ['eduPersonAffiliation'])).toBe(
+      true,
+    )
   })
 })
 

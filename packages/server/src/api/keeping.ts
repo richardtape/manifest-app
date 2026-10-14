@@ -8,6 +8,8 @@ import {
   gapsOf,
   linesOf,
   questionsOf,
+  replacingOf,
+  stoppedOf,
 } from '../keeping/happenings.js'
 import type { Handed, Keeper } from '../keeping/keeper.js'
 import { PlatformRefusal } from '../platform/refusal.js'
@@ -152,6 +154,12 @@ export function registerKeeping(
     return undefined
   }
 
+  /** Contract 1.9.0 (manifest 3a94028): the Incident that says the platform stopped replacing it. */
+  const stoppedNeed = (history: ReturnType<Store['historyOf']>) => {
+    const incidentId = stoppedOf(history)
+    return incidentId === null ? null : { incidentId }
+  }
+
   /** Design §2's band, for one of their apps. */
   function needsOn(kept: KeptApp, personId: string, now: number): Need[] {
     const app = refOf(kept)
@@ -184,7 +192,14 @@ export function registerKeeping(
     const owner = roleOf(kept.projectId, personId) === 'owner'
     const outage = keeper.outage(kept.projectId)
     if (outage.state === 'down')
-      needs.push({ kind: 'down', app, from: outage.from, owner })
+      needs.push({
+        kind: 'down',
+        app,
+        from: outage.from,
+        owner,
+        replacing: replacingOf(history, now),
+        stopped: stoppedNeed(history),
+      })
     else if (
       outage.state !== 'off' &&
       outage.recovered !== null &&

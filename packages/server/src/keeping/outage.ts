@@ -129,7 +129,12 @@ export function outageFrom(entries: HistoryEntry[]): Outage {
         again: detail.again === true,
       }
     else if (entry.type === 'keeping.answering' && from !== undefined && to !== undefined)
-      outage = { state: 'answering', recovered: { from, to } }
+      // An untold recovery (contract 1.9.0: a fall the platform brought back while it was held) is no
+      // recovery for the next fall (W4's review, Issue 2).
+      outage = {
+        state: 'answering',
+        recovered: detail.untold === true ? null : { from, to },
+      }
     else if (entry.type === 'project.archived') outage = { state: 'off' }
   }
   return outage

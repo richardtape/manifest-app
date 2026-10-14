@@ -427,9 +427,17 @@ describe('Your apps, with an app (moment 16’s card)', () => {
     expect(screen.queryByText('Not theirs')).toBeNull()
   })
 
-  it('an address that never answered needs them, in words, once students can reach it (Review Focus 4)', async () => {
+  it('a live address none of whose members answers needs them, in words: their students cannot reach it (Review Focus 4; contract 1.9.0)', async () => {
+    // After a launch a failed member the address still reaches stopped while it served (a deploy's
+    // failed members never serve), so it is never "It never answered" (W4's Decision 6).
     const environments = fixtures.PROJECT_EXPANDED.environments!.map((e) =>
-      e.kind === 'production' ? { ...e, instance: fixtures.FAILED_INSTANCE } : e,
+      e.kind === 'production'
+        ? {
+            ...e,
+            instance: fixtures.FAILED_INSTANCE,
+            instances: [fixtures.FAILED_INSTANCE],
+          }
+        : e,
     )
     // Launched: before a launch the live address is nobody's yet, and a failed instance there is a
     // dry run's or a launch's attempt, said on Going live (the platform's 5b; asServed).
@@ -438,7 +446,7 @@ describe('Your apps, with an app (moment 16’s card)', () => {
         platform={mockPlatform({ environments, launchedAt: '2026-10-03T17:00:00.000Z' })}
       />,
     )
-    const students = (await screen.findByText(words.facts.neverAnswered)).closest(
+    const students = (await screen.findByText(words.facts.cantReach)).closest(
       '.app-card__students',
     )
     expect(students?.querySelector('.mf-chip')?.className).toContain('mf-is-attention')
@@ -1392,7 +1400,9 @@ describe('F6 Task 9: coming back to Your apps (moment 16, design §2)', () => {
 
   it('the band across their apps, Since naming each app, and the card’s students’ fact turned attention', async () => {
     const ours = oursWith({
-      needs: async () => [{ kind: 'down', app, from: AT, owner: true }],
+      needs: async () => [
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
+      ],
       since: async () => ({
         lastHere: '2026-09-30T17:00:00.000Z',
         lines: [
@@ -1452,7 +1462,7 @@ describe('F6 Task 9: coming back to Your apps (moment 16, design §2)', () => {
     // Our server cannot see a switch-off (the watch closes 4401 first: S1, M4); the page can.
     const ours = oursWith({
       needs: async () => [
-        { kind: 'down', app, from: AT, owner: true },
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
         { kind: 'change-failed', app, incidentId: 'inc-1', at: AT, owner: true },
         { kind: 'question', app, conversationId: 'c-1', title: 'Word count', since: AT },
       ],
@@ -1557,8 +1567,15 @@ describe('F6 Task 9: coming back to Your apps (moment 16, design §2)', () => {
     }
     const ours = oursWith({
       needs: async () => [
-        { kind: 'down', app: gone, from: AT, owner: true },
-        { kind: 'down', app, from: AT, owner: true },
+        {
+          kind: 'down',
+          app: gone,
+          from: AT,
+          owner: true,
+          replacing: false,
+          stopped: null,
+        },
+        { kind: 'down', app, from: AT, owner: true, replacing: false, stopped: null },
       ],
       since: async () => ({
         lastHere: '2026-09-30T17:00:00.000Z',

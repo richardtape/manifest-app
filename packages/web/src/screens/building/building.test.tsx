@@ -2243,6 +2243,39 @@ describe('a new detail asked for through the Manifest team (F6b Task 14, FE-47)'
     notMomentEight()
   })
 
+  it('m177 (FE-60): another request with the Manifest team, not for this detail: said so, and when this one can be asked; still waiting, nothing to ask', async () => {
+    const s = stage(
+      {},
+      {
+        records: records({
+          state: 'sent',
+          sentFrom: 'active',
+          sentAt: '2026-09-27T17:15:00.000Z',
+          // A change that asks UBC for nothing new (m179's kind): not this card's detail.
+          requestedAttributes: ['givenName', 'mail', 'ubcEduCwlPuid'],
+        }),
+      },
+    )
+    await open(s)
+    s.state(stuck(), { state: 'paused' })
+    expect(
+      await within(work()).findByText(
+        'Another request is with the Manifest team · sent 27 September · waiting 1 day',
+      ),
+    ).toBeTruthy()
+    expect(within(work()).getByText(NEEDS)).toBeTruthy()
+    expect(
+      within(work()).getByText('This one can be asked for once that’s answered.'),
+    ).toBeTruthy()
+    expect(
+      within(work()).queryByText('They send it on to UBC’s identity team.'),
+    ).toBeNull()
+    expect(buttons()).toEqual([LEAVE_OUT, words.building.stopHere])
+    expect(chip().textContent).toBe('Waiting on the Manifest team')
+    expect(card().classList.contains('mf-card--waiting')).toBe(true)
+    notMomentEight()
+  })
+
   it('filed with UBC’s identity team: since it went, and how long; waiting on them', async () => {
     const s = stage(
       {},
