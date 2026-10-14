@@ -277,18 +277,25 @@ after. … the keeper reads instance.exited replacement 'stopped' and the set st
     `exit_stopped` Incident just before it), or an Incident opened on a member heard exiting (replacing stopped after failed
     replacements). The keeper cannot read `cause` at `high` (FE-62), so no third signal. **One stop lasts until something on
     production is healthy, replacing starts again, or a switch-off** — `stoppedOf`'s own ends — and a second exit inside it (a
-    `large_course` app's next member) is the same stop: never told twice. It is named by its **first** Incident and dated by it.
+    `large_course` app's next member) is the same stop: never told twice. It is named by its **first** Incident and dated by
+    **its member's exit** (the review's Minor 1: after failed replacements the stop is said minutes after the exit, and the app
+    has run short since the exit).
 12. **"The rest still serves" is our watch's own answer, never the event's.** No event says how many members are left, and a
     `solo` app's stop leaves nothing serving: at the moment the stop is heard our watch may still read *answering* from a look
     a few seconds old, so the event alone would tell a dead app it is one copy short (then W4's outage email a minute later: two
     emails, one untrue). So it is **decided by the first look begun after the stop was heard** that settles our watch: the look
-    answers and our watch is answering — **told**; our watch is down (two misses, or down already as the stop came) — **never
-    told** as one copy short, since W4's outage path tells it (*"It kept stopping, so we stopped starting it again"*); one miss
-    alone settles nothing (the next look decides); switched off (`410`) settles nothing. A look begun before the stop was heard
-    decides nothing: what it found may predate the exit.
-13. **The decision is written to history once**, `keeping.short:<projectId>:<the stop's first Incident>` at the stop's time,
-    `{ from }` when told and `{ from, untold: true }` when our watch was down (as W4's untold recovery is): so a restart, a replay
-    or the next look never decides it again, and a stop told down is never told short after a recovery. **Told:** one email to
+    answers and our watch is answering — **told**; our watch is down **at a miss of this look's own** (two misses, or down
+    already as the stop came) — **never told** as one copy short, since W4's outage path tells it (*"It kept stopping, so we
+    stopped starting it again"*); one miss alone settles nothing (the next look decides); switched off (`410`) settles nothing;
+    **a watch still down but answering again** (W4's three answers to recover: a restart that read *down* from history, or a
+    recovery under way) settles nothing until it recovers or misses (the review's I1). A look begun before the stop was heard
+    decides nothing: what it found may predate the exit; and a stop ended while the look was out (a person's deploy) is not
+    decided.
+13. **The decision is written to history once**, `keeping.short:<projectId>:<the stop's first Incident>`, dated by **the look
+    that decided it** (the review's Minor 3: a line dated before it was written could miss *Since you were last here*), `{ from }`
+    (the exit) when told and `{ from, untold: true }` when our watch was down (as W4's untold recovery is): so a restart, a replay
+    or the next look never decides it again, and a stop told down is never told short after a recovery. A look skips a stop
+    already decided (the review's Minor 4). **Told:** one email to
     each owner (D3's `trouble`, keyed `one-short:<from>`, claimed once), and a line in *what happened* — the history and, on the
     Overview and *Your apps*, *Since you were last here* — for every member. **No band need** (Rich: it is not an outage), so no
     press: the words offer none. A helper reads the line alone (`emailsFor`'s owners).
@@ -298,7 +305,8 @@ after. … the keeper reads instance.exited replacement 'stopped' and the set st
 
 ### Words proposed (ours, for Rich; C3: *copies*, never *instance*)
 
-- The line: *"Running one copy short: one kept stopping, so we stopped starting it again. Your students can still reach it."*
+- The line: *"One of its copies kept stopping, so we stopped starting it again. Your students could still reach it."* (in the
+  past, as a dated line stays true: the review's Minor 2; first drafted in the present, *"Running one copy short: …"*)
 - The email's subject: *"<App>: running one copy short"*.
 - The email's body: *"Your students can still reach <App>, but since <time> on <day> it has been running one copy short: one of its
   copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students.
@@ -319,3 +327,63 @@ after. … the keeper reads instance.exited replacement 'stopped' and the set st
    `lines.test.ts` (the line).
 5. A fresh review; `minors.md` and `api-findings.md` if anything is found; the gates (`pnpm test` twice under FREE, typecheck,
    lint, format on our files); the acceptance scripts in mock mode under a 7105 grant; *What was built* below.
+
+### The review (W7)
+
+A fresh read-only review (a subagent of this session, under the HOLD: no tests run) of the held patch and the tests: **no
+Critical. One Important** — **I1**: a look that answered while our watch was still *down* (a restart reading *down* from history
+after the app recovered unseen, or a recovery under way as the stop came) wrote the stop `untold`, for ever: nobody told though the
+rest served. Fixed: only a look that itself missed decides it down (Decision 12). **Minor**: 1, dated by the stop, not the exit
+(fixed: Decision 11); 2, the words — the line in the present stays false once read later (fixed: the past), *"one copy"* untrue
+when two members stop in one pass (**m200**), *"kept stopping"* untrue for a replacement refused after one exit, as W4's approved
+words are (**m201**); *"It gets every copy back the next time a version reaches your students"* checked **true** against the
+platform's `watch.ts` (a person's deploy starts a full set; a failed replacement keeps the set before); 3, the line dated before it
+was written could miss *Since you were last here* (fixed: Decision 13; W4's fall has the same pattern: **m203**); 4, every look
+re-walking history for a stop already decided (fixed); 5, `HistoryEntry`'s comment (fixed). **Tests**: the mid-look re-check, a
+`410`, a replacement naming nobody ending the stop, the restart's history row and the band need were untested — each now has one;
+the mock-mode test cannot be red (nothing to look at) and guards against telling at the event. **Optional, not built: m202**
+(the answer counted as the rest serving could be the exited member itself, if one failing its health check is still running and
+routed). **Noted for Rich, as designed:** a person's deploy that fails resets the platform's count, and its replacement (naming
+nobody) ends our stop, so a later stop is a new one, told again.
+
+### What was built (W7)
+
+- **`05e7b04` — the one task** (Decisions 11–14, with the review's fixes): `productionSet` keeps the stop's first Incident and
+  its member's exit (`stopAt`; `exited` now keeps each exit's time), and `shortSinceOf(history)`; `keeping.short` read as
+  `{ kind: 'one-short', from }`, none when `untold`; the keeper's look reads the undecided stop as it begins
+  (`undecidedShort`) and settles it after `observe` (`settleShort`), writing `keeping.short` once and telling every owner
+  (`tell`, D3's `trouble`, keyed `one-short:<from>`); the email (`mailWords.oneShort`) and the line (`words.keeping.lines.oneShort`,
+  `lineWords`). No band need: `needsOn` is untouched. The code was written while a HOLD stood and held as a patch, the tests in
+  the worktree alone: **red first under FREE, 23 tests in the five files** (each failing for the missing feature), then green with
+  the patch (542 in the five files).
+
+### Negative controls (W7; each broken once, its test seen red, the file restored and `cmp`-equal)
+
+1. I1's guard gone (any *down* settles untold): the recovering watch's test red. 2. The re-check while the look was out gone: the
+person's-deploy-mid-look test red. 3. A `410` counted as answering: the switch-off test red. 4. The stop read after the look, not
+as it begins: the look-begun-before test red. 5. The stop's first Incident not kept (`since =` the newest): the second-member test
+red (told twice). Each red alone, the other twelve of W7's keeper tests green. The tests that say *nothing* is told (the `410`, the
+mid-look deploy, mock mode) pass without the patch by their nature; 2 and 3 are their controls.
+
+### Gates and acceptance (W7)
+
+**`pnpm test` twice under FREE on `05e7b04`'s tree: 3576 tests in 118 files, both clean** (08:34:18–58 and 08:34:58–08:35:34
+PDT); `pnpm typecheck` and `pnpm lint` clean; `prettier --check` clean on every file of ours. **The acceptance in mock mode**, at
+`manifest-coord3`'s *"7105 is yours"* (08:36, beside A1 sitting 8's demos): main's resting trees stopped by pid; `pnpm mock` and
+`pnpm dev:mock` from the worktree at `05e7b04` on a fresh `.data`: **seeing 8/8, going-live 8/8, slice 8/8, describing 18/18,
+building 12/12, together 10 + 13, keeping 8 + 12** (08:36:49–08:41:41), then the mock at `drafted` with its request log and
+**`check-clocks.sh` 9/9** (08:42:09). Our server's log held no `FOREIGN KEY` or `INTERNAL`. The mock streams no `instance.exited`,
+and mock mode looks at no address, so W7 is seen in its tests alone (W5's walk on 7100 may meet it). Its database is kept as
+`app-w7-one-short-acceptance.sqlite`. Main's mock mode restored from the main checkout (08:43) and both ports handed back.
+
+### Words, ours, for Rich (W7)
+
+- The line: *"One of its copies kept stopping, so we stopped starting it again. Your students could still reach it."*
+- The email: *"<App>: running one copy short"* — *"Your students can still reach <App>, but since <time> on <day> it has been running
+  one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version
+  reaches your students. What happened is on its page:"*
+
+### For Rich (W7)
+
+- The words above. **No longer open:** W4's case left open in `67fa118` (his *"Re: 3: yes"*, `8e04181`). New minors m200–m203; m200
+  and m201 are words of his to weigh (two copies short; *kept stopping* after a refused replacement, as W4's approved words say).

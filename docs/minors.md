@@ -259,6 +259,16 @@ over `38f6f1b..3ba0cab`; its dated entry, below).
 | m198 | W4's Step 0 | **The outage fix's lead is told Manifest did not notice it stop**: *"Manifest did not notice it stop, so there is no record of why, and nothing it wrote while it ran can be read."* Since A1 a live member that exits has an Incident (`cause: exit`, its log tail, readable by our token at `low` and `medium`), so for an outage that was an exit the sentence is untrue and the fix could read that Incident, as the incident fix does. Model-facing only: no person reads it. | `packages/server/src/agents/lead.ts:234`; the outage fix in `build/round.ts`. | M | robustness |
 | m199 | W4's review, Minor 8 | **A replacement that failed is the students' tab's last attempt**: *"Didn't start, … Nobody lost anything."*, while our server calls the same Incident nobody's change; `cause: deploy` cannot tell a replacement's failed deploy from a person's. FE-62's second half (a replacement's deploy says it is one) would let the Preview pass it over. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | S | faculty-visible |
 
+**From W7, owners told once when their app runs one copy short** (`manifest-app-w7`, 2026-10-14, the second coordinated run; its
+dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)).
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m200 | W7's review, Minor 2 | **"One copy short" when two stopped**: a `large_course` or `public` app (three members) whose two members stop in one pass of the platform's set watcher, with replacing stopped, reads *"running one copy short"*. Count the members heard exiting since production was last healthy, and say *"two copies short"*. | `packages/server/src/keeping/happenings.ts` (`productionSet`), `keeping/words.ts` (`oneShort`), `web/src/words.ts`. | S | faculty-visible |
+| m201 | W7's review, Minor 2 | **"It kept stopping" after one exit**: the platform also stops replacing when a replacement is refused before it starts (its `exit_stopped` Incident says *"replacing it was refused"*), after a single exit; our words say it *kept stopping* — W4's approved band and email (`3a94028`) and W7's alike. The keeper cannot read the Incident at `high`, and no event says which; FE-62's `cause` would not either. | `packages/server/src/keeping/words.ts` (`unreachable.stopped`, `oneShort`), `web/src/words.ts` (`downStopped`, `oneShort`). | S | faculty-visible |
+| m202 | W7's review (optional) | **"The rest still serves" is any routed answer**: a member failing its health check but still running is an exit to the platform (a minute of failed passes) and is never killed; if the edge still routes it now and then, our look's answer could be that member's, not the rest's. The probe could keep `x-manifest-instance` and count only a member not heard exiting. | `packages/server/src/keeping/probe.ts`, `keeper.ts` (`settleShort`). | S | robustness |
+| m203 | W7's review, Minor 3 | **A fall's line can miss *Since you were last here***: `keeping.unreachable` is dated by the first miss but written a minute or more later (or after a restart), so a visit in between never shows it there (the history does). W7's own line is dated by the look that wrote it. | `packages/server/src/keeping/keeper.ts` (`changed`). | S | faculty-visible |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1701,6 +1711,18 @@ and, decided by `manifest-coord3` under his delegation for his review, `67fa118`
 **Ours, for Rich:** m177's three card lines and its email (subject and two bodies); the rest of W4's words are in its record.
 
 **New:** m198, m199 (*Still true*, above).
+### 2026-10-14 — W7: owners told once when their app runs one copy short (`manifest-app-w7`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord3`, the second coordinated run's job W7, a small follow-up of W4's, at Rich's *"Re: 3: yes"*
+(manifest `8e04181`, 07:31 PDT) on the case `67fa118` left open. The record: the addendum to
+[`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md) (Decisions 11–14, the review).
+
+**No minor closed.** **Ours, for Rich:** the line *"One of its copies kept stopping, so we stopped starting it again. Your students
+could still reach it."* and the email *"<App>: running one copy short"* / *"Your students can still reach <App>, but since <time> on
+<day> it has been running one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back
+the next time a version reaches your students. What happened is on its page:"*
+
+**New:** m200–m203 (*Still true*, above), from its fresh review.
 
 ## Accepted as they are, by Rich
 
