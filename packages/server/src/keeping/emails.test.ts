@@ -72,6 +72,9 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
       OWNERS,
       `${P}:answering:${FROM}`,
     ],
+    // W7 (Rich, manifest 8e04181): replacing stopped while the rest still serve — the owners, once
+    // per stop; a helper reads the line alone.
+    [{ kind: 'one-short', from: FROM }, 'trouble', OWNERS, `${P}:one-short:${FROM}`],
     [{ kind: 'signed-off', releaseId: R1 }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'turned-down', releaseId: R1 }, 'over', OWNERS, `${P}:e0000001`],
     [{ kind: 'dry-run', passed: true }, 'over', OWNERS, `${P}:e0000001`],
@@ -250,6 +253,7 @@ const every: [string, Outgoing, string][] = [
       [{ kind: 'change-failed', incidentId: INC, releaseId: R1 }, ''],
       [{ kind: 'unreachable', from: FROM }, ''],
       [{ kind: 'answering-again', from: FROM, to: TO }, ''],
+      [{ kind: 'one-short', from: FROM }, ''],
       [{ kind: 'models-withdrawn', environment: 'production', revoked: false }, ''],
       [{ kind: 'models-withdrawn', environment: 'production', revoked: true }, ''],
       [{ kind: 'signed-off', releaseId: R1 }, '/going-live'],
@@ -578,6 +582,13 @@ describe('the words: plain text in our words (C3)', () => {
     )
     expect(body({ kind: 'answering-again', from: FROM, to: TO })).toBe(
       'Reading responses is answering again, since 10:07am on 1 October. It was down for 4 minutes. What happened is on its page:',
+    )
+    // W7 (Rich, manifest 8e04181), ours, for Rich: copies, never machinery; no press offered (no band need).
+    expect(body({ kind: 'one-short', from: FROM })).toBe(
+      'Your students can still reach Reading responses, but since 10:03am on 1 October it has been running one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students. What happened is on its page:',
+    )
+    expect(emailsFor({ kind: 'one-short', from: FROM }, context())[0]!.subject).toBe(
+      'Reading responses: running one copy short',
     )
     // The day is Vancouver's, as the clock is: 02:00Z on 2 October is 7:00pm on 1 October there.
     expect(body({ kind: 'unreachable', from: '2026-10-02T02:00:00.000Z' })).toContain(

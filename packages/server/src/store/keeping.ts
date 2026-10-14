@@ -42,7 +42,7 @@ export interface KeptWatch {
 
 /**
  * A platform event as sent (`id` its own), or ours: `keeping.gap`, `keeping.stopped`,
- * `keeping.unreachable`, `keeping.answering`.
+ * `keeping.unreachable`, `keeping.answering`, `keeping.short` (W7).
  */
 export interface HistoryEntry {
   id: string

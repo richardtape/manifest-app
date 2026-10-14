@@ -712,6 +712,40 @@ describe('GET /api/needs (design §2: the band)', () => {
     })
   })
 
+  it('W7 (Rich, manifest 8e04181): replacing stopped while the rest still serve — no band need; the line in Since you were last here, for a helper too', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE), memberOf(BOB, 'collaborator')])
+    lastHere(t, BOB, HOUR)
+    const from = ago(3 * 60_000)
+    const production = { instanceId: 'i-1', releaseId: 'r-1', environment: 'production' }
+    happened(t, PROJECT, 'incident.opened', { ...production, incidentId: 'n-stop' }, from)
+    happened(
+      t,
+      PROJECT,
+      'instance.exited',
+      {
+        ...production,
+        environmentId: 'env-p',
+        reason: 'exited',
+        exitCode: 1,
+        attempt: 4,
+        replacement: 'stopped',
+        nextInSeconds: null,
+      },
+      from,
+    )
+    const id = happened(t, PROJECT, 'keeping.short', { from }, ago(2 * 60_000))
+    t.outages.set(PROJECT, { state: 'answering', recovered: null })
+    expect((await t.ask('GET', '/api/needs')).json()).toEqual({ needs: [] })
+    expect((await t.ask('GET', '/api/needs', AS_BOB)).json()).toEqual({ needs: [] })
+    const { lines } = (await t.ask('GET', '/api/since', AS_BOB)).json() as {
+      lines: { id: string; happening: unknown }[]
+    }
+    expect(lines.map(({ id, happening }) => ({ id, happening }))).toEqual([
+      { id, happening: { kind: 'one-short', from } },
+    ])
+  })
+
   it('answering again: for a day after the recovery, then not', async () => {
     const t = setUp()
     keep(t, PROJECT, [memberOf(ALICE)])

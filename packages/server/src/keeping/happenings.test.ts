@@ -11,6 +11,7 @@ import {
   linesOf,
   questionsOf,
   replacingOf,
+  shortSinceOf,
   stoppedOf,
 } from './happenings.js'
 
@@ -913,6 +914,142 @@ describe('contract 1.9.0: stoppedOf — the platform has stopped replacing a liv
         exited(I2, 30, 'scheduled'),
       ]),
     ).toBeNull())
+})
+
+describe('W7 (Rich, manifest 8e04181): shortSinceOf — the stop a set runs short since, by its first Incident', () => {
+  const iso = (minute: number) => new Date(Date.UTC(2026, 9, 1, 16, minute)).toISOString()
+  const opened = (incidentId: string, instanceId: string, minute: number) =>
+    entry(
+      'incident.opened',
+      { incidentId, instanceId, releaseId: R1, environment: 'production' },
+      iso(minute),
+    )
+  const exited = (instanceId: string, minute: number, replacement: string) =>
+    entry(
+      'instance.exited',
+      {
+        instanceId,
+        releaseId: R1,
+        environmentId: 'env-1',
+        environment: 'production',
+        reason: 'exited',
+        exitCode: 1,
+        attempt: replacement === 'stopped' ? 4 : 1,
+        replacement,
+        nextInSeconds: replacement === 'stopped' ? null : 0,
+      },
+      iso(minute),
+    )
+
+  it('nothing stopped: none', () => {
+    expect(shortSinceOf([])).toBeNull()
+    expect(shortSinceOf([opened('n-1', I1, 0), exited(I1, 0, 'scheduled')])).toBeNull()
+  })
+
+  it('an exit with replacing stopped: its own Incident, and the exit’s time', () =>
+    expect(shortSinceOf([opened('n-1', I1, 0), exited(I1, 0, 'stopped')])).toEqual({
+      incidentId: 'n-1',
+      at: iso(0),
+    }))
+
+  it('the stop said later, on the member that exited: that Incident, dated by the member’s exit (the review’s Minor 1: short since then)', () =>
+    expect(
+      shortSinceOf([
+        opened('n-1', I1, 0),
+        exited(I1, 0, 'scheduled'),
+        opened('n-2', I1, 6),
+      ]),
+    ).toEqual({ incidentId: 'n-2', at: iso(0) }))
+
+  it('a second member stopping inside the stop is the same stop: still its first Incident', () => {
+    const entries = [
+      opened('n-1', I1, 0),
+      exited(I1, 0, 'stopped'),
+      opened('n-2', I2, 20),
+      exited(I2, 20, 'stopped'),
+    ]
+    // The band's agent reads the newest; the stop is still the first.
+    expect(stoppedOf(entries)).toBe('n-2')
+    expect(shortSinceOf(entries)).toEqual({ incidentId: 'n-1', at: iso(0) })
+  })
+
+  it('something healthy on production, replacing again, or a switch-off ends it; the next stop is a new one', () => {
+    const stopped = [opened('n-1', I1, 0), exited(I1, 0, 'stopped')]
+    for (const end of [
+      entry('instance.healthy', healthy('production', I2, R1), iso(9)),
+      entry('project.archived', {}, iso(9)),
+    ])
+      expect(shortSinceOf([...stopped, end])).toBeNull()
+    expect(
+      shortSinceOf([
+        ...stopped,
+        entry('instance.healthy', healthy('production', I2, R1), iso(9)),
+        opened('n-3', I2, 30),
+        exited(I2, 30, 'stopped'),
+      ]),
+    ).toEqual({ incidentId: 'n-3', at: iso(30) })
+    expect(
+      shortSinceOf([...stopped, opened('n-3', I2, 30), exited(I2, 30, 'scheduled')]),
+    ).toBeNull()
+  })
+
+  it('a replacement naming nobody starting ends it (the review): the platform is replacing again', () => {
+    const stopped = [opened('n-1', I1, 0), exited(I1, 0, 'stopped')]
+    const starting = (actor: unknown) => ({
+      ...entry(
+        'instance.provisioning',
+        { instanceId: I2, releaseId: R1, environment: 'production' },
+        iso(9),
+      ),
+      actor,
+    })
+    expect(shortSinceOf([...stopped, starting(null)])).toBeNull()
+    // A person's deploy starting is not yet a set again: its healthy ends it.
+    expect(shortSinceOf([...stopped, starting({ userId: ALICE })])).toEqual({
+      incidentId: 'n-1',
+      at: iso(0),
+    })
+  })
+})
+
+describe('W7 (Rich, manifest 8e04181): running one copy short, as our watch decided it', () => {
+  const FROM = '2026-10-01T16:00:00.000Z'
+  const short = (detail: unknown, incidentId = 'n-1') =>
+    ({
+      id: `keeping.short:${P}:${incidentId}`,
+      projectId: P,
+      at: FROM,
+      type: 'keeping.short',
+      detail,
+    }) satisfies HistoryEntry
+
+  it('told: one-short, from the stop', () =>
+    expect(happeningOf(short({ from: FROM }))).toEqual({ kind: 'one-short', from: FROM }))
+
+  it('decided down (W4’s outage path told it), or a detail we cannot read: no happening', () => {
+    expect(happeningOf(short({ from: FROM, untold: true }))).toBeNull()
+    expect(happeningOf(short({}))).toBeNull()
+  })
+
+  it('a line of what happened for every member, told or not by email', () =>
+    expect(
+      linesOf(
+        [
+          entry(
+            'project.launched',
+            { instanceId: I1, releaseId: R1 },
+            '2026-09-30T17:00:00.000Z',
+          ),
+          short({ from: FROM }),
+          short({ from: FROM, untold: true }, 'n-2'),
+        ],
+        MEMBERS,
+        null,
+      ).map(({ happening }) => happening),
+    ).toEqual([
+      { kind: 'one-short', from: FROM },
+      { kind: 'went-live', instanceId: I1 },
+    ]))
 })
 
 describe('linesOf: a platform administrator who is not a member (the adoption note’s question 10, EventFrame.actor)', () => {

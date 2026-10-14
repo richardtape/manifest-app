@@ -2633,6 +2633,260 @@ describe('the live-address watch (Task 6: Decision 8, design §4)', () => {
     })
   })
 
+  describe('W7 (Rich, manifest 8e04181): replacing stopped while the rest still serves — the owners told once, one copy short', () => {
+    const ONE_SHORT = 'Reading responses: running one copy short'
+    /** Heard now, by the keeper's own clock. */
+    const now = (t: ReturnType<typeof setUp>, one: ProjectEvent): ProjectEvent => ({
+      ...one,
+      at: t.now().toISOString(),
+    })
+    const production = (more: Record<string, unknown>) => ({
+      instanceId: 'i-live',
+      releaseId: 'r-1',
+      environmentId: 'env-p',
+      environment: 'production',
+      ...more,
+    })
+    const handlers = (t: ReturnType<typeof setUp>) => t.open()[0]!.handlers
+    const exit = (replacement: 'scheduled' | 'stopped', instanceId = 'i-live') =>
+      production({
+        instanceId,
+        reason: 'exited',
+        exitCode: 1,
+        attempt: replacement === 'stopped' ? 4 : 1,
+        replacement,
+        nextInSeconds: replacement === 'stopped' ? null : 0,
+      })
+    /**
+     * The platform's order at an exit with replacing stopped: its Incident (`exit_stopped`), then
+     * `instance.exited`. Answers when it was heard.
+     */
+    function stops(
+      t: ReturnType<typeof setUp>,
+      n: number,
+      instanceId = 'i-live',
+      incidentId = `n-${n}`,
+    ): string {
+      const at = t.now().toISOString()
+      handlers(t).event(
+        now(t, event(n, 'incident.opened', production({ instanceId, incidentId }))),
+      )
+      handlers(t).event(
+        now(t, event(n + 1, 'instance.exited', exit('stopped', instanceId))),
+      )
+      return at
+    }
+    /** Our decisions, each dated by the look that made it (the review's Minor 3). */
+    const shorts = (t: ReturnType<typeof setUp>) =>
+      t.store
+        .historyOf(P1)
+        .filter(({ type }) => type === 'keeping.short')
+        .map(({ at, detail }) => ({ at, detail }))
+
+    it('a class app, its member stopped at its exit, the rest answering: every owner told once at the next look, never a helper, and the history says it', async () => {
+      const t = await watchedLive()
+      const from = stops(t, 1)
+      await settle()
+      expect(t.sent).toEqual([])
+      const [look] = await minutes(t, 1)
+      expect(t.sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
+        { to: 'alice@example.test', subject: ONE_SHORT },
+      ])
+      expect(t.sent[0]!.text).toContain(
+        `Your students can still reach Reading responses, but since ${clockOf(from)} on ${dayOf(from)} it has been running one copy short: one of its copies kept stopping, so we stopped starting it again.`,
+      )
+      expect(t.sent[0]!.text).not.toContain('Start it again')
+      expect(shorts(t)).toEqual([{ at: look, detail: { from } }])
+      // Not an outage: our watch still answers, so no band need of W4's.
+      expect(t.keeper.outage(P1)).toMatchObject({ state: 'answering' })
+      await minutes(t, 5)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+      expect(shorts(t)).toHaveLength(1)
+    })
+
+    it('the stop said later, on the member that exited, while the rest served: told once, short since its exit (the review’s Minor 1)', async () => {
+      const t = await watchedLive()
+      const from = t.now().toISOString()
+      handlers(t).event(
+        now(t, event(1, 'incident.opened', production({ incidentId: 'n-1' }))),
+      )
+      handlers(t).event(now(t, event(2, 'instance.exited', exit('scheduled'))))
+      await minutes(t, 6)
+      expect(t.sent).toEqual([])
+      handlers(t).event(
+        now(t, event(3, 'incident.opened', production({ incidentId: 'n-3' }))),
+      )
+      const [look] = await minutes(t, 2)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+      expect(t.sent[0]!.text).toContain(`since ${clockOf(from)} on ${dayOf(from)}`)
+      expect(shorts(t)).toEqual([{ at: look, detail: { from } }])
+    })
+
+    it('a solo app: the stop leaves nothing answering — W4’s outage email alone, never one copy short, even once it answers again', async () => {
+      const t = await watchedLive()
+      const from = stops(t, 1)
+      t.p.answer(DOWN)
+      const [, deciding] = await minutes(t, 3)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      expect(t.sent[0]!.text).toContain(
+        'It kept stopping, so we stopped starting it again',
+      )
+      expect(shorts(t)).toEqual([{ at: deciding, detail: { from, untold: true } }])
+      t.p.answer(UP)
+      await minutes(t, 5)
+      expect(subjects(t)).toEqual([CANT_REACH, ANSWERING_AGAIN])
+      expect(shorts(t)).toHaveLength(1)
+    })
+
+    it('down already as the stop came: never one copy short', async () => {
+      const t = await watchedLive()
+      handlers(t).event(now(t, event(1, 'instance.exited', exit('scheduled'))))
+      t.p.answer(DOWN)
+      await minutes(t, 3)
+      const from = stops(t, 2, 'i-new')
+      const [deciding] = await minutes(t, 2)
+      expect(subjects(t)).toEqual([CANT_REACH])
+      expect(shorts(t)).toEqual([{ at: deciding, detail: { from, untold: true } }])
+    })
+
+    it('our watch still marked down but answering again as the stop came (a restart’s, or a recovery under way): its answers settle nothing, and the recovery tells it (the review’s I1)', async () => {
+      const t = await watchedLive()
+      t.p.answer(DOWN)
+      await minutes(t, 2)
+      t.p.answer(UP)
+      await minutes(t, 1)
+      stops(t, 1, 'i-new')
+      await minutes(t, 1)
+      expect(shorts(t)).toEqual([])
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([CANT_REACH, ANSWERING_AGAIN, ONE_SHORT])
+      expect(shorts(t)).toHaveLength(1)
+    })
+
+    it('switched off (410) at the look: settles nothing', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      t.p.answer(OFF)
+      await minutes(t, 2)
+      expect(shorts(t)).toEqual([])
+      expect(t.sent).toEqual([])
+    })
+
+    it('ended while the look was out (a person’s deploy healthy): not that stop now, so nothing (the review)', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      const release = t.p.hold()
+      t.later(MINUTE)
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      handlers(t).event(
+        now(
+          t,
+          event(
+            3,
+            'instance.healthy',
+            production({ instanceId: 'i-new', state: 'healthy' }),
+            { userId: ALICE },
+          ),
+        ),
+      )
+      release()
+      await settle()
+      await minutes(t, 2)
+      expect(shorts(t)).toEqual([])
+      expect(t.sent).toEqual([])
+    })
+
+    it('one miss, then an answer: one miss settles nothing, and the answer tells it', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      t.p.answer(DOWN)
+      await minutes(t, 1)
+      expect(shorts(t)).toEqual([])
+      t.p.answer(UP)
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+    })
+
+    it('a look begun before the stop was heard decides nothing; the next one does', async () => {
+      const t = await watchedLive()
+      const release = t.p.hold()
+      t.later(MINUTE)
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      stops(t, 1)
+      release()
+      await settle()
+      expect(shorts(t)).toEqual([])
+      expect(t.sent).toEqual([])
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+    })
+
+    it('a second member stopping inside the same stop tells nothing more', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      await minutes(t, 1)
+      stops(t, 3, 'i-second')
+      await minutes(t, 3)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+      expect(shorts(t)).toHaveLength(1)
+    })
+
+    it('a person’s deploy ends the stop: a later stop is a new one, told once again', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      await minutes(t, 1)
+      handlers(t).event(
+        now(
+          t,
+          event(
+            3,
+            'instance.healthy',
+            production({ instanceId: 'i-new', state: 'healthy' }),
+            { userId: ALICE },
+          ),
+        ),
+      )
+      await minutes(t, 30)
+      stops(t, 4, 'i-new')
+      await minutes(t, 1)
+      expect(subjects(t)).toEqual([ONE_SHORT, ONE_SHORT])
+      expect(shorts(t)).toHaveLength(2)
+    })
+
+    it('a restart: decided from history, never twice — told before it, nothing; heard before it, told after', async () => {
+      const told = await watchedLive()
+      stops(told, 1)
+      await minutes(told, 1)
+      expect(subjects(told)).toEqual([ONE_SHORT])
+      told.keeper.stop()
+      const again = setUp({ store: told.store, key: told.key })
+      again.w.reads.set(TOKEN_A, appOf(P1, { launchedAt: LAUNCHED }))
+      again.later(5 * MINUTE)
+      again.keeper.start()
+      await minutes(again, 3)
+      expect(again.sent).toEqual([])
+      expect(shorts(again)).toHaveLength(1)
+
+      const heard = await watchedLive()
+      stops(heard, 1)
+      heard.keeper.stop()
+      const after = setUp({ store: heard.store, key: heard.key })
+      after.w.reads.set(TOKEN_A, appOf(P1, { launchedAt: LAUNCHED }))
+      after.later(5 * MINUTE)
+      after.keeper.start()
+      await minutes(after, 1)
+      expect(subjects(after)).toEqual([ONE_SHORT])
+    })
+
+    it('mock mode (probing false): nothing is looked at, so nothing is told', async () => {
+      const t = await watchedLive({ probing: false })
+      stops(t, 1)
+      await minutes(t, 3)
+      expect(t.sent).toEqual([])
+      expect(shorts(t)).toEqual([])
+    })
+  })
+
   it('outage: answering for an app never looked at, and read from history in mock mode', async () => {
     const t = await watchedLive({ probing: false })
     expect(t.keeper.outage(P1)).toEqual({ state: 'answering', recovered: null })

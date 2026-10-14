@@ -169,6 +169,17 @@ export const mailWords = {
       `${app} is answering again, since ${clockOf(to)} on ${dayOf(to)}. It was down for ${howLong(from, to)}. What happened is on its page:`,
   },
   /**
+   * W7 (Rich, manifest 8e04181: "Re: 3: yes"; ours, for him to read after): the platform stopped
+   * replacing a live member while the rest still serve. Copies, never machinery (C3); no press is
+   * offered (no band need: it is not an outage). Any person's deploy to the live address starts its
+   * whole set again: *the next time a version reaches your students*.
+   */
+  oneShort: {
+    subject: (app: string) => `${app}: running one copy short`,
+    body: (app: string, from: string) =>
+      `Your students can still reach ${app}, but since ${clockOf(from)} on ${dayOf(from)} it has been running one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students. What happened is on its page:`,
+  },
+  /**
    * A2's (i) (Rich, 2026-10-13 ~18:14: yes; ours, for him to read after): the platform withdrew a
    * model the live app's own AI uses, at its start, because it is now allowed only with less
    * sensitive information than the app holds. Narrowed: the rest of its AI works; revoked: none of it.

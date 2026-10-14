@@ -105,6 +105,8 @@ function sentenceOf(line: Line, who: string | null, timeZone?: string): string {
       return l.unreachable
     case 'answering-again':
       return l.answering(howLongWords(h.from, h.to))
+    case 'one-short':
+      return l.oneShort
     case 'models-withdrawn':
       return (h.revoked ? l.withdrawn.revoked : l.withdrawn.narrowed)(
         l.withdrawn.where[h.environment],

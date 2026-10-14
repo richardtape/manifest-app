@@ -26,6 +26,7 @@ import {
   happeningOf,
   questionsOf,
   replacingOf,
+  shortSinceOf,
   stoppedOf,
 } from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
@@ -716,9 +717,12 @@ export function createKeeper({
     // the platform was replacing as it began, so a miss that comes back after the replacement served
     // is held too, never told.
     const before = outageOf(projectId)
+    const history = store.historyOf(projectId)
     const heldAtStart =
       (before.state === 'missed' || before.state === 'down') &&
-      replacingOf(store.historyOf(projectId), Date.parse(at))
+      replacingOf(history, Date.parse(at))
+    // W7: a stop heard before the look began, and not yet decided: what it finds is the set after it.
+    const stop = undecidedShort(projectId, history)
     inFlight.add(projectId)
     try {
       const { status, routed } = await probe(app.studentsUrl)
@@ -739,6 +743,7 @@ export function createKeeper({
         !heldAtStart
       )
         tellFall(projectId, outage.from)
+      if (stop !== null) settleShort(projectId, stop, outage, at)
     } catch {
       // A look that failed is no answer at all: the next minute looks again.
     } finally {
@@ -808,6 +813,51 @@ export function createKeeper({
       },
       stopped ? { kind: 'unreachable', from, stopped } : { kind: 'unreachable', from },
     )
+  }
+
+  /** W7: our decision on a stop, by its first Incident: once per stop, told or not. */
+  const shortId = (projectId: string, incidentId: string) =>
+    `keeping.short:${projectId}:${incidentId}`
+
+  /** The stop the set runs short since, if no look has decided it yet (the review's Minor 4). */
+  function undecidedShort(
+    projectId: string,
+    history: HistoryEntry[],
+  ): { incidentId: string; at: string } | null {
+    const stop = shortSinceOf(history)
+    if (stop === null) return null
+    const id = shortId(projectId, stop.incidentId)
+    return history.some((entry) => entry.id === id) ? null : stop
+  }
+
+  /**
+   * W7 (Rich, manifest 8e04181): THE PLATFORM STOPPED REPLACING A LIVE MEMBER, AND THE REST STILL
+   * SERVE. Decided once per stop, by the first look begun after the stop was heard that settles our
+   * watch: answering, every owner told (and a line for every member, no need: it is not an outage);
+   * down at a miss of its own, never, since W4's outage path tells it. One miss, a switch-off (`410`),
+   * or a watch still down but answering again (the review's I1: a restart's, or a recovery under way)
+   * settles nothing. Written to history either way, dated by the look that knew it (the review's Minor
+   * 3: so *Since you were last here* never misses it), so a restart or the next look never decides it
+   * again.
+   */
+  function settleShort(
+    projectId: string,
+    stop: { incidentId: string; at: string },
+    outage: Outage,
+    at: string,
+  ): void {
+    const told = outage.state === 'answering'
+    if (!told && !(outage.state === 'down' && outage.answers === 0)) return
+    // Ended while it looked (a person's deploy, replacing again, a switch-off): not this stop now.
+    if (shortSinceOf(store.historyOf(projectId))?.incidentId !== stop.incidentId) return
+    const entry: HistoryEntry = {
+      id: shortId(projectId, stop.incidentId),
+      projectId,
+      at,
+      type: 'keeping.short',
+      detail: told ? { from: stop.at } : { from: stop.at, untold: true },
+    }
+    if (store.addHistory(entry) && told) tell(entry, { kind: 'one-short', from: stop.at })
   }
 
   /**

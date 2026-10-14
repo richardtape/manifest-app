@@ -414,6 +414,12 @@ export type Happening =
   | { kind: 'unreachable'; from: string; stopped?: true }
   | { kind: 'answering-again'; from: string; to: string }
   /**
+   * W7 (Rich, manifest 8e04181): the platform stopped replacing a live member while the rest still
+   * served (our watch answered at the first look after it): since `from`, its member's exit, one copy
+   * short until a version next reaches the students. Never an outage, so never a need.
+   */
+  | { kind: 'one-short'; from: string }
+  /**
    * A2's (i) (Rich, 2026-10-13 ~18:14: yes): the platform withdrew a model the app's own AI uses, at
    * its start (`ai.models_withdrawn`): narrowed to the rest, or `revoked` when none it uses is left.
    */

@@ -712,6 +712,13 @@ export const words = {
       unreachable: "Your students couldn't reach it", // ✓
       answering: (howLong: string) => `Answering again. It was down for ${howLong}.`, // ✓
       /**
+       * W7 (Rich, manifest 8e04181): the platform stopped replacing a live member while the rest still
+       * served. Copies, never machinery (C3); in the past, as a dated line stays true (the review's
+       * Minor 2). Ours, for Rich.
+       */
+      oneShort:
+        'One of its copies kept stopping, so we stopped starting it again. Your students could still reach it.',
+      /**
        * A2's (i) (Rich, 2026-10-13 ~18:14: yes): the platform withdrew a model the app's own AI uses,
        * where, as the page names each address; the models never named. Ours, for Rich.
        */

@@ -162,6 +162,14 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
       const to = text(detail.to)
       return from && to ? { kind: 'answering-again', from, to } : null
     }
+    // W7 (Rich, manifest 8e04181): our watch still answered once the platform stopped replacing a
+    // live member. Decided down instead (W4's outage path told it), it is no happening.
+    case 'keeping.short': {
+      const from = text(detail.from)
+      return from === undefined || detail.untold === true
+        ? null
+        : { kind: 'one-short', from }
+    }
     default:
       return null
   }
@@ -184,8 +192,8 @@ const REPLACING_MS = 10 * 60_000
 function productionSet() {
   /** Instances a deploy said failed: an Incident on one of them is that deploy's. */
   const failed = new Set<string>()
-  /** Instances that stopped while they served. */
-  const exited = new Set<string>()
+  /** Instances that stopped while they served, and when each did. */
+  const exited = new Map<string, string>()
   /**
    * While the platform replaces: the moment of its last word on it (an exit's start, a replacement's
    * start, a try's end).
@@ -194,6 +202,17 @@ function productionSet() {
   /** Each production instance's newest Incident; and the one that said replacing stopped (3a94028). */
   const incidentOf = new Map<string, string>()
   let stop: string | null = null
+  /**
+   * W7: the stop's FIRST Incident, and when its member stopped (the review's Minor 1: short since
+   * then, though the stop is said after failed replacements): one stop lasts until something ends it,
+   * so a second member stopping inside it is the same stop.
+   */
+  let since: { incidentId: string; at: string } | null = null
+  const stopAt = (incidentId: string | null, at: string) => {
+    stop = incidentId
+    if (incidentId === null) since = null
+    else since ??= { incidentId, at }
+  }
   const nobody = (entry: HistoryEntry) => entry.actor === null
   const replacingAt = (at: number) => replacing !== null && at - replacing <= REPLACING_MS
   return {
@@ -204,10 +223,11 @@ function productionSet() {
     },
     replacingAt,
     stopped: () => stop,
+    shortSince: () => since,
     see(entry: HistoryEntry): void {
       if (entry.type === 'project.archived') {
         replacing = null
-        stop = null
+        stopAt(null, entry.at)
       }
       const detail = detailOf(entry)
       if (detail.environment !== 'production') return
@@ -224,18 +244,20 @@ function productionSet() {
           // A deploy nobody asked for: the platform replacing a member that stopped.
           if (nobody(entry)) {
             replacing = at
-            stop = null
+            stopAt(null, entry.at)
           }
           return
         case 'instance.exited': {
-          if (instanceId !== undefined) exited.add(instanceId)
+          if (instanceId !== undefined) exited.set(instanceId, entry.at)
           const next = typeof detail.nextInSeconds === 'number' ? detail.nextInSeconds : 0
           replacing = detail.replacement === 'scheduled' ? at + next * 1000 : null
           // Stopped at the exit: its own Incident, opened just before it (`exit_stopped`).
-          stop =
+          stopAt(
             detail.replacement === 'stopped' && instanceId !== undefined
               ? (incidentOf.get(instanceId) ?? null)
-              : null
+              : null,
+            entry.at,
+          )
           return
         }
         case 'incident.opened':
@@ -243,14 +265,14 @@ function productionSet() {
           // came before its `instance.exited`.
           if (instanceId !== undefined && exited.has(instanceId)) {
             replacing = null
-            stop = text(detail.incidentId) ?? null
+            stopAt(text(detail.incidentId) ?? null, exited.get(instanceId)!)
           }
           if (instanceId !== undefined && text(detail.incidentId) !== undefined)
             incidentOf.set(instanceId, text(detail.incidentId)!)
           return
         case 'instance.healthy':
           replacing = null
-          stop = null
+          stopAt(null, entry.at)
           return
       }
     },
@@ -279,6 +301,20 @@ export function stoppedOf(entries: HistoryEntry[]): string | null {
   const set = productionSet()
   for (const entry of entries) set.see(entry)
   return set.stopped()
+}
+
+/**
+ * W7 (Rich, manifest 8e04181): THE STOP A SET RUNS SHORT SINCE — the platform stopped replacing a live
+ * member (`stoppedOf`'s signals) — named by its first Incident and dated by its member's exit; a
+ * second member stopping inside it is the same stop. Null once `stoppedOf`'s ends end it. Whether the rest
+ * still serves is our watch's to say (the keeper's look), never an event's.
+ */
+export function shortSinceOf(
+  entries: HistoryEntry[],
+): { incidentId: string; at: string } | null {
+  const set = productionSet()
+  for (const entry of entries) set.see(entry)
+  return set.shortSince()
 }
 
 /** Whether a production Incident is a change that didn't go live, by what was heard before it. */

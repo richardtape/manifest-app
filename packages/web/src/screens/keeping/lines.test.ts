@@ -139,6 +139,12 @@ describe('lineWords: every happening (the table in Words proposed for Rich)', ()
       { kind: 'answering-again', from: AT, to: '2026-10-01T17:07:00.000Z' },
       'Answering again. It was down for 4 minutes.',
     ],
+    // W7 (Rich, manifest 8e04181), ours, for Rich: replacing stopped while the rest still serve.
+    [
+      'running one copy short',
+      { kind: 'one-short', from: AT },
+      'One of its copies kept stopping, so we stopped starting it again. Your students could still reach it.',
+    ],
     // A2's (i), ours, for Rich: where, as the page says each address; never the models' names.
     [
       'a model withdrawn for the students',

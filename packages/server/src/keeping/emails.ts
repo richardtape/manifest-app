@@ -78,6 +78,15 @@ function said(
         body: w.answering.body(name, happening.from, happening.to),
         page: overview,
       }
+    // W7 (Rich, manifest 8e04181): once per stop (the keeper decides it once), to every owner.
+    case 'one-short':
+      return {
+        kind: 'trouble',
+        what: `one-short:${happening.from}`,
+        subject: w.oneShort.subject(name),
+        body: w.oneShort.body(name, happening.from),
+        page: overview,
+      }
     // A2's (i) (Rich, 2026-10-13 ~18:14): the live address's AI, once it went live (Decision 15's
     // rule); a draft's or trying-out's is a line of what happened alone.
     case 'models-withdrawn': {
