@@ -9,6 +9,7 @@ import {
   happeningOf,
   linesOf,
   questionsOf,
+  replacingOf,
 } from './happenings.js'
 
 /**
@@ -475,9 +476,16 @@ describe('linesOf: Decision 2, the lines chosen when read', () => {
   it('after the launch, a change that failed on the live address is a line', () => {
     const entries = [
       ...launch(),
+      // The platform's order for a deploy that failed (release.ts): its members' instance.failed, then
+      // the Incident on the one that failed its check (contract 1.9.0 tells an exit's by it).
+      entry(
+        'instance.failed',
+        { ...healthy('production', I3, R2), state: 'failed' },
+        at(29),
+      ),
       entry(
         'incident.opened',
-        { incidentId: INC, releaseId: R2, environment: 'production' },
+        { incidentId: INC, instanceId: I3, releaseId: R2, environment: 'production' },
         at(30),
       ),
     ]
@@ -554,6 +562,230 @@ describe('linesOf: Decision 2, the lines chosen when read', () => {
       [entries[0]!.id, at(1)],
     ])
   })
+})
+
+describe("contract 1.9.0: an exit's Incident is never a change that didn't go live (FE-4's overlap, A1)", () => {
+  const at = (minute: number) =>
+    new Date(Date.UTC(2026, 9, 1, 16, 0) + minute * 60_000).toISOString()
+  const LAUNCHED = at(10)
+  const live = (): HistoryEntry[] => [
+    entry('instance.healthy', healthy('production', I1, R1), at(9)),
+    entry('project.launched', { releaseId: R1, instanceId: I1 }, LAUNCHED),
+  ]
+  const I4 = 'i4000000-0000-4000-8000-000000000004'
+  const PERSON = { id: ALICE, name: 'Alice Owner', asAdministrator: false }
+  const failed = (
+    instanceId: string,
+    releaseId: string,
+    minute: number,
+    actor: unknown = PERSON,
+  ) => ({
+    ...entry(
+      'instance.failed',
+      { ...healthy('production', instanceId, releaseId), state: 'failed' },
+      at(minute),
+    ),
+    actor,
+  })
+  const opened = (
+    instanceId: string,
+    releaseId: string,
+    minute: number,
+    actor: unknown = PERSON,
+  ) => ({
+    ...entry(
+      'incident.opened',
+      {
+        incidentId: `n-${instanceId}-${minute}`,
+        instanceId,
+        releaseId,
+        environment: 'production',
+      },
+      at(minute),
+    ),
+    actor,
+  })
+  const exited = (
+    instanceId: string,
+    minute: number,
+    replacement: 'scheduled' | 'stopped' = 'scheduled',
+    nextInSeconds: number | null = 0,
+  ) =>
+    entry(
+      'instance.exited',
+      {
+        instanceId,
+        releaseId: R1,
+        environmentId: 'env-1',
+        environment: 'production',
+        reason: 'exited',
+        exitCode: 137,
+        attempt: 1,
+        replacement,
+        nextInSeconds: replacement === 'stopped' ? null : nextInSeconds,
+      },
+      at(minute),
+    )
+  const changes = (entries: HistoryEntry[]) =>
+    linesOf(entries, MEMBERS, LAUNCHED).filter(
+      (line) => line.happening.kind === 'change-failed',
+    )
+
+  it("a deploy that failed (its instance heard failed first) is a change that didn't go live", () =>
+    expect(changes([...live(), failed(I3, R2, 20), opened(I3, R2, 21)])).toHaveLength(1))
+
+  it('a member that stopped while it served: its Incident (no instance.failed), then instance.exited, is no line at all', () => {
+    const lines = linesOf(
+      [...live(), opened(I1, R1, 20, null), exited(I1, 20)],
+      MEMBERS,
+      LAUNCHED,
+    )
+    expect(lines.map((line) => line.happening.kind)).toEqual(['went-live'])
+  })
+
+  it('replacing stopped, said on the member that exited (exit_stopped): no line', () =>
+    expect(
+      changes([
+        ...live(),
+        opened(I1, R1, 20, null),
+        exited(I1, 20),
+        opened(I1, R1, 31, null),
+      ]),
+    ).toEqual([]))
+
+  it('an exit with replacing already stopped: no line', () =>
+    expect(
+      changes([...live(), opened(I1, R1, 20, null), exited(I1, 20, 'stopped')]),
+    ).toEqual([]))
+
+  it('a replacement that failed, while the platform replaces (it names nobody): no line', () =>
+    expect(
+      changes([
+        ...live(),
+        opened(I1, R1, 20, null),
+        exited(I1, 20),
+        failed(I4, R1, 21, null),
+        opened(I4, R1, 21, null),
+      ]),
+    ).toEqual([]))
+
+  it("a person's deploy that failed while the platform replaces is still a change that didn't go live", () =>
+    expect(
+      changes([
+        ...live(),
+        opened(I1, R1, 20, null),
+        exited(I1, 20),
+        failed(I4, R2, 21),
+        opened(I4, R2, 21),
+      ]),
+    ).toHaveLength(1))
+
+  it('once the replacement serves, a deploy that failed is a change again, whoever started it', () =>
+    expect(
+      changes([
+        ...live(),
+        opened(I1, R1, 20, null),
+        exited(I1, 20),
+        entry('instance.healthy', healthy('production', I2, R1), at(21)),
+        failed(I4, R2, 22, null),
+        opened(I4, R2, 22, null),
+      ]),
+    ).toHaveLength(1))
+})
+
+describe("contract 1.9.0: replacingOf — the platform is replacing a live member that stopped (FE-4's overlap)", () => {
+  const at = (minute: number) => Date.UTC(2026, 9, 1, 16, 0) + minute * 60_000
+  const iso = (minute: number) => new Date(at(minute)).toISOString()
+  const exited = (
+    minute: number,
+    replacement = 'scheduled',
+    nextInSeconds: number | null = 0,
+    instanceId = I1,
+  ) =>
+    entry(
+      'instance.exited',
+      {
+        instanceId,
+        releaseId: R1,
+        environmentId: 'env-1',
+        environment: 'production',
+        reason: 'gone',
+        exitCode: null,
+        attempt: 1,
+        replacement,
+        nextInSeconds,
+      },
+      iso(minute),
+    )
+
+  it('nothing exited: not replacing', () => expect(replacingOf([], at(0))).toBe(false))
+
+  it('an exit scheduled: replacing, from the exit until ten minutes past when its replacement starts', () => {
+    const entries = [exited(0, 'scheduled', 240)]
+    expect(replacingOf(entries, at(1))).toBe(true)
+    expect(replacingOf(entries, at(14))).toBe(true)
+    expect(replacingOf(entries, at(15))).toBe(false)
+  })
+
+  it('the replacement serving (a production instance.healthy) ends it', () =>
+    expect(
+      replacingOf(
+        [exited(0), entry('instance.healthy', healthy('production', I2, R1), iso(1))],
+        at(2),
+      ),
+    ).toBe(false))
+
+  it('a staging or draft healthy does not', () =>
+    expect(
+      replacingOf(
+        [exited(0), entry('instance.healthy', healthy('staging', I2, R1), iso(1))],
+        at(2),
+      ),
+    ).toBe(true))
+
+  it('an exit whose replacing stopped is not replacing', () =>
+    expect(replacingOf([exited(0, 'stopped', null)], at(1))).toBe(false))
+
+  it('the stop said later, on the member that exited (exit_stopped): not replacing', () =>
+    expect(
+      replacingOf(
+        [
+          exited(0),
+          entry(
+            'incident.opened',
+            {
+              incidentId: 'n-2',
+              instanceId: I1,
+              releaseId: R1,
+              environment: 'production',
+            },
+            iso(6),
+          ),
+        ],
+        at(7),
+      ),
+    ).toBe(false))
+
+  it("a replacement that failed keeps it replacing, ten minutes from the platform's last word", () => {
+    const entries = [
+      exited(0),
+      {
+        ...entry(
+          'instance.failed',
+          { ...healthy('production', I2, R1), state: 'failed' },
+          iso(8),
+        ),
+        actor: null,
+      },
+    ]
+    expect(replacingOf(entries, at(17))).toBe(true)
+    expect(replacingOf(entries, at(19))).toBe(false)
+  })
+
+  it('switched off: not replacing', () =>
+    expect(replacingOf([exited(0), entry('project.archived', {}, iso(1))], at(2))).toBe(
+      false,
+    ))
 })
 
 describe('linesOf: a platform administrator who is not a member (the adoption note’s question 10, EventFrame.actor)', () => {

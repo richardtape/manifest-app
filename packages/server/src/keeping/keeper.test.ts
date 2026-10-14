@@ -1167,6 +1167,87 @@ describe('the emails (Task 5: D3, once each)', () => {
   })
 })
 
+describe("contract 1.9.0: an exit's Incident is never \"a change didn't go live\" (FE-4's overlap, A1)", () => {
+  const LAUNCHED = '2026-09-30T17:00:00.000Z'
+  const PERSON = { id: ALICE, name: 'Alice Instructor', asAdministrator: false }
+  const CHANGE = "Reading responses: a change didn't go live"
+
+  /** A launched app, handed, its first replay over: what follows is news. */
+  async function launched() {
+    const t = setUp()
+    t.w.reads.set(TOKEN_A, appOf(P1, { launchedAt: LAUNCHED }))
+    await t.keeper.hand(P1, handed(TOKEN_A, ID_A), ALICE)
+    const handlers = t.open()[0]!.handlers
+    handlers.replayed!({ ids: [], overlapped: false })
+    return { ...t, handlers }
+  }
+  const production = (instanceId: string, more: Record<string, unknown> = {}) => ({
+    instanceId,
+    releaseId: 'r-1',
+    environment: 'production',
+    environmentId: 'env-p',
+    ...more,
+  })
+  const subjects = (t: { sent: { subject: string }[] }) =>
+    t.sent.map(({ subject }) => subject)
+
+  it('a deploy that failed (instance.failed, then its Incident on that instance): every owner told once', async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(1, 'instance.failed', production('i-new', { state: 'failed' }), PERSON),
+    )
+    t.handlers.event(
+      event(2, 'incident.opened', production('i-new', { incidentId: 'n-1' }), PERSON),
+    )
+    await settle()
+    expect(subjects(t)).toEqual([CHANGE])
+  })
+
+  it('a live member that stopped while it served (its Incident, then instance.exited): nobody told', async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(1, 'incident.opened', production('i-live', { incidentId: 'n-1' })),
+    )
+    t.handlers.event(
+      event(
+        2,
+        'instance.exited',
+        production('i-live', {
+          reason: 'exited',
+          exitCode: 137,
+          attempt: 1,
+          replacement: 'scheduled',
+          nextInSeconds: 0,
+        }),
+      ),
+    )
+    await settle()
+    expect(t.sent).toEqual([])
+  })
+
+  it('a replacement that failed while the platform replaces (it names nobody): nobody told', async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(1, 'incident.opened', production('i-live', { incidentId: 'n-1' })),
+    )
+    t.handlers.event(
+      event(
+        2,
+        'instance.exited',
+        production('i-live', { replacement: 'scheduled', nextInSeconds: 0 }),
+      ),
+    )
+    t.handlers.event(
+      event(3, 'instance.failed', production('i-again', { state: 'failed' })),
+    )
+    t.handlers.event(
+      event(4, 'incident.opened', production('i-again', { incidentId: 'n-2' })),
+    )
+    await settle()
+    expect(t.sent).toEqual([])
+  })
+})
+
 describe('someone taken off the app: their work here ends, once (F6b Task 4, Decision 5)', () => {
   const carol: KeptMember = {
     userId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',

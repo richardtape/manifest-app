@@ -159,6 +159,83 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
   }
 }
 
+/**
+ * CONTRACT 1.9.0 (A1): PRODUCTION'S SET, AS ITS EVENTS SAY IT, read oldest first. The platform replaces
+ * a live member that stops (`instance.exited`), and opens an Incident for it too; the Incident's
+ * `cause` is on the record alone, which our watch token is refused for an app at `high` or above
+ * (S9), so it is told by the order the platform publishes (W4, decided by `manifest-coord3`, manifest
+ * `67fa118`; FE-62 asks for `cause` on the event): a deploy publishes `instance.failed` for its members
+ * BEFORE its Incident, the exit watcher never does. A replacement names nobody (§26).
+ */
+const REPLACING_MS = 10 * 60_000
+
+function productionSet() {
+  /** Instances a deploy said failed: an Incident on one of them is that deploy's. */
+  const failed = new Set<string>()
+  /** Instances that stopped while they served. */
+  const exited = new Set<string>()
+  /** While the platform replaces: the moment of its last word on it (an exit's start, a try's end). */
+  let replacing: number | null = null
+  const actorless = (entry: HistoryEntry) =>
+    entry.actor === null || entry.actor === undefined
+  const replacingAt = (at: number) => replacing !== null && at - replacing <= REPLACING_MS
+  return {
+    /** A production Incident a person's change would answer for: a deploy's, and not a replacement's. */
+    isChange(entry: HistoryEntry): boolean {
+      const instanceId = text(detailOf(entry).instanceId)
+      if (instanceId === undefined || !failed.has(instanceId)) return false
+      return !(replacingAt(Date.parse(entry.at)) && actorless(entry))
+    },
+    replacingAt,
+    see(entry: HistoryEntry): void {
+      if (entry.type === 'project.archived') replacing = null
+      const detail = detailOf(entry)
+      if (detail.environment !== 'production') return
+      const instanceId = text(detail.instanceId)
+      const at = Date.parse(entry.at)
+      switch (entry.type) {
+        case 'instance.failed':
+          if (instanceId !== undefined) failed.add(instanceId)
+          // A replacement that failed: the platform tries again after its backoff.
+          if (replacingAt(at) && actorless(entry)) replacing = at
+          return
+        case 'instance.exited': {
+          if (instanceId !== undefined) exited.add(instanceId)
+          const next = typeof detail.nextInSeconds === 'number' ? detail.nextInSeconds : 0
+          replacing = detail.replacement === 'scheduled' ? at + next * 1000 : null
+          return
+        }
+        case 'incident.opened':
+          // Replacing stopped, said on the member that stopped (`exit_stopped`): its own Incident
+          // came before its `instance.exited`.
+          if (instanceId !== undefined && exited.has(instanceId)) replacing = null
+          return
+        case 'instance.healthy':
+          replacing = null
+          return
+      }
+    },
+  }
+}
+
+/**
+ * Whether the platform is replacing a live member that stopped, now: an exit said `scheduled`, and
+ * since it nothing healthy on production, no stop, no switch-off, and no more than ten minutes since
+ * its last word (so a missed event never holds the offer back for ever: the longest backoff is 240 s).
+ */
+export function replacingOf(entries: HistoryEntry[], now: number): boolean {
+  const set = productionSet()
+  for (const entry of entries) set.see(entry)
+  return set.replacingAt(now)
+}
+
+/** Whether a production Incident is a change that didn't go live, by what was heard before it. */
+export function changeFailedIn(before: HistoryEntry[], entry: HistoryEntry): boolean {
+  const set = productionSet()
+  for (const one of before) set.see(one)
+  return set.isChange(entry)
+}
+
 /** A member's name, by the kept members; an id we do not keep is nobody named. */
 function nameOf(members: KeptMember[], userId: string | null): string | null {
   if (userId === null) return null
@@ -242,10 +319,14 @@ export function linesOf(
 
   const lines: Line[] = []
   let serving: string | null = null
+  const set = productionSet()
   /** The question 10's acts: each administrator's and reason's last event, by its time. */
   const acts = new Map<string, number>()
   for (const entry of entries) {
     let happening = happeningOf(entry)
+    // An exit's Incident, or a replacement's, is no change (contract 1.9.0).
+    if (happening?.kind === 'change-failed' && !set.isChange(entry)) happening = null
+    set.see(entry)
     if (happening?.kind === 'went-live') {
       serving = text(detailOf(entry).releaseId) ?? serving
     } else if (happening?.kind === 'reached-students') {

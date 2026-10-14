@@ -19,6 +19,7 @@ import {
 import {
   administratorOf,
   changeAskedOf,
+  changeFailedIn,
   changeWaitsOf,
   happeningOf,
   questionsOf,
@@ -309,7 +310,10 @@ export function createKeeper({
       if (replayed) one.asking.push(entry)
       else asked(entry)
     }
-    const happening = one.first ? null : happeningOf(entry)
+    let happening = one.first ? null : happeningOf(entry)
+    // An exit's Incident, or a replacement's, is no change that didn't go live (contract 1.9.0).
+    if (happening?.kind === 'change-failed' && !changeFailedIn(before(entry), entry))
+      happening = null
     // Someone added is named once the members are read again; someone removed, before.
     if (happening?.kind === 'member-added')
       return void refresh(projectId, one, 'members').then((read) =>

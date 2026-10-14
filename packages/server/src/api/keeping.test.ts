@@ -604,14 +604,29 @@ describe('GET /api/needs (design §2: the band)', () => {
 
   describe('a change that didn’t go live', () => {
     const INCIDENT = 'n1000000-0000-4000-8000-000000000001'
-    const opened = (t: T, at: string, incidentId = INCIDENT) =>
+    // The platform's order for a deploy that failed (release.ts): its instance.failed, then the
+    // Incident on it (contract 1.9.0 tells an exit's Incident, which has none, by it).
+    const opened = (t: T, at: string, incidentId = INCIDENT) => {
       happened(
         t,
         PROJECT,
-        'incident.opened',
-        { environment: 'production', incidentId, releaseId: 'r-2' },
+        'instance.failed',
+        {
+          environment: 'production',
+          instanceId: 'i-2',
+          releaseId: 'r-2',
+          state: 'failed',
+        },
         at,
       )
+      return happened(
+        t,
+        PROJECT,
+        'incident.opened',
+        { environment: 'production', incidentId, instanceId: 'i-2', releaseId: 'r-2' },
+        at,
+      )
+    }
 
     it('a production incident with no fix under way, since the last version that reached the students', async () => {
       const t = setUp()
