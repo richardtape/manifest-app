@@ -88,6 +88,20 @@ const environment = (
           lastSeenAt: serving.lastSeenAt,
           createdAt: serving.createdAt,
         },
+  instances:
+    serving === undefined
+      ? []
+      : [
+          {
+            id: serving.id,
+            environmentId: serving.environmentId,
+            releaseId: serving.releaseId,
+            kind: serving.kind,
+            state: serving.state,
+            lastSeenAt: serving.lastSeenAt,
+            createdAt: serving.createdAt,
+          },
+        ],
 })
 
 const SERVING = summary('i-1', 'sandbox', OLD.id, 'healthy', true)

@@ -122,7 +122,10 @@ async function read(
       ? (recorded.value as Schemas['LaunchRecords'])
       : undefined
   const launched = (project.launchedAt ?? null) !== null || readiness?.launched === true
-  const students = of('students')
+  const studentsFound = of('students')
+  // What serves the students, read as every reader reads it: a set's answering member (1.9.0).
+  const students =
+    studentsFound === undefined ? undefined : asServed(studentsFound, launched)
   // F6 Task 11: switched off, or back and not started for them: the students' address shows the
   // switched-off page, so there is no address to hand over (found by sitting 6's walk).
   const studentsGone = launched && students?.instance?.state === 'gone'

@@ -46,6 +46,21 @@ describe('probeAddress', () => {
     expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 302, routed: true })
   })
 
+  it('contract 1.9.0: any member of a set answering is routed (the header names whichever answered)', async () => {
+    for (const member of [
+      '66666666-6666-4666-8666-666666666663',
+      '66666666-6666-4666-8666-666666666664',
+    ]) {
+      const f = fakeFetch(answered(200, { 'x-manifest-instance': member }))
+      expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 200, routed: true })
+    }
+  })
+
+  it('contract 1.9.0: every member down, the edge answers itself (503 with its checks) with no header: not routed', async () => {
+    const f = fakeFetch(answered(503))
+    expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 503, routed: false })
+  })
+
   it('the edge catch-all: 200, not routed', async () => {
     const f = fakeFetch(answered(200, { 'content-type': 'text/plain' }))
     expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 200, routed: false })

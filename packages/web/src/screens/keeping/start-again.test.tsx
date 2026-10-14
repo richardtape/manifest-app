@@ -77,6 +77,7 @@ const environment = (
       : `${SLUG}.${kind}.manifest.internal`,
   url: `https://${kind === 'production' ? `${SLUG}.manifest.internal` : `${SLUG}.${kind}.manifest.internal`}`,
   instance: serving,
+  instances: serving === null ? [] : [serving],
 })
 const refused = (status: number, code: string) =>
   new ManifestApiError(status, { error: { code, message: 'x' } } as never, 'test')

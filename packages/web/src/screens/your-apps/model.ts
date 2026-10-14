@@ -54,17 +54,36 @@ export function studentsFact(
  * launch, anything there but an answering one is nothing there: never "Switched off" or "It never
  * answered"; nobody was ever given the address. After a launch, each is said as it is. Every reader
  * of an address's instance takes the environment through this first.
+ *
+ * **AND WHAT SERVES IS A SET** (contract 1.9.0, A1): production runs its audience's count, and
+ * `instance` is the set's first, which may be a member that stopped while the rest serve (it stays
+ * in the set, `failed`, until its replacement serves). So `instance` here is the set's first
+ * answering member, else its first: the platform's own rule for one member (`answeringMemberOf`).
  */
 export function asServed(
   env: Schemas['Environment'],
   launched: boolean,
 ): Schemas['Environment'] {
-  return env.kind === 'production' &&
+  if (
+    env.kind === 'production' &&
     !launched &&
     env.instance !== null &&
     env.instance.state !== 'healthy'
-    ? { ...env, instance: null }
-    : env
+  )
+    return { ...env, instance: null }
+  const answering =
+    (env.instances ?? []).find((member) => member.state === 'healthy') ?? env.instance
+  return answering === env.instance ? env : { ...env, instance: answering }
+}
+
+/**
+ * A LIVE MEMBER THAT STOPPED (contract 1.9.0, A1), read after `asServed`: the live address's
+ * answering member is `failed`, so none answers. Before a launch `asServed` has said nothing is
+ * there; after it, a member the address reaches answered before it stopped (a deploy's failed
+ * members never serve), so it is never *"It never answered"*: nobody can reach it.
+ */
+export function stoppedServing(env: Schemas['Environment']): boolean {
+  return env.kind === 'production' && env.instance?.state === 'failed'
 }
 
 /** "the version from 18 September, 9:00am": a date, never a digest (10-language.md). */
@@ -165,7 +184,10 @@ export function appCard(
         : releases.get(instance.releaseId)
     return {
       hostname: environment?.hostname,
-      fact: studentsFact(instance, release, timeZone),
+      fact:
+        environment !== undefined && stoppedServing(environment)
+          ? { state: 'attention', words: f.cantReach }
+          : studentsFact(instance, release, timeZone),
     }
   }
   const k = words.keeping.card
@@ -231,9 +253,11 @@ export function unreadableCard(project: Schemas['Project']): AppCard {
 /** The releases worth a read: the ones an answering address reaches, each once. */
 export function releasesToRead(projects: Schemas['Project'][]): string[] {
   const ids = projects.flatMap((p) =>
-    (p.environments ?? []).flatMap((e) =>
-      e.instance?.state === 'healthy' ? [e.instance.releaseId] : [],
-    ),
+    (p.environments ?? []).flatMap((found) => {
+      // The serving member's, though the set's first has stopped (1.9.0).
+      const e = asServed(found, (p.launchedAt ?? null) !== null)
+      return e.instance?.state === 'healthy' ? [e.instance.releaseId] : []
+    }),
   )
   return [...new Set(ids)]
 }

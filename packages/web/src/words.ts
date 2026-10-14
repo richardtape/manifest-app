@@ -136,6 +136,12 @@ export const words = {
     startingUp: 'Starting up',
     wakingUp: 'Waking up',
     neverAnswered: 'It never answered',
+    /**
+     * Contract 1.9.0 (A1): the live address's every member stopped while it served, so nothing answers
+     * there: the band's ✓ words without its time (the card's *"…, since 10:03am"* once our watch says
+     * when). Ours, for Rich (W4).
+     */
+    cantReach: "Your students can't reach it",
     asleep: 'Asleep until somebody opens it',
     switchedOff: 'Switched off',
     cantTell: "We can't tell right now",
@@ -632,6 +638,11 @@ export const words = {
       failed: (when: string | null) =>
         `Didn't start${when === null ? '' : `, ${when}`}. Nobody lost anything.`,
       underWay: 'Under way, started a moment ago.',
+      /**
+       * Contract 1.9.0 (A1): the version the live address reaches answered, then stopped while it served
+       * (`Incident.cause` `exit` or `exit_stopped`): no attempt failed. Ours, for Rich (W4).
+       */
+      stopped: 'The same version. It answered, then stopped.',
     },
     /** How long ago, in their own time zone past a day. */
     ago: {

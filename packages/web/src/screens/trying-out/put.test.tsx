@@ -91,6 +91,7 @@ const environment = (
   hostname: `${SLUG}.${kind}.manifest.internal`,
   url: `https://${SLUG}.${kind}.manifest.internal`,
   instance: serving === undefined ? null : bare(serving),
+  instances: serving === undefined ? [] : [bare(serving)],
 })
 
 const DRAFT = summary('i-draft', 'sandbox', TODAY.id, 'healthy', true)

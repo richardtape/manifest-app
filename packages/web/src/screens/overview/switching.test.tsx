@@ -91,6 +91,7 @@ function stage(answers: Partial<Record<string, Answer[]>> = {}) {
     hostname: `${SLUG}.${kind}.manifest.internal`,
     url: `https://${SLUG}.${kind}.manifest.internal`,
     instance: serving,
+    instances: serving === null ? [] : [serving],
   })
   const platform: Platform = {
     getMe: () => Promise.resolve(fixtures.ME),

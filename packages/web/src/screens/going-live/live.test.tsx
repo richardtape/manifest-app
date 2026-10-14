@@ -62,6 +62,7 @@ const environment = (kind: Kind): Schemas['Environment'] => ({
   hostname: kind === 'production' ? HOST : `${SLUG}.${kind}.manifest.internal`,
   url: `https://${kind === 'production' ? HOST : `${SLUG}.${kind}.manifest.internal`}`,
   instance: kind === 'sandbox' ? DRAFT : null,
+  instances: kind === 'sandbox' ? [DRAFT] : [],
 })
 const release = (id: string, createdAt: string): Schemas['Release'] => ({
   ...fixtures.RELEASE,

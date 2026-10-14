@@ -1,7 +1,7 @@
 import type { Schemas } from '@manifest/contract'
 import type { FactTone } from '@manifest-app/ui'
 import { words } from '../../words.js'
-import { studentsFact, versionWords } from '../your-apps/model.js'
+import { stoppedServing, studentsFact, versionWords } from '../your-apps/model.js'
 
 /**
  * THE TWO FACTS FOR ONE ADDRESS (F4 Task 5, moment 7), derived here and nowhere else, and pure.
@@ -37,6 +37,8 @@ export function servingFact(
   timeZone?: string,
 ): Said {
   const instance = env.instance
+  // A live member that stopped while it served (1.9.0): it answered before, so never "never answered".
+  if (stoppedServing(env)) return { words: words.facts.cantReach, tone: 'attention' }
   if (instance === null)
     return { words: env.kind === 'sandbox' ? f.nothingDraft : f.nothing, tone: 'neutral' }
   if (instance.state === 'healthy') {
@@ -95,8 +97,15 @@ export function attemptFact(
       instanceId: rising.id,
       incidentId: null,
     }
+  // A member that stopped while it served (contract 1.9.0: its Incident's `cause`, read in the
+  // person's session) is no attempt: the deploy that put it there answered.
+  const stopped = new Set(
+    incidents
+      .filter((i) => i.cause === 'exit' || i.cause === 'exit_stopped')
+      .map((i) => i.instanceId),
+  )
   const latest = instances
-    .filter((i) => i.state === 'failed' && after(i, env.instance))
+    .filter((i) => i.state === 'failed' && !stopped.has(i.id) && after(i, env.instance))
     .reduce<Schemas['InstanceSummary'] | undefined>(
       (newest, i) =>
         newest === undefined || Date.parse(i.createdAt) > Date.parse(newest.createdAt)
@@ -119,6 +128,14 @@ export function attemptFact(
     }
   }
   if (env.instance === null) return null
+  if (stopped.has(env.instance.id))
+    return {
+      words: f.stopped,
+      tone: 'steady',
+      failed: false,
+      instanceId: env.instance.id,
+      incidentId: null,
+    }
   return {
     words: f.same,
     tone: 'steady',

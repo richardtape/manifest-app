@@ -8,6 +8,7 @@ import {
   audienceWords,
   beforeLaunch,
   mine,
+  releasesToRead,
   studentsFact,
   unreadableCard,
   versionWords,
@@ -218,9 +219,11 @@ describe('the live address before a first launch (Spec action 8 (c), the platfor
       e.kind === 'production' ? { ...e, instance } : e,
     ),
   })
+  // `instance` is the set's first, as the platform names it (1.9.0).
   const env = (kind: Schemas['Environment']['kind'], state: string) => ({
     ...PROJECT.environments!.find((e) => e.kind === kind)!,
     instance: inst(state),
+    instances: [inst(state)],
   })
 
   it('a dry run taken down again leaves its instance gone: not live yet, never switched off', () =>
@@ -285,4 +288,80 @@ describe('F6 Task 9: switched off, and can’t be reached (design §2)', () => {
     const card = unreadableCard(PROJECT)
     expect([card.switchedOff, card.unreachable]).toEqual([null, null])
   })
+})
+
+describe('contract 1.9.0: production runs a set (A1)', () => {
+  const PROJECT = fixtures.PROJECT_EXPANDED
+  const LAUNCHED = '2026-10-03T17:00:00.000Z'
+  const member = (id: string, state: string): Schemas['Instance'] => ({
+    ...inst(state),
+    id,
+    createdAt: '2026-10-03T16:00:00.000Z',
+  })
+  /** Production reaching `set`, its `instance` the set's first, as the platform names it. */
+  const withSet = (
+    set: Schemas['Instance'][],
+    launchedAt: string | null = LAUNCHED,
+  ): Schemas['Project'] => ({
+    ...PROJECT,
+    launchedAt,
+    environments: PROJECT.environments!.map((e) =>
+      e.kind === 'production' ? { ...e, instance: set[0] ?? null, instances: set } : e,
+    ),
+  })
+  const production = (project: Schemas['Project']) =>
+    project.environments!.find((e) => e.kind === 'production')!
+
+  it('after a launch, what serves is the set’s first answering member: the first stopped, the second serving', () =>
+    expect(
+      asServed(production(withSet([member('a', 'failed'), member('b', 'healthy')])), true)
+        .instance?.id,
+    ).toBe('b'))
+
+  it('with no member answering, the set’s first, as the platform names it', () =>
+    expect(
+      asServed(
+        production(withSet([member('a', 'failed'), member('b', 'starting')])),
+        true,
+      ).instance?.id,
+    ).toBe('a'))
+
+  it('both answering: the first', () =>
+    expect(
+      asServed(
+        production(withSet([member('a', 'healthy'), member('b', 'healthy')])),
+        true,
+      ).instance?.id,
+    ).toBe('a'))
+
+  it('the card reads the version the serving member runs, never "It never answered" for the stopped first', () =>
+    expect(
+      appCard(
+        withSet([member('a', 'failed'), member('b', 'healthy')]),
+        new Map([['r', rel]]),
+        V,
+      ).students,
+    ).toEqual({
+      state: 'steady',
+      words: 'Answering · the version from 18 September, 9:00am',
+    }))
+
+  it('after a launch, every member stopped: "Your students can\'t reach it", never "It never answered" (it answered before)', () =>
+    expect(appCard(withSet([member('a', 'failed')]), new Map(), V).students).toEqual({
+      state: 'attention',
+      words: "Your students can't reach it",
+    }))
+
+  it('before a launch, a set that never answered is still nothing there (the platform’s 5b)', () =>
+    expect(
+      appCard(withSet([member('a', 'failed')], null), new Map(), V).students,
+    ).toEqual({
+      state: 'notyet',
+      words: 'Not live yet',
+    }))
+
+  it('the version worth reading is the serving member’s, though the first has stopped', () =>
+    expect(
+      releasesToRead([withSet([member('a', 'failed'), member('b', 'healthy')])]),
+    ).toContain('r'))
 })

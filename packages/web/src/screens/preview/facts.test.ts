@@ -61,6 +61,20 @@ const env = (
           lastSeenAt: serving.lastSeenAt,
           createdAt: serving.createdAt,
         },
+  instances:
+    serving === null
+      ? []
+      : [
+          {
+            id: serving.id,
+            environmentId: serving.environmentId,
+            releaseId: serving.releaseId,
+            kind: serving.kind,
+            state: serving.state,
+            lastSeenAt: serving.lastSeenAt,
+            createdAt: serving.createdAt,
+          },
+        ],
 })
 const incident = (instanceId: string, createdAt: string): Schemas['Incident'] => ({
   id: `incident-${instanceId}`,
@@ -71,6 +85,7 @@ const incident = (instanceId: string, createdAt: string): Schemas['Incident'] =>
   failedCheck: 'GET /healthz',
   diffSinceHealthy: '',
   createdAt,
+  cause: 'deploy',
   prompt: '',
 })
 const NOW = new Date('2026-09-28T23:14:00.000Z')
@@ -276,5 +291,77 @@ describe('agoWords', () => {
     ['2026-09-28T23:16:00.000Z', 'a moment ago'],
   ])('%s is "%s"', (then, said) => {
     expect(agoWords(new Date(then), NOW, TZ)).toBe(said)
+  })
+})
+
+describe('contract 1.9.0: a live member that stopped while it served (A1)', () => {
+  /** The platform's record of a member that stopped while it served (`Incident.cause`). */
+  const stoppedIncident = (
+    instanceId: string,
+    createdAt: string,
+    cause: Schemas['Incident']['cause'] = 'exit',
+  ): Schemas['Incident'] => ({ ...incident(instanceId, createdAt), cause })
+
+  it('serving right now: the live address’s member stopped, none answering: "Your students can\'t reach it", never "It never answered"', () => {
+    const stopped = instance('i-1', OLD.id, 'failed', at('22:15'), true)
+    expect(servingFact(env('production', stopped), OLD, TZ)).toEqual({
+      words: "Your students can't reach it",
+      tone: 'attention',
+    })
+  })
+
+  it('elsewhere a failed one still never answered', () => {
+    const failed = instance('i-1', NEW.id, 'failed', at('23:05'))
+    expect(servingFact(env('staging', failed), NEW, TZ).words).toBe('It never answered')
+  })
+
+  it.each(['exit', 'exit_stopped'] as const)(
+    'the last attempt: a member that stopped while it served (%s) is no attempt that failed: it answered, then stopped',
+    (cause) => {
+      const stopped = instance('i-1', OLD.id, 'failed', at('22:15'), true)
+      expect(
+        attemptFact(
+          env('production', stopped),
+          [stopped],
+          [stoppedIncident('i-1', at('23:05'), cause)],
+          NOW,
+          TZ,
+        ),
+      ).toEqual({
+        words: 'The same version. It answered, then stopped.',
+        tone: 'steady',
+        failed: false,
+        instanceId: 'i-1',
+        incidentId: null,
+      })
+    },
+  )
+
+  it('a deploy that failed after it stopped (a start again that did not start) is the last attempt', () => {
+    const stopped = instance('i-1', OLD.id, 'failed', at('22:15'), true)
+    const again = instance('i-2', OLD.id, 'failed', at('23:08'))
+    expect(
+      attemptFact(
+        env('production', stopped),
+        [again, stopped],
+        [stoppedIncident('i-1', at('23:05')), incident('i-2', at('23:09'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ failed: true, instanceId: 'i-2', incidentId: 'incident-i-2' })
+  })
+
+  it('a class app: the first stopped, the second serving (asServed’s), is the same version answering', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'), true)
+    const second = instance('i-b', OLD.id, 'healthy', at('22:15'), true)
+    expect(
+      attemptFact(
+        env('production', second),
+        [first, second],
+        [stoppedIncident('i-a', at('23:05'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ words: f.same, failed: false, instanceId: 'i-b' })
   })
 })

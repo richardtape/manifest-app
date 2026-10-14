@@ -60,6 +60,8 @@ type World = {
   records: Schemas['LaunchRecords']
   /** The live address's instance, when not the fixture's (none). */
   production?: Schemas['Instance']
+  /** Contract 1.9.0: the live address's whole set, its first named `instance`. */
+  set?: Schemas['Instance'][]
   /** The environments listed, when not all three (m1). */
   kinds?: Schemas['Environment']['kind'][]
   /** F5b Decision 16: switched off. */
@@ -77,7 +79,7 @@ function stage(
   world: Partial<World> = {},
   refuse: Partial<Record<string, () => unknown>> = {},
 ) {
-  const { built, launchedAt, readiness, records, production, kinds, archived } = {
+  const { built, launchedAt, readiness, records, production, kinds, archived, set } = {
     ...BEFORE_LAUNCH,
     ...world,
   }
@@ -98,9 +100,12 @@ function stage(
     instance:
       e.kind === 'sandbox' && !built
         ? null
-        : e.kind === 'production' && production !== undefined
-          ? production
-          : e.instance,
+        : e.kind === 'production' && set !== undefined
+          ? (set[0] ?? null)
+          : e.kind === 'production' && production !== undefined
+            ? production
+            : e.instance,
+    ...(e.kind === 'production' && set !== undefined ? { instances: set } : {}),
   }))
   const platform: Platform = {
     getMe: () => Promise.resolve(fixtures.ME),
@@ -323,6 +328,26 @@ describe('the band: before your students can use it (Decision 3, moment 10; F5bâ
     expect(
       students.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+
+  it('contract 1.9.0: a class app whose first member stopped while the second serves is handed over as answering, never "can\'t reach it"', async () => {
+    const member = (id: string, state: Schemas['Instance']['state']) => ({
+      ...fixtures.PRODUCTION_INSTANCE,
+      releaseId: fixtures.RELEASE.id,
+      id,
+      state,
+    })
+    await open(
+      `/apps/${SLUG}`,
+      stage({
+        launchedAt: LAUNCHED,
+        set: [member('i-first', 'failed'), member('i-second', 'healthy')],
+      }),
+    )
+    await ready()
+    const students = screen.getByRole('region', { name: words.preview.tabs.students })
+    await waitFor(() => expect(students.textContent).toContain('The version from'))
+    expect(students.textContent).not.toContain(words.facts.cantReach)
   })
 
   it('every step done: no band', async () => {
