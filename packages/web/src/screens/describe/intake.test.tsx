@@ -810,6 +810,81 @@ describe('Name it (moment 4, before Make it)', () => {
     await waitFor(() => expect(s.called('blueprint')).toEqual([['c-1', [BLUEPRINT]]]))
   })
 
+  /** The name radios that are checked: none, before they choose. */
+  const checkedNames = () =>
+    screen
+      .getAllByRole('radio')
+      .filter((r) => (r as HTMLInputElement).name === 'name-it-name')
+      .filter((r) => (r as HTMLInputElement).checked)
+
+  it("W8 (W5's finding 3): names that arrive after the naming step's end are offered with none chosen — Something else, chosen while nothing was offered, gives way", async () => {
+    const s = stage()
+    await naming(s)
+    await waitFor(() => expect(s.called('names')).toHaveLength(1))
+    s.say({ kind: 'step', step: 'naming', state: 'now' })
+    // As our server sends them (work.ts): the step's end, then the state with its names.
+    s.say({ kind: 'step', step: 'naming', state: 'done' })
+    s.state(
+      { state: 'naming' },
+      { round: 1, understood: UNDERSTOOD, names: NAMES, namesAsked: 1 },
+    )
+    await waitFor(() => expect(screen.getByLabelText(/Reading responses/)).toBeTruthy())
+    expect(checkedNames()).toEqual([])
+    expect(screen.queryByLabelText(words.nameIt.nameLabel)).toBeNull()
+  })
+
+  it('W8: names arriving in one render with the step’s end (a quick model’s) are offered with none chosen', async () => {
+    const s = stage()
+    await naming(s)
+    await waitFor(() => expect(s.called('names')).toHaveLength(1))
+    act(() => {
+      const source = s.sources.at(-1)!
+      source.readyState = 1
+      for (const frame of [
+        { kind: 'step', step: 'naming', state: 'now' },
+        { kind: 'step', step: 'naming', state: 'done' },
+        {
+          kind: 'state',
+          conversation: { ...CONVERSATION, state: 'naming' },
+          intake: {
+            ...NOTHING_YET,
+            round: 1,
+            understood: UNDERSTOOD,
+            names: NAMES,
+            namesAsked: 1,
+          },
+          plan: null,
+        },
+      ])
+        source.onmessage?.(new MessageEvent('message', { data: JSON.stringify(frame) }))
+    })
+    await waitFor(() => expect(screen.getByLabelText(/Reading responses/)).toBeTruthy())
+    expect(checkedNames()).toEqual([])
+    expect(screen.queryByLabelText(words.nameIt.nameLabel)).toBeNull()
+  })
+
+  it('W8: a name they typed while nothing was offered keeps Something else, and their words, when the names arrive', async () => {
+    const s = stage()
+    await naming(s)
+    await waitFor(() => expect(s.called('names')).toHaveLength(1))
+    s.say({ kind: 'step', step: 'naming', state: 'now' })
+    s.say({ kind: 'step', step: 'naming', state: 'done' })
+    fireEvent.change(await screen.findByLabelText(words.nameIt.nameLabel), {
+      target: { value: 'My reading board' },
+    })
+    s.state(
+      { state: 'naming' },
+      { round: 1, understood: UNDERSTOOD, names: NAMES, namesAsked: 1 },
+    )
+    await waitFor(() => expect(screen.getByLabelText(/Reading responses/)).toBeTruthy())
+    expect(
+      (screen.getByLabelText(words.nameIt.somethingElse) as HTMLInputElement).checked,
+    ).toBe(true)
+    expect(
+      (screen.getByLabelText(words.nameIt.nameLabel) as HTMLInputElement).value,
+    ).toBe('My reading board')
+  })
+
   it('Important 3: a restart while names are thought of never leaves "Thinking of names": Something else is offered', async () => {
     const s = stage()
     await naming(s)

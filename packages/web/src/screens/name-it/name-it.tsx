@@ -259,8 +259,20 @@ export function NameIt({
   // Nothing on its way and nothing offered: Something else, alone, and focused (Review Focus 3).
   const shownOffers = offers ?? (waitingForNames ? undefined : [])
   const alone = shownOffers !== undefined && shownOffers.length === 0
+  /**
+   * W8 (W5's finding 3): SOMETHING ELSE CHOSEN FOR THEM, never by them. Our server sends the naming
+   * step's end before the names (work.ts), so for a moment nothing is on its way and nothing is
+   * offered; when names come after it, the choice gives way, unless they have typed a name.
+   */
+  const chosenForThem = useRef(false)
   useEffect(() => {
-    if (alone) setChoice(ELSE)
+    if (alone) {
+      setChoice(ELSE)
+      chosenForThem.current = true
+    } else if (chosenForThem.current) {
+      chosenForThem.current = false
+      if (name.trim() === '') setChoice(undefined)
+    }
   }, [alone])
   // Focused once its field exists: that is the render after it is chosen.
   useEffect(() => {
