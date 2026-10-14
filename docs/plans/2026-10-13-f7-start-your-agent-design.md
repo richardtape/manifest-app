@@ -1,35 +1,37 @@
 # F7 — Start your agent: the design
 
-> **DRAFT — every section PROPOSED, for Rich** (through `manifest-byoa-coord`; his questions are in *Questions for Rich*, at the
-> end). Written 2026-10-13 from 20:46 PDT by `manifest-app-byoa-plan` (job BF of the bring-your-own-agent planning run; its brief,
-> [`2026-10-13-byoa-planning.md`](./2026-10-13-byoa-planning.md), approved as written). **It rests on** Rich's answer 3 of 20:15
-> (manifest `0b17f87`: *"All of it, after BP's design"* — the panel, preset permissions, and their agent's work shown beside ours)
-> and his approval of BP's design whole at 20:31 (`c5df7db`). **What the platform will offer** is BP's approved design, manifest
-> `docs/superpowers/plans/2026-10-13-byoa-on-the-laptop-design.md` (`3dfc096`, marked approved `e5a0c08`), and three things BP's
-> plan now names at BF's asking (BP's answers of ~20:50; that plan is not yet reviewed or approved, so each is quoted as *"BP's
-> plan names"*). It is grounded in F6b's design and *Agents* as built (`packages/web/src/screens/agents/`, at `33b09e4`), the
-> walk-through's *An agent of their own* ([`../walkthrough.md`](../walkthrough.md), l. 1121), manifest's `design/system/10-language.md`
-> and `20-states.md`, and FE-5, FE-51 and FE-53.
+> **APPROVED WHOLE BY RICH, 2026-10-13, ~20:56 PDT** — every question on its recommendation, the rest as written:
+> manifest's [`docs/superpowers/2026-09-30-decisions.md`](../../../manifest/docs/superpowers/2026-09-30-decisions.md), *"Rich's
+> decisions — 2026-10-13, 20:56 PDT (session manifest-byoa-coord, the BYOA planning run: BF's F7 design)"* (manifest `3fe5299`).
+> Drafted at `e72bc00`. Written 2026-10-13 from 20:46 PDT by `manifest-app-byoa-plan` (job BF of the bring-your-own-agent planning
+> run; its brief, [`2026-10-13-byoa-planning.md`](./2026-10-13-byoa-planning.md), approved as written). **It rests on** Rich's answer 3
+> of 20:15 (manifest `0b17f87`: *"All of it, after BP's design"* — the panel, preset permissions, and their agent's work shown
+> beside ours) and his approval of BP's design whole at 20:31 (`c5df7db`). **What the platform will offer** is BP's approved design,
+> manifest `docs/superpowers/plans/2026-10-13-byoa-on-the-laptop-design.md` (`3dfc096`, marked approved `e5a0c08`), and three things
+> BP's plan (manifest `1ae8c70`, not yet reviewed by BR or approved by Rich) names at BF's asking, each quoted as *"BP's plan
+> names"*. It is grounded in F6b's design and *Agents* as built (`packages/web/src/screens/agents/`, at `33b09e4`), the
+> walk-through's *An agent of their own* ([`../walkthrough.md`](../walkthrough.md), l. 1121), manifest's
+> `design/system/10-language.md` and `20-states.md`, and FE-5, FE-51 and FE-53.
 >
 > **This is the design, not the plan.** The plan, [`2026-10-13-f7-start-your-agent.md`](./2026-10-13-f7-start-your-agent.md), is
-> written from it with superpowers:writing-plans once Rich has approved it. Nothing here executes in this run.
+> written from it with superpowers:writing-plans. Nothing here executes in this run.
 
 | § | Section | Status |
 |---|---|---|
-| 0 | What F7 is for | PROPOSED |
-| 1 | C3 and the setup: the tension, settled | PROPOSED — **Question 1** |
-| 2 | *Start your agent* on *Agents* | PROPOSED — **Question 2** (presets) |
-| 3 | The setup, shown once | PROPOSED |
-| 4 | The prompt to paste | PROPOSED |
-| 5 | Their agent's work, beside ours | PROPOSED — **Question 3** |
-| 6 | What BP's design makes newly showable | PROPOSED |
-| 7 | Our server | PROPOSED |
-| 8 | How we will know it works | PROPOSED |
-| 9 | What runs against the mock, and what waits for BP | PROPOSED |
-| 10 | Findings | PROPOSED — one, FE-61 (provisional number) |
-| 11 | Words for Rich | PROPOSED — all ours, his to change at his click |
-| 12 | Departures, from the walk-through and from F6b | PROPOSED |
-| 13 | What F7 does not build | PROPOSED |
+| 0 | What F7 is for | APPROVED (`3fe5299`) |
+| 1 | C3 and the setup: the tension, settled | APPROVED — **A, their tool's language in mono, our sentences ours** |
+| 2 | *Start your agent* on *Agents* | APPROVED — **both layers; *Build and try it out* first and chosen**, replacing F6b's *"nothing ticked"* |
+| 3 | The setup, shown once | APPROVED as written |
+| 4 | The prompt to paste | APPROVED as written |
+| 5 | Their agent's work, beside ours | APPROVED — **(a), a row and a page in our words; *"working on it too"* never holds our line** |
+| 6 | What BP's design makes newly showable | APPROVED as written |
+| 7 | Our server | APPROVED as written |
+| 8 | How we will know it works | APPROVED as written |
+| 9 | What runs against the mock, and what waits for BP | APPROVED as written (its contract versions said, after A1) |
+| 10 | Findings | APPROVED — **FE-61, option (b) now** (`api-findings.md`, `e2d4d4b`) |
+| 11 | Words for Rich | APPROVED as written — all ours, his to change at his click |
+| 12 | Departures, from the walk-through and from F6b | APPROVED as written |
+| 13 | What F7 does not build | APPROVED as written |
 
 ---
 
@@ -352,7 +354,7 @@ Small, because the page makes every platform call in the person's session (F6b D
 
 ## 9. What runs against the mock, and what waits for BP
 
-| Part | Against the mock, on contract 1.8.0 | Needs BP's plan landed (contract ~1.12.0, after FE-32) |
+| Part | Against the mock, on the contract on `main` at its sitting's Step 0 (1.8.0 when written; **1.9.0 or later** once A1's sitting 4 is adopted) | Needs BP's plan landed (contract ~1.12.0: A1 1.9.0, B 1.10.0, FE-32 1.11.0, then BP) |
 |---|---|---|
 | Their agent's work (§5): the route, the row, its page, *"working on it too"* | **Yes** — agents act over `/v1` today, and history has their tokens | — |
 | The presets and the powers line (§2b Layer 1, §2d) | **Yes** — true of today's mint | — |
@@ -365,7 +367,7 @@ Small, because the page makes every platform call in the person's session (F6b D
 
 ## 10. Findings
 
-**FE-61 (provisional number; `manifest-coord3` applies it) — a commit names its agent by the token's name, not its id.**
+**FE-61 — a commit names its agent by the token's name, not its id** (in `../api-findings.md` since `e2d4d4b`, applied by `manifest-coord3`; **approved by Rich as (b) now**, `3fe5299`).
 - **Screen and moment:** an agent's page (§5d) and *Conversations*' row: which agent changed the code.
 - **What we would call:** `listCommits`, whose `CommitSummary.madeThrough` is `{ kind: 'agent', name, tokenName }`.
 - **What is missing:** the token's **id**. A name is free text a person could copy (F6b D5 rejected telling agents apart by it), so
