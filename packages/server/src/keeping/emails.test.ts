@@ -142,13 +142,13 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
       { kind: 'models-withdrawn', environment: 'production', revoked: false },
       'trouble',
       OWNERS,
-      `${P}:e0000001`,
+      `${P}:models-withdrawn:2026-10-01T17`,
     ],
     [
       { kind: 'models-withdrawn', environment: 'production', revoked: true },
       'trouble',
       OWNERS,
-      `${P}:e0000001`,
+      `${P}:models-withdrawn:2026-10-01T17`,
     ],
     [{ kind: 'models-withdrawn', environment: 'staging', revoked: true }, null, [], ''],
     [{ kind: 'models-withdrawn', environment: 'sandbox', revoked: false }, null, [], ''],
@@ -171,6 +171,36 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
     expect(emailsFor(happening, context({ app: { ...APP, launchedAt: null } }))).toEqual(
       [],
     )
+  })
+
+  it("the tenth round's review, Minor 3: one platform start's withdrawals on the live address (one event per instance) are one email per owner, keyed by the hour", () => {
+    const keys = ['e1', 'e2', 'e3'].map(
+      (id, i) =>
+        emailsFor(
+          { kind: 'models-withdrawn', environment: 'production', revoked: i === 2 },
+          context({ id, at: `2026-10-01T17:0${i}:00.000Z` }),
+        )[0]!.key.happening,
+    )
+    expect(new Set(keys)).toEqual(new Set([`${P}:models-withdrawn:2026-10-01T17`]))
+    expect(
+      emailsFor(
+        { kind: 'models-withdrawn', environment: 'production', revoked: false },
+        context({ at: '2026-10-01T18:00:00.000Z' }),
+      )[0]!.key.happening,
+    ).toBe(`${P}:models-withdrawn:2026-10-01T18`)
+  })
+
+  it("the tenth round's review, Minor 4: what happened on the live address before it went live (a replay heard after) emails nobody, however late it is heard", () => {
+    const before = context({ at: '2026-09-18T15:59:00.000Z' })
+    expect(
+      emailsFor(
+        { kind: 'models-withdrawn', environment: 'production', revoked: true },
+        before,
+      ),
+    ).toEqual([])
+    expect(
+      emailsFor({ kind: 'change-failed', incidentId: INC, releaseId: R1 }, before),
+    ).toEqual([])
   })
 
   it("A2's (i): the live address's AI losing a model before the first launch emails nobody", () => {

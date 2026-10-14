@@ -46,9 +46,12 @@ function said(
   const name = app.name
   const overview = ''
   const goingLive = '/going-live'
+  // Decision 15, by the event's own time, as `linesOf` judges it (the tenth round's review, Minor 4):
+  // what happened on the live address before it went live, a replay heard late, is not its students'.
+  const live = app.launchedAt !== null && Date.parse(at) >= Date.parse(app.launchedAt)
   switch (happening.kind) {
     case 'change-failed':
-      if (app.launchedAt === null) return null
+      if (!live) return null
       return {
         kind: 'trouble',
         what: id,
@@ -75,11 +78,13 @@ function said(
     // A2's (i) (Rich, 2026-10-13 ~18:14): the live address's AI, once it went live (Decision 15's
     // rule); a draft's or trying-out's is a line of what happened alone.
     case 'models-withdrawn': {
-      if (happening.environment !== 'production' || app.launchedAt === null) return null
+      if (happening.environment !== 'production' || !live) return null
       const said = happening.revoked ? w.withdrawn.revoked : w.withdrawn.narrowed
       return {
         kind: 'trouble',
-        what: id,
+        // The review's Minor 3: one event per instance, all at the platform's start: one email per
+        // owner, the first heard, keyed by the hour.
+        what: `models-withdrawn:${at.slice(0, 13)}`,
         subject: said.subject(name),
         body: said.body(name, at),
         page: overview,
