@@ -1,18 +1,26 @@
 # F7 — Start Your Agent: Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (or superpowers:subagent-driven-development,
-> as Rich chooses at approval) to implement this plan task-by-task, one sitting per session. Steps use checkbox (`- [ ]`)
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (**natively, Rich's choice at approval**, manifest
+> `2b3dd6d`) to implement this plan task-by-task, one sitting per session. Steps use checkbox (`- [ ]`)
 > syntax for tracking. **Read [`../ORIENTATION.md`](../ORIENTATION.md) first, then the design this plan argues from.**
 
-**Status: REVISED 2026-10-13, from 21:37 PDT, to BR's fresh review** (manifest `1fa72d6`,
+**Status: APPROVED BY RICH, 2026-10-13, ~21:50 PDT, as revised (`28e9659`)** — manifest's `docs/superpowers/2026-09-30-decisions.md`,
+*"Rich's decisions — 2026-10-13, 21:50 PDT (session manifest-byoa-coord, the BYOA planning run: both plans approved)"* (manifest
+`2b3dd6d`): **to run natively** (*"Approve; native"*: superpowers:executing-plans, as F3–F6b ran; sitting 7's whole-branch review
+the independent gate), **with its one departure** from the approved design (Codex's *"and this in the same terminal, before you start
+Codex:"*, Codex not offered if its key can live only in a profile; a client that cannot keep the key out of `~/.zsh_history` recorded
+for him at sitting 6). **Its place** (*"1-3 early, the rest with BP"*): **sittings 1–3 are the front end's next job after the second
+run's W4/W5** (mock mode, contract 1.9.0 or later, nothing of BP's); **sittings 4–7 follow BP's plan as it executes** (4 after BP's
+sitting 4; 5 after BP's 2–4; 6 after BP's 6–7 and its corrected Task 1 block; 7 in BP's 8b window, one click for both).
+
+**REVISED 2026-10-13, from 21:37 PDT, to BR's fresh review** (manifest `1fa72d6`,
 `docs/superpowers/plans/2026-10-13-review-of-byoa-plans.md`: *"approve with the fixes"*, five Minor of its own and its share of the
 cross-plan findings; *What the review found, and where it went*, below) **and Rich's answer to its question X1** (manifest `327ca2f`,
 ~21:32 PDT: *"(a) F7 gains a task"*, **Task 5**, which widens the approved scope by that task alone). **WRITTEN 2026-10-13 from 21:03
 PDT** (`34c6b8d`) by `manifest-app-byoa-plan` (job BF of the bring-your-own-agent planning run, coordinated by `manifest-byoa-coord`; its
 brief [`2026-10-13-byoa-planning.md`](./2026-10-13-byoa-planning.md)), documents only, from the design **Rich approved whole at ~20:56
 PDT**, [`2026-10-13-f7-start-your-agent-design.md`](./2026-10-13-f7-start-your-agent-design.md) (manifest `3fe5299`): **read it first**.
-This plan says how to build it, and the decisions only an implementation needs. **Not yet approved by Rich**: he approves both plans
-after both revisions. Nothing in it runs in this run: an approved plan joins the roadmap's queue where Rich places it.
+This plan says how to build it, and the decisions only an implementation needs. Nothing in it ran in the planning run.
 
 **Goal:** A faculty member who runs their own coding agent starts it on their app from *Agents*: they say which agent and what it may
 do, copy one setup and one prompt, and their agent builds through Manifest's own tools; everyone on the app then sees what that agent

@@ -1,5 +1,9 @@
 # F7 — Start your agent: the design
 
+> **ITS PLAN APPROVED BY RICH, 2026-10-13, ~21:50 PDT** (manifest `2b3dd6d`): [`2026-10-13-f7-start-your-agent.md`](./2026-10-13-f7-start-your-agent.md)
+> as revised (`28e9659`), **native**; sittings 1–3 the front end's next job after the second run's W4/W5, sittings 4–7 with BP's plan;
+> its one departure from this design approved with it (§3's Codex line: *"and this in the same terminal, before you start Codex:"*).
+>
 > **APPROVED WHOLE BY RICH, 2026-10-13, ~20:56 PDT** — every question on its recommendation, the rest as written:
 > manifest's [`docs/superpowers/2026-09-30-decisions.md`](../../../manifest/docs/superpowers/2026-09-30-decisions.md), *"Rich's
 > decisions — 2026-10-13, 20:56 PDT (session manifest-byoa-coord, the BYOA planning run: BF's F7 design)"* (manifest `3fe5299`).
@@ -13,8 +17,8 @@
 > walk-through's *An agent of their own* ([`../walkthrough.md`](../walkthrough.md), l. 1121), manifest's
 > `design/system/10-language.md` and `20-states.md`, and FE-5, FE-51 and FE-53.
 >
-> **This is the design, not the plan.** The plan, [`2026-10-13-f7-start-your-agent.md`](./2026-10-13-f7-start-your-agent.md), is
-> written from it with superpowers:writing-plans. Nothing here executes in this run.
+> **This is the design, not the plan.** The plan, [`2026-10-13-f7-start-your-agent.md`](./2026-10-13-f7-start-your-agent.md), was
+> written from it with superpowers:writing-plans, reviewed (manifest `1fa72d6`) and approved (`2b3dd6d`).
 
 | § | Section | Status |
 |---|---|---|
