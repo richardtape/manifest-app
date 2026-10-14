@@ -1,7 +1,8 @@
 # W8: a change that ends, a guard that waits for a model that pauses, plans on the capable model, and *Something else*
 
 **Status:** WRITTEN 2026-10-14, ~13:33 PDT, by `manifest-app-w8`, job W8 of the second coordinated run (coordinator
-`manifest-coord4`), **at its Step 0, before any code**. Built in the worktree `manifest-app-w8`, branch `w8-lead-loop`, from our
+`manifest-coord4`), **at its Step 0, before any code**. **EXECUTED 2026-10-14**: merged at `bee8c9e` (main `c92def2` → `bee8c9e`,
+fast-forward); **proved on 7100** on luna and on sol (*The proof on 7100*, below); **luna or sol is Rich's to choose**. Built in the worktree `manifest-app-w8`, branch `w8-lead-loop`, from our
 `c92def2`; contract 1.9.0 (adopted `299c4b0`). The code in mock mode; its proof on 7100 in edge mode, after the merge.
 
 **Rich's words** (manifest's `docs/superpowers/2026-09-30-decisions.md`):
