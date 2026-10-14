@@ -1967,6 +1967,22 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
 - **What we do meanwhile:** nothing worked around: a change with the team or UBC is every stopped round's wait, as before.
   **m177 stays open, pointing here.**
 
+### FE-61 — A commit names its agent by the token's name, not its id
+
+*Found 2026-10-13 by F7's design (`manifest-app-byoa-plan`, BF of the BYOA planning run, `manifest-byoa-coord`), its §10
+(manifest-app `e72bc00`), reading manifest's `packages/control-plane/src/api/representations/source.ts:125-140`
+(contract 1.8.0). Written here by `manifest-coord3` from BF's line, at Rich's approval of F7's design (manifest
+`3fe5299`, ~20:56 PDT, answer 4).*
+
+- **Screen and moment:** F7's agent page and the Conversations row: which agent changed the code.
+- **What we would call:** `listCommits`, whose `CommitSummary.madeThrough` is `{ kind: 'agent', name, tokenName }`.
+- **What is missing:** the token's id. A name is free text (F6b's D5 rejected telling agents apart by it), so a commit cannot
+  be tied to one agent outside the history our watch heard.
+- **Why it matters:** little today, since F7 reads the history's `actor.token.id`; it matters only for commits made while
+  the watch was down.
+- **Options:** (a) `madeThrough.tokenId` beside `tokenName`, additive; (b) leave it. **Ours, at Rich's approval of F7's
+  design (2026-10-13 ~20:56): (b) now, (a) if the platform touches `CommitSummary` anyway.** Nothing of F7 waits on it.
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
