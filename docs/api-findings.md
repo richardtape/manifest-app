@@ -1934,6 +1934,36 @@ review, m6), reading manifest at `1fb75f8` (contract 1.8.0): `launch/records.ts`
   live* and in the detail card, and as *needs you* in the chip and the band until UBC answers. **m178 stays open, pointing
   here.**
 
+### FE-60 — A change sent or filed names no detail, so one detail's wait cannot be told from another's
+
+*Found 2026-10-13 by the tenth minors round (`manifest-app-spare`, the second coordinated run's W6), from m177 (A7's
+review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change in): `observability/event-schemas.ts`'s
+`iam_registration.sent` (`:633`) and `.submitted` (`:593`), and `launch/records.ts`'s `requestedAttributes` (`:234`).*
+
+- **Screen and moment:** a change after launch (FE-47, F6b sitting 7b) while a second round stops for another new detail:
+  the second conversation's chip and the band (*"Waiting on the Manifest team"* / *"…UBC's identity team"*), the line's
+  holder (m173), the detail card, and D14.5's email when UBC answers. Our server tells whose wait a detail is from the
+  events it keeps (`keeping/happenings.ts`'s `changeWaitsOf`), never from a read.
+- **What we would read:** which details the change with the Manifest team or UBC asks for, beside each event that moves it:
+  `iam_registration.sent` (`sentFrom: 'active'`) and `iam_registration.submitted` (`changeRequest: true`).
+- **What is missing:** `sent` carries `{ environment, sentFrom }`, `submitted` `{ environment, sentAt, externalTicketRef,
+  changeRequest }`. The record holds what the change asks for (`IamRegistration.requestedAttributes`, set at the send, kept
+  while the team files it and UBC considers it); no event says it. So a round stopped for *their last name* while a change
+  for *whether they're a student or staff* is with the team is told as waiting on the team, when its own detail has not
+  been asked for at all, and D14.5's email tells its person that UBC *answered about* their detail when the answer was to
+  the other's.
+- **Why it matters:** the person waits on a wait that is not theirs (for days, as UBC takes), and is never offered *[Ask
+  UBC's identity team]* for their own detail until the other change is answered. Rare: two rounds stopped for two different
+  new details on one launched app, at once.
+- **Asked:** `iam_registration.sent` and `iam_registration.submitted` carry `requestedAttributes` (the record's, as sent or
+  filed; null for a first registration or a renewal). The options otherwise: (b) the page alone reads the record (the card
+  only: the chip, the band, the line and the email stay wrong, and two of our screens disagree); (c) the keeper reads the
+  launch records at each such event (a new read for the watch token, held to the keeper's reads by `launch-actions.test.ts`,
+  and launch records are not the watch's). **Recommended: the events carry it**, as FE-59 asks of `recorded`. Whether the
+  platform carries it, and when, is Rich's.
+- **What we do meanwhile:** nothing worked around: a change with the team or UBC is every stopped round's wait, as before.
+  **m177 stays open, pointing here.**
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
