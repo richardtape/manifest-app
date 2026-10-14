@@ -1961,8 +1961,9 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
   filed; null for a first registration or a renewal). The options otherwise: (b) the page alone reads the record (the card
   only: the chip, the band, the line and the email stay wrong, and two of our screens disagree); (c) the keeper reads the
   launch records at each such event (a new read for the watch token, held to the keeper's reads by `launch-actions.test.ts`,
-  and launch records are not the watch's). **Recommended: the events carry it**, as FE-59 asks of `recorded`. Whether the
-  platform carries it, and when, is Rich's.
+  and launch records are not the watch's). **Recommended: the events carry it**, as FE-59 asks of `recorded`. **Placed by
+  Rich in A1's sitting 5, beside FE-59** (2026-10-13, ~18:41 PDT, to `manifest-coord3`: *"yes, put FE-60 in sitting 5"*;
+  manifest `71928a2`): inside contract 1.9.0, so W4's adoption reads it.
 - **What we do meanwhile:** nothing worked around: a change with the team or UBC is every stopped round's wait, as before.
   **m177 stays open, pointing here.**
 

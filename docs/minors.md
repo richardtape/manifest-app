@@ -234,7 +234,7 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). **Written up as FE-60** (the tenth round, W6): no event carries `requestedAttributes`, so our server's history cannot tell; open on it. | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | L | faculty-visible |
+| m177 | A7's review, m5 | **A change already with the team for another detail is shown as this one's wait**, by our server and the card alike, and D14.5's email follows its answer. Read `requestedAttributes` (on `sent` and `change_requested`): one that does not hold the detail is not its wait (words for Rich). **Written up as FE-60** (the tenth round, W6): no event carries `requestedAttributes`, so our server's history cannot tell; placed by Rich in A1's sitting 5 (manifest `71928a2`), so it closes with W4's 1.9.0 adoption. | `packages/web/src/screens/building/asked.ts`; `packages/server/src/keeping/happenings.ts`. | L | faculty-visible |
 | m178 | A7's review, m6 | **A change an administrator files directly** (`recorded` `change_requested` from `active`, which names no side) leaves our server's chip at *needs you* while the card says *with UBC's identity team*. The event would need `changeRequestedFrom`, or our server a read. **Written up as FE-59** (the ninth round, 2026-10-13: an API gap is a finding; whether the platform carries it is Rich's). | `packages/server/src/keeping/happenings.ts` (`changeWaitsOf`); `api-findings.md`'s FE-59. | S | faculty-visible |
 | m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
 | m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
@@ -1585,7 +1585,8 @@ time (Minor 4).
 
 **Written up instead:** **m177** as **FE-60** (`3ba0cab`, `d22dc01`): no event carries `requestedAttributes`, so our server's
 history cannot tell one detail's change from another's; asked, `iam_registration.sent` and `.submitted` carry it, as FE-59
-asks of `recorded`. m177 stays open, pointing there (now L). Its placement is Rich's, beside FE-59.
+asks of `recorded`. m177 stays open, pointing there (now L). **Placed by Rich** in A1's sitting 5, beside FE-59 (~18:41,
+manifest `71928a2`), inside contract 1.9.0: W4's adoption reads it.
 
 **Ours, for Rich** (his to read after; every one new):
 - A2's (i), the line: *"A model it uses for your students is no longer allowed with the information it holds"* (or *"…on your
