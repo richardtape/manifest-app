@@ -1936,7 +1936,7 @@ review, m6), reading manifest at `1fb75f8` (contract 1.8.0): `launch/records.ts`
 
 ### FE-60 — A change sent or filed names no detail, so one detail's wait cannot be told from another's
 
-*Found 2026-10-13 by the tenth minors round (`manifest-app-spare`, the second coordinated run's W6), from m177 (A7's
+*Found 2026-10-13 by the tenth minors round (`manifest-app-spare`, in the worktree `manifest-app-w6`, the second coordinated run's W6), from m177 (A7's
 review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change in): `observability/event-schemas.ts`'s
 `iam_registration.sent` (`:633`) and `.submitted` (`:593`), and `launch/records.ts`'s `requestedAttributes` (`:234`).*
 
@@ -1949,12 +1949,14 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
 - **What is missing:** `sent` carries `{ environment, sentFrom }`, `submitted` `{ environment, sentAt, externalTicketRef,
   changeRequest }`. The record holds what the change asks for (`IamRegistration.requestedAttributes`, set at the send, kept
   while the team files it and UBC considers it); no event says it. So a round stopped for *their last name* while a change
-  for *whether they're a student or staff* is with the team is told as waiting on the team, when its own detail has not
-  been asked for at all, and D14.5's email tells its person that UBC *answered about* their detail when the answer was to
-  the other's.
-- **Why it matters:** the person waits on a wait that is not theirs (for days, as UBC takes), and is never offered *[Ask
-  UBC's identity team]* for their own detail until the other change is answered. Rare: two rounds stopped for two different
-  new details on one launched app, at once.
+  for *whether they're a student or staff* is with the team reads as if its own detail were with the team, and D14.5's
+  email tells its person that UBC *answered about* their detail when the answer was to the other's.
+- **Why it matters:** not the wait itself: the platform refuses a new draft while a registration is with the team or UBC
+  (`LAUNCH_RECORD_SUBMITTED`, `records.ts:1088`), so the second person could not ask for theirs meanwhile anyway, and the
+  wait is real. The harm is what they are told: the card and the chip name someone else's request as theirs, and when UBC
+  answers the other, they are emailed that UBC answered about their detail, then find it was not asked for. Rare: two rounds
+  stopped for two different new details on one launched app, at once. (Review of the tenth round, Minor 10: this bullet
+  first overstated the wait.)
 - **Asked:** `iam_registration.sent` and `iam_registration.submitted` carry `requestedAttributes` (the record's, as sent or
   filed; null for a first registration or a renewal). The options otherwise: (b) the page alone reads the record (the card
   only: the chip, the band, the line and the email stay wrong, and two of our screens disagree); (c) the keeper reads the
