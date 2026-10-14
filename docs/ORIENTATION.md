@@ -4,17 +4,18 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-14, 08:44 PDT, by `manifest-coord3`, the coordinator of **the second coordinated run**
+**Where things stand** *(2026-10-14, ~14:30 PDT, by `manifest-coord4`, the successor coordinator of **the second coordinated run**
 ([`plans/2026-10-13-coordination-2.md`](./plans/2026-10-13-coordination-2.md), approved by Rich 2026-10-13 ~15:57; his decisions in
 manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 16:01, `c0f969e`, and the words appended to it; his answer 10 gives
-this section, the next-job table and the roadmap to the coordinator while the run lasts)*: **The second run is under way.** The platform
-executes **A1, production instances**: sittings 1–7 DONE (contract **1.9.0** complete at sitting 6, manifest `56c0a03`: the set, `instance.exited`,
-`Incident.cause`, FE-58 fixed, FE-59 and FE-60 landed; `make demo-capacity` green on both drivers at sitting 7), sitting 8 now; B approved after it. Ours:
-**W1 DONE** (m167, `3c9dd8e`); **W3 DONE** (a ninth minors round, `5c2ba89`; FE-59); **W2 DONE** (I1 (a), F5b sitting 6, Task 9,
-`55771e0`); **W6 DONE** (a tenth minors round: the new-words minors and A2's (i), `0f46df9`; FE-60); **W4 DONE** (contract 1.9.0 adopted,
-with FE-4's overlap; m177, m178 closed; merged at `299c4b0`); **W7 DONE** (owners told once when their app runs one copy short, at Rich's *"Re: 3: yes"*, manifest `8e04181`; merged at `c188811`); **W5** (a 7100 walk) after the platform's sitting 8. **The contract is `1.9.0`**. A parallel, documents-only run plans *bring your own agent* (`plans/2026-10-13-byoa-planning.md`). The first
-coordinated run is done (its jobs below). Our server on 7105 rests in **mock mode** from the main checkout. **7100: real GitHub**, held
-by the platform's sittings one at a time, empty since its sitting 1 (`operator`'s admin grant gone with the users table).
+this section, the next-job table and the roadmap to the coordinator while the run lasts)*: **The second run continues.** The platform:
+**A1 EXECUTED** (Rich clicked it 2026-10-14 ~10:23, manifest `c196004`; contract **1.9.0**); now **the gentler test tiers** (manifest's
+§7e), then B. **The laptop's capable model is `gpt-6.1-sol`** since 2026-10-14 (Rich, manifest `6fa660a`). Ours: W1–W4, W6, W7 DONE (their
+bullets below); **W5 re-scoped by Rich as his 12:00 demo's preparation** (a walk on 7100 in edge mode, nothing committed; its findings went to
+W8); **W8 DONE** (the lead's change-round loop, the stall guard for a model that thinks unseen, plans on the capable model, *Something else*;
+merged at `bee8c9e`, proved on 7100 on luna and sol, `fdc66e8`); **F7 sitting 1 DONE** (their agent's work on our server; merged at
+`87f75e2`); **F7 sittings 2–3 next** (mock mode). **The contract is `1.9.0`**. Our server on 7105 rests in **mock mode** from the main
+checkout. **7100: real GitHub**, held by the platform's sittings one at a time; its demo apps (`launch-app`, `office-hour-slots`,
+`topic-choice`) go with the gentler test tiers' first suite; the last two keep their repositories in `Manifest-local-dev`, Rich's to delete.
 
 - **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
@@ -25,13 +26,13 @@ by the platform's sittings one at a time, empty since its sitting 1 (`operator`'
 
   | # | Job | Ready? | Waits on | Why here |
   |---|---|---|---|---|
-  | 1 | **Minors, a tenth time: DONE** (the second run's W6, `manifest-app-spare`, merged at `0f46df9`): nine fixed with new words of ours — m140, m145, m154, m168, m171, m173, m174, m176, m179 — and Rich's A2 (i) (owners told when a model their live app's AI uses is withdrawn); m177 written up as FE-60 (placed in A1's sitting 5, `71928a2`: closes with W4's 1.9.0 adoption). Open after it: **new** — m200–m203 (W7: *two copies short*; *kept stopping* after a refused replacement, W4's approved words too; the answering member could be the stopped one; a fall's line can miss *Since*), m198, m199 (W4), m190 (a Manifest's or administrator's wait is still *needs you* outside the building screen: our server's chip, the band and the keeper's emails know no refusal code), m191 (an open waiting page keeps its holder's old clause until its next frame); W2's m195–m197; **7100** — m142, m187–m189, m111, m92; **store changes** — m97, m183, m68; and the L ones | An eleventh round: at Rich's word (or the coordinator's, under his delegation) | — | — |
+  | 1 | **Minors, a tenth time: DONE** (the second run's W6, `manifest-app-spare`, merged at `0f46df9`): nine fixed with new words of ours — m140, m145, m154, m168, m171, m173, m174, m176, m179 — and Rich's A2 (i) (owners told when a model their live app's AI uses is withdrawn); m177 written up as FE-60 (placed in A1's sitting 5, `71928a2`: closes with W4's 1.9.0 adoption). Open after it: **new** — **m204** (W8: a commit that landed with its answer lost: the round can't end but by its moves); **m205–m210** (F7 s1: a flipped deploy's time — with a plan note for Rich on Review Focus 4; a gap not resetting runs; maker unguarded; a question's object passed whole (a PUID never shown); pre-FE-53 expiresAt null per act; ordering edges); m200–m203 (W7: *two copies short*; *kept stopping* after a refused replacement, W4's approved words too; the answering member could be the stopped one; a fall's line can miss *Since*), m198, m199 (W4), m190 (a Manifest's or administrator's wait is still *needs you* outside the building screen: our server's chip, the band and the keeper's emails know no refusal code), m191 (an open waiting page keeps its holder's old clause until its next frame); W2's m195–m197; **7100** — m142, m187–m189, m111, m92; **store changes** — m97, m183, m68; and the L ones | An eleventh round: at Rich's word (or the coordinator's, under his delegation) | — | — |
   | 2 | F5b: **EXECUTED 2026-10-13** (the run's A5, A6, A8; `b6ea94f`) | DONE | — | — |
   | 3 | F6b sitting 7: 7a, 7b DONE; **its 7100 walk 2026-10-09 and Rich's click 2026-10-13 DONE** (the run's A8) | DONE | — | — |
   | 4 | The U1 adoption | **DONE** 2026-10-08, the run's A2, `8166343` | — | — |
   | 5 | **F5b's two follow-ups** (Rich, 2026-10-09 11:24, `6a4ae2a`): **m167 DONE** (the second run's W1, `4d944e1`, merged at `3c9dd8e`); **I1 (a) DONE** (the second run's W2, `manifest-app-i1`, F5b Task 9, merged at `55771e0`) | DONE | — | — |
-  | 6 | **F7 — Start your agent, sittings 1–3** (the BYOA planning run's front-end plan, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md), APPROVED 2026-10-13, manifest `2b3dd6d`, native): mock mode, contract 1.9.0+; sittings 4–7 wait on the platform's *BYOA on the laptop* sittings | After W5 | W4's 1.9.0 adoption on main — **met** (`299c4b0`); by Rich's order F7 still follows W5 | Rich's 21:50 word (`2b3dd6d`): *"1-3 early, the rest with BP"* |
-  | — | **For Rich — new words of ours to read** (built this run, his to read after): **W7's** (the addendum's *Words, ours, for Rich (W7)*): the line *"One of its copies kept stopping, so we stopped starting it again. Your students could still reach it."*; the email *"<App>: running one copy short"* / *"Your students can still reach <App>, but since <time> on <day> it has been running one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students. What happened is on its page:"*. **Approved by Rich 2026-10-14 07:31** (manifest `8e04181`, *"all approved"*): every word of ours built earlier in this run — W2's, W6's and W4's (their entries) — and `manifest-coord3`'s decisions under his delegation (`af8db4d`, `60ec46e`, `2f34041`, `0e9db93`, `ede301c`, `67fa118`, `3a94028`); his *"yes"* to owners told when an app runs one copy short (built, W7). **Answered 2026-10-13** (manifest `c0f969e`, `40c0f82`, `71928a2`): every word of ours built before this run ACCEPTED AS BUILT (answer 11), and A7's remaining words too; A2's (i) yes, (ii) no; FE-58, FE-59, FE-60 placed (now landed in A1); `Manifest-local-dev`'s six unowned repositories DELETED by Rich, `ask-my-notes` kept; `reading-updates`' and `a8-clocks-1`'s leftovers removed. Earlier: the click's words approved (`e44849f`); A5's, A6's, A7's D14.6 and A8's I1 (`6a4ae2a`) | His word | — | Not a sitting |
+  | 6 | **F7 — Start your agent, sittings 1–3** (the BYOA planning run's front-end plan, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md), APPROVED 2026-10-13, manifest `2b3dd6d`, native): mock mode, contract 1.9.0+; sittings 4–7 wait on the platform's *BYOA on the laptop* sittings | **Ready** — **sitting 1 DONE** 2026-10-14 (`87f75e2`); sittings 2 (Tasks 2–3, the page) and 3 (Task 4) next, mock mode, one fresh session each | Nothing: F7 runs ahead of W5 since manifest `5fad350` (`manifest-coord4`, under Rich's delegation) | Rich's 21:50 word (`2b3dd6d`): *"1-3 early, the rest with BP"* |
+  | — | **For Rich — new words of ours to read** (built this run, his to read after): **F7 s1's ruling, for his review** (I1): someone taken off an app now has only their own AGENT ids forgotten (`forgetMintedOf`); their conversations' and privacy answers' token ids stay ours, so our lead's work never reads as *their agent* — amends F6b's plan item 5; no new words. **W8's *luna or sol*: ANSWERED, sol** (manifest `6fa660a`); no new words of ours from W8. **W7's** (the addendum's *Words, ours, for Rich (W7)*): the line *"One of its copies kept stopping, so we stopped starting it again. Your students could still reach it."*; the email *"<App>: running one copy short"* / *"Your students can still reach <App>, but since <time> on <day> it has been running one copy short: one of its copies kept stopping, so we stopped starting it again. It gets every copy back the next time a version reaches your students. What happened is on its page:"*. **Approved by Rich 2026-10-14 07:31** (manifest `8e04181`, *"all approved"*): every word of ours built earlier in this run — W2's, W6's and W4's (their entries) — and `manifest-coord3`'s decisions under his delegation (`af8db4d`, `60ec46e`, `2f34041`, `0e9db93`, `ede301c`, `67fa118`, `3a94028`); his *"yes"* to owners told when an app runs one copy short (built, W7). **Answered 2026-10-13** (manifest `c0f969e`, `40c0f82`, `71928a2`): every word of ours built before this run ACCEPTED AS BUILT (answer 11), and A7's remaining words too; A2's (i) yes, (ii) no; FE-58, FE-59, FE-60 placed (now landed in A1); `Manifest-local-dev`'s six unowned repositories DELETED by Rich, `ask-my-notes` kept; `reading-updates`' and `a8-clocks-1`'s leftovers removed. Earlier: the click's words approved (`e44849f`); A5's, A6's, A7's D14.6 and A8's I1 (`6a4ae2a`) | His word | — | Not a sitting |
 
   - **First, always:** `ListAgents` (tell the coordinator, if one is live, and the platform's live session your name and ports: 7102 our mock,
     7105 our server), `pgrep -fl vitest`, and **run no Vitest while a HOLD stands**: gate every run on the platform's flag
@@ -52,8 +53,8 @@ by the platform's sittings one at a time, empty since its sitting 1 (`operator`'
      - stop the mock-mode tree by pid (§7);
      - move `packages/server/.data/app.sqlite` (and its `-wal`, `-shm`) aside under the sitting's name;
      - start `nohup pnpm dev` from the main checkout, its log in your scratchpad, **with no `MANIFEST_APP_PLAN_MODEL`**: since
-       the coordinated run's A1 (`ec7cf43`) a plan or a change is written on the model its session offers (`default-chat` when
-       listed, else the most capable it lists, else our own `PLAN_MODEL_NONE`), so the platform's stop-gap (manifest's `.env` 2g,
+       W8 (`701fd8f`) a plan or a change is written on `default-chat-large` when its session offers it, else the most capable it
+       lists, else our own `PLAN_MODEL_NONE`, so the platform's stop-gap (manifest's `.env` 2g,
        its RUNBOOK's start line: theirs to sweep) is not needed; passed, it names only the first choice. **Edge mode's `whoIs`
        asks through the edge** (`Config.sessionOrigin`, `https://app.manifest.internal`; the start line says *"who at …"*), so
        the edge must be up, and Node trusts its CA by `--use-system-ca` (the System keychain's *Caddy Local Authority*).
@@ -83,6 +84,9 @@ by the platform's sittings one at a time, empty since its sitting 1 (`operator`'
   7. **Before a click on an app our fresh database never saw** (F6b sitting 6): moving `app.sqlite` aside forgets every id
      our page minted before, so *Agents* would list old tokens under *Your agents*: **`together-7100.ts tidy` revokes every
      active token our server does not know, as its minter**.
+- **The second run's W8, the lead's change-round loop, DONE** (2026-10-14, `manifest-app-w8`, merged at `bee8c9e`, proved on 7100; the record: `plans/2026-10-14-w8-the-leads-loop.md`). At Rich's *"fundamental to the app working"* (manifest `e2377ab`), `72a5c3e` and `5fad350`: **a change ends** — the round keeps each landed commit with the run (`RunDetail.committed`) and the lead's view lists them; a written file stays shown as written; someone else's commit drops stale files; what failed since stays said until a commit lands (`unfixed`); the rules end a change once what it asks is committed. **The stall guard waits for a model that thinks unseen**: quiet = the first-word wait (round 120 s, asking 60 s), and every model trace row carries `received.longestQuietMs`. **Plans on the capable model** (`default-chat-large` first; floor unchanged). **Something else** no longer stays chosen when names arrive. A fresh review: no Critical, I1 and Minors 2, 3, 4, 6 fixed; 21 negative controls red. 3595 tests in 118 files twice under FREE; the seven and check-clocks in mock mode. **The proof on 7100:** on luna the stuck *Office hour slots* change, Carry on → one commit, done (5 moves), built; Add times Thu 2–3pm works for instructor and student; on sol a new change's plan in 14 s and its round in 3 moves, sol's mid-answer pause measured at 42,886 ms (past the old 30 s, inside the new bound). **Rich kept sol** (manifest `6fa660a`). New minor m204. No new words.
+- **The second run's F7 sitting 1, their agent's work on our server, DONE** (2026-10-14, `manifest-app-f7-s1`, mock mode, merged at `87f75e2`; the record: the plan's dated entry *Sitting 1*). `theirWorkOf` (`keeping/their-work.ts`, pure) folds the keeper's history into each agent of theirs — any token our server does not keep as ours (`oursOn`: minted rows but agents', the watch, every watch handed over, expired included; D7.2) — and its acts (§5b); `GET /api/apps/:projectId/their-agents` for kept members alone, else 404, never an event's words, a commit's id or message, or a secret's name. A deploy is one act per version, place and run, a run continuing only for whoever began it (A1's sets, BF-M2). A fresh review: no Critical; I1 (above, for Rich) and I2 (a run went on for whoever put the same release on next) fixed red-first; m205–m210. 3616 tests in 120 files twice under FREE (3635 after its rebase onto W8); the seven (seeing 8/8, going-live 8/8, slice 8/8, describing 18/18, building 12/12, **together 10 + 14** — its new check 12 —, keeping 8 + 12) and `check-clocks.sh` 9/9 in mock mode; kept as `app-f7-s1-acceptance.sqlite`. No new words. Not seen: a real agent's events (sitting 7's walk).
+- **The second run's W5, re-scoped as Rich's 12:00 demo's preparation** (2026-10-14, `manifest-app-walk`, nothing committed): 7105 in edge mode on 7100 (real GitHub); *Office hour slots* described, named and built on the real model in 5 m 4 s (the build 3 m 44 s, $0.03); its change looped (→ W8); seven findings, all placed in W8 or the minors. Its edge database kept as `app-w5-w8-edge.sqlite` (with W8's proofs). Its original scope (W4's adoption seen on a `class` app's two instances; m142, m187–m189 on the real model) is still to do, after the platform's fix session (manifest `9ab66d7`).
 - **The second run's W7, owners told once when their app runs one copy short, DONE** (2026-10-14, `manifest-app-w7`, mock mode; the
   record: the addendum to `research/2026-10-14-contract-190-adoption.md`, Decisions 11–14). At Rich's *"Re: 3: yes"* (manifest
   `8e04181`) on the case `67fa118` left open: the platform stopped replacing a live member (`stoppedOf`'s signals) while the rest still
@@ -588,9 +592,9 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     plane yourself. Every platform sitting's first test run truncates its database.
   - **The laptop's on-premise model is `qwen3.8:27b`**; the capable model `default-chat-large`, read from
     `session.models`. **The platform's `make doctor` asks our `GET /api/__doctor`**: keep it.
-- **The machine** *(2026-10-14, 05:30, the second run)*: **7105 mock mode from the main checkout** (`pnpm dev:mock` 73340, its
-  `tsx watch` 73398 restarting node on each merge — 74441 at `c188811`), our mock on 7102 (`pnpm mock` 73309, node 73334); kept in
-  `packages/server/.data`: `app-w7-one-short-acceptance.sqlite` (W7's), `app-w4-190-acceptance.sqlite` (W4's), `app-w6-minors10-acceptance.sqlite` and `-2` (W6's), `app-w2-i1a-acceptance.sqlite` (W2's), `app-w3-minors9-acceptance.sqlite` (W3's), `app-edge-a8-click.sqlite` (Rich's click),
+- **The machine** *(2026-10-14, ~14:30, the second run)*: **7105 mock mode from the main checkout** (W8 restored it at 14:24, node 57537;
+  `tsx watch` restarting node on each merge), our mock on 7102 (node 39756, default stage); kept in
+  `packages/server/.data`: `app-w5-w8-edge.sqlite` (the demo's edge-mode data and W8's proofs on 7100), `app-w8-acceptance.sqlite` (W8's), `app-f7-s1-acceptance.sqlite` (F7 s1's), `app-w7-one-short-acceptance.sqlite` (W7's), `app-w4-190-acceptance.sqlite` (W4's), `app-w6-minors10-acceptance.sqlite` and `-2` (W6's), `app-w2-i1a-acceptance.sqlite` (W2's), `app-w3-minors9-acceptance.sqlite` (W3's), `app-edge-a8-click.sqlite` (Rich's click),
   `app-a8-7100-walk.sqlite`, `app-before-a8-7100.sqlite`, `app-a8-acceptance.sqlite`, `app-a1-acceptance.sqlite`, and **Rich's
   `app-edge-ask-my-notes.sqlite`** (and `-wal`, `-shm`: his `ask-my-notes` conversations, 2026-10-05). 7100: real GitHub,
   held by the platform's A1 sittings one at a time; its tables emptied by sitting 1 (`reading-updates` let go at Rich's word; `operator`'s
@@ -737,7 +741,7 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.
   - **The gates:**
-    - `pnpm test` (**3576 tests, 118 files**, at `c188811`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
+    - `pnpm test` (**3635 tests, 120 files**, at `87f75e2`), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`; **`launch-actions.test.ts`** scans our
       server's text for every `/v1/` and `/auth/` path, and refuses a launch action; **and (F6) holds `keeping/` to the
       watch token's reads, and refuses `archive`, `restore` and a project's `DELETE` anywhere**;
     - `scripts/check-slice.sh` (F1's, 8), `scripts/check-describing.sh` (F2's, 18), `scripts/check-building.sh`
@@ -1009,7 +1013,10 @@ bash scripts/check-seeing.sh                                    # F4's acceptanc
 - **OpenAI's strict mode holds a schema's `maxLength` as it writes**, so a ceiling that binds cuts text mid-word. Ask for
   less in the prompt, and keep the ceiling out of reach.
 - **The lead sees only its last move's report.** Anything it must remember across moves (the specialist's proposal, its
-  own questions) needs a section of its own in the view, or it asks again. Sitting 7 found three such loops.
+  own questions) needs a section of its own in the view, or it asks again. Sitting 7 found three such loops. **W8 found a fourth**
+  (*Office hour slots*, 7329-495E): after a commit it read the file again and recommitted it 18 times, never done; the view now keeps
+  the round's commits (`RunDetail.committed`), the file as written, and what failed since (`unfixed`), and the rules say when a change
+  is done.
 - **After our server restarts, the page mints a new token, and the round cannot end the old session** (`FORBIDDEN`:
   another token's). The orphan runs out its 240 minutes, spending nothing.
 - **A walk's own bugs cost runs.** Pick a name by its title, never the first radio of each group. Make Bearer calls from
@@ -1065,7 +1072,11 @@ bash scripts/check-seeing.sh                                    # F4's acceptanc
   click one call wrote 9,564 tokens in 68.9 s, and our 60-s deadline cut it off and said *"We can't reach the model"*,
   though the gateway answered and billed it. **Since F5 sitting 2 every call streams**, with a deadline to the first
   word, between words and on the whole; a stall says so (`MODEL_STALLED`, `MODEL_TOO_LONG`), never *unreachable*. The
-  platform session can read LiteLLM's spend log: ask it.
+  platform session can read LiteLLM's spend log: ask it. **W8: `gpt-6.1-sol` thinks unseen mid-answer** (no reasoning chunk, no
+  comment; 42,886 ms measured on 7100): quiet is now the first-word wait (120 s a round, 60 s asking), and **every model row of the
+  trace carries `received.longestQuietMs`**: read it before moving a bound.
+- **`check-clocks.sh` refuses a request log that does not exist yet** (*"No request log"*): the mock appends to it only on its first
+  request, so `touch` the file after starting the mock at `drafted` (W8).
 - **Never edit the server someone is clicking on without telling them first**, and make the change one edit: `tsx
   watch` restarts on each save, and Rich's press landed between two edits of one fix (a constant used before its
   import): `INTERNAL`, a reference, and a restart under him (F4 sitting 7).
