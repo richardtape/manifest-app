@@ -1038,6 +1038,37 @@ describe('the registrations’ cards (F5b Task 7)', () => {
     },
   )
 
+  it('its commit read refused, the approval’s number changed since: drafted before approval, told without the commit (the review’s Minor 6)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let failing = false
+    const s = stage(
+      { records: STAGING_DRAFTED_OF(), readiness: PIA_MET },
+      { getSpec: () => (failing ? refused(503, 'PLATFORM_UNAVAILABLE') : undefined) },
+    )
+    await open(s)
+    const steps = await screen.findByRole('list', { name: g.steps.label })
+    expect(
+      await within(steps).findByRole('button', { name: g.assessment.send }),
+    ).toBeTruthy()
+    failing = true
+    s.world.records = {
+      ...STAGING_DRAFTED_OF(),
+      privacyAssessment: {
+        ...APPROVED_ONLY.privacyAssessment!,
+        externalTicketRef: 'PIA-2026-0099',
+      },
+    }
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await within(steps).findByText(st.beforeApproval)).toBeTruthy()
+    expect(within(steps).queryByRole('button', { name: g.assessment.send })).toBeNull()
+  })
+
   it('drafted again elsewhere meanwhile, and its read refused: the old verdict is not the new draft’s, so it claims nothing (minors m165)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let failing = false

@@ -193,15 +193,8 @@ async function staleFor(
     unread = candidateCommit === null
   } else if (drafted !== null && candidateReleaseId !== null) unread = true
   const was = before?.steps.find((s) => s.current)
-  if (
-    unread &&
-    before !== undefined &&
-    was?.id === step.id &&
-    draftedOf(was)?.generatedAt === drafted?.generatedAt
-  )
-    return before.stale
   const assessment = records.privacyAssessment
-  return staleOf({
+  const now = staleOf({
     step: step.id,
     drafted,
     candidateCommit,
@@ -210,6 +203,14 @@ async function staleFor(
     approvedReference:
       assessment?.state === 'approved' ? assessment.externalTicketRef : null,
   })
+  // Only the commit's word is kept: what needs no commit (drafted before approval) is this
+  // reading's own (the review's Minor 6).
+  return unread &&
+    before?.stale === 'changed' &&
+    was?.id === step.id &&
+    draftedOf(was)?.generatedAt === drafted?.generatedAt
+    ? 'changed'
+    : now
 }
 
 /**
