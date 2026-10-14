@@ -159,9 +159,11 @@ function draftedOf(step: Step | undefined) {
  * only for a draft theirs to check and send (S1: M4): trying-out's against the newest valid manifest
  * (`getSpec`), the assessment's and the students' against the version on trying-out's build
  * (`getBuild`); **the assessment's with nothing on trying-out against `getSpec`** (MINORS m184: the
- * contract's `fromCommit`). The students' address with nothing on trying-out needs no read. A read
- * that fails claims nothing, **unless the reading before told this same draft of this same step**
- * (MINORS m165, m139's pattern): its word stands, so a draft just called changed is never offered.
+ * contract's `fromCommit`); **a change to the students' registration in force against `getSpec`**
+ * too (F5b Task 9, D9.4: the platform draws a change from the newest valid manifest). The students'
+ * address with nothing on trying-out needs no read. A read that fails claims nothing, **unless the
+ * reading before told this same draft of this same step** (MINORS m165, m139's pattern): its word
+ * stands, so a draft just called changed is never offered.
  */
 async function staleFor(
   platform: Platform,

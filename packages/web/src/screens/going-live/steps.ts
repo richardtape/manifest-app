@@ -140,12 +140,31 @@ export function vancouverDays(from: string, now: Date): number | null {
  * and not lapsed since (a lapse clears `registeredAt`). A change to it with the Manifest team, filed
  * with UBC, or sent back with UBC's questions does not unregister it.
  */
-export function inForce(record: Step['record']): record is Schemas['IamRegistration'] {
+export function inForce(record: Step['record']): boolean {
   return (
     record !== null &&
     'registeredAt' in record &&
     record.registeredAt !== null &&
     record.state !== 'expired'
+  )
+}
+
+/**
+ * A CHANGE THAT ASKS UBC FOR NOTHING NEW (F5b Task 9, the review's I1; the platform's
+ * `LAUNCH_CHANGE_EMPTY`): the same attributes as UBC registered, at the same ACS and SLO. The
+ * platform draws a change from the newest valid manifest, so it can ask nothing new while the version
+ * on trying-out still asks more: then nothing is to be sent, and the way out is trying-out.
+ */
+export function asksNothingNew(
+  pkg: Schemas['RegistrationPackage'],
+  record: Pick<Schemas['IamRegistration'], 'registeredAttributes' | 'acsUrl' | 'sloUrl'>,
+): boolean {
+  const set = (names: readonly string[]) => [...new Set(names)].sort().join('\n')
+  return (
+    set(pkg.attributes.map((attribute) => attribute.name)) ===
+      set(record.registeredAttributes) &&
+    pkg.acsUrl === record.acsUrl &&
+    pkg.sloUrl === record.sloUrl
   )
 }
 
@@ -295,10 +314,17 @@ function own(
 
   // F5b TASK 9: THE STUDENTS' ADDRESS WHILE UBC'S REGISTRATION IS IN FORCE, READ BY ITS ITEM. The
   // platform holds a first launch to the registration in force (F16(b)), never to `active` alone.
-  if (id === 'production' && item !== undefined && inForce(record)) {
+  if (
+    id === 'production' &&
+    item !== undefined &&
+    record !== null &&
+    'registeredAt' in record &&
+    inForce(record)
+  ) {
     const at = record.registeredAt
     const registered = words.done(at === null ? null : dayWords(at, timeZone))
-    // D9.1: covering what goes live, it is done whatever change is in flight; its line says where.
+    // D9.1: covering what goes live, it is done whatever change is in flight; its line says where
+    // (a state from a newer contract: nothing, as nothing of it can be read).
     if (item.state === 'met')
       return {
         ...base,
@@ -313,32 +339,14 @@ function own(
             : record.state === 'change_requested' &&
                 record.changeRequestedFrom === 'submitted'
               ? s.changeQuestions
-              : record.state === 'active'
-                ? ''
-                : s.changeWith(words.whose),
+              : record.state === 'change_requested' || record.state === 'submitted'
+                ? s.changeWith(words.whose)
+                : '',
       }
     // Not covering it, and nothing asked: theirs (I1 (a)). A change in flight is whoever has it,
-    // below, as before.
-    if (record.state === 'active') {
-      // D9.3: a change drawn since it last went anywhere (UBC's registering it included), theirs to
-      // check and send; one the Manifest team handed back (live again, sent since UBC registered
-      // it), theirs to check and send again (A7's `askedOf` reads a hand-back the same way).
-      const since = [record.sentAt, record.submittedAt, at].filter(
-        (when): when is string => when !== null,
-      )
-      if (
-        draftedAt !== null &&
-        since.every((when) => Date.parse(draftedAt) > Date.parse(when))
-      )
-        return ready
-      if (
-        hasDraft &&
-        record.sentAt !== null &&
-        at !== null &&
-        Date.parse(record.sentAt) > Date.parse(at)
-      )
-        return backFromTeam
-      return {
+    // below, as before; a verdict neither met nor unmet holds nothing back (the review's M2).
+    if (item.state === 'unmet' && record.state === 'active') {
+      const needsChange: Own = {
         ...base,
         kind: 'needs-change',
         state: 'attention',
@@ -349,6 +357,30 @@ function own(
         note: s.startChange,
         action: 'start',
       }
+      // D9.3: a change drawn since it last went anywhere (UBC's registering it included), theirs to
+      // check and send; one the Manifest team handed back (live again, sent since UBC registered
+      // it), theirs to check and send again (A7's `askedOf` reads a hand-back the same way).
+      const since = [record.sentAt, record.submittedAt, at].filter(
+        (when): when is string => when !== null,
+      )
+      if (
+        draftedAt !== null &&
+        record.package !== null &&
+        since.every((when) => Date.parse(draftedAt) > Date.parse(when))
+      )
+        // The review's I1: drawn from the newest version, asking UBC for nothing new, it is nothing
+        // to send (`LAUNCH_CHANGE_EMPTY`) or start again: the card says the way out, trying-out.
+        return asksNothingNew(record.package, record)
+          ? { ...needsChange, note: null, action: null }
+          : ready
+      if (
+        hasDraft &&
+        record.sentAt !== null &&
+        at !== null &&
+        Date.parse(record.sentAt) > Date.parse(at)
+      )
+        return backFromTeam
+      return needsChange
     }
   }
 
@@ -569,8 +601,10 @@ export function phraseOf(step: Step): string {
     case 'handed-back':
     case 'expired':
     case 'done-unmet':
-    case 'needs-change':
       return step.state === 'attention' ? p.yours : p.with(s.owners.team, null)
+    case 'needs-change':
+      // Not yet theirs, never "with the Manifest team", who do not have it (the review's M3).
+      return step.state === 'attention' ? p.yours : p.notStarted
     case 'done':
       return p.done
     case 'not-needed':

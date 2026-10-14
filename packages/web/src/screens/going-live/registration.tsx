@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { refusalOf } from '../../platform/refusal.js'
-import { navigate } from '../../router.js'
+import { linkTo, navigate } from '../../router.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
 import { pressFailed, useFocusTo, type Notice } from '../change/press.js'
@@ -12,7 +12,7 @@ import { mintRequest } from '../making/token.js'
 import { useLive } from './assessment.js'
 import { attributeWords } from './attributes.js'
 import { stillAhead, type Stale } from './stale.js'
-import type { Step } from './steps.js'
+import { asksNothingNew, inForce, type Step } from './steps.js'
 
 const r = words.goingLive.registration
 /** *[Start]*, its working words, the send and *"drafted again"* are the assessment's. */
@@ -38,6 +38,15 @@ export const READ_AGAIN: Readonly<Record<string, string>> = {
   LAUNCH_CHANGE_EMPTY: r.refused.asksNothingNew,
   LAUNCH_NOT_CWL: r.refused.notCwl,
 }
+
+/**
+ * F5b TASK 9 (the review's I1): refusals that say a change to the students' registration in force
+ * asks UBC for nothing new: the newest version asks what UBC registered, or signs nobody in.
+ */
+const NOTHING_NEW: ReadonlySet<string> = new Set([
+  'LAUNCH_CHANGE_EMPTY',
+  'LAUNCH_NOT_CWL',
+])
 
 /** Where a step stands, as its record says it: what a refusal's words are held against. */
 const standing = (step: Step, record: IAM | null) =>
@@ -100,15 +109,19 @@ export function RegistrationCard({
   // The platform's own word that this draft predates the approval (`LAUNCH_DRAFT_STALE`).
   const [refusedStale, setRefusedStale] = useState<string | null>(null)
   // A refusal the page answers by reading again, and where the step stood when it was met.
-  const [refused, setRefused] = useState<{ said: string; at: string } | null>(null)
+  const [refused, setRefused] = useState<{
+    said: string
+    at: string
+    code: string
+  } | null>(null)
   // MINORS m151: each press's place, for the focus after it.
   const focus = useFocusTo<string>()
-  const why =
-    refused !== null && refused.at === standing(step, record) ? refused.said : null
+  const held = refused !== null && refused.at === standing(step, record) ? refused : null
+  const why = held?.said ?? null
   const readAgain = (code: string | null) => {
     const said = code === null ? undefined : READ_AGAIN[code]
-    if (said === undefined) return false
-    setRefused({ said, at: standing(step, record) })
+    if (code === null || said === undefined) return false
+    setRefused({ said, at: standing(step, record), code })
     onChanged()
     return true
   }
@@ -175,6 +188,17 @@ export function RegistrationCard({
       : justMade && stale !== 'nothing-on-trying-out'
         ? null
         : stale
+  // F5b TASK 9 (the review's I1): A CHANGE TO THE STUDENTS' REGISTRATION IN FORCE THAT ASKS UBC FOR
+  // NOTHING NEW (drawn so, read so, or refused so while the reading stands) is never offered to send
+  // or start again, which the platform would refuse each time: the newest version asks no more than
+  // UBC registered, while the version on trying-out asks more, so the way out is trying-out.
+  const nothingNew =
+    environment === 'production' &&
+    record !== null &&
+    inForce(record) &&
+    ((pkg !== null && asksNothingNew(pkg, record)) ||
+      (step.kind === 'needs-change' && step.action === null) ||
+      (held !== null && NOTHING_NEW.has(held.code)))
 
   const send = async (sent: Package) => {
     setNotice(undefined)
@@ -293,7 +317,22 @@ export function RegistrationCard({
           </ul>
         </Disclosure>
       )}
-      {pkg !== null ? (
+      {nothingNew ? (
+        <>
+          {alert}
+          {whyLine}
+          <p className="body-small">
+            {r.nothingNew}{' '}
+            <a
+              {...linkTo(
+                `/apps/${encodeURIComponent(project.slug)}/preview?tab=trying-out`,
+              )}
+            >
+              {words.goingLive.toTryingOut}
+            </a>
+          </p>
+        </>
+      ) : pkg !== null ? (
         <>
           {draftedAgain ? (
             <p className="body-small" role="status">

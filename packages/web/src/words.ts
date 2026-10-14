@@ -1118,6 +1118,13 @@ export const words = {
         /** LAUNCH_RECORD_SUBMITTED, LAUNCH_TRANSITION_INVALID, LAUNCH_DRAFT_REQUIRED. */
         moved: 'This changed a moment ago, somewhere else, so nothing was sent.',
       },
+      /**
+       * F5b TASK 9 (the review's I1), **ours, for Rich**: a change to the students' registration
+       * that asks UBC for nothing new (drawn so, or refused `LAUNCH_CHANGE_EMPTY` or
+       * `LAUNCH_NOT_CWL`) while trying-out's version asks more: the way out, before *Trying out*.
+       */
+      nothingNew:
+        'Your newest version needs nothing more from UBC’s identity team: put it on your trying-out address.',
       whatYouSent: 'What you sent',
     },
     /** F5b Task 7: a draft that no longer says what would be sent, told by structure (Decision 12). */

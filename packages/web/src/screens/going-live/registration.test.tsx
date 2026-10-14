@@ -821,3 +821,111 @@ describe('two attributes nothing reads, one taken out (minors m170)', () => {
     expect(other.disabled).toBe(true)
   })
 })
+
+/**
+ * F5b TASK 9: A CHANGE TO THE STUDENTS' REGISTRATION IN FORCE (I1 (a), Rich's (a), 2026-10-09). The card's
+ * own [Start] drafts the change; drawn, what it asks and [Send it to the Manifest team]. **The review's I1:**
+ * the platform draws a change from the newest valid manifest, and refuses one that asks UBC for nothing
+ * new (`LAUNCH_CHANGE_EMPTY`); the version on trying-out may still ask more. Then nothing is offered to
+ * send or start again: the way out is putting the newest version on trying-out, said with its link.
+ */
+describe('(F5b Task 9) a change to the students’ registration in force', () => {
+  const live = fixtures.IAM_REGISTRATION
+  const DRAWN_AT = '2026-10-04T16:00:00.000Z'
+  const base = fixtures.registrationPackage('production', 'sent', DRAWN_AT)
+  /** A package asking UBC for these, at the addresses UBC registered. */
+  const asking = (names: readonly string[]) => ({
+    ...base,
+    acsUrl: live.acsUrl,
+    sloUrl: live.sloUrl,
+    attributes: names.map((name) => ({ ...base.attributes[0]!, name, unused: false })),
+  })
+  const more = asking([...live.registeredAttributes, 'eduPersonAffiliation'])
+  const same = asking(live.registeredAttributes)
+  const drawnWith = (pkg: typeof base): IAM => ({
+    ...live,
+    package: pkg,
+    updatedAt: DRAWN_AT,
+  })
+  const tryingOut = () =>
+    screen.queryByRole('link', { name: words.goingLive.toTryingOut })
+
+  it('needs them: [Start] drafts the change in their session; drawn, what it asks and [Send it to the Manifest team]', async () => {
+    const s = show(
+      'production',
+      live,
+      fakes({ draft: () => Promise.resolve(drawnWith(more)) }),
+    )
+    expect(s.called('draftIamRegistration')).toEqual([])
+    await press(a.start)
+    expect(s.called('draftIamRegistration')).toEqual([
+      [PROJECT.id, 'production', expect.any(String)],
+    ])
+    expect(screen.getByText(r.whatItAsks)).toBeTruthy()
+    expect(screen.getByText(r.attributes.eduPersonAffiliation)).toBeTruthy()
+    expect(screen.getByRole('button', { name: a.send })).toBeTruthy()
+    expect(tryingOut()).toBeNull()
+  })
+
+  it('drawn asking UBC for nothing new: never offered to send; the way out, with Trying out', async () => {
+    show('production', live, fakes({ draft: () => Promise.resolve(drawnWith(same)) }))
+    await press(a.start)
+    expect(screen.getByText(r.nothingNew)).toBeTruthy()
+    expect(tryingOut()?.getAttribute('href')).toBe(`/apps/${SLUG}/preview?tab=trying-out`)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('the reading has it (a change on the record asking nothing new): the way out, nothing to press', () => {
+    show('production', drawnWith(same))
+    expect(screen.getByText(r.nothingNew)).toBeTruthy()
+    expect(tryingOut()).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('[Send] refused 409 LAUNCH_CHANGE_EMPTY while the reading stands as it was: why, the way out, and no [Send]', async () => {
+    const s = show(
+      'production',
+      drawnWith(more),
+      fakes({ send: () => Promise.reject(refused(409, 'LAUNCH_CHANGE_EMPTY')) }),
+    )
+    await press(a.send)
+    expect(s.onChanged).toHaveBeenCalledTimes(1)
+    again(s, 'production', drawnWith(more))
+    expect(screen.getByText(r.refused.asksNothingNew)).toBeTruthy()
+    expect(screen.getByText(r.nothingNew)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: a.send })).toBeNull()
+    expect(reports).toEqual([])
+  })
+
+  it('[Start] refused 409 LAUNCH_NOT_CWL while the reading stands as it was: why, the way out, and no [Start]', async () => {
+    const s = show(
+      'production',
+      live,
+      fakes({ draft: () => Promise.reject(refused(409, 'LAUNCH_NOT_CWL')) }),
+    )
+    await press(a.start)
+    again(s, 'production', live)
+    expect(screen.getByText(r.refused.notCwl)).toBeTruthy()
+    expect(screen.getByText(r.nothingNew)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: a.start })).toBeNull()
+    expect(reports).toEqual([])
+  })
+
+  it('a first registration (not in force) refused LAUNCH_NOT_CWL: as before, no way out said', async () => {
+    const s = show(
+      'production',
+      null,
+      fakes({ draft: () => Promise.reject(refused(409, 'LAUNCH_NOT_CWL')) }),
+    )
+    await press(a.start)
+    again(s, 'production', null)
+    expect(screen.getByText(r.refused.notCwl)).toBeTruthy()
+    expect(screen.queryByText(r.nothingNew)).toBeNull()
+    expect(tryingOut()).toBeNull()
+  })
+
+  it('its words name no machinery', async () => {
+    const { container } = show('production', drawnWith(same))
+    expect(machineryIn(said(container))).toEqual([])
+  })
+})

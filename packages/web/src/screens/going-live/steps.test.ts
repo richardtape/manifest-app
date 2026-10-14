@@ -3,6 +3,7 @@ import { fixtures } from '@manifest/mock'
 import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../machinery.js'
 import {
+  asksNothingNew,
   bandOf,
   dayWords,
   needsThem,
@@ -285,6 +286,8 @@ describe('stepOf: what each record says', () => {
       owner: 'the Manifest team',
       chip: 'With the Manifest team',
       label: 'Approved 3 October',
+      // The sentence it shares with I1 (a) (the review's M6).
+      meta: 'The version on your trying-out address needs it changed.',
     }))
 
   it('a state from a newer contract: we can’t tell, and when it was recorded', () =>
@@ -416,10 +419,84 @@ describe('stepOf: the students’ address while UBC’s registration is in force
         submittedAt: '2026-10-03T19:00:00.000Z',
       }),
     ).toMatchObject({ ...done, meta: 'UBC’s identity team asked about a change.' })
+    // A change re-answered and filed by the team (`recordIamSubmission`): with UBC.
+    expect(
+      inFlight({ state: 'submitted', submittedAt: '2026-10-03T19:00:00.000Z' }),
+    ).toMatchObject({ ...done, meta: 'A change is with UBC’s identity team.' })
     // A change drawn and never sent, while it covers: nothing on Going live waits on it.
     expect(
       inFlight({ requestedAttributes: null, updatedAt: '2026-10-04T16:00:00.000Z' }),
     ).toMatchObject({ ...done, meta: '' })
+    // The review's M1: a state from a newer contract says nothing of a change it cannot read.
+    expect(
+      inFlight({ state: 'withdrawn' as Schemas['IamRegistration']['state'] }),
+    ).toMatchObject({ ...done, meta: '' })
+  })
+
+  it('(the review’s M2) a verdict that is neither met nor unmet holds nothing back: done, as before F16(b)', () =>
+    expect(
+      one('production', {
+        readiness: readiness(item('iam-registration', { state: 'not_built' })),
+      }),
+    ).toMatchObject({ kind: 'done', state: 'steady', action: null }))
+
+  it('(the review’s I1) a change drawn that asks UBC for nothing new: still needs them, but nothing to send or start; its way out is trying-out', () => {
+    const live = fixtures.IAM_REGISTRATION
+    const pkg = fixtures.registrationPackage(
+      'production',
+      'sent',
+      '2026-10-04T16:00:00.000Z',
+    )
+    const same = {
+      ...pkg,
+      acsUrl: live.acsUrl,
+      sloUrl: live.sloUrl,
+      attributes: [...live.registeredAttributes]
+        .reverse()
+        .map((name) => ({ ...pkg.attributes[0]!, name })),
+    }
+    expect(
+      one('production', {
+        records: records({
+          iamRegistration: IAM({ package: same, updatedAt: '2026-10-04T16:00:00.000Z' }),
+        }),
+        readiness: readiness(UNMET_IAM),
+      }),
+    ).toMatchObject({
+      kind: 'needs-change',
+      state: 'attention',
+      chip: 'Needs you',
+      label: 'Registered 14 September',
+      meta: 'The version on your trying-out address needs it changed.',
+      note: null,
+      action: null,
+    })
+  })
+
+  it('asksNothingNew: the platform’s LAUNCH_CHANGE_EMPTY rule — the same attributes, at the same ACS and SLO', () => {
+    const live = fixtures.IAM_REGISTRATION
+    const pkg = fixtures.registrationPackage('production', 'sent', DRAFTED_AT)
+    const asking = (names: string[], over: Partial<typeof pkg> = {}) => ({
+      ...pkg,
+      acsUrl: live.acsUrl,
+      sloUrl: live.sloUrl,
+      attributes: names.map((name) => ({ ...pkg.attributes[0]!, name })),
+      ...over,
+    })
+    const registered = live.registeredAttributes
+    expect(asksNothingNew(asking([...registered].reverse()), live)).toBe(true)
+    expect(asksNothingNew(asking([...registered, registered[0]!]), live)).toBe(true)
+    expect(asksNothingNew(asking([...registered, 'eduPersonAffiliation']), live)).toBe(
+      false,
+    )
+    // One fewer is a change too: UBC is asked to stop releasing it.
+    expect(asksNothingNew(asking(registered.slice(1)), live)).toBe(false)
+    expect(
+      asksNothingNew(asking([...registered], { acsUrl: `${live.acsUrl}/moved` }), live),
+    ).toBe(false)
+    expect(
+      asksNothingNew(asking([...registered], { sloUrl: `${live.sloUrl}/moved` }), live),
+    ).toBe(false)
   })
 
   it('not covering what goes live, a change in flight: whoever has it, as before', () => {
@@ -487,6 +564,15 @@ describe('stepOf: the students’ address while UBC’s registration is in force
     expect(bandOf(steps, false)).toEqual({ button: 'going-live', state: 'attention' })
     expect(needsThem(steps)).toBe(true)
     expect(phraseOf(steps[2])).toBe('waiting for you')
+    // The review's M3: not yet theirs (the assessment still with UBC), never "with the Manifest
+    // team", who do not have it.
+    const later = stepsOf(input({ readiness: readiness(UNMET_IAM) }))
+    expect(later[2]).toMatchObject({
+      kind: 'needs-change',
+      state: 'notyet',
+      current: false,
+    })
+    expect(phraseOf(later[2])).toBe('not started yet')
   })
 
   it('(F16(b)) the mock’s change-before-launch: every step done, none current, no band', () => {
