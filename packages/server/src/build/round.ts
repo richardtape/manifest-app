@@ -590,10 +590,9 @@ export function createRounds(deps: RoundDeps): Rounds {
         await call(live, 'endAgentSession', started.sessionId, () =>
           sessions.end(live.token, started.sessionId),
         ).catch(() => undefined)
-        return needs(
-          { kind: 'refused', code: 'MODEL_NOT_AVAILABLE' },
-          'MODEL_NOT_AVAILABLE',
-        )
+        // MINORS m140: none of the models we build with, offered by the app's session: Manifest's
+        // to put right, as A1's PLAN_MODEL_NONE is the plan's; no administrator holds it.
+        return needs({ kind: 'refused', code: 'BUILD_MODEL_NONE' }, 'BUILD_MODEL_NONE')
       }
       if (live.renewing !== null) {
         if (name !== live.renewing) {

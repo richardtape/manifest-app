@@ -490,6 +490,12 @@ export const words = {
         `We can't add ${what} yet: it needs a piece we can't install. Everything else is built.`,
       /** Ours, after Rich's for the plan: the model is not ours to switch on. */
       waitingOnAdmin: 'Building is waiting on a Manifest administrator. Nothing is lost.',
+      /**
+       * MINORS m140, ours, for Rich: the app's session offers none of the models we build with.
+       * A1's sentence for the plan (`plan.noModel`), said of building: no administrator holds it.
+       */
+      noModel:
+        "We can't build this app yet: none of the AI it may use is one we build with. That's Manifest's to put right, not yours. Nothing is lost.",
       /** Ours (FE-37): the draft answers, but signing in to it is refused on Manifest's side. */
       signInRefused:
         "It started and answered, but signing in to it is refused on Manifest's side. That's Manifest's to put right, not yours. Nothing is lost.",

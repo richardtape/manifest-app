@@ -7,7 +7,7 @@ import { SupportReference, useReported } from '../reference.js'
 import { dayWords, vancouverDays } from '../going-live/steps.js'
 import type { Asked } from './asked.js'
 import { detailWords } from './detail.js'
-import { ADMIN, money, SIGN_IN_REFUSED } from './model.js'
+import { ADMIN, MODEL_NONE, money, SIGN_IN_REFUSED } from './model.js'
 
 /**
  * What a card's buttons do: Carry on, Try again, Try a different way; Stop here. Every card of
@@ -376,9 +376,13 @@ function needCard(
         />
       )
     case 'refused':
-      if (needs.code === SIGN_IN_REFUSED)
+      if (needs.code === SIGN_IN_REFUSED || needs.code === MODEL_NONE)
         return (
-          <NeedsCard tone="waiting" said={said.signInRefused} reference={reference}>
+          <NeedsCard
+            tone="waiting"
+            said={needs.code === MODEL_NONE ? said.noModel : said.signInRefused}
+            reference={reference}
+          >
             {carryOn(presses)}
             {stopHere(presses)}
           </NeedsCard>
@@ -416,7 +420,9 @@ const waitsOnOthers = (
   needs.kind === 'unreachable' ||
   needs.kind === 'cannot' ||
   (needs.kind === 'refused' &&
-    (needs.code === SIGN_IN_REFUSED || ADMIN.has(needs.code))) ||
+    (needs.code === SIGN_IN_REFUSED ||
+      needs.code === MODEL_NONE ||
+      ADMIN.has(needs.code))) ||
   // F6b Task 14: a new detail asked for, with the Manifest team or UBC.
   (needs.kind === 'detail' && (asked?.kind === 'team' || asked?.kind === 'ubc'))
 

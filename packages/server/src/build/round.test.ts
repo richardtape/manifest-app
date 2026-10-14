@@ -2952,6 +2952,17 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(h.models.at(-1)?.model).toBe('default-chat-onprem')
   })
 
+  it('m140: a session that offers none of the models we build with is Manifest’s to put right, its own refusal, never an administrator’s', async () => {
+    const { h, id } = started({
+      script: { lead: [read('server.js'), commit(), done()] },
+      modelsOf: () => ['default-embed'],
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'BUILD_MODEL_NONE' })
+    expect(h.models).toHaveLength(0)
+  })
+
   it('a model refused while the key still holds it is not a narrowing: the refusal stands', async () => {
     const { h, id } = started({
       script: { lead: [new ModelError('MODEL_NOT_AVAILABLE', 403)] },

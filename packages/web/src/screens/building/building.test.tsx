@@ -690,6 +690,16 @@ const CARDS: [
     ],
   ],
   [
+    'no model we build with (m140): Manifest’s, never an administrator’s',
+    { kind: 'refused', code: 'BUILD_MODEL_NONE' },
+    words.building.needs.noModel,
+    true,
+    [
+      [words.building.carryOn, 'build', ['c-1']],
+      [words.building.stopHere, 'stop', ['c-1']],
+    ],
+  ],
+  [
     "sign-in refused on Manifest's side (FE-37)",
     { kind: 'refused', code: 'SIGN_IN_REFUSED' },
     words.building.needs.signInRefused,
@@ -806,6 +816,14 @@ describe('what a round needs of them: one card each', () => {
     // FE-37: a sign-in the IdP refuses is Manifest's to put right, never theirs.
     s.state(
       round({ status: 'needs-you', needs: { kind: 'refused', code: 'SIGN_IN_REFUSED' } }),
+    )
+    expect(screen.getByText(words.building.chip.waitingOn.platform)).toBeTruthy()
+    // m140: no model we build with is Manifest's too, never an administrator's.
+    s.state(
+      round({
+        status: 'needs-you',
+        needs: { kind: 'refused', code: 'BUILD_MODEL_NONE' },
+      }),
     )
     expect(screen.getByText(words.building.chip.waitingOn.platform)).toBeTruthy()
     s.state(round({ status: 'needs-you', needs: { kind: 'moves' } }))

@@ -16,6 +16,8 @@ export const money = (usd: number): string =>
 export const ADMIN = new Set(['MODEL_NOT_AVAILABLE', 'MODEL_GATEWAY_REFUSED'])
 /** FE-37: the IdP refused the draft's sign-in: Manifest's to put right. */
 export const SIGN_IN_REFUSED = 'SIGN_IN_REFUSED'
+/** MINORS m140: the app's session offers none of the models we build with: Manifest's too. */
+export const MODEL_NONE = 'BUILD_MODEL_NONE'
 
 /**
  * The five states only: where the round is, and who has it. `whose`: the conversation's person,
@@ -63,7 +65,10 @@ export function chipOf(
         return { state: 'waiting', label: chip.waitingOn[needs.what] }
       if (needs?.kind === 'refused' && ADMIN.has(needs.code))
         return { state: 'waiting', label: chip.waitingOn.admin }
-      if (needs?.kind === 'refused' && needs.code === SIGN_IN_REFUSED)
+      if (
+        needs?.kind === 'refused' &&
+        (needs.code === SIGN_IN_REFUSED || needs.code === MODEL_NONE)
+      )
         return { state: 'waiting', label: chip.waitingOn.platform }
       return { state: 'attention', label: chip.needsYou }
   }
