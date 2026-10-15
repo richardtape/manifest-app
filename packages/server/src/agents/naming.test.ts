@@ -87,6 +87,23 @@ describe('suggestNames: names only, each address ours', () => {
     )
   })
 
+  it('its prompt asks for a few words, never a sentence (m260)', () => {
+    expect(NAMING_PROMPT).toMatch(/two to five words/i)
+  })
+
+  it('a name whose address just fits is taken whole (m260: refused only past 39)', async () => {
+    const fits = 'Questions after every lecture this week' // 39 characters as an address
+    expect(slugOf(fits)).toHaveLength(39)
+    const model = scripted({
+      naming: [named(fits, 'Confusing points', 'Lecture questions')],
+    })
+    const { names } = await suggestNames(model, 'x', [])
+    expect(names[0]).toEqual({
+      name: fits,
+      slug: 'questions-after-every-lecture-this-week',
+    })
+  })
+
   it.each([
     'reading-responses',
     'Course-questions',
@@ -126,6 +143,15 @@ describe('suggestNames: names only, each address ours', () => {
       named('Reading responses', '3 things', 'Seminar log'),
     ],
     ['a taken address', named('Reading log', 'Weekly responses', 'Seminar reading log')],
+    // m260 (W5B's walk on 7100, the intake model): sentences, their addresses cut mid-phrase.
+    [
+      'a name too long for its address to hold whole',
+      named(
+        'Ask questions for tomorrow class time today in writing',
+        'Confusing points',
+        'Lecture questions',
+      ),
+    ],
   ])('refuses %s, twice, as MODEL_ANSWER_INVALID', async (_, bad) => {
     const model = scripted({ naming: [bad, bad] })
     expect(await refusedWith(suggestNames(model, 'x', ['reading-log']))).toBe(

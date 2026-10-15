@@ -28,12 +28,7 @@ const ADDRESS_LIKE = /^\S+-\S+$/
  * hyphen; trimmed to 39 at a hyphen, never mid-word; a letter first. Null when it makes none.
  */
 export function slugOf(name: string): string | null {
-  let slug = name
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  let slug = wholeAddressOf(name)
   if (slug.length > LONGEST) {
     const cut = slug.slice(0, LONGEST)
     const atWord = slug[LONGEST] === '-' || cut.lastIndexOf('-') === -1
@@ -42,9 +37,19 @@ export function slugOf(name: string): string | null {
   return ADDRESS.test(slug) ? slug : null
 }
 
+/** The address a name makes before it is trimmed to fit (m260: a suggestion is never cut). */
+function wholeAddressOf(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
 export const NAMING_PROMPT = [
   'You suggest names for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
-  'Suggest three names, or up to five. Each is short and plain, and says what the app is for as its students would say it: "Reading responses", not "RR Portal".',
+  'Suggest three names, or up to five. Each is two to five words, short and plain, and says what the app is for as its students would say it: "Reading responses", not "RR Portal".',
   "A name is words people read, with spaces: 'Reading responses'. Never write an address: we make it.",
   "We make each name's address from its words, in lower case with hyphens: 'Reading responses' becomes reading-responses. Never suggest a name whose address you are told is taken.",
   'Never use technical words: say what people see and do.',
@@ -58,6 +63,9 @@ function checkedAgainst(taken: string[]): Check<z.infer<typeof Names>> {
       return 'a name that reads like an address'
     const slugs = names.map((n) => slugOf(n.name))
     if (slugs.some((slug) => slug === null)) return 'a name that makes no address'
+    // m260 (W5B's walk on 7100): a sentence for a name, its address cut mid-phrase.
+    if (names.some((n) => wholeAddressOf(n.name).length > LONGEST))
+      return 'a name too long for its address to hold whole'
     if (new Set(slugs).size !== names.length) return 'an address twice'
     if (new Set(names.map((n) => n.name.trim().toLowerCase())).size !== names.length)
       return 'a name twice'
