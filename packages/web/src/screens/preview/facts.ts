@@ -61,13 +61,20 @@ export function servingFact(
 
 /**
  * Whether `failed` came after the one serving: by when each was made (FE-38, contract 1.5.0),
- * whatever their versions, so a version put back after a newer one failed reads as the last.
+ * whatever their versions, so a version put back after a newer one failed reads as the last. **m22:**
+ * with nothing serving (before a launch, a dry run taken down), after every other one made, whatever
+ * its state: a failure is no last attempt once a newer one passed.
  */
 function after(
   failed: Schemas['InstanceSummary'],
   serving: Schemas['Instance'] | null,
+  instances: Schemas['InstanceSummary'][],
 ): boolean {
-  if (serving === null || failed.id === serving.id) return true
+  if (serving === null)
+    return instances.every(
+      (i) => i.id === failed.id || Date.parse(failed.createdAt) > Date.parse(i.createdAt),
+    )
+  if (failed.id === serving.id) return true
   return Date.parse(failed.createdAt) > Date.parse(serving.createdAt)
 }
 
@@ -105,7 +112,10 @@ export function attemptFact(
       .map((i) => i.instanceId),
   )
   const latest = instances
-    .filter((i) => i.state === 'failed' && !stopped.has(i.id) && after(i, env.instance))
+    .filter(
+      (i) =>
+        i.state === 'failed' && !stopped.has(i.id) && after(i, env.instance, instances),
+    )
     .reduce<Schemas['InstanceSummary'] | undefined>(
       (newest, i) =>
         newest === undefined || Date.parse(i.createdAt) > Date.parse(newest.createdAt)
@@ -157,7 +167,7 @@ export function needsIncidents(
 ): boolean {
   return (
     !instances.some((i) => UNDER_WAY.has(i.state)) &&
-    instances.some((i) => i.state === 'failed' && after(i, env.instance))
+    instances.some((i) => i.state === 'failed' && after(i, env.instance, instances))
   )
 }
 

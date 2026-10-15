@@ -1,7 +1,13 @@
 import type { Schemas } from '@manifest/contract'
 import { describe, expect, it } from 'vitest'
 import { words } from '../../words.js'
-import { agoWords, attemptFact, releasesToRead, servingFact } from './facts.js'
+import {
+  agoWords,
+  attemptFact,
+  needsIncidents,
+  releasesToRead,
+  servingFact,
+} from './facts.js'
 
 /**
  * THE TWO FACTS, FOR ONE ADDRESS (F4 Task 5, walk-through moment 7). *Serving right now* is the
@@ -209,6 +215,22 @@ describe('the last attempt', () => {
       ),
     ).toMatchObject({ failed: true, instanceId: 'i-2' })
     expect(attemptFact(env('production', null), [], [], NOW, TZ)).toBeNull()
+  })
+
+  it('m22: with nothing serving, an older failure is not the last attempt once a newer one passed and was taken down', () => {
+    const failed = instance('i-1', NEW.id, 'failed', at('23:00'))
+    const passed = instance('i-2', NEW.id, 'gone', at('23:05'))
+    const none = env('production', null)
+    expect(
+      attemptFact(none, [passed, failed], [incident('i-1', at('23:01'))], NOW, TZ),
+    ).toBeNull()
+    expect(needsIncidents(none, [passed, failed])).toBe(false)
+    // The newest made failing is still the last attempt.
+    const again = instance('i-3', NEW.id, 'failed', at('23:10'))
+    expect(
+      attemptFact(none, [again, passed, failed], [incident('i-3', at('23:11'))], NOW, TZ),
+    ).toMatchObject({ failed: true, instanceId: 'i-3' })
+    expect(needsIncidents(none, [again, passed, failed])).toBe(true)
   })
 
   it('a newer version that failed before an older one was put back is not the last attempt (FE-38: a rollback)', () => {
