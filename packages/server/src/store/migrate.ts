@@ -20,11 +20,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   the platform sent it; an event kept before names nobody.
  * - 9: F5b Task 5. `assessment_answers`, the privacy assessment's answers as our agent suggested and
  *   the person typed them, is a new table, which `schema.sql` makes.
+ * - 10: minors m97. `member_names`, every person ever kept as a member of an app by their newest
+ *   name, is a new table, which `schema.sql` makes; filled here from the members kept now.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 9
+export const VERSION = 10
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -65,6 +67,12 @@ export function migrate(db: DatabaseSync, schema: string): void {
     if (!columns.some((column) => column.name === 'actor'))
       db.exec('alter table history add column actor text')
   }
+  if (version < 10)
+    // The names of the members kept now; anyone taken off before this version is not known.
+    db.exec(
+      `insert or ignore into member_names (project_id, user_id, display_name)
+       select project_id, user_id, display_name from members`,
+    )
   if (version < VERSION) db.exec(`pragma user_version = ${VERSION}`)
 }
 

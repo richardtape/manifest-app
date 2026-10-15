@@ -1210,17 +1210,13 @@ describe('the migration (F5b Task 5: the privacy assessment’s answers, our wor
     return file
   }
 
-  it('is version 9', () => {
-    expect(VERSION).toBe(9)
-  })
-
-  it('opens a version 8 file at version 9: every row kept, and `assessment_answers` made, empty', () => {
+  it('opens a version 8 file at the latest version: every row kept, and `assessment_answers` made, empty', () => {
     const file = v8File()
     const before = dumpAll(file)
     expect(Object.keys(before)).not.toContain('assessment_answers')
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(9)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
     expect(after['assessment_answers']).toBe('[]')
@@ -1236,5 +1232,59 @@ describe('the migration (F5b Task 5: the privacy assessment’s answers, our wor
         ALICE.id,
       ),
     ).toBe(true)
+  })
+})
+
+describe('the migration (minors m97: someone taken off an app is still named in what happened)', () => {
+  const PROJECT = '44444444-4444-4444-8444-444444444445'
+  const member = (id: string, displayName: string) => ({
+    userId: id,
+    role: 'owner' as const,
+    displayName,
+    email: `${id}@example.test`,
+  })
+  /** What version 9 left behind: every table but `member_names`, two members kept. */
+  function v9File(): string {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const store = openStore(file)
+    store.putApp({
+      projectId: PROJECT,
+      slug: 'reading-responses',
+      name: 'Reading responses',
+      state: 'active',
+      launchedAt: null,
+      studentsUrl: null,
+    })
+    store.putMembers(PROJECT, [
+      member('u-alice', 'Alice Owner'),
+      member('u-bob', 'Bob Helper'),
+    ])
+    store.close()
+    execOn(file, 'drop table member_names; pragma user_version = 9;')
+    return file
+  }
+
+  it('is version 10', () => {
+    expect(VERSION).toBe(10)
+  })
+
+  it('opens a version 9 file at version 10: every row kept, and `member_names` made from the members kept', () => {
+    const file = v9File()
+    const before = dumpAll(file)
+    expect(Object.keys(before)).not.toContain('member_names')
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(10)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
+    expect(store.namesOn(PROJECT)).toEqual([
+      { userId: 'u-alice', displayName: 'Alice Owner' },
+      { userId: 'u-bob', displayName: 'Bob Helper' },
+    ])
+    // Taken off since: still named.
+    store.putMembers(PROJECT, [member('u-alice', 'Alice Owner')])
+    expect(store.namesOn(PROJECT).map((one) => one.userId)).toEqual(['u-alice', 'u-bob'])
   })
 })

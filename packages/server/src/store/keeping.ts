@@ -76,6 +76,11 @@ export interface KeepingStatements {
   /** Replaces the app's members whole. */
   putMembers(projectId: string, members: KeptMember[]): void
   members(projectId: string): KeptMember[]
+  /**
+   * Minors m97: every person ever kept as a member of the app, by their newest name, those taken off
+   * since included, so what happened still names them.
+   */
+  namesOn(projectId: string): { userId: string; displayName: string }[]
   /** The apps whose kept members include this person. */
   appsOf(personId: string): KeptApp[]
   /** Kept, and its id noted as ours (`noteWatch`). */
@@ -242,7 +247,12 @@ export function keepingStatements(
           `insert into members (project_id, user_id, role, display_name, email)
            values (?, ?, ?, ?, ?)`,
         )
-        for (const member of members)
+        // m97: each name kept beyond the membership, the newest.
+        const named = db.prepare(
+          `insert into member_names (project_id, user_id, display_name) values (?, ?, ?)
+           on conflict (project_id, user_id) do update set display_name = excluded.display_name`,
+        )
+        for (const member of members) {
           insert.run(
             projectId,
             member.userId,
@@ -250,7 +260,18 @@ export function keepingStatements(
             member.displayName,
             member.email,
           )
+          named.run(projectId, member.userId, member.displayName)
+        }
       })
+    },
+
+    namesOn(projectId) {
+      const rows = db
+        .prepare(
+          'select user_id, display_name from member_names where project_id = ? order by rowid',
+        )
+        .all(projectId) as { user_id: string; display_name: string }[]
+      return rows.map((row) => ({ userId: row.user_id, displayName: row.display_name }))
     },
 
     members(projectId) {
@@ -453,6 +474,7 @@ export function keepingStatements(
           'delete from emails where substr(happening, 1, length(?) + 1) = ? || ?',
         ).run(projectId, projectId, ':')
         db.prepare('delete from members where project_id = ?').run(projectId)
+        db.prepare('delete from member_names where project_id = ?').run(projectId)
         db.prepare('delete from watch_tokens where project_id = ?').run(projectId)
         db.prepare('delete from watched where project_id = ?').run(projectId)
         // F5b Task 5: the privacy assessment's answers, what people wrote about its data.

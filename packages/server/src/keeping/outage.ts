@@ -13,8 +13,11 @@ import type { HistoryEntry } from '../store/keeping.js'
  */
 export type Answer = 'answer' | 'off' | 'miss'
 
-/** What reached us, and whether the app's own instance answered it. */
-export type Probed = { status: number | null; routed: boolean }
+/**
+ * What reached us, and whether the app's own instance answered it: `instance` is which one
+ * (`x-manifest-instance`'s value, minors m202), null or absent when none said.
+ */
+export type Probed = { status: number | null; routed: boolean; instance?: string | null }
 
 /** The edge's own answers when the app behind it does not: a miss, routed or not (S1: M6). */
 const MISSES = new Set([502, 503, 504])

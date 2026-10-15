@@ -17,6 +17,17 @@ export const LIMITS = {
   sentence: 500,
 } as const
 
+/**
+ * MINORS m190: THE REFUSALS A ROUND STOPS ON THAT WAIT ON SOMEONE OTHER THAN ITS PERSON — a Manifest
+ * administrator (a model the gateway refused, or one not available to the app), or Manifest (FE-37's
+ * sign-in the IdP refused; m140's no model we build with). Our server's chip, band and emails and the
+ * page's card read the same; the page keeps its own copy, held equal by a test of its own.
+ */
+export const WAITS_ON_OTHERS = {
+  admin: ['MODEL_NOT_AVAILABLE', 'MODEL_GATEWAY_REFUSED'],
+  platform: ['SIGN_IN_REFUSED', 'BUILD_MODEL_NONE'],
+} as const
+
 export type ConversationState =
   | 'describing'
   | 'questions'
@@ -104,9 +115,11 @@ export interface AppConversation {
   by: { id: string; name: string }
   /**
    * F6b Task 14 (D14.3): a round stopped for a new detail whose change is with the Manifest team
-   * (`team`) or UBC's identity team (`ubc`), so its chip is `waiting`; null otherwise.
+   * (`team`) or UBC's identity team (`ubc`), so its chip is `waiting`; minors m190: a round stopped on
+   * a refusal that is Manifest's (`platform`, or `model`: unreachable) or an administrator's (`admin`);
+   * null otherwise.
    */
-  waitsOn: 'team' | 'ubc' | null
+  waitsOn: 'team' | 'ubc' | 'platform' | 'model' | 'admin' | null
 }
 
 /** One follow-up question (moment 3): `choices` when the answers are few, else null. */

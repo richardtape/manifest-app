@@ -107,6 +107,23 @@ describe('apps and members, kept (Decision 3)', () => {
     expect(store.appsOf(ALICE.id)).toEqual([])
     expect(store.members('no-such-app')).toEqual([])
   })
+
+  it('m97: a name outlives the membership — someone taken off is still named, by their newest name; a forgotten app forgets them', () => {
+    const { store } = fresh()
+    store.putApp(app(P1, 'Reading responses'))
+    store.putApp(app(P2, 'Class check-ins'))
+    store.putMembers(P1, [owner(ALICE), { ...owner(BOB), role: 'collaborator' }])
+    store.putMembers(P2, [owner(BOB)])
+    store.putMembers(P1, [{ ...owner(ALICE), displayName: 'Alice Owner-Smith' }])
+    expect(store.members(P1).map((member) => member.userId)).toEqual([ALICE.id])
+    expect(store.namesOn(P1)).toEqual([
+      { userId: ALICE.id, displayName: 'Alice Owner-Smith' },
+      { userId: BOB.id, displayName: BOB.displayName },
+    ])
+    store.forgetApp(P1)
+    expect(store.namesOn(P1)).toEqual([])
+    expect(store.namesOn(P2)).toEqual([{ userId: BOB.id, displayName: BOB.displayName }])
+  })
 })
 
 describe('the watch token, sealed (D2, Decision 5)', () => {

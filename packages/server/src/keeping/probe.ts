@@ -20,9 +20,11 @@ export async function probeAddress(
     return {
       status: response.status,
       routed: response.headers.has('x-manifest-instance'),
+      // m202: which member answered, so a stopped one still routed is never the rest serving.
+      instance: response.headers.get('x-manifest-instance'),
     }
   } catch {
     // Refused, unresolved, reset, or no answer in time: nothing answered.
-    return { status: null, routed: false }
+    return { status: null, routed: false, instance: null }
   }
 }

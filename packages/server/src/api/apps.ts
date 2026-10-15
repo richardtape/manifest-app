@@ -9,7 +9,7 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import type { Conversation, Run, Store } from '../store/db.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
-import { lineOf, waitsOnOf, waitsOnPerson } from './line-state.js'
+import { lineOf, waitsOnOf, waitsOnOthersOf, waitsOnPerson } from './line-state.js'
 import { keepConversationToken, tokenIdOf } from './minted.js'
 import { secretNames } from './token-names.js'
 import type { Asked, DryRunEvidence, Outage } from './piece-state.js'
@@ -213,7 +213,10 @@ export function chipOf(
   busy: boolean,
   change: ChangeWaits = null,
 ): Chip {
-  if (conversation.state === 'building' && waitsOnOf(run, change) !== null)
+  if (
+    conversation.state === 'building' &&
+    (waitsOnOf(run, change) !== null || waitsOnOthersOf(run) !== null)
+  )
     return 'waiting'
   switch (conversation.state) {
     case 'waiting':
@@ -370,7 +373,10 @@ export function registerApps(
               id: conversation.personId,
               name: store.personName(conversation.personId),
             },
-            waitsOn: conversation.state === 'building' ? waitsOnOf(run, change) : null,
+            waitsOn:
+              conversation.state === 'building'
+                ? (waitsOnOf(run, change) ?? waitsOnOthersOf(run))
+                : null,
           }
         })
     },

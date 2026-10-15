@@ -1,6 +1,6 @@
 import { changeWaitsOf, type ChangeWaits } from '../keeping/happenings.js'
 import type { Conversation, Run, Store } from '../store/db.js'
-import type { LineView } from './progress.js'
+import { WAITS_ON_OTHERS, type LineView } from './progress.js'
 
 /**
  * THE LINE, FROM THE STORE (F4 Decision 5): which conversation holds an app, and where each
@@ -64,7 +64,8 @@ export function waitsOnPerson(
       return (
         run !== undefined &&
         (run.status === 'paused' ||
-          run.status === 'needs-you' ||
+          // m190: a refusal that is Manifest's or an administrator's waits on them.
+          (run.status === 'needs-you' && waitsOnOthersOf(run) === null) ||
           run.status === 'interrupted')
       )
     default:
@@ -83,6 +84,24 @@ export function waitsOnOf(
 ): 'team' | 'ubc' | null {
   if (change === null || run?.status !== 'needs-you') return null
   return run.detail?.needs?.kind === 'detail' ? change.on : null
+}
+
+/**
+ * MINORS m190: ON WHOM A ROUND STOPPED ON ANOTHER'S REFUSAL WAITS — Manifest (`platform`, or the
+ * `model` we build with, unreachable), or a Manifest administrator (`admin`) — as the page's card
+ * says it; null when it waits on its person, or on nobody.
+ */
+export function waitsOnOthersOf(
+  run: Run | undefined,
+): 'platform' | 'model' | 'admin' | null {
+  if (run?.status !== 'needs-you') return null
+  const needs = run.detail?.needs
+  if (needs?.kind === 'unreachable') return needs.what
+  if (needs?.kind !== 'refused') return null
+  const code: string = needs.code
+  if ((WAITS_ON_OTHERS.admin as readonly string[]).includes(code)) return 'admin'
+  if ((WAITS_ON_OTHERS.platform as readonly string[]).includes(code)) return 'platform'
+  return null
 }
 
 /** Where a waiting conversation is: its place, and who holds the app. Null unless it waits. */

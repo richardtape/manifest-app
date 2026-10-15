@@ -41,9 +41,13 @@ describe('probeAddress', () => {
     expect(f.asked[0]!.init?.signal).toBeInstanceOf(AbortSignal)
   })
 
-  it('a routed answer: its status, routed (the header, any value)', async () => {
+  it('a routed answer: its status, routed (the header, any value), and which member said it (m202)', async () => {
     const f = fakeFetch(answered(302, { 'x-manifest-instance': 'anything' }))
-    expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 302, routed: true })
+    expect(await probeAddress(URL_, f.fetchFn)).toEqual({
+      status: 302,
+      routed: true,
+      instance: 'anything',
+    })
   })
 
   it('contract 1.9.0: any member of a set answering is routed (the header names whichever answered)', async () => {
@@ -52,18 +56,30 @@ describe('probeAddress', () => {
       '66666666-6666-4666-8666-666666666664',
     ]) {
       const f = fakeFetch(answered(200, { 'x-manifest-instance': member }))
-      expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 200, routed: true })
+      expect(await probeAddress(URL_, f.fetchFn)).toEqual({
+        status: 200,
+        routed: true,
+        instance: member,
+      })
     }
   })
 
   it('contract 1.9.0: every member down, the edge answers itself (503 with its checks) with no header: not routed', async () => {
     const f = fakeFetch(answered(503))
-    expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 503, routed: false })
+    expect(await probeAddress(URL_, f.fetchFn)).toEqual({
+      status: 503,
+      routed: false,
+      instance: null,
+    })
   })
 
   it('the edge catch-all: 200, not routed', async () => {
     const f = fakeFetch(answered(200, { 'content-type': 'text/plain' }))
-    expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: 200, routed: false })
+    expect(await probeAddress(URL_, f.fetchFn)).toEqual({
+      status: 200,
+      routed: false,
+      instance: null,
+    })
   })
 
   it('its body is never read: cancelled', async () => {
@@ -74,7 +90,11 @@ describe('probeAddress', () => {
 
   it('no answer (a refused connection, a name that does not resolve): nothing, not routed', async () => {
     const f = fakeFetch(() => Promise.reject(new TypeError('fetch failed')))
-    expect(await probeAddress(URL_, f.fetchFn)).toEqual({ status: null, routed: false })
+    expect(await probeAddress(URL_, f.fetchFn)).toEqual({
+      status: null,
+      routed: false,
+      instance: null,
+    })
   })
 
   it('no answer within the deadline: nothing, not routed, and the request abandoned', async () => {
@@ -85,7 +105,11 @@ describe('probeAddress', () => {
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)),
       )
     }) as unknown as typeof fetch
-    expect(await probeAddress(URL_, fetchFn, 20)).toEqual({ status: null, routed: false })
+    expect(await probeAddress(URL_, fetchFn, 20)).toEqual({
+      status: null,
+      routed: false,
+      instance: null,
+    })
     expect(signal?.aborted).toBe(true)
   })
 })

@@ -143,7 +143,7 @@ export function publishState(hub: Hub, store: Store, conversation: Conversation)
 
 /** Each waiting conversation of an app, told its place and its holder afresh. */
 export function publishLine(
-  hub: Hub,
+  hub: Pick<Hub, 'publish' | 'busy'>,
   store: Store,
   projectId: string | null,
   except?: string,

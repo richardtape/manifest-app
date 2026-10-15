@@ -224,6 +224,8 @@ function productionSet() {
     replacingAt,
     stopped: () => stop,
     shortSince: () => since,
+    /** Minors m202: every production member heard stopping (`instance.exited`). */
+    exitedIds: (): ReadonlySet<string> => new Set(exited.keys()),
     see(entry: HistoryEntry): void {
       if (entry.type === 'project.archived') {
         replacing = null
@@ -317,6 +319,50 @@ export function shortSinceOf(
   return set.shortSince()
 }
 
+/** Minors m198: an exit that fails its health check is said about a minute in, before the outage. */
+const EXIT_LEAD_MS = 2 * 60_000
+
+/**
+ * MINORS m198: THE INCIDENT OF A LIVE MEMBER HEARD STOPPING IN AN OUTAGE'S WINDOW (since A1 a live
+ * member that exits has one, `cause: exit`), for its fix's lead to read as an incident's fix reads its
+ * own; null when none was heard (a gap, or it hung without exiting).
+ */
+export function exitIncidentIn(
+  entries: HistoryEntry[],
+  outage: { from: string; to: string },
+): string | null {
+  const start = Date.parse(outage.from) - EXIT_LEAD_MS
+  const end = Date.parse(outage.to)
+  const exits: string[] = []
+  const incidents = new Map<string, string>()
+  for (const entry of entries) {
+    const detail = detailOf(entry)
+    const instanceId = text(detail.instanceId)
+    if (detail.environment !== 'production' || instanceId === undefined) continue
+    const at = Date.parse(entry.at)
+    if (entry.type === 'instance.exited' && at >= start && at <= end)
+      exits.push(instanceId)
+    const incidentId = text(detail.incidentId)
+    if (entry.type === 'incident.opened' && incidentId !== undefined && at <= end)
+      incidents.set(instanceId, incidentId)
+  }
+  for (const instanceId of exits) {
+    const incidentId = incidents.get(instanceId)
+    if (incidentId !== undefined) return incidentId
+  }
+  return null
+}
+
+/**
+ * Minors m202: the production members heard stopping. One that fails its health check but still runs
+ * is an exit to the platform and is never killed, so the edge may still route it now and then.
+ */
+export function exitedOf(entries: HistoryEntry[]): ReadonlySet<string> {
+  const set = productionSet()
+  for (const entry of entries) set.see(entry)
+  return set.exitedIds()
+}
+
 /** Whether a production Incident is a change that didn't go live, by what was heard before it. */
 export function changeFailedIn(before: HistoryEntry[], entry: HistoryEntry): boolean {
   const set = productionSet()
@@ -324,8 +370,14 @@ export function changeFailedIn(before: HistoryEntry[], entry: HistoryEntry): boo
   return set.isChange(entry)
 }
 
-/** A member's name, by the kept members; an id we do not keep is nobody named. */
-function nameOf(members: KeptMember[], userId: string | null): string | null {
+/**
+ * A member's name, by the names kept (every member ever kept, m97); an id we never kept is nobody
+ * named.
+ */
+function nameOf(
+  members: Pick<KeptMember, 'userId' | 'displayName'>[],
+  userId: string | null,
+): string | null {
   if (userId === null) return null
   return members.find((member) => member.userId === userId)?.displayName ?? null
 }
@@ -395,7 +447,8 @@ const whomOf = (happening: Happening): string | null =>
  */
 export function linesOf(
   entries: HistoryEntry[],
-  members: KeptMember[],
+  /** Minors m97: every member ever kept, by name (`namesOn`), so a former member is still named. */
+  members: Pick<KeptMember, 'userId' | 'displayName'>[],
   launchedAt: string | null,
 ): Line[] {
   const launch = entries.find(

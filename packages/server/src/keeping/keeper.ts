@@ -2,7 +2,7 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import type { ProjectEvent, ProjectStream, Replay, Watch } from '../platform/stream.js'
 import type { Watching } from '../platform/watching.js'
 import { chipOf } from '../api/apps.js'
-import type { Hub } from '../api/events.js'
+import { publishLine, type Hub } from '../api/events.js'
 import { pieceOf } from '../api/piece-state.js'
 import type { Chip, Conversation, Happening } from '../api/progress.js'
 import type { Store } from '../store/db.js'
@@ -27,6 +27,7 @@ import {
   questionsOf,
   replacingOf,
   shortSinceOf,
+  exitedOf,
   stoppedOf,
 } from './happenings.js'
 import { deliver, deliverUnfinished, type Mailer } from './mail.js'
@@ -63,8 +64,11 @@ export interface KeeperDeps {
   mailer: Mailer
   /** Where an email's link points: `config.origin`, so the laptop's links work in either mode. */
   origin: string
-  /** Whether a page holds a conversation's stream, and whether work holds it (Decision 14). */
-  hub: Pick<Hub, 'watched' | 'busy'>
+  /**
+   * Whether a page holds a conversation's stream, and whether work holds it (Decision 14); and its
+   * frames, for a waiting conversation's line when production's registration moves (minors m191).
+   */
+  hub: Pick<Hub, 'watched' | 'busy' | 'publish'>
   /** A retry's wait (`deliver`'s); setTimeout's by default. */
   wait?: (ms: number) => Promise<void>
   /** Task 6: one look at a students' address (`probeAddress`, through the edge). */
@@ -108,8 +112,11 @@ export interface Keeper {
   deleting(projectId: string): void
   /** Decision 14: a piece of work ended (`createWork`'s `ended`), the conversation as it is now. */
   workEnded(conversation: Conversation): void
-  /** Task 6: the live address's watch, as it stands (Task 7's needs); from history before a look. */
-  outage(projectId: string): Outage
+  /**
+   * Task 6: the live address's watch, as it stands (Task 7's needs); from history before a look —
+   * the app's `history` where the caller has just read it (minors m68: read once per request).
+   */
+  outage(projectId: string, history?: HistoryEntry[]): Outage
   /**
    * F6b DECISION 5: WHO TO TELL that someone was taken off an app, once each: on `member.removed`,
    * or when the members read again no longer list someone we kept (FE-48: removing the one whose
@@ -301,6 +308,9 @@ export function createKeeper({
       return
     }
     if (event.type === 'project.deleted') return forget(projectId)
+    // Minors m191: a waiting conversation's holder clause reads production's registration from this
+    // history (m173), so an open waiting page is told afresh when it moves.
+    if (event.type.startsWith('iam_registration.')) publishLine(hub, store, projectId)
     // The switch, kept from the event at once (m69): a refused token's read cannot follow it, and a
     // later read of the app (a hand-over, a reconnect) says it afresh.
     if (event.type === 'project.archived' || event.type === 'project.restored') {
@@ -700,8 +710,8 @@ export function createKeeper({
     app.studentsUrl !== null &&
     open.has(app.projectId)
 
-  const outageOf = (projectId: string): Outage =>
-    outages.get(projectId) ?? outageFrom(store.historyOf(projectId))
+  const outageOf = (projectId: string, history?: HistoryEntry[]): Outage =>
+    outages.get(projectId) ?? outageFrom(history ?? store.historyOf(projectId))
 
   /** Once a minute: one look at each watched app's students' address. */
   function look(): void {
@@ -729,7 +739,7 @@ export function createKeeper({
     const stop = undecidedShort(projectId, history)
     inFlight.add(projectId)
     try {
-      const { status, routed } = await probe(app.studentsUrl)
+      const { status, routed, instance } = await probe(app.studentsUrl)
       if (!watched(store.app(projectId))) return
       const { outage, change } = observe(
         outageOf(projectId),
@@ -737,7 +747,7 @@ export function createKeeper({
         at,
       )
       outages.set(projectId, outage)
-      if (change !== null) changed(projectId, change)
+      if (change !== null) changed(projectId, change, at)
       // Contract 1.9.0: a fall held while the platform started it again is told by the first look
       // that still misses once it is not (FE-4's overlap).
       if (
@@ -747,7 +757,7 @@ export function createKeeper({
         !heldAtStart
       )
         tellFall(projectId, outage.from)
-      if (stop !== null) settleShort(projectId, stop, outage, at)
+      if (stop !== null) settleShort(projectId, stop, outage, at, instance ?? null)
     } catch {
       // A look that failed is no answer at all: the next minute looks again.
     } finally {
@@ -761,7 +771,7 @@ export function createKeeper({
    * `again`, and are told to nobody. Since contract 1.9.0 a fall is told by the look that found it
    * (`tellFall`), and a recovery only after a fall that was told.
    */
-  function changed(projectId: string, change: Change): void {
+  function changed(projectId: string, change: Change, at: string): void {
     const { from, again } = change
     // W4's review, Issue 2: a recovery whose fall nobody was told (the platform brought it back while
     // it was held) is told to nobody either, and is no recovery for the next fall: the history says
@@ -775,14 +785,16 @@ export function createKeeper({
         ? {
             id: `keeping.unreachable:${projectId}:${from}`,
             projectId,
-            at: from,
+            // m203: dated by the look that wrote it, as W7's is, so a visit between the first miss
+            // and this look still finds it since; what it says reads `from`.
+            at,
             type: 'keeping.unreachable',
             detail: again ? { from, again } : { from },
           }
         : {
             id: `keeping.answering:${projectId}:${from}`,
             projectId,
-            at: change.to,
+            at,
             type: 'keeping.answering',
             detail: again
               ? { from, to: change.to, again }
@@ -849,11 +861,17 @@ export function createKeeper({
     stop: { incidentId: string; at: string },
     outage: Outage,
     at: string,
+    /** Which member answered the look, where the edge said (m202). */
+    instance: string | null,
   ): void {
     const told = outage.state === 'answering'
     if (!told && !(outage.state === 'down' && outage.answers === 0)) return
+    const history = store.historyOf(projectId)
     // Ended while it looked (a person's deploy, replacing again, a switch-off): not this stop now.
-    if (shortSinceOf(store.historyOf(projectId))?.incidentId !== stop.incidentId) return
+    if (shortSinceOf(history)?.incidentId !== stop.incidentId) return
+    // Minors m202: the member heard stopping, still routed, is not the rest serving: the next look
+    // decides.
+    if (told && instance !== null && exitedOf(history).has(instance)) return
     const entry: HistoryEntry = {
       id: shortId(projectId, stop.incidentId),
       projectId,

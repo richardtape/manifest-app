@@ -134,7 +134,7 @@ export function registerKeeping(
   }
 
   const linesOn = (kept: KeptApp, history = store.historyOf(kept.projectId)): Line[] =>
-    linesOf(history, store.members(kept.projectId), kept.launchedAt)
+    linesOf(history, store.namesOn(kept.projectId), kept.launchedAt)
 
   /**
    * Design §2, source 3: the newest production change that didn't go live, unless a version has
@@ -190,7 +190,8 @@ export function registerKeeping(
     // the whole-branch review's I1).
     if (kept.state !== 'active') return needs
     const owner = roleOf(kept.projectId, personId) === 'owner'
-    const outage = keeper.outage(kept.projectId)
+    // Minors m68: the history read above, never a second read for the watch's state.
+    const outage = keeper.outage(kept.projectId, history)
     if (outage.state === 'down')
       needs.push({
         kind: 'down',
@@ -298,7 +299,8 @@ export function registerKeeping(
         gaps: gapsOf(entries),
         lines: linesOf(
           entries,
-          store.members(projectId),
+          // Minors m97: someone taken off is still named in what happened.
+          store.namesOn(projectId),
           store.app(projectId)?.launchedAt ?? null,
         ),
       }

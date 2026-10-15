@@ -777,6 +777,24 @@ describe('GET /api/apps/:projectId/conversations: every piece of work on it', ()
       expect(await chips(s)).toEqual([['attention', null]])
     })
 
+    it('m190: a refusal that is Manifest’s or an administrator’s waits on them, said on whom; any other is its person’s', async () => {
+      for (const [needs, waitsOn] of [
+        [{ kind: 'refused', code: 'BUILD_MODEL_NONE' }, 'platform'],
+        [{ kind: 'refused', code: 'SIGN_IN_REFUSED' }, 'platform'],
+        [{ kind: 'refused', code: 'MODEL_NOT_AVAILABLE' }, 'admin'],
+        [{ kind: 'refused', code: 'MODEL_GATEWAY_REFUSED' }, 'admin'],
+        [{ kind: 'unreachable', what: 'platform' }, 'platform'],
+        [{ kind: 'unreachable', what: 'model' }, 'model'],
+      ] as const) {
+        const s = setUp()
+        stuck(s, needs)
+        expect(await chips(s)).toEqual([['waiting', waitsOn]])
+      }
+      const s = setUp()
+      stuck(s, { kind: 'refused', code: 'ROUND_MOVES' })
+      expect(await chips(s)).toEqual([['attention', null]])
+    })
+
     it('staging’s registration with the team is not this one', async () => {
       const s = setUp()
       stuck(s)

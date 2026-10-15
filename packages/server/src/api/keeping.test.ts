@@ -7,6 +7,7 @@ import type { Outage } from '../keeping/outage.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { NO_DETAIL } from './round-state.js'
 import { openStore, type Store } from '../store/db.js'
+import type { RunDetail } from '../store/runs.js'
 import type { KeptApp, KeptMember } from '../store/keeping.js'
 import { ALICE, AS_ALICE, AS_BOB, AS_CAROL, BOB, fakeControlPlane } from './testing.js'
 
@@ -521,6 +522,42 @@ describe('GET /api/needs (design §2: the band)', () => {
         },
       ],
     })
+  })
+
+  it('m190: a round stopped on a refusal that is Manifest’s or an administrator’s is no question of theirs', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE)])
+    const change = changeBy(t, ALICE.id, PROJECT, 'Add surnames')
+    const stuck = t.store.setState(change.id, 'building')
+    const stopped = (needs: NonNullable<RunDetail['needs']>) =>
+      t.store.saveRun({
+        id: `run-${stuck.id}-1`,
+        conversationId: stuck.id,
+        round: 1,
+        step: 'build',
+        moves: 0,
+        tries: {},
+        status: 'needs-you',
+        sessionIds: [],
+        model: null,
+        last: null,
+        sameRefusal: null,
+        detail: { ...NO_DETAIL, needs },
+      })
+    const asked = async () =>
+      ((await t.ask('GET', '/api/needs')).json() as { needs: { kind: string }[] }).needs
+    for (const needs of [
+      { kind: 'refused', code: 'BUILD_MODEL_NONE' },
+      { kind: 'refused', code: 'MODEL_GATEWAY_REFUSED' },
+      { kind: 'unreachable', what: 'model' },
+    ] as const) {
+      stopped(needs)
+      expect(await asked()).toEqual([])
+    }
+    stopped({ kind: 'moves' })
+    expect(await asked()).toEqual([
+      expect.objectContaining({ kind: 'question', conversationId: stuck.id }),
+    ])
   })
 
   it('F6b Task 14 (D14.3): a round stopped for a new detail is no question while its change is with the Manifest team or UBC', async () => {
@@ -1227,6 +1264,28 @@ describe('GET /api/apps/:projectId/history (design §2: Everything)', () => {
         expect.objectContaining({ id: first }),
       ],
     })
+  })
+
+  it('m97: someone taken off is still named in what happened, after the members are read without them', async () => {
+    const t = setUp()
+    keep(t, PROJECT, [memberOf(ALICE), memberOf(BOB, 'collaborator')])
+    happened(
+      t,
+      PROJECT,
+      'member.removed',
+      { memberId: BOB.id, userId: ALICE.id },
+      ago(HOUR),
+    )
+    t.store.putMembers(PROJECT, [memberOf(ALICE)])
+    const { lines } = (await t.ask('GET', url())).json() as {
+      lines: { happening: { kind: string }; who: string | null; whom: string | null }[]
+    }
+    expect(lines).toEqual([
+      expect.objectContaining({
+        happening: expect.objectContaining({ kind: 'member-removed' }),
+        whom: BOB.displayName,
+      }),
+    ])
   })
 
   it('a platform administrator’s act, as the platform sent it (the adoption note’s question 10): who and why, read again after a restart', async () => {

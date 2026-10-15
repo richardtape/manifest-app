@@ -128,6 +128,15 @@ create table if not exists members (
   primary key (project_id, user_id)
 );
 
+-- MINORS m97 (version 10): EVERY PERSON EVER KEPT AS A MEMBER OF AN APP, BY THEIR NEWEST NAME, so the
+-- history still names someone after they are taken off it ("Alice took Bob off it").
+create table if not exists member_names (
+  project_id text not null,
+  user_id text not null,
+  display_name text not null,
+  primary key (project_id, user_id)
+);
+
 -- D2: THE ONE CREDENTIAL AT REST, SEALED (AES-256-GCM); its key is never in .data/.
 create table if not exists watch_tokens (
   project_id text primary key,

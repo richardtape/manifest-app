@@ -144,7 +144,7 @@ function fakeWatching() {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
-type Probed = { status: number | null; routed: boolean }
+type Probed = { status: number | null; routed: boolean; instance?: string | null }
 const UP: Probed = { status: 200, routed: true }
 const DOWN: Probed = { status: 502, routed: true }
 const OFF: Probed = { status: 410, routed: false }
@@ -198,6 +198,7 @@ function setUp(
   /** Conversations a page holds the stream of, and those with work in flight. */
   const pages = new Set<string>()
   const working = new Set<string>()
+  const published: { id: string; frame: unknown }[] = []
   const keeper = createKeeper({
     store,
     key,
@@ -209,6 +210,7 @@ function setUp(
     hub: {
       watched: (id, personId) => pages.has(`${id} ${personId}`),
       busy: (id) => working.has(id),
+      publish: (id, frame) => void published.push({ id, frame }),
     },
     wait: async () => undefined,
     probe: p.probe,
@@ -226,6 +228,7 @@ function setUp(
     sent,
     pages,
     working,
+    published,
     later: (ms: number) => (clock = new Date(clock.getTime() + ms)),
     now: () => clock,
   }
@@ -2076,6 +2079,20 @@ describe('your work is waiting (Decision 14)', () => {
         }
       })
 
+      it('m190: a refusal that is Manifest’s or an administrator’s waits on them: no we need you', async () => {
+        for (const needs of [
+          { kind: 'refused', code: 'BUILD_MODEL_NONE' },
+          { kind: 'refused', code: 'SIGN_IN_REFUSED' },
+          { kind: 'refused', code: 'MODEL_NOT_AVAILABLE' },
+          { kind: 'unreachable', what: 'platform' },
+        ] as const) {
+          const t = await waiting('building', 'needs-you', { needs })
+          t.keeper.workEnded(t.conversation)
+          await aMinute()
+          expect(t.sent).toEqual([])
+        }
+      })
+
       it('nothing asked for yet: we need you, as before', async () => {
         const t = await waiting('building', 'needs-you', { needs: DETAIL })
         t.keeper.workEnded(t.conversation)
@@ -2084,6 +2101,34 @@ describe('your work is waiting (Decision 14)', () => {
           { to: 'alice@example.test', subject: 'Reading responses: we need you' },
         ])
       })
+    })
+
+    it('m191: production’s registration moving tells each waiting conversation on the app its line afresh, its holder’s clause with it', async () => {
+      const t = await waiting('building', 'needs-you', { needs: DETAIL })
+      const queued = t.store.setState(
+        t.store.createConversation(BOB, 'Bigger titles.').id,
+        'waiting',
+        { projectId: P1 },
+      )
+      t.published.length = 0
+      t.open()[0]!.handlers.event(
+        event(7, 'iam_registration.sent', {
+          environment: 'production',
+          sentFrom: 'active',
+        }),
+      )
+      await settle()
+      const frames = t.published.filter((one) => one.id === queued.id)
+      expect(frames).toHaveLength(1)
+      expect(frames[0]!.frame).toMatchObject({
+        kind: 'state',
+        line: { holder: { id: t.conversation.id, waitingOn: 'team' } },
+      })
+      // Nothing else moves a line: another event tells nobody.
+      t.published.length = 0
+      t.open()[0]!.handlers.event(event(8, 'repository.committed', { commitSha: 'c1' }))
+      await settle()
+      expect(t.published).toEqual([])
     })
 
     it('a day with UBC’s identity team is not still waiting for you', async () => {
@@ -2447,6 +2492,44 @@ describe('the live-address watch (Task 6: Decision 8, design §4)', () => {
     })
   })
 
+  it('m68: the watch’s state from the history its caller has just read, never a second read', () => {
+    const t = setUp()
+    const read = vi.spyOn(t.store, 'historyOf')
+    const from = '2026-10-01T08:00:00.000Z'
+    expect(
+      t.keeper.outage(P1, [
+        {
+          id: `keeping.unreachable:${P1}:${from}`,
+          projectId: P1,
+          at: from,
+          type: 'keeping.unreachable',
+          detail: { from },
+        },
+      ]),
+    ).toMatchObject({ state: 'down', from })
+    expect(read).not.toHaveBeenCalled()
+    // None handed: read as before.
+    expect(t.keeper.outage(P1)).toEqual({ state: 'answering', recovered: null })
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('m203: a fall’s row, and a recovery’s, is dated by the look that wrote it, so Since you were last here never misses one; what each says is unchanged', async () => {
+    const t = await watchedLive()
+    t.p.answer(DOWN)
+    const [from, found] = await minutes(t, 2)
+    t.p.answer(UP)
+    const [to, , declared] = await minutes(t, 3)
+    expect(
+      t.store
+        .historyOf(P1)
+        .filter((entry) => entry.type.startsWith('keeping.'))
+        .map(({ type, at, detail }) => ({ type, at, detail })),
+    ).toEqual([
+      { type: 'keeping.unreachable', at: found, detail: { from } },
+      { type: 'keeping.answering', at: declared, detail: { from, to } },
+    ])
+  })
+
   it('a restart in the middle of an outage starts down (Review Focus 1): no second email, and its recovery is from the first fall', async () => {
     const first = await watchedLive()
     first.p.answer(DOWN)
@@ -2757,6 +2840,20 @@ describe('the live-address watch (Task 6: Decision 8, design §4)', () => {
       await minutes(t, 5)
       expect(subjects(t)).toEqual([ONE_SHORT])
       expect(shorts(t)).toHaveLength(1)
+    })
+
+    it('m202: an answer from the member heard stopping is not the rest serving: nothing decided until another member answers', async () => {
+      const t = await watchedLive()
+      stops(t, 1)
+      await settle()
+      t.p.answer({ status: 200, routed: true, instance: 'i-live' })
+      await minutes(t, 2)
+      expect(t.sent).toEqual([])
+      expect(shorts(t)).toEqual([])
+      t.p.answer({ status: 200, routed: true, instance: 'i-other' })
+      const [look] = await minutes(t, 1)
+      expect(subjects(t)).toEqual([ONE_SHORT])
+      expect(shorts(t)).toEqual([{ at: look, detail: { from: expect.any(String) } }])
     })
 
     it('the stop said later, on the member that exited, while the rest served: told once, short since its exit (the review’s Minor 1)', async () => {
