@@ -144,6 +144,12 @@ const CODE_WORDS = [
 ]
 const FILE =
   /\b[\w.-]+\.(?:js|mjs|cjs|ts|json|ya?ml|html|css|md|env)\b|\b[\w.-]+\/[\w./-]+/i
+/**
+ * m57: ordinary English that holds a machinery word or a slash, set aside before the words are
+ * judged, so only what is left is: *"an instance"* is still refused, *"for instance"* is not.
+ */
+const ORDINARY =
+  /\b(?:for instance|committed to|and\/or|either\/or|his\/her|he\/she|s\/he)\b/gi
 
 export function guards(): Guards {
   return {
@@ -171,9 +177,10 @@ export function guards(): Guards {
       return null
     },
 
-    words(text) {
-      if (/\bit works\b/i.test(text))
+    words(said) {
+      if (/\bit works\b/i.test(said))
         return 'never say "it works": say what happened, as "It started and answered"'
+      const text = said.replace(ORDINARY, ' ')
       const lower = text.toLowerCase()
       const machine = [...MACHINERY, ...CODE_WORDS].find((word) =>
         new RegExp(`\\b${word}\\b`).test(lower),

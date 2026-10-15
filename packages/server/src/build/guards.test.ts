@@ -200,8 +200,23 @@ describe('words: what the person reads is plain (C3), and never "it works"', () 
     'Adding the passport middleware',
     'Committing the changes',
     'The sandbox environment is healthy',
+    // m57: the ordinary phrases pass, never the machinery beside them.
+    'Restarting an instance, for instance',
+    'Committed to the repository',
+    'Editing routes/posts and/or its tests',
+    'Updating src/app',
   ])('refuses "%s"', (text) => {
     expect(guards().words(text)).not.toBeNull()
+  })
+
+  it.each([
+    'Students can post a reflection, for instance about a reading.',
+    'Each student is committed to one group.',
+    'Instructors and/or TAs see every post.',
+    'Either/or: a student picks one topic.',
+    'For instance, a TA sees every group.',
+  ])('m57: passes ordinary English, "%s"', (text) => {
+    expect(guards().words(text)).toBeNull()
   })
 })
 
