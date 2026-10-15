@@ -2037,6 +2037,25 @@ review, m5), reading manifest at `14c24ad` (contract 1.8.0, F16(b)'s mock change
   (`purpose: 'replacement'`, or `replacing`), so the order need not be read. Additive. **Placed by `manifest-coord3` under
   Rich's delegation, `67fa118`: B's Task 5** (the load rehearsal, contract `1.10.0`, B's first schema change).
 
+### FE-63 — A failed replacement reads as the students' last attempt: the page cannot tell the platform's replacement from a person's deploy
+
+*Found 2026-10-14 by the third run's MIN11 (`manifest-app-minors11`, the eleventh minors round), for m199 (W4's review, Minor 8),
+reading contract 1.9.0's `InstanceSummary` and `Incident` and FE-62's ask.*
+
+- **Screen and moment:** the Preview's students tab (moment 9) and the Overview's students line, which read `listInstances` and
+  `listIncidents` in the person's session and say a failed production instance *"Didn't start, … Nobody lost anything."* as the
+  last attempt (`screens/preview/facts.ts`'s `attemptFact`).
+- **What we would read:** whether a failed production instance is the platform's replacement of a member that stopped (A1), so
+  the Preview passes it over as it already passes over an exit (`cause: exit`, `exit_stopped`).
+- **What is missing:** FE-62's second half marks a replacement on its **deploy events** only, which the page never reads;
+  `InstanceSummary` and `Incident` carry no such mark, and a replacement's failed deploy is `cause: deploy`, as a person's is.
+- **Why it matters:** after A1, a live app whose member stops and whose replacement fails tells its owner that a change of theirs
+  didn't start, while our server rightly calls the same Incident nobody's change.
+- **Asked:** the instance (`InstanceSummary`) or its `Incident` says it is a replacement — e.g. `purpose: 'replacement'` — beside
+  FE-62's event field, in `1.10.0`. Additive.
+- **Meanwhile:** m199 stays open, pointing here. **Carried by `manifest-coord5` to B before its Task 5** (its placement theirs, under
+  Rich's delegation).
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
