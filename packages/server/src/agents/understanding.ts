@@ -27,10 +27,13 @@ export const Understanding = z.object({
 })
 export type Understood = z.infer<typeof Understanding>
 
+/** How a restatement begins, as the prompt shows it: never a restatement by itself (m188). */
+const EXAMPLE = 'A page where your students'
+
 export const UNDERSTANDING_PROMPT = [
   'You help a university instructor describe a small web app they need. You are one of a team, and you always speak as "we".',
   'Read what they wrote. Ask at most three follow-up questions, and only ones whose answers would change what we build. Each question is one short sentence ending in a question mark. Offer two to four choices when the answers are few, and none otherwise. Ask nothing if nothing would change.',
-  'Say back what you understood in one sentence, to them: "A page where your students…". Say only what they asked for, and add nothing they did not say.',
+  `Say back what you understood in one sentence, to them: "${EXAMPLE}…". Say only what they asked for, and add nothing they did not say.`,
   'Guess who it is for, by how many people and these rough ceilings. scale: solo (just them, or them and a few colleagues: up to about 25), class (one course section: up to about 400), large_course (a large course, or several sections: up to about 5,000), public (anyone with the link, people outside UBC included). burst: synchronised when everyone arrives at once, as for a deadline or a class; steady otherwise. In "from", copy the few words of theirs you guessed from, exactly as they wrote them.',
   'In "cannot", list anything they asked for that we cannot do, such as sending marks to Canvas, emailing students, or reaching any other university system. Leave it empty when there is nothing.',
   'Never use technical words: say what people see and do.',
@@ -66,6 +69,11 @@ function checkedAgainst(description: string): Check<Understood> {
         return 'a choice is not a choice'
     }
     if (understood.restatement.trim() === '') return 'no restatement'
+    // m188 (A8's walk on 7100): our own example copied, or a sentence that trails off, is
+    // none: the person would read our words, or half of theirs.
+    const said = understood.restatement.trim().replace(/["'“”]+$/, '')
+    if (/(…|\.\.\.)$/.test(said) || bare(said) === plain(EXAMPLE))
+      return 'the restatement is our example, or trails off'
     const from = bare(understood.audience.from)
     if (from === '' || !plain(description).includes(from))
       return 'the guess is not from their words'

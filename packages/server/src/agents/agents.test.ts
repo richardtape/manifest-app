@@ -138,6 +138,22 @@ describe('understand (moment 3)', () => {
       { audience: { scale: 'public', burst: 'steady', from: 'the whole university' } },
     ],
     ['no restatement', { restatement: '' }],
+    // m188 (A8's walk on 7100, `default-chat`): the person would have read our own example.
+    ['our prompt’s example, copied', { restatement: 'A page where your students…' }],
+    [
+      'our prompt’s example, stopped short',
+      { restatement: '“A page where your students.”' },
+    ],
+    [
+      'our prompt’s example, copied with three stops',
+      { restatement: 'A page where your students...' },
+    ],
+    [
+      'a restatement that trails off in an ellipsis',
+      {
+        restatement: "A page where your students post a response to the week's reading…",
+      },
+    ],
     [
       'five choices',
       {
@@ -168,6 +184,13 @@ describe('understand (moment 3)', () => {
       understanding: [{ ...UNDERSTOOD, audience: { ...UNDERSTOOD.audience, from } }],
     })
     expect((await understand(model, WORDS, {}, 1)).audience.from).toBe(from)
+  })
+
+  it('a restatement that begins as our example does and says what they asked is theirs (m188)', async () => {
+    const said =
+      'A page where your students say, after each lecture, what confused them most.'
+    const model = scripted({ understanding: [{ ...UNDERSTOOD, restatement: said }] })
+    expect((await understand(model, WORDS, {}, 1)).restatement).toBe(said)
   })
 
   it('a bad first answer and a good second one is the good one', async () => {
@@ -296,7 +319,9 @@ describe('chooseBlueprint (moment 4, D3)', () => {
 
   it('its prompt carries what each blueprint offers, and no machinery (no port, no health path)', async () => {
     const model = scripted({
-      blueprint: [{ blueprint: 'node-ts-mongo@1', starter: 'proof-app', why: 'x' }],
+      blueprint: [
+        { blueprint: 'node-ts-mongo@1', starter: 'proof-app', why: 'It fits.' },
+      ],
     })
     await chooseBlueprint(model, UNDERSTOOD.restatement, BLUEPRINTS)
     const user = model.calls[0]!.messages[1]!.content
@@ -307,17 +332,38 @@ describe('chooseBlueprint (moment 4, D3)', () => {
   it.each([
     [
       'a blueprint it was not given (a model cannot invent one)',
-      { blueprint: 'python-flask@1', starter: null, why: 'x' },
+      { blueprint: 'python-flask@1', starter: null, why: 'It fits.' },
     ],
     [
       'a starter that blueprint does not have',
-      { blueprint: 'node-ts-mongo@1', starter: 'bulletin-board', why: 'x' },
+      { blueprint: 'node-ts-mongo@1', starter: 'bulletin-board', why: 'It fits.' },
+    ],
+    // m189 (A8's walk on 7100, `default-chat`): the person would have read half a sentence.
+    [
+      'a why cut off mid-sentence',
+      {
+        blueprint: 'node-ts-mongo@1',
+        starter: null,
+        why: 'We used the built-in AI to help answer questions based on their notes so they stay on',
+      },
     ],
   ])('%s is refused, retried once, then MODEL_ANSWER_INVALID', async (_, bad) => {
     const model = scripted({ blueprint: [bad, bad] })
     expect(
       await refusedWith(chooseBlueprint(model, UNDERSTOOD.restatement, BLUEPRINTS)),
     ).toBe('MODEL_ANSWER_INVALID')
+  })
+
+  it('a why longer than the sentence we ask for is still whole: the ceiling is out of its reach (m189; a strict ceiling cuts as it writes)', async () => {
+    const why =
+      'Your students each write a sentence or two after every lecture, signed in with their CWL, and you read them all together, grouped by the lecture they came from, the night before the next one, so this way of building it fits what you asked for.'
+    expect(why.length).toBeGreaterThan(200)
+    const model = scripted({
+      blueprint: [{ blueprint: 'node-ts-mongo@1', starter: null, why }],
+    })
+    expect((await chooseBlueprint(model, UNDERSTOOD.restatement, BLUEPRINTS)).why).toBe(
+      why,
+    )
   })
 })
 
@@ -333,6 +379,13 @@ describe('the prompts (walk-through D5; C3)', () => {
       ['public', /public \(anyone with the link, people outside UBC included\)/],
     ] as const)
       expect(UNDERSTANDING_PROMPT, scale).toMatch(means)
+  })
+
+  it('blueprint: its why says only what they asked for, never what a way offers that they did not ask (m189: "the built-in AI" for an app that asked none), in one short sentence', () => {
+    expect(BLUEPRINT_PROMPT).toMatch(
+      /only what they asked for[^.]*never [^.]*offers that they did not ask/i,
+    )
+    expect(BLUEPRINT_PROMPT).toMatch(/one short sentence/i)
   })
 
   it.each([
