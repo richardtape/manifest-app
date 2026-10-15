@@ -57,6 +57,14 @@ function Who({ name, whose }: { name: string | null; whose: Whose }) {
 }
 
 /**
+ * m111: which agent asks, after a press's words, for a screen reader's list of buttons (two cards
+ * share their presses' words); in mono, its own words. Nothing when we know no name.
+ */
+function Asking({ name }: { name: string | null }) {
+  return name === null ? null : <span className="visually-hidden mono"> {name}</span>
+}
+
+/**
  * THEIR AGENT'S QUESTION (F6b Task 12; design §4, D4; Decisions 13, 16; (S1: M4)): a token refused
  * one of D24's four asks a person, and this card says what the platform lets it say, with FE-5's
  * honest line until it says who or which. **An owner answers** (FE-50: the code's rule, a helper
@@ -245,6 +253,7 @@ export function Question({
             <div ref={yesAt}>
               <Button kind="primary" disabled={busy} onClick={() => void answer('yes')}>
                 {pressing === 'yes' ? q.answering : q.yes}
+                <Asking name={tokenName} />
               </Button>
             </div>
             <div ref={noAt}>
@@ -254,6 +263,7 @@ export function Question({
                 onClick={() => void answer('no')}
               >
                 {pressing === 'no' ? q.answering : q.no}
+                <Asking name={tokenName} />
               </Button>
             </div>
           </div>

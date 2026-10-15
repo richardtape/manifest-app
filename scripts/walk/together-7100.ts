@@ -729,7 +729,8 @@ async function agent() {
     { label: 'Tell it why' },
     'Students join through their course, not through an agent.',
   )
-  await page.press('No')
+  // m111: [No] names the agent asking after its word, hidden ("No <its name>").
+  await page.press(/^No\b/)
   await page.untilWords("You said no. It'll find out next time it tries.", 'main', 30_000)
   const answered = (await questionsOf(owner, projectId)).find(
     (q) => q.id === waiting[0]?.id,
@@ -804,7 +805,8 @@ async function off() {
         (li.textContent ?? '').includes(who),
       )
       const button = [...(row?.querySelectorAll('button') ?? [])].find(
-        (b) => b.textContent?.trim() === 'Take off',
+        // m92: the press's own words, before the row's name it carries hidden.
+        (b) => b.firstChild?.textContent?.trim() === 'Take off',
       )
       if (!button) throw new Error(`no Take off in ${who}'s row`)
       button.click()

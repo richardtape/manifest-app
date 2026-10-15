@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { ManifestApiError, type Schemas } from '@manifest/contract'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stepUpHref } from '../../auth.js'
 import type { Platform } from '../../platform/api.js'
@@ -107,8 +115,13 @@ const press = async (element: HTMLElement) => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
-const button = (name: string) => screen.getByRole('button', { name })
+/** A press by its words; m111: a screen reader also hears whose agent asks, hidden, after them. */
+const button = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${name}`) })
 const text = () => document.body.textContent ?? ''
+/** The card's first line, where it says who asks (m111: its presses name them too, hidden). */
+const leadLine = () =>
+  document.querySelector<HTMLElement>('.agents__question .body-lead')!
 /** The card's words, without what is in mono (its agent's own name, the platform's summary). */
 const prose = () => {
   const copy = document.body.cloneNode(true) as HTMLElement
@@ -124,7 +137,7 @@ describe('what it says (design §4; FE-5 (a) honest)', () => {
     expect(text()).toContain(
       "Your agent 'Claude Code' asked to change who's on Reading responses.",
     )
-    expect(screen.getByText('Claude Code').className).toContain('mono')
+    expect(within(leadLine()).getByText('Claude Code').className).toContain('mono')
     expect(text()).toContain("It didn't say who. If you're not sure, say no.")
     expect(text()).toContain('Yes lets it try that one request once.')
     expect(text()).toContain('It stops waiting at 4:12pm.')
@@ -140,7 +153,7 @@ describe('what it says (design §4; FE-5 (a) honest)', () => {
     expect(text()).toContain(
       "Sam Helper's agent 'Claude Code' asked to change who's on Reading responses.",
     )
-    expect(screen.getByText('Claude Code').className).toContain('mono')
+    expect(within(leadLine()).getByText('Claude Code').className).toContain('mono')
     expect(prose()).not.toContain('Your agent')
   })
 
@@ -149,7 +162,7 @@ describe('what it says (design §4; FE-5 (a) honest)', () => {
     expect(text()).toContain(
       "An agent 'Claude Code' asked to change who's on Reading responses.",
     )
-    expect(screen.getByText('Claude Code').className).toContain('mono')
+    expect(within(leadLine()).getByText('Claude Code').className).toContain('mono')
   })
 
   it('an agent we cannot name: An agent', () => {
@@ -219,6 +232,25 @@ describe('what it says (design §4; FE-5 (a) honest)', () => {
 })
 
 describe('[Yes, once] and [No] (Decision 13)', () => {
+  it('each names the agent asking to a screen reader, in mono, and shows the press alone (m111)', () => {
+    open(stage())
+    for (const press of [q.yes, q.no]) {
+      const b = screen.getByRole('button', {
+        name: new RegExp(`^${press}\\s*Claude Code$`),
+      })
+      expect(b.firstChild?.textContent).toBe(press)
+      expect(b.querySelector('.visually-hidden.mono')?.textContent?.trim()).toBe(
+        'Claude Code',
+      )
+    }
+  })
+
+  it('with no name we know, each is the press alone (m111)', () => {
+    open(stage(), { tokenName: null })
+    expect(screen.getByRole('button', { name: q.yes })).toBeTruthy()
+    expect(screen.getByRole('button', { name: q.no })).toBeTruthy()
+  })
+
   it('Yes, once: confirmed, and the page told', async () => {
     const s = stage()
     open(s)
@@ -314,7 +346,7 @@ describe('[Yes, once] and [No] (Decision 13)', () => {
     open(s)
     await press(button(q.yes))
     expect((button(q.no) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByRole('button', { name: q.answering })).toBeTruthy()
+    expect(button(q.answering)).toBeTruthy()
   })
 })
 

@@ -599,6 +599,8 @@ export function Agents({
                           }}
                         >
                           {t.revoke}
+                          {/* m111: which agent, for a screen reader's list of buttons. */}
+                          <span className="visually-hidden mono"> {token.name}</span>
                         </Button>
                       </div>
                     )}

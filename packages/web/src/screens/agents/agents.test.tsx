@@ -320,6 +320,10 @@ const press = async (element: HTMLElement) => {
   })
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
+/** m111: a button as a screen reader names it, the press then whose agent (jsdom drops the space). */
+const whose = (press: string, name: string) => new RegExp(`^${press}\\s*${name}$`)
+/** A question card's press by its words (m111: the agent's name follows, hidden). */
+const pressing = (press: string) => new RegExp(`^${press}`)
 /** A row by the token's own name (in mono). */
 const rowOf = async (name: string) =>
   (await screen.findAllByText(name))
@@ -445,7 +449,20 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     open(stage())
     const mine = within(await rowOf('Claude Code'))
     expect(mine.getByText(a.theirs.yours)).toBeTruthy()
-    expect(mine.getByRole('button', { name: a.theirs.revoke })).toBeTruthy()
+    expect(
+      mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }),
+    ).toBeTruthy()
+  })
+
+  it('each Revoke names its agent to a screen reader, in mono, and shows the press alone (m111)', async () => {
+    open(stage())
+    const revoke = within(await rowOf('Claude Code')).getByRole('button', {
+      name: whose(a.theirs.revoke, 'Claude Code'),
+    })
+    expect(revoke.firstChild?.textContent).toBe(a.theirs.revoke)
+    expect(revoke.querySelector('.visually-hidden.mono')?.textContent?.trim()).toBe(
+      'Claude Code',
+    )
   })
 
   it('on an agent someone else made: who made it, and only they can revoke it', async () => {
@@ -473,7 +490,9 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     )
     const other = within(await rowOf('from the console'))
     expect(other.getByText(a.theirs.yours)).toBeTruthy()
-    expect(other.getByRole('button', { name: a.theirs.revoke })).toBeTruthy()
+    expect(
+      other.getByRole('button', { name: whose(a.theirs.revoke, 'from the console') }),
+    ).toBeTruthy()
     const mine = await rowOf('Claude Code')
     expect(mine.textContent).toContain(a.theirs.madeBy(SAM.name))
     expect(within(mine).queryByRole('button')).toBeNull()
@@ -492,13 +511,13 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     const s = stage()
     open(s)
     const mine = within(await rowOf('Claude Code'))
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     expect(mine.getByText(a.theirs.confirm)).toBeTruthy()
     await press(mine.getByRole('button', { name: a.theirs.keep }))
     expect(s.called('revokeToken')).toEqual([])
     expect(s.called('rejectPendingAction')).toEqual([])
     expect(document.activeElement).toBe(
-      mine.getByRole('button', { name: a.theirs.revoke }),
+      mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }),
     )
   })
 
@@ -507,7 +526,7 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     open(s)
     const mine = within(await rowOf('Claude Code'))
     expect(cardsOf()?.querySelectorAll('.agents__question')).toHaveLength(2)
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     expect(s.called('revokeToken').map(([id]) => id)).toEqual([MINE.id])
     await waitFor(() => expect(listed('Claude Code')).toBe(false))
@@ -527,7 +546,7 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     const s = stage()
     open(s, 'helper')
     const mine = within(await rowOf('Claude Code'))
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     expect(s.called('revokeToken').map(([id]) => id)).toEqual([MINE.id])
     await waitFor(() => expect(listed('Claude Code')).toBe(false))
@@ -539,7 +558,9 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     const s = stage({ revoke: [{ status: 404, code: 'NOT_FOUND' }] })
     open(s)
     const other = within(await rowOf('from the console'))
-    await press(other.getByRole('button', { name: a.theirs.revoke }))
+    await press(
+      other.getByRole('button', { name: whose(a.theirs.revoke, 'from the console') }),
+    )
     await press(other.getByRole('button', { name: a.theirs.revokeConfirm }))
     expect((await screen.findByRole('alert')).textContent).toContain(a.theirs.onlyMinter)
     expect(s.called('rejectPendingAction')).toEqual([])
@@ -551,7 +572,7 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     const s = stage({ revoke: [{ status: 503, code: 'AI_CATALOGUE_DISABLED' }] })
     open(s)
     const mine = within(await rowOf('Claude Code'))
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(a.theirs.couldnt)
@@ -567,7 +588,7 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     })
     open(s)
     const mine = within(await rowOf('Claude Code'))
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(a.theirs.revoked(PROJECT.name)),
@@ -584,7 +605,7 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
     })
     open(s)
     const mine = within(await rowOf('Claude Code'))
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     const alert = (await screen.findAllByRole('alert')).find((one) =>
       one.textContent?.includes(a.theirs.unsure),
@@ -1036,7 +1057,7 @@ describe('which version a question names (Task 15, D15.3; FE-5 (a))', () => {
     s.platform.getRelease = () =>
       Promise.reject(refused(503, 'PLATFORM_UNAVAILABLE')) as never
     const [first] = document.querySelectorAll<HTMLElement>('.agents__question')
-    await press(within(first!).getByRole('button', { name: a.question.no }))
+    await press(within(first!).getByRole('button', { name: pressing(a.question.no) }))
     await waitFor(() =>
       expect(document.querySelectorAll('.agents__question')).toHaveLength(1),
     )
@@ -1133,7 +1154,7 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
   it('Yes, once: said in the page, and the list read again; that card gone', async () => {
     const s = stage()
     open(s)
-    await press(within(await firstCard()).getByRole('button', { name: q.yes }))
+    await press(within(await firstCard()).getByRole('button', { name: pressing(q.yes) }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(q.saidYes))
     expect(s.called('confirmPendingAction').map(([id]) => id)).toEqual([QUESTIONS[0]!.id])
     await waitFor(() =>
@@ -1145,7 +1166,7 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
   it('No: said in the page, and that card gone', async () => {
     const s = stage()
     open(s)
-    await press(within(await firstCard()).getByRole('button', { name: q.no }))
+    await press(within(await firstCard()).getByRole('button', { name: pressing(q.no) }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(q.saidNo))
     // m119 (Rich, 2026-10-03 ~14:42 PDT): the agent learns it at its next try, never "told".
     expect(q.saidNo).toBe("You said no. It'll find out next time it tries.")
@@ -1158,7 +1179,7 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
     open(stage(), 'owner', 'agents')
     const mine = within(await rowOf('Claude Code'))
     expect(screen.getAllByText(words.goingLive.letIn.again)).toHaveLength(1)
-    await press(mine.getByRole('button', { name: a.theirs.revoke }))
+    await press(mine.getByRole('button', { name: whose(a.theirs.revoke, 'Claude Code') }))
     await press(mine.getByRole('button', { name: a.theirs.revokeConfirm }))
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(a.theirs.revoked(PROJECT.name)),
@@ -1169,7 +1190,7 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
   it('answered elsewhere meanwhile (PENDING_ACTION_RESOLVED): it has stopped waiting, read again', async () => {
     const s = stage({ confirm: [{ status: 409, code: 'PENDING_ACTION_RESOLVED' }] })
     open(s)
-    await press(within(await firstCard()).getByRole('button', { name: q.yes }))
+    await press(within(await firstCard()).getByRole('button', { name: pressing(q.yes) }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(q.stopped))
     expect(s.called('listPendingActions').length).toBe(2)
   })
@@ -1220,14 +1241,14 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
   it('Yes, once to an agent’s members question: our watch looked at again (the whole-branch review’s I1: it may have taken our watch’s maker off)', async () => {
     const s = stage()
     open(s)
-    await press(within(await firstCard()).getByRole('button', { name: q.yes }))
+    await press(within(await firstCard()).getByRole('button', { name: pressing(q.yes) }))
     await waitFor(() => expect(s.called('keeping')).toEqual([[PROJECT.id]]))
   })
 
   it('No to it: our watch left alone', async () => {
     const s = stage()
     open(s)
-    await press(within(await firstCard()).getByRole('button', { name: q.no }))
+    await press(within(await firstCard()).getByRole('button', { name: pressing(q.no) }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(q.saidNo))
     expect(s.called('keeping')).toEqual([])
   })

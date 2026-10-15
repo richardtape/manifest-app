@@ -387,6 +387,8 @@ export function People({
                               : member.role === 'owner'
                                 ? p.makeHelper
                                 : p.makeOwner}
+                            {/* m92: whose row, for a screen reader's list of buttons. */}
+                            <span className="visually-hidden"> {member.displayName}</span>
                           </Button>
                         )}
                         <Button
@@ -398,6 +400,7 @@ export function People({
                           }}
                         >
                           {p.takeOff}
+                          <span className="visually-hidden"> {member.displayName}</span>
                         </Button>
                       </div>
                     )

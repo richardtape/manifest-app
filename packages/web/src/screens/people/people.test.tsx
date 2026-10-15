@@ -143,8 +143,13 @@ const press = async (element: HTMLElement) => {
   })
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
+/** A row by its person's name as the row heads it (m92: each button names them too, hidden). */
 const rowOf = async (name: string) =>
-  (await screen.findByText(name)).closest('li') as HTMLElement
+  (await screen.findByText(name, { selector: '.people__who .body-lead' })).closest(
+    'li',
+  ) as HTMLElement
+/** m92: a row's button as a screen reader names it, the press then whose row (jsdom drops the space). */
+const whose = (press: string, name: string) => new RegExp(`^${press}\\s*${name}$`)
 const text = () => document.body.textContent ?? ''
 
 beforeEach(() => {
@@ -192,9 +197,9 @@ describe('the list (design §2)', () => {
     expect(screen.getByText(p.helperOnly)).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('button', { name: p.add.button })).toBeNull()
-    expect(screen.queryByRole('button', { name: p.makeOwner })).toBeNull()
-    expect(screen.queryByRole('button', { name: p.makeHelper })).toBeNull()
-    expect(screen.queryByRole('button', { name: p.takeOff })).toBeNull()
+    // m92: each named for whose row it is, so none by its press's words, whoever's.
+    for (const press of [p.makeOwner, p.makeHelper, p.takeOff])
+      expect(screen.queryByRole('button', { name: new RegExp(`^${press}`) })).toBeNull()
   })
 
   it('a read that fails says so, and offers it again', async () => {
@@ -257,10 +262,14 @@ describe('adding someone, or changing their role (addMember)', () => {
     const s = stage()
     open(s)
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.makeOwner }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.makeOwner, 'Sam Helper'),
+      }),
     )
     await press(
-      within(await rowOf('Dana Owner')).getByRole('button', { name: p.makeHelper }),
+      within(await rowOf('Dana Owner')).getByRole('button', {
+        name: whose(p.makeHelper, 'Dana Owner'),
+      }),
     )
     expect(s.called('addMember').map((c) => c[1])).toEqual([
       { puid: SAM.puid, role: 'owner' },
@@ -268,7 +277,30 @@ describe('adding someone, or changing their role (addMember)', () => {
     ])
     // Their own row: Take off alone (the design's way to hand it over: add an owner, then leave).
     const alex = within(await rowOf('Alex Owner'))
-    expect(alex.getAllByRole('button').map((b) => b.textContent)).toEqual([p.takeOff])
+    expect(alex.getAllByRole('button').map((b) => b.firstChild?.textContent)).toEqual([
+      p.takeOff,
+    ])
+  })
+
+  it('each row’s buttons say whose row they are to a screen reader, and show the press alone (m92)', async () => {
+    open(stage())
+    for (const [name, role] of [
+      ['Sam Helper', p.makeOwner],
+      ['Dana Owner', p.makeHelper],
+    ] as const) {
+      const row = within(await rowOf(name))
+      expect(row.getByRole('button', { name: whose(role, name) })).toBeTruthy()
+      expect(row.getByRole('button', { name: whose(p.takeOff, name) })).toBeTruthy()
+      for (const b of row.getAllByRole('button')) {
+        expect(b.firstChild?.textContent).toMatch(/^(Make owner|Make helper|Take off)$/)
+        expect(b.querySelector('.visually-hidden')?.textContent?.trim()).toBe(name)
+      }
+    }
+    expect(
+      within(await rowOf('Alex Owner')).getByRole('button', {
+        name: whose(p.takeOff, 'Alex Owner'),
+      }),
+    ).toBeTruthy()
   })
 })
 
@@ -277,7 +309,9 @@ describe('taking someone off (removeMember)', () => {
     const s = stage()
     open(s)
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.takeOff, 'Sam Helper'),
+      }),
     )
     expect(screen.getByText(p.confirmTakeOff('Sam Helper', PROJECT.name))).toBeTruthy()
     expect(s.called('removeMember')).toEqual([])
@@ -296,7 +330,9 @@ describe('taking someone off (removeMember)', () => {
     const s = stage()
     open(s)
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.takeOff, 'Sam Helper'),
+      }),
     )
     await press(button(p.keep))
     expect(screen.queryByText(p.confirmTakeOff('Sam Helper', PROJECT.name))).toBeNull()
@@ -352,7 +388,9 @@ describe('the second sign-in (Decision 15)', () => {
     const s = stage({ remove: [{ status: 403, code: 'STEP_UP_REQUIRED' }] })
     open(s)
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.takeOff, 'Sam Helper'),
+      }),
     )
     await press(button(p.takeOffConfirm))
     expect(
@@ -404,7 +442,9 @@ describe('refusals, by code (design §2): each says what is still true', () => {
     const s = stage({ add: [{ status: 409, code: 'PROJECT_LAST_OWNER' }] })
     open(s)
     await press(
-      within(await rowOf('Dana Owner')).getByRole('button', { name: p.makeHelper }),
+      within(await rowOf('Dana Owner')).getByRole('button', {
+        name: whose(p.makeHelper, 'Dana Owner'),
+      }),
     )
     expect((await screen.findByRole('alert')).textContent).toContain(
       p.refused.PROJECT_LAST_OWNER,
@@ -422,7 +462,9 @@ describe('refusals, by code (design §2): each says what is still true', () => {
       const dana = await rowOf('Dana Owner')
       // Meanwhile Dana made Alex (the reader) a helper: Dana is now the last owner.
       s.setMembers([{ ...ALEX, role: 'collaborator' }, SAM, DANA])
-      await press(within(dana).getByRole('button', { name: p.makeHelper }))
+      await press(
+        within(dana).getByRole('button', { name: whose(p.makeHelper, 'Dana Owner') }),
+      )
       await screen.findByRole('alert')
       await waitFor(() => expect(s.called('listMembers')).toHaveLength(2))
       await waitFor(async () =>
@@ -437,7 +479,9 @@ describe('refusals, by code (design §2): each says what is still true', () => {
     const s = stage({ remove: [{ status: 409, code: 'PROJECT_LAST_OWNER' }] })
     open(s)
     await press(
-      within(await rowOf('Dana Owner')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Dana Owner')).getByRole('button', {
+        name: whose(p.takeOff, 'Dana Owner'),
+      }),
     )
     await press(button(p.takeOffConfirm))
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -482,16 +526,20 @@ describe('the focus, and what each press is said to have done (the review’s I4
   it('Keep them gives the focus back to Take off', async () => {
     open(stage())
     const sam = within(await rowOf('Sam Helper'))
-    await press(sam.getByRole('button', { name: p.takeOff }))
+    await press(sam.getByRole('button', { name: whose(p.takeOff, 'Sam Helper') }))
     await press(button(p.keep))
-    expect(document.activeElement).toBe(sam.getByRole('button', { name: p.takeOff }))
+    expect(document.activeElement).toBe(
+      sam.getByRole('button', { name: whose(p.takeOff, 'Sam Helper') }),
+    )
   })
 
   it('taken off: the focus on what is now true, a status already in the page', async () => {
     open(stage())
     const status = await screen.findByRole('status')
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.takeOff, 'Sam Helper'),
+      }),
     )
     await press(button(p.takeOffConfirm))
     await waitFor(() =>
@@ -510,7 +558,9 @@ describe('the focus, and what each press is said to have done (the review’s I4
       expect(status.textContent).toBe(p.added('Sam Helper', PROJECT.name)),
     )
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.makeOwner }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.makeOwner, 'Sam Helper'),
+      }),
     )
     await waitFor(() => expect(status.textContent).toBe(p.madeOwner('Sam Helper')))
   })
@@ -518,15 +568,17 @@ describe('the focus, and what each press is said to have done (the review’s I4
   it('a row’s press that did not go through: the focus back on its button', async () => {
     open(stage({ add: [{ status: 400, code: 'REQUEST_INVALID' }] }))
     const make = within(await rowOf('Sam Helper')).getByRole('button', {
-      name: p.makeOwner,
+      name: whose(p.makeOwner, 'Sam Helper'),
     })
     await press(make)
     await screen.findByRole('alert')
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        within(screen.getByText('Sam Helper').closest('li')!).getByRole('button', {
-          name: p.makeOwner,
-        }),
+        within(
+          screen
+            .getByText('Sam Helper', { selector: '.people__who .body-lead' })
+            .closest('li')!,
+        ).getByRole('button', { name: whose(p.makeOwner, 'Sam Helper') }),
       ),
     )
   })
@@ -536,7 +588,9 @@ describe('after taking someone off, our watch is looked at again (the review’s
   it('our server is asked whether it still watches the app', async () => {
     open(stage())
     await press(
-      within(await rowOf('Sam Helper')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Sam Helper')).getByRole('button', {
+        name: whose(p.takeOff, 'Sam Helper'),
+      }),
     )
     await press(button(p.takeOffConfirm))
     await waitFor(() => expect(kept).toEqual([['keeping', PROJECT.id]]))
@@ -548,7 +602,9 @@ describe('an owner taking themselves off (the design’s hand-over: add an owner
     const s = stage()
     open(s)
     await press(
-      within(await rowOf('Alex Owner')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Alex Owner')).getByRole('button', {
+        name: whose(p.takeOff, 'Alex Owner'),
+      }),
     )
     expect(screen.getByText(p.confirmLeave(PROJECT.name))).toBeTruthy()
     await press(button(p.leave))
@@ -563,7 +619,9 @@ describe('an owner taking themselves off (the design’s hand-over: add an owner
     window.history.pushState({}, '', '/apps/reading-responses/people')
     open(stage())
     await press(
-      within(await rowOf('Alex Owner')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Alex Owner')).getByRole('button', {
+        name: whose(p.takeOff, 'Alex Owner'),
+      }),
     )
     await press(button(p.leave))
     await waitFor(() => expect(kept).toEqual([['leave', PROJECT.id]]))
@@ -578,7 +636,9 @@ describe('an owner taking themselves off (the design’s hand-over: add an owner
     window.history.pushState({}, '', '/apps/reading-responses/people')
     open(stage())
     await press(
-      within(await rowOf('Alex Owner')).getByRole('button', { name: p.takeOff }),
+      within(await rowOf('Alex Owner')).getByRole('button', {
+        name: whose(p.takeOff, 'Alex Owner'),
+      }),
     )
     await press(button(p.leave))
     await waitFor(() => expect(window.location.pathname).toBe('/'))
