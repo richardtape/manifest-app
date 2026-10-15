@@ -90,6 +90,16 @@ export function AskForChange({
             </Card>
           </div>
         )}
+        {/* The review's I1: above their words, never between them and the press. */}
+        <AtWork
+          platform={platform}
+          ours={ours}
+          project={project}
+          me={me}
+          starting
+          expire={expire}
+          {...(now === undefined ? {} : { now })}
+        />
         <div className="mf-field">
           <label className="mf-field__label" htmlFor="change-words">
             {w.label}
@@ -104,15 +114,6 @@ export function AskForChange({
           />
           {count === undefined ? null : <FieldCount id="change-words-count" {...count} />}
         </div>
-        <AtWork
-          platform={platform}
-          ours={ours}
-          project={project}
-          me={me}
-          starting
-          expire={expire}
-          {...(now === undefined ? {} : { now })}
-        />
         <div className="describe__actions" ref={focus.at}>
           {asking ? (
             <StateChip state="working" label={w.asking} />

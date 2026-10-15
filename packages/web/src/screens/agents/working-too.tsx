@@ -29,7 +29,7 @@ const signedOut = (error: unknown) =>
  * is drawn: ours (`…/their-agents`), the platform's tokens in the person's session, and `getBuild` for
  * each build of theirs history has no end for (BF-M1; a read that fails is no answer). `null` until
  * the first read answers; `'refused'` when it is refused, until one answers. A later read refused
- * keeps what was read, quietly. Signed out is the shell's. Our server's `404` (it keeps nobody on the
+ * keeps the agents and tokens read, quietly, and forgets which builds were running (the review's I2). Signed out is the shell's. Our server's `404` (it keeps nobody on the
  * app, so it has no history of it) is no agent of theirs, never a refusal.
  */
 export function useTheirWork(
@@ -72,7 +72,13 @@ export function useTheirWork(
           (error: unknown) => {
             if (!live) return
             if (signedOut(error)) return ended.current()
-            setWork((before) => (before === null ? 'refused' : before))
+            // The review's I2: what was read stays, but no build is known to run any more (never
+            // working on a guess), and the page draws again, so a key's last use ages out.
+            setWork((before) =>
+              before === null || before === 'refused'
+                ? 'refused'
+                : { ...before, builds: new Map() },
+            )
           },
         )
     void read()

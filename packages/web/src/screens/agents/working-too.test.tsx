@@ -245,6 +245,32 @@ describe('AtWork (design §5e)', () => {
     expect(screen.getByText(/is working on it too\./)).toBeTruthy()
   })
 
+  it('the review’s I2: a later read refused forgets which builds were running: never working on a guess', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const building = agent(T1, {
+      building: true,
+      acts: [{ kind: 'building', at: ago(3_600_000), buildId: 'b1' }],
+    })
+    const s = stage({
+      agents: [[building]],
+      tokens: [
+        [token(T1, { lastUsedAt: ago(3_600_000) })],
+        new ManifestApiError(
+          503,
+          { error: { code: 'UNAVAILABLE', message: 'x' } } as never,
+          'test',
+        ),
+      ],
+      builds: { b1: 'running' },
+    })
+    open(s)
+    await screen.findByText(/is working on it too\./)
+    await act(() => vi.advanceTimersByTimeAsync(AT_WORK_READ_MS))
+    await waitFor(() => expect(s.called('listTokens')).toHaveLength(2))
+    await settle()
+    expect(screen.queryByText(/is working on it too\./)).toBeNull()
+  })
+
   it('signed out is the shell’s', async () => {
     const s = stage({
       tokens: [

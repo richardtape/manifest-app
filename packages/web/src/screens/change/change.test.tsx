@@ -1139,11 +1139,17 @@ describe('"… is working on it too" (F7 Task 3)', () => {
       `/apps/${SLUG}/change`,
       stage({ theirs: THEIRS, tokens: TOKENS }),
     )
-    expect(await screen.findByText(SAID)).toBeTruthy()
+    const line = await screen.findByText(SAID)
     expect(
       screen.getByText(
         'If you both change the same thing, we read its changes first and carry on.',
       ),
+    ).toBeTruthy()
+    // The review's I1 (its Minor 3, re-graded): above their words, never between them and the
+    // press, so its coming and going never moves [Ask for it] under the pointer.
+    expect(
+      line.compareDocumentPosition(screen.getByLabelText('What should change')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     fireEvent.change(screen.getByLabelText('What should change'), {
       target: { value: WORDS },
