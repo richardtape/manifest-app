@@ -286,10 +286,27 @@ function pieceOf(view: LeadView): string[] {
   }
   if (view.fix?.outage != null) {
     const { from, to } = view.fix.outage
+    const incident = view.fix.incident
     return [
       '',
       `The app stopped answering on its live address between ${from} and ${to} (UTC), and we are looking for why. It started answering again by itself, or when it was started again.`,
-      'Manifest did not notice it stop, so there is no record of why, and nothing it wrote while it ran can be read.',
+      // Minors m198: since A1 a live member that stops has a record, read as an incident's fix's.
+      ...(incident !== null
+        ? [
+            'Manifest saw it stop, and recorded this:',
+            `How it ended: ${cut(incident.exitReason, FIX_FIELD_CAP)}`,
+            `The check it failed: ${cut(incident.failedCheck, FIX_FIELD_CAP)}`,
+            `Its last lines:\n${cut(incident.logTail, FIX_FIELD_CAP)}`,
+            `What the platform wrote for an agent to work from: ${cut(incident.prompt, FIX_FIELD_CAP)}`,
+            `What changed since it last started there: ${cut(incident.diffSinceHealthy, FIX_FIELD_CAP)}`,
+          ]
+        : view.fix.unread === 'high'
+          ? [
+              'Manifest saw it stop, but we cannot read its record: the platform keeps that to the person, for an app whose data is high or very-high. Nothing else it wrote while it ran can be read.',
+            ]
+          : [
+              'We have no record of why it stopped answering, and nothing it wrote while it ran can be read.',
+            ]),
       'Look in the code for what could stop it answering or hang it: an error nothing catches, a request that never ends, memory or connections that grow without limit. Change only what explains it. If nothing in the code does, change nothing, and say so plainly in your account.',
       CHANGE_PARAGRAPH,
     ]

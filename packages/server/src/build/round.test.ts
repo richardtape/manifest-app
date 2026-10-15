@@ -28,7 +28,7 @@ import { storeTrace } from '../runtime/trace.js'
 import { openStore, type Conversation, type RunDetail, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createLine, type Line } from './line.js'
-import { createRounds, type RoundDeps, type Rounds } from './round.js'
+import { createRounds, type RoundDeps } from './round.js'
 
 /**
  * F3 TASK 8: THE ROUND OF WORK. Moment 6's five steps, each ticking on its own platform signal;
@@ -218,7 +218,7 @@ interface Options {
   /** What this server's sessions are called: a restarted server's are its own. */
   sessionIds?: string
   /** The round's waits, shortened: a test cannot wait 30 s for a poll. */
-  waits?: { pollMs: number; buildMs: number; draftMs: number }
+  waits?: { pollMs: number; buildMs: number; draftMs: number; settleMs?: number }
   /** What each session lists: a project at high or above whose sessions offer neither default-chat-large nor default-chat is built on the on-campus model. */
   models?: string[]
   /** What each session lists, by its index, when they differ (FE-36: a setting that withdraws a model). */
@@ -501,7 +501,7 @@ function harness(options: Options, file?: string, store0?: Store) {
     })
   }
 
-  const rounds: Rounds = createRounds({
+  const rounds = createRounds({
     store,
     hub,
     work,
@@ -535,9 +535,9 @@ function harness(options: Options, file?: string, store0?: Store) {
     trace: storeTrace(store),
     now: () => new Date(),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
-    modelFor: (session, onAnswer) => {
+    modelFor: (session, onAnswer, signal) => {
       models.push(session)
-      return options.modelFor?.(session, onAnswer) ?? model.bound(onAnswer)
+      return options.modelFor?.(session, onAnswer, signal) ?? model.bound(onAnswer)
     },
   })
 
@@ -1227,6 +1227,93 @@ describe('three tries, then ask (Decision 7)', () => {
   })
 })
 
+describe('m55: a deploy cut before it answered', () => {
+  it('Carry on adopts the instance it made on the draft address, and never deploys the release again', async () => {
+    const MADE = {
+      id: 'instance-9',
+      releaseId: 'release-1',
+      state: 'healthy' as const,
+      serving: true,
+    }
+    let made = false
+    const { h, id } = await startedRound({
+      script: { lead: [commit(), done()] },
+      deploy: (_releaseId, n) => {
+        // The platform made it; our deadline cut the answer.
+        made = true
+        if (n === 1) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+        return { id: `instance-${n}`, releaseId: 'release-1', state: 'healthy' }
+      },
+      listInstances: () => (made ? [MADE] : []),
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await untilStatus(h, id, 'done')
+    expect(h.did.filter((d) => d.startsWith('deploy '))).toHaveLength(1)
+    expect(h.outputs).toEqual(['instance-9'])
+  })
+
+  it('none made: Carry on deploys it', async () => {
+    let tries = 0
+    const { h, id } = await startedRound({
+      script: { lead: [commit(), done()] },
+      deploy: () => {
+        // Its first try made nothing, so the harness counts no instance: count the tries here.
+        if (++tries === 1) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+        return { id: `instance-${tries}`, releaseId: 'release-1', state: 'healthy' }
+      },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await untilStatus(h, id, 'done')
+    expect(h.did.filter((d) => d.startsWith('deploy '))).toHaveLength(2)
+  })
+})
+
+describe('m204: a commit that landed with its answer lost', () => {
+  it('its recommit, refused as leaving every file as it was while the head has moved since the round last knew it, counts as landed: done ends the round', async () => {
+    const { h, id } = await startedRound({
+      script: { lead: [commit(), commit(), done()] },
+      tree: (n) => ({ commitSha: (n === 1 ? 'a' : 'b').repeat(40) }),
+      commit: (n) => {
+        // The platform wrote the first; its answer never reached us.
+        if (n === 1) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+        if (n === 2) throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 409)
+      },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'platform' })
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await untilStatus(h, id, 'done')
+    expect(h.attempts).toHaveLength(2)
+    // Kept with the run as the lead's, at the head it found.
+    expect(h.store.latestRun(id)?.detail?.committed).toEqual([
+      expect.objectContaining({ sha: 'b'.repeat(40) }),
+    ])
+    expect(h.started.map((build) => build.commitSha)).toEqual(['b'.repeat(40)])
+  })
+
+  it('refused so with the head where the round last knew it, nothing landed: done is still sent back', async () => {
+    const { h } = await startedRound({
+      script: { lead: [commit(), done()] },
+      commit: (n) => {
+        if (n === 1) throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 409)
+      },
+      autoBuild: true,
+    })
+    await until(
+      () => leadPrompts(h).length >= 3,
+      () => h.did,
+    )
+    expect(leadPrompts(h)[2]).toContain(
+      'Nothing is committed yet in this round: write the pages as commits first, then answer done.',
+    )
+  })
+})
+
 describe('someone else changed the app (SOURCE_CONFLICT)', () => {
   it('the tree is read again, and the lead redoes its commit on the new base; three is needs you', async () => {
     const { h, id } = await startedRound({
@@ -1572,6 +1659,60 @@ describe('Stop (Review Focus 4)', () => {
   })
 })
 
+describe('m58: what a round holds in memory', () => {
+  it('a round built, or stopped, is forgotten here; one that needs them is kept', async () => {
+    const built = await startedRound({ script: STRAIGHT, autoBuild: true })
+    await untilStatus(built.h, built.id, 'done')
+    expect(built.h.rounds.held()).toBe(0)
+
+    const stopped = await startedRound({
+      script: { lead: [read('server.js'), commit(), done()] },
+    })
+    await until(
+      () => stopped.h.started.length === 1,
+      () => stopped.h.did,
+    )
+    stopped.h.rounds.stop(stopped.conversation)
+    await untilStatus(stopped.h, stopped.id, 'stopped')
+    await until(
+      () => stopped.h.rounds.held() === 0,
+      () => stopped.h.did,
+    )
+
+    const waiting = await startedRound({
+      script: STRAIGHT,
+      tree: () => {
+        throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+      },
+    })
+    await untilStatus(waiting.h, waiting.id, 'needs-you')
+    expect(waiting.h.rounds.held()).toBe(1)
+  })
+
+  it('Carry on after a Stop reads afresh from what was saved, and goes on with the build it started', async () => {
+    const { h, id, conversation } = await startedRound({
+      script: { lead: [read('server.js'), commit(), done()] },
+    })
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    h.rounds.stop(conversation)
+    await until(
+      () => h.rounds.held() === 0,
+      () => h.did,
+    )
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => h.did.filter((d) => d === 'getBuild build-1').length > 0,
+      () => h.did,
+    )
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await untilStatus(h, id, 'done')
+    expect(h.started).toHaveLength(1)
+  })
+})
+
 describe('their words while it works', () => {
   it('a message mid-build is waiting at once, and after the answers step the round goes back to the pages, in the same session', async () => {
     const { h, id, conversation } = await startedRound({
@@ -1602,6 +1743,98 @@ describe('their words while it works', () => {
     await untilStatus(h, id, 'done')
     // Read once: never again.
     expect(leadPrompts(h)[3]).not.toContain('Make the title bigger')
+  })
+
+  it('m54: an answer read after it answers, then done with nothing new committed, checks it answers again: the same commit is never built twice', async () => {
+    const { h, id, conversation } = await startedRound({
+      script: {
+        lead: [
+          ask('Should a TA see everything?', 'Only you can.'),
+          commit(),
+          done(),
+          done(),
+        ],
+      },
+    })
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    const [question] = viewOf(h, id)!.questions
+    expect(h.rounds.answer(conversation, question!.id, 'Yes, every TA.')).toBe('taken')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await untilStatus(h, id, 'done')
+    expect(leadPrompts(h)[3]).toContain('Yes, every TA.')
+    expect(h.started).toHaveLength(1)
+    expect(h.deployed).toHaveLength(1)
+    expect(h.outputs).toEqual(['instance-1', 'instance-1'])
+  })
+
+  it('m54 (the review’s Minor 4): that instance no longer serving the draft (another put a version there): built afresh, never a failed try', async () => {
+    let replaced = false
+    let deployed: Instance[] = []
+    const { h, id, conversation } = await startedRound({
+      script: {
+        lead: [
+          ask('Should a TA see everything?', 'Only you can.'),
+          commit(),
+          done(),
+          async () => {
+            replaced = true
+            return done()
+          },
+        ],
+      },
+      listInstances: () =>
+        deployed.map((one) => ({
+          ...one,
+          serving: one.state === 'healthy' && !(replaced && one.id === 'instance-1'),
+        })),
+    })
+    deployed = h.deployed
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    const [question] = viewOf(h, id)!.questions
+    h.rounds.answer(conversation, question!.id, 'Yes, every TA.')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await until(
+      () => h.started.length === 2,
+      () => h.did,
+    )
+    h.emit('build.succeeded', { buildId: 'build-2' })
+    await untilStatus(h, id, 'done')
+    expect(h.outputs).toEqual(['instance-1', 'instance-2'])
+    expect(stepOf(h, id, 'draft')?.tries).toBe(0)
+  })
+
+  it('m54: a commit after their words builds anew', async () => {
+    const { h, id, conversation } = await startedRound({
+      script: {
+        lead: [
+          ask('Should a TA see everything?', 'Only you can.'),
+          commit(),
+          done(),
+          commit(),
+          done(),
+        ],
+      },
+    })
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    const [question] = viewOf(h, id)!.questions
+    h.rounds.answer(conversation, question!.id, 'Yes, every TA.')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await until(
+      () => h.started.length === 2,
+      () => h.did,
+    )
+    h.emit('build.succeeded', { buildId: 'build-2' })
+    await untilStatus(h, id, 'done')
+    expect(h.deployed).toHaveLength(2)
   })
 
   it('a message while the pages are written is read at the next move', async () => {
@@ -1797,6 +2030,53 @@ describe('a restart (Review Focus 3)', () => {
       status: 'interrupted',
       forgotten: true,
     })
+  })
+
+  it('m56: a conversation left agreed with no run (a crash between the Yes and its start) is interrupted at a restart, and Carry on starts it', async () => {
+    const first = harness({ script: { lead: [] } })
+    const conversation = agreed(first)
+    const second = harness(
+      { script: { lead: [commit(), done()] }, autoBuild: true },
+      first.file,
+      first.store,
+    )
+    second.rounds.interruptedOnBoot()
+    expect(viewOf(second, conversation.id)).toMatchObject({
+      status: 'interrupted',
+      forgotten: true,
+    })
+    expect(second.store.getConversation(conversation.id, ALICE.id)?.state).toBe(
+      'building',
+    )
+    second.tokens.put(conversation.id, NEW_TOKEN)
+    second.rounds.carryOn(
+      second.store.getConversation(conversation.id, ALICE.id)!,
+      NEW_TOKEN,
+    )
+    await untilStatus(second, conversation.id, 'done')
+  })
+
+  it('m56: one agreed whose round is working is a restart under its work, once', () => {
+    const h = harness({ script: { lead: [] } })
+    const conversation = agreed(h)
+    h.store.saveRun({
+      id: 'run-1',
+      conversationId: conversation.id,
+      round: 1,
+      step: 'pages',
+      moves: 0,
+      tries: { build: 0, draft: 0, conflict: 0 },
+      status: 'working',
+      sessionIds: [],
+      model: null,
+      last: null,
+      sameRefusal: null,
+      detail: null,
+    })
+    const second = harness({ script: { lead: [] } }, h.file, h.store)
+    second.rounds.interruptedOnBoot()
+    expect(second.store.listRuns(conversation.id)).toHaveLength(1)
+    expect(viewOf(second, conversation.id)).toMatchObject({ status: 'interrupted' })
   })
 
   it('a forgotten run that carried on and was working at a restart is a restart under its work: not forgotten (m12)', () => {
@@ -2240,6 +2520,26 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
     )
   })
 
+  it('m36: the gateway settles a stall’s spend after the read at the stall, so the cost is read once more then, with no Carry on', async () => {
+    const spent = [0.1]
+    const { h, id } = await startedRound({
+      script: { lead: [stall('quiet')] },
+      spent,
+      waits: { pollMs: 20, buildMs: 60_000, draftMs: 60_000, settleMs: 500 },
+    })
+    await untilStatus(h, id, 'needs-you')
+    await until(
+      () => viewOf(h, id)?.cost.conversationUsd === 0.1,
+      () => viewOf(h, id)?.cost,
+    )
+    // Settled after the stall's own read.
+    spent[0] = 0.25
+    await until(
+      () => viewOf(h, id)?.cost.conversationUsd === 0.25,
+      () => viewOf(h, id)?.cost,
+    )
+  })
+
   it('a stream broken mid-answer (minors m35): traced with how much came, and billed, so the cost line is read again', async () => {
     const spent = [0.1]
     let release = () => undefined as void
@@ -2367,6 +2667,142 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
   })
 })
 
+describe('m60: Stop cuts an answer still streaming', () => {
+  it('the request is aborted at Stop, not paid for to its ceiling', async () => {
+    const signals: AbortSignal[] = []
+    const gateway = (async (_url: string, init: RequestInit) => {
+      signals.push(init.signal!)
+      const encoder = new TextEncoder()
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          init.signal?.addEventListener('abort', () => {
+            try {
+              c.error(init.signal!.reason)
+            } catch {
+              // Already closed: nothing to cut.
+            }
+          })
+          // Words begin, and never end.
+          c.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                model: 'default-chat-large',
+                choices: [{ delta: { content: '{"move":' } }],
+              })}\n\n`,
+            ),
+          )
+        },
+      })
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-litellm-attempted-fallbacks': '0',
+        },
+      })
+    }) as unknown as typeof fetch
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      modelFor: (session, onAnswer, signal) =>
+        openAiCompatible({
+          baseUrl: session.baseUrl,
+          key: session.key,
+          model: session.model,
+          fetch: gateway,
+          onAnswer,
+          signal,
+        }),
+    })
+    await until(
+      () => signals.length === 1,
+      () => h.did,
+    )
+    expect(signals[0]!.aborted).toBe(false)
+    h.rounds.stop(conversation)
+    await until(
+      () => signals[0]!.aborted,
+      () => h.did,
+    )
+    await untilStatus(h, id, 'stopped')
+    expect(signals).toHaveLength(1)
+    // Its leg has ended (forgotten here, m58) before the store closes.
+    await until(
+      () => h.rounds.held() === 0,
+      () => h.did,
+    )
+  })
+
+  it('the review’s I1 (m58 with m36): carried on after that Stop, the cut answer’s later cost read never writes the stopped leg over the new one', async () => {
+    const signals: AbortSignal[] = []
+    const gateway = (async (_url: string, init: RequestInit) => {
+      signals.push(init.signal!)
+      const encoder = new TextEncoder()
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          init.signal?.addEventListener('abort', () => {
+            try {
+              c.error(init.signal!.reason)
+            } catch {
+              // Already closed: nothing to cut.
+            }
+          })
+          c.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                model: 'default-chat-large',
+                choices: [{ delta: { content: '{"move":' } }],
+              })}\n\n`,
+            ),
+          )
+        },
+      })
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-litellm-attempted-fallbacks': '0',
+        },
+      })
+    }) as unknown as typeof fetch
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      waits: { pollMs: 20, buildMs: 60_000, draftMs: 60_000, settleMs: 200 },
+      modelFor: (session, onAnswer, signal) =>
+        openAiCompatible({
+          baseUrl: session.baseUrl,
+          key: session.key,
+          model: session.model,
+          fetch: gateway,
+          onAnswer,
+          signal,
+        }),
+    })
+    await until(
+      () => signals.length === 1,
+      () => h.did,
+    )
+    h.rounds.stop(conversation)
+    await untilStatus(h, id, 'stopped')
+    await until(
+      () => h.rounds.held() === 0,
+      () => h.did,
+    )
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => signals.length === 2,
+      () => h.did,
+    )
+    // Past the first leg's settle: its read is not the new leg's to write.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(viewOf(h, id)?.status).toBe('working')
+    h.rounds.stop(h.store.getConversation(id, ALICE.id)!)
+    await untilStatus(h, id, 'stopped')
+    await until(
+      () => h.rounds.held() === 0,
+      () => h.did,
+    )
+  })
+})
 describe('the cost (Decision 14)', () => {
   it("after a model call, the conversation's figure is its sessions' spend, and the month's is the budget's", async () => {
     const { h, id } = await startedRound({ script: STRAIGHT, spent: [0.4] })
@@ -2889,6 +3325,96 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(prompt).not.toContain(LIVE.logTail)
     expect(viewOf(h, id)?.steps[0]).toMatchObject({ key: 'pages', state: 'now' })
     expect(h.store.latestPlan(id)).toBeUndefined()
+  })
+
+  it('m198: an outage whose live member was heard stopping in its window: its fix reads that exit’s Incident, and its lead is told what Manifest recorded', async () => {
+    const heardStopping = (h: H) => {
+      const fix = fixingOutage(h)
+      const production = (more: Record<string, unknown>) => ({
+        instanceId: 'i-9',
+        releaseId: 'r-1',
+        environment: 'production',
+        ...more,
+      })
+      // An unhealthy exit is said about a minute in: before the outage's first miss.
+      h.store.addHistory({
+        id: 'e-incident',
+        projectId: PROJECT.id,
+        at: '2026-10-01T17:02:10.000Z',
+        type: 'incident.opened',
+        detail: production({ incidentId: 'incident-live' }),
+      })
+      h.store.addHistory({
+        id: 'e-exited',
+        projectId: PROJECT.id,
+        at: '2026-10-01T17:02:11.000Z',
+        type: 'instance.exited',
+        detail: production({ reason: 'unhealthy', replacement: 'scheduled' }),
+      })
+      return fix
+    }
+    const read: string[] = []
+    const { h } = started(
+      {
+        script: { lead: [] },
+        incident: (environment, incidentId) => {
+          read.push(`${environment} ${incidentId}`)
+          return LIVE
+        },
+      },
+      heardStopping,
+    )
+    const prompt = await firstPrompt(h)
+    expect(read).toEqual(['production incident-live'])
+    expect(prompt).toMatch(/stopped answering on its live address/)
+    expect(prompt).toMatch(/Manifest saw it stop, and recorded this:/)
+    expect(prompt).toContain(LIVE.logTail)
+    expect(prompt).not.toMatch(/no record of why/)
+
+    const high = started({ script: { lead: [] }, incident: () => 'high' }, heardStopping)
+    const unread = await firstPrompt(high.h)
+    expect(unread).toMatch(/Manifest saw it stop, but we cannot read its record/)
+    expect(unread).not.toContain(LIVE.logTail)
+  })
+
+  it('m198 (the review’s Minor 9): that Incident’s read refused: the fix goes on with no record, as before', async () => {
+    const heardStopping = (h: H) => {
+      const fix = fixingOutage(h)
+      h.store.addHistory({
+        id: 'e-incident-2',
+        projectId: PROJECT.id,
+        at: '2026-10-01T17:02:10.000Z',
+        type: 'incident.opened',
+        detail: {
+          instanceId: 'i-9',
+          environment: 'production',
+          incidentId: 'incident-live',
+        },
+      })
+      h.store.addHistory({
+        id: 'e-exited-2',
+        projectId: PROJECT.id,
+        at: '2026-10-01T17:02:11.000Z',
+        type: 'instance.exited',
+        detail: {
+          instanceId: 'i-9',
+          environment: 'production',
+          replacement: 'scheduled',
+        },
+      })
+      return fix
+    }
+    const { h } = started(
+      {
+        script: { lead: [] },
+        incident: () => {
+          throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+        },
+      },
+      heardStopping,
+    )
+    const prompt = await firstPrompt(h)
+    expect(prompt).toMatch(/no record of why/)
   })
 
   it("a dry run's fix whose sign-in answered says what the app answered at its sign-in address", async () => {

@@ -125,6 +125,26 @@ export interface RunDetail {
    * restart under its work (`interruptedOnBoot`); absent on a run saved before it.
    */
   forgotten?: boolean
+  /**
+   * Minors m204: the head of main as this round last knew it — read at its first tree, and moved by
+   * each commit of its own (the lead's, and their words noted in `docs/plan.md`). A commit refused as
+   * leaving every file as it was, while the head has moved since, is one of the lead's that landed
+   * with its answer lost (a restart, or the connection cut after the platform wrote it). Absent on a
+   * run saved before it, until its next tree.
+   */
+  head?: string
+  /**
+   * Minors m54: the build, release and instance last seen answering on the draft address, and the
+   * commit they were built from, kept when their words send the round back to the pages: a done
+   * with nothing new committed checks it answers again, never builds the same commit twice. Absent
+   * otherwise, and on a run saved before it.
+   */
+  answering?: {
+    base: string
+    buildId: string
+    releaseId: string
+    instanceId: string
+  } | null
 }
 
 /** One question a round asked (F3 Decision 10). A secret's answer is never here. */

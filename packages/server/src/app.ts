@@ -339,7 +339,7 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       },
     })
   }
-  return (session, onAnswer) => {
+  return (session, onAnswer, signal) => {
     if (trimmed(session.baseUrl) !== trimmed(config.modelGateway))
       throw new Refused('MODEL_GATEWAY_REFUSED')
     return openAiCompatible({
@@ -348,6 +348,8 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       model: session.model,
       deadlines: ROUND_DEADLINES,
       onAnswer,
+      // Minors m60: Stop cuts an answer still streaming.
+      signal,
     })
   }
 }

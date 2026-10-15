@@ -30,6 +30,7 @@ import type { SignIn } from '../platform/sign-in.js'
 import type { Secrets } from '../platform/secrets.js'
 import type { Change, Sent, Source } from '../platform/source.js'
 import type { ProjectStream, Watch } from '../platform/stream.js'
+import { exitIncidentIn } from '../keeping/happenings.js'
 import { askAgent } from '../runtime/agent.js'
 import { run as runMoves, type Stop } from '../runtime/run.js'
 import type { ToolDef } from '../runtime/tool.js'
@@ -100,14 +101,19 @@ export interface RoundDeps {
   modelFor: (
     session: { key: string; baseUrl: string; model: string },
     onAnswer: (answered: Answered) => void,
+    /** Minors m60: aborted when the session ends (Stop): an answer still streaming is cut. */
+    signal: AbortSignal,
   ) => Model
   projects: Projects
   trace: Trace
   now: () => Date
   /** Whether the draft's sign-in starts (FE-37): the IdP took the app's request. */
   signIn: SignIn
-  /** The build's and the instance's waits (`WAITS`); a test shortens them. */
-  waits?: { pollMs: number; buildMs: number; draftMs: number }
+  /**
+   * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
+   * stalled answer's spend (`SETTLE_MS`); a test shortens them.
+   */
+  waits?: { pollMs: number; buildMs: number; draftMs: number; settleMs?: number }
 }
 
 /** Decision 9: 40 moves a step. */
@@ -130,7 +136,14 @@ const COST_EVERY_MS = 5_000
  * platform takes (M4: a build of 18 s; a deploy that cannot start answers in 91 s) is needs you,
  * waiting on Manifest.
  */
-const WAITS = { pollMs: 30_000, buildMs: 15 * 60_000, draftMs: 5 * 60_000 }
+/** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
+const SETTLE_MS = 60_000
+const WAITS: NonNullable<RoundDeps['waits']> = {
+  pollMs: 30_000,
+  buildMs: 15 * 60_000,
+  draftMs: 5 * 60_000,
+  settleMs: SETTLE_MS,
+}
 
 const NOTHING_COMMITTED =
   'Nothing is committed yet in this round: write the pages as commits first, then answer done.'
@@ -177,6 +190,8 @@ interface Live {
   token: string
   run: Run
   session: { id: string; model: Model } | null
+  /** Minors m60: aborts the session's model requests when it ends. */
+  cut: AbortController | null
   /** Sessions ended from here: a restart's are ended again, by id, at the next Carry on. */
   ended: Set<string>
   stopped: boolean
@@ -252,7 +267,10 @@ function gitRetried(source: Source): Source {
   }
 }
 
-export function createRounds(deps: RoundDeps): Rounds {
+export function createRounds(deps: RoundDeps): Rounds & {
+  /** Minors m58, for a test: how many conversations' rounds this server holds in memory. */
+  held(): number
+} {
   const { store, hub, work, sessions, builds, releases, instances } = deps
   const source = gitRetried(deps.source)
   const waits = deps.waits ?? WAITS
@@ -461,6 +479,10 @@ export function createRounds(deps: RoundDeps): Rounds {
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
   async function refreshCost(live: Live, force = false) {
+    // m58 (the review's I1): a round forgotten here and carried on since is another's to save; this
+    // one's run is stale, and saving it would undo the new leg's.
+    const now = lives.get(live.conversation.id)
+    if (now !== undefined && now !== live) return
     const at = deps.now().getTime()
     if (!force && at - live.costAt < COST_EVERY_MS) return
     live.costAt = at
@@ -529,9 +551,22 @@ export function createRounds(deps: RoundDeps): Rounds {
             : 'broken',
     })
     void refreshCost(live, true)
+    // Minors m36: that read can come before the gateway settles the spend, so once more after it,
+    // for the line the person reads while it waits on them; never for a round that is gone.
+    const later = setTimeout(() => {
+      try {
+        if (!gone(live)) void refreshCost(live, true)
+      } catch {
+        // The store closed meanwhile (a test's end, a shutdown): nothing to read it for.
+      }
+    }, waits.settleMs ?? SETTLE_MS)
+    later.unref()
   }
 
   async function endSession(live: Live) {
+    // m60: Stop never pays for an answer it no longer wants: one still streaming is cut.
+    live.cut?.abort()
+    live.cut = null
     const session = live.session
     if (session === null) return
     live.session = null
@@ -552,6 +587,9 @@ export function createRounds(deps: RoundDeps): Rounds {
       live.files = []
     }
     live.base = tree.commitSha
+    // m204: the head as the round first knew it; only its own commits move it after.
+    const d = detail(live)
+    d.head ??= tree.commitSha
     live.paths = tree.paths.map((entry) => entry.path)
     const packageJson = await source.file(
       live.token,
@@ -623,9 +661,12 @@ export function createRounds(deps: RoundDeps): Rounds {
           .some((m) => (m.body as { kind?: string }).kind === 'campus')
       )
         say(live, 'we', { kind: 'campus', round: live.run.round })
+      const cut = new AbortController()
+      live.cut = cut
       const model = deps.modelFor(
         { key: started.key, baseUrl: started.baseUrl, model: name },
         (answer) => heard(live, answer),
+        cut.signal,
       )
       live.session = {
         id: started.sessionId,
@@ -712,16 +753,35 @@ export function createRounds(deps: RoundDeps): Rounds {
         outage: null,
       }
     }
-    // F6 Decision 9: the live address stopped answering. Nothing recorded why (FE-4), and its
-    // output is never ours to read (§14): the lead looks in the code.
-    if (piece.kind === 'fix' && piece.outage !== null && live.fix === null)
+    // F6 Decision 9: the live address stopped answering, and its output is never ours to read
+    // (§14): the lead looks in the code. Minors m198: since A1 a live member that stops has an
+    // Incident; one heard in the outage's window is read, as an incident's fix reads its own.
+    if (piece.kind === 'fix' && piece.outage !== null && live.fix === null) {
+      const exitId = exitIncidentIn(store.historyOf(live.projectId), piece.outage)
+      // The review's Minor 9: a record we could not read is none, as before m198: never a stop.
+      const read =
+        exitId === null
+          ? undefined
+          : await call(live, 'listIncidents', 'production', () =>
+              instances.incident(live.token, live.projectId, 'production', exitId),
+            ).catch(() => undefined)
       live.fix = {
         environment: 'production',
-        incident: null,
-        unread: null,
+        incident:
+          read === undefined || read === 'high'
+            ? null
+            : {
+                exitReason: read.exitReason,
+                failedCheck: read.failedCheck,
+                logTail: read.logTail,
+                prompt: read.prompt,
+                diffSinceHealthy: read.diffSinceHealthy,
+              },
+        unread: read === 'high' ? 'high' : null,
         dryRun: null,
         outage: piece.outage,
       }
+    }
     if (piece.kind === 'fix' && piece.incidentId !== null && live.fix === null) {
       const incidentId = piece.incidentId
       // Where it did not start: F4's fixes were all the trying-out address's (F5 Decision 13).
@@ -840,6 +900,29 @@ export function createRounds(deps: RoundDeps): Rounds {
 
   function roundContext(live: Live): RoundContext {
     const d = detail(live)
+    const wrote = (changes: Change[]) => {
+      settle(live, changes)
+      for (const change of changes) {
+        live.files = live.files.filter((file) => file.path !== change.path)
+        if (change.op === 'delete') {
+          live.paths = live.paths.filter((path) => path !== change.path)
+          continue
+        }
+        if (!live.paths.includes(change.path)) live.paths = [...live.paths, change.path]
+        if (change.path === 'package.json') live.packageJson = parsed(change.content)
+      }
+      // W8: what it wrote stays in its view, as it is now, newest first: dropped, the lead read
+      // it again to see it, and with no memory of the commit made it again (office-hour-slots).
+      const written = changes.flatMap((change) =>
+        change.op === 'write' ? [{ path: change.path, content: change.content }] : [],
+      )
+      live.files = [...written, ...live.files]
+      for (const change of changes) live.known.add(change.path)
+      d.landed = true
+      d.unfixed = null
+      d.head = live.base
+      live.landed = changes
+    }
     return {
       token: live.token,
       projectId: live.projectId,
@@ -850,28 +933,7 @@ export function createRounds(deps: RoundDeps): Rounds {
       base: { get: () => live.base, set: (sha) => void (live.base = sha) },
       paths: () => live.paths,
       packageJson: () => live.packageJson,
-      wrote(changes) {
-        settle(live, changes)
-        for (const change of changes) {
-          live.files = live.files.filter((file) => file.path !== change.path)
-          if (change.op === 'delete') {
-            live.paths = live.paths.filter((path) => path !== change.path)
-            continue
-          }
-          if (!live.paths.includes(change.path)) live.paths = [...live.paths, change.path]
-          if (change.path === 'package.json') live.packageJson = parsed(change.content)
-        }
-        // W8: what it wrote stays in its view, as it is now, newest first: dropped, the lead read
-        // it again to see it, and with no memory of the commit made it again (office-hour-slots).
-        const written = changes.flatMap((change) =>
-          change.op === 'write' ? [{ path: change.path, content: change.content }] : [],
-        )
-        live.files = [...written, ...live.files]
-        for (const change of changes) live.known.add(change.path)
-        d.landed = true
-        d.unfixed = null
-        live.landed = changes
-      },
+      wrote,
       keep(files) {
         const paths = new Set(files.map((file) => file.path))
         live.files = [...files, ...live.files.filter((file) => !paths.has(file.path))]
@@ -907,7 +969,14 @@ export function createRounds(deps: RoundDeps): Rounds {
         live.settled = false
       },
       unchanged(changes) {
+        // m204: the head moved since the round last knew it, and every file is as this commit
+        // writes it: a commit of the lead's landed with its answer lost (or someone made the same).
+        if (d.head !== undefined && live.base !== d.head) {
+          wrote(changes)
+          return true
+        }
         settle(live, changes)
+        return false
       },
       theirWords: () => theirWords(live),
       cannot(what) {
@@ -1144,6 +1213,8 @@ export function createRounds(deps: RoundDeps): Rounds {
           changes: [{ op: 'write', path: PLAN_FILE, content: markdown }],
         })
         live.base = made.commitSha
+        // m204: our own commit moves the head the round knows.
+        detail(live).head = made.commitSha
         live.plan = markdown
         live.known.delete(PLAN_FILE)
         // W8 (the review's Minor 2): nor shown as it was.
@@ -1191,6 +1262,16 @@ export function createRounds(deps: RoundDeps): Rounds {
       // W8: what failed stays in the lead's view until a commit lands, past this one move.
       d.unfixed = last?.report ?? null
     }
+    // m54: their words, after it answered: what answered is kept for a done with nothing new.
+    d.answering =
+      !fix && d.buildId !== null && d.releaseId !== null && d.instanceId !== null
+        ? {
+            base: live.base,
+            buildId: d.buildId,
+            releaseId: d.releaseId,
+            instanceId: d.instanceId,
+          }
+        : null
     d.buildId = null
     d.releaseId = null
     d.instanceId = null
@@ -1310,6 +1391,24 @@ export function createRounds(deps: RoundDeps): Rounds {
   /** BUILDING IT: build.succeeded for the build startBuild answered, by its id (Decision 5). */
   async function build(live: Live): Promise<Outcome> {
     const d = detail(live)
+    // m54: nothing committed since it last answered: check it answers again, never build it twice.
+    const answering = d.answering
+    if (d.buildId === null && answering != null && answering.base === live.base) {
+      d.answering = null
+      // The review's Minor 4: only while that instance still serves the draft (their agent may
+      // have put another there); else built afresh, never a failed try of ours.
+      const listed = await call(live, 'listInstances', 'sandbox', () =>
+        instances.list(live.token, live.sandbox!.environmentId),
+      )
+      if (live.stopped) return STOPPED
+      const still = listed.find((one) => one.id === answering.instanceId)
+      if (still?.serving === true && still.state === 'healthy') {
+        d.buildId = answering.buildId
+        d.releaseId = answering.releaseId
+        d.instanceId = answering.instanceId
+        return next(live, 'answers')
+      }
+    }
     if (d.buildId === null) {
       const ready = await streamReady(live)
       if (ready === 'refused') return needs({ kind: 'token' })
@@ -1372,6 +1471,8 @@ export function createRounds(deps: RoundDeps): Rounds {
     const d = detail(live)
     const sandbox = live.sandbox!
     const buildId = d.buildId!
+    // A leg that finds its release made, but no instance, follows a deploy cut before it answered.
+    const resumed = d.releaseId !== null
     if (d.releaseId === null) {
       const summary = (d.account ?? d.line ?? 'The pages we wrote').slice(0, 500)
       const release = await call(live, 'createRelease', buildId, () =>
@@ -1382,6 +1483,26 @@ export function createRounds(deps: RoundDeps): Rounds {
       if (live.stopped) return STOPPED
     }
     const releaseId = d.releaseId
+    if (d.instanceId === null && resumed) {
+      // Minors m55: our deadline, or a restart, cut the deploy, and the platform may have made its
+      // instance: one read adopts it, rather than a second instance of the same release.
+      const listed = await call(live, 'listInstances', 'sandbox', () =>
+        instances.list(live.token, sandbox.environmentId),
+      )
+      const made = listed.find(
+        (one) =>
+          one.releaseId === releaseId &&
+          one.state !== 'gone' &&
+          one.state !== 'destroying',
+      )
+      if (made !== undefined) {
+        d.instanceId = made.id
+        if (made.state === 'healthy' || made.state === 'failed')
+          live.instances.set(made.id, made.state === 'healthy')
+        save(live)
+      }
+      if (live.stopped) return STOPPED
+    }
     if (d.instanceId === null) {
       const instance = await call(live, 'deploy', 'sandbox', () =>
         releases.deploy(live.token, live.projectId, releaseId),
@@ -1646,6 +1767,13 @@ export function createRounds(deps: RoundDeps): Rounds {
     store.saveRun(live.run)
     live.running = false
     publishState(hub, store, store.setState(live.conversation.id, state))
+    // Minors m58: a round built or stopped is forgotten here (what it read, its files): a Carry on
+    // or the next round reads afresh from what was saved.
+    if (
+      (final.kind === 'done' || final.kind === 'stopped') &&
+      lives.get(live.conversation.id) === live
+    )
+      lives.delete(live.conversation.id)
     // m18: built, the cost is read once more: the last answers can fall inside the 5 s between
     // reads, and nothing reads it after the round. After `done` is said, so it never waits on it
     // (the review).
@@ -1700,6 +1828,7 @@ export function createRounds(deps: RoundDeps): Rounds {
       token,
       run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
       session: null,
+      cut: null,
       ended: new Set(),
       stopped: false,
       running: false,
@@ -1756,6 +1885,7 @@ export function createRounds(deps: RoundDeps): Rounds {
   }
 
   return {
+    held: () => lives.size,
     start(conversation, token) {
       const run = newRun(conversation, 'working')
       store.saveRun(run)
@@ -1794,6 +1924,7 @@ export function createRounds(deps: RoundDeps): Rounds {
           d.buildId = null
           d.releaseId = null
           d.instanceId = null
+          d.answering = null
           break
         }
         case 'conflict':
@@ -1912,6 +2043,8 @@ export function createRounds(deps: RoundDeps): Rounds {
       if (live !== undefined) {
         live.stopped = true
         void endSession(live)
+        // m58: a round stopped from needing them is forgotten here too; Carry on reads afresh.
+        lives.delete(conversation.id)
       }
       run.status = 'stopped'
       run.detail = {
@@ -1928,6 +2061,17 @@ export function createRounds(deps: RoundDeps): Rounds {
         const detail = run.detail === null ? null : { ...run.detail, forgotten: false }
         store.saveRun({ ...run, status: 'interrupted', detail })
         store.setState(run.conversationId, 'building')
+      }
+      // Minors m56: one still `agreed` never reached its round (a crash between the Yes and its
+      // start), so it held its app with no way out: interrupted, as one that reached the front of
+      // the line with no token (no work was under way), so Carry on starts it.
+      for (const conversation of store.agreedConversations()) {
+        const run = newRun(conversation, 'interrupted')
+        store.saveRun({
+          ...run,
+          detail: { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true },
+        })
+        store.setState(conversation.id, 'building')
       }
     },
 

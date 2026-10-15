@@ -224,6 +224,11 @@ export function openAiCompatible(options: {
   deadlines?: Deadlines
   /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
   onAnswer?: (answered: Answered) => void
+  /**
+   * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
+   * for what streamed, as a stall is; one not yet sent is never sent.
+   */
+  signal?: AbortSignal
 }): Model {
   const {
     baseUrl,
@@ -233,6 +238,7 @@ export function openAiCompatible(options: {
     fetch: send = (input, init) => globalThis.fetch(input, init),
     deadlines = ASKING_DEADLINES,
     onAnswer,
+    signal: outside,
   } = options
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
   return {
@@ -250,12 +256,16 @@ export function openAiCompatible(options: {
       return answered(
         async () => {
           const started = Date.now()
+          if (outside?.aborted === true) throw new ModelError('MODEL_UNREACHABLE')
           const cut = new AbortController()
           let why: 'quiet' | 'ceiling' | null = null
           const stop = (reason: 'quiet' | 'ceiling') => {
             why ??= reason
             cut.abort()
           }
+          // m60: Stop cuts it as our own deadlines do; a broken answer says how much came.
+          const stopped = () => cut.abort()
+          outside?.addEventListener('abort', stopped, { once: true })
           let chars = 0
           let firstWordMs: number | null = null
           // W8: when the last chunk came once words or reasoning began, and the longest quiet since.
@@ -360,6 +370,7 @@ export function openAiCompatible(options: {
           } finally {
             clearTimeout(quiet)
             clearTimeout(ceiling)
+            outside?.removeEventListener('abort', stopped)
           }
         },
         schema,

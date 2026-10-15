@@ -749,6 +749,56 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     expect(heard).toEqual([])
   })
 
+  it('m60: an outside signal (Stop) aborts the request mid-answer: what came counted, never asked again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const gateway = paced()
+    const stop = new AbortController()
+    const heard: Answered[] = []
+    const model = openAiCompatible({
+      baseUrl: 'http://gateway.test/v1',
+      key: KEY,
+      model: 'default-chat-large',
+      fetch: gateway.fetch,
+      deadlines: ROUND_DEADLINES,
+      onAnswer: (a) => heard.push(a),
+      signal: stop.signal,
+    })
+    const result = model.complete('lead', Guess, MESSAGES).then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error: error as ModelError }),
+    )
+    await vi.advanceTimersByTimeAsync(2_000)
+    gateway.words('{"restatement":')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(gateway.requests[0]!.signal.aborted).toBe(false)
+    stop.abort()
+    const { error } = (await result) as { error: ModelError }
+    expect(gateway.requests[0]!.signal.aborted).toBe(true)
+    expect(error).toBeInstanceOf(ModelError)
+    expect(error.code).toBe('MODEL_UNREACHABLE')
+    expect(error.received?.chars).toBe('{"restatement":'.length)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(gateway.requests).toHaveLength(1)
+    expect(heard).toEqual([])
+  })
+
+  it('m60: a signal already aborted sends nothing', async () => {
+    const gateway = paced()
+    const stop = new AbortController()
+    stop.abort()
+    const model = openAiCompatible({
+      baseUrl: 'http://gateway.test/v1',
+      key: KEY,
+      model: 'default-chat-large',
+      fetch: gateway.fetch,
+      signal: stop.signal,
+    })
+    await expect(model.complete('lead', Guess, MESSAGES)).rejects.toBeInstanceOf(
+      ModelError,
+    )
+    expect(gateway.requests).toHaveLength(0)
+  })
+
   it('no first word by 120 s: MODEL_STALLED with no first word, the request aborted', async () => {
     const gateway = paced()
     const result = asked(gateway)

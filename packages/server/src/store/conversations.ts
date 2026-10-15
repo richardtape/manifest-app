@@ -75,6 +75,11 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
   waitingOn(projectId: string): Conversation[]
   /** The apps with a conversation waiting (a restart starts each one's next). */
   waitingProjects(): string[]
+  /**
+   * Minors m56: every conversation still `agreed`, the moment between a *Yes* and its round's start:
+   * at a restart, one is left there only by a crash in that tick (or a row from before F3).
+   */
+  agreedConversations(): Conversation[]
   /** The person's conversation whose round deployed this instance, by its run's detail. */
   conversationForInstance(
     projectId: string,

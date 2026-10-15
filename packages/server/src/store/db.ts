@@ -193,6 +193,13 @@ export function openStore(file: string): Store {
       return rows.map((row) => row.project_id)
     },
 
+    agreedConversations() {
+      const rows = db
+        .prepare(`select * from conversations where state = 'agreed' order by rowid`)
+        .all() as unknown as ConversationRow[]
+      return rows.map(conversationOf)
+    },
+
     conversationForInstance(projectId, instanceId, personId) {
       const row = db
         .prepare(

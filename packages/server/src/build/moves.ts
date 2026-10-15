@@ -49,7 +49,11 @@ export interface RoundContext {
    */
   propose(proposal: { changes: Change[]; summary: string }): void
   /** A commit refused as leaving every file as it was: those files are already as proposed. */
-  unchanged(changes: Change[]): void
+  /**
+   * A commit refused as leaving every file as it was (`SOURCE_NOTHING_TO_COMMIT`): true when it
+   * counts as landed (minors m204: the head moved since the round last knew it).
+   */
+  unchanged(changes: Change[]): boolean
   /** Their description, their messages, their answers: whose emails staff may be (Decision 13). */
   theirWords(): string[]
   /**
@@ -185,8 +189,15 @@ const commit = defineTool({
           ].join('\n'),
           refused: error.code,
         }
-      if (error instanceof PlatformRefusal && error.code === 'SOURCE_NOTHING_TO_COMMIT')
+      if (
+        error instanceof PlatformRefusal &&
+        error.code === 'SOURCE_NOTHING_TO_COMMIT' &&
         context.unchanged(changes)
+      )
+        return {
+          report:
+            'These files are already as this commit writes them: a commit of yours landed, though its answer never reached us. It counts as committed.',
+        }
       if (error instanceof PlatformRefusal && ANSWERABLE[error.code] !== undefined)
         return {
           report: `The platform refused this commit, and nothing was written (${error.code}): ${ANSWERABLE[error.code]}.`,

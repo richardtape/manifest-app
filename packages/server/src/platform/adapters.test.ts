@@ -972,6 +972,7 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
           model: 'default-chat-large',
         },
         () => undefined,
+        new AbortController().signal,
       )
     expect(await firstWordWait(model)).toEqual({
       abortedAt: 120_000,

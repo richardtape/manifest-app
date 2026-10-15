@@ -112,7 +112,7 @@ function roundContext(over: Partial<RoundContext> = {}) {
     cannot: (what) => void cannot.push(what),
     account: (sentence) => void accounts.push(sentence),
     propose: (proposal) => void proposals.push(proposal),
-    unchanged: () => undefined,
+    unchanged: () => false,
     // Every file read as it is now, unless a test says otherwise (F4's `unread`).
     known: () => true,
     askCwl: async (brief) => {
@@ -981,6 +981,42 @@ describe("the lead's view (Decision 3)", () => {
     expect(user).toMatch(/Look in the code/)
     expect(user).not.toMatch(/did not start|cannot read why|dry run/)
     expect(user).toContain(CHANGE_PARAGRAPH)
+  })
+
+  it('m198: an outage’s fix with its exit’s record: what Manifest recorded, never "no record"; unread at high, said so', () => {
+    const outage = { from: '2026-10-01T17:03:00.000Z', to: '2026-10-01T17:07:00.000Z' }
+    const user = said({
+      ...view([]),
+      fix: {
+        environment: 'production',
+        incident: {
+          exitReason: 'the process exited with code 137',
+          failedCheck: 'liveness: GET /healthz',
+          logTail: 'FATAL ERROR: JavaScript heap out of memory',
+          prompt: 'The application ran out of memory.',
+          diffSinceHealthy: 'nothing',
+        },
+        unread: null,
+        dryRun: null,
+        outage,
+      },
+    })
+    expect(user).toMatch(/stopped answering on its live address/)
+    expect(user).toMatch(/Manifest saw it stop, and recorded this:/)
+    expect(user).toContain('FATAL ERROR: JavaScript heap out of memory')
+    expect(user).not.toMatch(/no record of why|did not start/)
+    const unread = said({
+      ...view([]),
+      fix: {
+        environment: 'production',
+        incident: null,
+        unread: 'high',
+        dryRun: null,
+        outage,
+      },
+    })
+    expect(unread).toMatch(/Manifest saw it stop, but we cannot read its record/)
+    expect(unread).not.toMatch(/no record of why/)
   })
 
   it('a first round has no change and no fix, and no change paragraph', () => {
