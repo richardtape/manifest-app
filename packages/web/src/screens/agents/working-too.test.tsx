@@ -227,6 +227,8 @@ describe('AtWork (design §5e)', () => {
     ).toBeTruthy()
   })
 
+  // A guard, green on the old code too (its one read waited for every build): red under its control
+  // (the read before's state dropped at each read), so the line never flickers off as it reads.
   it('m215: at the next read, a build said running stays so until its new read answers, then that answer counts', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     let answer: (build: Schemas['Build']) => void = () => undefined

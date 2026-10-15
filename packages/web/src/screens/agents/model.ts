@@ -134,6 +134,10 @@ export function saidOf(
 ): Said | null {
   switch (object.kind) {
     case 'member': {
+      // Minors m147: a role the contract adds later is said by the platform's summary, as an
+      // unknown kind is, never as a helper.
+      const role: string = object.role
+      if (role !== 'owner' && role !== 'collaborator') return null
       const { who, ...rest } = personOf(object.person)
       return object.person.member !== null
         ? { act: o.member(who, object.role, app), ...rest }

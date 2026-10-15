@@ -13,6 +13,7 @@ import type {
   TheirAgent,
 } from '@manifest-app/server/progress'
 import { noticeRefusal } from '../not-open.js'
+import { refusalOf, type Refusal } from '../platform/refusal.js'
 
 /**
  * OUR OWN API (`/api/*`), FROM THE PAGE: this file is its one caller, as src/platform/ is
@@ -110,6 +111,18 @@ export class OurRefusal extends Error {
     super(status === null ? code : `${code} (${status})`)
     this.name = 'OurRefusal'
   }
+}
+
+/**
+ * A READ OUR SERVER REFUSED, SAID AS THE PLATFORM'S ARE (`refusalOf`); its 401 is the shell's. Shared
+ * by every screen that reads both (minors m216: *Agents* and an agent's page), never one screen's.
+ */
+export function refusalFrom(error: unknown): Refusal {
+  if (!(error instanceof OurRefusal)) return refusalOf(error)
+  if (error.status === 401) return { kind: 'signed-out' }
+  return error.status === null
+    ? { kind: 'unreachable' }
+    : { kind: 'refused', code: error.code, status: error.status }
 }
 
 /**

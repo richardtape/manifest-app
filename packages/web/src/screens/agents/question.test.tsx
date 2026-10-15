@@ -502,6 +502,36 @@ describe('what it would act on (Task 15, FE-5 (a): PendingAction.object, contrac
     asEver()
   })
 
+  it('m149: an environment kind the contract adds later is said by the platform’s summary', () => {
+    open(stage(), {
+      action: asking({
+        summary: 'Deploy a release',
+        object: {
+          kind: 'deploy',
+          release: { id: '60000000-0000-4000-8000-000000000001', commitSha: SHA },
+          environment: { id: '70000000-0000-4000-8000-000000000001', kind: 'preview' },
+        } as unknown as Schemas['PendingObject'],
+      }),
+    })
+    expect(lead()).toBe("Your agent 'Claude Code' asked: Deploy a release")
+    expect(screen.getByText('Deploy a release').className).toContain('mono')
+  })
+
+  it('m147: a role the contract adds later is said by the platform’s summary, never “a helper”', () => {
+    open(stage(), {
+      action: asking({
+        summary: 'Add a member to a project',
+        object: {
+          kind: 'member',
+          person: sam,
+          role: 'viewer',
+        } as unknown as Schemas['PendingObject'],
+      }),
+    })
+    expect(lead()).toBe("Your agent 'Claude Code' asked: Add a member to a project")
+    expect(document.body.textContent).not.toMatch(/helper/)
+  })
+
   it('o’s words hold no machinery, unknowns included', () => {
     const all = [
       o.member('Sam Helper', 'owner', PROJECT.name),

@@ -6,7 +6,7 @@ import { capabilitiesOf, FIRST, PRESETS } from './presets.js'
  * F7 TASK 4: PRESET PERMISSIONS, MANIFEST'S LAYER (design §2b, Rich's Q2; D7.8, D7.9). Three
  * choices on *Let an agent of your own in*: *Build and try it out* first and chosen, *Only look at
  * it*, and *Choose for yourself* (the eleven boxes, nothing ticked), replacing F6b's *"nothing
- * ticked"*. Each preset is what [Make it] sends, in `MINTABLE`'s order.
+ * ticked"*. Each preset is what [Make it] sends, in its own order (minors m223); the boxes in `MINTABLE`'s.
  */
 const BUILD = [
   'project:read',
@@ -68,9 +68,9 @@ describe('PRESETS (design §2b, Q2)', () => {
 })
 
 describe('capabilitiesOf: what [Make it] sends', () => {
-  it('a preset: its set, in MINTABLE’s order, whatever is ticked', () => {
+  it('a preset: its set, in its own order (the order its sentence says it: minors m223), whatever is ticked', () => {
     const sent = capabilitiesOf('build', new Set(['agent:session', 'secret:write']))
-    expect(sent).toEqual(MINTABLE.filter((capability) => BUILD.includes(capability)))
+    expect(sent).toEqual(BUILD)
     expect(capabilitiesOf('look', new Set(['source:write']))).toEqual([
       'project:read',
       'output:read',

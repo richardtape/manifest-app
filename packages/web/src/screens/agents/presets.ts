@@ -12,7 +12,11 @@ import { MINTABLE, type Capability } from './model.js'
  */
 export type PresetKey = 'build' | 'look' | 'choose'
 
-export const PRESETS: { key: PresetKey; capabilities: readonly Capability[] | null }[] = [
+/** Each preset's set in its own order: the order its sentence says it, and so its row (m223). */
+export const PRESETS: readonly {
+  key: PresetKey
+  capabilities: readonly Capability[] | null
+}[] = [
   {
     key: 'build',
     capabilities: [
@@ -31,12 +35,16 @@ export const PRESETS: { key: PresetKey; capabilities: readonly Capability[] | nu
 
 export const FIRST: PresetKey = 'build'
 
-/** What [Make it] sends: the preset's set, or the boxes ticked, each in MINTABLE's order. */
+/**
+ * What [Make it] sends: the preset's set in its own order (minors m223: the platform keeps the order
+ * sent, and the row says them in it, as the preset's sentence does), or the boxes ticked in MINTABLE's
+ * order.
+ */
 export function capabilitiesOf(
   preset: PresetKey,
   ticked: ReadonlySet<string>,
 ): Capability[] {
   const set = PRESETS.find(({ key }) => key === preset)?.capabilities ?? null
-  const sent: ReadonlySet<string> = set === null ? ticked : new Set(set)
-  return MINTABLE.filter((capability) => sent.has(capability))
+  if (set !== null) return [...set]
+  return MINTABLE.filter((capability) => ticked.has(capability))
 }

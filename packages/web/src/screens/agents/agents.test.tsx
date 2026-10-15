@@ -728,15 +728,16 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
     await press(button(m.button))
     const [body] = minted(s)
     expect(Object.keys(body!).sort()).toEqual(['capabilities', 'expiresInDays', 'name'])
+    // Minors m223: in the preset's own order, so its row says them as its sentence did.
     expect(body).toEqual({
       name: 'Claude Code',
       capabilities: [
         'project:read',
         'source:write',
-        'output:read',
         'build:create',
         'release:create',
         'release:deploy',
+        'output:read',
       ],
       expiresInDays: 30,
     })
@@ -916,6 +917,9 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
     expect(alert.textContent).toMatch(/[0-9A-F]{4}-[0-9A-F]{4}/)
     expect(s.called('keepAgent')).toEqual([])
     expect((screen.getByLabelText(m.name) as HTMLInputElement).value).toBe('My agent')
+    // Minors m220: the choice and its ticks as they were left.
+    expect((preset(m.presets.choose.title) as HTMLInputElement).checked).toBe(true)
+    expect((box('project:read') as HTMLInputElement).checked).toBe(true)
     await waitFor(() => expect(document.activeElement).toBe(button(m.button)))
   })
 
@@ -930,12 +934,17 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
 })
 
 describe('our sentences never say their tool’s language (F7, Q1; the plan’s Global Constraints)', () => {
-  /** Every string in `words.agents`, and every sentence its functions make from a sample. */
+  /**
+   * Every string in `words.agents`, every sentence its functions make from a sample, and each
+   * function's source, so a word on a branch the sample never takes is read too (minors m221, as
+   * `words.test.ts`'s `sentences` reads them).
+   */
   const said = (value: unknown): string[] => {
     if (typeof value === 'string') return [value]
     if (typeof value === 'function')
       return [
         String((value as (...parts: unknown[]) => unknown)('Sam', 'Claude Code', 3)),
+        value.toString(),
       ]
     if (value === null || typeof value !== 'object') return []
     return Object.values(value).flatMap(said)
@@ -1011,6 +1020,49 @@ describe('which version a question names (Task 15, D15.3; FE-5 (a))', () => {
     })
     open(s)
     await waitFor(() => expect(s.expire).toHaveBeenCalled())
+  })
+
+  it('m146 (and m149’s untested re-read): its day kept across reads — read once, and an answer’s read again never turns it into “a version”', async () => {
+    const s = stage({
+      questions: [
+        asksToDeploy('40000000-0000-4000-8000-000000000011'),
+        asksToDeploy('40000000-0000-4000-8000-000000000012'),
+      ],
+      releases: { [R1]: '2026-09-18T22:12:00Z' },
+    })
+    open(s)
+    expect(await leads()).toHaveLength(2)
+    // A later read of the release would fail: it is never asked again.
+    s.platform.getRelease = () =>
+      Promise.reject(refused(503, 'PLATFORM_UNAVAILABLE')) as never
+    const [first] = document.querySelectorAll<HTMLElement>('.agents__question')
+    await press(within(first!).getByRole('button', { name: a.question.no }))
+    await waitFor(() =>
+      expect(document.querySelectorAll('.agents__question')).toHaveLength(1),
+    )
+    expect(await leads()).toEqual([
+      "Your agent 'Claude Code' asked to let your students have the version from 18 September, 3:12pm.",
+    ])
+    expect(document.body.textContent).not.toContain(
+      "We couldn't read which version just now.",
+    )
+    expect(s.called('getRelease')).toEqual([[R1]])
+  })
+
+  it('m146: a release read only once the questions answer, never waiting on the page’s other reads', async () => {
+    let members: (list: Schemas['Member'][]) => void = () => undefined
+    const s = stage({
+      questions: [asksToDeploy('40000000-0000-4000-8000-000000000011')],
+      releases: { [R1]: '2026-09-18T22:12:00Z' },
+    })
+    s.platform.listMembers = () =>
+      new Promise((resolve) => {
+        members = resolve
+      })
+    open(s)
+    await waitFor(() => expect(s.called('getRelease')).toEqual([[R1]]))
+    members(MEMBERS)
+    expect(await leads()).toHaveLength(1)
   })
 
   it('no question names a release: nothing read', async () => {

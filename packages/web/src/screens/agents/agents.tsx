@@ -1,9 +1,9 @@
 import type { Schemas } from '@manifest/contract'
 import { Button, Card, Choice, Disclosure, FormField } from '@manifest-app/ui'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { OurRefusal, type Ours } from '../../ours/api.js'
+import { refusalFrom, type Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
-import { refusalOf, type Refusal } from '../../platform/refusal.js'
+import { refusalOf } from '../../platform/refusal.js'
 import { linkTo, remember, type Then } from '../../router.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
@@ -49,15 +49,6 @@ type Pressing = { kind: 'revoke'; tokenId: string } | { kind: 'make' }
 type Said =
   | { where: 'revoke'; kind: 'words'; text: string }
   | { where: 'revoke' | 'make'; kind: 'notice'; notice: Notice; couldnt: string }
-
-/** A read our server refused is said as the platform's are; its 401 is the shell's. */
-export function refusalFrom(error: unknown): Refusal {
-  if (!(error instanceof OurRefusal)) return refusalOf(error)
-  if (error.status === 401) return { kind: 'signed-out' }
-  return error.status === null
-    ? { kind: 'unreachable' }
-    : { kind: 'refused', code: error.code, status: error.status }
-}
 
 /** What a token may do: our words, an unknown one by its name in mono; "a, b and c". */
 function mayOf(capabilities: string[]): ReactNode {
@@ -182,59 +173,65 @@ export function Agents({
     }
   }, [])
 
+  // Minors m146: each release's day, once read, for the page's life: a version's day never changes
+  // (m139's rule), so a read again never asks for it, nor loses it to a failure.
+  const releaseDays = useRef(new Map<string, string>())
+
   useEffect(() => {
     let current = true
-    Promise.all([
-      platform.listTokens(project.id),
-      ours.minted(project.id),
-      platform.listPendingActions(project.id),
-      // Who made each, by name (FE-49's `mintedBy` is an id).
-      platform.listMembers(project.id),
-    ])
-      .then(async (read) => {
-        // F6b TASK 15 (D15.3): which version each deploy question names, by its release's day; a
-        // read that fails is no day (the card says so), and signed out is the page's own.
-        const days = await Promise.all(
-          releasesAsked(read[2]).map((releaseId) =>
+    const pending = platform.listPendingActions(project.id)
+    // F6b TASK 15 (D15.3): which version each deploy question names, by its release's day, read as
+    // soon as the questions answer (m146); a read that fails is no day (the card says so), and
+    // signed out is the page's own.
+    const read = pending.then((actions) =>
+      Promise.all(
+        releasesAsked(actions)
+          .filter((releaseId) => !releaseDays.current.has(releaseId))
+          .map((releaseId) =>
             platform.getRelease(releaseId).then(
-              (release): [string, string | null] => [releaseId, release.createdAt],
-              (error: unknown): [string, string | null] => {
+              (release) => void releaseDays.current.set(releaseId, release.createdAt),
+              (error: unknown) => {
                 if (refusalOf(error).kind === 'signed-out') throw error
-                return [releaseId, null]
               },
             ),
           ),
+      ),
+    )
+    Promise.all([
+      platform.listTokens(project.id),
+      ours.minted(project.id),
+      pending,
+      // Who made each, by name (FE-49's `mintedBy` is an id).
+      platform.listMembers(project.id),
+      read,
+    ]).then(
+      ([tokens, kept, actions, members]) => {
+        if (!current) return
+        const released = new Map(
+          releasesAsked(actions).map((releaseId) => [
+            releaseId,
+            releaseDays.current.get(releaseId) ?? null,
+          ]),
         )
-        return [...read, new Map(days)] as const
-      })
-      .then(
-        ([tokens, kept, actions, members, released]) =>
-          current &&
-          setLoaded({
-            state: 'ready',
-            rows: rowsOf(tokens, kept, members, clock.current()),
-            questions: askingOf(
-              actions,
-              tokens,
-              members,
-              me.id,
-              clock.current(),
-              released,
-            ),
-          }),
-        (error: unknown) => {
-          if (!current) return
-          const refusal = refusalFrom(error)
-          if (refusal.kind === 'signed-out') return expire()
-          // THE REVIEW'S MINOR 2: a read again that fails never takes away what is drawn: a key just
-          // made is shown only this once.
-          setLoaded((before) =>
-            before.state === 'ready'
-              ? { ...before, stale: refusal }
-              : { state: 'trouble', trouble: refusal },
-          )
-        },
-      )
+        setLoaded({
+          state: 'ready',
+          rows: rowsOf(tokens, kept, members, clock.current()),
+          questions: askingOf(actions, tokens, members, me.id, clock.current(), released),
+        })
+      },
+      (error: unknown) => {
+        if (!current) return
+        const refusal = refusalFrom(error)
+        if (refusal.kind === 'signed-out') return expire()
+        // THE REVIEW'S MINOR 2: a read again that fails never takes away what is drawn: a key just
+        // made is shown only this once.
+        setLoaded((before) =>
+          before.state === 'ready'
+            ? { ...before, stale: refusal }
+            : { state: 'trouble', trouble: refusal },
+        )
+      },
+    )
     return () => {
       current = false
     }
@@ -666,10 +663,11 @@ export function Agents({
               labelledBy="agents-may"
               value={preset}
               options={PRESETS.map(({ key }) => {
-                const said: { title: string; note?: string } = m.presets[key]
+                // Minors m222: never `said`, the refusal's state in this component.
+                const one: { title: string; note?: string } = m.presets[key]
                 return {
-                  title: said.title,
-                  ...(said.note === undefined ? {} : { note: said.note }),
+                  title: one.title,
+                  ...(one.note === undefined ? {} : { note: one.note }),
                   value: key,
                 }
               })}

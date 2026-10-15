@@ -5,8 +5,10 @@ import {
   newReference,
   OurRefusal,
   ourReported,
+  refusalFrom,
   reportProblem,
 } from './api.js'
+import { ManifestApiError } from '@manifest/contract'
 
 /**
  * OUR OWN API, FROM THE PAGE: its one caller. `reportProblem` is Decision 11's browser half:
@@ -16,6 +18,34 @@ import {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('refusalFrom (minors m216: shared, never one screen’s)', () => {
+  it('ours as the platform’s are: 401 is signed out, nothing answering unreachable, else its code', () => {
+    expect(refusalFrom(new OurRefusal('UNAUTHENTICATED', 401))).toEqual({
+      kind: 'signed-out',
+    })
+    expect(refusalFrom(new OurRefusal('UNREACHABLE', null))).toEqual({
+      kind: 'unreachable',
+    })
+    expect(refusalFrom(new OurRefusal('NOT_FOUND', 404))).toEqual({
+      kind: 'refused',
+      code: 'NOT_FOUND',
+      status: 404,
+    })
+  })
+
+  it('the platform’s by its own reading', () => {
+    expect(
+      refusalFrom(
+        new ManifestApiError(
+          401,
+          { error: { code: 'X', message: 'x' } } as never,
+          'test',
+        ),
+      ),
+    ).toEqual({ kind: 'signed-out' })
+  })
 })
 
 describe('reportProblem (Decision 11)', () => {

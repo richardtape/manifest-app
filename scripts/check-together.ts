@@ -493,12 +493,18 @@ try {
     expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
   })
 
-  // 6. Their agent's question: a need for each member, an owner's to answer.
+  // 6. Their agent's question: a need for each member, an owner's to answer. As 1.8.0 sends it
+  //    (FE-53, minors m149): its own end, and its maker (one no member is, so it is "an agent").
   const pendingActionId = randomUUID()
+  const asksUntil = new Date(Date.now() + 86_400_000).toISOString()
   emit(APP.projectId, 'pending_action.created', {
     action: 'members:manage',
     tokenId: randomUUID(),
     pendingActionId,
+    object: null,
+    expiresAt: asksUntil,
+    tokenExpiresAt: asksUntil,
+    tokenMintedBy: randomUUID(),
   })
   type Needs = { needs: { kind: string; pendingActionId?: string; owner?: boolean }[] }
   const askingOf = async (who: Person) =>
