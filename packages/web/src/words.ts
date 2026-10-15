@@ -1763,6 +1763,28 @@ export const words = {
       name: 'What do you call it?',
       nameHint: 'Only so you can tell them apart later.',
       may: 'What may it do?',
+      /**
+       * F7 TASK 4 (design §2b, Rich's Q2): what the key may do on Manifest, three choices, the first
+       * chosen; each preset's sentence says its set in the capabilities' words. *Choose for
+       * yourself* shows the eleven boxes, nothing ticked, and names their group.
+       */
+      presets: {
+        build: {
+          title: 'Build and try it out',
+          note: 'It may read the app, change its code, build it, make a version, put a version on the draft or trying-out address, and read what it printed.',
+        },
+        look: {
+          title: 'Only look at it',
+          note: 'It may read the app and what it printed.',
+        },
+        choose: { title: 'Choose for yourself' },
+      },
+      /**
+       * F7 TASK 4 (design §2d): above [Make it], which powers always come back as a question —
+       * D24's two that a token's requests raise today, and the person's own three.
+       */
+      powers: (app: string) =>
+        `Whatever you choose, it never lets your students have a new version, or changes who's on ${app}, by itself: it asks, and an owner answers here. Going live, switching it off and deleting it stay yours.`,
       long: 'How long should it last?',
       days: (n: number) => `${n} days`,
       button: 'Make it',

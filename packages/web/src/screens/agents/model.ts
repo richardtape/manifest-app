@@ -10,7 +10,8 @@ import { words } from '../../words.js'
  */
 export const CAPABILITY_WORDS: Record<string, string> = words.agents.capabilities
 
-type Capability = Schemas['MintTokenRequest']['capabilities'][number]
+/** What a token may do, as `mintToken` takes it (F7 Task 4: the presets name theirs by it). */
+export type Capability = Schemas['MintTokenRequest']['capabilities'][number]
 
 /** The eleven a person may mint, in the platform's order: *Let an agent of your own in*'s boxes. */
 export const MINTABLE: readonly Capability[] = [

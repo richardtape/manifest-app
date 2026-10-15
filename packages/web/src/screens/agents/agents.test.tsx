@@ -596,50 +596,182 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
 
 describe('Let an agent of your own in (Review Focus 4)', () => {
   const m = a.make
-  const fill = (name: string, capabilities: string[], days?: number) => {
+  /** A preset's radio, by its title (its sentence follows in the same label). */
+  const preset = (title: string) =>
+    screen.getByRole('radio', { name: (said) => said.startsWith(title) })
+  const box = (capability: string) =>
+    screen.getByRole('checkbox', { name: a.capabilities[capability]! })
+  const named = (name: string) =>
     fireEvent.change(screen.getByLabelText(m.name), { target: { value: name } })
-    for (const capability of capabilities)
-      fireEvent.click(screen.getByRole('checkbox', { name: a.capabilities[capability]! }))
+  /** A name; then, where boxes are given, *Choose for yourself* and those ticked; then the days. */
+  const fill = (name: string, capabilities?: string[], days?: number) => {
+    named(name)
+    if (capabilities !== undefined) {
+      fireEvent.click(preset(m.presets.choose.title))
+      for (const capability of capabilities) fireEvent.click(box(capability))
+    }
     if (days !== undefined)
       fireEvent.click(screen.getByRole('radio', { name: m.days(days) }))
   }
+  const ready = () => !(button(m.button) as HTMLButtonElement).disabled
+  const minted = (s: ReturnType<typeof stage>) =>
+    s.called('mintToken').map((call) => call[1] as Schemas['MintTokenRequest'])
 
-  it('a name, each capability a box in words, and 7, 30 or 90 days', async () => {
+  it('what it may do: three choices, Build and try it out first and chosen, each preset with its sentence (F7 Task 4, Q2)', async () => {
     open(stage())
     await screen.findByRole('heading', { name: m.title })
-    const boxes = screen
-      .getAllByRole('checkbox')
-      .map((box) => box.closest('label')?.textContent)
-    expect(boxes).toEqual(MINTABLE.map((capability) => a.capabilities[capability]))
+    const may = screen.getByRole('radiogroup', { name: m.may })
     expect(
-      screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent),
+      within(may)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual([
+      `${m.presets.build.title}${m.presets.build.note}`,
+      `${m.presets.look.title}${m.presets.look.note}`,
+      m.presets.choose.title,
+    ])
+    expect((preset(m.presets.build.title) as HTMLInputElement).checked).toBe(true)
+    expect(m.presets.build.note).toBe(
+      'It may read the app, change its code, build it, make a version, put a version on the draft or trying-out address, and read what it printed.',
+    )
+    expect(m.presets.look.note).toBe('It may read the app and what it printed.')
+    // No box until they choose for themselves.
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+  })
+
+  it('Choose for yourself: the eleven boxes, each a capability in words, nothing ticked', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    fireEvent.click(preset(m.presets.choose.title))
+    const boxes = screen.getAllByRole('checkbox')
+    expect(boxes.map((one) => one.closest('label')?.textContent)).toEqual(
+      MINTABLE.map((capability) => a.capabilities[capability]),
+    )
+    expect(boxes.filter((one) => (one as HTMLInputElement).checked)).toEqual([])
+  })
+
+  it('back to a preset, the ticks are forgotten; choosing for themselves again starts with none (D7.9)', async () => {
+    const s = stage()
+    open(s)
+    await screen.findByRole('heading', { name: m.title })
+    fill('My agent', ['secret:write', 'agent:session'])
+    fireEvent.click(preset(m.presets.look.title))
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+    fireEvent.click(preset(m.presets.choose.title))
+    expect(
+      screen.getAllByRole('checkbox').filter((one) => (one as HTMLInputElement).checked),
+    ).toEqual([])
+    expect(ready()).toBe(false)
+    fireEvent.click(preset(m.presets.look.title))
+    await press(button(m.button))
+    expect(minted(s)[0]!.capabilities).toEqual(['project:read', 'output:read'])
+  })
+
+  it('7, 30 or 90 days, 30 chosen', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    const long = screen.getByRole('radiogroup', { name: m.long })
+    expect(
+      within(long)
+        .getAllByRole('radio')
+        .map((r) => r.closest('label')?.textContent),
     ).toEqual([m.days(7), m.days(30), m.days(90)])
+    expect(
+      (within(long).getByRole('radio', { name: m.days(30) }) as HTMLInputElement).checked,
+    ).toBe(true)
   })
 
   it('each group is named by its visible label, never a second copy of it (minors m116)', async () => {
     open(stage())
     await screen.findByRole('heading', { name: m.title })
-    for (const [role, said] of [
-      ['group', m.may],
-      ['radiogroup', m.long],
-    ] as const) {
-      const group = screen.getByRole(role, { name: said })
+    for (const said of [m.may, m.long]) {
+      const group = screen.getByRole('radiogroup', { name: said })
       expect(group.hasAttribute('aria-label')).toBe(false)
       const label = document.getElementById(group.getAttribute('aria-labelledby') ?? '')
       expect(label?.textContent).toBe(said)
     }
   })
 
-  it('Make it waits for a name and something it may do', async () => {
+  it('the boxes are one group, named for the choice that shows them, never a second "What may it do?"', async () => {
     open(stage())
     await screen.findByRole('heading', { name: m.title })
-    expect((button(m.button) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(preset(m.presets.choose.title))
+    const boxes = screen.getByRole('group', { name: m.presets.choose.title })
+    expect(within(boxes).getAllByRole('checkbox')).toHaveLength(MINTABLE.length)
+    expect(screen.queryAllByRole('group', { name: m.may })).toEqual([])
+  })
+
+  it('Make it waits for a name; with Build and try it out chosen, a name is enough', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    expect(ready()).toBe(false)
+    named('Claude Code')
+    expect(ready()).toBe(true)
+    named('   ')
+    expect(ready()).toBe(false)
+  })
+
+  it('Choose for yourself with nothing ticked waits; one box is enough', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
     fill('Claude Code', [])
-    expect((button(m.button) as HTMLButtonElement).disabled).toBe(true)
-    fill('', ['project:read'])
-    expect((button(m.button) as HTMLButtonElement).disabled).toBe(true)
-    fill('Claude Code', [])
-    expect((button(m.button) as HTMLButtonElement).disabled).toBe(false)
+    expect(ready()).toBe(false)
+    fireEvent.click(box('project:read'))
+    expect(ready()).toBe(true)
+  })
+
+  it('mints Build and try it out’s six, exactly { name, capabilities, expiresInDays }: no rateLimit (D7.8)', async () => {
+    const s = stage()
+    open(s)
+    await screen.findByRole('heading', { name: m.title })
+    named('Claude Code')
+    await press(button(m.button))
+    const [body] = minted(s)
+    expect(Object.keys(body!).sort()).toEqual(['capabilities', 'expiresInDays', 'name'])
+    expect(body).toEqual({
+      name: 'Claude Code',
+      capabilities: [
+        'project:read',
+        'source:write',
+        'output:read',
+        'build:create',
+        'release:create',
+        'release:deploy',
+      ],
+      expiresInDays: 30,
+    })
+  })
+
+  it('made: the form is as it first was, Build and try it out chosen and no box ticked', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    fill('My agent', ['project:read'], 7)
+    await press(button(m.button))
+    await screen.findByText(SECRET)
+    expect((preset(m.presets.build.title) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+    expect(
+      (screen.getByRole('radio', { name: m.days(30) }) as HTMLInputElement).checked,
+    ).toBe(true)
+  })
+
+  it('the powers line, above Make it: what always comes back as a question, said with the app’s name (design §2d)', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    const line = screen.getByText(m.powers(PROJECT.name))
+    expect(line.textContent).toBe(
+      "Whatever you choose, it never lets your students have a new version, or changes who's on Reading responses, by itself: it asks, and an owner answers here. Going live, switching it off and deleting it stay yours.",
+    )
+    // Above the press, in the same section, before it in the page's order.
+    const section = screen.getByRole('heading', { name: m.title }).closest('section')!
+    expect(section.contains(line)).toBe(true)
+    expect(
+      line.compareDocumentPosition(button(m.button)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // Whatever is chosen.
+    fireEvent.click(preset(m.presets.choose.title))
+    expect(screen.getByText(m.powers(PROJECT.name))).toBeTruthy()
+    expect(machineryIn(line.textContent ?? '')).toEqual([])
   })
 
   it('a name past 64 is kept, said, and waits (never cut)', async () => {
@@ -785,6 +917,29 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
     await press(button(m.button))
     await screen.findByText(SECRET)
     expect(machineryIn(prose())).toEqual([])
+  })
+})
+
+describe('our sentences never say their tool’s language (F7, Q1; the plan’s Global Constraints)', () => {
+  /** Every string in `words.agents`, and every sentence its functions make from a sample. */
+  const said = (value: unknown): string[] => {
+    if (typeof value === 'string') return [value]
+    if (typeof value === 'function')
+      return [
+        String((value as (...parts: unknown[]) => unknown)('Sam', 'Claude Code', 3)),
+      ]
+    if (value === null || typeof value !== 'object') return []
+    return Object.values(value).flatMap(said)
+  }
+  const Q1 =
+    /\b(mcp|servers?|endpoints?|headers?|bearer|tokens?|config\w*|environment variables?)\b/i
+
+  it('no word of Q1’s list in any of Agents’ words, the presets and the powers line among them', () => {
+    const all = said(a)
+    expect(all).toContain(a.make.powers('Sam'))
+    expect(all).toContain(a.make.presets.build.note)
+    expect(all.length).toBeGreaterThan(100)
+    expect(all.filter((sentence) => Q1.test(sentence))).toEqual([])
   })
 })
 

@@ -25,6 +25,7 @@ import {
   type Asking,
   type Row,
 } from './model.js'
+import { capabilitiesOf, FIRST, PRESETS, type PresetKey } from './presets.js'
 import { askedKey, askedOf, Question } from './question.js'
 
 /** People's: our server hears a closed watch a little after (FE-48's page half). */
@@ -109,6 +110,10 @@ function stopsOn(at: string, now: Date, timeZone?: string): string | null {
  * same act (FE-52; Decision 16's reject step went with it). **One of their own let in**: exactly
  * what they chose minted, its id, name and expiry handed to our server, **its key shown once and
  * sent nowhere** (Review Focus 4). Every change is the person's own call; the platform still decides.
+ * **What it may do is a preset** (F7 Task 4, Rich's Q2): *Build and try it out* first and chosen,
+ * *Only look at it*, or the eleven boxes under *Choose for yourself*, with the line above [Make it]
+ * saying what always comes back as a question, whatever they choose (design §2d). No `rateLimit` is
+ * sent (D7.8): absent is the platform's most.
  */
 export function Agents({
   platform,
@@ -146,6 +151,8 @@ export function Agents({
     { tokenId: string } | 'status' | 'made' | 'make' | null
   >(null)
   const [name, setName] = useState('')
+  const [preset, setPreset] = useState<PresetKey>(FIRST)
+  /** *Choose for yourself*'s boxes: forgotten whenever the choice changes (D7.9). */
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [days, setDays] = useState<number>(30)
   /** A press made here, an answer or any other (m107): the second sign-in's line has done its work. */
@@ -363,7 +370,8 @@ export function Agents({
 
   const trimmed = name.trim()
   const count = countOf(name, NAME_MOST)
-  const ready = trimmed !== '' && trimmed.length <= NAME_MOST && chosen.size > 0
+  const capabilities = capabilitiesOf(preset, chosen)
+  const ready = trimmed !== '' && trimmed.length <= NAME_MOST && capabilities.length > 0
 
   const make = async () => {
     begin({ kind: 'make' })
@@ -374,7 +382,7 @@ export function Agents({
         project.id,
         {
           name: trimmed,
-          capabilities: MINTABLE.filter((capability) => chosen.has(capability)),
+          capabilities,
           expiresInDays: days,
         },
         crypto.randomUUID(),
@@ -403,6 +411,7 @@ export function Agents({
     setPressing(null)
     setMade(minted.secret)
     setName('')
+    setPreset(FIRST)
     setChosen(new Set())
     setDays(30)
     setFocusOn('made')
@@ -653,23 +662,42 @@ export function Agents({
               {m.may}
             </p>
             <Choice
-              type="checkbox"
               name="agents-may"
               labelledBy="agents-may"
-              options={MINTABLE.map((capability) => ({
-                title: CAPABILITY_WORDS[capability]!,
-                value: capability,
-                checked: chosen.has(capability),
-              }))}
-              onChange={(capability) =>
-                setChosen((now) => {
-                  const next = new Set(now)
-                  if (next.has(capability)) next.delete(capability)
-                  else next.add(capability)
-                  return next
-                })
-              }
+              value={preset}
+              options={PRESETS.map(({ key }) => {
+                const said: { title: string; note?: string } = m.presets[key]
+                return {
+                  title: said.title,
+                  ...(said.note === undefined ? {} : { note: said.note }),
+                  value: key,
+                }
+              })}
+              onChange={(key) => {
+                setPreset(key as PresetKey)
+                setChosen(new Set())
+              }}
             />
+            {preset === 'choose' ? (
+              <Choice
+                type="checkbox"
+                name="agents-choose"
+                label={m.presets.choose.title}
+                options={MINTABLE.map((capability) => ({
+                  title: CAPABILITY_WORDS[capability]!,
+                  value: capability,
+                  checked: chosen.has(capability),
+                }))}
+                onChange={(capability) =>
+                  setChosen((now) => {
+                    const next = new Set(now)
+                    if (next.has(capability)) next.delete(capability)
+                    else next.add(capability)
+                    return next
+                  })
+                }
+              />
+            ) : null}
             <p className="mf-field__label" id="agents-long">
               {m.long}
             </p>
@@ -680,6 +708,7 @@ export function Agents({
               options={DAYS.map((n) => ({ title: m.days(n), value: String(n) }))}
               onChange={(value) => setDays(Number(value))}
             />
+            <p className="body">{m.powers(project.name)}</p>
             {notice('make')}
             <div className="describe__actions" ref={makeAt}>
               <Button

@@ -1124,6 +1124,16 @@ and you'll come straight back here."* Their agent keeps working.
     conversation, or with the app. **We tell ours from theirs by the token ids our server keeps** (F6b
     D5): the page hands each id over as it mints, never the secret;
   - **theirs**, minted on this screen: the prototype's *Agents* screen, with its secret shown once.
+    **What it may do is a choice of three** (F7, Rich's Q2; built at F7's sitting 3, replacing F6b's *"nothing
+    ticked"*): ***Build and try it out***, first and chosen — *"It may read the app, change its code, build it, make
+    a version, put a version on the draft or trying-out address, and read what it printed."* —; ***Only look at
+    it*** — *"It may read the app and what it printed."* —; or ***Choose for yourself***, the eleven boxes with
+    nothing ticked (back to a preset, the ticks are forgotten). *Build and try it out* leaves out, each on purpose
+    and each one box away, using AI on their allowance (an agent of theirs thinks with its own), setting secrets,
+    changing settings, and going live's records and sign-off. Above **[Make it]**, whatever they choose: *"Whatever
+    you choose, it never lets your students have a new version, or changes who's on Reading responses, by itself: it
+    asks, and an owner answers here. Going live, switching it off and deleting it stay yours."* No rate is set
+    (the platform's most).
     What each may do is said in words, and **[Revoke]** is offered where it can work: only the person who
     made a token may revoke it, and **the platform names who did** (`Token.mintedBy`, FE-49): *"(yours)"*
     and **[Revoke]** on the reader's own, *"Made by <name>"* on anyone else's. A revoke ends anything that
