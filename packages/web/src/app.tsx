@@ -353,7 +353,9 @@ export function App({
           platform={platform}
           ours={ours}
           project={lookup.project}
+          me={session.me}
           expire={expire}
+          {...(now === undefined ? {} : { now })}
         />
       ) : (
         <AppConversations

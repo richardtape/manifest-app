@@ -1009,6 +1009,153 @@ describe("their agents in the app's conversations (F7 Task 2)", () => {
   })
 })
 
+/**
+ * F7 TASK 3 (design §5e): AN AGENT OF THEIRS AT WORK IS SAID BESIDE OURS, and never holds our line: at
+ * the top of Conversations, on a waiting conversation beside our holder line, and in the change box.
+ */
+describe('"… is working on it too" (F7 Task 3)', () => {
+  const SAM_ID = 'c0000000-0000-4000-8000-000000000001'
+  const T_SAM = '20000000-0000-4000-8000-000000000001'
+  /** Its key used a minute before the page's clock (20:05). */
+  const USED = '2026-09-28T20:04:00.000Z'
+  const TOKENS: Schemas['Token'][] = [
+    {
+      id: T_SAM,
+      projectId: PROJECT.id,
+      name: 'Claude Code',
+      mintedBy: SAM_ID,
+      capabilities: ['project:read', 'source:write'],
+      rateLimit: 600,
+      expiresAt: '2026-11-01T19:00:00Z',
+      expired: false,
+      revokedAt: null,
+      lastUsedAt: USED,
+      createdAt: '2026-09-27T00:00:00Z',
+    },
+  ]
+  const THEIRS: TheirAgent[] = [
+    {
+      tokenId: T_SAM,
+      name: 'Claude Code',
+      maker: 'Sam Helper',
+      lastAt: USED,
+      building: false,
+      asking: false,
+      acts: [{ kind: 'changed', at: USED }],
+    },
+  ]
+  const SAID = "Sam Helper's agent 'Claude Code' is working on it too."
+  const HOLDER = {
+    id: 'c-1',
+    title: 'Word count',
+    waitingForYou: false,
+    by: { id: ME.id, name: ME.displayName },
+  }
+
+  it('at the top of Conversations, and its row’s chip is working', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({ rows: [], theirs: THEIRS, tokens: TOKENS }),
+    )
+    const line = await screen.findByText(SAID)
+    const list = await screen.findByRole('list', { name: 'Conversations' })
+    // Above the list.
+    expect(
+      line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: "See what it's done" }).getAttribute('href'),
+    ).toBe(`/apps/${SLUG}/agents/${T_SAM}`)
+    const [row] = within(list).getAllByRole('listitem')
+    expect(row!.querySelector('.mf-chip.mf-is-working')).not.toBeNull()
+    expect(within(row!).getByText(words.change.conversations.working)).toBeTruthy()
+    plain()
+  })
+
+  it('our server keeping nobody on the app (its 404, e.g. no watch kept): nothing of theirs to read, never "couldn\'t read"', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [
+          {
+            id: 'c-1',
+            title: 'First build',
+            state: 'built',
+            chip: 'steady',
+            updatedAt: '2026-09-27T20:00:00.000Z',
+            line: null,
+            by: { id: ME.id, name: ME.displayName },
+            waitsOn: null,
+          },
+        ],
+        theirs: new OurRefusal('NOT_FOUND', 404),
+        tokens: TOKENS,
+      }),
+    )
+    const rows = within(
+      await screen.findByRole('list', { name: 'Conversations' }),
+    ).getAllByRole('listitem')
+    expect(rows).toHaveLength(1)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText(/other agents/)).toBeNull()
+  })
+
+  it('a quiet agent of theirs: no line, and no chip on its row', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: THEIRS,
+        tokens: [{ ...TOKENS[0]!, lastUsedAt: '2026-09-28T19:00:00.000Z' }],
+      }),
+    )
+    const [row] = within(
+      await screen.findByRole('list', { name: 'Conversations' }),
+    ).getAllByRole('listitem')
+    await within(row!).findByText(/Their agent 'Claude Code'/)
+    expect(row!.querySelector('.mf-chip')).toBeNull()
+    expect(screen.queryByText(SAID)).toBeNull()
+  })
+
+  it('on a waiting conversation, beside our holder line, which it never changes', async () => {
+    const s = await conversation(stage({ theirs: THEIRS, tokens: TOKENS }))
+    s.state({}, { line: { place: 1, holder: HOLDER } })
+    expect(await screen.findByText(SAID)).toBeTruthy()
+    // Our line is our holder's alone: who holds it, its place, and Leave the line.
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          el.textContent === "Waiting for 'Word count' to finish. It starts by itself.",
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('Next in line.')).toBeTruthy()
+    expect(button(words.change.leave)).toBeTruthy()
+    plain()
+  })
+
+  it('in the change box, with the rule at the moment it bites; the press is never held for it', async () => {
+    const s = await open(
+      `/apps/${SLUG}/change`,
+      stage({ theirs: THEIRS, tokens: TOKENS }),
+    )
+    expect(await screen.findByText(SAID)).toBeTruthy()
+    expect(
+      screen.getByText(
+        'If you both change the same thing, we read its changes first and carry on.',
+      ),
+    ).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('What should change'), {
+      target: { value: WORDS },
+    })
+    const ask = button('Ask for it')
+    expect((ask as HTMLButtonElement).disabled).toBe(false)
+    await press(ask)
+    await waitFor(() => expect(s.called('startChange')).toHaveLength(1))
+    plain()
+  })
+})
+
 /** F6b TASK 7 (D3): EVERY MEMBER SEES EVERY CONVERSATION, AND ACTS ON THEIR OWN. */
 describe('working on it together (F6b Task 7)', () => {
   const t = words.together

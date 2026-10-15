@@ -1901,6 +1901,14 @@ export const words = {
       stoppedWorking: 'stopped working',
       /** Ours: their read refused, ours still listed. */
       couldntRead: "We couldn't read what other agents have done just now.",
+      /**
+       * F7 TASK 3 (design §5e): an agent of theirs at work, beside our line and never holding it; no
+       * duration, for we cannot know one. `who` is *"Sam Helper's agent 'Claude Code'"*.
+       */
+      atWork: (who: string) => `${who} is working on it too.`,
+      seeWhat: "See what it's done",
+      /** Starting a change of their own while it works: the rule at the moment it bites (F3's D7). */
+      both: 'If you both change the same thing, we read its changes first and carry on.',
       /** Design §5b: each act. A version is *"the version from 3 October, 2:10pm"*, else *"a version"*. */
       acts: {
         changed: 'Changed its code.',

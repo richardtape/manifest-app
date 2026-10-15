@@ -1445,6 +1445,31 @@
   max-width: 100%;
   text-decoration: none;
 }
+/* F7 TASK 3: "… is working on it too", the working state's dot before it, its link after; it wraps. */
+.at-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.app-main .at-work p {
+  margin: 0;
+}
+.at-work__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.at-work__dot {
+  display: inline-flex;
+  align-self: center;
+  color: var(--working-deep);
+}
+.at-work__line > span:not(.at-work__dot) {
+  min-width: 0;
+}
 .app-main .app-card__switched-off {
   margin: 0;
   color: var(--ink-muted);

@@ -5,6 +5,7 @@ import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { navigate } from '../../router.js'
 import { words } from '../../words.js'
+import { AtWork } from '../agents/working-too.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
 import { mintRequest } from '../making/token.js'
 import { PressNotice } from './notice.js'
@@ -16,18 +17,25 @@ const w = words.change
  * ASK FOR A CHANGE (walk-through moment 8; F4 Task 9): their words, as they would say them to a
  * colleague. The press mints a token in their session, named for what they asked, and sends
  * their words and the token to our server in one request; then the conversation, which plans
- * the change, or waits its turn.
+ * the change, or waits its turn. **F7 Task 3**: an agent of theirs at work is said here, with the
+ * rule at the moment it bites; the press is never held for it.
  */
 export function AskForChange({
   platform,
   ours,
   project,
+  me,
   expire,
+  now,
 }: {
   platform: Platform
   ours: Ours
   project: Schemas['Project']
+  /** F7 Task 3: the reader, whose own agent is *"Your agent"*. */
+  me: Pick<Schemas['Me'], 'id'>
   expire: () => void
+  /** The shell's clock, for whether their agent is at work. */
+  now?: () => Date
 }) {
   const [text, setText] = useState('')
   const [asking, setAsking] = useState(false)
@@ -96,6 +104,15 @@ export function AskForChange({
           />
           {count === undefined ? null : <FieldCount id="change-words-count" {...count} />}
         </div>
+        <AtWork
+          platform={platform}
+          ours={ours}
+          project={project}
+          me={me}
+          starting
+          expire={expire}
+          {...(now === undefined ? {} : { now })}
+        />
         <div className="describe__actions" ref={focus.at}>
           {asking ? (
             <StateChip state="working" label={w.asking} />

@@ -2,13 +2,14 @@ import type { Schemas } from '@manifest/contract'
 import type { AppConversation, TheirAgent, Whose } from '@manifest-app/server/progress'
 import { Card, StateChip } from '@manifest-app/ui'
 import { useEffect, useState } from 'react'
-import { OurRefusal, type Ours } from '../../ours/api.js'
+import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
-import { refusalOf } from '../../platform/refusal.js'
 import { linkTo } from '../../router.js'
 import { words } from '../../words.js'
+import { atWorkOf } from '../agents/at-work.js'
 import { activeOf } from '../agents/model.js'
 import { nameOf, rowTitle, whoseAgent } from '../agents/their-work.js'
+import { useTheirWork, WorkingToo } from '../agents/working-too.js'
 import { useRole } from '../keeping/role.js'
 import { agoWords } from '../preview/facts.js'
 import { PressNotice } from './notice.js'
@@ -73,25 +74,14 @@ function merged(ours: Row[], theirs: Row[]): Row[] {
   return out
 }
 
-/** Their agents' read: ours and the platform's together, or refused (said once, ours still listed). */
-type Theirs =
-  | { state: 'reading' }
-  | { state: 'refused' }
-  | { state: 'read'; agents: TheirAgent[]; tokens: Schemas['Token'][] }
-
-/** A read that ended the session, ours or the platform's. */
-const signedOut = (error: unknown) =>
-  error instanceof OurRefusal
-    ? error.status === 401
-    : refusalOf(error).kind === 'signed-out'
-
 /**
  * THE APP'S CONVERSATIONS (walk-through moment 8; F4 Task 9): every piece of work on it, newest
  * first, and where each one left it: its title, a link to it, its chip, and when. **F7 Task 2**: a row
  * per agent of theirs that has acted (design §5c), its title a link to its page; its chip *needs you*
- * while one of its questions waits, else none, its time its latest act's; a revoked or expired one's
- * row stays. Their read is ours (`…/their-agents`) and the person's own session (`listTokens`); refused,
- * ours are still listed.
+ * while one of its questions waits, else *working* while it is at work (Task 3's `atWorkOf`, D7.5),
+ * else none, its time its latest act's; a revoked or expired one's row stays. Their read is ours
+ * (`…/their-agents`) and the person's own session (`listTokens`, `getBuild`), again every minute;
+ * refused, ours are still listed. **F7 Task 3**: at its top, an agent of theirs at work is said.
  */
 export function AppConversations({
   platform,
@@ -113,7 +103,7 @@ export function AppConversations({
 }) {
   const [rows, setRows] = useState<AppConversation[] | null>(null)
   const [reference, setReference] = useState<Notice>()
-  const [theirs, setTheirs] = useState<Theirs>({ state: 'reading' })
+  const theirs = useTheirWork(platform, ours, project.id, expire)
   // Who answers an agent's question (FE-50): a helper's chip says an owner does.
   const role = useRole(platform, project.id, me)
   useEffect(() => {
@@ -131,22 +121,13 @@ export function AppConversations({
       live = false
     }
   }, [ours, project.id, expire])
-  useEffect(() => {
-    let live = true
-    Promise.all([ours.theirAgents(project.id), platform.listTokens(project.id)]).then(
-      ([agents, tokens]) => live && setTheirs({ state: 'read', agents, tokens }),
-      (error: unknown) => {
-        if (!live) return
-        if (signedOut(error)) expire()
-        else setTheirs({ state: 'refused' })
-      },
-    )
-    return () => {
-      live = false
-    }
-  }, [platform, ours, project.id, expire])
 
   const slug = encodeURIComponent(project.slug)
+  const read = theirs === null || theirs === 'refused' ? null : theirs
+  // Task 3 (D7.5): at work by its key's use or a running build, decided at each read and each draw.
+  const working =
+    read === null ? [] : atWorkOf(read.agents, read.tokens, read.builds, now())
+  const atWork = new Set(working.map((one) => one.tokenId))
   // Ours refused: what our server could not answer is said, and theirs are still listed.
   const ourRows = rows ?? (reference === undefined ? null : [])
   const listed: Row[] | null =
@@ -158,18 +139,18 @@ export function AppConversations({
             row,
             at: Date.parse(row.updatedAt),
           })),
-          theirs.state === 'read'
-            ? theirs.agents.map((agent): Row => {
-                const token = theirs.tokens.find((one) => one.id === agent.tokenId)
+          read === null
+            ? []
+            : read.agents.map((agent): Row => {
+                const token = read.tokens.find((one) => one.id === agent.tokenId)
                 return {
                   kind: 'theirs',
                   agent,
                   token,
-                  whose: whoseAgent(agent, theirs.tokens, me.id),
+                  whose: whoseAgent(agent, read.tokens, me.id),
                   at: Date.parse(agent.lastAt),
                 }
-              })
-            : [],
+              }),
         )
   return (
     <div className="conversations">
@@ -188,7 +169,10 @@ export function AppConversations({
           </Card>
         </div>
       )}
-      {theirs.state === 'refused' ? <p className="body">{w.couldntRead}</p> : null}
+      {theirs === 'refused' ? <p className="body">{w.couldntRead}</p> : null}
+      {read === null ? null : (
+        <WorkingToo atWork={working} tokens={read.tokens} me={me} slug={project.slug} />
+      )}
       {listed === null ? null : listed.length === 0 ? (
         // Never "nothing" for what our server could not answer.
         rows === null ? null : (
@@ -222,6 +206,7 @@ export function AppConversations({
                 whose={one.whose}
                 token={one.token}
                 slug={slug}
+                working={atWork.has(one.agent.tokenId)}
                 helper={role === 'helper'}
                 now={now}
                 timeZone={timeZone}
@@ -238,13 +223,15 @@ export function AppConversations({
  * An agent of theirs among our conversations (design §5c): *"Sam Helper · Their agent 'Claude
  * Code'"*, the reader's own *"… (you) · Your agent '…'"*, and nobody named before *"An agent '…'"*;
  * its title a link to its page; *needs you* while one of its questions waits, linked to *Agents*
- * where it is answered; a revoked or expired one says so after its title.
+ * where it is answered; else *working* while it is at work (Task 3); a revoked or expired one says so
+ * after its title.
  */
 function TheirRow({
   agent,
   whose,
   token,
   slug,
+  working,
   helper,
   now,
   timeZone,
@@ -253,6 +240,8 @@ function TheirRow({
   whose: Whose
   token: Schemas['Token'] | undefined
   slug: string
+  /** Task 3 (D7.5): its key used in the last five minutes, or a build of its running. */
+  working: boolean
   helper: boolean
   now: () => Date
   timeZone: string | undefined
@@ -288,6 +277,8 @@ function TheirRow({
         <a className="conversations__chip" {...linkTo(`/apps/${slug}/agents`)}>
           <StateChip state="attention" label={helper ? w.needsOwner : w.asking} />
         </a>
+      ) : working ? (
+        <StateChip state="working" label={c.working} />
       ) : null}
       <span className="conversations__when">
         {agoWords(new Date(agent.lastAt), now(), timeZone)}

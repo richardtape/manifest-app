@@ -1154,13 +1154,17 @@ and you'll come straight back here."* Their agent keeps working.
   *Conversations***, among ours by its latest act: *"Sam Helper · Their agent 'Claude Code'"*, the reader's own *"Rich
   Tape (you) · Your agent 'Claude Code'"*, *"An agent 'Claude Code'"* where no one named its maker. Its chip is
   *needs you* while one of its questions waits (*"It's asking something"*, linked to *Agents*; *"Needs an owner"* to a
-  helper), else none, the row's time its latest act's; a revoked or expired one's row stays (*"… · revoked"*, *"… ·
-  stopped working"*). **Its page**, `/apps/:slug/agents/:tokenId`, linked from that row and from its row on *Agents*
+  helper), else *working* while it is at work, else none, the row's time its latest act's; a revoked or expired one's
+  row stays (*"… · revoked"*, *"… · stopped working"*). **Its page**, `/apps/:slug/agents/:tokenId`, linked from that row and from its row on *Agents*
   (*"What it has done"*), says *"What Sam Helper's agent 'Claude Code' has done"*, *"It works on Reading responses
   directly, not through us. This is everything we've seen it do."*, and each act newest first under *Today*,
   *Yesterday* or the day, in our words (*"2:14pm · Put the version from 3 October, 2:10pm on your trying-out
   address."*), **never its own** (a commit's message is the agent's); read-only for every member, and revoking stays on
-  *Agents*.
+  *Agents*. **An agent of theirs at work is said beside ours** — at the top of *Conversations*, beside our holder line
+  on a waiting conversation, and in the change box: *"Sam Helper's agent 'Claude Code' is working on it too."* [See
+  what it's done], with no duration (at work: its key used in the last five minutes, or a build it started still
+  running, read again every minute); in the change box one more line, *"If you both change the same thing, we read its
+  changes first and carry on."* **It never holds our line, and ours never waits for it.**
 - **Ours never asks.** Going live, changing who can get in and switching it off are the person's own buttons in
   this product. They are never a question from our agent.
 

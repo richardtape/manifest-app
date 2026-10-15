@@ -485,6 +485,7 @@ export function Describing({
     return (
       <WaitingScreen
         key={view.conversation.id}
+        platform={platform}
         ours={ours}
         conversation={view.conversation}
         intake={intake}
@@ -493,6 +494,7 @@ export function Describing({
         me={me}
         theirs={whose}
         expire={expire}
+        now={now}
       />
     )
   if (state === 'set-aside' && view.conversation !== undefined && intake !== undefined)

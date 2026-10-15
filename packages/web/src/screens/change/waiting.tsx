@@ -7,8 +7,10 @@ import type {
 import { Button, Card, StateChip } from '@manifest-app/ui'
 import { useState, type ReactNode } from 'react'
 import type { Ours } from '../../ours/api.js'
+import type { Platform } from '../../platform/api.js'
 import { linkTo } from '../../router.js'
 import { words } from '../../words.js'
+import { AtWork } from '../agents/working-too.js'
 import { MessageBox } from '../building/thread.js'
 import { SupportReference } from '../reference.js'
 import { StartedBy, type Theirs } from './together.js'
@@ -72,8 +74,10 @@ function Asked({
  * THE LINE, SEEN FROM THE BACK OF IT (walk-through moment 8; F4 Decision 5): its top reads
  * waiting on someone, who holds the app and whether that one waits for them, and its place. Its
  * message box still takes their words, which join what they asked. Leave the line sets it aside.
+ * **F7 Task 3**: an agent of theirs at work is said beside our holder line, and never holds it.
  */
 export function WaitingScreen({
+  platform,
   ours,
   conversation,
   intake,
@@ -82,7 +86,10 @@ export function WaitingScreen({
   me,
   theirs = null,
   expire,
+  now,
 }: {
+  /** F7 Task 3: an agent of theirs at work, read in the person's session. */
+  platform: Platform
   ours: Ours
   conversation: Conversation
   intake: Intake
@@ -93,6 +100,8 @@ export function WaitingScreen({
   /** F6b D3: not the reader's: read-only (a wait holds nothing, so there is no Stop to offer). */
   theirs?: Theirs
   expire: () => void
+  /** The shell's clock, for whether their agent is at work. */
+  now?: () => Date
 }) {
   const { send, notice } = usePress(expire)
   const id = conversation.id
@@ -139,6 +148,16 @@ export function WaitingScreen({
             )}
             {w.waitingAfter(holder.waitingForYou, holder.waitingOn)}
           </p>
+        )}
+        {intake.project === null ? null : (
+          <AtWork
+            platform={platform}
+            ours={ours}
+            project={intake.project}
+            me={me}
+            expire={expire}
+            {...(now === undefined ? {} : { now })}
+          />
         )}
         {line === null ? null : <p>{w.place(line.place)}</p>}
         {theirs === null ? (
