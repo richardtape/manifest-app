@@ -80,11 +80,15 @@ type Phase =
    * checklist read until the row moves, and `said` why.
    */
   | { at: 'unsure'; said: string }
-  | { at: 'passed' }
+  /**
+   * How it ended, each for the version it ran on (`on`, the candidate at the press: minors m23), so a
+   * reading that names another gives way to the offer.
+   */
+  | { at: 'passed'; on: string | null }
   /** It signed nobody in: what it saw, for *[Fix it]*. */
-  | { at: 'failed'; rehearsal: Schemas['Rehearsal'] }
+  | { at: 'failed'; rehearsal: Schemas['Rehearsal']; on: string | null }
   /** Its start never answered (REHEARSAL_DEPLOY_FAILED, or a start that failed inside it): its incident, once read. */
-  | { at: 'didnt-start'; incidentId: string | null }
+  | { at: 'didnt-start'; incidentId: string | null; on: string | null }
   | { at: 'step-up' }
 
 const OFFER: Phase = { at: 'offer', said: null }
@@ -161,6 +165,7 @@ export function DryRun({
   ours,
   project,
   production,
+  candidate = null,
   back,
   expire,
   onRan,
@@ -169,6 +174,8 @@ export function DryRun({
   platform: Platform
   ours: Ours
   project: Schemas['Project']
+  /** What would go live, as the page's reading names it: the version a press runs on (m23). */
+  candidate?: string | null
   /** The live address, as the page read it: where this attempt's start is told apart. */
   production: Schemas['Environment'] | undefined
   /** Back from signing in again (`?then=dry-run`): the same button, said so. */
@@ -196,12 +203,18 @@ export function DryRun({
     set((p) => (p.at === 'running' || p.at === 'passed' ? p : OFFER))
   }, [row.state, set])
 
+  // Minors m23: how it ended was that version's; a reading naming another gives way to the offer.
+  useEffect(() => {
+    set((p) => ('on' in p && p.on !== candidate ? OFFER : p))
+  }, [candidate, set])
+
   const slug = encodeURIComponent(project.slug)
 
   const press = async () => {
     setPressedOnce(true)
     setReference(undefined)
     set({ at: 'running' })
+    const on = candidate
     // M2: what the live setup listed at the press, so a start that failed is this attempt's.
     let listed: ReadonlySet<string> | null = null
     if (production !== undefined)
@@ -217,10 +230,10 @@ export function DryRun({
       ran = await platform.runRehearsal(project.id, crypto.randomUUID())
     } catch (error) {
       if (cutByOurDeadline(error)) return readOn(d.unsure)
-      return refused(error, listed)
+      return refused(error, listed, on)
     }
     if (ran.passed) {
-      set({ at: 'passed' })
+      set({ at: 'passed', on })
       return onRan()
     }
     // THE APP NEVER STARTED (the second review's I-A): no sign-in reached it, and the start it
@@ -235,14 +248,18 @@ export function DryRun({
       try {
         const incident = await incidentOf(platform, production.id, instanceId)
         if (incident !== undefined)
-          return set({ at: 'didnt-start', incidentId: incident.id })
+          return set({ at: 'didnt-start', incidentId: incident.id, on })
       } catch (error) {
         if (refusalOf(error).kind === 'signed-out') return expire()
       }
-    set({ at: 'failed', rehearsal: ran })
+    set({ at: 'failed', rehearsal: ran, on })
   }
 
-  const refused = (error: unknown, listed: ReadonlySet<string> | null) => {
+  const refused = (
+    error: unknown,
+    listed: ReadonlySet<string> | null,
+    on: string | null,
+  ) => {
     const refusal = refusalOf(error)
     const code = refusal.kind === 'refused' ? refusal.code : null
     if (code === 'STEP_UP_REQUIRED') return set({ at: 'step-up' })
@@ -255,32 +272,42 @@ export function DryRun({
     // The platform's 5b (Spec action 8 (c)): it ran, and its take-down was refused.
     if (code === 'REHEARSAL_TEARDOWN_FAILED')
       return set({ at: 'offer', said: d.teardown })
-    if (code === 'REHEARSAL_DEPLOY_FAILED') return void didntStart(listed)
+    if (code === 'REHEARSAL_DEPLOY_FAILED') return void didntStart(listed, on)
     set(OFFER)
     const said = pressFailed(error, 'runRehearsal')
     if (said.expired) return expire()
     if (live.current) setReference(said)
   }
 
-  /** Its start never answered: M2's *[What went wrong]*, fed by THIS attempt's incident. */
-  const didntStart = async (listed: ReadonlySet<string> | null) => {
-    set({ at: 'didnt-start', incidentId: null })
-    if (production === undefined || listed === null) return
+  /**
+   * Its start never answered: M2's *[What went wrong]*, fed by THIS attempt's incident. **None to be
+   * found** (minors m23): said, with the press offered again, never a row with nothing to press.
+   */
+  const didntStart = async (listed: ReadonlySet<string> | null, on: string | null) => {
+    set({ at: 'didnt-start', incidentId: null, on })
+    const none = () =>
+      set((p) =>
+        p.at === 'didnt-start' && p.incidentId === null
+          ? { at: 'offer', said: d.didntStart }
+          : p,
+      )
+    if (production === undefined || listed === null) return none()
     try {
       const attempt = newestAttempt(
         (await platform.listInstances(production.id)).instances,
         listed,
       )
-      if (attempt === null) return
+      if (attempt === null) return none()
       const found =
         (await incidentOf(platform, production.id, attempt.id)) ??
         (await incidentLater(platform, production.id, attempt.id, () => live.current))
-      if (found === undefined) return
+      if (found === undefined) return none()
       set((p) =>
-        p.at === 'didnt-start' ? { at: 'didnt-start', incidentId: found.id } : p,
+        p.at === 'didnt-start' ? { at: 'didnt-start', incidentId: found.id, on } : p,
       )
     } catch (error) {
-      if (refusalOf(error).kind === 'signed-out') expire()
+      if (refusalOf(error).kind === 'signed-out') return expire()
+      none()
     }
   }
 
@@ -305,7 +332,7 @@ export function DryRun({
           if (readiness.launched || item?.state === 'met') {
             ended = true
             clearInterval(poll)
-            if (item?.state === 'met') set({ at: 'passed' })
+            if (item?.state === 'met') set({ at: 'passed', on: candidate })
             return onRan()
           }
           if (last) gaveUp()

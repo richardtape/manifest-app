@@ -649,6 +649,35 @@ describe('the dry run, yours to start (F5 Task 7, FE-42 (a))', () => {
     expect(within(li).getByRole('button', { name: 'Fix it' })).toBeTruthy()
   })
 
+  it('m23: come back once a newer version is on trying-out: its own dry run to start, never the older one’s [Fix it]', async () => {
+    const s = stage()
+    await press(s)
+    await s.answer(FAILED)
+    cleanup()
+    s.world.readiness = withRehearsal('unmet', {
+      candidateReleaseId: '55555555-5555-4555-8555-555555555559',
+    })
+    const li = await open(s)
+    expect(
+      await within(li).findByRole('button', { name: 'Run the dry run' }),
+    ).toBeTruthy()
+    expect(within(li).queryByRole('button', { name: 'Fix it' })).toBeNull()
+    expect(li.textContent).not.toContain('It didn’t sign anyone in on the live setup.')
+  })
+
+  it('m23: it did not start, and no attempt or incident of its own can be found: said, and the dry run offered again', async () => {
+    const s = stage()
+    const li = await press(s)
+    // Nothing new on the live setup since the press.
+    s.world.production = [OLD]
+    await s.refuse(refused(409, 'REHEARSAL_DEPLOY_FAILED'))
+    expect(await within(li).findByText('It didn’t start on the live setup.')).toBeTruthy()
+    expect(
+      await within(li).findByRole('button', { name: 'Run the dry run' }),
+    ).toBeTruthy()
+    expect(within(li).queryByRole('button', { name: 'What went wrong' })).toBeNull()
+  })
+
   it('come back once the checklist says it passed (someone ran it since): done, whatever this page remembered', async () => {
     const s = stage()
     await press(s)

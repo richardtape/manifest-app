@@ -554,17 +554,24 @@ export function PutOnTryingOut({
           missing={phase.missing}
           onSet={async (values) => {
             setNotice(undefined)
+            // Minors m20: one refused after another was set asks again for those still not set.
+            const set = new Set<string>()
             try {
-              for (const { name } of phase.missing)
+              for (const { name } of phase.missing) {
                 await platform.setAppSecret(
                   phase.held.stagingId,
                   name,
                   values[name] ?? '',
                   crypto.randomUUID(),
                 )
+                set.add(name)
+              }
               if (live.current) setPhase({ at: 'question', held: phase.held })
             } catch (error) {
-              failed(error, 'setAppSecret', phase)
+              failed(error, 'setAppSecret', {
+                ...phase,
+                missing: phase.missing.filter(({ name }) => !set.has(name)),
+              })
             }
           }}
         />

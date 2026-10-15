@@ -1,6 +1,6 @@
 import type { Schemas } from '@manifest/contract'
 import { Button, Card, Disclosure, StateChip } from '@manifest-app/ui'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { refusalOf } from '../../platform/refusal.js'
@@ -75,6 +75,8 @@ function newest(theirs: Package | null, made: Package | null): Package | null {
  */
 export function RegistrationCard({
   step,
+  note = null,
+  newestCommit = null,
   environment,
   platform,
   ours,
@@ -84,6 +86,13 @@ export function RegistrationCard({
   onChanged,
 }: {
   step: Step
+  /** The step's note (m196): said while this card offers its press, never beside its way out. */
+  note?: ReactNode
+  /**
+   * Minors m197: the newest version the page's reading read, for a change to the students'
+   * registration in force: a refusal saying nothing new is asked holds only while it stands.
+   */
+  newestCommit?: string | null
   environment: 'staging' | 'production'
   platform: Platform
   ours: Ours
@@ -113,15 +122,26 @@ export function RegistrationCard({
     said: string
     at: string
     code: string
+    /** The newest version when it was refused (m197); null when unread. */
+    newest: string | null
   } | null>(null)
   // MINORS m151: each press's place, for the focus after it.
   const focus = useFocusTo<string>()
-  const held = refused !== null && refused.at === standing(step, record) ? refused : null
+  // Minors m197: a way out (nothing new to ask) holds only while the newest version is the one it
+  // was refused on; a read that failed claims no move (m165's rule).
+  const moved =
+    refused !== null &&
+    NOTHING_NEW.has(refused.code) &&
+    refused.newest !== null &&
+    newestCommit !== null &&
+    refused.newest !== newestCommit
+  const held =
+    refused !== null && refused.at === standing(step, record) && !moved ? refused : null
   const why = held?.said ?? null
   const readAgain = (code: string | null) => {
     const said = code === null ? undefined : READ_AGAIN[code]
     if (code === null || said === undefined) return false
-    setRefused({ said, at: standing(step, record), code })
+    setRefused({ said, at: standing(step, record), code, newest: newestCommit })
     onChanged()
     return true
   }
@@ -311,132 +331,135 @@ export function RegistrationCard({
     )
 
   return (
-    <div className="going-live__registration">
-      {sent === null ? null : (
-        <Disclosure summary={r.whatYouSent}>
-          <ul className="body-small">
-            {sent.attributes.map((attribute) => (
-              <li key={attribute.name}>
-                {attributeWords(attribute.name) ?? attribute.purpose}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-      )}
-      {nothingNew ? (
-        <>
-          {alert}
-          {whyLine}
-          <p className="body-small">
-            {r.nothingNew}{' '}
-            <a
-              {...linkTo(
-                `/apps/${encodeURIComponent(project.slug)}/preview?tab=trying-out`,
-              )}
-            >
-              {words.goingLive.toTryingOut}
-            </a>
-          </p>
-        </>
-      ) : pkg !== null ? (
-        <>
-          {draftedAgain ? (
-            <p className="body-small" role="status">
-              {a.draftedAgain}
-            </p>
-          ) : null}
-          <p
-            className="body-small going-live__name"
-            id={listId}
-            ref={focus.at('drawn')}
-            tabIndex={-1}
-          >
-            {r.whatItAsks}
-          </p>
-          <ul className="body-small going-live__asks" aria-labelledby={listId}>
-            {pkg.attributes.map((attribute) => (
-              <li key={attribute.name}>
-                {attributeWords(attribute.name) ?? attribute.purpose}
-              </li>
-            ))}
-          </ul>
-          {unused.map((attribute) => (
-            <div key={attribute.name} className="going-live__unused">
-              {/* The whole-branch review's M4: each [Take it out] described by its own sentence. */}
-              <p className="body-small" id={`${unusedId}-${attribute.name}`}>
-                {(pkg.usedAtTruncated ? r.unusedPartly : r.unused)(asked(attribute))}
-              </p>
-              <div
-                className="going-live__row-action"
-                ref={focus.at(`take:${attribute.name}`)}
+    <>
+      {nothingNew ? null : note}
+      <div className="going-live__registration">
+        {sent === null ? null : (
+          <Disclosure summary={r.whatYouSent}>
+            <ul className="body-small">
+              {sent.attributes.map((attribute) => (
+                <li key={attribute.name}>
+                  {attributeWords(attribute.name) ?? attribute.purpose}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+        {nothingNew ? (
+          <>
+            {alert}
+            {whyLine}
+            <p className="body-small">
+              {r.nothingNew}{' '}
+              <a
+                {...linkTo(
+                  `/apps/${encodeURIComponent(project.slug)}/preview?tab=trying-out`,
+                )}
               >
-                {taking === attribute.name ? (
-                  working(r.takingOut)
+                {words.goingLive.toTryingOut}
+              </a>
+            </p>
+          </>
+        ) : pkg !== null ? (
+          <>
+            {draftedAgain ? (
+              <p className="body-small" role="status">
+                {a.draftedAgain}
+              </p>
+            ) : null}
+            <p
+              className="body-small going-live__name"
+              id={listId}
+              ref={focus.at('drawn')}
+              tabIndex={-1}
+            >
+              {r.whatItAsks}
+            </p>
+            <ul className="body-small going-live__asks" aria-labelledby={listId}>
+              {pkg.attributes.map((attribute) => (
+                <li key={attribute.name}>
+                  {attributeWords(attribute.name) ?? attribute.purpose}
+                </li>
+              ))}
+            </ul>
+            {unused.map((attribute) => (
+              <div key={attribute.name} className="going-live__unused">
+                {/* The whole-branch review's M4: each [Take it out] described by its own sentence. */}
+                <p className="body-small" id={`${unusedId}-${attribute.name}`}>
+                  {(pkg.usedAtTruncated ? r.unusedPartly : r.unused)(asked(attribute))}
+                </p>
+                <div
+                  className="going-live__row-action"
+                  ref={focus.at(`take:${attribute.name}`)}
+                >
+                  {taking === attribute.name ? (
+                    working(r.takingOut)
+                  ) : (
+                    <Button
+                      kind="secondary"
+                      size="sm"
+                      describedBy={`${unusedId}-${attribute.name}`}
+                      // The review's Minor 3: one change at a time, never a second while one opens.
+                      disabled={taking !== null}
+                      onClick={() => void takeOut(attribute)}
+                    >
+                      {r.takeOut}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {alert}
+            {whyLine}
+            {staleNow === 'nothing-on-trying-out' ? (
+              <p className="body-small">{st.nothingOnTryingOut}</p>
+            ) : staleNow !== null ? (
+              <>
+                <p className="body-small">
+                  {staleNow === 'changed' ? st.changed : st.beforeApproval}
+                </p>
+                <div className="going-live__row-action" ref={focus.at('draft')}>
+                  {drafting ? (
+                    working(a.drafting)
+                  ) : (
+                    <Button kind="primary" size="sm" onClick={() => void draft()}>
+                      {st.draftAgain}
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="going-live__row-action" ref={focus.at('send')}>
+                {sending ? (
+                  working(a.sending)
                 ) : (
-                  <Button
-                    kind="secondary"
-                    size="sm"
-                    describedBy={`${unusedId}-${attribute.name}`}
-                    // The review's Minor 3: one change at a time, never a second while one opens.
-                    disabled={taking !== null}
-                    onClick={() => void takeOut(attribute)}
-                  >
-                    {r.takeOut}
+                  <Button kind="primary" size="sm" onClick={() => void send(pkg)}>
+                    {a.send}
                   </Button>
                 )}
               </div>
-            </div>
-          ))}
-          {alert}
-          {whyLine}
-          {staleNow === 'nothing-on-trying-out' ? (
+            )}
+          </>
+        ) : step.action === 'start' ? (
+          stale === 'nothing-on-trying-out' ? (
             <p className="body-small">{st.nothingOnTryingOut}</p>
-          ) : staleNow !== null ? (
+          ) : (
             <>
-              <p className="body-small">
-                {staleNow === 'changed' ? st.changed : st.beforeApproval}
-              </p>
+              {alert}
+              {whyLine}
               <div className="going-live__row-action" ref={focus.at('draft')}>
                 {drafting ? (
                   working(a.drafting)
                 ) : (
                   <Button kind="primary" size="sm" onClick={() => void draft()}>
-                    {st.draftAgain}
+                    {a.start}
                   </Button>
                 )}
               </div>
             </>
-          ) : (
-            <div className="going-live__row-action" ref={focus.at('send')}>
-              {sending ? (
-                working(a.sending)
-              ) : (
-                <Button kind="primary" size="sm" onClick={() => void send(pkg)}>
-                  {a.send}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      ) : step.action === 'start' ? (
-        stale === 'nothing-on-trying-out' ? (
-          <p className="body-small">{st.nothingOnTryingOut}</p>
-        ) : (
-          <>
-            {alert}
-            {whyLine}
-            <div className="going-live__row-action" ref={focus.at('draft')}>
-              {drafting ? (
-                working(a.drafting)
-              ) : (
-                <Button kind="primary" size="sm" onClick={() => void draft()}>
-                  {a.start}
-                </Button>
-              )}
-            </div>
-          </>
-        )
-      ) : null}
-    </div>
+          )
+        ) : null}
+      </div>
+    </>
   )
 }

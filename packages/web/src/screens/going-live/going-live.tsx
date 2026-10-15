@@ -28,6 +28,12 @@ type Seen = {
   steps: [Step, Step, Step]
   /** F5b Task 7: whether the current step's draft still says what would be sent (Decision 12). */
   stale: Stale
+  /**
+   * Minors m197: for a change to the students' registration in force, the newest valid manifest's
+   * commit as this reading read it (`getSpec`), so a refusal's way out is held against it; null when
+   * not read, or its read failed.
+   */
+  newest: string | null
   rows: Row[]
   /** The candidate's sign-off, for *[Talk it through]*'s words (Task 8). */
   decided: Decided
@@ -120,11 +126,13 @@ async function read(
   // F5b: each step reads its record and its checklist item, never "Done" while the item is unmet;
   // each is theirs to start and send (Task 7).
   const steps = stepsOf({ records, readiness, now, timeZone })
+  const held = await staleFor(platform, project, steps, records, id, release, before)
   return {
     version,
     createdAt,
     steps,
-    stale: await staleFor(platform, project, steps, records, id, release, before),
+    stale: held.stale,
+    newest: held.newest,
     rows: rowsOf(readiness, {
       hostname: production?.hostname ?? null,
       approval: decided,
@@ -182,9 +190,9 @@ async function staleFor(
   candidateReleaseId: string | null,
   release: Schemas['Release'] | undefined,
   before: Seen | undefined,
-): Promise<Stale> {
+): Promise<{ stale: Stale; newest: string | null }> {
   const step = steps.find((s) => s.current)
-  if (step === undefined) return null
+  if (step === undefined) return { stale: null, newest: null }
   const drafted = draftedOf(step)
   const read = async <T,>(ask: () => Promise<T>) =>
     settle((await Promise.allSettled([Promise.resolve().then(ask)]))[0]!)
@@ -208,6 +216,11 @@ async function staleFor(
       (await read(() => platform.getBuild(release.buildId)))?.commitSha ?? null
     unread = candidateCommit === null
   } else if (drafted !== null && candidateReleaseId !== null) unread = true
+  // Minors m197: nothing drafted on the students' registration in force while the newest version needs
+  // it changed: the newest version is still read, so a refusal's way out (nothing new to ask) is
+  // held against it.
+  else if (change && step.kind === 'needs-change')
+    specCommit = (await read(() => platform.getSpec(project.id)))?.commitSha ?? null
   const was = before?.steps.find((s) => s.current)
   const assessment = records.privacyAssessment
   const now = staleOf({
@@ -222,12 +235,14 @@ async function staleFor(
   })
   // Only the commit's word is kept: what needs no commit (drafted before approval) is this
   // reading's own (the review's Minor 6).
-  return unread &&
+  const stale =
+    unread &&
     before?.stale === 'changed' &&
     was?.id === step.id &&
     draftedOf(was)?.generatedAt === drafted?.generatedAt
-    ? 'changed'
-    : now
+      ? 'changed'
+      : now
+  return { stale, newest: change ? specCommit : null }
 }
 
 /**
@@ -433,22 +448,30 @@ export function GoingLive({
         <WhatStands
           seen={seen}
           tryingOut={tryingOut}
-          card={(step) =>
-            // F5b Tasks 6 and 7: each step's card; none on a switched-off app (Decision 16).
-            off ? null : step.id === 'assessment' ? (
-              <AssessmentCard
-                step={step}
-                platform={platform}
-                ours={ours}
-                project={project}
-                stale={seen.stale}
-                expire={expire}
-                onChanged={readAgain}
-              />
+          card={(step, note) =>
+            // F5b Tasks 6 and 7: each step's card; none on a switched-off app (Decision 16). The
+            // step's note is a registration card's to say, or not (m196).
+            off ? (
+              note
+            ) : step.id === 'assessment' ? (
+              <>
+                {note}
+                <AssessmentCard
+                  step={step}
+                  platform={platform}
+                  ours={ours}
+                  project={project}
+                  stale={seen.stale}
+                  expire={expire}
+                  onChanged={readAgain}
+                />
+              </>
             ) : (
               <RegistrationCard
                 key={step.id}
                 step={step}
+                note={note}
+                newestCommit={seen.newest}
                 environment={step.id}
                 platform={platform}
                 ours={ours}
@@ -470,6 +493,7 @@ export function GoingLive({
                 ours={ours}
                 project={project}
                 production={seen.production}
+                candidate={seen.candidate?.releaseId ?? null}
                 back={backToDryRun}
                 expire={expire}
                 onRan={readAgain}
@@ -510,8 +534,8 @@ function WhatStands({
 }: {
   seen: Seen
   tryingOut: string
-  /** What the current step's card offers (F5b Tasks 6 and 7). */
-  card: (step: Step) => ReactNode
+  /** What the current step's card offers (F5b Tasks 6 and 7), and the step's note (m196). */
+  card: (step: Step, note: ReactNode) => ReactNode
   job: (row: Row) => ReactNode
 }) {
   const id = useId()

@@ -742,6 +742,37 @@ describe('a secret with no value there (Decision 15)', () => {
     expect(screen.queryByText(t.secret.asked(true))).toBeNull()
   })
 
+  it('m20: two set at once, the second refused after the first was set: only its field comes back, the first never typed again', async () => {
+    const s = stage({
+      secrets: [secret('SIS_KEY', true, false), secret('OTHER_KEY', true, false)],
+    })
+    const sets: string[] = []
+    s.platform.setAppSecret = (_environmentId, name) => {
+      sets.push(name)
+      return name === 'OTHER_KEY' && sets.filter((one) => one === name).length === 1
+        ? Promise.reject(refused(503, 'PLATFORM_UNAVAILABLE'))
+        : Promise.resolve(undefined as never)
+    }
+    await open(s)
+    await putOn(s)
+    await s.refuse(NOT_SET())
+    fireEvent.change(await screen.findByLabelText(ASKED.ask), {
+      target: { value: VALUE },
+    })
+    fireEvent.change(screen.getByLabelText('OTHER_KEY'), {
+      target: { value: 'the-other-key' },
+    })
+    await press(screen.getByRole('button', { name: t.secret.set }))
+    await waitFor(() => expect(sets).toEqual(['SIS_KEY', 'OTHER_KEY']))
+    expect(await screen.findByLabelText('OTHER_KEY')).toBeTruthy()
+    expect(screen.queryByLabelText(ASKED.ask)).toBeNull()
+    fireEvent.change(screen.getByLabelText('OTHER_KEY'), {
+      target: { value: 'the-other-key' },
+    })
+    await press(screen.getByRole('button', { name: t.secret.set }))
+    await waitFor(() => expect(sets).toEqual(['SIS_KEY', 'OTHER_KEY', 'OTHER_KEY']))
+  })
+
   it('a name no question of ours asked for is said so, and named as the app reads it', async () => {
     const s = stage({ secrets: [secret('OTHER_KEY', true, false)] })
     await open(s)

@@ -955,6 +955,28 @@ describe('M1: our deadline is not the platform’s answer (Review Focus 3)', () 
     expect(await screen.findByText('Reading responses is live.')).toBeTruthy()
   })
 
+  it('m21: the connection dropped as it was sent, and a new instance there: unsure, read on, never "couldn\'t"', async () => {
+    const s = await open(stage())
+    await pressed(s)
+    s.world.production = [OLD, fresh('starting')]
+    await s.refuse(new TypeError('fetch failed'))
+    expect(await screen.findByText(t.unsure)).toBeTruthy()
+    expect(screen.queryByText(t.couldnt)).toBeNull()
+    s.world.production = [fresh('healthy'), OLD]
+    await tick()
+    expect(await screen.findByText('Reading responses is live.')).toBeTruthy()
+  })
+
+  it("m21: the connection dropped, and nothing new there: it didn't go, after one read", async () => {
+    const s = await open(stage())
+    await pressed(s)
+    const reads = s.called('listInstances').length
+    await s.refuse(new TypeError('fetch failed'))
+    expect(await screen.findByText(t.couldnt)).toBeTruthy()
+    expect(s.called('listInstances').length).toBe(reads + 1)
+    expect(screen.queryByText(t.unsure)).toBeNull()
+  })
+
   it('cut, then its start fails: the facts, and only then "nothing reached"', async () => {
     const s = await open(stage({ incidents: [INCIDENT] }))
     await pressed(s)

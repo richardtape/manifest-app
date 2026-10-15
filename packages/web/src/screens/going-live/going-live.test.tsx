@@ -1146,6 +1146,52 @@ describe('the students’ address while UBC’s registration is in force (F5b Ta
     return within(steps).getAllByRole('listitem')[2]!
   }
 
+  it('m196: [Start] refused as asking UBC for nothing new: the way out is said, and the step’s note no longer asks them to start the change', async () => {
+    const s = stage({ records: REGISTERED, readiness: iamUnmet() })
+    s.platform.draftIamRegistration = () => Promise.reject(refused(409, 'LAUNCH_NOT_CWL'))
+    await open(s)
+    const card = await third()
+    expect(card.textContent).toContain(g.steps.startChange)
+    await act(async () => {
+      within(card).getByRole('button', { name: g.assessment.start }).click()
+    })
+    await waitFor(() => expect(card.textContent).toContain(g.registration.nothingNew))
+    expect(card.textContent).not.toContain(g.steps.startChange)
+    expect(within(card).queryByRole('button', { name: g.assessment.start })).toBeNull()
+  })
+
+  it('m197: that way out holds while the newest version stands; moved on, [Start] and its note come back', async () => {
+    const s = stage({ records: REGISTERED, readiness: iamUnmet() })
+    s.platform.draftIamRegistration = () => Promise.reject(refused(409, 'LAUNCH_NOT_CWL'))
+    await open(s)
+    const card = await third()
+    await act(async () => {
+      within(card).getByRole('button', { name: g.assessment.start }).click()
+    })
+    await waitFor(() => expect(card.textContent).toContain(g.registration.nothingNew))
+    const reads = s.called('getSpec').length
+    // Shown again, the same newest version: the way out stands.
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await waitFor(() => expect(s.called('getSpec').length).toBeGreaterThan(reads))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(card.textContent).toContain(g.registration.nothingNew)
+    // A new version since: what it asks may need UBC again.
+    s.platform.getSpec = () =>
+      Promise.resolve({ ...fixtures.SPEC, commitSha: 'f'.repeat(40) })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(
+      await within(card).findByRole('button', { name: g.assessment.start }),
+    ).toBeTruthy()
+    expect(card.textContent).not.toContain(g.registration.nothingNew)
+    expect(card.textContent).toContain(g.steps.startChange)
+  })
+
   it('I1 (a): needs you, its note, and [Start]; pressed, the change drafted in their session, then [Send it to the Manifest team] sends what was drawn', async () => {
     const s = stage({ records: REGISTERED, readiness: iamUnmet() })
     const drawn: Schemas['IamRegistration'] = {

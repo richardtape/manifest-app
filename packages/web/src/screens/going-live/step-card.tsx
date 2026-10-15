@@ -9,14 +9,16 @@ const s = words.goingLive.steps
  * THE THREE STEPS, DRAWN (F5b Task 3, D2): one numbered list in UBC's order. The current step alone
  * is a `ClockItem` card (so one clock card on the page at a time: *"Two at most on a screen"*), with
  * what the caller draws for it under it (its body by step, Tasks 6 and 7); each other step is one
- * line: its state in a word, its name, what it waits for, and what is on file. Nothing moves.
+ * line: its state in a word, its name, what it waits for, and what is on file. Nothing moves. **The
+ * step's note is the caller's to draw** where it draws the step's card (minors m196: a card whose
+ * press was refused for a way out says the way out, never the note's *"Start the change…"*).
  */
 export function Steps({
   steps,
   children,
 }: {
   steps: readonly [Step, Step, Step]
-  children?: (step: Step) => ReactNode
+  children?: (step: Step, note: ReactNode) => ReactNode
 }) {
   return (
     <ol className="going-live__steps" aria-label={s.label}>
@@ -32,10 +34,7 @@ export function Steps({
               clockLabel={step.label}
               clockMeta={step.meta}
             />
-            {step.note === null ? null : (
-              <p className="body-small going-live__step-note">{step.note}</p>
-            )}
-            {children?.(step)}
+            {children === undefined ? noteOf(step) : children(step, noteOf(step))}
           </li>
         ) : (
           <li key={step.id} className="going-live__step">
@@ -57,6 +56,13 @@ export function Steps({
         ),
       )}
     </ol>
+  )
+}
+
+/** The current step's note, as the steps say it, for whoever draws the step's card. */
+function noteOf(step: Step): ReactNode {
+  return step.note === null ? null : (
+    <p className="body-small going-live__step-note">{step.note}</p>
   )
 }
 

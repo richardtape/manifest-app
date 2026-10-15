@@ -319,12 +319,26 @@ export function LetStudentsIn({
     } catch (error) {
       clearInterval(poll.current)
       if (cutByOurDeadline(error)) return readOn(sent, listed)
+      // Minors m21: a connection dropped (or the edge's own 5xx) may have reached the platform.
+      if (refusalOf(error).kind === 'unreachable') return dropped(error, sent, listed)
       return refused(error, sent)
     }
     clearInterval(poll.current)
     if (!live.current) return
     if (answered.state === 'failed') return neverAnswered(sent, answered.id)
     land(sent)
+  }
+
+  /**
+   * MINORS m21: THE PRESS'S ANSWER LOST ON THE WAY, not refused: one read of the live address first.
+   * A new attempt there is read on, as one our deadline cut is; none, and it didn't go.
+   */
+  const dropped = async (error: unknown, sent: Sent, listed: Set<string>) => {
+    const list = await platform.listInstances(production.id).catch(() => null)
+    if (!live.current) return
+    if (list !== null && newestAttempt(list.instances, listed) !== null)
+      return readOn(sent, listed)
+    didNotGo(error, 'deploy')
   }
 
   /** IT IS LIVE: the moment the product is for. */
