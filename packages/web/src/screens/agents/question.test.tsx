@@ -239,9 +239,8 @@ describe('[Yes, once] and [No] (Decision 13)', () => {
         name: new RegExp(`^${press}\\s*Claude Code$`),
       })
       expect(b.firstChild?.textContent).toBe(press)
-      expect(b.querySelector('.visually-hidden.mono')?.textContent?.trim()).toBe(
-        'Claude Code',
-      )
+      // The review's I4: the space is what a screen reader hears between the press and the name.
+      expect(b.querySelector('.visually-hidden.mono')?.textContent).toBe(' Claude Code')
     }
   })
 

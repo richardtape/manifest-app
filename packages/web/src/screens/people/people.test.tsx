@@ -293,7 +293,7 @@ describe('adding someone, or changing their role (addMember)', () => {
       expect(row.getByRole('button', { name: whose(p.takeOff, name) })).toBeTruthy()
       for (const b of row.getAllByRole('button')) {
         expect(b.firstChild?.textContent).toMatch(/^(Make owner|Make helper|Take off)$/)
-        expect(b.querySelector('.visually-hidden')?.textContent?.trim()).toBe(name)
+        expect(b.querySelector('.visually-hidden')?.textContent).toBe(` ${name}`)
       }
     }
     expect(

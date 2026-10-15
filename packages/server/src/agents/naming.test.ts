@@ -87,8 +87,28 @@ describe('suggestNames: names only, each address ours', () => {
     )
   })
 
-  it('its prompt asks for a few words, never a sentence (m260)', () => {
-    expect(NAMING_PROMPT).toMatch(/two to five words/i)
+  it('its prompt asks for a few words, never a sentence, and says how long an address holds (m260)', () => {
+    expect(NAMING_PROMPT).toMatch(/two to five words, at most 39 letters/i)
+  })
+
+  it('a name too long for its address is left out and the others stand, three or more (m260; the review’s I3)', async () => {
+    const model = scripted({
+      naming: [
+        named(
+          'Student reflections on weekly assignments', // 41 as an address
+          'Confusing points',
+          'Lecture questions',
+          'Muddiest point',
+        ),
+      ],
+    })
+    const { names } = await suggestNames(model, 'x', [])
+    expect(names.map((n) => n.name)).toEqual([
+      'Confusing points',
+      'Lecture questions',
+      'Muddiest point',
+    ])
+    expect(model.calls).toHaveLength(1)
   })
 
   it('a name whose address just fits is taken whole (m260: refused only past 39)', async () => {
@@ -145,7 +165,7 @@ describe('suggestNames: names only, each address ours', () => {
     ['a taken address', named('Reading log', 'Weekly responses', 'Seminar reading log')],
     // m260 (W5B's walk on 7100, the intake model): sentences, their addresses cut mid-phrase.
     [
-      'a name too long for its address to hold whole',
+      'fewer than three names whose addresses hold whole',
       named(
         'Ask questions for tomorrow class time today in writing',
         'Confusing points',

@@ -460,8 +460,9 @@ describe('[Revoke] (Decision 4; FE-49, Token.mintedBy; (S1: M5))', () => {
       name: whose(a.theirs.revoke, 'Claude Code'),
     })
     expect(revoke.firstChild?.textContent).toBe(a.theirs.revoke)
-    expect(revoke.querySelector('.visually-hidden.mono')?.textContent?.trim()).toBe(
-      'Claude Code',
+    // The review's I4: the space is what a screen reader hears between the press and the name.
+    expect(revoke.querySelector('.visually-hidden.mono')?.textContent).toBe(
+      ' Claude Code',
     )
   })
 

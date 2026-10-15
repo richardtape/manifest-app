@@ -367,7 +367,8 @@ async function make(slug: string, words: string | undefined, resume: boolean) {
     const names = field(f, 'intake', 'names')
     const blueprint = field(f, 'intake', 'blueprint')
     // W5B on 7100: a second round of questions is the same state with new questions (moment 3's
-    // round 2), so the questions asked are part of the key, or round 2 is never answered.
+    // round 2), so its round and the questions asked are part of the key (the review's M5: a
+    // round 2 asking the same words again), or round 2 is never answered.
     const asked = (
       JSON.parse(field(f, 'intake', 'understood', 'questions') || '[]') as {
         ask: string
@@ -375,7 +376,7 @@ async function make(slug: string, words: string | undefined, resume: boolean) {
     )
       .map((q) => q.ask)
       .join('|')
-    const key = `${now}|${names !== ''}|${blueprint !== ''}|${field(f, 'round', 'status')}|${asked}`
+    const key = `${now}|${names !== ''}|${blueprint !== ''}|${field(f, 'round', 'status')}|${field(f, 'intake', 'round')}|${asked}`
     if (key === last) {
       await sleep(now === 'building' || now === 'agreed' ? 10_000 : 3_000)
       continue

@@ -41,7 +41,7 @@ export function slugOf(name: string): string | null {
 function wholeAddressOf(name: string): string {
   return name
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -49,23 +49,30 @@ function wholeAddressOf(name: string): string {
 
 export const NAMING_PROMPT = [
   'You suggest names for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
-  'Suggest three names, or up to five. Each is two to five words, short and plain, and says what the app is for as its students would say it: "Reading responses", not "RR Portal".',
+  'Suggest three names, or up to five. Each is two to five words, at most 39 letters with its spaces, short and plain, and says what the app is for as its students would say it: "Reading responses", not "RR Portal".',
   "A name is words people read, with spaces: 'Reading responses'. Never write an address: we make it.",
   "We make each name's address from its words, in lower case with hyphens: 'Reading responses' becomes reading-responses. Never suggest a name whose address you are told is taken.",
   'Never use technical words: say what people see and do.',
 ].join('\n')
 
+/**
+ * m260 (W5B's walk on 7100): a sentence for a name, its address cut mid-phrase. A suggestion whose
+ * address would be cut is left out; the rest stand (the review's I3: one long name never costs the
+ * others), so long as three are left.
+ */
+const whole = (names: { name: string }[]) =>
+  names.filter((n) => wholeAddressOf(n.name).length <= LONGEST)
+
 function checkedAgainst(taken: string[]): Check<z.infer<typeof Names>> {
-  return ({ names }) => {
+  return ({ names: offered }) => {
+    const names = whole(offered)
+    if (names.length < 3) return 'fewer than three names whose addresses hold whole'
     if (names.some((n) => /[\r\n]/.test(n.name) || n.name.trim() === ''))
       return 'a name that is not one line'
     if (names.some((n) => ADDRESS_LIKE.test(n.name.trim())))
       return 'a name that reads like an address'
     const slugs = names.map((n) => slugOf(n.name))
     if (slugs.some((slug) => slug === null)) return 'a name that makes no address'
-    // m260 (W5B's walk on 7100): a sentence for a name, its address cut mid-phrase.
-    if (names.some((n) => wholeAddressOf(n.name).length > LONGEST))
-      return 'a name too long for its address to hold whole'
     if (new Set(slugs).size !== names.length) return 'an address twice'
     if (new Set(names.map((n) => n.name.trim().toLowerCase())).size !== names.length)
       return 'a name twice'
@@ -88,6 +95,8 @@ export async function suggestNames(
     { role: 'user', content: user },
   ]
   const { names } = await model.complete('naming', Names, messages, checkedAgainst(taken))
-  // The check made sure each name makes an address.
-  return { names: names.map(({ name }) => ({ name: name.trim(), slug: slugOf(name)! })) }
+  // The check made sure three or more are whole, and each makes an address.
+  return {
+    names: whole(names).map(({ name }) => ({ name: name.trim(), slug: slugOf(name)! })),
+  }
 }

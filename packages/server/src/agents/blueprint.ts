@@ -11,7 +11,8 @@ export const BlueprintChoice = z.object({
   blueprint: z.string().min(1),
   starter: z.string().min(1).nullable(),
   // A strict ceiling cuts a sentence as it is written (m189, ORIENTATION §7): the prompt asks
-  // for one short sentence, and the ceiling stays out of its reach.
+  // for one short sentence, and the ceiling stays out of its reach. Its form is never refused:
+  // nobody reads it today, and a refusal would lose the choice (the review's I1).
   why: z.string().min(1).max(600),
 })
 export type Chosen = z.infer<typeof BlueprintChoice>
@@ -24,7 +25,7 @@ export const BLUEPRINT_PROMPT = [
 ].join('\n')
 
 function checkedAgainst(blueprints: Schemas['BlueprintList']): Check<Chosen> {
-  return ({ blueprint, starter, why }) => {
+  return ({ blueprint, starter }) => {
     const chosen = blueprints.find((b) => b.ref === blueprint)
     if (chosen === undefined) return 'a blueprint it was not given'
     // Students sign in with CWL: the product's premise, and what Making it says. When any
@@ -33,8 +34,6 @@ function checkedAgainst(blueprints: Schemas['BlueprintList']): Check<Chosen> {
     if (!cwl(chosen) && blueprints.some(cwl)) return 'a blueprint without CWL sign-in'
     if (starter !== null && !chosen.starters.some((s) => s.name === starter))
       return 'a starter its blueprint does not have'
-    // m189 (A8's walk on 7100): half a sentence is never said to them.
-    if (!/[.!?]["'”’)]*$/.test(why.trim())) return 'the why stops mid-sentence'
     return null
   }
 }

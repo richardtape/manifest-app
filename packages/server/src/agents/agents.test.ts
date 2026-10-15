@@ -148,11 +148,18 @@ describe('understand (moment 3)', () => {
       'our prompt’s example, copied with three stops',
       { restatement: 'A page where your students...' },
     ],
+    // The review's M2: however it is quoted or stopped.
     [
-      'a restatement that trails off in an ellipsis',
-      {
-        restatement: "A page where your students post a response to the week's reading…",
-      },
+      'our prompt’s example, quoted then stopped',
+      { restatement: '“A page where your students…”.' },
+    ],
+    [
+      'our prompt’s example, its ellipsis stopped',
+      { restatement: 'A page where your students….' },
+    ],
+    [
+      'our prompt’s example, in single quotes',
+      { restatement: '‘A page where your students…’' },
     ],
     [
       'five choices',
@@ -191,6 +198,18 @@ describe('understand (moment 3)', () => {
       'A page where your students say, after each lecture, what confused them most.'
     const model = scripted({ understanding: [{ ...UNDERSTOOD, restatement: said }] })
     expect((await understand(model, WORDS, {}, 1)).restatement).toBe(said)
+  })
+
+  it('a restatement of theirs that trails off is still theirs: never refused for its ending alone (m188; the review’s I2, M6)', async () => {
+    const said = "A page where your students post a response to the week's reading…"
+    const model = scripted({ understanding: [{ ...UNDERSTOOD, restatement: said }] })
+    expect((await understand(model, WORDS, {}, 1)).restatement).toBe(said)
+    expect(model.calls).toHaveLength(1)
+  })
+
+  it('its prompt shows how a restatement begins, with no ellipsis to copy (m188; the review’s I2)', () => {
+    expect(UNDERSTANDING_PROMPT).toContain('beginning "A page where your students"')
+    expect(UNDERSTANDING_PROMPT).not.toMatch(/…|\.\.\./)
   })
 
   it('a bad first answer and a good second one is the good one', async () => {
@@ -338,20 +357,24 @@ describe('chooseBlueprint (moment 4, D3)', () => {
       'a starter that blueprint does not have',
       { blueprint: 'node-ts-mongo@1', starter: 'bulletin-board', why: 'It fits.' },
     ],
-    // m189 (A8's walk on 7100, `default-chat`): the person would have read half a sentence.
-    [
-      'a why cut off mid-sentence',
-      {
-        blueprint: 'node-ts-mongo@1',
-        starter: null,
-        why: 'We used the built-in AI to help answer questions based on their notes so they stay on',
-      },
-    ],
   ])('%s is refused, retried once, then MODEL_ANSWER_INVALID', async (_, bad) => {
     const model = scripted({ blueprint: [bad, bad] })
     expect(
       await refusedWith(chooseBlueprint(model, UNDERSTOOD.restatement, BLUEPRINTS)),
     ).toBe('MODEL_ANSWER_INVALID')
+  })
+
+  it('a why that is not a whole sentence keeps the choice: nobody reads it, and a refusal would lose the starter (m189; the review’s I1; W5B saw one on 7100)', async () => {
+    const choice = {
+      blueprint: 'node-ts-mongo@1',
+      starter: 'proof-app',
+      why: 'This starter gives your students easy sign-in to post a private question on your page so we can read and group the topics by date.} \n\n{language: ',
+    }
+    const model = scripted({ blueprint: [choice] })
+    expect(await chooseBlueprint(model, UNDERSTOOD.restatement, BLUEPRINTS)).toEqual(
+      choice,
+    )
+    expect(model.calls).toHaveLength(1)
   })
 
   it('a why longer than the sentence we ask for is still whole: the ceiling is out of its reach (m189; a strict ceiling cuts as it writes)', async () => {

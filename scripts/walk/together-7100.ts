@@ -729,8 +729,9 @@ async function agent() {
     { label: 'Tell it why' },
     'Students join through their course, not through an agent.',
   )
-  // m111: [No] names the agent asking after its word, hidden ("No <its name>").
-  await page.press(/^No\b/)
+  // m111 (the review's I4): [No] is named for the agent asking, its name hidden after the word,
+  // and pressed by that whole name, so the walk proves what a screen reader hears.
+  await page.press('No Reading helper')
   await page.untilWords("You said no. It'll find out next time it tries.", 'main', 30_000)
   const answered = (await questionsOf(owner, projectId)).find(
     (q) => q.id === waiting[0]?.id,
@@ -751,10 +752,13 @@ async function agent() {
   await page.untilWords('Reading helper', 'main', 30_000)
   const revokes = (await page.names('button')).filter((b) => b.name.startsWith('Revoke'))
   log(`Revoke buttons: ${revokes.map((b) => b.name).join(', ')}`)
-  await page.press(
-    revokes.length === 1 ? revokes[0]!.name : /^Revoke/,
-    revokes.length === 1 ? {} : { nth: 0 },
+  // m111 (the review's I4): each row's [Revoke] is named for its agent, the space included.
+  report.check(
+    "m111: [Revoke] is named for its agent ('Revoke Reading helper')",
+    revokes.some((b) => b.name === 'Revoke Reading helper'),
+    revokes.map((b) => b.name).join(', '),
   )
+  await page.press('Revoke Reading helper')
   await page.untilWords(
     "Revoke it? It stops working at once, and that can't be undone.",
     'main',
@@ -800,17 +804,9 @@ async function off() {
   await page.untilWords(colleagueName, 'main', 20_000)
   // Take off in colleague's row: their own row has one too (to leave), and it comes first.
   const takeOff = async () => {
-    await page.run((who: string) => {
-      const row = [...document.querySelectorAll('li')].find((li) =>
-        (li.textContent ?? '').includes(who),
-      )
-      const button = [...(row?.querySelectorAll('button') ?? [])].find(
-        // m92: the press's own words, before the row's name it carries hidden.
-        (b) => b.firstChild?.textContent?.trim() === 'Take off',
-      )
-      if (!button) throw new Error(`no Take off in ${who}'s row`)
-      button.click()
-    }, colleagueName)
+    // m92 (the review's I4): each row's [Take off] is named for whose row it is, pressed by that
+    // whole name, so the walk proves what a screen reader hears.
+    await page.press(`Take off ${colleagueName}`)
     await page.untilWords('Their work on it stops.', 'main', 10_000)
     await page.press('Take them off')
   }
