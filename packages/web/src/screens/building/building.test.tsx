@@ -1828,6 +1828,10 @@ describe('another person’s conversation, read by a member (F6b Task 7)', () =>
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(s.called('mintToken')).toEqual([])
+    // m90: it waits on its person's page to hand one over: theirs, never working.
+    expect(screen.getByText(t.needs(SAM.name))).toBeTruthy()
+    expect(screen.getByText(t.waitsFor(SAM.name))).toBeTruthy()
+    expect(screen.queryByText(words.building.chip.working)).toBeNull()
     expect(s.called('handProject')).toEqual([])
   })
 
@@ -1930,6 +1934,9 @@ describe('another person’s conversation, read by a member (F6b Task 7)', () =>
     s.state(round({ status: 'stopped', stopped: { by: SAM, why: 'removed' } }), sams)
     expect(await screen.findByText(t.removed(SAM.name, PROJECT.name))).toBeTruthy()
     noButton(words.building.carryOn)
+    // m88: whose it was, and no more: nobody can answer it or carry it on now.
+    expect(screen.getByText(t.startedAlone(SAM.name))).toBeTruthy()
+    expect(screen.queryByText(t.started(SAM.name))).toBeNull()
   })
 })
 

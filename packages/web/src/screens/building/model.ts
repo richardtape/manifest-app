@@ -57,8 +57,10 @@ export function chipOf(
     case 'done':
       return { state: 'steady', label: chip.built }
     case 'needs-you':
-      // A token is handed over without a word: nothing waits on them.
-      if (needs?.kind === 'token') return working
+      // A token is handed over without a word: nothing waits on them. Another's waits on its
+      // person, whose page alone hands one over (minors m90).
+      if (needs?.kind === 'token')
+        return whose === null ? working : { state: 'attention', label: chip.needsYou }
       if (needs?.kind === 'detail' && (asked?.kind === 'team' || asked?.kind === 'ubc'))
         return { state: 'waiting', label: chip.waitingOn[asked.kind] }
       if (needs?.kind === 'unreachable')

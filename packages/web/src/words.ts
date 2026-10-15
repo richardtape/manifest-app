@@ -1682,6 +1682,8 @@ export const words = {
   together: {
     started: (who: string) =>
       `${who} started this. Only ${who} can answer it or carry it on.`,
+    /** Minors m88: someone taken off the app: whose it was, and no more (`started`'s first sentence). */
+    startedAlone: (who: string) => `${who} started this.`,
     onlyThey: (who: string) => `Only ${who} can answer this.`,
     stoppedBy: (who: string) => `Stopped by ${who}.`,
     removed: (who: string, app: string) =>

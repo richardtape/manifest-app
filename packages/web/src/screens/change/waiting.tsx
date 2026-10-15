@@ -210,7 +210,7 @@ export function SetAsideScreen({
   return (
     <div className="waiting">
       <h1 className="page-title">{intake.project?.name ?? conversation.title}</h1>
-      <StartedBy theirs={theirs} />
+      <StartedBy theirs={theirs} removed={piece?.stopped?.why === 'removed'} />
       {notice}
       <Card tone="plain" className="waiting__card">
         <StateChip state="notyet" label={w.conversations.setAside} />

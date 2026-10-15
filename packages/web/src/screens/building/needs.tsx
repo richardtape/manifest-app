@@ -508,7 +508,9 @@ export function RoundNeeds({
       theirs(presses) ?? <Interrupted presses={presses} forgotten={round.forgotten} />
     )
   const needs = round.needs
-  if (needs === null || needs.kind === 'token') return null
+  if (needs === null) return null
+  // A token is handed over without a word by its person's page; another's waits on them (m90).
+  if (needs.kind === 'token') return round.status === 'needs-you' ? theirs(presses) : null
   // A round needs them while it waits; once built, only what it could not add is said.
   if (
     round.status !== 'needs-you' &&

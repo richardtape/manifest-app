@@ -508,7 +508,7 @@ export function BuildingScreen({
   return (
     <div className="building">
       <h1 className="page-title">{name}</h1>
-      <StartedBy theirs={theirs} />
+      <StartedBy theirs={theirs} removed={stoppedBy?.removed === true} />
       <div className="building__columns">
         <Work
           round={

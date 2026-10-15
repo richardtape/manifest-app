@@ -1423,6 +1423,11 @@ describe('working on it together (F6b Task 7)', () => {
       expect(
         await screen.findByText(said ?? t.removed(SAM.name, PROJECT.name)),
       ).toBeTruthy()
+      // m88: a removal's page says whose it was, never that only they can carry it on.
+      if (removed) {
+        expect(screen.getByText(t.startedAlone(SAM.name))).toBeTruthy()
+        expect(screen.queryByText(t.started(SAM.name))).toBeNull()
+      }
     },
   )
 
