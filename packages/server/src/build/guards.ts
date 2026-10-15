@@ -149,7 +149,7 @@ const FILE =
  * judged, so only what is left is: *"an instance"* is still refused, *"for instance"* is not.
  */
 const ORDINARY =
-  /\b(?:for instance|committed to|and\/or|either\/or|his\/her|he\/she|s\/he)\b/gi
+  /\b(?:for instance|committed to (?:one|a|an|each|every|their|the same)|and\/or|either\/or|his\/her|he\/she|s\/he)\b/gi
 
 export function guards(): Guards {
   return {

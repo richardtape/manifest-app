@@ -203,6 +203,9 @@ describe('words: what the person reads is plain (C3), and never "it works"', () 
     // m57: the ordinary phrases pass, never the machinery beside them.
     'Restarting an instance, for instance',
     'Committed to the repository',
+    // The review's I2: a person's "committed to" is to someone or something, never to main.
+    'Changes committed to main',
+    'Committed to the branch',
     'Editing routes/posts and/or its tests',
     'Updating src/app',
   ])('refuses "%s"', (text) => {
