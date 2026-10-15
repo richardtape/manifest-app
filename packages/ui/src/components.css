@@ -301,6 +301,13 @@
   font-family: var(--font-sans);
   box-sizing: border-box;
 }
+/* OURS (minors m195 from W2's walk): on a clock card a clock's label and its words wrap onto two
+   lines where they cannot share one. Beside a long sentence the label wrapped to three lines at
+   375 ("Registered / 14 / September"). */
+.mf-clockitem .mf-bar__meta {
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
+}
 /* OURS (F5 Task 6's walk): the title and its chip wrap onto two lines where they cannot share
    one. A chip naming its owner ("With the Manifest team") ran 28 px past the card at 375. */
 .mf-clockitem__top {

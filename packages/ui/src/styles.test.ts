@@ -103,6 +103,13 @@ describe('a clock card at a phone’s width (F5 Task 6’s walk)', () => {
   // the card at 375: the title and the chip share one row until they cannot.
   it('its title and chip wrap onto two lines rather than run past the card', () =>
     expect(declarationsFor(CSS, '.mf-clockitem__top')).toMatch(/flex-wrap:\s*wrap/))
+
+  // Minors m195 (W2's walk): beside "The version on your trying-out address needs it changed." the
+  // clock's label wrapped to three lines ("Registered / 14 / September").
+  it('a clock’s label and its words wrap onto two lines rather than squeeze the label', () =>
+    expect(declarationsFor(CSS, '.mf-clockitem .mf-bar__meta')).toMatch(
+      /flex-wrap:\s*wrap/,
+    ))
 })
 
 describe('an app’s name holding a word that cannot break (m63)', () => {
