@@ -8,7 +8,7 @@ import { MINTABLE, type Capability } from './model.js'
  * *Build and try it out* leaves out, each on purpose: AI on their allowance (`agent:session`: an
  * outside agent thinks with its own provider), secrets (`secret:write`: a value is theirs to give),
  * settings (`project:write`), and going live's records and sign-off (`launch:draft`,
- * `approval:request`: going live is the person's own). Each is one box away.
+ * `approval:request`: going live is the person's own). Each is a box under *Choose for yourself*.
  */
 export type PresetKey = 'build' | 'look' | 'choose'
 

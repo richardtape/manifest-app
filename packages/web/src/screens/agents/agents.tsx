@@ -708,12 +708,16 @@ export function Agents({
               options={DAYS.map((n) => ({ title: m.days(n), value: String(n) }))}
               onChange={(value) => setDays(Number(value))}
             />
-            <p className="body">{m.powers(project.name)}</p>
+            <p className="body" id="agents-powers">
+              {m.powers(project.name)}
+            </p>
             {notice('make')}
             <div className="describe__actions" ref={makeAt}>
+              {/* The review's I2: heard on the way to the press, where the rule bites. */}
               <Button
                 kind="primary"
                 disabled={busy || !ready}
+                describedBy="agents-powers"
                 onClick={() => void make()}
               >
                 {pressing?.kind === 'make' ? m.making : m.button}

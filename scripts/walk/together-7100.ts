@@ -660,6 +660,9 @@ async function agent() {
   await page.go(`/apps/${slug}/agents`)
   await page.untilWords('Our agents', 'main', 20_000)
   await page.type({ label: 'What do you call it?' }, 'Reading helper')
+  // F7 Task 4: Build and try it out is chosen first; this walk's agent reads the app alone, as
+  // proved, so it chooses for itself (the review's I1).
+  await page.press(/^Choose for yourself/, { role: 'radio' })
   await page.press('read the app', { role: 'checkbox' })
   await page.press('Make it')
   await page.untilWords('Made. Give your agent this key:', 'main', 30_000)

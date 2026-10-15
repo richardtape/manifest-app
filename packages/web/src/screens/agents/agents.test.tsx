@@ -755,6 +755,15 @@ describe('Let an agent of your own in (Review Focus 4)', () => {
     ).toBe(true)
   })
 
+  it('Make it is described by the powers line, so someone tabbing to it hears the rule where it bites (the review’s I2)', async () => {
+    open(stage())
+    await screen.findByRole('heading', { name: m.title })
+    const said = (button(m.button).getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+    expect(said).toContain(m.powers(PROJECT.name))
+  })
+
   it('the powers line, above Make it: what always comes back as a question, said with the app’s name (design §2d)', async () => {
     open(stage())
     await screen.findByRole('heading', { name: m.title })
