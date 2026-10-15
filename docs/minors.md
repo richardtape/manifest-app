@@ -102,7 +102,6 @@ six Important and one Minor re-graded Important fixed test-first in `3912ff3`, t
 |---|---|---|---|---|---|
 | m89 | The review's M3 | The waiting card, another holding the app, drops *"It starts by itself."*, and says *"Sam is working on it"* even when the holder waits on Sam. | `packages/web/src/screens/change/waiting.tsx` (the holder's branch). | S | faculty-visible |
 | m91 | The review's M5 | The owner who pressed Stop reads *"Stopped by <their own name>."*; *"You stopped it."* (words for Rich). | `packages/web/src/screens/building/building.tsx` (`stoppedBy`), `change/waiting.tsx`. | S | faculty-visible |
-| m92 | The review's M6 | People's rows share their buttons' names (*Make owner*, *Take off*): a screen reader's list of buttons cannot tell whose. Add the member's name, visually hidden. | `packages/web/src/screens/people/people.tsx`. | S | accessibility |
 
 **From F6b sitting 1's measurements on 7100** (`manifest-app-30`, 2026-10-02, M3; the plan's entry *Sitting 1*).
 
@@ -125,7 +124,6 @@ reviewer over `7a85693..f14a877`; its two Important and two minors re-graded Imp
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m111 | The review's Minor 6 | Every row's *Revoke* and every card's *Yes, once* / *No* share one accessible name (m92's kind): add the agent's name, visually hidden. | `agents.tsx`, `question.tsx`. | S | accessibility |
 
 **From F6b sitting 6** (`manifest-app-a1`, 2026-10-03): the whole-branch review's minors and the walk's m123 (a fresh reviewer over
 `af8983c..3d5142d`, F6b's 25 commits; its two Important fixed test-first in `726bb53`; its M4 was the walk's, `6b6cb59`).
@@ -165,7 +163,6 @@ I1 and four of its minors fixed the same round, below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m142 | A1, fix 2 | **The lead building a change never reads what the draft printed.** The change's planner now does (A1), but it is told never to name code, so the lead gets the cause only as the plan's words in people's terms (*"…signing in works…"*), never the line itself (`COURSE_CODE is required…`). If A8's walk shows the plan alone does not lead it to the cause, give the lead the same lines in its view for a change, as a fix's incident gives it `logTail` (`FIX_FIELD_CAP`). | `packages/server/src/agents/lead.ts` (the change's paragraph); `build/round.ts` (the view). | S | robustness |
 
 **From A4, the platform's sitting 2 adopted and F6b's Task 15** (`manifest-app-w4`, 2026-10-08, the coordinated run; its dated
 entry, below; the fresh review's minors).
@@ -178,9 +175,7 @@ review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
-| m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
-| m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |
+| m187 | A8's 7100 walk; **narrowed by W5B's** | **A change the app already does has no honest ending.** On A8's walk (`a8-clocks-1`, 2125-3524) the lead answered *done* three times with nothing committed and the round stopped `ROUND_MOVES`. **W5B's walk on 7100 (sol, after W8's rules): the loop is gone, the root is not** — asked *"On my page, show the students' notes grouped by lecture date"* (already so), the planner re-planned it word for word and the lead made one commit (`server.js`, *"names and notes beneath each lecture date … newest first"*) and said *"We've grouped the students' notes by lecture date on your page."*, a change nobody asked claimed as the one asked. **Rich's words**: (a) the planner says it is already true, on the plan card; (b) the round ends with nothing committed, said so; (c) accept it (W5B recommended (a), with `manifest-coord5`, 2026-10-15). | `agents/change.ts` (a); `build/round.ts` (`NOTHING_COMMITTED`) (b). | M | faculty-visible |
 
 **From the tenth round's review** (`manifest-app-spare`, 2026-10-13, the second coordinated run's W6; a fresh read-only reviewer
 over `38f6f1b..3ba0cab`; its dated entry, below).
@@ -222,6 +217,12 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
 | m224 | F7 s3's review, declined 7 | ***Choose for yourself*'s eleven boxes are drawn at the presets' own level**, the same cards in the same grid, not visibly under the choice that shows them (they fit at 375). For Rich's click; an indent or a rule would say they belong to it. | `packages/web/src/screens/agents/agents.tsx`. | S | faculty-visible |
+
+**From W5B's walk on 7100** (`manifest-app-walk2`, 2026-10-15, the third coordinated run; the record: the dated entry *W5B*, below)
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m262 | W5B's kill | **The platform's replacement reads as *the last attempt* while it starts**: a `class` app's member killed, the platform deployed the set again (naming nobody), and for ~30 s the Overview read *"The last attempt: Under way, started a moment ago."* with *"Two facts, not one. The older version keeps answering until a new one proves it can."* — nobody had asked for anything (W4's Decision 1: an exit replaced is told by nothing). Then *"The same version. It's the one answering."* For **1100**: FE-62's *a replacement's deploy says it is one* lets the facts skip it. | `web/src/screens/preview/facts.ts` (`attemptFact`); the Overview's two facts. | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -415,6 +416,10 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | **m20**, **m21**, **m23**, **m196**, **m197**: trying out and going live | Both secrets typed again; a dropped connection said as *didn't go*; endings outliving a new version, and nothing to press; the note beside the way out; the way out outliving a new version | `f5101ee` |
 | **m88**, **m90**: F6b sitting 3's review | A removed member's *"Only Sam can…"*; another's token wait read *Working* | `4901f34` |
 | **m195**: W2's walk | A clock's label wrapped to three lines at 375 | `2b083e6` |
+| **m188**, **m189**: A8's 7100 walk | The understanding's restatement copied our prompt's example; the blueprint's *why* invented an AI and was cut mid-sentence (W5B saw it again on main: *"…group the topics by date.} \n\n{language: "*) | `9f8f3d0`, `dc73194` (the review's I1, I2: only our example itself is refused, however quoted or stopped, and the prompt shows no ellipsis to copy; the unread *why* is never refused, its prompt and a ceiling out of reach) |
+| **m92**, **m111**: F6b's reviews | People's and Agents' repeated presses shared one accessible name | `d43c69d`, `dc73194` (the member's or the agent's name, visually hidden after a space; re-proved on 7100 by `together-7100.ts`, each pressed by its whole name: *No Reading helper*, *Revoke Reading helper*, *Take off Test Colleague*) |
+| **m261**: W5B's walk (found) | The Preview's *For your students* said *"Not live yet"* on a launched app, since F4 | `a91d498` |
+| **m260**: W5B's walk (found) | The intake's names were sentences, their addresses cut mid-phrase | `1483686`, `dc73194` (the review's I3: a name too long for its address is left out, the rest stand; refused only when fewer than three are whole) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1822,6 +1827,57 @@ server's log. Kept as `app-min11-minors11-acceptance.sqlite`. Main's mock mode r
 **Left:** m211, m89, m91, m200, m201 (new words); m59, m61, m75, m68's bounding, m7, m8, m128, m224 (decisions); m199 (FE-63);
 m142, m187–m189, m111, m92 (W5B's, on 7100); m25 (FE-20).
 
+### 2026-10-15 — W5B: W5's walk on 7100 — a `class` app launched on two instances, a member killed and replaced; m142, m187–m189, m92, m111 (`manifest-app-walk2`, the third coordinated run, edge mode, then mock mode)
+
+**Who asked:** `manifest-coord5`, the third coordinated run's job W5B (`plans/2026-10-14-coordination-3.md`, its row), at Rich's answer 2
+(manifest `6c9949a`: *"W5's real 7100 walk"*; his delegation continues) and his allow line of 2026-10-14 (`d5b0eb2`). **Its first
+`make` was refused** by this session's classifier (*[Modify Shared Resources]*, 02:45: the walk's Node scripts, not Chrome, which the
+line names); stopped, sent to the coordinator, Rich notified. **Rich typed his allow in this tab** (~08:55: *"I allow W5B's walk: the
+scripts/walk Node scripts on this laptop's platform as the test users — create, build, deploy, send launch records and launch
+muddiest-point (one private repo in Manifest-local-dev, kept)"*) and asked it go into his general policy: our settings edit was refused
+(*[Self-Modification]*, rightly), so he ran a staged script himself (09:09, a backup kept). 7100 was ours 09:40–11:25 (after FIX and
+GT3; `operator`'s grant run twice by `manifest-fix2`, before and after GT3's truncation); Rich on a call from 09:30, so light steps
+until the coordinator's *go heavy* (09:50, his *"try running during his calls"*). Our server in edge mode from the main checkout on a
+fresh database (main's set aside, put back at the close); minors from m260.
+
+**The walk** (`clocks-7100.ts`, its Node half; the page's presses headless at 1440 and 375): `muddiest-point`, **a real private
+repository, kept** (`Manifest-local-dev/muddiest-point`), *"After each lecture my students tell me the one thing they found most
+confusing…"*, a class of about 90. The understanding asked two rounds (the walk's own loop never answered round 2: 30 minutes lost,
+fixed `94c7309`, `dc73194`); the plan on sol in 10 s; **the lead's one commit and a 19-s image build, built 10:44:44**. Trying-out
+in 6 s (A3 holds). Going live through the page: the assessment (our agent suggested from the plan), **the trying-out registration's
+card flagged four details unread with [Take it out] — m167's case, met on 7100 for the first time, not pressed**; both registrations
+sent, filed and registered by `operator` as the Manifest team and UBC; the sign-off asked and signed after his second sign-in; the dry
+run passed (5.6 s); **launched 17:48:52Z on two members**. Every page 8/8 (one clock card, everything inside, no machinery).
+
+**The kill** (`docker kill` of the set's first member, 10:49:46): `incident.opened` (cause *exit*, no actor) and `instance.exited`
+at +12 s, a whole new set healthy at +14 s, both old members retired. **Our page, watched headless for 8 minutes: W4's adoption holds**
+— the Overview kept *"For your students: the version from 15 October, 10:44am"*; no band, no *"didn't go live"*, no *"It never
+answered"*, no *"can't reach it"*, no [Start it again] or [Give this to your agent]; no email, no history line, no problem; the person's
+session read the Incident's cause. *"We're starting it again."* was not shown — rightly: students never lost the address (it needs a
+sustained outage while replacing). W7's *one copy short* was not met (replacing never stopped). **Found:** the Preview's *For your
+students* said *"Not live yet"* on the launched app (m261, fixed), and the Overview read the platform's replacement as *"The last
+attempt: Under way"* for ~30 s (m262, for 1100).
+
+**The minors, on the real model:** **m188** not reproduced (the restatement was the person's) and fixed; **m189 reproduced on main**
+(the blueprint's *why* came back with JSON after its sentence) and fixed; **m142 proved, no fix** (a fault only the draft printed,
+planted on the draft; the plan carried its cause and the lead, never shown the line, fixed it: *No longer applies*); **m187's loop gone,
+its root not** (a change already true: one invented commit, the asked change claimed; Rich's words, the question with the
+coordinator); **m92, m111** fixed and re-proved on 7100 by exact names; **m260, m261** found and fixed; **m262** new. Change rounds
+cost $0.09 and $0.13 on sol; each image build ~20 s.
+
+**A fresh review** (read-only): no Critical; **I1** (refusing the unread *why* lost the starter), **I2** (m188's prompt still showed
+the ellipsis it refused), **I3** (one long name threw away the rest), **I4** (the walk never checked the names a screen reader hears)
+and Minors 2, 4, 5, 6 fixed (`dc73194`); **M1** (two questions from one agent still share *"No <name>"*; Agents' per-row *What it has
+done* links repeat) and **M3** (a launched app's Preview with nothing serving and no attempt would show the address alone; likely
+unreachable) for Rich.
+
+**Gates:** every new test red first; controls red (the example check, its quotes and stops, the names unfiltered, the fewer-than-three
+refusal, the hidden name's space, the why's old ceiling). **3829 tests in 126 files twice under FREE at `dc73194`** (11:23); typecheck,
+lint, format clean; merged at `dc73194`. The seven in mock mode on a fresh database (seeing 8/8, going-live 8/8, slice 8/8, describing
+18/18, building 12/12, together 10 + 14, keeping 8 + 12), kept as `app-w5b-walk2-acceptance.sqlite`; `check-clocks.sh` not run (no clock
+code changed). The walk's edge database kept as `app-w5b-walk2-edge.sqlite`. **No new words built.** For Rich: m187's three options
+(W5B recommended (a)), the review's M1 and M3, and `muddiest-point` (launched, kept; orphaned by P11's L1 truncation at 11:26).
+
 ## Accepted as they are, by Rich
 
 - **m16** (F5 sitting 4, review, ledger 181): *two millisecond races in the sign-off row*, a decision landing between the
@@ -1839,6 +1895,8 @@ m142, m187–m189, m111, m92 (W5B's, on 7100); m25 (FE-20).
   stands; any reload hears it.
 
 ## No longer applies
+
+- **m142** (A1, fix 2): *the lead building a change never reads what the draft printed*; built only if the plan alone did not lead it to the cause. **Measured on 7100 by W5B (2026-10-15, sol)**: a fault only the draft printed was planted on `muddiest-point` (the staff list's check warning and skipping an email with a capital; the draft printed `staff: ignoring email "Instructor@ubc.ca": emails must be lower case`), and the instructor asked in their words (*"…it says only the designated instructor can view them. But I'm the instructor!"*). The planner read the line and planned *"We recognize you as the instructor even when your email address uses different capital letters"*; the lead, never shown the line, fixed both files (the PUID restored, emails compared case-insensitively), and the draft's warning was gone. A1's design holds: the plan carries the cause. Closed, no code changed.
 
 - **m62** (the faculty-ready adoption note, §5): *a provider's refusal streamed as an error event mid-answer is said as unreachable*. The platform's F8 (`5effd5e`) sends a provider's `422` as an HTTP `422` with a JSON body **before any stream begins**, and `client.ts` reads the status before the stream (`MODEL_ANSWER_INVALID`, held by `client.test.ts` with the platform's exact body, as a streamed request's: `f84c6bf`). An error chunk mid-stream is now only the gateway's own, which `MODEL_UNREACHABLE` says truly.
 
