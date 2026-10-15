@@ -64,6 +64,39 @@ describe('a draft held: its gaps, in its order, nothing suggested or answered ye
   })
 })
 
+describe('m183: an app’s drafts are kept to the newest few, and the carry-over’s source', () => {
+  const day = (n: number) => `2026-10-${String(n).padStart(2, '0')}T09:00:00.000Z`
+
+  it('holding a new draft drops the app’s older ones beyond the newest three held, but the newest a person answered in', () => {
+    const store = fresh()
+    const OTHERS = GAPS.map((gap) => ({ ...gap, key: `${gap.key}-2` }))
+    store.holdDraft(P, day(1), GAPS)
+    expect(
+      store.editAnswer(P, day(1), 'retention.removal', 'At term’s end.', ALICE.id),
+    ).toBe(true)
+    for (const n of [2, 3, 4, 5]) store.holdDraft(P, day(n), OTHERS)
+    store.holdDraft(OTHER, day(2), GAPS)
+    const held = (projectId: string, n: number) =>
+      store.answersFor(projectId, day(n)).length
+    expect([1, 2, 3, 4, 5].map((n) => held(P, n))).toEqual([3, 0, 3, 3, 3])
+    // Another app's are its own.
+    expect(held(OTHER, 2)).toBe(3)
+    // The carry-over's source is kept: the answer comes back with its gap.
+    store.holdDraft(P, day(6), GAPS)
+    expect(store.answersFor(P, day(6))[1]?.answer).toBe('At term’s end.')
+  })
+
+  it('newest by when it was held, never by the time the caller hands', () => {
+    const store = fresh()
+    for (const n of [10, 11, 12]) store.holdDraft(P, day(n), GAPS)
+    // A draft handed with an old time is the newest held.
+    store.holdDraft(P, day(1), GAPS)
+    expect([1, 10, 11, 12].map((n) => store.answersFor(P, day(n)).length)).toEqual([
+      3, 0, 3, 3,
+    ])
+  })
+})
+
 describe('our agent’s suggestions', () => {
   it('kept by key; a gap it could not tell keeps none; the draft is suggested from then on', () => {
     const store = fresh()

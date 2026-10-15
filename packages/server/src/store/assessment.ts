@@ -81,6 +81,21 @@ export function assessmentStatements(
                                          answer, edited_by, updated_at)
          values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
+      // m183: a draft is held before any budget is checked, so an app keeps its newest three drafts
+      // held (by when, never the time the caller hands) and the newest one a person answered in, the
+      // carry-over's source; any older one goes. (An answer whose gap is in neither is not carried.)
+      const prune = db.prepare(
+        `delete from assessment_answers
+          where project_id = ?1 and generated_at not in (
+            select generated_at from (
+              select generated_at from assessment_answers where project_id = ?1
+               group by generated_at order by max(rowid) desc limit 3)
+            union
+            select * from (
+              select generated_at from assessment_answers
+               where project_id = ?1 and answer is not null
+               order by generated_at desc limit 1))`,
+      )
       const at = now()
       db.exec('begin')
       try {
@@ -99,6 +114,7 @@ export function assessmentStatements(
             at,
           )
         })
+        prune.run(projectId)
         db.exec('commit')
       } catch (error) {
         db.exec('rollback')
