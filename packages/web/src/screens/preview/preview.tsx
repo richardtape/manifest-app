@@ -253,6 +253,7 @@ export function Preview({
                   tab={t}
                   address={loaded.addresses[t]}
                   registration={registration}
+                  launched={launched}
                   goingLive={
                     launched
                       ? null
@@ -342,6 +343,7 @@ function Panel({
   tab,
   address,
   registration,
+  launched,
   goingLive,
   wentWrong,
   put,
@@ -351,6 +353,8 @@ function Panel({
   address: Address
   /** Trying-out's registration (F5b): *[Open it]* once registered, else the step's line. */
   registration: Registration
+  /** m261: whether it has reached its students (`Project.launchedAt`). */
+  launched: boolean
   /** Where *Going live* is, before a launch; null once launched (no line then). */
   goingLive: string | null
   /** The conversation whose round put the failed attempt there (F4 Task 9). */
@@ -406,7 +410,10 @@ function Panel({
             <a {...linkTo(goingLive)}>{w.toGoingLive}</a>
           </p>
         ) : null}
-        {tab === 'students' ? <p className="body-lead">{w.students}</p> : null}
+        {/* m261: before a launch only; once live, the address and what serves it say the rest. */}
+        {tab === 'students' && !launched ? (
+          <p className="body-lead">{w.students}</p>
+        ) : null}
       </div>
       <div className="preview__facts">
         {attempt === null ? (

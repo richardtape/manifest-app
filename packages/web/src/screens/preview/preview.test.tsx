@@ -758,6 +758,22 @@ describe('For your students', () => {
     expect(w.students).toBe('Not live yet. This is the address your students will use.')
   })
 
+  it('once launched, never "not live yet": the address and what serves it say the rest (m261: said on a live app since F4, W5B’s walk on 7100)', async () => {
+    const s = stage()
+    s.platform.listProjects = () =>
+      Promise.resolve([
+        fixtures.PROJECT,
+        { ...PROJECT, launchedAt: '2026-09-28T22:30:00.000Z' },
+      ])
+    await open(`/apps/${SLUG}/preview?tab=students`, s)
+    await ready()
+    await within(panel()).findByText(`${SLUG}.production.manifest.internal`, {
+      exact: false,
+    })
+    expect(panel().textContent).not.toContain(w.students)
+    expect(panel().textContent).not.toContain('Not live yet')
+  })
+
   it('before a launch, a dry run taken down again (the platform’s 5b) is nothing there: not live yet, never switched off, never the last to go there, nothing to open', async () => {
     const dryRun = summary('i-dry', 'production', NEW.id, 'gone')
     await open(
