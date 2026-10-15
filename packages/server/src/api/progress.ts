@@ -543,7 +543,10 @@ export type AgentAct =
   | { kind: 'building'; at: string; buildId: string }
   | { kind: 'built'; at: string; buildId: string }
   | { kind: 'build-failed'; at: string; buildId: string }
-  /** D7.3: one act per version, place and run, at the run's first instance. */
+  /**
+   * D7.3: one act per version, place and run, at the run's first instance; a run that failed, then
+   * answered, at the instance that answered (m205). A gap in our watch ends every run (m206).
+   */
   | { kind: 'deployed'; at: string; releaseId: string; place: Place }
   | { kind: 'deploy-failed'; at: string; releaseId: string; place: Place }
   | { kind: 'secret-set' | 'secret-cleared'; at: string; place: Place }
@@ -552,9 +555,15 @@ export type AgentAct =
       at: string
       pendingActionId: string
       action: string
-      /** The platform's object (FE-5 (a)), as the card reads it; null for an older question. */
+      /**
+       * The platform's object (FE-5 (a)), only what the card reads (m208: never a PUID or an id the
+       * request named someone by); null for an older question, or a kind we do not know.
+       */
       object: unknown
-      /** As the event said it (FE-53); null for a question from before it. */
+      /**
+       * As the event said it (FE-53); for a question from before it, a day from when it was heard, as
+       * the band's (m209); null only when neither can be read.
+       */
       expiresAt: string | null
       answer: { said: 'yes' | 'no' | 'stopped'; by: string | null; at: string } | null
     }

@@ -78,18 +78,23 @@ function actingOf(entry: HistoryEntry): Acting | undefined {
 
 const NOBODY: Acting = { tokenId: undefined, tokenName: undefined, name: undefined }
 
+/** An act, and where history placed it (m210: history's own order, never a comparison of times). */
+interface Placed<A extends AgentAct = AgentAct> {
+  one: A
+  index: number
+}
+
 interface Agent {
   tokenId: string
   name: string
   maker: string
-  acts: AgentAct[]
+  acts: Placed[]
 }
 
 /** A question of theirs, its act, and when it stops waiting. */
 interface Asked {
   act: Extract<AgentAct, { kind: 'asked' }>
   tokenId: string
-  ends: number
 }
 
 /** A deploy's one act: put on once any instance of its run answers. */
@@ -107,12 +112,60 @@ type Deploy = {
 interface Run {
   releaseId: string
   by: string | undefined
-  act: Deploy | null
+  act: Placed<Deploy> | null
 }
 
 /** Who began a deploy: its token, else the person; nobody where the event names neither. */
 const deployerOf = (acting: Acting | undefined): string | undefined =>
   acting?.tokenId ?? (acting?.name === undefined ? undefined : `person ${acting.name}`)
+
+/**
+ * m208: a question's object as the card reads it (D15.2), and no more: a PUID or an id the request
+ * named someone by is never passed on (the card never shows one), nor a field the contract does not
+ * give it. Null for a kind we do not know, or one missing what the card reads (the page says the
+ * action's words then, as it would).
+ */
+function objectOf(value: unknown): unknown {
+  if (!isDetail(value)) return null
+  if (value.kind === 'member' || value.kind === 'member-removal') {
+    const person = isDetail(value.person) ? value.person : undefined
+    const namedBy = text(person?.namedBy)
+    if (person === undefined || namedBy === undefined || typeof person.value !== 'string')
+      return null
+    const member = isDetail(person.member) ? person.member : null
+    if (person.member !== null && typeof member?.displayName !== 'string') return null
+    const named = {
+      namedBy,
+      value: namedBy === 'cwlLogin' || namedBy === 'email' ? person.value : '',
+      member:
+        member === null
+          ? null
+          : { userId: member.userId, displayName: member.displayName },
+    }
+    if (value.kind === 'member-removal') return { kind: value.kind, person: named }
+    if (value.role !== 'owner' && value.role !== 'collaborator') return null
+    return { kind: value.kind, person: named, role: value.role }
+  }
+  if (value.kind === 'deploy') {
+    const release = isDetail(value.release) ? value.release : undefined
+    const environment = isDetail(value.environment) ? value.environment : undefined
+    if (
+      typeof release?.id !== 'string' ||
+      !(release.commitSha === null || typeof release.commitSha === 'string') ||
+      typeof environment?.kind !== 'string'
+    )
+      return null
+    return {
+      kind: value.kind,
+      release: { id: release.id, commitSha: release.commitSha },
+      environment: {
+        ...(typeof environment.id === 'string' ? { id: environment.id } : {}),
+        kind: environment.kind,
+      },
+    }
+  }
+  return null
+}
 
 export function theirWorkOf(
   history: HistoryEntry[],
@@ -128,20 +181,29 @@ export function theirWorkOf(
   const theirs = (tokenId: string | undefined): tokenId is string =>
     tokenId !== undefined && !ours.has(tokenId)
 
-  /** The agent `tokenId`, named afresh by this entry where it names it. */
+  /**
+   * The agent `tokenId`, named afresh by this entry where it names it: its name and its maker only from
+   * an entry naming that token (m207: a build's end may name whoever ended it).
+   */
   const agentOf = (tokenId: string, acting: Acting): Agent => {
     const agent = agents.get(tokenId) ?? { tokenId, name: '', maker: '', acts: [] }
     agents.set(tokenId, agent)
-    if (acting.tokenId === tokenId && acting.tokenName !== undefined)
-      agent.name = acting.tokenName
+    if (acting.tokenId !== tokenId) return agent
+    if (acting.tokenName !== undefined) agent.name = acting.tokenName
     if (acting.name !== undefined) agent.maker = acting.name
     return agent
   }
-  const act = (tokenId: string, acting: Acting, done: AgentAct) => {
-    agentOf(tokenId, acting).acts.push(done)
+  const act = (tokenId: string, acting: Acting, placed: Placed) => {
+    agentOf(tokenId, acting).acts.push(placed)
   }
 
-  for (const entry of history) {
+  for (const [index, entry] of history.entries()) {
+    // m206: a gap in our watch may hide a deploy, so no run goes on across it (at most a second act).
+    if (entry.type === 'keeping.gap') {
+      runs.clear()
+      continue
+    }
+
     const detail = detailOf(entry)
     const acting = actingOf(entry)
 
@@ -160,7 +222,12 @@ export function theirWorkOf(
         run.releaseId === releaseId &&
         (by === undefined || by === run.by)
       ) {
-        if (healthy && run.act !== null) run.act.kind = 'deployed'
+        // m205: a run that failed, then answered, was put on when it answered.
+        if (healthy && run.act !== null && run.act.one.kind === 'deploy-failed') {
+          run.act.one.kind = 'deployed'
+          run.act.one.at = entry.at
+          run.act.index = index
+        }
         continue
       }
       const tokenId = acting?.tokenId
@@ -168,11 +235,14 @@ export function theirWorkOf(
         runs.set(place, { releaseId, by, act: null })
         continue
       }
-      const done: Deploy = {
-        kind: healthy ? 'deployed' : 'deploy-failed',
-        at: entry.at,
-        releaseId,
-        place,
+      const done: Placed<Deploy> = {
+        one: {
+          kind: healthy ? 'deployed' : 'deploy-failed',
+          at: entry.at,
+          releaseId,
+          place,
+        },
+        index,
       }
       runs.set(place, { releaseId, by, act: done })
       act(tokenId, acting, done)
@@ -186,7 +256,7 @@ export function theirWorkOf(
       const tokenId = acting?.tokenId
       builds.set(buildId, { tokenId })
       if (theirs(tokenId) && acting !== undefined)
-        act(tokenId, acting, { kind: 'building', at: entry.at, buildId })
+        act(tokenId, acting, { one: { kind: 'building', at: entry.at, buildId }, index })
       continue
     }
     if (entry.type === 'build.succeeded' || entry.type === 'build.failed') {
@@ -198,12 +268,15 @@ export function theirWorkOf(
       if (!theirs(tokenId)) continue
       const agent = agentOf(tokenId, acting ?? NOBODY)
       agent.acts = agent.acts.filter(
-        (one) => !(one.kind === 'building' && one.buildId === buildId),
+        ({ one }) => !(one.kind === 'building' && one.buildId === buildId),
       )
       agent.acts.push({
-        kind: entry.type === 'build.succeeded' ? 'built' : 'build-failed',
-        at: entry.at,
-        buildId,
+        one: {
+          kind: entry.type === 'build.succeeded' ? 'built' : 'build-failed',
+          at: entry.at,
+          buildId,
+        },
+        index,
       })
       continue
     }
@@ -221,44 +294,47 @@ export function theirWorkOf(
     const tokenId = acting.tokenId
     switch (entry.type) {
       case 'repository.committed':
-        act(tokenId, acting, { kind: 'changed', at: entry.at })
+        act(tokenId, acting, { one: { kind: 'changed', at: entry.at }, index })
         break
       case 'app_secret.set':
       case 'app_secret.cleared': {
         const place = placeOf(detail.environmentKind)
         if (place === undefined) break
         const kind = entry.type === 'app_secret.set' ? 'secret-set' : 'secret-cleared'
-        act(tokenId, acting, { kind, at: entry.at, place })
+        act(tokenId, acting, { one: { kind, at: entry.at, place }, index })
         break
       }
       case 'repository.secret_refused':
-        act(tokenId, acting, { kind: 'secret-refused', at: entry.at })
+        act(tokenId, acting, { one: { kind: 'secret-refused', at: entry.at }, index })
         break
       case 'agent_session.started':
-        act(tokenId, acting, { kind: 'ai-started', at: entry.at })
+        act(tokenId, acting, { one: { kind: 'ai-started', at: entry.at }, index })
         break
       case 'pending_action.created': {
         const pendingActionId = text(detail.pendingActionId)
         const action = text(detail.action)
         if (pendingActionId === undefined || action === undefined) break
         if (questions.has(pendingActionId)) break
-        const expiresAt = text(detail.expiresAt) ?? null
-        const said = Date.parse(expiresAt ?? '')
+        // m209: a question from before FE-53 ends a day after it was heard, and its act says so.
+        const said = text(detail.expiresAt)
+        const heard = Date.parse(entry.at)
+        const expiresAt =
+          said !== undefined && !Number.isNaN(Date.parse(said))
+            ? said
+            : Number.isNaN(heard)
+              ? null
+              : new Date(heard + QUESTION_MS).toISOString()
         const asked: Asked['act'] = {
           kind: 'asked',
           at: entry.at,
           pendingActionId,
           action,
-          object: isDetail(detail.object) ? detail.object : null,
+          object: objectOf(detail.object),
           expiresAt,
           answer: null,
         }
-        questions.set(pendingActionId, {
-          act: asked,
-          tokenId,
-          ends: Number.isNaN(said) ? Date.parse(entry.at) + QUESTION_MS : said,
-        })
-        act(tokenId, acting, asked)
+        questions.set(pendingActionId, { act: asked, tokenId })
+        act(tokenId, acting, { one: asked, index })
         break
       }
       default:
@@ -267,13 +343,13 @@ export function theirWorkOf(
   }
 
   const at = now.getTime()
+  // m210: newest first by history's own order (SQLite's, by `at` then arrival), never by comparing times.
   return [...agents.values()]
     .filter((agent) => agent.acts.length > 0)
-    .map((agent): TheirAgent => {
-      const acts = agent.acts
-        .map((one, index) => ({ one, index }))
-        .sort((a, b) => b.one.at.localeCompare(a.one.at) || b.index - a.index)
-        .map(({ one }) => one)
+    .map((agent) => ({ agent, placed: agent.acts.sort((a, b) => b.index - a.index) }))
+    .sort((a, b) => b.placed[0]!.index - a.placed[0]!.index)
+    .map(({ agent, placed }): TheirAgent => {
+      const acts = placed.map(({ one }) => one)
       return {
         tokenId: agent.tokenId,
         name: agent.name,
@@ -284,10 +360,9 @@ export function theirWorkOf(
           (asked) =>
             asked.tokenId === agent.tokenId &&
             asked.act.answer === null &&
-            asked.ends > at,
+            Date.parse(asked.act.expiresAt ?? '') > at,
         ),
         acts,
       }
     })
-    .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
 }

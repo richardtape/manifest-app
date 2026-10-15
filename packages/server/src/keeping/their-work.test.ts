@@ -178,10 +178,38 @@ describe('theirWorkOf: a deploy is one act per version, place and run (D7.3, Rev
     ])
   })
 
-  it('a failed instance then a healthy one of the same release and place → put on, never “never answered”', () => {
+  it('a failed instance then a healthy one of the same release and place → put on, never “never answered”, when it answered (m205)', () => {
     const first = failed('r1', 'sandbox')
-    expect(actsOf([first, healthy('r1', 'sandbox')])).toEqual([
-      { kind: 'deployed', at: first.at, releaseId: 'r1', place: 'draft' },
+    const answered = healthy('r1', 'sandbox')
+    expect(actsOf([first, answered])).toEqual([
+      { kind: 'deployed', at: answered.at, releaseId: 'r1', place: 'draft' },
+    ])
+  })
+
+  it('m205: a run put on hours after it first failed is placed by when it answered, not by its failure', () => {
+    const first = failed('r1', 'staging')
+    const changed = entry('repository.committed', { commitSha: 'c1' })
+    const answered = healthy('r1', 'staging')
+    const [them] = work([first, changed, answered])
+    expect(them!.lastAt).toBe(answered.at)
+    expect(them!.acts.map((one) => one.kind)).toEqual(['deployed', 'changed'])
+  })
+
+  it('m205: a second instance answering in a run already put on moves nothing', () => {
+    const first = healthy('r1', 'staging')
+    const [them] = work([first, failed('r1', 'staging'), healthy('r1', 'staging')])
+    expect(them!.acts).toEqual([
+      { kind: 'deployed', at: first.at, releaseId: 'r1', place: 'trying-out' },
+    ])
+  })
+
+  it('m206: a gap in our watch ends every run, so their earlier version put back after it is an act', () => {
+    const one = healthy('r1', 'staging')
+    const gap = entry('keeping.gap', {}, ABSENT)
+    const back = healthy('r1', 'staging')
+    expect(actsOf([one, gap, back])).toEqual([
+      { kind: 'deployed', at: back.at, releaseId: 'r1', place: 'trying-out' },
+      { kind: 'deployed', at: one.at, releaseId: 'r1', place: 'trying-out' },
     ])
   })
 
@@ -249,7 +277,7 @@ describe('theirWorkOf: a deploy is one act per version, place and run (D7.3, Rev
 describe('theirWorkOf: a question, and its answer (D7.4)', () => {
   const OBJECT = {
     kind: 'deploy',
-    environment: { kind: 'production' },
+    environment: { id: '0f000000-0000-4000-8000-0000000000e1', kind: 'production' },
     release: { id: 'r1', commitSha: null },
   }
   const created = (expiresAt?: string) =>
@@ -306,14 +334,95 @@ describe('theirWorkOf: a question, and its answer (D7.4)', () => {
     })
   })
 
-  it('a question from before FE-53 (no end said) waits a day from when it was heard, as the band’s', () => {
+  it('a question from before FE-53 (no end said) waits a day from when it was heard, as the band’s, and its act says so (m209)', () => {
     const asked = created()
     const [them] = work([asked], [], new Date(Date.parse(asked.at) + 86_399_000))
-    expect(them!.acts[0]).toMatchObject({ kind: 'asked', expiresAt: null })
+    expect(them!.acts[0]).toMatchObject({
+      kind: 'asked',
+      expiresAt: new Date(Date.parse(asked.at) + 86_400_000).toISOString(),
+    })
     expect(them!.asking).toBe(true)
     expect(
       work([asked], [], new Date(Date.parse(asked.at) + 86_400_000))[0]!.asking,
     ).toBe(false)
+  })
+
+  it('m208: a person named by PUID or user id is passed on without it; a login or an email as the request gave it', () => {
+    const person = (namedBy: string, value: string, member: unknown = null) =>
+      entry('pending_action.created', {
+        pendingActionId: `p-${namedBy}-${n + 1}`,
+        tokenId: T,
+        action: 'members:manage',
+        object: { kind: 'member', person: { namedBy, value, member }, role: 'owner' },
+      })
+    const objects = work([
+      person('puid', '12345678901'),
+      person('userId', '0f000000-0000-4000-8000-0000000000d1', {
+        userId: '0f000000-0000-4000-8000-0000000000d1',
+        displayName: 'Bob Helper',
+      }),
+      person('cwlLogin', 'jdoe'),
+      person('email', 'jdoe@example.com'),
+    ])[0]!.acts.map((one) => (one.kind === 'asked' ? one.object : undefined))
+    expect(objects.reverse()).toEqual([
+      {
+        kind: 'member',
+        person: { namedBy: 'puid', value: '', member: null },
+        role: 'owner',
+      },
+      {
+        kind: 'member',
+        person: {
+          namedBy: 'userId',
+          value: '',
+          member: {
+            userId: '0f000000-0000-4000-8000-0000000000d1',
+            displayName: 'Bob Helper',
+          },
+        },
+        role: 'owner',
+      },
+      {
+        kind: 'member',
+        person: { namedBy: 'cwlLogin', value: 'jdoe', member: null },
+        role: 'owner',
+      },
+      {
+        kind: 'member',
+        person: { namedBy: 'email', value: 'jdoe@example.com', member: null },
+        role: 'owner',
+      },
+    ])
+  })
+
+  it('m208: a field the contract does not give the object, or a kind we do not know, is never passed on', () => {
+    const asked = (id: string, object: unknown) =>
+      entry('pending_action.created', {
+        pendingActionId: id,
+        tokenId: T,
+        action: 'release:promote',
+        object,
+      })
+    const acts = work([
+      asked('p5', {
+        ...OBJECT,
+        note: 'from the request',
+        release: { ...OBJECT.release, extra: 1 },
+      }),
+      asked('p6', {
+        kind: 'member-removal',
+        person: { namedBy: 'cwlLogin', value: 'jdoe', member: null, puid: '123' },
+      }),
+      asked('p7', { kind: 'quota', amount: 5 }),
+    ])[0]!.acts
+    expect(acts.map((one) => (one.kind === 'asked' ? one.object : undefined))).toEqual([
+      null,
+      {
+        kind: 'member-removal',
+        person: { namedBy: 'cwlLogin', value: 'jdoe', member: null },
+      },
+      OBJECT,
+    ])
   })
 
   it('an object that is no object is null', () => {
@@ -369,6 +478,20 @@ describe('theirWorkOf: the agent (design §5a)', () => {
         ],
       } satisfies TheirAgent,
     ])
+  })
+
+  it('m207: its maker is never taken from an entry naming someone else', () => {
+    const started = entry('build.started', { buildId: 'b9' })
+    const ended = entry('build.succeeded', { buildId: 'b9' }, PERSON)
+    expect(work([started, ended])[0]!.maker).toBe('Sam Helper')
+  })
+
+  it('m210: two agents acting at the same moment, the one later in history first; acts in history’s order', () => {
+    const at = '2026-10-14T11:00:00.000Z'
+    const sams = entry('repository.committed', {}, SAMS, at)
+    const alexs = entry('repository.committed', {}, agent(U, 'Codex', 'Alex Owner'), at)
+    expect(work([sams, alexs]).map((one) => one.tokenId)).toEqual([U, T])
+    expect(work([alexs, sams]).map((one) => one.tokenId)).toEqual([T, U])
   })
 
   it('two agents, the one that acted last first', () => {
