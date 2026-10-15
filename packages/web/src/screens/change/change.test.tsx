@@ -8,6 +8,7 @@ import type {
   PieceView,
   PlanView,
   Progress,
+  TheirAgent,
 } from '@manifest-app/server/progress'
 import {
   act,
@@ -105,6 +106,10 @@ function stage(
     mint?: () => unknown
     rows?: AppConversation[]
     members?: Schemas['MemberList']
+    /** F7 Task 2: our server's answer for their agents, or how it is refused; unanswered if absent. */
+    theirs?: TheirAgent[] | Error
+    /** F7 Task 2: the platform's tokens, or how the read is refused; unanswered if absent. */
+    tokens?: Schemas['Token'][] | Error
   } = {},
 ) {
   const sources: FakeSource[] = []
@@ -157,7 +162,15 @@ function stage(
     revokeToken: never,
     addMember: never,
     removeMember: never,
-    listTokens: never,
+    listTokens: (projectId) => {
+      calls.push(['listTokens', projectId])
+      const tokens = options.tokens
+      return tokens === undefined
+        ? never()
+        : tokens instanceof Error
+          ? Promise.reject(tokens)
+          : Promise.resolve(tokens)
+    },
     listPendingActions: never,
     confirmPendingAction: never,
     rejectPendingAction: never,
@@ -206,6 +219,15 @@ function stage(
     keeping: never,
     handWatch: never,
     minted: never,
+    theirAgents: (projectId) => {
+      calls.push(['theirAgents', projectId])
+      const theirs = options.theirs
+      return theirs === undefined
+        ? never()
+        : theirs instanceof Error
+          ? Promise.reject(theirs)
+          : Promise.resolve(theirs)
+    },
     keepAgent: never,
     leave: never,
     needs: never,
@@ -721,6 +743,269 @@ describe("the app's conversations (/apps/:slug/conversations)", () => {
     await open(`/apps/${SLUG}/conversations`, s)
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toMatch(/quote [0-9A-F]{4}-[0-9A-F]{4}/)
+  })
+})
+
+/**
+ * F7 TASK 2 (design §5c): THEIR AGENTS BESIDE OURS. A row per agent of theirs that has acted, among
+ * ours by its latest act; whose by `Token.mintedBy`; its chip one of the five states, or none.
+ */
+describe("their agents in the app's conversations (F7 Task 2)", () => {
+  const SAM_ID = 'c0000000-0000-4000-8000-000000000001'
+  const T_SAM = '20000000-0000-4000-8000-000000000001'
+  const T_MINE = '20000000-0000-4000-8000-000000000002'
+  const T_ELSE = '20000000-0000-4000-8000-000000000003'
+  const token = (id: string, over: Partial<Schemas['Token']> = {}): Schemas['Token'] => ({
+    id,
+    projectId: PROJECT.id,
+    name: 'Claude Code',
+    mintedBy: SAM_ID,
+    capabilities: ['project:read', 'source:write'],
+    rateLimit: 600,
+    expiresAt: '2026-11-01T19:00:00Z',
+    expired: false,
+    revokedAt: null,
+    lastUsedAt: null,
+    createdAt: '2026-09-27T00:00:00Z',
+    ...over,
+  })
+  const agent = (tokenId: string, over: Partial<TheirAgent> = {}): TheirAgent => ({
+    tokenId,
+    name: 'Claude Code',
+    maker: 'Sam Helper',
+    lastAt: '2026-09-28T20:03:00.000Z',
+    building: false,
+    asking: false,
+    acts: [{ kind: 'changed', at: over.lastAt ?? '2026-09-28T20:03:00.000Z' }],
+    ...over,
+  })
+  const OURS: AppConversation[] = [
+    {
+      id: 'c-3',
+      title: 'Bigger titles',
+      state: 'built',
+      chip: 'steady',
+      updatedAt: '2026-09-28T20:04:00.000Z',
+      line: null,
+      by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
+    },
+    {
+      id: 'c-1',
+      title: 'First build',
+      state: 'built',
+      chip: 'steady',
+      updatedAt: '2026-09-27T20:00:00.000Z',
+      line: null,
+      by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
+    },
+  ]
+  const THEIRS = [
+    agent(T_SAM),
+    agent(T_MINE, {
+      name: 'Codex',
+      maker: ME.displayName,
+      lastAt: '2026-09-28T10:00:00.000Z',
+    }),
+  ]
+  const TOKENS = [token(T_SAM), token(T_MINE, { name: 'Codex', mintedBy: ME.id })]
+  const member = (
+    userId: string,
+    role: Schemas['Member']['role'],
+  ): Schemas['Member'] => ({
+    userId,
+    puid: `puid-${userId.slice(-4)}`,
+    cwlLogin: null,
+    displayName: userId === ME.id ? ME.displayName : 'Sam Helper',
+    email: 'someone@ubc.ca',
+    role,
+  })
+  const list = async () =>
+    within(await screen.findByRole('list', { name: 'Conversations' })).getAllByRole(
+      'listitem',
+    )
+  /** Once their agents' rows are drawn (their read answers after ours). */
+  const rowsWith = async (count: number) => {
+    await waitFor(async () => expect(await list()).toHaveLength(count))
+    return list()
+  }
+
+  it('a row per agent of theirs, among ours by its latest act, newest first; whose by its maker; its title a link to its page', async () => {
+    const s = await open(
+      `/apps/${SLUG}/conversations`,
+      stage({ rows: OURS, theirs: THEIRS, tokens: TOKENS }),
+    )
+    const rows = await rowsWith(4)
+    expect(s.called('theirAgents')).toEqual([[PROJECT.id]])
+    expect(s.called('listTokens')).toEqual([[PROJECT.id]])
+    const [bigger, sams, mine, first] = rows
+    expect(within(bigger!).getByRole('link', { name: 'Bigger titles' })).toBeTruthy()
+    expect(sams!.textContent).toContain("Sam Helper · Their agent 'Claude Code'")
+    const link = within(sams!).getByRole('link', { name: "Their agent 'Claude Code'" })
+    expect(link.getAttribute('href')).toBe(`/apps/${SLUG}/agents/${T_SAM}`)
+    expect(mine!.textContent).toContain(
+      `${ME.displayName} ${words.together.you} · Your agent 'Codex'`,
+    )
+    expect(
+      within(mine!)
+        .getByRole('link', { name: "Your agent 'Codex'" })
+        .getAttribute('href'),
+    ).toBe(`/apps/${SLUG}/agents/${T_MINE}`)
+    expect(within(first!).getByRole('link', { name: 'First build' })).toBeTruthy()
+    // Quiet: no chip, and when it last did something.
+    expect(sams!.querySelector('.mf-chip')).toBeNull()
+    expect(within(sams!).getByText('2 minutes ago')).toBeTruthy()
+    plain()
+  })
+
+  it('ours keep our server’s order (newest started first) whatever each was last touched; an agent goes before the first of ours touched before its latest act', async () => {
+    const started = (id: string, updatedAt: string): AppConversation => ({
+      id,
+      title: `Change ${id}`,
+      state: 'built',
+      chip: 'steady',
+      updatedAt,
+      line: null,
+      by: { id: ME.id, name: ME.displayName },
+      waitsOn: null,
+    })
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        // c-5 started after c-4, and c-4 was touched since.
+        rows: [
+          started('c-5', '2026-09-28T19:00:00.000Z'),
+          started('c-4', '2026-09-28T20:04:00.000Z'),
+        ],
+        theirs: [agent(T_SAM, { lastAt: '2026-09-28T19:30:00.000Z' })],
+        tokens: TOKENS,
+      }),
+    )
+    const rows = await rowsWith(3)
+    expect(rows.map((row) => within(row).getAllByRole('link')[0]!.textContent)).toEqual([
+      "Their agent 'Claude Code'",
+      'Change c-5',
+      'Change c-4',
+    ])
+  })
+
+  it('a maker no event named: "An agent \'…\'", with nobody named before it', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: [agent(T_ELSE, { name: 'Helper bot', maker: '' })],
+        tokens: [token(T_ELSE, { name: 'Helper bot' })],
+      }),
+    )
+    const [row] = await rowsWith(1)
+    expect(row!.textContent).toContain("An agent 'Helper bot'")
+    expect(row!.textContent).not.toMatch(/·\s*An agent/)
+  })
+
+  it('one of its questions waits: needs you, "It\'s asking something", linked to Agents; a helper reads "Needs an owner"', async () => {
+    const asking = [agent(T_SAM, { asking: true })]
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: asking,
+        tokens: TOKENS,
+        members: [member(ME.id, 'owner'), member(SAM_ID, 'collaborator')],
+      }),
+    )
+    const [row] = await rowsWith(1)
+    expect(row!.querySelector('.mf-chip.mf-is-attention')).not.toBeNull()
+    const chip = await within(row!).findByRole('link', { name: "It's asking something" })
+    expect(chip.getAttribute('href')).toBe(`/apps/${SLUG}/agents`)
+    cleanup()
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: asking,
+        tokens: TOKENS,
+        members: [member(ME.id, 'collaborator'), member(SAM_ID, 'owner')],
+      }),
+    )
+    const [helpers] = await rowsWith(1)
+    expect(await within(helpers!).findByText('Needs an owner')).toBeTruthy()
+    expect(helpers!.textContent).not.toContain("It's asking something")
+  })
+
+  it('a revoked agent’s row stays, "… · revoked"; an expired one’s "… · stopped working"', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: THEIRS,
+        tokens: [
+          token(T_SAM, { revokedAt: '2026-09-28T19:00:00Z' }),
+          token(T_MINE, {
+            name: 'Codex',
+            mintedBy: ME.id,
+            expired: true,
+            expiresAt: '2026-09-28T12:00:00Z',
+          }),
+        ],
+      }),
+    )
+    const [sams, mine] = await rowsWith(2)
+    expect(sams!.textContent).toContain("Their agent 'Claude Code' · revoked")
+    expect(mine!.textContent).toContain("Your agent 'Codex' · stopped working")
+  })
+
+  it('their read refused keeps ours listed, and says so', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: OURS,
+        theirs: new OurRefusal('UNREACHABLE', null),
+        tokens: TOKENS,
+      }),
+    )
+    expect(
+      await screen.findByText("We couldn't read what other agents have done just now."),
+    ).toBeTruthy()
+    expect(await list()).toHaveLength(2)
+    cleanup()
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: OURS,
+        theirs: THEIRS,
+        tokens: new ManifestApiError(
+          503,
+          {
+            error: { code: 'UNAVAILABLE', message: 'x' },
+          } as never,
+          'test',
+        ),
+      }),
+    )
+    expect(
+      await screen.findByText("We couldn't read what other agents have done just now."),
+    ).toBeTruthy()
+    expect(await list()).toHaveLength(2)
+  })
+
+  it('no agent of theirs: the list exactly as before, and nothing more said', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({ rows: OURS, theirs: [], tokens: TOKENS }),
+    )
+    const rows = await list()
+    expect(rows).toHaveLength(2)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(await list()).toHaveLength(2)
+    expect(screen.queryByText(/other agents/)).toBeNull()
+    plain()
+  })
+
+  it('ours are listed while their read is still under way', async () => {
+    await open(`/apps/${SLUG}/conversations`, stage({ rows: OURS }))
+    expect(await list()).toHaveLength(2)
   })
 })
 

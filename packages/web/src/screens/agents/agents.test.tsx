@@ -1024,3 +1024,19 @@ describe('their agent’s questions, at the top (F6b Task 12; Decision 16; (S1: 
     expect(within(section).queryByRole('button')).toBeNull()
   })
 })
+
+describe('what each agent of theirs has done (F7 Task 2, D7.6)', () => {
+  it('each of their rows links to its page, "What it has done"; ours gain nothing', async () => {
+    open(stage())
+    const mine = await rowOf(MINE.name)
+    const link = within(mine).getByRole('link', { name: 'What it has done' })
+    expect(link.getAttribute('href')).toBe(`/apps/${SLUG}/agents/${MINE.id}`)
+    const sams = await rowOf(SAMS.name)
+    expect(
+      within(sams).getByRole('link', { name: 'What it has done' }).getAttribute('href'),
+    ).toBe(`/apps/${SLUG}/agents/${SAMS.id}`)
+    const ours = screen.getByRole('heading', { name: a.ours.title }).closest('section')!
+    expect(within(ours).queryByRole('link', { name: 'What it has done' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'What it has done' })).toHaveLength(3)
+  })
+})

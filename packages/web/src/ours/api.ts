@@ -10,6 +10,7 @@ import type {
   Line,
   Need,
   SinceLine,
+  TheirAgent,
 } from '@manifest-app/server/progress'
 import { noticeRefusal } from '../not-open.js'
 
@@ -324,6 +325,11 @@ export interface Ours {
    */
   minted(projectId: string): Promise<KeptTokens>
   /**
+   * F7 TASK 1 (design §5a): WHAT EACH AGENT OF THEIRS DID, from our history: every token there our
+   * server does not keep as ours, newest first. Anyone outside the app's kept members is `404`.
+   */
+  theirAgents(projectId: string): Promise<TheirAgent[]>
+  /**
    * THE WHOLE-BRANCH REVIEW'S I1: they took themselves off the app (People, after the platform's
    * removeMember): our server keeps them no more, and ends their work here. Only their own.
    */
@@ -544,6 +550,8 @@ export function createOurs(): Ours {
     },
     minted: async (projectId) =>
       (await call('GET', app(projectId, '/minted'))) as KeptTokens,
+    theirAgents: async (projectId) =>
+      ((await call('GET', app(projectId, '/their-agents'))) ?? []) as TheirAgent[],
     leave: async (projectId) => {
       await call('POST', app(projectId, '/leave'))
     },

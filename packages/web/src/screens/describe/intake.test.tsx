@@ -305,6 +305,7 @@ function stage(
       return Promise.resolve({ kept: 'new' as const })
     },
     minted: () => new Promise(() => undefined),
+    theirAgents: () => new Promise(() => undefined),
     keepAgent: () => new Promise(() => undefined),
     leave: () => new Promise(() => undefined),
     needs: () => new Promise(() => undefined),

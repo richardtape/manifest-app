@@ -5,6 +5,7 @@ import { mode as MODE, type Mode } from './mode.js'
 import { createOurs, type Ours } from './ours/api.js'
 import type { Platform } from './platform/api.js'
 import { linkTo, navigate, useRoute } from './router.js'
+import { AgentPage } from './screens/agents/agent.js'
 import { Agents } from './screens/agents/agents.js'
 import { AskForChange } from './screens/change/ask.js'
 import { AppConversations } from './screens/change/conversations.js'
@@ -81,6 +82,7 @@ export function App({
     route.name === 'app-history' ||
     route.name === 'app-people' ||
     route.name === 'app-agents' ||
+    route.name === 'app-agent' ||
     route.name === 'conversation'
       ? route.slug
       : undefined
@@ -257,7 +259,8 @@ export function App({
     route.name === 'app-change' ||
     route.name === 'app-history' ||
     route.name === 'app-people' ||
-    route.name === 'app-agents'
+    route.name === 'app-agents' ||
+    route.name === 'app-agent'
   )
     page =
       lookup.state === 'trouble' ? (
@@ -325,6 +328,18 @@ export function App({
           timeZone={timeZone}
           {...(now === undefined ? {} : { now })}
         />
+      ) : route.name === 'app-agent' ? (
+        <AgentPage
+          key={`${lookup.project.id} ${route.tokenId}`}
+          platform={platform}
+          ours={ours}
+          project={lookup.project}
+          me={session.me}
+          tokenId={route.tokenId}
+          expire={expire}
+          timeZone={timeZone}
+          {...(now === undefined ? {} : { now })}
+        />
       ) : route.name === 'app-history' ? (
         <History
           key={lookup.project.id}
@@ -343,6 +358,7 @@ export function App({
       ) : (
         <AppConversations
           key={lookup.project.id}
+          platform={platform}
           ours={ours}
           project={lookup.project}
           me={session.me}
@@ -410,7 +426,7 @@ export function App({
                   ? { active: rail.goingLive }
                   : route.name === 'app-people'
                     ? { active: rail.people }
-                    : route.name === 'app-agents'
+                    : route.name === 'app-agents' || route.name === 'app-agent'
                       ? { active: rail.agents }
                       : route.name === 'app-conversations' ||
                           route.name === 'app-change' ||

@@ -10,7 +10,7 @@ import { clockWords, dayWords } from '../keeping/lines.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
 import { whenOf } from '../going-live/live.js'
 import { StepUpCard } from '../trying-out/parts.js'
-import { around, type Whose } from './model.js'
+import { around, MONO, saidOf, type Whose } from './model.js'
 
 /**
  * THE WHOLE-BRANCH REVIEW'S I2: the question a [Yes, once] left for its second sign-in, kept for the
@@ -53,64 +53,6 @@ function Who({ name, whose }: { name: string | null; whose: Whose }) {
       {after}
     </>
   )
-}
-
-const o = q.object
-/** Where a request's own words sit in a sentence, in mono (`words.ts` keeps the sentence whole). */
-const MONO = '\u0001'
-
-/** What an object says (Task 15): the act, a value of the request's own in mono, and what we could not say. */
-interface Said {
-  act: string
-  mono: string | null
-  line: string | null
-}
-
-/**
- * D15.2: a person by their name when they are a member; anyone else as the request named them, by
- * CWL login or email (in mono); a PUID or an id never (C3), and then we say we can't tell who.
- */
-function personOf(person: Schemas['NamedPerson']): Omit<Said, 'act'> & { who: string } {
-  if (person.member !== null)
-    return { who: person.member.displayName, mono: null, line: null }
-  if (person.value !== '' && person.namedBy === 'cwlLogin')
-    return { who: o.byLogin(MONO), mono: person.value, line: null }
-  if (person.value !== '' && person.namedBy === 'email')
-    return { who: o.byEmail(MONO), mono: person.value, line: null }
-  return { who: o.someone, mono: null, line: o.cantTell }
-}
-
-/**
- * F6b TASK 15 (FE-5 (a); D15.1–D15.4): what the question would act on, in words; null for a kind we
- * do not know (said by the platform's summary, never dropped).
- */
-function saidOf(
-  object: Schemas['PendingObject'],
-  app: string,
-  when: string | null,
-): Said | null {
-  switch (object.kind) {
-    case 'member': {
-      const { who, ...rest } = personOf(object.person)
-      return object.person.member !== null
-        ? { act: o.member(who, object.role, app), ...rest }
-        : { act: o.add(who, object.role, app), ...rest }
-    }
-    case 'member-removal': {
-      const { who, ...rest } = personOf(object.person)
-      return { act: o.remove(who, app), ...rest }
-    }
-    case 'deploy': {
-      const kind = object.environment.kind
-      if (!Object.hasOwn(o.deploy, kind)) return null
-      const ours = object.release.commitSha !== null
-      const version = ours && when !== null ? o.versionFrom(when) : o.aVersion
-      const line = !ours ? o.notThisApp(app) : when === null ? o.unread : null
-      return { act: o.deploy[kind]!(version), mono: null, line }
-    }
-    default:
-      return null
-  }
 }
 
 /** A sentence with a value of the request's own in mono, where `MONO` marks it. */

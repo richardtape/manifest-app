@@ -1148,6 +1148,19 @@ and you'll come straight back here."* Their agent keeps working.
   - A question from before the platform said (an older one) keeps the honest line: *"It didn't say who. If you're
     not sure, say no."* Every card ends *"If you're not sure, say no."*
   - Yes buys **one** try at that one request (the prototype's words stand).
+- **Their agent's work is shown** (F7, design §5 and §12; built at F7's sitting 2): the walk-through had their agent
+  only in its questions. Every agent of theirs that has acted on the app — one let in on *Agents*, the console's, or
+  one made over the API: any token in the app's history our server does not keep as ours — has **a row in
+  *Conversations***, among ours by its latest act: *"Sam Helper · Their agent 'Claude Code'"*, the reader's own *"Rich
+  Tape (you) · Your agent 'Claude Code'"*, *"An agent 'Claude Code'"* where no one named its maker. Its chip is
+  *needs you* while one of its questions waits (*"It's asking something"*, linked to *Agents*; *"Needs an owner"* to a
+  helper), else none, the row's time its latest act's; a revoked or expired one's row stays (*"… · revoked"*, *"… ·
+  stopped working"*). **Its page**, `/apps/:slug/agents/:tokenId`, linked from that row and from its row on *Agents*
+  (*"What it has done"*), says *"What Sam Helper's agent 'Claude Code' has done"*, *"It works on Reading responses
+  directly, not through us. This is everything we've seen it do."*, and each act newest first under *Today*,
+  *Yesterday* or the day, in our words (*"2:14pm · Put the version from 3 October, 2:10pm on your trying-out
+  address."*), **never its own** (a commit's message is the agent's); read-only for every member, and revoking stays on
+  *Agents*.
 - **Ours never asks.** Going live, changing who can get in and switching it off are the person's own buttons in
   this product. They are never a question from our agent.
 

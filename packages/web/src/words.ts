@@ -1867,6 +1867,88 @@ export const words = {
       stopped: 'It has stopped waiting.',
       couldnt: "We couldn't answer it just now. It's still waiting.",
     },
+    /**
+     * F7 TASK 2 (design §5b–§5d, §11): THEIR AGENT'S WORK, beside ours, in our words and never its
+     * own. The design's words, Rich's to change at his click; the rest marked ours (new in F7's
+     * sitting 2, for Rich).
+     */
+    work: {
+      /** *Conversations*: an agent of theirs, after its maker's name (*"Sam Helper · "*). */
+      theirAgent: (name: string) => `Their agent '${name}'`,
+      /** m129's words, mid-sentence (ours): the page's heading. */
+      yourAgent: (name: string) => `your agent '${name}'`,
+      anAgentNamed: (name: string) => `an agent '${name}'`,
+      anAgent: 'an agent',
+      done: (who: string) => `What ${who} has done`,
+      lead: (app: string) =>
+        `It works on ${app} directly, not through us. This is everything we've seen it do.`,
+      none: "We haven't seen it do anything yet.",
+      /** On *Agents*' rows of theirs, and the way back from its page. */
+      link: 'What it has done',
+      back: 'Back to Agents',
+      /** The page's days (ours): *Today*, *Yesterday*, *Thursday 8 October*. */
+      today: 'Today',
+      yesterday: 'Yesterday',
+      /** One act: *"2:14pm · Built it."* */
+      at: (time: string, said: string) => `${time} · ${said}`,
+      revokedOn: (day: string) => `It was revoked on ${day}.`,
+      stoppedOn: (day: string) => `It stopped working on ${day}.`,
+      /** Its row's chip: one of its questions waits. A helper's reads who answers (FE-50). */
+      asking: "It's asking something",
+      needsOwner: 'Needs an owner',
+      /** After its row's title: *"… · revoked"*, *"… · stopped working"*. */
+      revoked: 'revoked',
+      stoppedWorking: 'stopped working',
+      /** Ours: their read refused, ours still listed. */
+      couldntRead: "We couldn't read what other agents have done just now.",
+      /** Design §5b: each act. A version is *"the version from 3 October, 2:10pm"*, else *"a version"*. */
+      acts: {
+        changed: 'Changed its code.',
+        building: 'Building it now.',
+        built: 'Built it.',
+        buildFailed: "Tried to build it. It didn't build.",
+        deployed: {
+          draft: (version: string) => `Put ${version} on your draft address.`,
+          'trying-out': (version: string) => `Put ${version} on your trying-out address.`,
+          /** D7.3 (ours): after an owner's yes. */
+          students: (version: string) => `Let your students have ${version}.`,
+        },
+        deployFailed: {
+          draft: (version: string) =>
+            `Tried to put ${version} on your draft address. It never answered.`,
+          'trying-out': (version: string) =>
+            `Tried to put ${version} on your trying-out address. It never answered.`,
+          /** Ours. */
+          students: (version: string) =>
+            `Tried to let your students have ${version}. It never answered.`,
+        },
+        aVersion: 'a version',
+        secretSet: {
+          draft: 'Set one of its secrets for your draft address.',
+          'trying-out': 'Set one of its secrets for your trying-out address.',
+          /** Ours. */
+          students: "Set one of its secrets for your students' address.",
+        },
+        secretCleared: {
+          draft: 'Took one of its secrets away from your draft address.',
+          'trying-out': 'Took one of its secrets away from your trying-out address.',
+          /** Ours. */
+          students: "Took one of its secrets away from your students' address.",
+        },
+        secretRefused:
+          "Tried to put a key in the app's code. Manifest stopped it, and nothing was saved.",
+        aiStarted: 'Started using AI on your allowance.',
+        /** F6b's *"asked to …"*, its object read as the card reads it (ours: the agent is the page's). */
+        asked: (act: string) => `Asked to ${act}.`,
+        /** Ours: a question whose action we do not know. */
+        askedSomething: 'Asked an owner something.',
+        saidYes: (who: string) => `${who} said yes.`,
+        saidNo: (who: string) => `${who} said no.`,
+        /** Ours: an answer whose maker the event did not name. */
+        someone: 'Someone',
+        stopped: 'It stopped waiting.',
+      },
+    },
   },
   /** §24's two answers, in words. */
   audience: {

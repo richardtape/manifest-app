@@ -36,7 +36,35 @@ describe('the router', () => {
     ['/apps/mock-app/agents', { name: 'app-agents', slug: 'mock-app', then: null }],
     ['/apps/mock-app/people/more', { name: 'unknown' }],
     ['/apps/mock-app/agents/more', { name: 'unknown' }],
+    // F7 Task 2 (D7.6): an agent's page, under Agents, by its token's id.
+    [
+      '/apps/reading/agents/20000000-0000-4000-8000-000000000001',
+      {
+        name: 'app-agent',
+        slug: 'reading',
+        tokenId: '20000000-0000-4000-8000-000000000001',
+      },
+    ],
+    [
+      '/apps/reading/agents/20000000-0000-4000-8000-000000000001/more',
+      { name: 'unknown' },
+    ],
   ])('%s', (path, route) => expect(parse(path)).toEqual(route))
+
+  it('F7 Task 2: an agent’s page keeps no `then`; Agents itself still does', () => {
+    expect(
+      parse('/apps/reading/agents/20000000-0000-4000-8000-000000000001', '?then=agents'),
+    ).toEqual({
+      name: 'app-agent',
+      slug: 'reading',
+      tokenId: '20000000-0000-4000-8000-000000000001',
+    })
+    expect(parse('/apps/reading/agents', '?then=agents')).toEqual({
+      name: 'app-agents',
+      slug: 'reading',
+      then: 'agents',
+    })
+  })
 
   it.each([
     ['/apps/mock-app/people', '?then=people', 'app-people', 'people'],

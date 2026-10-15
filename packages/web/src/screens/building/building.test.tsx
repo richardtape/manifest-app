@@ -234,6 +234,7 @@ function stage(
     keeping: never,
     handWatch: never,
     minted: never,
+    theirAgents: never,
     keepAgent: never,
     leave: never,
     needs: never,

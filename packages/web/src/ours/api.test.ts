@@ -789,6 +789,35 @@ describe('the token ids our page mints (F6b D5, Task 3): our routes, from the pa
     })
   })
 
+  it('F7 Task 2: theirAgents reads what each agent of theirs did, and sends nothing', async () => {
+    const theirs = [
+      {
+        tokenId: TOKEN_ID,
+        name: 'Claude Code',
+        maker: 'Sam Helper',
+        lastAt: '2026-10-03T21:14:00.000Z',
+        building: false,
+        asking: false,
+        acts: [{ kind: 'changed', at: '2026-10-03T21:14:00.000Z' }],
+      },
+    ]
+    const fetch = answering(200, theirs)
+    expect(await createOurs().theirAgents(PROJECT)).toEqual(theirs)
+    expect(sent(fetch)).toEqual({
+      url: `/api/apps/${PROJECT}/their-agents`,
+      method: 'GET',
+      body: undefined,
+    })
+  })
+
+  it('F7 Task 2: theirAgents refused is our refusal, with its status', async () => {
+    answering(404, { error: { code: 'NOT_FOUND' } })
+    await expect(createOurs().theirAgents(PROJECT)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      status: 404,
+    })
+  })
+
   it('keepAgent sends an agent’s id, name and expiry, and never its secret (Review Focus 4)', async () => {
     const fetch = answering(201)
     await createOurs().keepAgent(PROJECT, {

@@ -50,7 +50,7 @@ type Said =
   | { where: 'revoke' | 'make'; kind: 'notice'; notice: Notice; couldnt: string }
 
 /** A read our server refused is said as the platform's are; its 401 is the shell's. */
-function refusalFrom(error: unknown): Refusal {
+export function refusalFrom(error: unknown): Refusal {
   if (!(error instanceof OurRefusal)) return refusalOf(error)
   if (error.status === 401) return { kind: 'signed-out' }
   return error.status === null
@@ -536,6 +536,16 @@ export function Agents({
                       {!yours && minter.name !== null
                         ? ` · ${t.madeBy(minter.name)}`
                         : ''}
+                    </p>
+                    {/* F7 Task 2 (D7.6): everything we've seen it do, on its own page. */}
+                    <p className="agents__about body-small">
+                      <a
+                        {...linkTo(
+                          `/apps/${slug}/agents/${encodeURIComponent(token.id)}`,
+                        )}
+                      >
+                        {words.agents.work.link}
+                      </a>
                     </p>
                     {!yours ? (
                       <p className="agents__about body-small">{t.onlyMinter}</p>

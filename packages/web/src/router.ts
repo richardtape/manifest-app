@@ -75,8 +75,12 @@ export type Route =
   | { name: 'app-people'; slug: string; then: Then }
   /** The agents with access to it (F6b, *Throughout*): `/apps/:slug/agents`, `?then=agents`. */
   | { name: 'app-agents'; slug: string; then: Then }
+  /** F7 Task 2 (D7.6): what one agent of theirs has done, `/apps/:slug/agents/:tokenId`. */
+  | { name: 'app-agent'; slug: string; tokenId: string }
   | { name: 'profile' }
   | { name: 'unknown' }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A path's piece, decoded; a malformed one is a page we do not have, never a crash (the final review). */
 function decoded(piece: string): string | undefined {
@@ -101,6 +105,11 @@ export function parse(pathname: string, search = ''): Route {
     const [, , page, id] = app
     if (slug === undefined) return { name: 'unknown' }
     if (id !== undefined) {
+      // F7 Task 2 (D7.6): a token's id is a UUID; anything else under Agents is no page of ours.
+      if (page === 'agents')
+        return UUID.test(id)
+          ? { name: 'app-agent', slug, tokenId: id }
+          : { name: 'unknown' }
       const conversation = page === 'conversations' ? decoded(id) : undefined
       return conversation === undefined
         ? { name: 'unknown' }
