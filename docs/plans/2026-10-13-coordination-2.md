@@ -12,6 +12,8 @@ question 3 was answered *"Fold them into A1"* — **no P0**: F16(b)'s build goes
 replay's clock order into Task 6 (S5), FE-56 stays tracked for later, and **W2 starts on S2's close-out**; question 9 was answered with the
 2026-10-03 night-shift rule (minor spec edits applied by the coordinator, each recorded for his review).
 
+**DONE 2026-10-14 ~19:15 PDT** (`manifest-coord4`, `manifest-coord3`'s successor from 08:55): A1 EXECUTED (manifest `c196004`, Rich's click); RB done, B approved; W1–W4, W6, W7, W8 and F7 sittings 1–2 merged; W5 re-scoped as Rich's 12:00 demo's preparation (its walk carried); the gentler test tiers' plan written, approved and its sitting 1 executed (`121b3cf`). **Handed to the third run:** [`2026-10-14-coordination-3.md`](./2026-10-14-coordination-3.md). The ledger: manifest's `.superpowers/sdd/coordination/ledger-run2.md` once `manifest-coord5` moves it.
+
 **Goal:** The platform executes **A1, production instances by audience** (`docs/superpowers/plans/2026-10-03-production-instances.md`,
 approved 2026-10-03; eight sittings; contract `1.8.0 → 1.9.0`), with the three open tracked defects and F16(b)'s build placed where Rich
 says, and **B's second fresh review** written beside its last sittings so B can follow at once. The front end builds **F5b's two

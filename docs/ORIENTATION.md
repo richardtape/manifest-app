@@ -4,18 +4,21 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-14, ~18:25 PDT, by `manifest-coord4`, the successor coordinator of **the second coordinated run**
+**Where things stand** *(2026-10-14, ~19:15 PDT, by `manifest-coord4`, the successor coordinator of **the second coordinated run**
 ([`plans/2026-10-13-coordination-2.md`](./plans/2026-10-13-coordination-2.md), approved by Rich 2026-10-13 ~15:57; his decisions in
 manifest's `docs/superpowers/2026-09-30-decisions.md`, the entry of 16:01, `c0f969e`, and the words appended to it; his answer 10 gives
-this section, the next-job table and the roadmap to the coordinator while the run lasts)*: **The second run continues.** The platform:
-**A1 EXECUTED** (Rich clicked it 2026-10-14 ~10:23, manifest `c196004`; contract **1.9.0**); now **the gentler test tiers** (manifest's
-§7e), then B. **The laptop's capable model is `gpt-6.1-sol`** since 2026-10-14 (Rich, manifest `6fa660a`). Ours: W1–W4, W6, W7 DONE (their
+this section, the next-job table and the roadmap to the coordinator while the run lasts)*: **The second run is DONE (2026-10-14 ~19:15) and
+handed to THE THIRD RUN** ([`plans/2026-10-14-coordination-3.md`](./plans/2026-10-14-coordination-3.md), `manifest-coord5`; Rich's decisions in
+manifest's `6c9949a` and the entries after it). The platform: **A1 EXECUTED** (Rich clicked it 2026-10-14 ~10:23, manifest `c196004`; contract
+**1.9.0**); **the gentler test tiers' sitting 1 DONE** (manifest `121b3cf`); next its sitting 2, the fix session, then B. **The laptop's capable model is `gpt-6.1-sol`** since 2026-10-14 (Rich, manifest `6fa660a`). Ours: W1–W4, W6, W7 DONE (their
 bullets below); **W5 re-scoped by Rich as his 12:00 demo's preparation** (a walk on 7100 in edge mode, nothing committed; its findings went to
 W8); **W8 DONE** (the lead's change-round loop, the stall guard for a model that thinks unseen, plans on the capable model, *Something else*;
 merged at `bee8c9e`, proved on 7100 on luna and sol, `fdc66e8`); **F7 sittings 1 and 2 DONE** (their agent's work on our server, `87f75e2`; their agents on the
 page, merged at `2d0becf`); **F7 sitting 3** (Task 4, the presets) next (mock mode). **The contract is `1.9.0`**. Our server on 7105 rests in **mock mode** from the main
-checkout. **7100: real GitHub**, held by the platform's sittings one at a time; its demo apps (`launch-app`, `office-hour-slots`,
-`topic-choice`) go with the gentler test tiers' first suite; the last two keep their repositories in `Manifest-local-dev`, Rich's to delete.
+checkout. **7100: real GitHub**, held by the platform's sittings one at a time, **its tables emptied** by the gentler test tiers' suites (today's
+demo apps' rows gone; their containers cleaned at the third run's GT2); `office-hour-slots`, `topic-choice` and `vote-for-lectures` keep their
+repositories in `Manifest-local-dev`, Rich's to delete. **The third run's front-end jobs:** F7 sitting 3, an eleventh minors round, W5's walk on
+7100, contract 1.10.0 adopted after B.
 
 - **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
