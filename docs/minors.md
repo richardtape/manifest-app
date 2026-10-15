@@ -282,6 +282,21 @@ entry, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-y
 | m209 | F7 s1's review, Minor 5 | **A question from before FE-53 keeps `expiresAt: null` on its act** while the agent's `asking` counts a day from when it was heard: per act, the page cannot tell a lapsed old question from a waiting one. Carry the computed end, as `questionsOf` does, or Task 2 reads null and unanswered as possibly lapsed. | `packages/server/src/keeping/their-work.ts`, `api/progress.ts` (`AgentAct`). | S | faculty-visible |
 | m210 | F7 s1's review, Minor 6 | **Ordering's edges**: agents tied on `lastAt` stay in first-seen order; `localeCompare` is a collation where history is ordered bytewise by SQLite, and the contract's `date-time` allows mixed precisions. Ordering by history's own index needs no comparator. | `packages/server/src/keeping/their-work.ts` (the sorts). | S | robustness |
 
+**From F7 sitting 2, their agents on the page** (`manifest-app-f7-s2`, 2026-10-14, the second coordinated run; the record: the plan's
+dated entry *Sitting 2*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md))
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m211 | F7 s2's review, Minor 1 | **The agent's page says *"Building it now."* from history's *"no end"* alone**: BF-M1 holds the chip and the line to `getBuild`, but the page words a `building` act as the design's §5b does, so a build whose end our watch missed reads *"Building it now."* for good, and the page does not read again while open. Ask `getBuild` for its `building` acts (as `useTheirWork` does) and word one not `running` in the past (new words, e.g. *"Started building it."*). **For Rich, on the plan:** the design's own words. | `packages/web/src/screens/agents/their-work.ts` (`actWords`), `agent.tsx`. | S | faculty-visible |
+| m212 | F7 s2's review, Minor 4 (and its ruling) | **A hand-typed id of one of our agents reads as theirs on the agent's page**: a conversation's token is in `listTokens`, so `/apps/:slug/agents/<its id>` says *"What your agent '…' has done · It works on … directly, not through us · We haven't seen it do anything yet."*, all untrue. Read `ours.minted` (or our server says *ours*) and answer not found. Reachable by address alone. | `packages/web/src/screens/agents/agent.tsx` (the reads). | S | faculty-visible |
+| m213 | F7 s2's review, Minor 5 (ruling 16's cost) | **A CWL login or email a question named sits in the agent's page's sentence in body type**: the card marks the request's own value in mono (D15.2); `actWords` returns a string, so the page inlines it. Return parts, or quote it. | `packages/web/src/screens/agents/their-work.ts` (`askedWords`). | S | faculty-visible |
+| m214 | F7 s2's review, Minor 6 | **The reader's own agent whose maker no event named** reads *" (you) · Your agent '…'"*, nothing before it: fall back to the reader's name, or drop the prefix as for a maker we cannot name. | `packages/web/src/screens/change/conversations.tsx` (`TheirRow`). | S | faculty-visible |
+| m215 | F7 s2's review, Minor 7 | **One slow `getBuild` holds back every row of theirs and the line**: each build's read is inside the read's `Promise.all`. Draw agents and tokens first, then fold the builds in, or bound the build reads. | `packages/web/src/screens/agents/working-too.tsx` (`useTheirWork`). | S | robustness |
+| m216 | F7 s2's review, Minor 8 | **`refusalFrom` is imported from another screen's module** (`agents.tsx`) by the agent's page: move it beside `refusalOf`. | `packages/web/src/screens/agents/agent.tsx`, `agents.tsx`. | S | code |
+| m217 | F7 s2's review, Minor 9 | **An upper-case token id passes the router** (its UUID test is case-insensitive) **and then reads as not found** (the page compares exactly). Lower-case it in the router, or match case-sensitively. | `packages/web/src/router.ts`, `screens/agents/agent.tsx`. | S | robustness |
+| m218 | F7 s2's review, Minor 10 | **No Conversations-level test that a `building` act whose `getBuild` fails draws no chip on its row**: covered through `atWorkOf` and `AtWork` (the same hook); the stage's `getBuild` never answers, so the test needs a stub. | `packages/web/src/screens/change/change.test.tsx`. | S | test |
+| m219 | F7 s2 (found at FREE) | **An agent with access that we have seen do nothing is *"What an agent '…' has done"***, though *Agents* names its maker (*"Made by Sam Helper"*, from `listMembers`): no event named them, and the page reads no members. Read them, as *Agents* does. | `packages/web/src/screens/agents/agent.tsx`, `their-work.ts` (`whoseAgent`). | S | faculty-visible |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1757,6 +1772,16 @@ under his delegation). The record: [`plans/2026-10-14-w8-the-leads-loop.md`](./p
 an app now has only their own agents' ids forgotten, their conversations' and privacy answers' staying ours — a ruling for Rich's review.
 
 **New:** m205–m210 (*Still true*, above), from its fresh review.
+
+### 2026-10-14 — F7 sitting 2: their agents on the page (`manifest-app-f7-s2`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord4`, at Rich's *"1-3 early, the rest with BP"* (manifest `2b3dd6d`). The record: the plan's dated entry,
+[`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md).
+
+**No minor closed.** The fresh review's Minors 2 and 3, re-graded Important by their effect (a stale *"working on it too"* through an
+outage; the line moving [Ask for it] under the pointer), fixed. **New words of ours, for Rich:** the plan's entry.
+
+**New:** m211–m219 (*Still true*, above): eight from its fresh review, one found at FREE.
 
 ## Accepted as they are, by Rich
 

@@ -64,7 +64,7 @@ nodemailer 10.0.13. **No new dependency.**
 | Sitting | Tasks | Delivers | Builds against | Status |
 |---|---|---|---|---|
 | 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's, landed at manifest `163f42c`) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | **done 2026-10-14** (`manifest-app-f7-s1`, the second coordinated run, mock mode): `adf65e5`, the review's I1 and I2 `1bf8195`, check 12's own fix `2fa01e9`; rebased onto W8's `bee8c9e`. 3635 tests in 120 files twice under FREE there; the seven and `check-clocks.sh` in mock mode (together 10 + 14), before the rebase |
-| 2 | 2, 3 | **The page**: their agents' rows in *Conversations* and each one's page; *"… is working on it too"* | Mock mode, as sitting 1 | |
+| 2 | 2, 3 | **The page**: their agents' rows in *Conversations* and each one's page; *"… is working on it too"* | Mock mode, as sitting 1 | **done 2026-10-14** (`manifest-app-f7-s2`, the second coordinated run, mock mode, web only): `3bf03f1` (Task 2), `29d1922` (Task 3), the review's I1 and I2 `87fba50`. Written under the HOLD, each checkpoint red then green under FREE; 3710 tests in 124 files twice under FREE at `87fba50` (3685 in 122 at `3bf03f1`), typecheck, lint, `format:check`; the walk 75/75 at 1440 and 375; no seven scripts (web only: the plan's rule) |
 | 3 | 4 | **Preset permissions, Manifest's layer**, and the powers line, on today's form | Mock mode, as sitting 1 | |
 | 4 | 5 | **Our building agent reads each toolkit's pack** (Rich's X1 (a)). **Alone**, so it lands as early as it can: **BP's Task 6b** (the blueprint's `AGENTS.md` slimmed) **is gated on it having landed on our `main`** | **Mock mode, after BP's sitting 4** (its Task 6a: `listToolkits`, `getToolkit`, `getToolkitKnowledgePack`, `Blueprint.toolkits`, and the mock's toolkit fixtures in the same commit); contract **~1.12.0** (BP's sitting 2 bumps it) | |
 | 5 | 6, 7, 8 | **What BP's plan makes showable**: an owner revokes any agent (FE-11 (b)); `token.revoked` heard (the maker's email, *What happened*, a stopped round); the last day's counts (`Token.usage`) | **Mock mode, after BP's sitting 4**: its sittings 2–4 bring `Token.usage`, `Token.revokedBy` and `token.revoked` **with the mock's fixtures in each** (BR's BP-I4). The mock's scripted `token.revoked` frame (BP's Task 9, sitting 7) is read by sitting 7; here check 10 injects it in-process | |
@@ -362,7 +362,7 @@ packages/web/src/
   screens/agents/agent.tsx     an agent's page; who revoked it; the last day's counts                 Tasks 2, 6, 8
   screens/change/conversations.tsx   their agents' rows                                               Task 2
   screens/agents/at-work.ts    atWorkOf: pure                                                         Task 3
-  screens/agents/at-work.tsx   AtWork: "… is working on it too", read every minute                    Task 3
+  screens/agents/working-too.tsx   AtWork: "… is working on it too", read every minute  (S2: not at-work.tsx)  Task 3
   screens/change/{conversations,waiting,ask}.tsx   AtWork drawn                                       Task 3
   screens/agents/presets.ts    PRESETS, presetOf: pure                                                Task 4
   screens/agents/agents.tsx    the presets, the powers line; [Revoke] by role; the counts; the setup  Tasks 4, 6, 8, 9
@@ -516,7 +516,7 @@ export function AgentPage(props: { platform: Platform; ours: Ours; project: Sche
   tokenId: string; expire: () => void; now?: () => Date; timeZone?: string }): JSX.Element
 ```
 
-- [ ] **Step 1: Tests, failing first.**
+- [x] **Step 1: Tests, failing first.**
   - **`actWords`** (the design's §5b words, each exactly): `changed` → *"Changed its code."*; `building` → *"Building it now."*; `built` →
     *"Built it."*; `build-failed` → *"Tried to build it. It didn't build."*; `deployed` `trying-out` with `r1` read as 3 October 2:10pm →
     *"Put the version from 3 October, 2:10pm on your trying-out address."*; `draft` → *"…on your draft address."*; `students` → *"Let your
@@ -544,18 +544,19 @@ export function AgentPage(props: { platform: Platform; ours: Ours; project: Sche
     `getRelease`**, a failed read *"a version"*, signed out the shell's; **no button on the page** (revoking stays on *Agents*) and *"Back to
     Agents"*; `machineryIn` empty.
   - ***Agents***: each of their rows gains *"What it has done"*, linked to its page; ours gain nothing.
-- [ ] **Step 2: Red. Step 3: Implement** (*Conversations* gains a `platform` prop, passed by `app.tsx`, and takes its chip's *at work* from
+- [x] **Step 2: Red. Step 3: Implement** (*Conversations* gains a `platform` prop, passed by `app.tsx`, and takes its chip's *at work* from
   Task 3's `atWorkOf` once Task 3 lands in the same sitting; the merged list is a local union
   `{ kind: 'ours'; row: AppConversation } | { kind: 'theirs'; agent: TheirAgent; whose: Whose; token: Schemas['Token'] | null }`).
-- [ ] **Step 4: Green; controls:** a commit's message drawn on the page (a fixture whose `detail` carries one: red on `machineryIn` and on
+- [x] **Step 4: Green; controls:** a commit's message drawn on the page (a fixture whose `detail` carries one: red on `machineryIn` and on
   the no-message test); their rows before ours whatever their time (red). Each restored. **Walk it** (1440, 375; their read and
   `listTokens` answered from a fixture): the row, its chip, its page, the way back.
-- [ ] **Step 5: Commit** `feat(web): their agents beside ours — a row in Conversations and a page of what each has done, in our words`.
+- [x] **Step 5: Commit** `feat(web): their agents beside ours — a row in Conversations and a page of what each has done, in our words`.
 
 ## Task 3: *"… is working on it too"* (sitting 2)
 
 **Files:**
-- Create: `packages/web/src/screens/agents/at-work.ts`, `at-work.test.ts`; `packages/web/src/screens/agents/at-work.tsx`,
+- Create: `packages/web/src/screens/agents/at-work.ts`, `at-work.test.ts`; `packages/web/src/screens/agents/at-work.tsx` **(S2: `working-too.tsx`
+  and `working-too.test.tsx` — `./at-work.js` cannot reach both an `at-work.ts` and an `at-work.tsx`)**,
   `at-work.test.tsx`
 - Modify: `screens/change/{conversations,waiting,ask}.tsx` (+ `change.test.tsx`), `words.ts` (`agents.work.atWork`, `.both`)
 
@@ -573,14 +574,14 @@ export function atWorkOf(agents: TheirAgent[], tokens: Schemas['Token'][], build
 // at work: its token active (activeOf) and lastUsedAt within AT_WORK_MS of now, or a `building` act whose build reads `running`
 // (BF-M1); newest lastUsedAt first
 export function buildsAsked(agents: TheirAgent[]): string[]   // each `building` act's buildId, once
-// screens/agents/at-work.tsx
+// screens/agents/at-work.tsx (S2: working-too.tsx, which also exports useTheirWork, the one read Conversations shares, and WorkingToo)
 export function AtWork(props: { platform: Platform; ours: Ours; project: Schemas['Project']; me: Pick<Schemas['Me'], 'id'>;
   starting?: boolean; expire: () => void; now?: () => Date }): JSX.Element | null
 // reads ours.theirAgents, platform.listTokens and getBuild for buildsAsked, then every minute while mounted; draws nothing when none is
 // at work
 ```
 
-- [ ] **Step 1: Tests, failing first.**
+- [x] **Step 1: Tests, failing first.**
   - **`atWorkOf`**: `lastUsedAt` 4m59s ago → at work; 5m01s → not; never used and not building → not; a `building` act whose build reads
     `running`, `lastUsedAt` an hour ago → at work; **a `building` act whose build `getBuild` answers `succeeded` or `failed` → not** (the
     watch missed its end, BF-M1); **its `getBuild` failed (absent from `builds`) → not**; a revoked or expired token used a minute ago →
@@ -593,9 +594,9 @@ export function AtWork(props: { platform: Platform; ours: Ours; project: Schemas
   - **Where it is drawn**: at the top of *Conversations*; on a waiting conversation beside our holder line (`waiting.tsx`); in the change
     box (`ask.tsx`) with `starting`. **It never changes our line**: a conversation waits on our holder alone, and a person may start a
     change while their agent is at work (the press is not disabled; the test presses it).
-- [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `AT_WORK_MS` at an hour (the 5m01s test red); `building` counted
+- [x] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `AT_WORK_MS` at an hour (the 5m01s test red); `building` counted
   without `getBuild` (BF-M1's case red); the press disabled while one is at work (red). Each restored. **Walk it** (1440, 375).
-- [ ] **Step 5: Commit** `feat(web): an agent of theirs at work is said beside ours, and never holds our line`.
+- [x] **Step 5: Commit** `feat(web): an agent of theirs at work is said beside ours, and never holds our line`.
 
 ## Task 4: Preset permissions, Manifest's layer, and the powers line (sitting 3)
 
@@ -898,6 +899,67 @@ reads exactly what `Blueprint.toolkits` names).
 ---
 
 ## What executing this plan found
+
+### 2026-10-14 — Sitting 2: their agents on the page (`manifest-app-f7-s2`, the second coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord4`, at Rich's *"1-3 early, the rest with BP"* (manifest `2b3dd6d`) and its placement under his delegation
+(`5fad350`). Worktree `manifest-app-f7-s2`, branch `f7-s2` from `main` `0e9be7b`. **Step 0:** contract **1.9.0** (76 operations), nothing in
+manifest's `packages/contract` or `packages/mock` since `59a540f`; no landing to record. **Written under the HOLD** (GT1's measurements): tests
+first, then code, as checkpoint commits on the branch; each test checkpoint run red and each code checkpoint green in FREE windows (16:00,
+18:15), then squashed into the plan's commits. Rich's laptop slept between the first window and the walk (16:03–17:23).
+
+**Built.** **Task 2** (`3bf03f1`): *Conversations* gains a row per agent of theirs that has acted (`ours.theirAgents`, Task 1's route, with
+`listTokens` in the person's session), **merged among ours by time without reordering ours** (S2: our server lists them newest *started*
+first, so the plan's *"by time"* is a merge, not a sort): *"Sam Helper · Their agent 'Claude Code'"*, the reader's own *"… (you) · Your agent
+'…'"*, *"An agent '…'"* where no event named its maker; its chip *needs you* while one of its questions waits (*"It's asking something"*, a link
+to *Agents*; *"Needs an owner"* to a helper, `useRole`), else none, its time its latest act's; a revoked or expired one's row stays (*"… ·
+revoked"*, *"… · stopped working"*); their read refused keeps ours listed, said once. **Its page**, `/apps/:slug/agents/:tokenId` (`app-agent`,
+a UUID; `AgentPage`, `screens/agents/agent.tsx`): *"What Sam Helper's agent 'Claude Code' has done"*, *"It works on … directly, not through
+us. This is everything we've seen it do."*, its acts newest first under *Today*, *Yesterday* or the day, each *"2:14pm · …"* in our words
+(`actWords`, `their-work.ts`, pure), a version by its release's day (`getRelease`) else *"a version"*, a question as the card says it
+(`saidOf`, moved unchanged from `question.tsx` to `model.ts`); revoked or stopped working on its day; read-only. *Agents*' rows of theirs
+gain *"What it has done"*. **Task 3** (`29d1922`): `atWorkOf` (`at-work.ts`, pure, D7.5, BF-M1) and **one shared read**, `useTheirWork`
+(`working-too.tsx` — **S2: not the plan's `at-work.tsx`**, which `./at-work.js` cannot reach beside `at-work.ts`: ours, `listTokens`,
+`getBuild` for each build history has no end for, again every minute; our server's `404` is no agent of theirs, never a refusal);
+*"Sam Helper's agent 'Claude Code' is working on it too."* [See what it's done], the working dot, no duration — at the top of
+*Conversations* (whose rows' chip now reads *working*), beside our holder line on a waiting conversation, and in the change box with
+*"If you both change the same thing, we read its changes first and carry on."*, on the shell's clock; it never changes our line, and the
+press is never held for it. The walk-through's *An agent of their own* says so (design §12).
+
+**Rulings** (the ledger's, each with its cost): the route a UUID alone; *"Asked to …"* on the agent's page, a login inlined (m213);
+*"Someone said yes."* / *"Asked an owner something."* where nothing names who or what; `releasesOf` also reads a deploy question's release
+when it is this app's; Conversations reads the role itself; the asking chip a link to *Agents*; a token no event named takes the list's
+name; ours refused still lists theirs, and *"Nothing has been asked here yet."* is never said for what our server could not answer; the
+agent's page's `404` is not found, any other refusal *Try again*; a later refused read keeps what was read (but its builds, the review's I2);
+the line's places (above). **Found at FREE:** the waiting screen's and change box's line read the real clock (the shell's now reaches
+them); an agent seen doing nothing has no maker named, so its heading is m129's *"What an agent '…' has done"* (m219).
+
+**The review** (fresh, Opus, read-only): **no Critical; no Important as it graded**, ten Minor. **Re-graded by their effect, and fixed**
+(`87fba50`, each red first): **I1** (its Minor 3) — in the change box the line came and went between their words and [Ask for it], moving
+the press under the pointer, where a misclick on [See what it's done] would leave and lose what they typed: it now sits above the field;
+**I2** (its Minor 2) — a later read refused kept the last read's builds, so the line held on a build's old *"running"* through an outage
+(working on a guess, D7.5): it now forgets them, and draws again so a key's last use ages out. The rest deferred as **m211–m218**, with
+**m219** found at FREE ([`../minors.md`](../minors.md)); m211 is a plan gap for Rich (*"Building it now."* on the page from history's *"no
+end"*: the design's own words, BF-M1 not carried to the page).
+
+**The checks.** Negative controls, each red on its own test and restored: a commit's message drawn on the agent's page; their rows before
+ours whatever their time; `AT_WORK_MS` at an hour; a `building` act counted without `getBuild`; the change box's press held; the `404` read
+as refused; and the review's I1 and I2 tests on the code before their fix. **The gates:** typecheck, lint, `format:check`; **`pnpm test` twice under FREE** at the head: **3710 tests in 124 files**, both runs (18:17, the load ~130 after GT1's burner run: nothing timed out); at Task 3's tree before the review's fix, 3709 twice (16:02); **at Task 2's own commit `3bf03f1`, 3685 in 122** (the reviewer's ask: its 17:27 run, at a load of ~20, met two 5-s timeouts, both files then 85/85 alone).
+**The walk** (mock mode; the worktree's server on 7105 with a fresh database, 7105 given by `manifest-coord4`, main's tree stopped by pid and
+restarted after; their read, `listTokens`, the members, our kept ids and the version answered from a fixture): **75/75 at 1440 and 375**
+(*Conversations*, both agents' pages, the way back, *Agents*, the change box: words, links, no machinery word, every control named, fits, never
+an agent's own words); its first run 71/75 on its own fixture (a release the mock never made: the page rightly said *"a version"*); its control
+(a commit's message drawn) red. **No seven acceptance scripts**: the plan's rule runs them when a sitting touches our server, and this one is
+web only (agreed with `manifest-coord4`).
+
+**Ours, for Rich — new words** (the design's §11 and the plan's *Words proposed* cover the rest): *"Their agent '<name>'"* (the row, after its
+maker's name); *"Asked to <the card's act>."*, *"Asked an owner something."*, *"Someone said yes."* / *"Someone said no."*; *"Set one of its
+secrets for your students' address."*, *"Took one of its secrets away from your students' address."*, *"Tried to let your students have
+<version>. It never answered."*; *"What it has done"*, *"Back to Agents"*; the page's days *"Today"*, *"Yesterday"*, *"Thursday 8 October"*
+(its year when not this year's). **For Rich:** a revoked agent's build still running reads *"… is working on it too"* (D7.5 as written; the
+reviewer declined it as his); the line's places (above the change box's field; beside the holder line on a waiting conversation; under
+*Conversations*' lead). **Not seen:** a real agent's events (sitting 7's walk); a waiting conversation in the walk (mock mode holds none
+beside an agent of theirs: unit-tested). **Next:** sitting 3 (Task 4, the presets), mock mode, at the coordinator's word.
 
 ### 2026-10-14 — Sitting 1: their agent's work, on our server (`manifest-app-f7-s1`, the second coordinated run, mock mode only)
 
