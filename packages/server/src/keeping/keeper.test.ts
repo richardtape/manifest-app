@@ -1053,6 +1053,61 @@ describe('the emails (Task 5: D3, once each)', () => {
       )
     })
 
+    it('m148: an agent whose event names another maker than our row’s person is never called by our row’s name', async () => {
+      const t = await live([member(ALICE), member(BOB, 'collaborator'), carol])
+      t.store.rememberPerson({
+        id: ALICE,
+        displayName: 'Alice Instructor',
+        email: 'alice@example.test',
+      })
+      t.store.keepMinted({
+        tokenId: T,
+        projectId: P1,
+        personId: ALICE,
+        purpose: 'agent',
+        conversationId: null,
+        name: 'Claude Code',
+        expiresAt: '2026-11-01T19:00:00.000Z',
+        mintedAt: NOW.toISOString(),
+      })
+      t.handlers.event(said(6, '2026-10-01T20:00:00.000Z', CAROL))
+      await settle()
+      expect(t.sent.length).toBeGreaterThan(0)
+      for (const one of t.sent)
+        expect(`${one.subject}\n${one.text}`).not.toContain('Claude Code')
+      // Its maker, named by the event, alone.
+      expect(t.sent.find((one) => one.to === 'alice@example.test')!.text).toMatch(
+        /^Carol [^\n]*'s agent asked to /,
+      )
+    })
+
+    it('m148: our row’s name still where the event names its person, or no maker at all', async () => {
+      for (const maker of [ALICE, undefined]) {
+        const t = await live([member(ALICE), member(BOB, 'collaborator'), carol])
+        t.store.rememberPerson({
+          id: ALICE,
+          displayName: 'Alice Instructor',
+          email: 'alice@example.test',
+        })
+        t.store.keepMinted({
+          tokenId: T,
+          projectId: P1,
+          personId: ALICE,
+          purpose: 'agent',
+          conversationId: null,
+          name: 'Claude Code',
+          expiresAt: '2026-11-01T19:00:00.000Z',
+          mintedAt: NOW.toISOString(),
+        })
+        const asking = said(6, '2026-10-01T20:00:00.000Z', maker ?? ALICE)
+        if (maker === undefined)
+          delete (asking.detail as Record<string, unknown>).tokenMintedBy
+        t.handlers.event(asking)
+        await settle()
+        expect(t.sent.some((one) => one.text.includes('Claude Code'))).toBe(true)
+      }
+    })
+
     it('m145: what it would act on, as the event names it, is said in the email', async () => {
       const t = await live([member(ALICE), member(BOB, 'collaborator'), carol])
       t.handlers.event(

@@ -489,7 +489,11 @@ export function createKeeper({
     const row = kept.find(
       (one) => one.tokenId === question.tokenId && one.purpose === 'agent',
     )
-    const tokenName = row?.name ?? null
+    // m148: our row's name only for the agent it names: none where the event names another maker.
+    const tokenName =
+      row !== undefined && (question.maker === null || question.maker === row.personId)
+        ? row.name
+        : null
     const maker = question.maker ?? row?.personId ?? null
     const members = store.members(entry.projectId)
     for (const outgoing of questionEmails(question, {
