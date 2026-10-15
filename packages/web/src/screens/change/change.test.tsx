@@ -110,6 +110,8 @@ function stage(
     theirs?: TheirAgent[] | Error
     /** F7 Task 2: the platform's tokens, or how the read is refused; unanswered if absent. */
     tokens?: Schemas['Token'][] | Error
+    /** m218: each build's state as `getBuild` answers it, or how it is refused; unanswered if absent. */
+    builds?: Record<string, Schemas['Build']['status'] | Error>
   } = {},
 ) {
   const sources: FakeSource[] = []
@@ -152,7 +154,14 @@ function stage(
     sendPrivacyAssessment: never,
     draftIamRegistration: never,
     sendIamRegistration: never,
-    getBuild: never,
+    getBuild: (buildId) => {
+      const said = options.builds?.[buildId]
+      return said === undefined
+        ? never()
+        : said instanceof Error
+          ? Promise.reject(said)
+          : Promise.resolve({ id: buildId, status: said } as Schemas['Build'])
+    },
     getSpec: never,
     getEnvironment: never,
     listMembers:
@@ -890,6 +899,21 @@ describe("their agents in the app's conversations (F7 Task 2)", () => {
     ])
   })
 
+  it('m214: the reader’s own agent whose maker no event named is still theirs by name, never " (you) · " alone', async () => {
+    await open(
+      `/apps/${SLUG}/conversations`,
+      stage({
+        rows: [],
+        theirs: [agent(T_MINE, { name: 'Codex', maker: '' })],
+        tokens: [token(T_MINE, { name: 'Codex', mintedBy: ME.id })],
+      }),
+    )
+    const [row] = await rowsWith(1)
+    expect(row!.textContent).toContain(
+      `${ME.displayName} ${words.together.you} · Your agent 'Codex'`,
+    )
+  })
+
   it('a maker no event named: "An agent \'…\'", with nobody named before it', async () => {
     await open(
       `/apps/${SLUG}/conversations`,
@@ -1098,6 +1122,41 @@ describe('"… is working on it too" (F7 Task 3)', () => {
     expect(rows).toHaveLength(1)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByText(/other agents/)).toBeNull()
+  })
+
+  it('m218 (BF-M1): a build history has no end for draws no chip on its row when getBuild fails, and working when it answers running', async () => {
+    const quiet = [{ ...TOKENS[0]!, lastUsedAt: '2026-09-28T19:00:00.000Z' }]
+    const building: TheirAgent[] = [
+      {
+        ...THEIRS[0]!,
+        building: true,
+        acts: [{ kind: 'building', at: '2026-09-28T19:00:00.000Z', buildId: 'b1' }],
+      },
+    ]
+    const chipOf = async (build: Schemas['Build']['status'] | Error) => {
+      await open(
+        `/apps/${SLUG}/conversations`,
+        stage({ rows: [], theirs: building, tokens: quiet, builds: { b1: build } }),
+      )
+      const [row] = within(
+        await screen.findByRole('list', { name: 'Conversations' }),
+      ).getAllByRole('listitem')
+      await within(row!).findByText(/Their agent 'Claude Code'/)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const chip = row!.querySelector('.mf-chip')
+      cleanup()
+      return chip === null ? null : chip.className
+    }
+    expect(
+      await chipOf(
+        new ManifestApiError(
+          503,
+          { error: { code: 'UNAVAILABLE', message: 'x' } } as never,
+          'test',
+        ),
+      ),
+    ).toBeNull()
+    expect(await chipOf('running')).toContain('mf-is-working')
   })
 
   it('a quiet agent of theirs: no line, and no chip on its row', async () => {

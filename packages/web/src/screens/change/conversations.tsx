@@ -96,7 +96,7 @@ export function AppConversations({
   ours: Ours
   project: Schemas['Project']
   /** F6b D3: the reader, whose own are marked *(you)*. */
-  me: Pick<Schemas['Me'], 'id'>
+  me: Pick<Schemas['Me'], 'id' | 'displayName'>
   expire: () => void
   now: () => Date
   timeZone: string | undefined
@@ -205,6 +205,7 @@ export function AppConversations({
                 agent={one.agent}
                 whose={one.whose}
                 token={one.token}
+                meName={me.displayName}
                 slug={slug}
                 working={atWork.has(one.agent.tokenId)}
                 helper={role === 'helper'}
@@ -230,6 +231,7 @@ function TheirRow({
   agent,
   whose,
   token,
+  meName,
   slug,
   working,
   helper,
@@ -239,6 +241,8 @@ function TheirRow({
   agent: TheirAgent
   whose: Whose
   token: Schemas['Token'] | undefined
+  /** m214: the reader's name, for their own agent whose maker no event named. */
+  meName: string
   slug: string
   /** Task 3 (D7.5): its key used in the last five minutes, or a build of its running. */
   working: boolean
@@ -249,7 +253,7 @@ function TheirRow({
   const name = nameOf(agent, token)
   const by =
     whose === 'yours'
-      ? `${agent.maker} ${t.you}`
+      ? `${agent.maker === '' ? meName : agent.maker} ${t.you}`
       : whose.name === null
         ? null
         : whose.name

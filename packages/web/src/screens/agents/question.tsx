@@ -10,7 +10,8 @@ import { clockWords, dayWords } from '../keeping/lines.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
 import { whenOf } from '../going-live/live.js'
 import { StepUpCard } from '../trying-out/parts.js'
-import { around, MONO, saidOf, type Whose } from './model.js'
+import { Marked } from './marked.js'
+import { around, saidOf, type Whose } from './model.js'
 
 /**
  * THE WHOLE-BRANCH REVIEW'S I2: the question a [Yes, once] left for its second sign-in, kept for the
@@ -50,19 +51,6 @@ function Who({ name, whose }: { name: string | null; whose: Whose }) {
     <>
       {before}
       <span className="mono">{name}</span>
-      {after}
-    </>
-  )
-}
-
-/** A sentence with a value of the request's own in mono, where `MONO` marks it. */
-function Marked({ text, mono }: { text: string; mono: string | null }) {
-  if (mono === null) return <>{text}</>
-  const [before = '', after = ''] = text.split(MONO)
-  return (
-    <>
-      {before}
-      <span className="mono">{mono}</span>
       {after}
     </>
   )

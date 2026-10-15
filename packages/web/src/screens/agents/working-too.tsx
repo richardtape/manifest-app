@@ -30,7 +30,10 @@ const signedOut = (error: unknown) =>
  * each build of theirs history has no end for (BF-M1; a read that fails is no answer). `null` until
  * the first read answers; `'refused'` when it is refused, until one answers. A later read refused
  * keeps the agents and tokens read, quietly, and forgets which builds were running (the review's I2). Signed out is the shell's. Our server's `404` (it keeps nobody on the
- * app, so it has no history of it) is no agent of theirs, never a refusal.
+ * app, so it has no history of it) is no agent of theirs, never a refusal. **m215:** the agents and
+ * tokens are drawn as soon as they answer, and each build folded in as its own read answers, so one
+ * slow `getBuild` holds back nothing; until it answers, a build keeps what the read before said of it
+ * (a minute old at most, as between reads), and one whose read fails is no longer known to run.
  */
 export function useTheirWork(
   platform: Platform,
@@ -43,44 +46,70 @@ export function useTheirWork(
   ended.current = expire
   useEffect(() => {
     let live = true
+    let latest = 0
     // Our server keeping nobody on the app (its 404: no watch kept, so no history) has none to say.
     const theirs = () =>
       ours.theirAgents(projectId).catch((error: unknown) => {
         if (error instanceof OurRefusal && error.status === 404) return []
         throw error
       })
-    const read = () =>
-      Promise.all([theirs(), platform.listTokens(projectId)])
-        .then(async ([agents, tokens]) => {
-          const builds = await Promise.all(
-            buildsAsked(agents).map((buildId) =>
-              platform.getBuild(buildId).then(
-                (build): [string, Schemas['Build']['status']][] => [
-                  [buildId, build.status],
-                ],
-                (error: unknown): [string, Schemas['Build']['status']][] => {
-                  if (signedOut(error)) throw error
-                  return []
-                },
+    /** One build's state as its read answered (undefined: failed), if no read has begun since. */
+    const fold = (
+      read: number,
+      buildId: string,
+      status: Schemas['Build']['status'] | undefined,
+    ) => {
+      if (!live || read !== latest) return
+      setWork((before) => {
+        if (before === null || before === 'refused') return before
+        const builds = new Map(before.builds)
+        if (status === undefined) builds.delete(buildId)
+        else builds.set(buildId, status)
+        return { ...before, builds }
+      })
+    }
+    const read = () => {
+      const mine = ++latest
+      return Promise.all([theirs(), platform.listTokens(projectId)]).then(
+        ([agents, tokens]) => {
+          if (!live || mine !== latest) return
+          const asked = buildsAsked(agents)
+          setWork((before) => {
+            const known = before === null || before === 'refused' ? null : before.builds
+            return {
+              agents,
+              tokens,
+              builds: new Map(
+                asked.flatMap((buildId) => {
+                  const status = known?.get(buildId)
+                  return status === undefined ? [] : [[buildId, status] as const]
+                }),
               ),
-            ),
-          )
-          return { agents, tokens, builds: new Map(builds.flat()) }
-        })
-        .then(
-          (answered) => live && setWork(answered),
-          (error: unknown) => {
-            if (!live) return
-            if (signedOut(error)) return ended.current()
-            // The review's I2: what was read stays, but no build is known to run any more (never
-            // working on a guess), and the page draws again, so a key's last use ages out.
-            setWork((before) =>
-              before === null || before === 'refused'
-                ? 'refused'
-                : { ...before, builds: new Map() },
+            }
+          })
+          for (const buildId of asked)
+            platform.getBuild(buildId).then(
+              (build) => fold(mine, buildId, build.status),
+              (error: unknown) => {
+                if (!live) return
+                if (signedOut(error)) return ended.current()
+                fold(mine, buildId, undefined)
+              },
             )
-          },
-        )
+        },
+        (error: unknown) => {
+          if (!live) return
+          if (signedOut(error)) return ended.current()
+          // The review's I2: what was read stays, but no build is known to run any more (never
+          // working on a guess), and the page draws again, so a key's last use ages out.
+          setWork((before) =>
+            before === null || before === 'refused'
+              ? 'refused'
+              : { ...before, builds: new Map() },
+          )
+        },
+      )
+    }
     void read()
     const timer = setInterval(() => void read(), AT_WORK_READ_MS)
     return () => {

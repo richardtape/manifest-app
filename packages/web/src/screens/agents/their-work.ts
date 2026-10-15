@@ -110,29 +110,64 @@ function whenWords(at: string, timeZone?: string): string | null {
   return version.startsWith(from) ? version.slice(from.length) : null
 }
 
+/**
+ * An act's sentence, and a value of the request's own (a CWL login or an email, as the question named
+ * someone) to sit in it in mono where `MONO` marks it, as the card has it (D15.2, m213); null when it
+ * names none.
+ */
+export interface ActSaid {
+  text: string
+  mono: string | null
+}
+
 /** What a question asked to do, as the card says it; its action's words where its object says none. */
 function askedWords(
   act: Extract<AgentAct, { kind: 'asked' }>,
   app: string,
   versions: ReadonlyMap<string, string | null>,
   timeZone?: string,
-): string {
+): ActSaid {
   const object = objectOf(act.object)
   if (object !== null) {
     const at = object.kind === 'deploy' ? (versions.get(object.release.id) ?? null) : null
     const said = saidOf(object, app, at === null ? null : whenWords(at, timeZone))
-    // A login or an email, as the request gave it, sits in the sentence itself here.
-    if (said !== null) return w.acts.asked(said.act.replace(MONO, said.mono ?? ''))
+    if (said !== null) return { text: w.acts.asked(said.act), mono: said.mono }
   }
-  return Object.hasOwn(q.actions, act.action)
-    ? w.acts.asked(q.actions[act.action]!(app))
-    : w.acts.askedSomething
+  return {
+    text: Object.hasOwn(q.actions, act.action)
+      ? w.acts.asked(q.actions[act.action]!(app))
+      : w.acts.askedSomething,
+    mono: null,
+  }
 }
 
 /**
  * ONE ACT IN OUR WORDS (design §5b): a version by its release's day where `versions` read it, else
- * *"a version"*; a question's answer after it, by whoever answered.
+ * *"a version"*; a question's answer after it, by whoever answered. A login or an email the question
+ * named is marked for mono (m213); `actWords` says it inline.
  */
+export function actSaid(
+  act: AgentAct,
+  app: string,
+  versions: ReadonlyMap<string, string | null>,
+  timeZone?: string,
+): ActSaid {
+  if (act.kind !== 'asked')
+    return { text: actWords(act, app, versions, timeZone), mono: null }
+  const asked = askedWords(act, app, versions, timeZone)
+  if (act.answer === null) return asked
+  const a = w.acts
+  const by = act.answer.by ?? a.someone
+  const answer =
+    act.answer.said === 'yes'
+      ? a.saidYes(by)
+      : act.answer.said === 'no'
+        ? a.saidNo(by)
+        : a.stopped
+  return { text: `${asked.text} ${answer}`, mono: asked.mono }
+}
+
+/** One act in our words, a login or an email inline (`actSaid` marks it for mono). */
 export function actWords(
   act: AgentAct,
   app: string,
@@ -167,16 +202,8 @@ export function actWords(
     case 'ai-started':
       return a.aiStarted
     case 'asked': {
-      const asked = askedWords(act, app, versions, timeZone)
-      if (act.answer === null) return asked
-      const by = act.answer.by ?? a.someone
-      const answer =
-        act.answer.said === 'yes'
-          ? a.saidYes(by)
-          : act.answer.said === 'no'
-            ? a.saidNo(by)
-            : a.stopped
-      return `${asked} ${answer}`
+      const { text, mono } = actSaid(act, app, versions, timeZone)
+      return mono === null ? text : text.replace(MONO, mono)
     }
   }
 }

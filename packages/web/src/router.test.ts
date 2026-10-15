@@ -49,6 +49,15 @@ describe('the router', () => {
       '/apps/reading/agents/20000000-0000-4000-8000-000000000001/more',
       { name: 'unknown' },
     ],
+    // m217: the platform's ids are lower-case; one typed in capitals is the same id.
+    [
+      '/apps/reading/agents/2000000A-0000-4000-8000-00000000000B',
+      {
+        name: 'app-agent',
+        slug: 'reading',
+        tokenId: '2000000a-0000-4000-8000-00000000000b',
+      },
+    ],
   ])('%s', (path, route) => expect(parse(path)).toEqual(route))
 
   it('F7 Task 2: an agent’s page keeps no `then`; Agents itself still does', () => {

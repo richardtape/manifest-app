@@ -4,6 +4,7 @@ import { fixtures } from '@manifest/mock'
 import type { AgentAct, TheirAgent } from '@manifest-app/server/progress'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { KeptTokens } from '@manifest-app/server/progress'
 import { OurRefusal, type Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
@@ -81,11 +82,23 @@ const refused = (status: number, code: string) =>
   new ManifestApiError(status, { error: { code, message: 'x' } } as never, 'test')
 const never = () => new Promise<never>(() => undefined)
 
+const member = (userId: string, displayName: string): Schemas['Member'] => ({
+  userId,
+  puid: `puid-${userId.slice(-4)}`,
+  cwlLogin: null,
+  displayName,
+  email: 'someone@ubc.ca',
+  role: 'collaborator',
+})
+const NO_MINTED: KeptTokens = { ours: [], agents: [] }
+
 function stage(
   options: {
     agents?: TheirAgent[] | (() => Promise<TheirAgent[]>)
     tokens?: Schemas['Token'][] | (() => Promise<Schemas['Token'][]>)
     releases?: Record<string, string | { status: number; code: string }>
+    minted?: KeptTokens | (() => Promise<KeptTokens>)
+    members?: Schemas['Member'][] | (() => Promise<Schemas['Member'][]>)
   } = {},
 ) {
   const calls: [string, ...unknown[]][] = []
@@ -102,12 +115,22 @@ function stage(
         return Promise.reject(refused(said?.status ?? 404, said?.code ?? 'NOT_FOUND'))
       return Promise.resolve({ ...fixtures.RELEASE, id: releaseId, createdAt: said })
     },
+    listMembers: (projectId: string) => {
+      calls.push(['listMembers', projectId])
+      const members = options.members ?? []
+      return typeof members === 'function' ? members() : Promise.resolve(members)
+    },
   } as unknown as Platform
   const ours = {
     theirAgents: (projectId: string) => {
       calls.push(['theirAgents', projectId])
       const agents = options.agents ?? [AGENT]
       return typeof agents === 'function' ? agents() : Promise.resolve(agents)
+    },
+    minted: (projectId: string) => {
+      calls.push(['minted', projectId])
+      const minted = options.minted ?? NO_MINTED
+      return typeof minted === 'function' ? minted() : Promise.resolve(minted)
     },
   } as unknown as Ours
   const expire = vi.fn()
@@ -230,13 +253,111 @@ describe('an agent’s page (design §5d)', () => {
   it('one with access we have seen do nothing: "We haven\'t seen it do anything yet."', async () => {
     open(stage({ agents: [] }))
     expect(await screen.findByText("We haven't seen it do anything yet.")).toBeTruthy()
-    // No event named its maker: m129's words for one we cannot name.
+    // No event named its maker, nor the members: m129's words for one we cannot name.
     expect(
       screen.getByRole('heading', {
         level: 1,
         name: "What an agent 'Claude Code' has done",
       }),
     ).toBeTruthy()
+  })
+
+  it('m219: one we have seen do nothing is named by its maker as the members name them, as Agents does', async () => {
+    const s = stage({ agents: [], members: [member(SAM, 'Sam Helper')] })
+    open(s)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: "What Sam Helper's agent 'Claude Code' has done",
+      }),
+    ).toBeTruthy()
+    expect(s.called('listMembers')).toEqual([[PROJECT.id]])
+  })
+
+  it('m219: the members read only when no event named its maker; a refused read keeps m129’s words', async () => {
+    const s = stage({ releases: { [R1]: '2026-10-03T21:10:00.000Z' } })
+    open(s)
+    await screen.findByText(/Put the version from 3 October/)
+    expect(s.called('listMembers')).toEqual([])
+    cleanup()
+    open(
+      stage({ agents: [], members: () => Promise.reject(refused(503, 'UNAVAILABLE')) }),
+    )
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: "What an agent 'Claude Code' has done",
+      }),
+    ).toBeTruthy()
+  })
+
+  it('m212: an id of one of our own agents, typed into the address, is a page we do not have', async () => {
+    const OURS_ID = '20000000-0000-4000-8000-0000000000c1'
+    open(
+      stage({
+        agents: [],
+        tokens: [token(OURS_ID, { name: 'Manifest: Word count' })],
+        minted: {
+          ours: [
+            {
+              tokenId: OURS_ID,
+              purpose: 'conversation',
+              conversationId: 'c-1',
+              title: 'Word count',
+            },
+          ],
+          agents: [],
+        },
+      }),
+      OURS_ID,
+    )
+    expect(await screen.findByText(words.notFound.body)).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(text()).not.toMatch(/directly, not through us|anything yet/)
+  })
+
+  it('m212: an agent of their own made on our page is still theirs', async () => {
+    open(stage({ agents: [], minted: { ours: [], agents: [{ tokenId: T }] } }))
+    expect(await screen.findByText("We haven't seen it do anything yet.")).toBeTruthy()
+  })
+
+  it('m213: a CWL login or an email a question named sits in its sentence in mono, as the card has it', async () => {
+    const asked = (
+      namedBy: 'cwlLogin' | 'email',
+      value: string,
+      at: string,
+    ): AgentAct => ({
+      kind: 'asked',
+      at,
+      pendingActionId: `p-${namedBy}`,
+      action: 'members:manage',
+      object: {
+        kind: 'member',
+        person: { namedBy, value, member: null },
+        role: 'collaborator',
+      },
+      expiresAt: '2026-10-04T21:00:00.000Z',
+      answer: null,
+    })
+    open(
+      stage({
+        agents: [
+          {
+            ...AGENT,
+            acts: [
+              asked('cwlLogin', 'jdoe', '2026-10-03T21:20:00.000Z'),
+              asked('email', 'jdoe@example.com', '2026-10-03T21:19:00.000Z'),
+            ],
+          },
+        ],
+      }),
+    )
+    const login = await screen.findByText('jdoe')
+    expect(login.className).toBe('mono')
+    expect(login.closest('li')!.textContent).toBe(
+      '2:20pm · Asked to add someone with the CWL login jdoe to Reading responses as a helper.',
+    )
+    expect(screen.getByText('jdoe@example.com').className).toBe('mono')
   })
 
   it('an id in neither our answer nor the list is a page we do not have', async () => {

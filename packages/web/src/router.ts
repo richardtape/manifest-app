@@ -106,9 +106,10 @@ export function parse(pathname: string, search = ''): Route {
     if (slug === undefined) return { name: 'unknown' }
     if (id !== undefined) {
       // F7 Task 2 (D7.6): a token's id is a UUID; anything else under Agents is no page of ours.
+      // m217: the platform's ids are lower-case, so one typed in capitals is the same id.
       if (page === 'agents')
         return UUID.test(id)
-          ? { name: 'app-agent', slug, tokenId: id }
+          ? { name: 'app-agent', slug, tokenId: id.toLowerCase() }
           : { name: 'unknown' }
       const conversation = page === 'conversations' ? decoded(id) : undefined
       return conversation === undefined

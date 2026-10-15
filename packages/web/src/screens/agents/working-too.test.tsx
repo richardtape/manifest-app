@@ -59,7 +59,10 @@ function stage(
   options: {
     agents?: Read<TheirAgent[]>[]
     tokens?: Read<Schemas['Token'][]>[]
-    builds?: Record<string, Schemas['Build']['status'] | Error>
+    builds?: Record<
+      string,
+      Schemas['Build']['status'] | Error | (() => Promise<Schemas['Build']>)
+    >
   } = {},
 ) {
   const calls: [string, ...unknown[]][] = []
@@ -77,6 +80,7 @@ function stage(
     getBuild: (buildId: string) => {
       calls.push(['getBuild', buildId])
       const said = options.builds?.[buildId]
+      if (typeof said === 'function') return said()
       if (said === undefined || said instanceof Error)
         return Promise.reject(
           said ??
@@ -190,6 +194,68 @@ describe('AtWork (design §5e)', () => {
     await waitFor(() => expect(ended.called('getBuild')).toHaveLength(1))
     await settle()
     expect(container.innerHTML).toBe('')
+  })
+
+  it('m215: a build read still under way holds back nothing: one at work by its key is said at once, and the build folded in when it answers', async () => {
+    let answer: (build: Schemas['Build']) => void = () => undefined
+    const later = () =>
+      new Promise<Schemas['Build']>((resolve) => {
+        answer = resolve
+      })
+    const used = agent(T1, {
+      building: true,
+      acts: [{ kind: 'building', at: ago(3_600_000), buildId: 'b1' }],
+    })
+    const quiet = agent(T2, {
+      name: 'Codex',
+      building: true,
+      acts: [{ kind: 'building', at: ago(3_600_000), buildId: 'b2' }],
+    })
+    const s = stage({
+      agents: [[used, quiet]],
+      tokens: [[token(T1), token(T2, { name: 'Codex', lastUsedAt: ago(3_600_000) })]],
+      builds: { b1: () => new Promise<never>(() => undefined), b2: later },
+    })
+    open(s)
+    expect(
+      await screen.findByText("Sam Helper's agent 'Claude Code' is working on it too."),
+    ).toBeTruthy()
+    expect(screen.queryByText(/'Codex' is working on it too\./)).toBeNull()
+    await act(async () => answer({ id: 'b2', status: 'running' } as Schemas['Build']))
+    expect(
+      await screen.findByText("Sam Helper's agent 'Codex' is working on it too."),
+    ).toBeTruthy()
+  })
+
+  it('m215: at the next read, a build said running stays so until its new read answers, then that answer counts', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let answer: (build: Schemas['Build']) => void = () => undefined
+    let reads = 0
+    const building = agent(T1, {
+      building: true,
+      acts: [{ kind: 'building', at: ago(3_600_000), buildId: 'b1' }],
+    })
+    const s = stage({
+      agents: [[building]],
+      tokens: [[token(T1, { lastUsedAt: ago(3_600_000) })]],
+      builds: {
+        b1: () =>
+          ++reads === 1
+            ? Promise.resolve({ id: 'b1', status: 'running' } as Schemas['Build'])
+            : new Promise<Schemas['Build']>((resolve) => {
+                answer = resolve
+              }),
+      },
+    })
+    open(s)
+    await screen.findByText(/is working on it too\./)
+    await act(() => vi.advanceTimersByTimeAsync(AT_WORK_READ_MS))
+    await waitFor(() => expect(s.called('getBuild')).toHaveLength(2))
+    await settle()
+    expect(screen.getByText(/is working on it too\./)).toBeTruthy()
+    await act(async () => answer({ id: 'b1', status: 'succeeded' } as Schemas['Build']))
+    await settle()
+    expect(screen.queryByText(/is working on it too\./)).toBeNull()
   })
 
   it('starting a change of their own: the rule at the moment it bites', async () => {

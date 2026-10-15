@@ -10,9 +10,10 @@ import { dayWords } from '../going-live/steps.js'
 import { clockWords } from '../keeping/lines.js'
 import { TroubleNotice, type Trouble } from '../trouble.js'
 import { refusalFrom } from './agents.js'
+import { Marked } from './marked.js'
 import { activeOf } from './model.js'
 import {
-  actWords,
+  actSaid,
   dayHeading,
   doneTitle,
   nameOf,
@@ -92,6 +93,28 @@ export function AgentPage({
         const agent = agents.find((one) => one.tokenId === tokenId) ?? null
         const token = tokens.find((one) => one.id === tokenId)
         if (agent === null && token === undefined) return null
+        // m212: one the list has and our server told nothing of may be one of ours (a conversation's,
+        // our watch, privacy answers'): typed into the address, it is no agent of theirs.
+        if (agent === null) {
+          const kept = await ours.minted(project.id)
+          if (kept.ours.some((one) => one.tokenId === tokenId)) return null
+        }
+        // m219: whose it is, where no event named its maker, by the members' name for the platform's
+        // `Token.mintedBy`, as Agents says it; a read that fails names nobody (m129's words).
+        const maker =
+          agent !== null && agent.maker !== ''
+            ? agent.maker
+            : token === undefined
+              ? ''
+              : await platform.listMembers(project.id).then(
+                  (members) =>
+                    members.find((one) => one.userId === token.mintedBy)?.displayName ??
+                    '',
+                  (error: unknown) => {
+                    if (refusalOf(error).kind === 'signed-out') throw error
+                    return ''
+                  },
+                )
         // Each version by its day; a read that fails is "a version", and signed out is the shell's.
         const versions = await Promise.all(
           releasesOf(agent === null ? [] : [agent]).map((releaseId) =>
@@ -104,21 +127,23 @@ export function AgentPage({
             ),
           ),
         )
-        return { agent, token, versions: new Map(versions) }
+        return { agent, token, maker, versions: new Map(versions) }
       })
       .then(
         (read) => {
           if (!current) return
           if (read === null) return setLoaded({ state: 'missing' })
-          const { agent, token, versions } = read
-          const named = agent ?? {
-            tokenId,
-            name: '',
-            maker: '',
-            lastAt: '',
-            building: false,
-            asking: false,
-            acts: [],
+          const { agent, token, maker, versions } = read
+          const named = {
+            ...(agent ?? {
+              tokenId,
+              name: '',
+              lastAt: '',
+              building: false,
+              asking: false,
+              acts: [],
+            }),
+            maker,
           }
           setLoaded({
             state: 'ready',
@@ -188,14 +213,17 @@ export function AgentPage({
               {day.heading}
             </h2>
             <ul className="agent__acts">
-              {day.acts.map((act, j) => (
-                <li key={j} className="body">
-                  {w.at(
-                    clockWords(act.at, timeZone),
-                    actWords(act, project.name, versions, timeZone),
-                  )}
-                </li>
-              ))}
+              {day.acts.map((act, j) => {
+                const said = actSaid(act, project.name, versions, timeZone)
+                return (
+                  <li key={j} className="body">
+                    <Marked
+                      text={w.at(clockWords(act.at, timeZone), said.text)}
+                      mono={said.mono}
+                    />
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ))
