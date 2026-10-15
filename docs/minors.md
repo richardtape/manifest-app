@@ -297,6 +297,17 @@ dated entry *Sitting 2*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/202
 | m218 | F7 s2's review, Minor 10 | **No Conversations-level test that a `building` act whose `getBuild` fails draws no chip on its row**: covered through `atWorkOf` and `AtWork` (the same hook); the stage's `getBuild` never answers, so the test needs a stub. | `packages/web/src/screens/change/change.test.tsx`. | S | test |
 | m219 | F7 s2 (found at FREE) | **An agent with access that we have seen do nothing is *"What an agent '…' has done"***, though *Agents* names its maker (*"Made by Sam Helper"*, from `listMembers`): no event named them, and the page reads no members. Read them, as *Agents* does. | `packages/web/src/screens/agents/agent.tsx`, `their-work.ts` (`whoseAgent`). | S | faculty-visible |
 
+**From F7 sitting 3, the presets and the powers line** (`manifest-app-f7-s3`, 2026-10-14, the third coordinated run; the record: the
+plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md))
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m220 | F7 s3's review, Minor 1 | **The refused mint's test pins only the name it keeps**, not the preset or the ticks its title says stay as left: a reset moved into a `finally` would stay green. Assert *Choose for yourself* still chosen and its box still ticked. | `packages/web/src/screens/agents/agents.test.tsx` (*"refused: we couldn't…"*). | S | test |
+| m221 | F7 s3's review, Minor 3 | **The Q1 guard tries one path through each words function** (`'Sam', 'Claude Code', 3`), so a Q1 word on another branch (`question.object.member`'s owner wording, `question.stops`' no-day wording) would pass. Read each function's source too, as `words.test.ts`'s `sentences` does. | `packages/web/src/screens/agents/agents.test.tsx` (the Q1 `describe`). | S | test |
+| m222 | F7 s3's review, Minor 4 | **`said` in the presets' options shadows the refusal state `said`** in the same component; and `PRESETS` could be `readonly`. Rename it (`one`). | `packages/web/src/screens/agents/agents.tsx`, `presets.ts`. | S | code |
+| m223 | F7 s3's review, declined 4 | **After a *Build and try it out* mint, the row's *"It may …"* lists the six in `MINTABLE`'s order** (*read what it printed* third), while the preset's sentence says it last: the plan's *"each in MINTABLE's order"*. Send the preset's own order, or say the row in the preset's words. | `packages/web/src/screens/agents/presets.ts` (`capabilitiesOf`), `agents.tsx` (`mayOf`). | S | faculty-visible |
+| m224 | F7 s3's review, declined 7 | ***Choose for yourself*'s eleven boxes are drawn at the presets' own level**, the same cards in the same grid, not visibly under the choice that shows them (they fit at 375). For Rich's click; an indent or a rule would say they belong to it. | `packages/web/src/screens/agents/agents.tsx`. | S | faculty-visible |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed
@@ -1782,6 +1793,16 @@ an app now has only their own agents' ids forgotten, their conversations' and pr
 outage; the line moving [Ask for it] under the pointer), fixed. **New words of ours, for Rich:** the plan's entry.
 
 **New:** m211–m219 (*Still true*, above): eight from its fresh review, one found at FREE.
+
+### 2026-10-14 — F7 sitting 3: the presets and the powers line (`manifest-app-f7-s3`, the third coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord5`, at Rich's *"F7 sitting 3"* (manifest `6c9949a`, his answer 2) and F7's place, *"1-3 early, the rest with
+BP"* (`2b3dd6d`). The record: the plan's dated entry, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md).
+
+**No minor closed.** The fresh review's I1 (F6b's 7100 walk pressed a box *Build* no longer shows) and its Minor 5, re-graded Important by
+effect (the powers line not heard by someone tabbing to [Make it]), fixed. **New words of ours, for Rich:** none beyond the design's §11.
+
+**New:** m220–m224 (*Still true*, above): five from its fresh review, two of them from its *declined to judge*.
 
 ## Accepted as they are, by Rich
 

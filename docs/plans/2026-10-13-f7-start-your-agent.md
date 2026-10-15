@@ -65,7 +65,7 @@ nodemailer 10.0.13. **No new dependency.**
 |---|---|---|---|---|
 | 1 | 1 | **Their agent's work, on our server**: `theirWorkOf`, `GET /api/apps/:projectId/their-agents`, `check-together.ts`'s check | **Mock mode**: the contract manifest's tree holds at Step 0 — **1.9.0** (A1's, landed at manifest `163f42c`) or later — on a `main` green against it (the second run's W4 adopts 1.9.0) | **done 2026-10-14** (`manifest-app-f7-s1`, the second coordinated run, mock mode): `adf65e5`, the review's I1 and I2 `1bf8195`, check 12's own fix `2fa01e9`; rebased onto W8's `bee8c9e`. 3635 tests in 120 files twice under FREE there; the seven and `check-clocks.sh` in mock mode (together 10 + 14), before the rebase |
 | 2 | 2, 3 | **The page**: their agents' rows in *Conversations* and each one's page; *"… is working on it too"* | Mock mode, as sitting 1 | **done 2026-10-14** (`manifest-app-f7-s2`, the second coordinated run, mock mode, web only): `3bf03f1` (Task 2), `29d1922` (Task 3), the review's I1 and I2 `87fba50`. Written under the HOLD, each checkpoint red then green under FREE; 3710 tests in 124 files twice under FREE at `87fba50` (3685 in 122 at `3bf03f1`), typecheck, lint, `format:check`; the walk 75/75 at 1440 and 375; no seven scripts (web only: the plan's rule) |
-| 3 | 4 | **Preset permissions, Manifest's layer**, and the powers line, on today's form | Mock mode, as sitting 1 | |
+| 3 | 4 | **Preset permissions, Manifest's layer**, and the powers line, on today's form | Mock mode, as sitting 1 | **done 2026-10-14** (`manifest-app-f7-s3`, the third coordinated run, mock mode, web only): `d584690` (Task 4), the review's I1 and I2 `64931d1`. 3731 tests in 125 files twice under FREE (3730 twice at `d584690`), typecheck, lint, `format:check`; the walk 49/49 at 1440 and 375; no seven scripts (web only: the plan's rule) |
 | 4 | 5 | **Our building agent reads each toolkit's pack** (Rich's X1 (a)). **Alone**, so it lands as early as it can: **BP's Task 6b** (the blueprint's `AGENTS.md` slimmed) **is gated on it having landed on our `main`** | **Mock mode, after BP's sitting 4** (its Task 6a: `listToolkits`, `getToolkit`, `getToolkitKnowledgePack`, `Blueprint.toolkits`, and the mock's toolkit fixtures in the same commit); contract **~1.12.0** (BP's sitting 2 bumps it) | |
 | 5 | 6, 7, 8 | **What BP's plan makes showable**: an owner revokes any agent (FE-11 (b)); `token.revoked` heard (the maker's email, *What happened*, a stopped round); the last day's counts (`Token.usage`) | **Mock mode, after BP's sitting 4**: its sittings 2–4 bring `Token.usage`, `Token.revokedBy` and `token.revoked` **with the mock's fixtures in each** (BR's BP-I4). The mock's scripted `token.revoked` frame (BP's Task 9, sitting 7) is read by sitting 7; here check 10 injects it in-process | |
 | 6 | 9 | ***Start your agent***: which agent, the setup shown once, the prompt, the tool's own layer | **Mock mode, after BP's sittings 6 and 7** (`/mcp` through the edge; `x-manifest-alongside` since its sitting 5), with BP's Task 1 block *"For the front end — word for word"* as its Task 8 Step 4 corrected it | |
@@ -364,7 +364,7 @@ packages/web/src/
   screens/agents/at-work.ts    atWorkOf: pure                                                         Task 3
   screens/agents/working-too.tsx   AtWork: "… is working on it too", read every minute  (S2: not at-work.tsx)  Task 3
   screens/change/{conversations,waiting,ask}.tsx   AtWork drawn                                       Task 3
-  screens/agents/presets.ts    PRESETS, presetOf: pure                                                Task 4
+  screens/agents/presets.ts    PRESETS, capabilitiesOf: pure  (S3: Task 4's Interfaces, not presetOf)  Task 4
   screens/agents/agents.tsx    the presets, the powers line; [Revoke] by role; the counts; the setup  Tasks 4, 6, 8, 9
   screens/agents/model.ts      Capability exported; mayRevoke, usageWords: pure                       Tasks 4, 6, 8
   screens/keeping/lines.ts     'agent-revoked' in What happened                                       Task 7
@@ -623,7 +623,7 @@ export const FIRST: PresetKey = 'build'
 export function capabilitiesOf(preset: PresetKey, ticked: ReadonlySet<string>): Capability[]
 ```
 
-- [ ] **Step 1: Tests, failing first.**
+- [x] **Step 1: Tests, failing first.**
   - **`PRESETS`**: every capability of every preset is in `MINTABLE`; none is `members:manage`, `release:promote`, `secret:read` or
     `quota:set`; *Build and try it out* holds exactly the six (Q2) and leaves out `agent:session`, `secret:write`, `project:write`,
     `launch:draft`, `approval:request`; `capabilitiesOf('choose', …)` is the ticked boxes in `MINTABLE`'s order, `[]` when none.
@@ -636,9 +636,10 @@ export function capabilitiesOf(preset: PresetKey, ticked: ReadonlySet<string>): 
     responses, by itself: it asks, and an owner answers here. Going live, switching it off and deleting it stay yours."*; `machineryIn`
     empty; **no word of Q1's list** (*MCP*, *server*, *endpoint*, *header*, *bearer*, *token*, *config*, *environment variable*) in any
     string of `words.agents` (a test over the object, every string and every function's output for a sample).
-- [ ] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `agent:session` added to *Build* (red); `rateLimit: 600` sent (red).
+- [x] **Step 2: Red. Step 3: Implement. Step 4: Green; controls:** `agent:session` added to *Build* (red); `rateLimit: 600` sent (red).
   Each restored. **Walk it** (1440, 375): the three choices, a mint with *Build*, the key.
-- [ ] **Step 5: Commit** `feat(web): Agents — three preset choices, Build and try it out first, and what always comes back as a question`.
+- [x] **Step 5: Commit** `feat(web): Agents — three preset choices, Build and try it out first, and what always comes back as a question`.
+  **(S3, the review's I2):** [Make it] is described by the powers line (`aria-describedby`), so someone tabbing to it hears it.
 
 ## Task 5: Our building agent reads each toolkit's pack (Rich's X1 (a)) (sitting 4, alone; BP's sitting 4 landed)
 
@@ -899,6 +900,54 @@ reads exactly what `Blueprint.toolkits` names).
 ---
 
 ## What executing this plan found
+
+### 2026-10-14 — Sitting 3: the presets and the powers line (`manifest-app-f7-s3`, the third coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord5`, at Rich's *"F7 sitting 3"* (manifest `6c9949a`, his answer 2 for the third run; his delegation
+continues) and F7's place, *"1-3 early, the rest with BP"* (`2b3dd6d`). Worktree `manifest-app-f7-s3`, branch `f7-s3` from `main`
+`ea5f5a3`. **Step 0** (19:19 PDT, FREE): contract **1.9.0** (76 operations), nothing in manifest's `packages/contract` or
+`packages/mock` since `59a540f`; typecheck clean; 3710 tests in 124 files. No landing to record.
+
+**Built** (`d584690`): **`presets.ts`** (pure): `PRESETS` — *Build and try it out* (`project:read`, `source:write`, `build:create`,
+`release:create`, `release:deploy`, `output:read`), *Only look at it* (`project:read`, `output:read`), *Choose for yourself* (`null`:
+the boxes) —, `FIRST = 'build'`, and `capabilitiesOf(preset, ticked)`, what [Make it] sends, in `MINTABLE`'s order (a stray tick is
+never sent under a preset); `model.ts` exports `Capability`. ***Let an agent of your own in*** (`agents.tsx`): *What may it do?* is a
+radio group of the three, *Build and try it out* first and chosen, each preset with its sentence (the design's §11); *Choose for
+yourself* shows the eleven boxes, nothing ticked, their group named for it; any switch forgets the ticks (D7.9); once made, the form is
+as first drawn. **The powers line**, above [Make it] whatever is chosen, with the app's name: *"Whatever you choose, it never lets your
+students have a new version, or changes who's on <App>, by itself: it asks, and an owner answers here. Going live, switching it off and
+deleting it stay yours."* The mint's body is exactly `{ name, capabilities, expiresInDays }` (D7.8). A test holds every string of
+`words.agents`, and each function's sentence for a sample, free of Q1's words. The walk-through's *An agent of their own* says so.
+
+**Rulings** (the ledger's, each with its cost): the boxes' group is named *"Choose for yourself"* (`Choice`'s `label`), since *"What may
+it do?"* now names the presets' group; the powers line sits after *How long should it last?*, the refusal staying straight above the
+press; *Choose for yourself* has no sentence of its own (the design gives none); the Q1 guard lives in `agents.test.tsx`. **(S3)** the
+File Structure's `presetOf` is Task 4's Interfaces' `capabilitiesOf`.
+
+**The review** (fresh, Opus, read-only, no tests): **no Critical.** **I1** — F6b's `scripts/walk/together-7100.ts` pressed *"read the
+app"*, a box *Build* no longer shows, so the 7100 walk would stop at its agent step: it now presses *Choose for yourself* first, keeping
+its proven read-only key (the same two presses proved by this sitting's walk in Chrome; 7100 is not this sitting's). **I2** (its Minor 5,
+re-graded Important by effect: accessibility is a legal requirement here, and the line is the one sentence saying what the agent never
+does alone) — someone tabbing to [Make it] never heard it: [Make it] is now described by it (`aria-describedby`), red first, its control
+red (`64931d1`). Its Minor 2 corrected in our own words (*"each one box away"* was untrue under D7.9: each is a box under *Choose for
+yourself*). The rest deferred as **m220–m224** ([`../minors.md`](../minors.md)), two from its *declined to judge*.
+
+**The checks.** Negative controls, each red on its own test and restored: `agent:session` in *Build* (4 tests); `rateLimit: 600` sent
+(2); the ticks kept across a switch (1); a Q1 word in the powers line (2, the guard among them); the line removed (1); `describedBy`
+removed (1). **The gates**, under FREE before GT2's HOLD: typecheck, lint, `format:check`; **`pnpm test` twice: 3731 tests in 125
+files** at the fixed tree (19:35, 19:36), 3730 twice at `d584690` (19:27). **The walk** (mock mode; the worktree's server on 7105 with a
+fresh database, 7105 given by `manifest-coord5`, main's tree stopped by pid and restarted after; our kept ids answered from a fixture,
+as sitting 2's): **49/49 at 1440 and 375** — the three choices and their sentences in Chrome's tree, *Build* chosen, the boxes and their
+group, the ticks forgotten, the powers line's words and place, a mint with *Build* sending exactly the six, 30 days and no `rateLimit`,
+the form reset, the key in mono and kept nowhere, *Done*, every width fitting, no machinery or Q1 word; its control (the line removed,
+`rateLimit` sent) red on exactly its six checks. The fix's `describedBy` was unit-tested, not walked. No seven acceptance scripts (web
+only: the plan's rule).
+
+**Ours, for Rich: no new words** beyond the design's §11 (*"Build and try it out"* and its sentence, *"Only look at it"* and its
+sentence, *"Choose for yourself"*, the powers line), built as approved. **For his click:** *Choose for yourself* starts with nothing
+ticked (Q2, D7.9), so *Build* plus one more power is seven ticks, not the design's *"one box away"*; the boxes are drawn at the presets'
+level (m224). **Not seen:** a key minted with *Build* acting on 7100 (sitting 7's walk). **Next:** sitting 4 (Task 5) waits for BP's
+sitting 4; sittings 4–7 follow BP's plan, not this run.
 
 ### 2026-10-14 — Sitting 2: their agents on the page (`manifest-app-f7-s2`, the second coordinated run, mock mode only)
 
