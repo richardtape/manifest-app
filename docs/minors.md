@@ -13,8 +13,9 @@ run's A4, with F6b's Task 15), and m167 at his *"yes"* (2026-10-13, the second c
 no longer applies), and twenty-five in a ninth (2026-10-13, the second coordinated run's W3: m64, and those of m150–m186 that
 needed no new words; m160 found already fixed; m178 written up as FE-59), and nine in a tenth with Rich's A2 (i) (2026-10-13, the
 second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m179, each with new words of ours; m177 written up
-as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4): see* Already fixed *and
-its dated entries.*
+as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4), and forty-six in an
+eleventh (2026-10-14, the third coordinated run's MIN11: today's m204–m223 but m211, and the older ones needing no new words; m24 found
+already fixed; m199 written up as FE-63): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -36,20 +37,8 @@ checked by reading the code it names, and the check is in the cell.
 |---|---|---|---|---|---|
 | m7 | F5 sitting 3, review (ledger 118), *"for Rich's click"* | A held clock (someone has it) is filled lighter than the not-started hatch, so it can look emptier than one not started. | `packages/ui/src/components.css:201-203` (`--waiting-tint`). | S | faculty-visible |
 | m8 | F5 sitting 4, review (ledger 183), *"for Rich's click"* | The administrator's reason is quoted inline in ‘ ’; moment 13 puts it behind the Card's one left rule. | `packages/web/src/words.ts:713` and `:735`; drawn as the row's sentence (`sign-off.tsx:74`). | S | faculty-visible |
-| m20 | F4 sitting 7, M3 (ledger 711) | Several secrets set at once: one refused after another was set empties both fields, and both are typed again. | `screens/trying-out/parts.tsx:168-171` empties every field on send; the loops at `put.tsx:553-559` and `going-live/live.tsx:347-354`. | M | faculty-visible |
-| m21 | F5 sitting 5, review M10 (ledger 244) | A dropped connection on the live deploy (a `TypeError`) is said as *didn't go*, without one read of the live address. | `going-live/live.tsx:279-283`: only our deadline reads on; anything else ends at `:305` (`didNotGo(error, 'deploy')`). | M | faculty-visible |
-| m22 | F5 sitting 6 (first half), own review M1 (ledger 314) | Before a launch, the Preview can call an older failed dry run *"the last attempt"*, even after a newer one passed and was taken down. | `screens/preview/facts.ts:64-69`: with nothing served, `after()` counts every failed instance; `:98-99`. | M | faculty-visible |
-| m23 | F5 sitting 6 (first half), own review M3 (ledger 316) | The dry run's endings never give way: *didn't start* with no incident has no button until a reload; *passed* and *failed* outlive a reading that names a new version. | `going-live/dry-run.tsx:191-195` gives way only when the row is met; `:412-425` (no action without an incident). | M | faculty-visible |
-| m24 | F4 sitting 7, M5 (ledger 713) | The line is the app's, but its words and link are the person's: *"…which is waiting for you"*, and a link to another member's conversation that answers `404`. | `packages/server/src/api/line-state.ts:86-96` carries no owner; `screens/change/waiting.tsx:96-107`. | L | faculty-visible |
 | m25 | F2, *After F2: the deferred Minors*, item 1 (ledger 194) | The FE-20 honesty check reads only *Who gets in*: a class-only promise in another part, or in *Things we assumed*, passes. **Rich deferred it** until the class-limited sign-in lands (FE-20). | `packages/server/src/agents/plan.ts:127` and `agents/change.ts:134` rewrite `whoGetsIn` alone. | L | faculty-visible |
-| m36 | F5 sitting 2, review (ledger 39) | The stall's forced cost read comes before the gateway's spend settles (within 60 s), so the line shows the old figure until *Carry on*. | `round.ts:446`. | S | robustness |
-| m54 | F3 sitting 7, review (ledger 209) | Their words read after *Checking it answers*, then a `done` with no new commit, builds the same commit again: a second sandbox instance, about 30 s. F4's *Changes* commit narrowed it to an answer, or a plan that no longer reads back. | `build/round.ts:1259-1260` goes back to the pages; `backToPages` (`:1019-1035`) clears the build; `build()` starts one on the same base (`:1127-1135`). | M | robustness |
-| m55 | F3 sitting 7, review (ledger 210) | A deploy cut by its 120-s deadline, or a restart at the draft, deploys the release again; one `listInstances` would adopt the instance. | `round.ts:1184-1186`: `instanceId` is still null, so *Carry on* deploys. | M | robustness |
-| m56 | F4 sitting 7, M8 (ledger 716) | A conversation `agreed` with no run holds its app with no way out: `/stop` and `/build` refuse `agreed`. Pre-F3 rows, or a crash in the same tick. | `api/line-state.ts:26` (`agreed` holds); `api/build.ts:124` (`/build`: `building` only) and `:207-218` (`/stop`'s states). | M | robustness |
-| m57 | F3 sitting 7, review (ledgers: F3 212, 219; F4 720) | The words guard refuses ordinary English (*"and/or"*, *"for instance"*, *"committed to"*); three identical refusals stop the round (*needs: moves*). Since F4 it also guards each account and the planner's title. | `guards.ts:112-138` (`CODE_WORDS`, `FILE`) and `:167-178`; *instance* comes from F1's machinery list. | M | robustness |
-| m58 | F3 sitting 7, review (ledger 216) | `lives` never forgets a conversation, and each keeps every file read, for the process's life. | `round.ts:209` (no `lives.delete` anywhere); `:722`, `:736`. | M | robustness |
 | m59 | F4 sitting 7, M6 (ledger 714) | A change agreed on a hand-edited `docs/plan.md` drops the settled questions and the *Changes* history. | `agents/change.ts:156-180`: an unreadable file is `null` (`plan.ts:220`), so `before` and `changes` are empty. | M | robustness |
-| m60 | F5 sitting 6 (first half), whole-branch review M4' (ledger 281) | *Stop* does not cut an answer that is streaming; a runaway answer after *Stop* is paid for up to its 15-minute ceiling. | `model/client.ts:194`: `complete` takes no outside signal; `round.ts:544-555`. | M | robustness |
 | m61 | F3 sitting 7, *"minor (for the record)"* (ledger 243) | After our server restarts, the round cannot end the old session with the page's new token (`FORBIDDEN`): the orphan runs out its 240 minutes, spending nothing. | `round.ts:484-489`; the refusal is swallowed. | L | robustness |
 
 **m6.** A non-breaking hyphen would stop a copied reference matching, as the entry says. Keep the real hyphen and hold
@@ -60,51 +49,12 @@ design-system change with a parity case. `SupportReference` (`screens/reference.
 **m7, m8.** Each has a clear fix, but the reviewer left both for Rich's eye at his click, and his F5 click spoke of the
 wording only. m7 is one colour token; m8 needs the row to draw a quotation as a block (`row.tsx`), not a string.
 
-
-**m20.** The fields were emptied on send by ruling (no secret kept on the page longer than needed). A safe fix re-reads
-`listAppSecrets` after a failure and asks again only for what is still not set. Test first: two secrets, the second
-refused; only its field comes back.
-
-**m21.** The reviewer partly disagreed: with I1 fixed the button goes once a launch is heard, so no second deploy can
-be sent. What stays untrue is the sentence. A fix reads production once (the *unsure* path) before saying *didn't go*.
-This is the press that reaches students, so tests first in `live.test.tsx`, and a walk.
-
-**m22, m23.** Both come from the dry run's instances outliving their meaning before a launch. m22 wants the last
-attempt counted from the newest instance made, whatever its state, not only failed ones; m23 wants the held endings
-keyed to the version they ran on. Each wants a `facts.test.ts` or `dry-run-press.test.tsx` case first.
-
-**m24.** Moment 18 (*Working on it together*) is F6b's, so it waits on that plan's design: whose wait to name, and what a
-member may open.
-
 **m25.** Rich, 2026-09-28: *"We actually WILL have a way to do this"*. The check changes when the class-limited sign-in
 lands. Recorded at FE-20 in `api-findings.md`.
-
-**m54.** Narrowed since F3: a message now gets its own commit to `docs/plan.md` before the build, so the base moves. It
-still happens after an answer, or when that commit is skipped (m28). A fix remembers the commit last built healthy and
-goes straight to *Checking it answers* when the base has not moved. Test first in `round.test.ts`: an answer during the
-build, then `done` with no commit; one `startBuild`.
-
-**m55.** Ruling 15 of F3's sitting 5 chose this cost. One `listInstances` of the sandbox before deploying again would
-adopt an instance on this release. Test first: a deploy that times out and lands; *Carry on* deploys nothing.
-
-**m56.** `agreed` is the moment between *Yes* and the round's start, inside one run of work, so the fix must not free a
-conversation that is about to start. Let `/stop` take `agreed` when no run and no work exist. Test first in
-`build.test.ts`.
-
-**m57.** Rich's C3 rule is why the guard exists, so loosening it wants care: match *instance* only as machinery's phrases
-(*"an instance"*), *commit* only beside code words, and a path only with a file's ending. Test first with the reviewer's
-three phrases, and keep every current refusal red.
-
-**m58.** What a live round keeps in memory is deliberate (the specialist's proposal, what the lead has read). A fix
-forgets a conversation when its round ends `done` or `stopped`; the next round reads afresh. Test: the map's size after
-a round ends.
 
 **m59.** A file edited by hand is the person's. The question is what a change should keep from it: Rich's, if he wants
 anything beyond *keep their text*. A smaller fix reads the questions and *Changes* sections on their own, even when the
 rest does not read back.
-
-**m60.** A round-level change: the model's `complete` gains a signal, and *Stop* aborts it. Test first with a scripted
-model that streams for ever: *Stop*, and the request is aborted.
 
 **m61.** The platform ends a session only for the token that started it, and a restart forgets the token. Our side
 could end it from the person's session in the browser, or leave it. It spends nothing.
@@ -124,9 +74,10 @@ green; nothing it found costs the demo).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m68 | F6's whole-branch review, M5 | An app's history grows without bound, and each `/api/needs` and `/api/since` load reads every kept app's whole history up to three times. Fine at pilot scale. | `packages/server/src/api/keeping.ts:114`, `:126`, `:202`. | M | robustness |
+| m68 | F6's whole-branch review, M5 | An app's history grows without bound, and each `/api/needs` and `/api/since` load reads every kept app's whole history ~~up to three times~~ once (m182; the eleventh round: the watch's state from the read the band made). Fine at pilot scale. **Its bounding is Rich's** (a retention rule would move *"From <day>."*). | `packages/server/src/api/keeping.ts`; `store/keeping.ts` (`historyOf`). | M | robustness |
 
-**m68.** Read each history once per request, or keep the newest outage and lines per app; measure first.
+**m68.** Read once per request since the eleventh round (`bede52a`'s `Keeper.outage(projectId, history)`). Bounding it — a retention
+rule, or the newest outage and lines kept per app — is Rich's: measure first.
 
 **From F6 sitting 7's walk on 7100 and Rich's click** (`manifest-app-c0`, 2026-10-02).
 
@@ -144,15 +95,12 @@ I1 and I3 fixed test-first the same sitting, its I2 and ten minors here). Lines 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
 
-
 **From F6b sitting 3's whole-sitting review** (`manifest-app-b8`, 2026-10-02, a fresh reviewer over `a084ca7..842a403`; its
 six Important and one Minor re-graded Important fixed test-first in `3912ff3`, these ten here).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m88 | The review's M2 | A removed member's conversation keeps *"Only Sam can answer it or carry it on."* above *"Sam was taken off … Their work on it stopped."* When its stop is a removal, say *"Sam started this."* alone. | `packages/web/src/screens/change/together.tsx` (`StartedBy`). | S | faculty-visible |
 | m89 | The review's M3 | The waiting card, another holding the app, drops *"It starts by itself."*, and says *"Sam is working on it"* even when the holder waits on Sam. | `packages/web/src/screens/change/waiting.tsx` (the holder's branch). | S | faculty-visible |
-| m90 | The review's M4 | Another's round needing a token reads *"Working, a few minutes"* with motion, though only its person's page can hand one over: it waits on them. | `packages/web/src/screens/building/model.ts` (`chipOf`'s token case). | S | faculty-visible |
 | m91 | The review's M5 | The owner who pressed Stop reads *"Stopped by <their own name>."*; *"You stopped it."* (words for Rich). | `packages/web/src/screens/building/building.tsx` (`stoppedBy`), `change/waiting.tsx`. | S | faculty-visible |
 | m92 | The review's M6 | People's rows share their buttons' names (*Make owner*, *Take off*): a screen reader's list of buttons cannot tell whose. Add the member's name, visually hidden. | `packages/web/src/screens/people/people.tsx`. | S | accessibility |
 
@@ -160,7 +108,6 @@ six Important and one Minor re-graded Important fixed test-first in `3912ff3`, t
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m97 | M3, seen live | The history names people from the members we keep **now**, so once someone is taken off, every line about them (their adding, their new role, their removal) loses their name: *"Test Instructor took someone off it"*, *"… added someone"*. Seen in `/api/apps/:id/history` while `colleague` was off the app; their name came back when they were added again. Keep each person's name with the happening (or a name kept for former members), as F6 sitting 5's *"Alice took Bob off it"* meant. | `packages/server/src/keeping/happenings.ts` (`linesOf` → `nameOf(members, …)`); `emails.ts`'s `nameOf` reads the same members. | S | faculty-visible |
 
 **From F6b sitting 4's walk** (`manifest-app-30`, 2026-10-02, mock mode; the plan's entry *Sitting 4*).
 
@@ -225,39 +172,28 @@ entry, below; the fresh review's minors).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m146 | A4's review, M1 and M7 | ***Agents* reads each waiting deploy's release again at every read** (after an answer, a revoke, a mint): a quiet failure turns *"the version from 18 September, 3:12pm"* into *"a version"* and *"We couldn't read which version just now."* while the person decides (m139's kind, and its rule: a version's date never changes). And the reads begin only after the page's four. Keep the days by release id across reads, read only an id not yet known, from when `listPendingActions` answers. | `packages/web/src/screens/agents/agents.tsx` (the effect's release reads). | S | faculty-visible |
-| m147 | A4's review, M2 | A role the contract adds later would read as *"a helper"* (`o.member` and `o.add` say *helper* for anything not `owner`). It cannot arrive unseen: both take `'owner' \| 'collaborator'`, so typecheck fails at that contract's adoption. Say an unknown role by the platform's summary, as an unknown kind is. | `packages/web/src/screens/agents/question.tsx` (`saidOf`), `words.ts`. | S | faculty-visible |
-| m148 | A4's review, M5 | The owners' email names an agent by our `minted` row even when the event names another maker: a member who kept someone else's token id (m122's kind) has their chosen name said beside the true maker. Use the row's name only when the event names no maker, or names the row's person. | `packages/server/src/keeping/keeper.ts` (`asked`). | S | robustness |
-| m149 | A4's review, M6 | Untested: the release re-read after an answer or a revoke on *Agents* (with m146); an unknown environment kind said by the summary; and `check-together.ts` sends `pending_action.created` in the pre-1.8.0 shape only (the event's own end and maker are held by unit tests alone). | `packages/web/src/screens/agents/agents.test.tsx`, `question.test.tsx`; `scripts/check-together.ts`. | S | tests-only |
 
 **From A5, F5b sitting 3** (`manifest-app-w5`, 2026-10-08, the coordinated run; F5b's dated entry *Sitting 3*; the fresh
 review's minors, M1–M10, and two of ours).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m183 | A8's review, M2 | **A draft the page never read can grow our store**: `POST …/assessment/suggestions` holds up to 48 rows of 1,000 characters for any `generatedAt` the page hands, before the budget is checked, so a member with a spent month and a day's token can add rows without paying. Prune per app, keeping the newest few drafts and the carry-over's source. | `packages/server/src/api/assessment.ts`, `store/assessment.ts`. | S | |
 | m187 | A8's 7100 walk | **A change the app already does ends on the *moves* card**: asked *"Sort the dashboard so the newest reflections come first"* after a change that had done it, the lead answered *done* three times with nothing committed, `NOTHING_COMMITTED` refused each, and the round stopped `ROUND_MOVES` (7100, `a8-clocks-1`, reference 2125-3524): the person reads that it went round in circles for a change that needed nothing. Let a change round's *done* with nothing to commit say so (new words, Rich's), or the planner say it is already true. | `packages/server/src/build/round.ts` (`NOTHING_COMMITTED`), `agents/change.ts`. | M | faculty-visible |
 | m188 | A8's 7100 walk | **The understanding's restatement copied our prompt's example**: on 7100 the person would have read *"A page where your students..."* (`default-chat`), our prompt's own example (`understanding.ts:33`), not their app. Hold a restatement that is the example (or ends in its ellipsis) to none, or give the prompt no sentence to copy. | `packages/server/src/agents/understanding.ts`. | S | faculty-visible |
 | m189 | A8's 7100 walk | **The blueprint's *why* invents what was not asked, and is cut mid-sentence**: *"We used the built-in AI to help answer questions based on their notes so they stay on"* for an app whose description asked no AI (`default-chat`, 7100). Hold the why to what the person said, and never cut a sentence (OpenAI's strict `maxLength`, ORIENTATION §7). | `packages/server/src/agents/blueprint.ts`. | S | faculty-visible |
-| m195 | W2's walk (F5b Task 9) | **At 375, I1 (a)'s card wraps its clock label to three lines**: *"Registered / 14 / September"* beside the longer *"The version on your trying-out address needs it changed."* (`ClockItem`'s label and meta share one row). Nothing runs past (the walk's layout check passes), but it reads poorly. Shorter words (Rich's to read), or the row stacked at narrow widths at source. | `packages/ui` (`ClockItem`), `words.ts` (`goingLive.steps.needsChange`). | S | faculty-visible |
-| m196 | W2's walk (F5b Task 9) | **While a refusal's way out is said, the step's note still says *"Start the change, check it, then send it to the Manifest team."***: [Start] refused `LAUNCH_NOT_CWL`, or [Send] refused `LAUNCH_CHANGE_EMPTY` before the reading holds the draft, leaves the step as it was (the note is the step's, from the record) while the card offers no press and says *"Your newest version needs nothing more…"*. On the real platform a drawn change is kept, so the next reading drops the note; a refused draft keeps nothing, so it stays. Let the card's way out reach the step's note, or say the note only while [Start] is offered. | `screens/going-live/step-card.tsx`, `registration.tsx`. | S | faculty-visible |
-| m197 | W2's re-review, Minor | **A refusal's way out outlives its truth while the record stands**: held per refusal as `why` is (Task 7's review I1), so if the newest version changes meanwhile (an attribute added back, `auth.callback` moved), *"Your newest version needs nothing more from UBC's identity team…"* stays until the record moves or the page is opened again. The structural case is re-read against `getSpec` (`0c088b5`); the refusal's is not. | `screens/going-live/registration.tsx` (`held`, `NOTHING_NEW`). | S | faculty-visible |
 
 **From the tenth round's review** (`manifest-app-spare`, 2026-10-13, the second coordinated run's W6; a fresh read-only reviewer
 over `38f6f1b..3ba0cab`; its dated entry, below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m190 | W6's review, Minor 2 | **A wait that is Manifest's or an administrator's is still *needs you* everywhere but the building screen**: our server's chip knows no refusal code (`api/apps.ts`'s `chipOf`, through `waitsOnPerson`), so for `BUILD_MODEL_NONE` (m140), `SIGN_IN_REFUSED` and the `ADMIN` codes the Overview's row says *needs you*, the band has a `question` need, and the keeper sends the minute's *"…because we need you"* and the daily *"still waiting for you"*, while the card says *"That's Manifest's to put right, not yours."* Share the waits-on-others set between the server's `chipOf` and the page's `waitsOnOthers`. | `packages/server/src/api/apps.ts` (`chipOf`), `keeping/keeper.ts`; `packages/web/src/screens/building/needs.tsx` (`waitsOnOthers`). | M | faculty-visible |
-| m191 | W6's review, Minor 5 | **An open waiting page keeps its holder's old clause** (m173): `lineOf` reads production's registration fresh, but nothing republishes a waiting conversation's frame when the keeper hears `iam_registration.sent`, `.submitted` or `.returned`; a reload is right. Republish the app's waiting frames on those events. | `packages/server/src/api/events.ts` (`publishLine`), `keeping/keeper.ts`. | S | faculty-visible |
 
 **From W4, contract 1.9.0's adoption** (`manifest-app-190`, 2026-10-14, the second coordinated run; its dated entry, below, and
 [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m198 | W4's Step 0 | **The outage fix's lead is told Manifest did not notice it stop**: *"Manifest did not notice it stop, so there is no record of why, and nothing it wrote while it ran can be read."* Since A1 a live member that exits has an Incident (`cause: exit`, its log tail, readable by our token at `low` and `medium`), so for an outage that was an exit the sentence is untrue and the fix could read that Incident, as the incident fix does. Model-facing only: no person reads it. | `packages/server/src/agents/lead.ts:234`; the outage fix in `build/round.ts`. | M | robustness |
-| m199 | W4's review, Minor 8 | **A replacement that failed is the students' tab's last attempt**: *"Didn't start, … Nobody lost anything."*, while our server calls the same Incident nobody's change; `cause: deploy` cannot tell a replacement's failed deploy from a person's. FE-62's second half (a replacement's deploy says it is one) would let the Preview pass it over. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | S | faculty-visible |
+| m199 | W4's review, Minor 8 | **A replacement that failed is the students' tab's last attempt**: *"Didn't start, … Nobody lost anything."*, while our server calls the same Incident nobody's change; `cause: deploy` cannot tell a replacement's failed deploy from a person's. FE-62's second half marks a replacement on its events only, which the page never reads: **written up as FE-63** (the eleventh round, `0b53175`), asking the instance or its Incident to say so. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | L | faculty-visible |
 
 **From W7, owners told once when their app runs one copy short** (`manifest-app-w7`, 2026-10-14, the second coordinated run; its
 dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)).
@@ -266,21 +202,12 @@ dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adopt
 |---|---|---|---|---|---|
 | m200 | W7's review, Minor 2 | **"One copy short" when two stopped**: a `large_course` or `public` app (three members) whose two members stop in one pass of the platform's set watcher, with replacing stopped, reads *"running one copy short"*. Count the members heard exiting since production was last healthy, and say *"two copies short"*. | `packages/server/src/keeping/happenings.ts` (`productionSet`), `keeping/words.ts` (`oneShort`), `web/src/words.ts`. | S | faculty-visible |
 | m201 | W7's review, Minor 2 | **"It kept stopping" after one exit**: the platform also stops replacing when a replacement is refused before it starts (its `exit_stopped` Incident says *"replacing it was refused"*), after a single exit; our words say it *kept stopping* — W4's approved band and email (`3a94028`) and W7's alike. The keeper cannot read the Incident at `high`, and no event says which; FE-62's `cause` would not either. | `packages/server/src/keeping/words.ts` (`unreachable.stopped`, `oneShort`), `web/src/words.ts` (`downStopped`, `oneShort`). | S | faculty-visible |
-| m202 | W7's review (optional) | **"The rest still serves" is any routed answer**: a member failing its health check but still running is an exit to the platform (a minute of failed passes) and is never killed; if the edge still routes it now and then, our look's answer could be that member's, not the rest's. The probe could keep `x-manifest-instance` and count only a member not heard exiting. | `packages/server/src/keeping/probe.ts`, `keeper.ts` (`settleShort`). | S | robustness |
-| m203 | W7's review, Minor 3 | **A fall's line can miss *Since you were last here***: `keeping.unreachable` is dated by the first miss but written a minute or more later (or after a restart), so a visit in between never shows it there (the history does). W7's own line is dated by the look that wrote it. | `packages/server/src/keeping/keeper.ts` (`changed`). | S | faculty-visible |
-| m204 | W8's review (pre-existing) | **A commit that landed with its answer lost** (a restart, or the connection cut after the platform wrote it): the round never hears it, so `RunDetail.committed` lacks it and `landed` may be false; the next leg's tree read clears the view rightly, but the lead's recommit is `SOURCE_NOTHING_TO_COMMIT` (its files already so) while its done is refused as nothing committed, so the round cannot end but by its moves. A commit refused as leaving every file as it was could count as landed when the tree's head moved since the round last knew it. | `packages/server/src/build/round.ts` (`movesFor`'s `done` guard, `unchanged`), `build/moves.ts` (`commit`). | S | robustness |
 
 **From F7 sitting 1, their agent's work on our server** (`manifest-app-f7-s1`, 2026-10-14, the second coordinated run; the plan's dated
 entry, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md), and its dated entry below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m205 | F7 s1's review, Minor 1 | **A deploy that failed, then answered, keeps the failure's time**: a run's `deploy-failed` turned `deployed` stays at its first instance (D7.3's *"at its first"*), so its `lastAt` and its row's place in *Conversations* can be hours early. **For Rich, on the plan:** Review Focus 4's *"failed then healthy"* was written for a set failing in part; A1's sets fail or answer whole, so the same deployer's failed-then-healthy is a retry, where two acts (*tried … never answered*, then *put on*) would both be true. | `packages/server/src/keeping/their-work.ts` (the run's flip). | S | faculty-visible |
-| m206 | F7 s1's review, Minor 2 | **A gap in our watch does not reset the runs**: a rollback inside a `keeping.gap`, then their agent putting the earlier release back, reads as the same run, so no act. Clearing the runs at a gap costs at most a duplicate act. | `packages/server/src/keeping/their-work.ts` (`runs`). | S | robustness |
-| m207 | F7 s1's review, Minor 3 | **An agent's maker is taken from any acting entry**, not guarded as its name is (only an entry naming that token): contradictory data only, by the contract (`tokenId` is null when a person acts in their own session). | `packages/server/src/keeping/their-work.ts` (`agentOf`). | S | robustness |
-| m208 | F7 s1's review, Minor 4 | **A question's `object` is passed on whole**: where `namedBy` is `puid` or `userId`, `person.value` is a PUID or an id, which the card never shows (D15.2) and `listPendingActions` already gives the page; a field later added to `PendingObject` would pass unseen. Narrow it to what the card reads (Task 2, or here). | `packages/server/src/keeping/their-work.ts` (`pending_action.created`). | S | robustness |
-| m209 | F7 s1's review, Minor 5 | **A question from before FE-53 keeps `expiresAt: null` on its act** while the agent's `asking` counts a day from when it was heard: per act, the page cannot tell a lapsed old question from a waiting one. Carry the computed end, as `questionsOf` does, or Task 2 reads null and unanswered as possibly lapsed. | `packages/server/src/keeping/their-work.ts`, `api/progress.ts` (`AgentAct`). | S | faculty-visible |
-| m210 | F7 s1's review, Minor 6 | **Ordering's edges**: agents tied on `lastAt` stay in first-seen order; `localeCompare` is a collation where history is ordered bytewise by SQLite, and the contract's `date-time` allows mixed precisions. Ordering by history's own index needs no comparator. | `packages/server/src/keeping/their-work.ts` (the sorts). | S | robustness |
 
 **From F7 sitting 2, their agents on the page** (`manifest-app-f7-s2`, 2026-10-14, the second coordinated run; the record: the plan's
 dated entry *Sitting 2*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md))
@@ -288,24 +215,12 @@ dated entry *Sitting 2*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/202
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
 | m211 | F7 s2's review, Minor 1 | **The agent's page says *"Building it now."* from history's *"no end"* alone**: BF-M1 holds the chip and the line to `getBuild`, but the page words a `building` act as the design's §5b does, so a build whose end our watch missed reads *"Building it now."* for good, and the page does not read again while open. Ask `getBuild` for its `building` acts (as `useTheirWork` does) and word one not `running` in the past (new words, e.g. *"Started building it."*). **For Rich, on the plan:** the design's own words. | `packages/web/src/screens/agents/their-work.ts` (`actWords`), `agent.tsx`. | S | faculty-visible |
-| m212 | F7 s2's review, Minor 4 (and its ruling) | **A hand-typed id of one of our agents reads as theirs on the agent's page**: a conversation's token is in `listTokens`, so `/apps/:slug/agents/<its id>` says *"What your agent '…' has done · It works on … directly, not through us · We haven't seen it do anything yet."*, all untrue. Read `ours.minted` (or our server says *ours*) and answer not found. Reachable by address alone. | `packages/web/src/screens/agents/agent.tsx` (the reads). | S | faculty-visible |
-| m213 | F7 s2's review, Minor 5 (ruling 16's cost) | **A CWL login or email a question named sits in the agent's page's sentence in body type**: the card marks the request's own value in mono (D15.2); `actWords` returns a string, so the page inlines it. Return parts, or quote it. | `packages/web/src/screens/agents/their-work.ts` (`askedWords`). | S | faculty-visible |
-| m214 | F7 s2's review, Minor 6 | **The reader's own agent whose maker no event named** reads *" (you) · Your agent '…'"*, nothing before it: fall back to the reader's name, or drop the prefix as for a maker we cannot name. | `packages/web/src/screens/change/conversations.tsx` (`TheirRow`). | S | faculty-visible |
-| m215 | F7 s2's review, Minor 7 | **One slow `getBuild` holds back every row of theirs and the line**: each build's read is inside the read's `Promise.all`. Draw agents and tokens first, then fold the builds in, or bound the build reads. | `packages/web/src/screens/agents/working-too.tsx` (`useTheirWork`). | S | robustness |
-| m216 | F7 s2's review, Minor 8 | **`refusalFrom` is imported from another screen's module** (`agents.tsx`) by the agent's page: move it beside `refusalOf`. | `packages/web/src/screens/agents/agent.tsx`, `agents.tsx`. | S | code |
-| m217 | F7 s2's review, Minor 9 | **An upper-case token id passes the router** (its UUID test is case-insensitive) **and then reads as not found** (the page compares exactly). Lower-case it in the router, or match case-sensitively. | `packages/web/src/router.ts`, `screens/agents/agent.tsx`. | S | robustness |
-| m218 | F7 s2's review, Minor 10 | **No Conversations-level test that a `building` act whose `getBuild` fails draws no chip on its row**: covered through `atWorkOf` and `AtWork` (the same hook); the stage's `getBuild` never answers, so the test needs a stub. | `packages/web/src/screens/change/change.test.tsx`. | S | test |
-| m219 | F7 s2 (found at FREE) | **An agent with access that we have seen do nothing is *"What an agent '…' has done"***, though *Agents* names its maker (*"Made by Sam Helper"*, from `listMembers`): no event named them, and the page reads no members. Read them, as *Agents* does. | `packages/web/src/screens/agents/agent.tsx`, `their-work.ts` (`whoseAgent`). | S | faculty-visible |
 
 **From F7 sitting 3, the presets and the powers line** (`manifest-app-f7-s3`, 2026-10-14, the third coordinated run; the record: the
 plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./plans/2026-10-13-f7-start-your-agent.md))
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m220 | F7 s3's review, Minor 1 | **The refused mint's test pins only the name it keeps**, not the preset or the ticks its title says stay as left: a reset moved into a `finally` would stay green. Assert *Choose for yourself* still chosen and its box still ticked. | `packages/web/src/screens/agents/agents.test.tsx` (*"refused: we couldn't…"*). | S | test |
-| m221 | F7 s3's review, Minor 3 | **The Q1 guard tries one path through each words function** (`'Sam', 'Claude Code', 3`), so a Q1 word on another branch (`question.object.member`'s owner wording, `question.stops`' no-day wording) would pass. Read each function's source too, as `words.test.ts`'s `sentences` does. | `packages/web/src/screens/agents/agents.test.tsx` (the Q1 `describe`). | S | test |
-| m222 | F7 s3's review, Minor 4 | **`said` in the presets' options shadows the refusal state `said`** in the same component; and `PRESETS` could be `readonly`. Rename it (`one`). | `packages/web/src/screens/agents/agents.tsx`, `presets.ts`. | S | code |
-| m223 | F7 s3's review, declined 4 | **After a *Build and try it out* mint, the row's *"It may …"* lists the six in `MINTABLE`'s order** (*read what it printed* third), while the preset's sentence says it last: the plan's *"each in MINTABLE's order"*. Send the preset's own order, or say the row in the preset's words. | `packages/web/src/screens/agents/presets.ts` (`capabilitiesOf`), `agents.tsx` (`mayOf`). | S | faculty-visible |
 | m224 | F7 s3's review, declined 7 | ***Choose for yourself*'s eleven boxes are drawn at the presets' own level**, the same cards in the same grid, not visibly under the choice that shows them (they fit at 375). For Rich's click; an indent or a rule would say they belong to it. | `packages/web/src/screens/agents/agents.tsx`. | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
@@ -474,6 +389,32 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | **m174**: A7, Task 14's D14.5 | F6's identity email after a launch pointed to Going live | `27fca13`, `41eb210` (`changeAskedOf`: a change's answer said as the change's, linked to the Overview) |
 | **m176**: A7's review, I6 | A change handed back was told to owners alone, linked to the Overview | `27fca13` (`handedBackEmails`: to whose work waits on the detail, linked to it) |
 | **m179**: A7's review, m7 | `freshOf` saw only details added | `bd90b22` (`alsoOf`: a drop or a move named on the card before it is sent) |
+| **m24**: F4 sitting 7, M5 | The line's words and link were the person's though the line is the app's | `842a403` (F6b Task 7: the holder named by its own person, *"Sam is working on it…"*, readable by every member; found already fixed by the eleventh round) |
+| **m205**: F7 s1's review, Minor 1 | A deploy that failed, then answered, kept the failure's time | `aa14af9` (put on at the instance that answered; the two-acts reading is Rich's, on the plan) |
+| **m206**: F7 s1's review, Minor 2 | A gap in our watch did not reset the runs | `aa14af9` (`keeping.gap` clears every place's run) |
+| **m207**: F7 s1's review, Minor 3 | An agent's maker was taken from any entry | `aa14af9` (its name and maker only from an entry naming that token) |
+| **m208**: F7 s1's review, Minor 4 | A question's object passed on whole, a PUID or an id among it | `aa14af9` (narrowed to what the card reads) |
+| **m209**: F7 s1's review, Minor 5 | A question from before FE-53 kept `expiresAt: null` on its act | `aa14af9` (a day from when it was heard, as the band's) |
+| **m210**: F7 s1's review, Minor 6 | Ordering by comparing times | `aa14af9` (history's own order) |
+| **m212**: F7 s2's review, Minor 4 | One of our agents' ids typed into the address read as theirs | `51373c2` (`ours.minted` read when our server tells nothing of it: not found) |
+| **m213**: F7 s2's review, Minor 5 | A login or an email in an agent page's sentence in body type | `51373c2` (`actSaid`; `Marked`, shared with the card) |
+| **m214**: F7 s2's review, Minor 6 | *" (you) · Your agent"* with no name before it | `51373c2` (the reader's own name) |
+| **m215**: F7 s2's review, Minor 7 | One slow `getBuild` held back every row and the line | `51373c2` (drawn as they answer; each build folded in as its read answers) |
+| **m216**: F7 s2's review, Minor 8 | `refusalFrom` imported from another screen | `8074c73` (beside `OurRefusal`, `ours/api.ts`) |
+| **m217**: F7 s2's review, Minor 9 | An upper-case token id read as not found | `51373c2` (lower-cased by the router) |
+| **m218**: F7 s2's review, Minor 10 | No Conversations-level test of BF-M1's chip | `51373c2` |
+| **m219**: F7 s2, found at FREE | An agent seen doing nothing was *"an agent"*, though *Agents* names its maker | `51373c2` (the members read, as *Agents* does, only when no event named the maker) |
+| **m220**–**m223**: F7 s3's review | A refused mint's test pinned the name alone; the Q1 guard read one path; a shadowed `said`; a preset's row in `MINTABLE`'s order | `8074c73` (the choice and ticks asserted; every function's source read; `one`; a preset sent in its own order) |
+| **m146**, **m147**, **m149**: A4's review | Releases read again at every read; an unknown role said as a helper; their cases untested | `8074c73` (days kept, read as the questions answer; the summary; tested, and `check-together.ts`'s question in 1.8.0's shape) |
+| **m148**: A4's review, M5 | The owners' email named an agent by our row though the event named another maker | `7265126` |
+| **m183**: A8's review, M2 | A draft the page never read could grow our store | `7752661` (pruned as one is held: the newest three, and the carry-over's source) |
+| **m57**: F3 sitting 7, review | The words guard refused *"for instance"*, *"committed to"*, *"and/or"* | `c1a62c7`, `deb68ab` (the review's I2: *"committed to"* only as a person says it) |
+| **m22**: F5 sitting 6, own review M1 | Before a launch, an older failed dry run was *"the last attempt"* | `a7d8cb5` (with nothing serving, after every other made) |
+| **m190**, **m191**, **m202**, **m203**, **m68** (its read), **m97**: W6's, W7's, F6's and F6b's | Waits on Manifest said as *needs you*; an open waiting page's old clause; any routed answer the rest; a fall's line missing *Since*; a second history read; a removed member unnamed | `bede52a` (`WAITS_ON_OTHERS`; the line published on `iam_registration.*`; the probe's member; rows dated by the look; one read; `member_names`, store version 10) |
+| **m204**, **m36**, **m54**, **m55**, **m56**, **m58**, **m60**, **m198**: the round | A lost commit's answer; a stall's cost read too early; the same commit built twice; a cut deploy deployed again; an agreed conversation stuck; rounds kept for ever; Stop never cutting an answer; an outage's lead told nothing recorded why | `d36d0db` (with the review's I1 and Minors 4, 5, 7, 9) |
+| **m20**, **m21**, **m23**, **m196**, **m197**: trying out and going live | Both secrets typed again; a dropped connection said as *didn't go*; endings outliving a new version, and nothing to press; the note beside the way out; the way out outliving a new version | `f5101ee` |
+| **m88**, **m90**: F6b sitting 3's review | A removed member's *"Only Sam can…"*; another's token wait read *Working* | `4901f34` |
+| **m195**: W2's walk | A clock's label wrapped to three lines at 375 | `2b083e6` |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1803,6 +1744,83 @@ BP"* (`2b3dd6d`). The record: the plan's dated entry, [`plans/2026-10-13-f7-star
 effect (the powers line not heard by someone tabbing to [Make it]), fixed. **New words of ours, for Rich:** none beyond the design's §11.
 
 **New:** m220–m224 (*Still true*, above): five from its fresh review, two of them from its *declined to judge*.
+
+### 2026-10-14 — an eleventh round: today's m204–m223 and the older minors that need no new words (`manifest-app-minors11`, the third coordinated run's MIN11, mock mode only)
+
+**Who asked:** `manifest-coord5`, the third coordinated run's job MIN11 (`plans/2026-10-14-coordination-3.md`, its row), at Rich's
+answer 2 (manifest `6c9949a`: *"An eleventh minors round"*; his delegation continues): today's m204–m219 and the older open minors
+needing **no new words**; any needing new words listed for Rich, not built; the 7100-only ones (m142, m187–m189, m111, m92) left to
+W5B. **Decided by `manifest-coord5` under his delegation** (in its ledger, for his review): m97's store change built here (the earlier
+rounds' *"store changes"* exclusion was the second run's brief's, not Rich's); m199 written up as **FE-63**, the number its; m220–m223
+(F7 sitting 3's, found after the GO) taken last, m224 left for his click. Built in the worktree `manifest-app-minors11` on `minors11`
+from `ea5f5a3`, rebased onto `86cae81` and `4d413b4` (no conflict). Five read-only subagents first read every older open minor against
+the code. **Written under GT2's HOLD** as tests and fixes, run red (the fixes stashed: 49 red) then green in the FREE window.
+
+**Fixed: forty-six, and m68's second read**, each test-first (*Already fixed*, above, has the rows and commits): the server's fold of their agents' work
+(m205–m210); the agent pages and Conversations (m212–m219 but m211, and m216); *Agents* (m146, m147, m149, m220–m223); the round
+(m204, m36, m54, m55, m56, m58, m60, m198); the words guard (m57); the keeper and our API (m148, m183, m190, m191, m202, m203, m68's
+second read, m97 with **store version 10**, `member_names`); trying out and going live (m20, m21, m22, m23, m196, m197); another's
+conversation (m88, m90); the design system (m195).
+
+**Found already fixed:** **m24** (`842a403`). **Written up instead:** **m199** as **FE-63** (`0b53175`): FE-62's second half marks a
+replacement on its events only, which the page never reads; asked, the instance or its Incident says so. Carried to B by
+`manifest-coord5` before its Task 5.
+
+**Ours, for Rich — none built.** Left, needing new words (each with the words we would propose): **m211** — *"Started building it."*
+for a `building` act `getBuild` does not answer `running` (a plan gap: the design's own words); **m89** — *"Waiting for '<title>' to
+finish, which is waiting for <Name>. It starts by itself."*, *"<Name> is working on it: <title>. It starts by itself."*; **m91** — *"You
+stopped it."*; **m200** — *"<App>: running two copies short"* / *"…two of its copies kept stopping, so we stopped starting them
+again…"* / *"Two of its copies kept stopping…"*; **m201** (changes W4's approved words) — *"It stopped, and starting it again didn't
+work, so we've stopped trying."*, and the one-copy-short forms alike. **For his nod:** m88's *"Sam started this."* said alone (its own
+first sentence, `together.startedAlone`). **Left, needing a decision:** m59, m61, m75 (as their rows say), m68's bounding, m7 and m8
+(his eye at a click), m205's plan note (the same deployer's failed-then-healthy as two acts: its date fixed alone), m128 (at his review
+of `close-out.sh`), m224 (his click).
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **m205**: dated by the instance that answered (D7.3's *"at its first"* kept for a run that answered first). **Rejected:** two acts
+  (Rich's, on the plan).
+- **m208**: narrowed to a valid `PendingObject` (a member's `userId` kept; a PUID or an id the request named someone by, never).
+- **m190**: the page's set, *unreachable* included, as the minor asked (the review's Minor 6: an unreachable stop is no longer *"we
+  need you"* by email; the page's chip already said *Waiting on Manifest*). **Rejected:** the refusal codes alone.
+- **m212**: our server's `/minted` read when it tells nothing of an id. An expired watch's id typed by hand still reads as theirs (the
+  review's Minor 3): a watch's id is never shown anywhere.
+- **m215**: a build keeps the read before's state until its new read answers (a minute old at most, as between reads), so the line
+  never flickers off as it reads; a failed read forgets it.
+- **m183**: an app's newest three drafts held (by when, never the time handed) and the newest answered, the carry-over's source; an
+  answer whose gap is in neither is not carried.
+- **m204**: a head moved by someone else's identical commit counts too (the review's Minor 8: the same files, whoever committed them).
+- **m197**: held against the reading before the press; a version moved in the seconds between costs one more refused press (the
+  review's Minor 10).
+- **m223**: a preset sent in its own order, the order its sentence says (the platform keeps the order sent); the boxes in `MINTABLE`'s.
+  Amends F7's plan line *"each in MINTABLE's order"* for the presets.
+- **m20**: trying out alone: going live already asks only for what is still not set at its next press.
+
+**The review** (a fresh read-only reviewer over the whole round, running nothing): **no Critical**; **I1** (m58 with m36 and m60: a Stop
+mid-answer, then Carry on within a minute, and the cut answer's late cost read wrote the stopped leg over the new one) and **I2** (m57's
+*"committed to"* let *"Changes committed to main"* through) fixed test-first; **Minors 4, 5, 7, 9, 11, 12** fixed (m54's reuse only
+while that instance still serves; the settle timer's read guarded; a Stop from needing them forgets the round too; a refused exit
+record is no record; m215's guard said so; formatting); **Minors 3, 6, 8, 10** ruled above; **Minor 13** is m88's nod.
+
+**Controls.** Every new test red with the fixes stashed, but the guards green by design, each red under its own control: m204's head
+unmoved; m54's commit after their words, and its reuse of an instance no longer serving; m55's none made; m56's working round; m148's
+own maker; m212's agent of their own; m215's carried state; m218's chip; m219's members read once; m220; m221 (a Q1 word on another
+branch); m149's unknown kind; m57's *instance* and *committed to main*; m183's carry-over source; the review's I1 and Minor 9. Every
+source restored by hash.
+
+**The gates:** `pnpm test` **3808 tests in 126 files, twice under FREE** (20:24:44, 20:25:06; 3731 in 125 at `4d413b4`: 77 new; load
+~2, no unhandled error), `pnpm typecheck`, `pnpm lint`, prettier on every file touched, all clean. Contract 1.9.0, unchanged.
+
+**The acceptance**, in mock mode, from the worktree on a fresh `.data`, against our mock from the worktree (main's trees stopped by pid
+at `manifest-coord5`'s *"7105 and 7102 are yours"*, 20:27): `check-seeing.sh` 8/8, `check-going-live.sh` 8/8, `check-slice.sh` 8/8,
+`check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh` 10 + 14 (its question now in 1.8.0's shape, m149),
+`check-keeping.sh` 8 + 12, then the mock at `drafted` and `check-clocks.sh` 9/9 (20:32). No `FOREIGN KEY` or `INTERNAL` in our
+server's log. Kept as `app-min11-minors11-acceptance.sqlite`. Main's mock mode restored from the main checkout (20:32).
+
+**No walk in a browser**: the GO asked none; the cards' and pages' states are held by their tests (jsdom). **Not seen:** m195 at 375
+(CSS read by its test), m191's frame on an open page, m202 on a real set, m60 on the real gateway.
+
+**Left:** m211, m89, m91, m200, m201 (new words); m59, m61, m75, m68's bounding, m7, m8, m128, m224 (decisions); m199 (FE-63);
+m142, m187–m189, m111, m92 (W5B's, on 7100); m25 (FE-20).
 
 ## Accepted as they are, by Rich
 
