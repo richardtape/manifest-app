@@ -73,6 +73,13 @@ describe('newestAttempt: the instance whose id was not listed at the press (S1: 
     expect(newestAttempt([OLD, rising, EARLIER_FAILURE], listed)).toBe(rising)
   })
 
+  it('contract 1.10.0 (FE-63): never a replacement the platform started meanwhile, wherever it is listed', () => {
+    const replacing = { ...summary('i-again', 'starting'), replacing: 'i-old' }
+    const rising = summary('i-new', 'starting')
+    expect(newestAttempt([replacing, OLD, rising, EARLIER_FAILURE], listed)).toBe(rising)
+    expect(newestAttempt([replacing, OLD, EARLIER_FAILURE], listed)).toBeNull()
+  })
+
   it('and listed first once it serves', () => {
     const serving = summary('i-new', 'healthy', true)
     expect(

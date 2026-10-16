@@ -60,10 +60,43 @@ export function servingFact(
 }
 
 /**
+ * CONTRACT 1.10.0 (FE-63): the platform's replacement of a production member that stopped, which no
+ * person asked for (`InstanceSummary.replacing`): never an attempt (W4's Decision 1: an exit replaced
+ * is told by nothing; m199, m262). One that carries no `replacing` at all (an older mock's) is a
+ * deploy's.
+ */
+const isReplacement = (i: Schemas['InstanceSummary']): boolean =>
+  typeof i.replacing === 'string'
+
+/**
+ * FE-63: WHEN AN INSTANCE WAS PUT THERE, by the deploy a person made: a replacement's own date is the
+ * platform's, so its `replacing` is followed back through the listed instances to one a deploy made.
+ * Where the chain leaves the list, the last date read.
+ */
+function madeAt(
+  instance: Pick<Schemas['Instance'], 'id' | 'createdAt'>,
+  instances: Schemas['InstanceSummary'][],
+): number {
+  const byId = new Map(instances.map((i) => [i.id, i]))
+  const seen = new Set([instance.id])
+  let made = Date.parse(instance.createdAt)
+  let next = byId.get(instance.id)
+  while (next !== undefined && typeof next.replacing === 'string') {
+    const replaced = byId.get(next.replacing)
+    if (replaced === undefined || seen.has(replaced.id)) break
+    seen.add(replaced.id)
+    made = Date.parse(replaced.createdAt)
+    next = replaced
+  }
+  return made
+}
+
+/**
  * Whether `failed` came after the one serving: by when each was made (FE-38, contract 1.5.0),
  * whatever their versions, so a version put back after a newer one failed reads as the last. **m22:**
  * with nothing serving (before a launch, a dry run taken down), after every other one made, whatever
- * its state: a failure is no last attempt once a newer one passed.
+ * its state: a failure is no last attempt once a newer one passed. A replacement is dated by the
+ * deploy it began from (FE-63), there and as the one serving.
  */
 function after(
   failed: Schemas['InstanceSummary'],
@@ -72,10 +105,10 @@ function after(
 ): boolean {
   if (serving === null)
     return instances.every(
-      (i) => i.id === failed.id || Date.parse(failed.createdAt) > Date.parse(i.createdAt),
+      (i) => i.id === failed.id || Date.parse(failed.createdAt) > madeAt(i, instances),
     )
   if (failed.id === serving.id) return true
-  return Date.parse(failed.createdAt) > Date.parse(serving.createdAt)
+  return Date.parse(failed.createdAt) > madeAt(serving, instances)
 }
 
 /**
@@ -86,6 +119,7 @@ function after(
  * - else the newest failure made after the one serving (or with nothing serving) is the last
  *   attempt; its time is its incident's, once written;
  * - else the one serving was the last to go there.
+ * The platform's replacement of a member that stopped is none of these (FE-63).
  * Null when nothing was ever tried.
  */
 export function attemptFact(
@@ -95,7 +129,7 @@ export function attemptFact(
   now: Date,
   timeZone?: string,
 ): Attempt | null {
-  const rising = instances.find((i) => UNDER_WAY.has(i.state))
+  const rising = instances.find((i) => !isReplacement(i) && UNDER_WAY.has(i.state))
   if (rising !== undefined)
     return {
       words: f.underWay,
@@ -114,7 +148,10 @@ export function attemptFact(
   const latest = instances
     .filter(
       (i) =>
-        i.state === 'failed' && !stopped.has(i.id) && after(i, env.instance, instances),
+        i.state === 'failed' &&
+        !isReplacement(i) &&
+        !stopped.has(i.id) &&
+        after(i, env.instance, instances),
     )
     .reduce<Schemas['InstanceSummary'] | undefined>(
       (newest, i) =>
@@ -165,9 +202,16 @@ export function needsIncidents(
   env: Schemas['Environment'],
   instances: Schemas['InstanceSummary'][],
 ): boolean {
+  const serving = env.instance
+  // The one serving, failed, is read whatever made it: a replacement that served, then stopped, is
+  // told by its Incident (the review's I1).
   return (
-    !instances.some((i) => UNDER_WAY.has(i.state)) &&
-    instances.some((i) => i.state === 'failed' && after(i, env.instance, instances))
+    !instances.some((i) => !isReplacement(i) && UNDER_WAY.has(i.state)) &&
+    instances.some(
+      (i) =>
+        i.state === 'failed' &&
+        (i.id === serving?.id || (!isReplacement(i) && after(i, serving, instances))),
+    )
   )
 }
 

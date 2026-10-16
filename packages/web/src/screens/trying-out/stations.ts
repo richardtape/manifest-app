@@ -43,13 +43,17 @@ export function stationsOf(
 /**
  * THE NEW INSTANCE: the one whose id was not listed at the press (F4 S1: M3). `listInstances` is
  * "the one seen most recently first", so a new instance is listed second while it starts:
- * never a position. Null until it is listed.
+ * never a position. Null until it is listed. Never the platform's replacement of a member that
+ * stopped, started meanwhile (contract 1.10.0, FE-63: `replacing`).
  */
 export function newestAttempt(
   instances: Schemas['InstanceSummary'][],
   listedAtPress: ReadonlySet<string>,
 ): Schemas['InstanceSummary'] | null {
-  return instances.find((i) => !listedAtPress.has(i.id)) ?? null
+  return (
+    instances.find((i) => !listedAtPress.has(i.id) && typeof i.replacing !== 'string') ??
+    null
+  )
 }
 
 /** The day a moment falls on, in their own time zone. */

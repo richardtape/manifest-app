@@ -389,3 +389,169 @@ describe('contract 1.9.0: a live member that stopped while it served (A1)', () =
     ).toMatchObject({ words: f.same, failed: false, instanceId: 'i-b' })
   })
 })
+
+describe('contract 1.10.0 (FE-63): the platform’s replacement of a member that stopped is never an attempt', () => {
+  /** A member the platform started to replace one that stopped (`InstanceSummary.replacing`). */
+  const replacement = (
+    id: string,
+    replacing: string,
+    state: Schemas['Instance']['state'],
+    made: string,
+    serving = false,
+  ): Schemas['InstanceSummary'] => ({
+    ...instance(id, OLD.id, state, made, serving),
+    replacing,
+  })
+  const exitOf = (instanceId: string, createdAt: string): Schemas['Incident'] => ({
+    ...incident(instanceId, createdAt),
+    cause: 'exit',
+  })
+
+  it('m262: a replacement on its way up is not "Under way": a class app’s rest still answering is the same version', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'), true)
+    const second = instance('i-b', OLD.id, 'healthy', at('22:15'), true)
+    for (const state of ['pending', 'provisioning', 'starting'] as const) {
+      const coming = replacement('i-c', 'i-a', state, at('23:13'))
+      expect(
+        attemptFact(
+          env('production', second),
+          [coming, first, second],
+          [exitOf('i-a', at('23:12'))],
+          NOW,
+          TZ,
+        ),
+      ).toEqual({
+        words: f.same,
+        tone: 'steady',
+        failed: false,
+        instanceId: 'i-b',
+        incidentId: null,
+      })
+    }
+  })
+
+  it('m199: a replacement that never started is not "Didn’t start", and needs no Incident read', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'), true)
+    const second = instance('i-b', OLD.id, 'healthy', at('22:15'), true)
+    const never = replacement('i-c', 'i-a', 'failed', at('23:08'))
+    const list = [never, first, second]
+    expect(needsIncidents(env('production', second), [never, second])).toBe(false)
+    expect(
+      attemptFact(
+        env('production', second),
+        list,
+        [
+          exitOf('i-a', at('23:06')),
+          { ...incident('i-c', at('23:09')), replacing: 'i-a' },
+        ],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ words: f.same, failed: false, instanceId: 'i-b' })
+  })
+
+  it('a person’s change that didn’t start, made before a replacement now serving, is still the last attempt: the set is dated by the deploy the replacement began from', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'))
+    const theirs = instance('i-p', NEW.id, 'failed', at('23:00'))
+    const now = replacement('i-c', 'i-a', 'healthy', at('23:06'), true)
+    const with_ = replacement('i-d', 'i-a', 'healthy', at('23:06'), true)
+    const list = [now, with_, theirs, first]
+    expect(needsIncidents(env('production', now), list)).toBe(true)
+    expect(
+      attemptFact(
+        env('production', now),
+        list,
+        [incident('i-p', at('23:01')), exitOf('i-a', at('23:05'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ failed: true, instanceId: 'i-p', incidentId: 'incident-i-p' })
+  })
+
+  it('a replacement of a replacement is dated by the deploy the first began from; one whose start is no longer listed, by itself, as before', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'))
+    const theirs = instance('i-p', NEW.id, 'failed', at('23:00'))
+    const once = replacement('i-c', 'i-a', 'failed', at('23:02'))
+    const twice = replacement('i-e', 'i-c', 'healthy', at('23:07'), true)
+    expect(
+      attemptFact(
+        env('production', twice),
+        [twice, once, theirs, first],
+        [incident('i-p', at('23:01'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ failed: true, instanceId: 'i-p' })
+    expect(
+      attemptFact(
+        env('production', twice),
+        [twice, theirs],
+        [incident('i-p', at('23:01'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ words: f.same, failed: false, instanceId: 'i-e' })
+  })
+
+  it('a replacement that served, then stopped, serving still (a solo app’s crash loop): read its Incident, and it answered, then stopped (the review’s I1)', () => {
+    const first = instance('i-a', OLD.id, 'failed', at('22:15'))
+    const again = replacement('i-r', 'i-a', 'failed', at('22:40'), true)
+    const list = [again, first]
+    expect(needsIncidents(env('production', again), list)).toBe(true)
+    expect(
+      attemptFact(
+        env('production', again),
+        list,
+        [exitOf('i-a', at('22:39')), exitOf('i-r', at('23:05'))],
+        NOW,
+        TZ,
+      ),
+    ).toEqual({
+      words: f.stopped,
+      tone: 'steady',
+      failed: false,
+      instanceId: 'i-r',
+      incidentId: null,
+    })
+  })
+
+  it('with nothing serving, a replacement is dated by the deploy it began from: a person’s change that didn’t start before it is still the last attempt (the review’s M3)', () => {
+    const first = instance('i-a', OLD.id, 'gone', at('22:15'))
+    const theirs = instance('i-p', NEW.id, 'failed', at('23:00'))
+    const replaced = replacement('i-r', 'i-a', 'gone', at('23:05'))
+    expect(needsIncidents(env('production', null), [replaced, theirs, first])).toBe(true)
+    expect(
+      attemptFact(
+        env('production', null),
+        [replaced, theirs, first],
+        [incident('i-p', at('23:01'))],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ failed: true, instanceId: 'i-p' })
+    // Its start no longer listed: dated by itself, as `madeAt` dates one.
+    expect(
+      attemptFact(env('production', null), [replaced, theirs], [], NOW, TZ),
+    ).toBeNull()
+  })
+
+  it('an instance with no `replacing` at all (an older mock’s) is a deploy’s, as before', () => {
+    const serving = instance('i-1', OLD.id, 'healthy', at('22:15'), true)
+    const older: Partial<Schemas['InstanceSummary']> = instance(
+      'i-2',
+      NEW.id,
+      'starting',
+      at('23:13'),
+    )
+    delete older.replacing
+    expect(
+      attemptFact(
+        env('sandbox', serving),
+        [serving, older as Schemas['InstanceSummary']],
+        [],
+        NOW,
+        TZ,
+      ),
+    ).toMatchObject({ words: f.underWay, instanceId: 'i-2' })
+  })
+})
