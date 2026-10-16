@@ -130,6 +130,9 @@ function stage(world: Partial<World> = {}) {
       incidents: [],
     })),
     runRehearsal: () => new Promise<never>(() => undefined),
+    runLoadRehearsal: () => new Promise<never>(() => undefined),
+    getLoadRehearsal: () => new Promise<never>(() => undefined),
+    listLoadRehearsals: () => new Promise<never>(() => undefined),
     getLaunchReadiness: answer('getLaunchReadiness', () => ({
       ...fixtures.LAUNCH_READINESS,
       launched: w.launched,

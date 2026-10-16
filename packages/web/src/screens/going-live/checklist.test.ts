@@ -108,16 +108,19 @@ describe('rowsOf: the short jobs, in our words (Review Focus 5)', () => {
           const said = [r.name, r.words, r.owner].join(' ').replace(HOST, '')
           expect(machineryIn(said), where).toEqual([])
           expect(said, where).not.toMatch(/weeks?\b|§|why|staging/i)
-          // From the checklist alone, two rows can be pressed once a version is on trying-out: the
-          // dry run, theirs to start (FE-42 (a); Rich: "Build it now"), and the sign-off, nobody
-          // having decided or asked, theirs to ask for (F5b Task 4, D7).
+          // From the checklist alone, three rows can be pressed once a version is on trying-out: the
+          // dry run, theirs to start (FE-42 (a); Rich: "Build it now"), the sign-off, nobody
+          // having decided or asked, theirs to ask for (F5b Task 4, D7), and the test with everyone
+          // at once (m280, Rich's words of 2026-10-16).
           expect(r.action, where).toBe(
             state === 'unmet' && candidate !== null
               ? id === 'rehearsal'
                 ? 'dry-run'
                 : id === 'admin-approval'
                   ? 'ask'
-                  : null
+                  : id === 'load-rehearsal'
+                    ? 'load-rehearsal'
+                    : null
               : null,
           )
         }
@@ -221,7 +224,10 @@ describe('rowsOf: the short jobs, in our words (Review Focus 5)', () => {
     expect(rowsOf(checklist([item('domain', 'met')]), context).map((r) => r.id)).toEqual([
       'domain',
     ])
-    expect(row('load-rehearsal', 'unmet')).toMatchObject({ owner: 'us, in minutes' })
+    expect(row('load-rehearsal', 'unmet')).toMatchObject({
+      owner: 'you, about ten minutes',
+      action: 'load-rehearsal',
+    })
   })
 
   it('an id the platform adds tomorrow is shown, never hidden (spec D23.8)', () => {
@@ -241,13 +247,14 @@ describe('rowsOf: the short jobs, in our words (Review Focus 5)', () => {
     expect(refused).toMatchObject({ state: 'attention', action: 'talk-it-through' })
   })
 
-  it('from the checklist alone, nothing is at work, and only the dry run and the unasked sign-off need you: nobody has decided (F5b: the nudge, Rich’s default)', () => {
+  it('from the checklist alone, nothing is at work, and only the dry run, the unasked sign-off and the test with everyone at once (m280) need you: nobody has decided (F5b: the nudge, Rich’s default)', () => {
     const rows = IDS.flatMap((id) =>
       STATES.flatMap((state) => [row(id, state), row(id, state, null)].filter(Boolean)),
     )
     expect(rows.filter((r) => r.state === 'attention').map((r) => r.id)).toEqual([
       'rehearsal',
       'admin-approval',
+      'load-rehearsal',
     ])
     expect(rows.map((r) => r.state)).not.toContain('working')
   })

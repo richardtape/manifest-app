@@ -187,6 +187,9 @@ function stage(start: Partial<World> = {}) {
       calls.push(['runRehearsal', projectId, key])
       return new Promise((resolve, reject) => runs.push({ resolve, reject }))
     },
+    runLoadRehearsal: never,
+    getLoadRehearsal: never,
+    listLoadRehearsals: never,
     listAppSecrets: never,
     setAppSecret: never,
   }

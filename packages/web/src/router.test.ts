@@ -119,6 +119,7 @@ describe('the router', () => {
     ['?then=live', 'live'],
     ['then=live', 'live'],
     ['?then=dry-run', 'dry-run'],
+    ['?then=load-rehearsal', 'load-rehearsal'],
     ['?then=somewhere', null],
     ['', null],
   ])(
@@ -139,6 +140,7 @@ describe('the router', () => {
     // Going live's presses are Going live's: the Overview has none of them.
     ['?then=live', null],
     ['?then=dry-run', null],
+    ['?then=load-rehearsal', null],
     ['?then=somewhere', null],
     ['', null],
   ])(

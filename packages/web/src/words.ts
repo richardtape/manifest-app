@@ -1232,7 +1232,6 @@ export const words = {
     /** Owners, in words (the walk-through's), and ours for Decision 7's. */
     owners: {
       forYou: 'done for you',
-      us: 'us, in minutes',
       admin: 'a Manifest administrator',
       nobody: 'nobody yet',
       team: 'the Manifest team',
@@ -1240,6 +1239,8 @@ export const words = {
       you: 'you',
       /** ✓ The dry run's (the walk-through's table, moment 12). */
       youStart: 'you start it; minutes',
+      /** ✓ M280: a test with everyone at once (Rich, 2026-10-16, manifest `c3c25955`). */
+      youAboutTen: 'you, about ten minutes',
     },
     /** Each row: a name (ours) and a sentence per state (the walk-through's, and S1's). */
     rows: {
@@ -1264,9 +1265,15 @@ export const words = {
           'We put it up with nobody watching, check it answers and signs someone in, then take it down.',
         met: 'Done. It answered and signed someone in on the live setup.',
       },
+      /**
+       * ✓ M280: a test with everyone at once, the platform's load rehearsal (Rich approved the words, 2026-10-16, manifest
+       * `c3c25955`; apostrophes curly, `manifest-coord5`'s ruling 1): a version there, theirs to start; and passed.
+       */
       loadRehearsal: {
         name: 'A test with everyone at once',
-        said: 'We pretend to be your whole class arriving together.',
+        yours:
+          'We pretend to be your whole class arriving together, on your trying-out address. Nothing new can go on it until it ends.',
+        met: 'Done. It kept up with your whole class arriving together.',
       },
       approval: {
         name: 'A Manifest administrator’s sign-off',
@@ -1438,6 +1445,23 @@ export const words = {
       teardown: 'It ran, but didn’t finish taking itself down. Run it again.',
       /** ✓ The fix conversation's title (our server's DRY_RUN_FIX_WORDS). */
       fixTitle: "The dry run didn't sign anyone in",
+    },
+    /**
+     * ✓ M280, A TEST WITH EVERYONE AT ONCE PRESSED (the dry run's pattern): Rich's words of 2026-10-16 (manifest
+     * `c3c25955`, the 1100 adoption's *Proposed for Rich*), apostrophes curly (`manifest-coord5`'s ruling 1). *"You can
+     * leave: it carries on."* and *[Fix it]* are the dry run's own.
+     */
+    loadRehearsal: {
+      button: 'Run the test',
+      running:
+        'Pretending to be your whole class arriving together. It takes about ten minutes.',
+      failed: 'It didn’t keep up with your whole class arriving together.',
+      /** LOAD_REHEARSAL_BUSY: another app's run, and Manifest runs one at a time. */
+      busy: 'Another app’s test is running, and Manifest runs one at a time. Try again in about ten minutes. Nothing has changed.',
+      /** `abandoned`, `teardown_failed`: it could not finish, and never counted. */
+      unfinished: 'It didn’t finish. Run it again.',
+      /** The fix conversation's title: its line in *what happened* (our server's LOAD_FIX_WORDS; the ruling 2). */
+      fixTitle: 'The test with everyone at once didn’t keep up',
     },
   },
   /**

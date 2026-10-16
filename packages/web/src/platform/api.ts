@@ -110,6 +110,24 @@ export interface Platform {
    */
   getLaunchReadiness(projectId: string): Promise<Schemas['LaunchReadiness']>
   /**
+   * M280, A TEST WITH EVERYONE AT ONCE (the platform's load rehearsal, contract 1.10.0), in the person's session, for a
+   * large course's or a public app: answered at once, `202`, with the run `running`, to be read again with
+   * `getLoadRehearsal` every `pollAfterSeconds` until it ends (up to about ten minutes). It asks a second sign-in
+   * (`STEP_UP_REQUIRED`); one runs at a time across Manifest (`LOAD_REHEARSAL_BUSY`) and one per app
+   * (`LOAD_REHEARSAL_RUNNING`). One `Idempotency-Key` per press.
+   */
+  runLoadRehearsal(
+    projectId: string,
+    idempotencyKey: string,
+  ): Promise<Schemas['LoadRehearsal']>
+  /** M280: one run of the app's, as it stands: `running` until it ends, then what it measured. */
+  getLoadRehearsal(
+    projectId: string,
+    loadRehearsalId: string,
+  ): Promise<Schemas['LoadRehearsal']>
+  /** M280: the app's runs, the newest first (at most 20): a run under way, found again after a reload. */
+  listLoadRehearsals(projectId: string): Promise<Schemas['LoadRehearsalList']>
+  /**
    * THE DRY RUN (F5 Task 7, moment 12), in the person's session: the candidate put up on the live
    * setup with nobody watching, one sign-in tried, and taken down again. A run that signed nobody in
    * is a `200` with `passed: false`, a measurement and not an error. It asks a second sign-in
@@ -444,6 +462,33 @@ export function createPlatform(options: {
           },
         }),
         'runRehearsal',
+      )
+    },
+    async runLoadRehearsal(projectId, idempotencyKey) {
+      return unwrap(
+        await client.POST('/v1/projects/{projectId}/load-rehearsal', {
+          params: {
+            path: { projectId },
+            header: { 'Idempotency-Key': idempotencyKey },
+          },
+        }),
+        'runLoadRehearsal',
+      )
+    },
+    async getLoadRehearsal(projectId, loadRehearsalId) {
+      return unwrap(
+        await client.GET('/v1/projects/{projectId}/load-rehearsals/{loadRehearsalId}', {
+          params: { path: { projectId, loadRehearsalId } },
+        }),
+        'getLoadRehearsal',
+      )
+    },
+    async listLoadRehearsals(projectId) {
+      return unwrap(
+        await client.GET('/v1/projects/{projectId}/load-rehearsals', {
+          params: { path: { projectId } },
+        }),
+        'listLoadRehearsals',
       )
     },
     async getLaunchReadiness(projectId) {

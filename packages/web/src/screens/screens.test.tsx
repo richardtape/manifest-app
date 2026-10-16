@@ -61,6 +61,9 @@ function platform(
     listAppSecrets: never,
     setAppSecret: never,
     runRehearsal: never,
+    runLoadRehearsal: never,
+    getLoadRehearsal: never,
+    listLoadRehearsals: never,
     getLaunchReadiness: (answers.getLaunchReadiness ??
       never) as Platform['getLaunchReadiness'],
     // F5b: the mock's records, so no page that reads the steps waits on them (ORIENTATION §7).

@@ -10,7 +10,7 @@ export const TABS: Tab[] = ['draft', 'trying-out', 'students']
 
 /**
  * Where the step-up sends them back to: the press they were making. *Going live*'s are `live` and
- * `dry-run` (F5); the Overview's are F6's (Decision 10): `start-again`, `students` (*Start it for
+ * `dry-run` (F5), and `load-rehearsal` (m280); the Overview's are F6's (Decision 10): `start-again`, `students` (*Start it for
  * your students*), `switch-off` and `delete`, and F6b's `new-version` (*Waiting to reach your
  * students*, Decision 11); *People*'s is `people` and *Agents*' `agents` (F6b Decision 12). Each
  * page reads its own alone.
@@ -18,6 +18,7 @@ export const TABS: Tab[] = ['draft', 'trying-out', 'students']
 export type Then =
   | 'live'
   | 'dry-run'
+  | 'load-rehearsal'
   | 'start-again'
   | 'students'
   | 'switch-off'
@@ -26,7 +27,7 @@ export type Then =
   | 'people'
   | 'agents'
   | null
-const GOING_LIVE: Then[] = ['live', 'dry-run']
+const GOING_LIVE: Then[] = ['live', 'dry-run', 'load-rehearsal']
 const OVERVIEW: Then[] = [
   'start-again',
   'students',

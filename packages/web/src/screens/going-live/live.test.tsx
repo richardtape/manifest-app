@@ -222,6 +222,9 @@ function stage(start: Partial<World> = {}) {
       incidents: environmentId === ID.production ? world.incidents : [],
     })),
     runRehearsal: () => new Promise<never>(() => undefined),
+    runLoadRehearsal: () => new Promise<never>(() => undefined),
+    getLoadRehearsal: () => new Promise<never>(() => undefined),
+    listLoadRehearsals: () => new Promise<never>(() => undefined),
     getLaunchReadiness: record('getLaunchReadiness', () => world.readiness),
     getLaunchRecords: record('getLaunchRecords', () => ({
       projectId: PROJECT.id,

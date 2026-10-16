@@ -400,6 +400,89 @@ async function recording(status: number, answer: unknown) {
   }
 }
 
+describe('the test with everyone at once (m280: the load rehearsal, contract 1.10.0), in the person’s session', () => {
+  const P = fixtures.PROJECT.id
+  const RUN = fixtures.LOAD_REHEARSAL_STARTED.id
+
+  it('runLoadRehearsal names the project, with the Idempotency-Key it is given and no body, and answers the run under way (202)', async () => {
+    const fake = await recording(202, fixtures.LOAD_REHEARSAL_STARTED)
+    try {
+      expect(await platform(fake.origin).runLoadRehearsal(P, 'load-run-0001')).toEqual(
+        fixtures.LOAD_REHEARSAL_STARTED,
+      )
+      expect(fake.seen).toEqual([
+        {
+          method: 'POST',
+          url: `/v1/projects/${P}/load-rehearsal`,
+          key: 'load-run-0001',
+          body: undefined,
+        },
+      ])
+    } finally {
+      await fake.close()
+    }
+  })
+
+  it('getLoadRehearsal names the project and the run, and answers it as it stands', async () => {
+    const fake = await recording(200, fixtures.LOAD_REHEARSAL_RUNNING)
+    try {
+      expect(await platform(fake.origin).getLoadRehearsal(P, RUN)).toEqual(
+        fixtures.LOAD_REHEARSAL_RUNNING,
+      )
+      expect(fake.seen).toEqual([
+        {
+          method: 'GET',
+          url: `/v1/projects/${P}/load-rehearsals/${RUN}`,
+          key: undefined,
+          body: undefined,
+        },
+      ])
+    } finally {
+      await fake.close()
+    }
+  })
+
+  it('listLoadRehearsals names the project, and answers its runs, the newest first', async () => {
+    const list = { loadRehearsals: [fixtures.LOAD_REHEARSAL_PASSED] }
+    const fake = await recording(200, list)
+    try {
+      expect(await platform(fake.origin).listLoadRehearsals(P)).toEqual(list)
+      expect(fake.seen).toEqual([
+        {
+          method: 'GET',
+          url: `/v1/projects/${P}/load-rehearsals`,
+          key: undefined,
+          body: undefined,
+        },
+      ])
+    } finally {
+      await fake.close()
+    }
+  })
+
+  it.each([
+    [403, 'STEP_UP_REQUIRED'],
+    [409, 'LOAD_REHEARSAL_BUSY'],
+    [409, 'LOAD_REHEARSAL_RUNNING'],
+  ])(
+    'its refusal %i %s is thrown with its code, for the row to say',
+    async (status, code) => {
+      const fake = await recording(status, envelopeWith(code))
+      try {
+        expect(
+          refusalOf(
+            await thrown(() =>
+              platform(fake.origin).runLoadRehearsal(P, 'load-run-0002'),
+            ),
+          ),
+        ).toMatchObject({ kind: 'refused', code })
+      } finally {
+        await fake.close()
+      }
+    },
+  )
+})
+
 describe('the dry run (F5 Task 7, moment 12), in the person’s session', () => {
   it('runRehearsal names the project, with the Idempotency-Key it is given and no body, and answers the rehearsal', async () => {
     const fake = await recording(200, fixtures.REHEARSAL)

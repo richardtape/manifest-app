@@ -8,6 +8,7 @@ import { words } from '../../words.js'
 import { TroubleNotice, type Trouble } from '../trouble.js'
 import { rowsOf, type Row } from './checklist.js'
 import { DryRun } from './dry-run.js'
+import { LoadRehearsal } from './load-rehearsal.js'
 import { LetStudentsIn, whenOf } from './live.js'
 import { RowView } from './row.js'
 import { SignOff, type Decided } from './sign-off.js'
@@ -283,7 +284,8 @@ export function GoingLive({
   timeZone?: string | undefined
   /**
    * Where the step-up sent them back to: `live` to finish letting their students in (Decision 10),
-   * `dry-run` to run the dry run (Task 7, Spec action 8 (b)).
+   * `dry-run` to run the dry run (Task 7, Spec action 8 (b)), `load-rehearsal` to run the test with
+   * everyone at once (m280).
    */
   then?: Then
 }) {
@@ -294,10 +296,11 @@ export function GoingLive({
   // Said once: a gate refusal draws the card again, and it is not "back" again then (m10).
   const [back, setBack] = useState(then === 'live')
   const [backToDryRun] = useState(then === 'dry-run')
+  const [backToLoad] = useState(then === 'load-rehearsal')
   useEffect(() => {
-    if (back || backToDryRun)
+    if (back || backToDryRun || backToLoad)
       remember(`/apps/${encodeURIComponent(project.slug)}/going-live`)
-  }, [back, backToDryRun, project.slug])
+  }, [back, backToDryRun, backToLoad, project.slug])
   // PRESSED IN THIS PAGE: the card that let them in stays, whatever the page reads meanwhile,
   // until it ends in its own words (a launch heard mid-press never unmounts it).
   const [pressed, setPressed] = useState(false)
@@ -495,6 +498,18 @@ export function GoingLive({
                 production={seen.production}
                 candidate={seen.candidate?.releaseId ?? null}
                 back={backToDryRun}
+                expire={expire}
+                onRan={readAgain}
+              />
+            ) : row.id === 'load-rehearsal' ? (
+              <LoadRehearsal
+                key={row.id}
+                row={row}
+                platform={platform}
+                ours={ours}
+                project={project}
+                candidate={seen.candidate?.releaseId ?? null}
+                back={backToLoad}
                 expire={expire}
                 onRan={readAgain}
               />

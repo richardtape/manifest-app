@@ -1,6 +1,7 @@
 import type { Schemas } from '@manifest/contract'
 import { words } from '../../words.js'
 import { dryRunRow } from './dry-run.js'
+import { loadRehearsalRow } from './load-rehearsal.js'
 import { signOffRow, type Decided } from './sign-off.js'
 
 /**
@@ -35,9 +36,10 @@ export interface Row {
   when: string | null
   /**
    * What the person could press: *[Run the dry run]* (Task 7), *[Talk it through]* on a sign-off
-   * refused (Task 8), *[Ask a Manifest administrator to sign this off]* (F5b Task 4).
+   * refused (Task 8), *[Ask a Manifest administrator to sign this off]* (F5b Task 4), *[Run the
+   * test]* (m280).
    */
-  action: 'dry-run' | 'talk-it-through' | 'ask' | null
+  action: 'dry-run' | 'talk-it-through' | 'ask' | 'load-rehearsal' | null
   /**
    * Changed since the page last read it, when the gate refused a press (moment 14: "the changed
    * row lit"). Never set by `rowsOf`: the page marks it, by comparing two readings.
@@ -133,13 +135,7 @@ function rowOf(
     case 'rehearsal':
       return dryRunRow(item, candidate)
     case 'load-rehearsal':
-      if (item.state === 'not_built') return untracked(r.loadRehearsal.name)
-      return row(
-        item.state === 'met' ? 'steady' : 'notyet',
-        o.us,
-        r.loadRehearsal.name,
-        r.loadRehearsal.said,
-      )
+      return loadRehearsalRow(item, candidate)
     case 'domain':
       if (item.state === 'not_built') return untracked(r.domain.name)
       return item.state === 'met'

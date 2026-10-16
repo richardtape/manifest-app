@@ -161,6 +161,9 @@ function stage(
     listAppSecrets: never,
     setAppSecret: never,
     runRehearsal: () => new Promise<never>(() => undefined),
+    runLoadRehearsal: () => new Promise<never>(() => undefined),
+    getLoadRehearsal: () => new Promise<never>(() => undefined),
+    listLoadRehearsals: () => new Promise<never>(() => undefined),
     getLaunchReadiness: never,
     getLaunchRecords: (projectId) => {
       calls.push(['getLaunchRecords', projectId])
