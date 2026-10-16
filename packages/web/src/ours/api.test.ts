@@ -541,6 +541,26 @@ describe('the dry run’s fix (F5 Task 7)', () => {
     expect(await createOurs().fixForDryRun(PROJECT, REHEARSAL)).toBeNull()
   })
 
+  it('m280: fixForLoadRehearsal asks by the run, encoded, and answers the fix under way for it, or null (404)', async () => {
+    const RUN = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1'
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'c-10' }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    expect(await createOurs().fixForLoadRehearsal(PROJECT, RUN)).toEqual({ id: 'c-10' })
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe(
+      `/api/apps/${PROJECT}/load-rehearsals/${RUN}/conversation`,
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { code: 'NOT_FOUND' } }), { status: 404 }),
+      ),
+    )
+    expect(await createOurs().fixForLoadRehearsal(PROJECT, RUN)).toBeNull()
+  })
+
   it('fixForOutage asks by the moment the outage began, encoded, and answers the fix under way, or null (404) (F6 Task 10)', async () => {
     const FROM = '2026-10-01T17:03:00.000Z'
     const fetch = vi.fn(

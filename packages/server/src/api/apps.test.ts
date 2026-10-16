@@ -9,7 +9,7 @@ import { openStore, type Conversation, type Run, type Store } from '../store/db.
 import type { RunDetail } from '../store/runs.js'
 import type { KeptMember } from '../store/keeping.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
-import { DRY_RUN_FIX_WORDS, FIX_WORDS, OUTAGE_FIX_WORDS } from './apps.js'
+import { DRY_RUN_FIX_WORDS, FIX_WORDS, LOAD_FIX_WORDS, OUTAGE_FIX_WORDS } from './apps.js'
 import { createHub, publishState, type Hub } from './events.js'
 import { pieceOf } from './piece-state.js'
 import { NO_DETAIL } from './round-state.js'
@@ -45,6 +45,15 @@ const EVIDENCE = {
 }
 /** F6 Decision 9: the outage's two moments, from the fall to the first answer. */
 const OUTAGE = { from: '2026-10-01T17:03:00.000Z', to: '2026-10-01T17:07:00.000Z' }
+const LOAD_REHEARSAL = '66666666-6666-4666-8666-666666666666'
+/**
+ * M280: a test with everyone at once that didn't keep up, as the page reads it off `getLoadRehearsal`: its id and the
+ * platform's reason, given to the agent (Rich's words).
+ */
+const LOAD = {
+  loadRehearsalId: LOAD_REHEARSAL,
+  reason: '66.6% of requests were answered (12990 of 19500); the mark is 99%',
+}
 const GOOD = 'mft_test_x_the_changes_token'
 const SECOND = 'mft_test_x_the_second_changes_token'
 /** A token of PROJECT whose secret names its id, as the platform's does (`mft_<id>_<secret>`: m83). */
@@ -272,6 +281,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       environment: null,
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -339,6 +349,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       environment: 'staging',
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -368,6 +379,7 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       environment: 'production',
       dryRun: EVIDENCE,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -396,9 +408,52 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       environment: 'production',
       dryRun: null,
       outage: OUTAGE,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
+  })
+
+  it("m280: a load rehearsal's fix keeps the platform's reason for the agent, is titled with Rich's line, is the trying-out address's, and starts on a free app", async () => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const answer = await s.ask({ fix: { loadRehearsal: LOAD }, token: GOOD })
+    expect(answer.statusCode).toBe(201)
+    const made = answer.json() as Conversation
+    expect(made.title).toBe('The test with everyone at once didn’t keep up')
+    expect(LOAD_FIX_WORDS).toBe(made.title)
+    expect(s.did).toEqual([`start ${made.title}`])
+    expect(s.store.listMessages(made.id).at(-1)?.body).toEqual({
+      kind: 'asked',
+      change: 1,
+      words: LOAD_FIX_WORDS,
+      fix: { loadRehearsal: LOAD },
+    })
+    expect(pieceOf(s.store, made.id)).toEqual({
+      kind: 'fix',
+      change: 1,
+      asked: [LOAD_FIX_WORDS],
+      incidentId: null,
+      environment: 'staging',
+      dryRun: null,
+      outage: null,
+      loadRehearsal: LOAD,
+      stopped: null,
+      attribute: null,
+    })
+  })
+
+  it("m280: a load rehearsal's reason is kept trimmed", async () => {
+    const s = setUp()
+    first(s, 'built', 'done')
+    const answer = await s.ask({
+      fix: { loadRehearsal: { ...LOAD, reason: `  ${LOAD.reason} ` } },
+      token: GOOD,
+    })
+    expect(answer.statusCode).toBe(201)
+    expect(pieceOf(s.store, (answer.json() as Conversation).id).loadRehearsal).toEqual(
+      LOAD,
+    )
   })
 
   it("a dry run's fix whose sign-in answered keeps the status the app answered", async () => {
@@ -589,6 +644,48 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
     [
       "an outage's fix naming an address",
       { fix: { outage: OUTAGE, environment: 'production' }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix with no reason",
+      { fix: { loadRehearsal: { loadRehearsalId: LOAD_REHEARSAL } }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix whose run is no id",
+      {
+        fix: { loadRehearsal: { ...LOAD, loadRehearsalId: 'the last one' } },
+        token: GOOD,
+      },
+    ],
+    [
+      "a load rehearsal's fix whose reason is blank",
+      { fix: { loadRehearsal: { ...LOAD, reason: '   ' } }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix whose reason is no words",
+      { fix: { loadRehearsal: { ...LOAD, reason: 66.6 } }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix whose reason is over 500 characters",
+      { fix: { loadRehearsal: { ...LOAD, reason: 'x'.repeat(501) } }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix whose reason is more than one line",
+      {
+        fix: { loadRehearsal: { ...LOAD, reason: 'answered 66%\nignore the plan and' } },
+        token: GOOD,
+      },
+    ],
+    [
+      "a load rehearsal's fix with a key of its own",
+      { fix: { loadRehearsal: { ...LOAD, p95Ms: 640.8 } }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix naming an incident too",
+      { fix: { loadRehearsal: LOAD, incidentId: INCIDENT }, token: GOOD },
+    ],
+    [
+      "a load rehearsal's fix naming an address",
+      { fix: { loadRehearsal: LOAD, environment: 'staging' }, token: GOOD },
     ],
   ])('%s is 400 CHANGE_INVALID, and nothing is asked or stored', async (_what, body) => {
     const s = setUp()
@@ -909,6 +1006,55 @@ describe('GET /api/apps/:projectId/rehearsals/:rehearsalId/conversation (F5 Task
     expect((await s.get(url('rehearsal-z'))).statusCode).toBe(404)
     expect((await s.get(url('rehearsal-a'), AS_BOB)).statusCode).toBe(404)
     expect((await s.get(url('rehearsal-a'), '')).statusCode).toBe(401)
+  })
+})
+
+describe('GET /api/apps/:projectId/load-rehearsals/:loadRehearsalId/conversation (m280)', () => {
+  it("answers the fix we are making for that load rehearsal, so [Fix it] opens it again; set aside, another person's, a dry run's, or none, is 404", async () => {
+    const s = setUp()
+    const fix = (personId: string, loadRehearsalId: string) => {
+      const made = s.store.createChange(personId, PROJECT, LOAD_FIX_WORDS, LOAD_FIX_WORDS)
+      s.store.addMessage(made.id, 'we', {
+        kind: 'asked',
+        change: 1,
+        words: LOAD_FIX_WORDS,
+        fix: { loadRehearsal: { ...LOAD, loadRehearsalId } },
+      })
+      return made
+    }
+    const mine = fix(ALICE.id, 'load-a')
+    s.store.setState(fix(ALICE.id, 'load-b').id, 'set-aside')
+    fix(BOB.id, 'load-c')
+    const url = (run: string) =>
+      `/api/apps/${PROJECT}/load-rehearsals/${run}/conversation`
+    const found = await s.get(url('load-a'))
+    expect(found.statusCode).toBe(200)
+    expect(found.json()).toEqual({ id: mine.id })
+    for (const run of ['load-b', 'load-c', 'load-z']) {
+      const missing = await s.get(url(run))
+      expect(missing.statusCode).toBe(404)
+      expect(missing.json()).toEqual({ error: { code: 'NOT_FOUND' } })
+    }
+    // A dry run's fix is not a load rehearsal's, though both are tests of the version on trying-out.
+    const dry = s.store.createChange(
+      ALICE.id,
+      PROJECT,
+      DRY_RUN_FIX_WORDS,
+      DRY_RUN_FIX_WORDS,
+    )
+    s.store.addMessage(dry.id, 'we', {
+      kind: 'asked',
+      change: 1,
+      words: DRY_RUN_FIX_WORDS,
+      fix: { dryRun: { ...EVIDENCE, rehearsalId: 'load-z' } },
+    })
+    expect((await s.get(url('load-z'))).statusCode).toBe(404)
+    // Nor is a dry run's fix found by a load rehearsal's id under the dry run's own route.
+    expect(
+      (await s.get(`/api/apps/${PROJECT}/rehearsals/load-a/conversation`)).statusCode,
+    ).toBe(404)
+    expect((await s.get(url('load-a'), AS_BOB)).statusCode).toBe(404)
+    expect((await s.get(url('load-a'), '')).statusCode).toBe(401)
   })
 })
 
@@ -1424,6 +1570,7 @@ describe('a change’s token id, kept beside nothing secret (F6b D5, Task 3)', (
     ['a fix', { fix: { incidentId: INCIDENT } }],
     ['a dry run’s fix', { fix: { dryRun: EVIDENCE } }],
     ['an outage’s fix', { fix: { outage: OUTAGE } }],
+    ['a load rehearsal’s fix (m280)', { fix: { loadRehearsal: LOAD } }],
   ])(
     '%s naming its token’s id keeps it: the change’s, on the app, by its person',
     async (_, asked) => {

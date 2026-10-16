@@ -6,6 +6,7 @@ import type {
   Conversation,
   DraftView,
   DryRunEvidence,
+  LoadRehearsalEvidence,
   KeptTokens,
   Line,
   Need,
@@ -265,6 +266,8 @@ export interface Ours {
       | { fix: { dryRun: DryRunEvidence } }
       /** F6 Decision 9: the live address stopped answering, between these two moments. */
       | { fix: { outage: { from: string; to: string } } }
+      /** M280: a test with everyone at once that didn't keep up: its run, and the platform's reason. */
+      | { fix: { loadRehearsal: LoadRehearsalEvidence } }
     ) & { token: string; tokenId: string },
   ): Promise<Conversation>
   /** The person's conversations on the app, newest first, each where it left off. */
@@ -296,6 +299,14 @@ export interface Ours {
    * *[Fix it]* pressed again opens it (F5 Task 7).
    */
   fixForDryRun(projectId: string, rehearsalId: string): Promise<{ id: string } | null>
+  /**
+   * M280: the fix we are already making for this load rehearsal, unless it was set aside; none, null. So *[Fix it]*
+   * pressed again opens it.
+   */
+  fixForLoadRehearsal(
+    projectId: string,
+    loadRehearsalId: string,
+  ): Promise<{ id: string } | null>
   /**
    * F6 TASK 10: the fix we are already making for this outage, named by the moment it began as our
    * watch wrote it, unless it was set aside; none, null. So *[What happened?]* pressed again opens
@@ -512,6 +523,18 @@ export function createOurs(): Ours {
         const found = (await call(
           'GET',
           `/api/apps/${encodeURIComponent(projectId)}/rehearsals/${encodeURIComponent(rehearsalId)}/conversation`,
+        )) as { id?: unknown } | undefined
+        return typeof found?.id === 'string' ? { id: found.id } : null
+      } catch (error) {
+        if (error instanceof OurRefusal && error.status === 404) return null
+        throw error
+      }
+    },
+    fixForLoadRehearsal: async (projectId, loadRehearsalId) => {
+      try {
+        const found = (await call(
+          'GET',
+          `/api/apps/${encodeURIComponent(projectId)}/load-rehearsals/${encodeURIComponent(loadRehearsalId)}/conversation`,
         )) as { id?: unknown } | undefined
         return typeof found?.id === 'string' ? { id: found.id } : null
       } catch (error) {

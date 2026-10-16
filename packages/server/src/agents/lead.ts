@@ -81,6 +81,11 @@ export interface LeadView {
      * watch. No incident: the platform did not see it (FE-4). Null for any other fix.
      */
     outage: { from: string; to: string } | null
+    /**
+     * M280: a test with everyone at once on the trying-out address that didn't keep up: the platform's reason, in its
+     * words. No incident: it left none. Null for any other fix.
+     */
+    loadRehearsal: { reason: string } | null
   } | null
 }
 
@@ -281,6 +286,15 @@ function pieceOf(view: LeadView): string[] {
       d.signInStatus === null
         ? 'Look for what would stop it starting or signing someone in, and change only that.'
         : "Look for what in the app's sign-in would cause that, and change only that.",
+      CHANGE_PARAGRAPH,
+    ]
+  }
+  if (view.fix?.loadRehearsal != null) {
+    return [
+      '',
+      'The test with everyone at once did not keep up, and we are fixing that. Manifest gave the app on its trying-out address the capacity it would have live, had as many people arrive at once as the app is for, for a few minutes, and measured how it answered.',
+      `What Manifest measured, in its words: ${cut(view.fix.loadRehearsal.reason, FIX_FIELD_CAP)}`,
+      'Look for what in the app would make it slow or fail when many people arrive at once: work repeated on every request, a query that reads everything, memory or connections that grow without limit, a page that waits on something slow. Change only what explains it. If nothing in the code does, change nothing, and say so plainly in your account.',
       CHANGE_PARAGRAPH,
     ]
   }

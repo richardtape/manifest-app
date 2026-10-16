@@ -1,8 +1,8 @@
 import type { FixEnvironment } from '../platform/instances.js'
 import type { Store } from '../store/db.js'
-import type { DryRunEvidence } from './progress.js'
+import type { DryRunEvidence, LoadRehearsalEvidence } from './progress.js'
 
-export type { DryRunEvidence }
+export type { DryRunEvidence, LoadRehearsalEvidence }
 
 /**
  * A CONVERSATION'S PIECE OF WORK, FROM WHAT WAS ASKED (F4 Decision 6). Each change is one
@@ -21,12 +21,14 @@ export interface Asked {
    * trying-out address, as every F4 fix was; `production` is the live address (F5 Decision 13).
    * A dry run's fix carries its evidence instead (F5 Task 7): it happened on the live setup, and
    * left no incident. An outage's fix carries its two moments (F6 Decision 9): the live address
-   * stopped answering, and nothing recorded why. Null for their change.
+   * stopped answering, and nothing recorded why. A load rehearsal's fix (m280) carries its run and the platform's reason:
+   * it happened on the trying-out address, and left no incident. Null for their change.
    */
   fix:
     | { incidentId: string; environment?: 'production' }
     | { dryRun: DryRunEvidence }
     | { outage: Outage }
+    | { loadRehearsal: LoadRehearsalEvidence }
     | null
   /**
    * F5 Task 8: a change started by *[Talk it through]* answers an administrator's refusal, so
@@ -66,6 +68,8 @@ export interface Piece {
   dryRun: DryRunEvidence | null
   /** An outage's fix: its two moments (F6 Decision 9); null for anything else. */
   outage: Outage | null
+  /** M280: a load rehearsal's fix: its run and the platform's reason; null for anything else. */
+  loadRehearsal: LoadRehearsalEvidence | null
   /** F6b: set aside by a Stop, who and why; null otherwise (the sitting 3 review's I3). */
   stopped: { by: string; why: 'stopped' | 'removed' } | null
   /**
@@ -85,6 +89,7 @@ export function pieceOf(store: Store, conversationId: string): Piece {
     environment: null,
     dryRun: null,
     outage: null,
+    loadRehearsal: null,
     stopped: null,
     attribute: null,
   }
@@ -105,6 +110,7 @@ export function pieceOf(store: Store, conversationId: string): Piece {
         incidentId: null,
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
         stopped: null,
         attribute: null,
       }
@@ -135,13 +141,22 @@ export function pieceOf(store: Store, conversationId: string): Piece {
                   environment: 'production',
                   outage: fix.outage,
                 }
-              : {
-                  ...none,
-                  kind: 'fix',
-                  change: asked.change,
-                  incidentId: fix.incidentId,
-                  environment: fix.environment ?? 'staging',
-                }
+              : 'loadRehearsal' in fix
+                ? // M280: a test with everyone at once runs on the trying-out address, and leaves no incident.
+                  {
+                    ...none,
+                    kind: 'fix',
+                    change: asked.change,
+                    environment: 'staging',
+                    loadRehearsal: fix.loadRehearsal,
+                  }
+                : {
+                    ...none,
+                    kind: 'fix',
+                    change: asked.change,
+                    incidentId: fix.incidentId,
+                    environment: fix.environment ?? 'staging',
+                  }
     }
     piece = { ...piece, asked: [...piece.asked, asked.words] }
   }

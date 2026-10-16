@@ -378,6 +378,15 @@ export interface DryRunEvidence {
 }
 
 /**
+ * M280: a test with everyone at once that didn't keep up, as the page reads it off `getLoadRehearsal`: the run, and the
+ * platform's reason, given to the agent (Rich's words) and never shown to the person.
+ */
+export interface LoadRehearsalEvidence {
+  loadRehearsalId: string
+  reason: string
+}
+
+/**
  * F6 DECISION 1: WHAT HAPPENED, read from what the platform sent (`keeping/happenings.ts`), and
  * our own watch's outages. Words are made at reading: the page words a happening (`words.ts`), and
  * our server words an email (`keeping/words.ts`). `by` is who acted, where the event says (Decision

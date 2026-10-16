@@ -293,6 +293,7 @@ function stage(
     agreedRows: () => new Promise(() => undefined),
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
+    fixForLoadRehearsal: () => Promise.resolve(null),
     changeForRefusal: () => new Promise(() => undefined),
     changeForAttribute: () => new Promise(() => undefined),
     // F6 Task 8: the Keeping watch is asked about after Make it; it never answers unless a test says.

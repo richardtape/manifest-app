@@ -751,6 +751,18 @@ export function createRounds(deps: RoundDeps): Rounds & {
         unread: null,
         dryRun: { signInStatus, attributesReleased, attributesAsked },
         outage: null,
+        loadRehearsal: null,
+      }
+    }
+    // M280: a load rehearsal's fix carries the platform's reason, and left no incident to read.
+    if (piece.kind === 'fix' && piece.loadRehearsal !== null && live.fix === null) {
+      live.fix = {
+        environment: 'staging',
+        incident: null,
+        unread: null,
+        dryRun: null,
+        outage: null,
+        loadRehearsal: { reason: piece.loadRehearsal.reason },
       }
     }
     // F6 Decision 9: the live address stopped answering, and its output is never ours to read
@@ -780,6 +792,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         unread: read === 'high' ? 'high' : null,
         dryRun: null,
         outage: piece.outage,
+        loadRehearsal: null,
       }
     }
     if (piece.kind === 'fix' && piece.incidentId !== null && live.fix === null) {
@@ -797,6 +810,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
               unread: 'high',
               dryRun: null,
               outage: null,
+              loadRehearsal: null,
             }
           : read === undefined
             ? {
@@ -805,10 +819,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
                 unread: 'missing',
                 dryRun: null,
                 outage: null,
+                loadRehearsal: null,
               }
             : {
                 dryRun: null,
                 outage: null,
+                loadRehearsal: null,
                 environment,
                 incident: {
                   exitReason: read.exitReason,

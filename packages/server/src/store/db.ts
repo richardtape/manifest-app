@@ -291,6 +291,20 @@ export function openStore(file: string): Store {
       return row?.id
     },
 
+    fixForLoadRehearsal(projectId, loadRehearsalId, personId) {
+      const row = db
+        .prepare(
+          `select conversations.id from messages join conversations on conversations.id = messages.conversation_id
+           where conversations.project_id = ? and conversations.person_id = ?
+             and conversations.state != 'set-aside'
+             and json_extract(messages.body, '$.kind') = 'asked'
+             and json_extract(messages.body, '$.fix.loadRehearsal.loadRehearsalId') = ?
+           order by conversations.created_at desc, conversations.rowid desc limit 1`,
+        )
+        .get(projectId, personId, loadRehearsalId) as { id: string } | undefined
+      return row?.id
+    },
+
     fixForOutage(projectId, from, personId) {
       const row = db
         .prepare(

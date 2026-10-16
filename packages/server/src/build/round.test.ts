@@ -3071,6 +3071,25 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     return fix
   }
 
+  /** M280: a fix of ours for a test with everyone at once that didn't keep up, as the page hands it over. */
+  const LOAD = {
+    loadRehearsalId: '66666666-6666-4666-8666-666666666666',
+    reason: '66.6% of requests were answered (12990 of 19500); the mark is 99%',
+  }
+  function fixingLoad(h: H) {
+    h.store.rememberPerson(ALICE)
+    const words = 'The test with everyone at once didn’t keep up'
+    const fix = h.store.createChange(ALICE.id, PROJECT.id, words, words)
+    h.store.addMessage(fix.id, 'we', { kind: 'project', project: PROJECT })
+    h.store.addMessage(fix.id, 'we', {
+      kind: 'asked',
+      change: 1,
+      words,
+      fix: { loadRehearsal: LOAD },
+    })
+    return fix
+  }
+
   function started(options: Options, make: (h: H) => Conversation = agreed) {
     const h = harness(options)
     const conversation = make(h)
@@ -3306,6 +3325,19 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(prompt).toContain('Asked for and never carried: ubcEduCwlPuid')
     expect(prompt).not.toMatch(/did not start/)
     expect(prompt).not.toContain(LIVE.logTail)
+    expect(viewOf(h, id)?.steps[0]).toMatchObject({ key: 'pages', state: 'now' })
+    expect(h.store.latestPlan(id)).toBeUndefined()
+  })
+
+  it("m280: a load rehearsal's fix reads no incident: its view says the test with everyone at once didn't keep up on the trying-out address, with the platform's reason", async () => {
+    const { h, id } = started({ script: { lead: [] }, incident: () => LIVE }, fixingLoad)
+    const prompt = await firstPrompt(h)
+    expect(h.did.filter((d) => d.startsWith('listIncidents'))).toEqual([])
+    expect(prompt).toMatch(/test with everyone at once did not keep up/)
+    expect(prompt).toContain(`What Manifest measured, in its words: ${LOAD.reason}`)
+    expect(prompt).not.toMatch(/did not start|dry run/)
+    expect(prompt).not.toContain(LIVE.logTail)
+    expect(prompt).not.toContain(LOAD.loadRehearsalId)
     expect(viewOf(h, id)?.steps[0]).toMatchObject({ key: 'pages', state: 'now' })
     expect(h.store.latestPlan(id)).toBeUndefined()
   })

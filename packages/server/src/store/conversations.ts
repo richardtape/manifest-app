@@ -121,6 +121,15 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
     personId: string,
   ): string | undefined
   /**
+   * M280: the person's fix for this load rehearsal, the latest, unless it was set aside: so *[Fix it]* pressed again
+   * opens it.
+   */
+  fixForLoadRehearsal(
+    projectId: string,
+    loadRehearsalId: string,
+    personId: string,
+  ): string | undefined
+  /**
    * The person's fix for this outage, by the moment it began (as our watch wrote it), the latest,
    * unless it was set aside: so *[What happened?]* pressed again opens it (F6 Task 10, S4).
    */

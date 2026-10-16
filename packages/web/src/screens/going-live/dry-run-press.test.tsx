@@ -221,6 +221,7 @@ function stage(start: Partial<World> = {}) {
       return Promise.resolve(world.fix === null ? null : { id: world.fix })
     },
     fixForOutage: () => Promise.resolve(null),
+    fixForLoadRehearsal: () => Promise.resolve(null),
     agreedRows: () => Promise.resolve(null),
     changeForRefusal: () => Promise.resolve(null),
     changeForAttribute: () => Promise.resolve(null),

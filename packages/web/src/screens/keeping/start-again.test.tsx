@@ -201,6 +201,7 @@ function stage(world: Partial<World> = {}) {
   const oursCalls: [string, ...unknown[]][] = []
   let under: string | null = null
   const ours = {
+    fixForLoadRehearsal: () => Promise.resolve(null),
     fixForOutage: (...args: unknown[]) => {
       oursCalls.push(['fixForOutage', ...args])
       return Promise.resolve(under === null ? null : { id: under })

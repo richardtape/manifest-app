@@ -12,7 +12,12 @@ import { guard } from './guard.js'
 import { lineOf, waitsOnOf, waitsOnOthersOf, waitsOnPerson } from './line-state.js'
 import { keepConversationToken, tokenIdOf } from './minted.js'
 import { secretNames } from './token-names.js'
-import type { Asked, DryRunEvidence, Outage } from './piece-state.js'
+import type {
+  Asked,
+  DryRunEvidence,
+  LoadRehearsalEvidence,
+  Outage,
+} from './piece-state.js'
 import { LIMITS, type AppConversation, type Chip } from './progress.js'
 
 /**
@@ -53,6 +58,13 @@ export const DRY_RUN_FIX_WORDS = "The dry run didn't sign anyone in"
 /** F6 Decision 9: a fix for the live address that stopped answering (Words proposed for Rich). */
 export const OUTAGE_FIX_WORDS = "Your students couldn't reach it"
 /**
+ * M280: a fix for a test with everyone at once that didn't keep up: its line in *what happened*, as the dry run's fix is
+ * its own (Rich approved the line, manifest `c3c25955`; `manifest-coord5`'s ruling 2 put it here).
+ */
+export const LOAD_FIX_WORDS = 'The test with everyone at once didn’t keep up'
+/** The platform's reason for a load rehearsal, as the page hands it over: one line, given to the agent alone. */
+const REASON = 500
+/**
  * A detail a sign-in carries, as the platform names one (`mail`, `ubcEduCwlPuid`, an `urn:oid:`):
  * never a sentence, since the page's evidence reaches the lead's view.
  */
@@ -87,6 +99,20 @@ function dryRunOf(value: unknown): DryRunEvidence | undefined {
 }
 
 /**
+ * M280: a load rehearsal's run and the platform's reason, exactly: the page's, so held to its shape; the reason is one
+ * line of at most 500 characters, kept trimmed, for the agent alone (never a sentence of the person's).
+ */
+function loadRehearsalOf(value: unknown): LoadRehearsalEvidence | undefined {
+  if (!isObject(value) || Object.keys(value).length !== 2) return undefined
+  const { loadRehearsalId, reason } = value
+  if (typeof loadRehearsalId !== 'string' || !ID.test(loadRehearsalId)) return undefined
+  if (typeof reason !== 'string') return undefined
+  const said = reason.trim()
+  if (said === '' || said.length > REASON || /\p{Cc}/u.test(said)) return undefined
+  return { loadRehearsalId, reason: said }
+}
+
+/**
  * An outage's two moments (F6 Decision 9), exactly: when the live address stopped answering, and
  * when it answered again, as our own watch wrote them; never a sentence, and never backwards.
  */
@@ -110,9 +136,9 @@ type Words = {
  * `{ words, token }`, `{ words, token, refusal: { approvalId } }` (*[Talk it through]*: F5 Task 8),
  * `{ words, token, attribute: { name } }` (*[Take it out]*: F5b Task 7, the name held to `DETAIL`),
  * `{ fix: { incidentId, environment? }, token }` (`staging` when absent, as F4's; `production`
- * for the live address: F5 Decision 13), `{ fix: { dryRun }, token }` (F5 Task 7) or
- * `{ fix: { outage: { from, to } }, token }` (F6 Decision 9), and nothing else; each may carry its
- * token's `tokenId` beside it (F6b D5).
+ * for the live address: F5 Decision 13), `{ fix: { dryRun }, token }` (F5 Task 7),
+ * `{ fix: { outage: { from, to } }, token }` (F6 Decision 9) or `{ fix: { loadRehearsal: { loadRehearsalId, reason } },
+ * token }` (m280), and nothing else; each may carry its token's `tokenId` beside it (F6b D5).
  */
 function changeOf(
   body: unknown,
@@ -122,6 +148,7 @@ function changeOf(
       | { incidentId: string; environment: FixEnvironment; token: string }
       | { dryRun: DryRunEvidence; token: string }
       | { outage: Outage; token: string }
+      | { loadRehearsal: LoadRehearsalEvidence; token: string }
     ) & { tokenId: string | null })
   | undefined {
   if (!isObject(body)) return undefined
@@ -143,6 +170,7 @@ function askedOf(
   | { incidentId: string; environment: FixEnvironment; token: string }
   | { dryRun: DryRunEvidence; token: string }
   | { outage: Outage; token: string }
+  | { loadRehearsal: LoadRehearsalEvidence; token: string }
   | undefined {
   const keys = Object.keys(body).length
   const { token } = body
@@ -185,6 +213,11 @@ function askedOf(
     if (Object.keys(fix).length !== 1) return undefined
     const outage = outageOf(fix['outage'])
     return outage === undefined ? undefined : { outage, token }
+  }
+  if ('loadRehearsal' in fix) {
+    if (Object.keys(fix).length !== 1) return undefined
+    const loadRehearsal = loadRehearsalOf(fix['loadRehearsal'])
+    return loadRehearsal === undefined ? undefined : { loadRehearsal, token }
   }
   const { incidentId, environment = 'staging' } = fix
   if (Object.keys(fix).length !== ('environment' in fix ? 2 : 1)) return undefined
@@ -305,9 +338,11 @@ export function registerApps(
             ? DRY_RUN_FIX_WORDS
             : 'outage' in asked
               ? OUTAGE_FIX_WORDS
-              : asked.environment === 'production'
-                ? LIVE_FIX_WORDS
-                : FIX_WORDS
+              : 'loadRehearsal' in asked
+                ? LOAD_FIX_WORDS
+                : asked.environment === 'production'
+                  ? LIVE_FIX_WORDS
+                  : FIX_WORDS
       const change = store.createChange(who.person.id, projectId, titleOf(words), words)
       store.addMessage(change.id, 'we', { kind: 'project', project: made })
       store.addMessage(change.id, 'words' in asked ? 'person' : 'we', {
@@ -322,9 +357,11 @@ export function registerApps(
               ? { dryRun: asked.dryRun }
               : 'outage' in asked
                 ? { outage: asked.outage }
-                : asked.environment === 'production'
-                  ? { incidentId: asked.incidentId, environment: 'production' }
-                  : { incidentId: asked.incidentId },
+                : 'loadRehearsal' in asked
+                  ? { loadRehearsal: asked.loadRehearsal }
+                  : asked.environment === 'production'
+                    ? { incidentId: asked.incidentId, environment: 'production' }
+                    : { incidentId: asked.incidentId },
         ...('words' in asked && asked.refusal !== null ? { refusal: asked.refusal } : {}),
         ...('words' in asked && asked.attribute !== null
           ? { attribute: asked.attribute }
@@ -478,6 +515,20 @@ export function registerApps(
       if (who === undefined) return reply
       const { projectId, rehearsalId } = request.params
       const id = store.fixForDryRun(projectId, rehearsalId, who.person.id)
+      if (id === undefined) return refuse(reply, 404, 'NOT_FOUND')
+      return { id }
+    },
+  )
+
+  // [FIX IT] AGAIN (m280): the fix we are already making for this load rehearsal, so the press opens it rather than
+  // starting a second. One set aside is not under way.
+  app.get<{ Params: { projectId: string; loadRehearsalId: string } }>(
+    '/api/apps/:projectId/load-rehearsals/:loadRehearsalId/conversation',
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      const { projectId, loadRehearsalId } = request.params
+      const id = store.fixForLoadRehearsal(projectId, loadRehearsalId, who.person.id)
       if (id === undefined) return refuse(reply, 404, 'NOT_FOUND')
       return { id }
     },

@@ -229,6 +229,7 @@ function stage(
     agreedRows: never,
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
+    fixForLoadRehearsal: () => Promise.resolve(null),
     changeForRefusal: never,
     changeForAttribute: never,
     keeping: never,

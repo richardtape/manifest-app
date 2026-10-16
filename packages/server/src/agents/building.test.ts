@@ -861,6 +861,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: null,
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/did not start on the trying-out address/)
@@ -877,6 +878,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: null,
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/did not start on the live address/)
@@ -891,6 +893,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: 'high',
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
       },
     })
     expect(unread).toMatch(/did not start on the live address/)
@@ -907,6 +910,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: 'high',
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/did not start on the trying-out address/)
@@ -929,6 +933,7 @@ describe("the lead's view (Decision 3)", () => {
           attributesAsked: ['ubcEduCwlPuid', 'mail'],
         },
         outage: null,
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/dry run on the live setup did not sign anyone in/)
@@ -952,6 +957,7 @@ describe("the lead's view (Decision 3)", () => {
           unread: null,
           dryRun: { signInStatus: 302, attributesReleased, attributesAsked },
           outage: null,
+          loadRehearsal: null,
         },
       })
     const both = dryRun(['mail', 'givenName'], ['mail', 'ubcEduCwlPuid'])
@@ -959,6 +965,28 @@ describe("the lead's view (Decision 3)", () => {
     expect(both).toContain('Carried and never asked for: givenName')
     const same = dryRun(['mail'], ['mail'])
     expect(same).not.toMatch(/never carried|never asked for/)
+  })
+
+  it("m280: a load rehearsal's fix: the test with everyone at once didn't keep up on the trying-out address, the platform's reason, and where to look; never that it did not start", () => {
+    const reason = '66.6% of requests were answered (12990 of 19500); the mark is 99%'
+    const user = said({
+      ...view([]),
+      fix: {
+        environment: 'staging',
+        incident: null,
+        unread: null,
+        dryRun: null,
+        outage: null,
+        loadRehearsal: { reason },
+      },
+    })
+    expect(user).toMatch(/test with everyone at once did not keep up/)
+    expect(user).toMatch(/trying-out address/)
+    expect(user).toContain(`What Manifest measured, in its words: ${reason}`)
+    expect(user).toMatch(/many people arrive at once/)
+    expect(user).toMatch(/If nothing in the code does, change nothing/)
+    expect(user).not.toMatch(/did not start|cannot read why|dry run|live address/)
+    expect(user).toContain(CHANGE_PARAGRAPH)
   })
 
   it("an outage's fix: the live address stopped answering, when, that nothing records why and nothing it wrote can be read; look in the code (F6 Decision 9)", () => {
@@ -970,6 +998,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: null,
         dryRun: null,
         outage: { from: '2026-10-01T17:03:00.000Z', to: '2026-10-01T17:07:00.000Z' },
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/stopped answering on its live address/)
@@ -999,6 +1028,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: null,
         dryRun: null,
         outage,
+        loadRehearsal: null,
       },
     })
     expect(user).toMatch(/stopped answering on its live address/)
@@ -1013,6 +1043,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: 'high',
         dryRun: null,
         outage,
+        loadRehearsal: null,
       },
     })
     expect(unread).toMatch(/Manifest saw it stop, but we cannot read its record/)
@@ -1038,6 +1069,7 @@ describe("the lead's view (Decision 3)", () => {
         unread: null,
         dryRun: null,
         outage: null,
+        loadRehearsal: null,
       },
     }
     const messages = [

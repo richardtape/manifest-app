@@ -265,6 +265,7 @@ function stage(start: Partial<World> = {}) {
     agreedRows: () => Promise.resolve(null),
     fixForDryRun: () => Promise.resolve(null),
     fixForOutage: () => Promise.resolve(null),
+    fixForLoadRehearsal: () => Promise.resolve(null),
     changeForRefusal: () => Promise.resolve(null),
     changeForAttribute: () => Promise.resolve(null),
     keeping: never,

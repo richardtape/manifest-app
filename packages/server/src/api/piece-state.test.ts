@@ -51,6 +51,7 @@ describe('pieceOf', () => {
       environment: null,
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -80,6 +81,7 @@ describe('pieceOf', () => {
       environment: null,
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -102,6 +104,7 @@ describe('pieceOf', () => {
       environment: 'staging',
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -126,6 +129,7 @@ describe('pieceOf', () => {
       environment: 'production',
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -154,6 +158,7 @@ describe('pieceOf', () => {
       environment: 'production',
       dryRun,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
@@ -177,9 +182,40 @@ describe('pieceOf', () => {
       environment: 'production',
       dryRun: null,
       outage,
+      loadRehearsal: null,
       stopped: null,
       attribute: null,
     })
+  })
+
+  it("m280: a load rehearsal's fix is the trying-out address's, carries its run and the platform's reason, and no incident", () => {
+    const store = fresh()
+    const c = store.createChange(ALICE.id, PROJECT, 'The test', 'ours')
+    const loadRehearsal = {
+      loadRehearsalId: 'load-1',
+      reason: '66.6% of requests were answered (12990 of 19500); the mark is 99%',
+    }
+    store.addMessage(c.id, 'we', {
+      kind: 'asked',
+      change: 1,
+      words: 'The test with everyone at once didn’t keep up',
+      fix: { loadRehearsal },
+    } satisfies Asked)
+    expect(pieceOf(store, c.id)).toEqual({
+      kind: 'fix',
+      change: 1,
+      asked: ['The test with everyone at once didn’t keep up'],
+      incidentId: null,
+      environment: 'staging',
+      dryRun: null,
+      outage: null,
+      loadRehearsal,
+      stopped: null,
+      attribute: null,
+    })
+    // A change asked after it carries none.
+    store.addMessage(c.id, 'person', asked(2, 'Now a bigger title'))
+    expect(pieceOf(store, c.id)).toMatchObject({ change: 2, loadRehearsal: null })
   })
 
   it('m167: a change from [Take it out] carries the attribute it stops asking UBC for, by its name, with their further words; a change asked after it carries none', () => {
@@ -199,6 +235,7 @@ describe('pieceOf', () => {
       environment: null,
       dryRun: null,
       outage: null,
+      loadRehearsal: null,
       stopped: null,
       attribute: 'givenName',
     })
