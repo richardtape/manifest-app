@@ -16,7 +16,8 @@ second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m17
 as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4), and forty-six in an
 eleventh (2026-10-14, the third coordinated run's MIN11: today's m204–m223 but m211, and the older ones needing no new words; m24 found
 already fixed; m199 written up as FE-63), and m199 and m262 by the platform's 1.10.0 landing (2026-10-15, the third coordinated run's
-1100), and m280 and m281 at Rich's words (2026-10-16, the third coordinated run's M280): see* Already fixed *and its dated entries.*
+1100), and m280 and m281 at Rich's words (2026-10-16, the third coordinated run's M280), and m283 and m282's half that needs no new
+words in a twelfth (2026-10-16, the fourth coordinated run's MIN12): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -41,11 +42,6 @@ checked by reading the code it names, and the check is in the cell.
 | m25 | F2, *After F2: the deferred Minors*, item 1 (ledger 194) | The FE-20 honesty check reads only *Who gets in*: a class-only promise in another part, or in *Things we assumed*, passes. **Rich deferred it** until the class-limited sign-in lands (FE-20). | `packages/server/src/agents/plan.ts:127` and `agents/change.ts:134` rewrite `whoGetsIn` alone. | L | faculty-visible |
 | m59 | F4 sitting 7, M6 (ledger 714) | A change agreed on a hand-edited `docs/plan.md` drops the settled questions and the *Changes* history. | `agents/change.ts:156-180`: an unreadable file is `null` (`plan.ts:220`), so `before` and `changes` are empty. | M | robustness |
 | m61 | F3 sitting 7, *"minor (for the record)"* (ledger 243) | After our server restarts, the round cannot end the old session with the page's new token (`FORBIDDEN`): the orphan runs out its 240 minutes, spending nothing. | `round.ts:484-489`; the refusal is swallowed. | L | robustness |
-
-**m6.** A non-breaking hyphen would stop a copied reference matching, as the entry says. Keep the real hyphen and hold
-the reference whole with `white-space: nowrap` on a span of its own. That needs `FieldMessage.body` to take a node, a
-design-system change with a parity case. `SupportReference` (`screens/reference.tsx`) can break the same way. Check it at
-375 in a walk, with the walk's check run once with the fix removed.
 
 **m7, m8.** Each has a clear fix, but the reviewer left both for Rich's eye at his click, and his F5 click spoke of the
 wording only. m7 is one colour token; m8 needs the row to draw a quotation as a block (`row.tsx`), not a string.
@@ -228,16 +224,21 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m282 | 1100's Step 0 | **The Preview's trying-out tab reads a load rehearsal's own deploys as attempts**: the run gives staging production's count and then its own shape back by deploys of its own (`replacing: null`), so for their seconds the tab says *"The last attempt: Under way"*, and nothing says a test is running or that nothing new can go there until it ends. **M280 (2026-10-16) left it: not small** — the Preview would need a fourth read (`listLoadRehearsals`, in every Preview test's fakes), the run's own deploys told apart by its window (its `granted.instanceIds` names only the set serving as the load began, not the deploy that gives staging its shape back), and a sentence saying a test is running there: new words. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | M | faculty-visible |
+| m282 | 1100's Step 0; **narrowed by MIN12** | **While a test with everyone at once is on trying-out, nothing on its tab says so.** The run's own deploys reading as the person's attempts (*"The last attempt: Under way"* for their seconds, and *"Didn't start"* — lasting past the run and pointing at their version — when production's shape could not start) is **fixed by MIN12** (`3efeff0`, at `manifest-coord6`'s ruling (b), decision 20: the tab reads the app's runs when something there could be an attempt, and an instance a deploy made inside a run's window is never one). **Left: a sentence saying a test is running there, and that nothing new can go on it until it ends** — new words, Rich's (MIN12's dated entry proposes one). | `packages/web/src/screens/preview/preview.tsx` (the trying-out tab's facts). | S | faculty-visible |
 
 **From M280, the load rehearsal's press** (`manifest-app-spare2`, 2026-10-16, the third coordinated run; its dated entry, below, and
 [`plans/2026-10-16-m280-the-load-rehearsal.md`](./plans/2026-10-16-m280-the-load-rehearsal.md), whose *Proposed for Rich* has the options)
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m283 | M280's Step 0, R2 | **While a test with everyone at once is under way, the band still reads Going live as needing them**: the row is read from the checklist item alone (`unmet`, a version there: *Needs you*), so the Overview's and *Your apps*' band raise the going-live need for the run's ten minutes. The item's `since` is set while a run is under way, but the contract does not say so; `listLoadRehearsals` says it, and the band reads no run. | `packages/web/src/screens/overview/overview.tsx`, `your-apps/your-apps.tsx` (`rowsOf(...).some(attention)`); `going-live/load-rehearsal.tsx` (`loadRehearsalRow`). | S | faculty-visible |
 | m284 | M280's Step 0, R4; its review's M3 | **A run that ended while no page held it is not read back**: after a reload a failed run reads as the offer, what it saw gone; and within the page a run that didn't keep up offers [Fix it] alone, so a false fail (a load the platform could not measure, production's shape that could not start) can only reopen the same fix until a reload or a new version. A decision: (a) as built, (b) read the newest run of the version back, [Fix it] and [Run the test] beside it (recommended), (c) [Fix it] alone. | `packages/web/src/screens/going-live/load-rehearsal.tsx` (`Held`, `looked`, the `failed` phase). | S | faculty-visible |
 | m285 | M280's review, I1 | **A launched app whose audience was raised past its passed run reads *Needs you* with nothing to press**: the item stays blocking after launch, so every new version waits on a run; the Overview's *Waiting to reach your students* draws the row with no press (before M280: *Not yet* · *us, in minutes*, also none), and Going live draws no rows once live. `manifest-coord5`'s ruling: as built, rare (only an audience raised after launch). The press on that panel, as F5b draws the sign-off's: no new words, a `returnTo` for `LoadRehearsal`, the Overview's `?then=load-rehearsal`, panel tests and a walk (about an hour). | `packages/web/src/screens/overview/new-version.tsx` (the rows with `action: null`). | S | faculty-visible |
+
+**From MIN12, the twelfth round** (`manifest-app-minors12`, 2026-10-16, the fourth coordinated run; its dated entry, below)
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m300 | MIN12's final suite (found) | **A test reads the assessment card's *"Every question needs an answer…"* before it is said.** *Held, and said why, while any question has no answer* reads it with `getByText` as soon as the fields appear, but since m155 the sentence is said only once our agent's suggestions are in (the test after it, *once suggestions are in…*, waits with `settle()` first). Under load it lost once in two whole-suite runs (58 ms, 21:22); the file alone 10/10 green across `898aeb3` and `e32ddb4`, and the round touched neither the card nor its test. **A tracked-defect candidate** (`manifest-coord6`'s decision 17: filed, not relaxed): wait for it (`findByText`, or `settle()` first), then run the file under load with the wait removed to see it red. | `packages/web/src/screens/going-live/assessment.test.tsx:937`. | S | tests-only |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -437,6 +438,8 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | **m260**: W5B's walk (found) | The intake's names were sentences, their addresses cut mid-phrase | `1483686`, `dc73194` (the review's I3: a name too long for its address is left out, the rest stand; refused only when fewer than three are whole) |
 | **m199**, **m262**: W4's review, Minor 8; W5B's kill | A replacement that never started read *"Didn't start"*; one starting read *"The last attempt: Under way"* | `d688f1f` (FE-63, contract 1.10.0: a replacement is never an attempt; the set serving dated by the deploy its replacements began from) |
 | **m280**, **m281**: 1100's Step 0, Decisions 8 and 9 | Going live's test with everyone at once had nothing to press; a run holding trying-out was said as a failed press; its end was no line | `8da4036`, `c7a50dd`, `8abcef9`, `830b1c0`, `9452cd5` (M280, at Rich's words, manifest `c3c25955`: [Run the test], stepped up, polled, [Fix it]; the two refusals; the line) |
+| **m283**: M280's Step 0, R2 | While a test with everyone at once was under way, the Overview's and *Your apps*' band read Going live as needing them | `9fcd7ed`, `e32ddb4` (`loadUnderWay`: the app's runs read only when the row would need them; the newest `running`, the row working, as the press draws it; lost alone) |
+| **m282**, its half needing no words: 1100's Step 0 | Trying-out read a test with everyone at once's own deploys as the person's attempts: *"Under way"*, and a lasting *"Didn't start"* when production's shape could not start | `3efeff0`, `e32ddb4` (a run's window, its start to staging given back, else its end, open while it runs; its instances never an attempt, and dated by the deploy before it; the sentence left for Rich) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1944,6 +1947,85 @@ Not seen: a real run on 7100.
 choice; m285's.
 
 **New:** m283, m284, m285 (*Still true*, above). **m282 left open**, not small (its row says why).
+
+### 2026-10-16 — a twelfth round: m283, and m282's half that needs no new words (`manifest-app-minors12`, the fourth coordinated run's MIN12, mock mode only)
+
+**Who asked:** `manifest-coord6`, the fourth coordinated run's job MIN12 ([`plans/2026-10-16-coordination-4.md`](./plans/2026-10-16-coordination-4.md),
+its row), at Rich's yes to the run's four sets (manifest `4cb1f2c9`: *"a twelfth minors round on the front end (mock mode, no new
+words)"*; his delegation continues, `6c9949a`): the open minors needing **no new words**, M280's m282 and m283 among them if they fit;
+any needing new words or a decision listed for Rich, not built. **Decided by `manifest-coord6` under his delegation** (decision 20 in its
+ledger): **m282 (b)** — build the half needing no words; the sentence saying a test is running goes to Rich. Built in the worktree
+`manifest-app-minors12` on `minors12` from `898aeb3`. Contract 1.10.0, unchanged. **Every other open minor needs new words or a decision**
+(below), so the round is these two.
+
+**Fixed, test-first** (*Already fixed*, above, has the rows):
+- **m283** (`9fcd7ed`): while a test with everyone at once is under way, the Overview's and *Your apps*' band no longer raise the
+  going-live need for its ten minutes. `loadUnderWay` (`going-live/load-rehearsal.tsx`) asks `listLoadRehearsals` only when the row
+  would need them (unmet, a version on trying-out; not a switched-off app, not a launched one), and the newest `running` makes the row
+  working, as the press draws it (`rowsOf`'s `loadUnderWay`); any other row or step still raises the need. Lost alone: a read refused,
+  or unanswered within the client's read deadline, is no run, the need as before; signed out is the shell's. Ten tests: five red first, five
+  guards green by design (the need as before with no run, an ended run or another row; asked only when needed), each red under its
+  control; ten controls red in all.
+- **m282, its half needing no words** (`3efeff0`, at `manifest-coord6`'s ruling (b)): trying-out never reads a load rehearsal's own
+  deploys as the person's last attempt. The case it closes: production's shape could not start on trying-out, so the platform restored
+  the person's set and gave nothing back (`load-run.ts`'s grant and `giveStagingBack`), and the run's failed members — made after the
+  set serving — read *"The last attempt: Didn't start, …"* past the run, pointing at their version; and *"Under way"* for the grant's
+  seconds. The tab reads the app's runs when anything there a deploy made is on its way up or failed (`asksRuns`), and an instance a
+  deploy made **inside a run's window** is never an attempt (`facts.ts`: `windowsOf`, `runOf`, `theirs`). **The window:** from
+  `createdAt` to `takenDownAt`; **for a finished run with `takenDownAt` null (`teardown_failed`), to `finishedAt`** — the platform's
+  own words are *"the next deploy to staging gives it back"*, and that next deploy is the person's, so it must read as an attempt; open
+  while it runs. Trying-out takes no deploy of a person's meanwhile (`LOAD_REHEARSAL_RUNNING`), and the platform writes the run's row
+  under staging's lock before its grant (the review read `release.ts`). **A run's own serving instance is dated by the deploy that put
+  its version there before the run** (the newest listed of that version made before it that did not fail; none listed, the run's
+  start), as FE-63 dates a replacement, so their change that didn't start just before a run is still the last attempt after it.
+  Nine tests red first against `9fcd7ed`'s code (two guards green by design, each red under its control); nine controls red.
+
+**Ours, for Rich — none built.** Left, needing new words: **m282's sentence** — trying-out says nothing while a run holds it; we
+propose the approved refusal's sentence without its last clause: *"A test with everyone at once is running on your trying-out
+address, so nothing new can go on it until it ends, in up to about ten minutes."* (as a status on the tab while `listLoadRehearsals`'
+newest is `running`); **m211**, **m89**, **m91**, **m200**, **m201** (the eleventh round's entry proposes each); **m187** (W5B's three
+options; (a) recommended). Left, needing a decision: **m59**, **m61**, **m75**, **m68's bounding**, **m7**, **m8**, **m128**, **m224**,
+**m205's plan note** (as the eleventh round's entry says); **m284**, **m285** and **the `REHEARSAL_RUNNING` sentence** (M280's
+*Proposed for Rich*); **m25** (FE-20).
+
+**Decided, routine** (the option chosen; the options rejected; what changing course costs):
+- **m283's read only when the row would need them**, not only when it would be the only need (the review's M2): already narrow (an
+  app needing a run, a version on trying-out); asking it beside another need costs one read and keeps the two call sites plain.
+- **m282's read on any trying-out with something a deploy made on its way up or failed**, not gated on the audience (the review's M2):
+  an audience lowered after a run keeps that run's instances, and a gate on the audience would bring its false *"Didn't start"* back.
+  The cost: one more read beside each Preview read of such a tab, every 2 s while their own deploy is under way. *Changing course:* a
+  gate in `asksRuns`, one line.
+- **m282's run-dating fallback** (the deploy before a run no longer listed): the run's start. The review: any date inside the window
+  answers the same, since a person's instance is never inside one.
+
+**The review** (a fresh read-only subagent over `898aeb3..3efeff0`, running nothing): **C1** — `put.test.tsx`'s fake never answered
+the new read, so the Preview was held in that file — found first by the whole suite (3 red, the same in both runs) and fixed (the fake
+answers it, ORIENTATION §7); **no Important** (it checked the windows and the dating against `load-run.ts` and `release.ts`: a run's
+row is written under staging's lock before the grant; `takenDownAt` is null only for `teardown_failed`, after any give-back; recursion
+terminates); **Minors:** M1 (tests that stayed green with their line removed: the two runs' change moved before both; trying-out serving
+alone; signed out on each new read; an unmet row with nothing on trying-out) fixed; M2 ruled above; M3 (a read that never answers holds
+the page until the client's 15-s read deadline) and M4 (the platform lists 20 runs) said in the comments. **Controls for M1's tests:**
+six, each red (`e32ddb4`): signed out swallowed by `loadUnderWay` (the Overview's test, and *Your apps*'), and by `runsOf`; no
+candidate gate; no dating back through a run before; the first window alone; asked for any trying-out.
+
+**The gates:** `pnpm test` at utility priority with four workers (`--maxWorkers=4 --minWorkers=1`: `--maxWorkers` alone is refused by
+our workspace, *"minThreads and maxThreads must not conflict"*), **3963 tests in 128 files** (3939 at `43a50ec`: 24 new), in
+`manifest-coord6`'s quiet slot: run 1 (21:22:58) 3962, **one chance red, m300** (above; the file alone 10/10 across both trees); run 2
+(21:24:32) **3963/3963, clean**. Before it: the first pair (15:49) found the review's C1 (the same 3 red in both runs, fixed); a pair
+at 16:02 ran under a load average past 100 (the machine busy beside it) and lost 7, then 1, to timeouts in five files the round never
+touched — **the A/B** (21:22): those five files 159/159 at `898aeb3` and at `e32ddb4`. `pnpm typecheck`, `pnpm lint`, prettier on
+every file touched: clean. Contract 1.10.0, unchanged.
+
+**The acceptance**, in mock mode, from the worktree on a fresh `.data`, against our mock from the worktree (main's trees stopped by
+pid at `manifest-coord6`'s *"7105 and 7102 are yours"*, 16:13, under FE32-1's HOLD): `check-seeing.sh` 8/8, `check-going-live.sh` 8/8,
+`check-slice.sh` 8/8, `check-describing.sh` 18/18, `check-building.sh` 12/12, `check-together.sh` 10 + 14, `check-keeping.sh` 8 + 12,
+then the mock at `drafted` and `check-clocks.sh` 9/9 (16:18). No `FOREIGN KEY` or `INTERNAL` in our server's log. Kept as
+`app-min12-minors12-acceptance.sqlite`. Main's mock mode restored from the main checkout, no switches, read back (16:18:55). **No walk
+in a browser**: the GO asked none; the band and the tab are held by their tests (jsdom), and mock mode makes no run's instances.
+
+**Not seen:** a real run on 7100 (its grant's failed members, the band during its ten minutes): mock mode streams no run's instances.
+
+**New:** m300 (*Still true*, above): the final suite's one chance red, a test race, filed (decision 17).
 
 ## Accepted as they are, by Rich
 
