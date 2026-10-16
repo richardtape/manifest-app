@@ -73,6 +73,7 @@ const isReplacement = (i: Schemas['InstanceSummary']): boolean =>
  * given back its own shape; one never given back (`teardown_failed`), to its end, since what comes after is a person's
  * deploy (*"the next deploy to staging gives it back"*); open while it runs. Trying-out takes no deploy of a person's
  * meanwhile (`LOAD_REHEARSAL_RUNNING`), so whatever a deploy made inside it is the run's own: never an attempt.
+ * The platform lists an app's newest 20 runs: an older one's instances read as they did before m282.
  */
 type Window = { from: number; to: number }
 

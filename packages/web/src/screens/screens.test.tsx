@@ -854,6 +854,19 @@ describe('Your apps: before your students can use it (Decision 3, moment 10)', (
       expect(warn).toHaveBeenCalled()
       warn.mockRestore()
     })
+
+    it('a session that ends while it reads the runs is the shell’s to say (the review’s M1)', async () => {
+      render(
+        <App
+          platform={{
+            ...mockPlatform(),
+            getLaunchReadiness: () => Promise.resolve(loadUnmet),
+            listLoadRehearsals: () => Promise.reject(refused(401, 'UNAUTHENTICATED')),
+          }}
+        />,
+      )
+      expect(await screen.findByText(words.expired.body)).toBeTruthy()
+    })
   })
 
   it('a checklist that cannot be read: the card as it is, without the line', async () => {

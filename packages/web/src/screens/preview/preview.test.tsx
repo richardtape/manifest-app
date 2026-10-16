@@ -614,6 +614,26 @@ describe('m282: a test with everyone at once’s own deploys on trying-out are n
     await ready()
     await within(panel()).findByText(/^Didn't start/)
     expect(quiet.called('listLoadRehearsals')).toEqual([])
+    cleanup()
+    // Trying-out serving, and nothing else there: nothing a run could have made reads as an attempt (the review's M1).
+    const serving = await open(
+      `/apps/${SLUG}/preview?tab=trying-out`,
+      stage({
+        ...AFTER_A_RUN,
+        instances: { ...AFTER_A_RUN.instances, staging: [THEIRS] },
+      }),
+    )
+    await ready()
+    await within(panel()).findByText(w.facts.same)
+    expect(serving.called('listLoadRehearsals')).toEqual([])
+  })
+
+  it('a session that ends while it reads the runs is the shell’s to say (the review’s M1)', async () => {
+    await open(
+      `/apps/${SLUG}/preview?tab=trying-out`,
+      stage(AFTER_A_RUN, { listLoadRehearsals: () => refused(401, 'UNAUTHENTICATED') }),
+    )
+    expect(await screen.findByText(words.expired.body)).toBeTruthy()
   })
 })
 

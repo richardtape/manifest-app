@@ -71,7 +71,8 @@ export function loadRehearsalRow(
  * m283: WHETHER THE APP'S TEST WITH EVERYONE AT ONCE IS UNDER WAY, for the bands that read the checklist alone (the
  * Overview's and *Your apps*'), so its ten minutes raise no need of theirs. Asked only when its row would need them
  * (unmet, a version on trying-out), from `listLoadRehearsals`' newest, as the press finds one (R2). Lost alone: a
- * read refused is no run, the need as before; signed out is the shell's.
+ * read refused, or unanswered within the client's read deadline (`READ_TIMEOUT_MS`, which the page waits for), is no
+ * run, the need as before; signed out is the shell's.
  */
 export async function loadUnderWay(
   platform: Pick<Platform, 'listLoadRehearsals'>,

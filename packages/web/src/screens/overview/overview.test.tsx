@@ -761,8 +761,28 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
         }),
       )
       await settled(passed)
+      cleanup()
+      // Unmet, and nothing on trying-out: not yet, nobody's to start (the review's M1).
+      const none = await open(
+        `/apps/${SLUG}`,
+        stage({ readiness: { ...met, candidateReleaseId: null } }),
+      )
+      await settled(none)
       expect(s.called('listLoadRehearsals')).toEqual([])
       expect(passed.called('listLoadRehearsals')).toEqual([])
+      expect(none.called('listLoadRehearsals')).toEqual([])
+    })
+
+    it('a session that ends while it reads the runs is the shell’s to say (the review’s M1)', async () => {
+      ours({})
+      await open(
+        `/apps/${SLUG}`,
+        stage(
+          { readiness: loadUnmet() },
+          { listLoadRehearsals: () => refused(401, 'UNAUTHENTICATED') },
+        ),
+      )
+      expect(await screen.findByText(words.expired.body)).toBeTruthy()
     })
   })
 

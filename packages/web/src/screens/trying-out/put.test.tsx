@@ -220,7 +220,8 @@ function stage(start: Partial<World> = {}) {
     runRehearsal: () => new Promise<never>(() => undefined),
     runLoadRehearsal: () => new Promise<never>(() => undefined),
     getLoadRehearsal: () => new Promise<never>(() => undefined),
-    listLoadRehearsals: () => new Promise<never>(() => undefined),
+    // m282: the Preview's trying-out tab reads the app's runs beside an attempt there (ORIENTATION §7: a new read answered).
+    listLoadRehearsals: () => Promise.resolve({ loadRehearsals: [] }),
     getLaunchReadiness: never,
     getLaunchRecords: never,
     getApproval: never,

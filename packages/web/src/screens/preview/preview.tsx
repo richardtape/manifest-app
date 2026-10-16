@@ -102,7 +102,8 @@ async function read(
 
 /**
  * m282: THE APP'S LOAD REHEARSALS, for trying-out's last attempt (a run's own deploys are no attempt).
- * Lost alone: a read refused is none, and the tab reads as before; signed out is the shell's.
+ * Lost alone: a read refused, or unanswered within the client's read deadline (`READ_TIMEOUT_MS`, which
+ * the tab waits for), is none, and the tab reads as before; signed out is the shell's.
  */
 async function runsOf(
   platform: Platform,

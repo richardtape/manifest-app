@@ -677,11 +677,11 @@ describe('m282: a test with everyone at once’s own deploys on trying-out are n
     ).toMatchObject({ words: f.underWay, instanceId: 'i-p' })
   })
 
-  it('two runs: each one’s deploys are its own, and their change that didn’t start between them is still the last attempt', () => {
+  it('two runs: each one’s deploys are its own, and their change that didn’t start before both is still the last attempt (the serving dated back through both; the review’s M1)', () => {
     const theirs = instance('i-s', OLD.id, 'gone', at('22:00'))
     const never1 = instance('i-r1', OLD.id, 'failed', at('22:11'))
     const back1 = instance('i-g1', OLD.id, 'gone', at('22:19'))
-    const tried = instance('i-p', NEW.id, 'failed', at('22:25'))
+    const tried = instance('i-p', NEW.id, 'failed', at('22:05'))
     const never2 = instance('i-r2', OLD.id, 'failed', at('22:31'))
     const back2 = instance('i-g2', OLD.id, 'healthy', at('22:39'), true)
     const list = [back2, never2, tried, back1, never1, theirs]
@@ -690,7 +690,7 @@ describe('m282: a test with everyone at once’s own deploys on trying-out are n
       run(at('22:10'), 'failed', at('22:20')),
     ]
     expect(
-      attemptFact(staging(back2), list, [incident('i-p', at('22:26'))], NOW, TZ, runs),
+      attemptFact(staging(back2), list, [incident('i-p', at('22:06'))], NOW, TZ, runs),
     ).toMatchObject({ failed: true, instanceId: 'i-p' })
   })
 
