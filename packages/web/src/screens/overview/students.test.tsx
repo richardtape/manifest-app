@@ -119,6 +119,7 @@ function stage(world: Partial<World> = {}) {
                 lastSeenAt: LIVE.lastSeenAt,
                 createdAt: LIVE.createdAt,
                 serving: true,
+                replacing: null,
               },
             ]
           : [],

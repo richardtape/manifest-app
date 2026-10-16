@@ -20,6 +20,7 @@ const summary = (
   lastSeenAt: null,
   createdAt: '2026-09-29T05:00:00.000Z',
   serving,
+  replacing: null,
 })
 const states = (instance: { state: State } | null) =>
   stationsOf(instance).map((s) => `${s.key}:${s.state}`)

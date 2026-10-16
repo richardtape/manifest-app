@@ -386,6 +386,7 @@ describe('our deadline cut the wait (F5’s M1), and a page left meanwhile (the 
     lastSeenAt: '2026-10-01T19:01:00.000Z',
     createdAt: '2026-10-01T19:00:00.000Z',
     serving: true,
+    replacing: null,
   }
 
   it('cut by our deadline: read on, every second, to the new instance’s own end', async () => {

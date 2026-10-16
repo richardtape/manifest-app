@@ -332,9 +332,9 @@ try {
   sent[DRAFT.projectId] = []
   replay(DRAFT.projectId, [])
 
-  // A change that didn't go live, on each app; someone added to the live one by Alice. In the
-  // platform's order for a deploy that failed (contract 1.9.0 tells an exit's Incident by it): its
-  // instance failed, then the Incident on it, both naming who deployed.
+  // A change that didn't go live, on each app; someone added to the live one by Alice. As the
+  // platform sends a deploy that failed (contract 1.10.0, FE-62): its instance failed, then the
+  // Incident on it saying it is a deploy's, nobody's replacement, both naming who deployed.
   const failedDeploy = (projectId: string) => {
     const instanceId = randomUUID()
     const releaseId = randomUUID()
@@ -348,7 +348,13 @@ try {
       projectId,
       eventOf(
         'instance.failed',
-        { environment: 'production', instanceId, releaseId, state: 'failed' },
+        {
+          environment: 'production',
+          instanceId,
+          releaseId,
+          state: 'failed',
+          replacing: null,
+        },
         new Date(),
         by,
       ),
@@ -357,7 +363,14 @@ try {
       projectId,
       eventOf(
         'incident.opened',
-        { environment: 'production', incidentId: randomUUID(), instanceId, releaseId },
+        {
+          environment: 'production',
+          incidentId: randomUUID(),
+          instanceId,
+          releaseId,
+          cause: 'deploy',
+          replacing: null,
+        },
         new Date(),
         by,
       ),

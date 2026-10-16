@@ -72,6 +72,7 @@ const summary = (
   lastSeenAt: null,
   createdAt: '2026-09-30T18:59:00.000Z',
   serving: false,
+  replacing: null,
 })
 /** An earlier start on the live setup, failed, listed before the press. */
 const OLD = summary('i-old', 'failed')

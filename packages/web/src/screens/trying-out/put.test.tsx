@@ -71,6 +71,7 @@ const summary = (
   // Made when its version was, the order F4's flows produce (FE-38: contract 1.5.0).
   createdAt: RELEASES.find((r) => r.id === releaseId)!.createdAt,
   serving,
+  replacing: null,
 })
 const bare = (i: Schemas['InstanceSummary']): Schemas['Instance'] => ({
   id: i.id,

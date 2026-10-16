@@ -107,6 +107,7 @@ const summary = (
   lastSeenAt: state === 'healthy' ? '2026-09-30T18:59:00.000Z' : null,
   createdAt: '2026-09-30T18:59:00.000Z',
   serving,
+  replacing: null,
 })
 const bare = (i: Schemas['InstanceSummary']): Schemas['Instance'] => ({
   id: i.id,

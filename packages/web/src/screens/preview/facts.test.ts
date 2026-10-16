@@ -45,6 +45,7 @@ const instance = (
   lastSeenAt: state === 'healthy' ? '2026-09-28T23:10:00.000Z' : null,
   createdAt: made,
   serving,
+  replacing: null,
 })
 const env = (
   kind: Schemas['Environment']['kind'],
@@ -92,6 +93,7 @@ const incident = (instanceId: string, createdAt: string): Schemas['Incident'] =>
   diffSinceHealthy: '',
   createdAt,
   cause: 'deploy',
+  replacing: null,
   prompt: '',
 })
 const NOW = new Date('2026-09-28T23:14:00.000Z')
