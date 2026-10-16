@@ -11,6 +11,7 @@ import { TroubleNotice, type Trouble } from '../trouble.js'
 import { asServed } from '../your-apps/model.js'
 import { Hostname } from '../your-apps/your-apps.js'
 import {
+  asksRuns,
   attemptFact,
   needsIncidents,
   releasesToRead,
@@ -66,9 +67,10 @@ async function read(
       const tab = TABS.find((t) => KIND[t] === env.kind)
       if (tab === undefined) return undefined
       const { instances } = await platform.listInstances(env.id)
-      const read = await Promise.allSettled(
-        releasesToRead(env).map((id) => platform.getRelease(id)),
-      )
+      const [read, runs] = await Promise.all([
+        Promise.allSettled(releasesToRead(env).map((id) => platform.getRelease(id))),
+        asksRuns(env, instances) ? runsOf(platform, projectId) : [],
+      ])
       for (const r of read)
         if (r.status === 'rejected') {
           const refusal = refusalOf(r.reason)
@@ -80,7 +82,7 @@ async function read(
           r.status === 'fulfilled' ? [[r.value.id, r.value] as const] : [],
         ),
       )
-      const incidents = needsIncidents(env, instances)
+      const incidents = needsIncidents(env, instances, runs)
         ? (await platform.listIncidents(env.id)).incidents
         : []
       const release =
@@ -90,12 +92,30 @@ async function read(
         {
           env,
           serving: servingFact(env, release, timeZone),
-          attempt: attemptFact(env, instances, incidents, now, timeZone),
+          attempt: attemptFact(env, instances, incidents, now, timeZone, runs),
         },
       ]
     }),
   )
   return Object.fromEntries(addresses.filter((a) => a !== undefined))
+}
+
+/**
+ * m282: THE APP'S LOAD REHEARSALS, for trying-out's last attempt (a run's own deploys are no attempt).
+ * Lost alone: a read refused is none, and the tab reads as before; signed out is the shell's.
+ */
+async function runsOf(
+  platform: Platform,
+  projectId: string,
+): Promise<Schemas['LoadRehearsal'][]> {
+  try {
+    return (await platform.listLoadRehearsals(projectId)).loadRehearsals
+  } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal.kind === 'signed-out') throw error
+    if (refusal.kind === 'refused') console.warn(refusedLine(refusal))
+    return []
+  }
 }
 
 /**

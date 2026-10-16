@@ -1,4 +1,5 @@
 import type { Schemas } from '@manifest/contract'
+import { fixtures } from '@manifest/mock'
 import { describe, expect, it } from 'vitest'
 import { words } from '../../words.js'
 import {
@@ -553,5 +554,154 @@ describe('contract 1.10.0 (FE-63): the platform’s replacement of a member that
         TZ,
       ),
     ).toMatchObject({ words: f.underWay, instanceId: 'i-2' })
+  })
+})
+
+describe('m282: a test with everyone at once’s own deploys on trying-out are never an attempt', () => {
+  /**
+   * A load rehearsal on trying-out: from its start to staging given back its own shape (`takenDownAt`), its end when it
+   * never was, and open while it runs. Trying-out takes no deploy of a person's meanwhile (`LOAD_REHEARSAL_RUNNING`).
+   */
+  const run = (
+    from: string,
+    state: Schemas['LoadRehearsal']['state'],
+    takenDownAt: string | null,
+    finishedAt: string | null = takenDownAt,
+  ): Schemas['LoadRehearsal'] => ({
+    ...fixtures.LOAD_REHEARSAL_RUNNING,
+    id: `run-${from}`,
+    releaseId: OLD.id,
+    state,
+    createdAt: from,
+    finishedAt,
+    takenDownAt,
+    pollAfterSeconds: state === 'running' ? 10 : null,
+  })
+  const staging = (serving: Schemas['InstanceSummary'] | null) => env('staging', serving)
+
+  it('a run under way (open to now): its deploy on its way up is not "Under way"; the one serving is the same version', () => {
+    const theirs = instance('i-s', OLD.id, 'healthy', at('22:15'), true)
+    const shape = instance('i-r', OLD.id, 'starting', at('23:12'))
+    const list = [shape, theirs]
+    // Without the run read, it reads as theirs (what m282 found).
+    expect(attemptFact(staging(theirs), list, [], NOW, TZ)).toMatchObject({
+      words: f.underWay,
+    })
+    expect(
+      attemptFact(staging(theirs), list, [], NOW, TZ, [
+        run(at('23:10'), 'running', null),
+      ]),
+    ).toEqual({
+      words: f.same,
+      tone: 'steady',
+      failed: false,
+      instanceId: 'i-s',
+      incidentId: null,
+    })
+  })
+
+  it('a run’s deploy that never started (production’s shape could not start; theirs restored, nothing given back) is not "Didn’t start", and needs no Incident read', () => {
+    const theirs = instance('i-s', OLD.id, 'healthy', at('22:15'), true)
+    const never1 = instance('i-r1', OLD.id, 'failed', at('22:31'))
+    const never2 = instance('i-r2', OLD.id, 'failed', at('22:31'))
+    const list = [never1, never2, theirs]
+    const runs = [run(at('22:30'), 'failed', at('22:32'))]
+    // Without the run read, its members read as their change that didn't start (what m282 found).
+    expect(needsIncidents(staging(theirs), list)).toBe(true)
+    expect(attemptFact(staging(theirs), list, [], NOW, TZ)).toMatchObject({
+      failed: true,
+    })
+    expect(needsIncidents(staging(theirs), list, runs)).toBe(false)
+    expect(
+      attemptFact(staging(theirs), list, [incident('i-r1', at('22:32'))], NOW, TZ, runs),
+    ).toEqual({
+      words: f.same,
+      tone: 'steady',
+      failed: false,
+      instanceId: 'i-s',
+      incidentId: null,
+    })
+  })
+
+  it('their own change that didn’t start just before the run is still the last attempt after it: the run’s serving is dated by the deploy before it', () => {
+    const theirs = instance('i-s', OLD.id, 'gone', at('22:15'))
+    const tried = instance('i-p', NEW.id, 'failed', '2026-09-28T22:29:59.000Z')
+    const shape = instance('i-r', OLD.id, 'gone', at('22:31'))
+    const back = instance('i-g', OLD.id, 'healthy', at('22:44'), true)
+    const list = [back, shape, tried, theirs]
+    const runs = [run(at('22:30'), 'passed', at('22:45'))]
+    expect(needsIncidents(staging(back), list, runs)).toBe(true)
+    expect(
+      attemptFact(staging(back), list, [incident('i-p', at('22:30'))], NOW, TZ, runs),
+    ).toMatchObject({ failed: true, instanceId: 'i-p', incidentId: 'incident-i-p' })
+    // The deploy before it no longer listed: dated by the run's start, as `madeAt` dates one.
+    expect(
+      attemptFact(staging(back), [back, shape, tried], [], NOW, TZ, runs),
+    ).toMatchObject({ words: f.same, instanceId: 'i-g' })
+  })
+
+  it('their redeploy of the same version that didn’t start, just before the run, is still the last attempt: the run’s serving is dated by one that served', () => {
+    const theirs = instance('i-s', OLD.id, 'gone', at('22:15'))
+    const again = instance('i-p', OLD.id, 'failed', at('22:28'))
+    const back = instance('i-g', OLD.id, 'healthy', at('22:44'), true)
+    const runs = [run(at('22:30'), 'passed', at('22:45'))]
+    expect(
+      attemptFact(staging(back), [back, again, theirs], [], NOW, TZ, runs),
+    ).toMatchObject({ failed: true, instanceId: 'i-p' })
+  })
+
+  it('their own deploy just after staging was given back is an attempt: under way, or didn’t start', () => {
+    const back = instance('i-g', OLD.id, 'healthy', at('22:44'), true)
+    const runs = [run(at('22:30'), 'passed', at('22:45'))]
+    const after = (state: Schemas['Instance']['state']) =>
+      instance('i-p', NEW.id, state, '2026-09-28T22:45:01.000Z')
+    expect(
+      attemptFact(staging(back), [after('starting'), back], [], NOW, TZ, runs),
+    ).toMatchObject({ words: f.underWay, instanceId: 'i-p' })
+    expect(
+      attemptFact(staging(back), [after('failed'), back], [], NOW, TZ, runs),
+    ).toMatchObject({ failed: true, instanceId: 'i-p' })
+  })
+
+  it('a run that ended with staging never given back (`takenDownAt` null): its window closes at its end, so the next deploy, theirs, is an attempt', () => {
+    const shape = instance('i-r1', OLD.id, 'healthy', at('22:31'), true)
+    const never = instance('i-r2', OLD.id, 'failed', at('22:32'))
+    const runs = [run(at('22:30'), 'teardown_failed', null, at('22:44'))]
+    expect(attemptFact(staging(shape), [never, shape], [], NOW, TZ, runs)).toMatchObject({
+      words: f.same,
+      instanceId: 'i-r1',
+    })
+    const theirs = instance('i-p', NEW.id, 'starting', at('23:13'))
+    expect(
+      attemptFact(staging(shape), [theirs, never, shape], [], NOW, TZ, runs),
+    ).toMatchObject({ words: f.underWay, instanceId: 'i-p' })
+  })
+
+  it('two runs: each one’s deploys are its own, and their change that didn’t start between them is still the last attempt', () => {
+    const theirs = instance('i-s', OLD.id, 'gone', at('22:00'))
+    const never1 = instance('i-r1', OLD.id, 'failed', at('22:11'))
+    const back1 = instance('i-g1', OLD.id, 'gone', at('22:19'))
+    const tried = instance('i-p', NEW.id, 'failed', at('22:25'))
+    const never2 = instance('i-r2', OLD.id, 'failed', at('22:31'))
+    const back2 = instance('i-g2', OLD.id, 'healthy', at('22:39'), true)
+    const list = [back2, never2, tried, back1, never1, theirs]
+    const runs = [
+      run(at('22:30'), 'failed', at('22:40')),
+      run(at('22:10'), 'failed', at('22:20')),
+    ]
+    expect(
+      attemptFact(staging(back2), list, [incident('i-p', at('22:26'))], NOW, TZ, runs),
+    ).toMatchObject({ failed: true, instanceId: 'i-p' })
+  })
+
+  it('with nothing serving, a run’s newer instance does not make their earlier failure no last attempt (m22)', () => {
+    const tried = instance('i-p', NEW.id, 'failed', at('22:25'))
+    const shape = instance('i-r', OLD.id, 'gone', at('22:31'))
+    const runs = [run(at('22:30'), 'abandoned', at('22:33'))]
+    expect(attemptFact(staging(null), [shape, tried], [], NOW, TZ)).toBeNull()
+    expect(attemptFact(staging(null), [shape, tried], [], NOW, TZ, runs)).toMatchObject({
+      failed: true,
+      instanceId: 'i-p',
+    })
   })
 })

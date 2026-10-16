@@ -69,26 +69,81 @@ const isReplacement = (i: Schemas['InstanceSummary']): boolean =>
   typeof i.replacing === 'string'
 
 /**
+ * m282: WHEN A TEST WITH EVERYONE AT ONCE HAD TRYING-OUT (a load rehearsal, contract 1.10.0): from its start to staging
+ * given back its own shape; one never given back (`teardown_failed`), to its end, since what comes after is a person's
+ * deploy (*"the next deploy to staging gives it back"*); open while it runs. Trying-out takes no deploy of a person's
+ * meanwhile (`LOAD_REHEARSAL_RUNNING`), so whatever a deploy made inside it is the run's own: never an attempt.
+ */
+type Window = { from: number; to: number }
+
+function windowsOf(runs: readonly Schemas['LoadRehearsal'][]): Window[] {
+  return runs.map((run) => {
+    const from = Date.parse(run.createdAt)
+    const end = run.takenDownAt ?? run.finishedAt
+    return {
+      from,
+      to: end !== null ? Date.parse(end) : run.state === 'running' ? Infinity : from,
+    }
+  })
+}
+
+/** m282: the run whose window an instance a deploy made falls in; a replacement is the platform's (FE-63). */
+function runOf(
+  instance: Pick<Schemas['InstanceSummary'], 'createdAt'> & { replacing?: string | null },
+  windows: readonly Window[],
+): Window | undefined {
+  if (typeof instance.replacing === 'string') return undefined
+  const made = Date.parse(instance.createdAt)
+  return windows.find((w) => made >= w.from && made <= w.to)
+}
+
+/** A person's own deploy: neither the platform's replacement (FE-63) nor a test with everyone at once's (m282). */
+const theirs = (i: Schemas['InstanceSummary'], windows: readonly Window[]): boolean =>
+  !isReplacement(i) && runOf(i, windows) === undefined
+
+/**
  * FE-63: WHEN AN INSTANCE WAS PUT THERE, by the deploy a person made: a replacement's own date is the
  * platform's, so its `replacing` is followed back through the listed instances to one a deploy made.
- * Where the chain leaves the list, the last date read.
+ * Where the chain leaves the list, the last date read. **m282:** a test with everyone at once's own
+ * instance is dated the same way, by the deploy that put its version there before the run (the newest
+ * listed of that version made before it that did not fail); none listed, the run's start.
  */
 function madeAt(
-  instance: Pick<Schemas['Instance'], 'id' | 'createdAt'>,
+  instance: Pick<Schemas['Instance'], 'id' | 'createdAt' | 'releaseId'>,
   instances: Schemas['InstanceSummary'][],
+  windows: readonly Window[] = [],
 ): number {
   const byId = new Map(instances.map((i) => [i.id, i]))
   const seen = new Set([instance.id])
-  let made = Date.parse(instance.createdAt)
+  let last: Pick<Schemas['InstanceSummary'], 'createdAt' | 'releaseId'> & {
+    replacing?: string | null
+  } = byId.get(instance.id) ?? instance
   let next = byId.get(instance.id)
   while (next !== undefined && typeof next.replacing === 'string') {
     const replaced = byId.get(next.replacing)
     if (replaced === undefined || seen.has(replaced.id)) break
     seen.add(replaced.id)
-    made = Date.parse(replaced.createdAt)
+    last = replaced
     next = replaced
   }
-  return made
+  const run = runOf(last, windows)
+  if (run === undefined) return Date.parse(last.createdAt)
+  const before = instances
+    .filter(
+      (i) =>
+        i.releaseId === last.releaseId &&
+        i.state !== 'failed' &&
+        !isReplacement(i) &&
+        Date.parse(i.createdAt) < run.from,
+    )
+    .reduce<Schemas['InstanceSummary'] | undefined>(
+      (newest, i) =>
+        newest === undefined || Date.parse(i.createdAt) > Date.parse(newest.createdAt)
+          ? i
+          : newest,
+      undefined,
+    )
+  return before === undefined ? run.from : madeAt(before, instances, windows)
 }
 
 /**
@@ -102,13 +157,18 @@ function after(
   failed: Schemas['InstanceSummary'],
   serving: Schemas['Instance'] | null,
   instances: Schemas['InstanceSummary'][],
+  windows: readonly Window[],
 ): boolean {
+  // m282: a test with everyone at once's own instance is no newer attempt.
   if (serving === null)
     return instances.every(
-      (i) => i.id === failed.id || Date.parse(failed.createdAt) > madeAt(i, instances),
+      (i) =>
+        i.id === failed.id ||
+        runOf(i, windows) !== undefined ||
+        Date.parse(failed.createdAt) > madeAt(i, instances, windows),
     )
   if (failed.id === serving.id) return true
-  return Date.parse(failed.createdAt) > madeAt(serving, instances)
+  return Date.parse(failed.createdAt) > madeAt(serving, instances, windows)
 }
 
 /**
@@ -119,7 +179,8 @@ function after(
  * - else the newest failure made after the one serving (or with nothing serving) is the last
  *   attempt; its time is its incident's, once written;
  * - else the one serving was the last to go there.
- * The platform's replacement of a member that stopped is none of these (FE-63).
+ * The platform's replacement of a member that stopped is none of these (FE-63), nor is a test with
+ * everyone at once's own deploy on trying-out (m282: `runs`, the app's load rehearsals, read on that tab).
  * Null when nothing was ever tried.
  */
 export function attemptFact(
@@ -128,8 +189,10 @@ export function attemptFact(
   incidents: Schemas['Incident'][],
   now: Date,
   timeZone?: string,
+  runs: readonly Schemas['LoadRehearsal'][] = [],
 ): Attempt | null {
-  const rising = instances.find((i) => !isReplacement(i) && UNDER_WAY.has(i.state))
+  const windows = windowsOf(runs)
+  const rising = instances.find((i) => theirs(i, windows) && UNDER_WAY.has(i.state))
   if (rising !== undefined)
     return {
       words: f.underWay,
@@ -149,9 +212,9 @@ export function attemptFact(
     .filter(
       (i) =>
         i.state === 'failed' &&
-        !isReplacement(i) &&
+        theirs(i, windows) &&
         !stopped.has(i.id) &&
-        after(i, env.instance, instances),
+        after(i, env.instance, instances, windows),
     )
     .reduce<Schemas['InstanceSummary'] | undefined>(
       (newest, i) =>
@@ -201,16 +264,35 @@ export function releasesToRead(env: Schemas['Environment']): string[] {
 export function needsIncidents(
   env: Schemas['Environment'],
   instances: Schemas['InstanceSummary'][],
+  runs: readonly Schemas['LoadRehearsal'][] = [],
 ): boolean {
   const serving = env.instance
+  const windows = windowsOf(runs)
   // The one serving, failed, is read whatever made it: a replacement that served, then stopped, is
   // told by its Incident (the review's I1).
   return (
-    !instances.some((i) => !isReplacement(i) && UNDER_WAY.has(i.state)) &&
+    !instances.some((i) => theirs(i, windows) && UNDER_WAY.has(i.state)) &&
     instances.some(
       (i) =>
         i.state === 'failed' &&
-        (i.id === serving?.id || (!isReplacement(i) && after(i, serving, instances))),
+        (i.id === serving?.id ||
+          (theirs(i, windows) && after(i, serving, instances, windows))),
+    )
+  )
+}
+
+/**
+ * m282: whether trying-out must read the app's load rehearsals to say its last attempt: something
+ * there a deploy made is on its way up or failed, which a run's own would otherwise read as theirs.
+ */
+export function asksRuns(
+  env: Schemas['Environment'],
+  instances: Schemas['InstanceSummary'][],
+): boolean {
+  return (
+    env.kind === 'staging' &&
+    instances.some(
+      (i) => !isReplacement(i) && (UNDER_WAY.has(i.state) || i.state === 'failed'),
     )
   )
 }

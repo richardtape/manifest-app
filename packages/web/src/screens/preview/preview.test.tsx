@@ -128,6 +128,8 @@ type World = {
   records?: Schemas['LaunchRecords']
   /** F5b: the checklist, for an app that signs nobody in (the mock's own when not given). */
   readiness?: Schemas['LaunchReadiness'] | 'never'
+  /** m282: the app's load rehearsals, the newest first (none when not given). */
+  runs?: Schemas['LoadRehearsal'][]
 }
 const A_FAILED_ATTEMPT: World = {
   instances: { sandbox: [FAILED, SERVING], staging: [], production: [] },
@@ -184,7 +186,9 @@ function stage(
     runRehearsal: () => new Promise<never>(() => undefined),
     runLoadRehearsal: () => new Promise<never>(() => undefined),
     getLoadRehearsal: () => new Promise<never>(() => undefined),
-    listLoadRehearsals: () => new Promise<never>(() => undefined),
+    listLoadRehearsals: answer('listLoadRehearsals', () => ({
+      loadRehearsals: world.runs ?? [],
+    })),
     getLaunchReadiness:
       world.readiness === 'never'
         ? never
@@ -541,6 +545,75 @@ describe('the two facts', () => {
     expect(await within(panel()).findByText(w.facts.nothingDraft)).toBeTruthy()
     expect(within(panel()).queryByText(w.tryItAs)).toBeNull()
     expect(within(panel()).queryByRole('link', { name: w.open })).toBeNull()
+  })
+})
+
+describe('m282: a test with everyone at once’s own deploys on trying-out are never an attempt', () => {
+  /**
+   * A run from 22:30 whose grant never started (production's shape could not start on trying-out): its members failed,
+   * theirs restored and serving, nothing to give back (the platform's `giveStagingBack`), ended 22:32.
+   */
+  const made = (
+    id: string,
+    releaseId: string,
+    state: Schemas['Instance']['state'],
+    createdAt: string,
+    serving = false,
+  ): Schemas['InstanceSummary'] => ({
+    ...summary(id, 'staging', releaseId, state, serving),
+    createdAt,
+  })
+  const THEIRS = made('s-1', OLD.id, 'healthy', '2026-09-28T22:15:00.000Z', true)
+  const NEVER = made('s-r', OLD.id, 'failed', '2026-09-28T22:31:00.000Z')
+  const RUN: Schemas['LoadRehearsal'] = {
+    ...fixtures.LOAD_REHEARSAL_FAILED,
+    projectId: PROJECT.id,
+    releaseId: OLD.id,
+    createdAt: '2026-09-28T22:30:00.000Z',
+    finishedAt: '2026-09-28T22:32:00.000Z',
+    takenDownAt: '2026-09-28T22:32:00.000Z',
+  }
+  const AFTER_A_RUN: World = {
+    instances: { sandbox: [SERVING], staging: [NEVER, THEIRS], production: [] },
+    incidents: {
+      sandbox: [],
+      staging: [{ ...INCIDENT, id: 'incident-r', instanceId: 's-r' }],
+      production: [],
+    },
+    runs: [RUN],
+  }
+
+  it('a run’s deploy that never started is not "Didn’t start" on trying-out: the same version, read once from the app’s runs', async () => {
+    const s = await open(`/apps/${SLUG}/preview?tab=trying-out`, stage(AFTER_A_RUN))
+    await ready()
+    expect(await within(panel()).findByText(w.facts.same)).toBeTruthy()
+    expect(wordsOn(panel())).not.toContain("Didn't start")
+    expect(s.called('listLoadRehearsals')).toEqual([[PROJECT.id]])
+    // Nothing of the person's failed there: no Incident is read.
+    expect(s.called('listIncidents')).toEqual([])
+  })
+
+  it('the runs cannot be read: lost alone, trying-out reads as before, and the page is not held', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await open(
+      `/apps/${SLUG}/preview?tab=trying-out`,
+      stage(AFTER_A_RUN, { listLoadRehearsals: () => refused(500, 'INTERNAL') }),
+    )
+    await ready()
+    expect(await within(panel()).findByText(/^Didn't start/)).toBeTruthy()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('asked on trying-out alone, and only when something there could be an attempt', async () => {
+    // A failed draft, and trying-out serving with nothing else: nothing to ask.
+    const quiet = await open(
+      `/apps/${SLUG}/preview`,
+      stage({ ...A_FAILED_ATTEMPT, runs: [RUN] }),
+    )
+    await ready()
+    await within(panel()).findByText(/^Didn't start/)
+    expect(quiet.called('listLoadRehearsals')).toEqual([])
   })
 })
 
