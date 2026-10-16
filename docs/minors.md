@@ -15,7 +15,8 @@ needed no new words; m160 found already fixed; m178 written up as FE-59), and ni
 second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m179, each with new words of ours; m177 written up
 as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4), and forty-six in an
 eleventh (2026-10-14, the third coordinated run's MIN11: today's m204–m223 but m211, and the older ones needing no new words; m24 found
-already fixed; m199 written up as FE-63): see* Already fixed *and its dated entries.*
+already fixed; m199 written up as FE-63), and m199 and m262 by the platform's 1.10.0 landing (2026-10-15, the third coordinated run's
+1100): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -188,7 +189,6 @@ over `38f6f1b..3ba0cab`; its dated entry, below).
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m199 | W4's review, Minor 8 | **A replacement that failed is the students' tab's last attempt**: *"Didn't start, … Nobody lost anything."*, while our server calls the same Incident nobody's change; `cause: deploy` cannot tell a replacement's failed deploy from a person's. FE-62's second half marks a replacement on its events only, which the page never reads: **written up as FE-63** (the eleventh round, `0b53175`), asking the instance or its Incident to say so. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | L | faculty-visible |
 
 **From W7, owners told once when their app runs one copy short** (`manifest-app-w7`, 2026-10-14, the second coordinated run; its
 dated entry, below, and the addendum to [`research/2026-10-14-contract-190-adoption.md`](./research/2026-10-14-contract-190-adoption.md)).
@@ -222,7 +222,15 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m262 | W5B's kill | **The platform's replacement reads as *the last attempt* while it starts**: a `class` app's member killed, the platform deployed the set again (naming nobody), and for ~30 s the Overview read *"The last attempt: Under way, started a moment ago."* with *"Two facts, not one. The older version keeps answering until a new one proves it can."* — nobody had asked for anything (W4's Decision 1: an exit replaced is told by nothing). Then *"The same version. It's the one answering."* For **1100**: FE-62's *a replacement's deploy says it is one* lets the facts skip it. | `web/src/screens/preview/facts.ts` (`attemptFact`); the Overview's two facts. | S | faculty-visible |
+
+**From 1100, contract 1.10.0 adopted** (`manifest-app-1100`, 2026-10-15, the third coordinated run; its dated entry, below, and
+[`research/2026-10-15-contract-1100-adoption.md`](./research/2026-10-15-contract-1100-adoption.md), whose *Proposed for Rich* has the words)
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m280 | 1100's Step 0, Decision 8 | **Going live's load rehearsal has nothing to press once B's Task 6 lands**: a large course's or a public app's `load-rehearsal` item answers `unmet` (manifest `30aa352`) where it answered `not_built`, and the row reads *"not yet · us, in minutes · We pretend to be your whole class arriving together."* — though only the person (or an administrator, in the console) runs it (`runLoadRehearsal`, in their session, stepped up): the launch is held with no way through on our page. A press on the dry run's pattern, new words proposed. **For Rich** (put to `manifest-coord5`, 21:41). | `packages/web/src/screens/going-live/checklist.ts` (`load-rehearsal`), `words.ts` (`goingLive.rows.loadRehearsal`). | L | faculty-visible |
+| m281 | 1100's Step 0, Decision 9 | **A load rehearsal running is said as a failed press**: `LOAD_REHEARSAL_RUNNING` (1.10.0) on trying-out's press (a deploy to staging) and on the dry run's reads *"We couldn't do that just now. Nothing is lost."* with a reference, and reports a problem where none is ours; `load_rehearsal.completed` is no line in *what happened*. Words proposed; with m280. | `packages/web/src/screens/trying-out/put.tsx` (`refusedDeploy`), `going-live/dry-run.tsx` (`refused`), `server/src/keeping/happenings.ts` (`happeningOf`). | S | faculty-visible |
+| m282 | 1100's Step 0 | **The Preview's trying-out tab reads a load rehearsal's own deploys as attempts**: the run gives staging production's count and then its own shape back by deploys of its own (`replacing: null`), so for their seconds the tab says *"The last attempt: Under way"*, and nothing says a test is running or that nothing new can go there until it ends. With m280. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -420,6 +428,7 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | **m92**, **m111**: F6b's reviews | People's and Agents' repeated presses shared one accessible name | `d43c69d`, `dc73194` (the member's or the agent's name, visually hidden after a space; re-proved on 7100 by `together-7100.ts`, each pressed by its whole name: *No Reading helper*, *Revoke Reading helper*, *Take off Test Colleague*) |
 | **m261**: W5B's walk (found) | The Preview's *For your students* said *"Not live yet"* on a launched app, since F4 | `a91d498` |
 | **m260**: W5B's walk (found) | The intake's names were sentences, their addresses cut mid-phrase | `1483686`, `dc73194` (the review's I3: a name too long for its address is left out, the rest stand; refused only when fewer than three are whole) |
+| **m199**, **m262**: W4's review, Minor 8; W5B's kill | A replacement that never started read *"Didn't start"*; one starting read *"The last attempt: Under way"* | `d688f1f` (FE-63, contract 1.10.0: a replacement is never an attempt; the set serving dated by the deploy its replacements began from) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1877,6 +1886,28 @@ lint, format clean; merged at `dc73194`. The seven in mock mode on a fresh datab
 18/18, building 12/12, together 10 + 14, keeping 8 + 12), kept as `app-w5b-walk2-acceptance.sqlite`; `check-clocks.sh` not run (no clock
 code changed). The walk's edge database kept as `app-w5b-walk2-edge.sqlite`. **No new words built.** For Rich: m187's three options
 (W5B recommended (a)), the review's M1 and M3, and `muddiest-point` (launched, kept; orphaned by P11's L1 truncation at 11:26).
+
+### 2026-10-15 — 1100: m199 and m262 closed by contract 1.10.0's landing; FE-62 read by our keeper (`manifest-app-1100`, the third coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord5`, the third coordinated run's job 1100 (`plans/2026-10-14-coordination-3.md`, its row): contract
+1.10.0 adopted (B's Task 5, manifest `2258937e`, its sitting closed at `e4266878`). Rich's decisions: manifest's
+`docs/superpowers/2026-09-30-decisions.md`, the entry of 2026-10-14 ~18:34 and `6c9949a` (*"Contract 1.10.0 adopted"*; his delegation
+continuing). The record: [`research/2026-10-15-contract-1100-adoption.md`](./research/2026-10-15-contract-1100-adoption.md).
+
+**Closed** (test-first, each red against the code before it; `d688f1f`):
+- **m199** (FE-63 landed): the platform's replacement that never started is no *"Didn't start"* on the Preview or the Overview, and
+  needs no Incident read.
+- **m262** (FE-63 landed): a replacement starting is no *"The last attempt: Under way"*: a `class` app's rest still answering reads
+  *"The same version. It's the one answering."* throughout.
+
+Beside them, with no minor: a person's change that didn't start before a replacement now serving is still the last attempt; a replacement
+that served, then stopped, still reads *"It answered, then stopped."* (the review's I1, a regression of the first cut); a press's own new
+instance is never a replacement; and our keeper reads FE-62 (`33a5295`): a person's deploy the platform finished after its restart is
+told as a change that didn't go live at last.
+
+**Ours, for Rich:** no new words built. Proposed, unbuilt: the load rehearsal's row, its refusal and its line (m280, m281).
+
+**New:** m280, m281, m282 (*Still true*, above).
 
 ## Accepted as they are, by Rich
 

@@ -125,3 +125,50 @@ same `Manifest-Admin-Reason` now replays instead of `409` — we never send that
    ones from m280), this record's *What was built*.
 5. A fresh review; the gates (`pnpm test` twice under FREE, typecheck, lint, format on our files); the acceptance scripts in mock mode
    under a 7105 grant.
+
+## What was built
+
+- **`a120353` — Task 1, 1.10.0's shapes** (Decision 7): `replacing: null` on the nine fixtures `pnpm typecheck` named (21:34: 9 errors,
+  web only; 0 at this commit); `check-keeping.ts` sends a failed deploy as the platform now does.
+- **`33a5295` — Task 2, the keeper reads FE-62** (Decisions 1–4, and the review's M2): `causeOf` and `isReplacement` in
+  `keeping/happenings.ts`; `productionSet`'s `isChange` (`cause: deploy` and `replacing: null`, whoever it names), its replacing (a
+  deploy's start or failure that says `replacing`; **an exit's Incident, `cause: exit`, starts it too** — the review's M2: its
+  `instance.exited` missed, a fall in the backoff was offered *[Start it again]*), its stop (`exit_stopped`, said with the exit unheard;
+  an exit's Incident marks its member heard stopping and dates the stop; stopped at the exit, re-dated by the exit itself, W7's Decision
+  11); `exitIncidentIn` (m198) and `exitedOf` (m202) read an exit's Incident as its exit. The order and the actor stay for an event
+  without the keys, exactly as before (the review checked each path reduces to the parent's).
+- **`d688f1f` — Task 3, the page reads FE-63** (Decisions 5, 6, and the review's I1 and M3): `isReplacement` and `madeAt` in
+  `screens/preview/facts.ts`; `attemptFact` and `needsIncidents` pass over replacements (**m199**, **m262**); `after` dates the set
+  serving — and, with nothing serving, every instance — by the deploy its replacements began from; **the one serving, failed, is read
+  whatever made it** (the review's I1: the first cut read a replacement that served, then stopped, as *"The same version. It's the one
+  answering."*, beside *"Your students can't reach it"*); `newestAttempt` passes over a replacement. An instance with no `replacing` at
+  all (an older mock's) is a deploy's.
+- **`8dc008c`** — Decision 1 corrected to the code (the review's M1).
+
+The code was written under the HOLD (21:34–22:20) as checkpoint commits, tests before code, proved at FREE and squashed into the commits
+above with the proven tree unchanged (`git diff` empty).
+
+## The review
+
+A fresh read-only review (a subagent of this session, under the HOLD: no tests run) of `b85ffc9..51fe87d`: **no Critical. One Important —
+I1**, above, a regression of the first cut (fixed). **Minor**: M1 the doc and the code read `cause` differently (the doc corrected); M2
+an exit's Incident with its exit missed did not start replacing (fixed); M3 the `serving === null` branch untested and dated replacements
+otherwise than `madeAt` (fixed, tested); M4 a double blank line and a long comment (fixed); M5 one test passed against the parent (made
+to test the stop's own path). It checked the fallback path by path, mixed histories, that no `isChange` can tell an owner wrongly (the dry
+run is production only before a launch; the load rehearsal deploys staging), `madeAt`'s termination, and C3 (no new words).
+
+## Negative controls
+
+**Every new test against the code it guards** (the sources swapped in, the tests at the head, then restored and the worktree clean):
+against `b85ffc9`'s `happenings.ts`, `facts.ts` and `stations.ts`, **21 of 27 red** — the six green are guards by design (an event
+before 1.10.0 read by the order; the stop re-dated by its exit; a deploy's Incident and one outside the window not an exit's; the pairing
+before 1.10.0; I1's case, which the parent read right; an older mock's instance); against the first cut (`51fe87d`), **the review's I1,
+M2 and M3 red**. And two controls by hand, each restored `cmp`-equal: the stop's re-date removed — *"stopped at the exit … dated by the
+exit itself"* red; `replacing` read as `!== null` — the older mock's test red.
+
+## Gates
+
+**`pnpm test` twice under FREE at the tree of `8dc008c`: 3856 tests in 126 files, both clean** (22:22:01 and 22:22:50 PDT; manifest at
+`cdbfd462`, then `8e040b65`: P11's documents); `pnpm typecheck` (0 errors, against B's `1.10.0`) and `pnpm lint` clean; `prettier
+--check` clean on every file of ours. The targeted runs: Task 1's nine files 242/242 at `a120353`, its typecheck clean; the four files
+of Tasks 2 and 3, 387/387 at the head.
