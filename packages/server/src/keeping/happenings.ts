@@ -86,6 +86,12 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
       return typeof detail.passed === 'boolean'
         ? { kind: 'dry-run', passed: detail.passed }
         : null
+    // M280: a test with everyone at once, judged. One that could not finish (`teardown_failed`, `abandoned`) was never
+    // counted, and is no line: no words were approved for it.
+    case 'load_rehearsal.completed':
+      return detail.state === 'passed' || detail.state === 'failed'
+        ? { kind: 'load-rehearsal', passed: detail.state === 'passed' }
+        : null
     // F5b sitting 3's Step 0 (FE-46, contract 1.8.0): the owner sends to the Manifest team, who send
     // it on to UBC or hand it back. An event kept from before 1.8.0 (the owner's own send to UBC)
     // cannot be told from the team's (the assessment's carries no new field), so it is said as theirs.

@@ -399,6 +399,8 @@ export type Happening =
   | { kind: 'signed-off'; releaseId: string }
   | { kind: 'turned-down'; releaseId: string }
   | { kind: 'dry-run'; passed: boolean }
+  /** M280: a test with everyone at once kept up, or didn't. A line alone: no email. */
+  | { kind: 'load-rehearsal'; passed: boolean }
   /** F5b sitting 3 (FE-46): the owner sent it to the Manifest team. */
   | { kind: 'sent'; to: 'identity' | 'privacy' }
   /** The Manifest team sent it on to UBC (an administrator recorded it). */

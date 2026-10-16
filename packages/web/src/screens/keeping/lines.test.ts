@@ -68,6 +68,17 @@ describe('lineWords: every happening (the table in Words proposed for Rich)', ()
     ['turned down', { kind: 'turned-down', releaseId: 'r' }, l.turnedDown],
     ['a dry run passed', { kind: 'dry-run', passed: true }, l.dryRunPassed],
     ['a dry run failed', { kind: 'dry-run', passed: false }, l.dryRunFailed],
+    // M280: Rich's words of 2026-10-16 (manifest c3c25955), apostrophes curly.
+    [
+      'a test with everyone at once kept up',
+      { kind: 'load-rehearsal', passed: true },
+      'The test with everyone at once kept up',
+    ],
+    [
+      'a test with everyone at once didn’t keep up',
+      { kind: 'load-rehearsal', passed: false },
+      'The test with everyone at once didn’t keep up',
+    ],
     // F5b sitting 3's Step 0 (FE-46): the owner's send is to the Manifest team, whose submission
     // sends it on to UBC, or who hand it back. Rich's words (the plan's (S0), "All three defaults",
     // 2026-10-01 ~22:35 PDT), but the hand-back's, ours.

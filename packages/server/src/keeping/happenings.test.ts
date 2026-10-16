@@ -105,6 +105,55 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
       { passed: false, releaseId: R1, rehearsalId: 'h1', attributeCount: 2 },
       { kind: 'dry-run', passed: false },
     ],
+    // M280: a test with everyone at once that was judged; one that could not finish is no line (none approved).
+    [
+      'load_rehearsal.completed',
+      {
+        loadRehearsalId: 'l1',
+        releaseId: R1,
+        state: 'passed',
+        p95Ms: 12.4,
+        answeredRatio: 1,
+        reason: '100% of requests answered, p95 0.01 s',
+      },
+      { kind: 'load-rehearsal', passed: true },
+    ],
+    [
+      'load_rehearsal.completed',
+      {
+        loadRehearsalId: 'l1',
+        releaseId: R1,
+        state: 'failed',
+        p95Ms: 12.4,
+        answeredRatio: 1,
+        reason: '100% of requests answered, p95 0.01 s',
+      },
+      { kind: 'load-rehearsal', passed: false },
+    ],
+    [
+      'load_rehearsal.completed',
+      {
+        loadRehearsalId: 'l1',
+        releaseId: R1,
+        state: 'teardown_failed',
+        p95Ms: 12.4,
+        answeredRatio: 1,
+        reason: '100% of requests answered, p95 0.01 s',
+      },
+      null,
+    ],
+    [
+      'load_rehearsal.completed',
+      {
+        loadRehearsalId: 'l1',
+        releaseId: R1,
+        state: 'abandoned',
+        p95Ms: 12.4,
+        answeredRatio: 1,
+        reason: '100% of requests answered, p95 0.01 s',
+      },
+      null,
+    ],
     // F5b sitting 3's Step 0 (S0), FE-46 as it landed (contract 1.8.0, manifest 1d4c8da): the
     // owner's send goes to the Manifest team (`….sent`); the team submits it to UBC (`….submitted`),
     // or hands it back (`….returned`). The details are the platform's own examples.
@@ -344,6 +393,8 @@ describe('happeningOf: an entry, as the platform sent it, read into what happene
     ['incident.opened', { environment: 'production', releaseId: R1 }, null],
     ['release.approved', 'not an object', null],
     ['rehearsal.completed', { passed: 'yes' }, null],
+    ['load_rehearsal.completed', { loadRehearsalId: 'l1' }, null],
+    ['load_rehearsal.completed', { state: 'running' }, null],
     ['iam_registration.recorded', { environment: 'production' }, null],
     ['member.added', { memberId: BOB, role: 'administrator', userId: ALICE }, null],
     ['member.added', { role: 'owner', previousRole: null, userId: ALICE }, null],

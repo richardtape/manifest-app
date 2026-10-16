@@ -129,6 +129,9 @@ describe('emailsFor: who is emailed what (D3; Decisions 13 and 15)', () => {
       `${P}:e0000001`,
     ],
     [{ kind: 'went-live', instanceId: I1 }, null, [], ''],
+    // M280: a test with everyone at once is a line alone: an email would be new words, none approved.
+    [{ kind: 'load-rehearsal', passed: true }, null, [], ''],
+    [{ kind: 'load-rehearsal', passed: false }, null, [], ''],
     [{ kind: 'reached-students', instanceId: I1, releaseId: R1 }, null, [], ''],
     [{ kind: 'sent', to: 'identity' }, null, [], ''],
     [{ kind: 'sent', to: 'privacy' }, null, [], ''],

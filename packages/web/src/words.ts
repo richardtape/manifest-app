@@ -681,6 +681,9 @@ export const words = {
       turnedDown: "A Manifest administrator didn't sign it off", // ✓
       dryRunPassed: 'The dry run signed someone in', // ✓
       dryRunFailed: "The dry run didn't sign anyone in", // ✓
+      // ✓ M280: a test with everyone at once (Rich, 2026-10-16, manifest c3c25955; apostrophes curly).
+      loadRehearsalKeptUp: 'The test with everyone at once kept up',
+      loadRehearsalDidntKeepUp: 'The test with everyone at once didn’t keep up',
       // F5b sitting 3 (FE-46): the owner's send is to the Manifest team, who send it on to UBC or
       // hand it back. ✓ Rich, the F5b plan's (S0) "All three defaults" (2026-10-01 ~22:35 PDT).
       sentIdentity: 'The request was sent to the Manifest team', // ✓
