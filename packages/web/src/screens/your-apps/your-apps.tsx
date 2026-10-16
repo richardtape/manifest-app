@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { rowsOf } from '../going-live/checklist.js'
+import { loadUnderWay } from '../going-live/load-rehearsal.js'
 import { needsThem, stepsOf } from '../going-live/steps.js'
 import { needsStillTrue, type PageNeed } from '../keeping/lines.js'
 import { NeedsBand } from '../keeping/needs.js'
@@ -132,6 +133,22 @@ async function read(
           )
         : unreadableCard(project)
     })
+  // m283: a test with everyone at once under way is no need of theirs: each app whose row would
+  // need them is asked, at once.
+  const underWay = new Set(
+    (
+      await Promise.all(
+        asking.map(async (p) => {
+          const checklist = checklists.get(p.id)
+          return checklist !== undefined &&
+            p.state !== 'archived' &&
+            (await loadUnderWay(platform, p.id, checklist))
+            ? [p.id]
+            : []
+        }),
+      )
+    ).flat(),
+  )
   // The page's own (design §2, source 4): a Going live row theirs to do, or a step (F5b Decision
   // 15), for an app not yet live. Which step is current is no clock's: the day is not read here.
   const goingLive: PageNeed[] = asking.flatMap((p) => {
@@ -139,7 +156,9 @@ async function read(
     if (checklist === undefined) return []
     const launch = launchOf(p.id)
     const theirs =
-      rowsOf(checklist, { hostname: null }).some((row) => row.state === 'attention') ||
+      rowsOf(checklist, { hostname: null, loadUnderWay: underWay.has(p.id) }).some(
+        (row) => row.state === 'attention',
+      ) ||
       (launch !== undefined &&
         p.state !== 'archived' &&
         needsThem(stepsOf({ ...launch, now: new Date(0) })))

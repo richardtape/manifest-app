@@ -3,7 +3,7 @@ import { Button, Card } from '@manifest-app/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
-import { refusalOf } from '../../platform/refusal.js'
+import { refusalOf, refusedLine } from '../../platform/refusal.js'
 import { navigate } from '../../router.js'
 import { words } from '../../words.js'
 import { PressNotice } from '../change/notice.js'
@@ -39,11 +39,13 @@ const READ_AGAIN = new Set(['REHEARSAL_NO_CANDIDATE', 'LOAD_REHEARSAL_NOT_NEEDED
  * - a version there, not yet passed: needs you, theirs to start;
  * - passed: done.
  *
- * Keyed on `state` and a candidate, never on `why` (FE-9): a run under way is read from `listLoadRehearsals` (R2).
+ * Keyed on `state` and a candidate, never on `why` (FE-9): a run under way is read from `listLoadRehearsals` (R2), by
+ * the press, and for the bands by `loadUnderWay` (m283): working then, as the press draws it, and nothing to press.
  */
 export function loadRehearsalRow(
   item: Schemas['LaunchReadinessItem'],
   candidate: boolean,
+  underWay = false,
 ): Row {
   const row = (state: Five, said: string, action: Row['action'] = null): Row => ({
     id: item.id,
@@ -59,9 +61,38 @@ export function loadRehearsalRow(
   if (item.state === 'not_built')
     return { ...row('notyet', r.notTracked), owner: o.nobody }
   if (item.state === 'met') return row('steady', r.loadRehearsal.met)
-  return candidate
-    ? row('attention', r.loadRehearsal.yours, 'load-rehearsal')
-    : row('notyet', r.once)
+  if (!candidate) return row('notyet', r.once)
+  return underWay
+    ? row('working', t.running)
+    : row('attention', r.loadRehearsal.yours, 'load-rehearsal')
+}
+
+/**
+ * m283: WHETHER THE APP'S TEST WITH EVERYONE AT ONCE IS UNDER WAY, for the bands that read the checklist alone (the
+ * Overview's and *Your apps*'), so its ten minutes raise no need of theirs. Asked only when its row would need them
+ * (unmet, a version on trying-out), from `listLoadRehearsals`' newest, as the press finds one (R2). Lost alone: a
+ * read refused is no run, the need as before; signed out is the shell's.
+ */
+export async function loadUnderWay(
+  platform: Pick<Platform, 'listLoadRehearsals'>,
+  projectId: string,
+  readiness: Schemas['LaunchReadiness'],
+): Promise<boolean> {
+  const theirs =
+    readiness.candidateReleaseId !== null &&
+    readiness.items.some((i) => i.id === 'load-rehearsal' && i.state === 'unmet')
+  if (!theirs) return false
+  try {
+    return (
+      (await platform.listLoadRehearsals(projectId)).loadRehearsals[0]?.state ===
+      'running'
+    )
+  } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal.kind === 'signed-out') throw error
+    if (refusal.kind === 'refused') console.warn(refusedLine(refusal))
+    return false
+  }
 }
 
 type Phase =

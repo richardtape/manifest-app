@@ -779,6 +779,83 @@ describe('Your apps: before your students can use it (Decision 3, moment 10)', (
     expect(screen.queryByRole('region', { name: k.band.label })).toBeNull()
   })
 
+  describe('m283: a test with everyone at once under way is no need of theirs on Your apps', () => {
+    const k = words.keeping
+    /** A version on trying-out, its test with everyone at once not yet passed: theirs to start. */
+    const loadUnmet: Schemas['LaunchReadiness'] = {
+      ...fixtures.LAUNCH_READINESS,
+      ready: false,
+      candidateReleaseId: fixtures.RELEASE.id,
+      items: [
+        ...fixtures.LAUNCH_READINESS.items,
+        {
+          id: 'load-rehearsal',
+          title: 'Load rehearsal passed',
+          owner: 'Manifest',
+          blocking: true,
+          state: 'unmet',
+          why: 'x',
+          since: null,
+        },
+      ],
+    }
+    const runs = (state: Schemas['LoadRehearsal']['state']) => ({
+      loadRehearsals: [{ ...fixtures.LOAD_REHEARSAL_RUNNING, state }],
+    })
+
+    it('no run under way: the band says something on its way needs them (as before)', async () => {
+      render(
+        <App
+          platform={{
+            ...mockPlatform(),
+            getLaunchReadiness: () => Promise.resolve(loadUnmet),
+            listLoadRehearsals: () => Promise.resolve(runs('failed')),
+          }}
+        />,
+      )
+      const band = await screen.findByRole('region', { name: k.band.label })
+      expect(band.textContent).toContain(k.band.goingLive('Mock course app'))
+    })
+
+    it('a run under way: no going-live need, the app’s runs read once', async () => {
+      const read: string[] = []
+      render(
+        <App
+          platform={{
+            ...mockPlatform(),
+            getLaunchReadiness: () => Promise.resolve(loadUnmet),
+            listLoadRehearsals: (id: string) => {
+              read.push(id)
+              return Promise.resolve(runs('running'))
+            },
+          }}
+        />,
+      )
+      await screen.findByRole('heading', { name: 'Mock course app' })
+      await waitFor(() => expect(read).toEqual([fixtures.PROJECT_ID]))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      expect(screen.queryByText(k.band.goingLive('Mock course app'))).toBeNull()
+      expect(screen.queryByRole('region', { name: k.band.label })).toBeNull()
+    })
+
+    it('the runs cannot be read: lost alone, the band as before', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      render(
+        <App
+          platform={{
+            ...mockPlatform(),
+            getLaunchReadiness: () => Promise.resolve(loadUnmet),
+            listLoadRehearsals: () => Promise.reject(refused(500, 'INTERNAL')),
+          }}
+        />,
+      )
+      const band = await screen.findByRole('region', { name: k.band.label })
+      expect(band.textContent).toContain(k.band.goingLive('Mock course app'))
+      expect(warn).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+  })
+
   it('a checklist that cannot be read: the card as it is, without the line', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     render(

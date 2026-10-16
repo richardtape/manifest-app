@@ -70,6 +70,8 @@ export function rowsOf(
     timeZone?: string | undefined
     /** F5b: the clock a sign-off's wait is counted to; without it, the day alone (F6's band). */
     now?: Date | undefined
+    /** m283: the app's test with everyone at once is under way (`loadUnderWay`): its row is working. */
+    loadUnderWay?: boolean
   },
 ): Row[] {
   const candidate = readiness.candidateReleaseId !== null
@@ -85,7 +87,7 @@ export function rowsOf(
               context.timeZone,
               context.now,
             )
-          : rowOf(i, candidate, context.hostname)
+          : rowOf(i, candidate, context.hostname, context.loadUnderWay === true)
       // NOT BUILT, AND BLOCKING (sitting 6's real walk: a large course's load rehearsal): it holds
       // the launch until Manifest can do it, and the page says so: never "doesn't check this one".
       return i.blocking && i.state === 'not_built'
@@ -106,6 +108,7 @@ function rowOf(
   item: Schemas['LaunchReadinessItem'],
   candidate: boolean,
   hostname: string | null,
+  loadUnderWay: boolean,
 ): Row {
   const row = (
     state: Five,
@@ -135,7 +138,7 @@ function rowOf(
     case 'rehearsal':
       return dryRunRow(item, candidate)
     case 'load-rehearsal':
-      return loadRehearsalRow(item, candidate)
+      return loadRehearsalRow(item, candidate, loadUnderWay)
     case 'domain':
       if (item.state === 'not_built') return untracked(r.domain.name)
       return item.state === 'met'

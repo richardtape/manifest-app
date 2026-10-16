@@ -66,6 +66,8 @@ type World = {
   kinds?: Schemas['Environment']['kind'][]
   /** F5b Decision 16: switched off. */
   archived?: boolean
+  /** m283: `listLoadRehearsals`' answer, the newest first. */
+  runs?: Schemas['LoadRehearsal'][]
 }
 const BEFORE_LAUNCH: World = {
   built: true,
@@ -79,7 +81,17 @@ function stage(
   world: Partial<World> = {},
   refuse: Partial<Record<string, () => unknown>> = {},
 ) {
-  const { built, launchedAt, readiness, records, production, kinds, archived, set } = {
+  const {
+    built,
+    launchedAt,
+    readiness,
+    records,
+    production,
+    kinds,
+    archived,
+    set,
+    runs = [],
+  } = {
     ...BEFORE_LAUNCH,
     ...world,
   }
@@ -134,7 +146,7 @@ function stage(
     runRehearsal: () => new Promise<never>(() => undefined),
     runLoadRehearsal: () => new Promise<never>(() => undefined),
     getLoadRehearsal: () => new Promise<never>(() => undefined),
-    listLoadRehearsals: () => new Promise<never>(() => undefined),
+    listLoadRehearsals: answer('listLoadRehearsals', () => ({ loadRehearsals: runs })),
     getLaunchReadiness: answer('getLaunchReadiness', () => readiness),
     getLaunchRecords: answer('getLaunchRecords', () => records),
     getApproval: answer('getApproval', () => null),
@@ -631,6 +643,127 @@ describe('F6 Task 9: coming back to the Overview (moment 16, design §2 and §4)
     await screen.findByText(k.card.switchedOff('29 September'))
     expect(screen.queryByText(k.band.goingLive(PROJECT.name))).toBeNull()
     expect(screen.queryByRole('region', { name: k.band.label })).toBeNull()
+  })
+
+  describe('m283: a test with everyone at once under way is no need of theirs', () => {
+    /** A large course's test with everyone at once, not yet passed, a version on trying-out: theirs to start. */
+    const loadUnmet = (
+      more: Partial<Schemas['LaunchReadinessItem']>[] = [],
+    ): Schemas['LaunchReadiness'] => ({
+      ...fixtures.LAUNCH_READINESS,
+      ready: false,
+      candidateReleaseId: fixtures.RELEASE.id,
+      items: [
+        ...fixtures.LAUNCH_READINESS.items.map((i) => {
+          const changed = more.find((m) => m.id === i.id)
+          return changed === undefined ? i : { ...i, ...changed }
+        }),
+        {
+          id: 'load-rehearsal',
+          title: 'Load rehearsal passed',
+          owner: 'Manifest',
+          blocking: true,
+          state: 'unmet',
+          why: 'x',
+          since: null,
+        },
+      ],
+    })
+    const run = (state: Schemas['LoadRehearsal']['state']): Schemas['LoadRehearsal'] => ({
+      ...(state === 'running'
+        ? fixtures.LOAD_REHEARSAL_RUNNING
+        : fixtures.LOAD_REHEARSAL_FAILED),
+      projectId: PROJECT.id,
+      releaseId: fixtures.RELEASE.id,
+      state,
+    })
+    /** The Overview has read the checklist, and whatever it reads after it. */
+    const settled = async (s: ReturnType<typeof stage>) => {
+      await ready()
+      await waitFor(() => expect(s.called('getLaunchReadiness')).toHaveLength(1))
+      await screen.findByRole('region', { name: w.band.title })
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    }
+
+    it('no run: its row needs them, and the band says so (as before)', async () => {
+      ours({})
+      await open(`/apps/${SLUG}`, stage({ readiness: loadUnmet(), runs: [] }))
+      const needs = await screen.findByRole('region', { name: k.band.label })
+      expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+    })
+
+    it('a run under way: the band raises no going-live need, read once from the app’s runs', async () => {
+      ours({})
+      const s = await open(
+        `/apps/${SLUG}`,
+        stage({ readiness: loadUnmet(), runs: [run('running'), run('failed')] }),
+      )
+      await settled(s)
+      expect(s.called('listLoadRehearsals')).toEqual([[PROJECT.id]])
+      expect(screen.queryByText(k.band.goingLive(PROJECT.name))).toBeNull()
+      expect(screen.queryByRole('region', { name: k.band.label })).toBeNull()
+    })
+
+    it('the newest run ended (it didn’t keep up): the band says so again', async () => {
+      ours({})
+      await open(
+        `/apps/${SLUG}`,
+        stage({ readiness: loadUnmet(), runs: [run('failed'), run('running')] }),
+      )
+      const needs = await screen.findByRole('region', { name: k.band.label })
+      expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+    })
+
+    it('a run under way hides only its own row: the sign-off unasked still needs them', async () => {
+      ours({})
+      await open(
+        `/apps/${SLUG}`,
+        stage({
+          readiness: loadUnmet([{ id: 'admin-approval', state: 'unmet', since: null }]),
+          runs: [run('running')],
+        }),
+      )
+      const needs = await screen.findByRole('region', { name: k.band.label })
+      expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+    })
+
+    it('the runs cannot be read: lost alone, the band as before, the page not held', async () => {
+      ours({})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await open(
+        `/apps/${SLUG}`,
+        stage(
+          { readiness: loadUnmet() },
+          { listLoadRehearsals: () => refused(500, 'INTERNAL') },
+        ),
+      )
+      const needs = await screen.findByRole('region', { name: k.band.label })
+      expect(needs.textContent).toContain(k.band.goingLive(PROJECT.name))
+      expect(warn).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
+    it('asked only when its row would need them: none for an app with no such row, or one passed', async () => {
+      ours({})
+      const s = await open(`/apps/${SLUG}`, stage({ readiness: BOTH_MET }))
+      await settled(s)
+      cleanup()
+      const met = loadUnmet()
+      const passed = await open(
+        `/apps/${SLUG}`,
+        stage({
+          readiness: {
+            ...met,
+            items: met.items.map((i) =>
+              i.id === 'load-rehearsal' ? { ...i, state: 'met' as const } : i,
+            ),
+          },
+        }),
+      )
+      await settled(passed)
+      expect(s.called('listLoadRehearsals')).toEqual([])
+      expect(passed.called('listLoadRehearsals')).toEqual([])
+    })
   })
 
   it('asks our server for this app’s needs and lines alone', async () => {

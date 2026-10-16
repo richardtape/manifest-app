@@ -109,6 +109,25 @@ describe('the test with everyone at once’s row, read from the checklist item (
       action: null,
     }))
 
+  it('m283: a run under way, read from the app’s runs: working, as the press draws it, and nothing to press', () => {
+    expect(loadRehearsalRow(item('unmet'), true, true)).toMatchObject({
+      state: 'working',
+      words:
+        'Pretending to be your whole class arriving together. It takes about ten minutes.',
+      owner: 'you, about ten minutes',
+      action: null,
+    })
+    // Only the row that would need them: passed, or nothing on trying-out, reads as without it.
+    for (const [state, candidate] of [
+      ['met', true],
+      ['unmet', false],
+      ['not_built', true],
+    ] as const)
+      expect(loadRehearsalRow(item(state), candidate, true)).toEqual(
+        loadRehearsalRow(item(state), candidate),
+      )
+  })
+
   it('never read from the checklist’s why (FE-9): a run under way, failed or outgrown reads as one not yet run', () => {
     for (const why of [
       'A load rehearsal is running now — staging has production’s shape and the arrival is being put on it.',

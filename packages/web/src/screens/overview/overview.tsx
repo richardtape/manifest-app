@@ -8,6 +8,7 @@ import { refusalOf, refusedLine } from '../../platform/refusal.js'
 import { linkTo, remember, TABS, type Tab, type Then } from '../../router.js'
 import { words } from '../../words.js'
 import { rowsOf, type Five } from '../going-live/checklist.js'
+import { loadUnderWay } from '../going-live/load-rehearsal.js'
 import { bandOf, needsThem, stepsOf } from '../going-live/steps.js'
 import { HowWeKeepWatch } from '../keeping/how.js'
 import { dayWords, needsStillTrue, type PageNeed } from '../keeping/lines.js'
@@ -144,12 +145,20 @@ async function read(
     project.state === 'archived' || readiness === undefined || records === undefined
       ? null
       : stepsOf({ records, readiness, now, timeZone })
+  // m283: a test with everyone at once under way is no need of theirs: its row is working.
+  const underWay =
+    !launched &&
+    project.state !== 'archived' &&
+    readiness !== undefined &&
+    (await loadUnderWay(platform, project.id, readiness))
   // The page's own (design §2, source 4): a Going live row theirs to do, or a step (F5b Decision
   // 15), before a launch.
   const goingLive: PageNeed[] =
     !launched &&
     readiness !== undefined &&
-    (rowsOf(readiness, { hostname: null }).some((row) => row.state === 'attention') ||
+    (rowsOf(readiness, { hostname: null, loadUnderWay: underWay }).some(
+      (row) => row.state === 'attention',
+    ) ||
       (steps !== null && needsThem(steps)))
       ? [{ kind: 'going-live', app }]
       : []
