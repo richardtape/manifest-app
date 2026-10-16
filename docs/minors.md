@@ -16,7 +16,7 @@ second coordinated run's W6: m140, m145, m154, m168, m171, m173, m174, m176, m17
 as FE-60), and m177 and m178 by the platform's 1.9.0 landing (2026-10-14, the second coordinated run's W4), and forty-six in an
 eleventh (2026-10-14, the third coordinated run's MIN11: today's m204–m223 but m211, and the older ones needing no new words; m24 found
 already fixed; m199 written up as FE-63), and m199 and m262 by the platform's 1.10.0 landing (2026-10-15, the third coordinated run's
-1100): see* Already fixed *and its dated entries.*
+1100), and m280 and m281 at Rich's words (2026-10-16, the third coordinated run's M280): see* Already fixed *and its dated entries.*
 
 **How to read it.** Each minor has an ID (`m1`, `m2`…) for this page only. **From** names the plan and the dated entry
 it was recorded in: F2 is [`plans/2026-09-27-f2-describing-it.md`](./plans/2026-09-27-f2-describing-it.md), F3
@@ -228,9 +228,16 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
-| m280 | 1100's Step 0, Decision 8 | **Going live's load rehearsal has nothing to press once B's Task 6 lands**: a large course's or a public app's `load-rehearsal` item answers `unmet` (manifest `30aa352`) where it answered `not_built`, and the row reads *"not yet · us, in minutes · We pretend to be your whole class arriving together."* — though only the person (or an administrator, in the console) runs it (`runLoadRehearsal`, in their session, stepped up): the launch is held with no way through on our page. A press on the dry run's pattern, new words proposed. **For Rich** (put to `manifest-coord5`, 21:41). | `packages/web/src/screens/going-live/checklist.ts` (`load-rehearsal`), `words.ts` (`goingLive.rows.loadRehearsal`). | L | faculty-visible |
-| m281 | 1100's Step 0, Decision 9 | **A load rehearsal running is said as a failed press**: `LOAD_REHEARSAL_RUNNING` (1.10.0) on trying-out's press (a deploy to staging) and on the dry run's reads *"We couldn't do that just now. Nothing is lost."* with a reference, and reports a problem where none is ours; `load_rehearsal.completed` is no line in *what happened*. Words proposed; with m280. | `packages/web/src/screens/trying-out/put.tsx` (`refusedDeploy`), `going-live/dry-run.tsx` (`refused`), `server/src/keeping/happenings.ts` (`happeningOf`). | S | faculty-visible |
-| m282 | 1100's Step 0 | **The Preview's trying-out tab reads a load rehearsal's own deploys as attempts**: the run gives staging production's count and then its own shape back by deploys of its own (`replacing: null`), so for their seconds the tab says *"The last attempt: Under way"*, and nothing says a test is running or that nothing new can go there until it ends. With m280. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | S | faculty-visible |
+| m282 | 1100's Step 0 | **The Preview's trying-out tab reads a load rehearsal's own deploys as attempts**: the run gives staging production's count and then its own shape back by deploys of its own (`replacing: null`), so for their seconds the tab says *"The last attempt: Under way"*, and nothing says a test is running or that nothing new can go there until it ends. **M280 (2026-10-16) left it: not small** — the Preview would need a fourth read (`listLoadRehearsals`, in every Preview test's fakes), the run's own deploys told apart by its window (its `granted.instanceIds` names only the set serving as the load began, not the deploy that gives staging its shape back), and a sentence saying a test is running there: new words. | `packages/web/src/screens/preview/facts.ts` (`attemptFact`). | M | faculty-visible |
+
+**From M280, the load rehearsal's press** (`manifest-app-spare2`, 2026-10-16, the third coordinated run; its dated entry, below, and
+[`plans/2026-10-16-m280-the-load-rehearsal.md`](./plans/2026-10-16-m280-the-load-rehearsal.md), whose *Proposed for Rich* has the options)
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m283 | M280's Step 0, R2 | **While a test with everyone at once is under way, the band still reads Going live as needing them**: the row is read from the checklist item alone (`unmet`, a version there: *Needs you*), so the Overview's and *Your apps*' band raise the going-live need for the run's ten minutes. The item's `since` is set while a run is under way, but the contract does not say so; `listLoadRehearsals` says it, and the band reads no run. | `packages/web/src/screens/overview/overview.tsx`, `your-apps/your-apps.tsx` (`rowsOf(...).some(attention)`); `going-live/load-rehearsal.tsx` (`loadRehearsalRow`). | S | faculty-visible |
+| m284 | M280's Step 0, R4; its review's M3 | **A run that ended while no page held it is not read back**: after a reload a failed run reads as the offer, what it saw gone; and within the page a run that didn't keep up offers [Fix it] alone, so a false fail (a load the platform could not measure, production's shape that could not start) can only reopen the same fix until a reload or a new version. A decision: (a) as built, (b) read the newest run of the version back, [Fix it] and [Run the test] beside it (recommended), (c) [Fix it] alone. | `packages/web/src/screens/going-live/load-rehearsal.tsx` (`Held`, `looked`, the `failed` phase). | S | faculty-visible |
+| m285 | M280's review, I1 | **A launched app whose audience was raised past its passed run reads *Needs you* with nothing to press**: the item stays blocking after launch, so every new version waits on a run; the Overview's *Waiting to reach your students* draws the row with no press (before M280: *Not yet* · *us, in minutes*, also none), and Going live draws no rows once live. `manifest-coord5`'s ruling: as built, rare (only an audience raised after launch). The press on that panel, as F5b draws the sign-off's: no new words, a `returnTo` for `LoadRehearsal`, the Overview's `?then=load-rehearsal`, panel tests and a walk (about an hour). | `packages/web/src/screens/overview/new-version.tsx` (the rows with `action: null`). | S | faculty-visible |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -429,6 +436,7 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | **m261**: W5B's walk (found) | The Preview's *For your students* said *"Not live yet"* on a launched app, since F4 | `a91d498` |
 | **m260**: W5B's walk (found) | The intake's names were sentences, their addresses cut mid-phrase | `1483686`, `dc73194` (the review's I3: a name too long for its address is left out, the rest stand; refused only when fewer than three are whole) |
 | **m199**, **m262**: W4's review, Minor 8; W5B's kill | A replacement that never started read *"Didn't start"*; one starting read *"The last attempt: Under way"* | `d688f1f` (FE-63, contract 1.10.0: a replacement is never an attempt; the set serving dated by the deploy its replacements began from) |
+| **m280**, **m281**: 1100's Step 0, Decisions 8 and 9 | Going live's test with everyone at once had nothing to press; a run holding trying-out was said as a failed press; its end was no line | `8da4036`, `c7a50dd`, `8abcef9`, `830b1c0`, `9452cd5` (M280, at Rich's words, manifest `c3c25955`: [Run the test], stepped up, polled, [Fix it]; the two refusals; the line) |
 
 ### 2026-10-02 — m1–m4, m14, m19 and m63 fixed at Rich's word (`manifest-app-minors`, overnight, mock mode only)
 
@@ -1908,6 +1916,33 @@ told as a change that didn't go live at last.
 **Ours, for Rich:** no new words built. Proposed, unbuilt: the load rehearsal's row, its refusal and its line (m280, m281).
 
 **New:** m280, m281, m282 (*Still true*, above).
+
+### 2026-10-16 — M280: m280 and m281 closed at Rich's words — the load rehearsal's press on Going live, its refusals and its line (`manifest-app-spare2`, the third coordinated run, mock mode only)
+
+**Who asked:** `manifest-coord5`, at Rich's *"m280 words approved"* (2026-10-16 ~09:52, manifest `c3c25955`) and his (a), a small
+follow-up job (`d36249d0`). The words: the 1100 adoption record's *Proposed for Rich*, built word for word with curly apostrophes (the
+coordinator's ruling 1), each `cmp`-equal to the record. The record: [`plans/2026-10-16-m280-the-load-rehearsal.md`](./plans/2026-10-16-m280-the-load-rehearsal.md).
+
+**Closed** (test-first, each red against the code before it):
+- **m280** (`8da4036`, `c7a50dd`): Going live's *A test with everyone at once* is *Needs you* · *"We pretend to be your whole class
+  arriving together, on your trying-out address. Nothing new can go on it until it ends."* · *you, about ten minutes* with
+  **[Run the test]**, stepped up (`?then=load-rehearsal`), the run read at its own `pollAfterSeconds` to its end: *"Done. It kept up
+  with your whole class arriving together."*, or *"It didn’t keep up with your whole class arriving together."* with **[Fix it]** (a
+  fix of its own on our server, the platform's reason given to the agent alone), or *"It didn’t finish. Run it again."*; another
+  app's run said in Rich's words; a run under way found again after a reload.
+- **m281** (`8abcef9`, `830b1c0`): `LOAD_REHEARSAL_RUNNING` on trying-out's press and on the dry run's is said in Rich's words, as a
+  status, nothing reported; `load_rehearsal.completed`, judged, is a line in *what happened* (*"The test with everyone at once kept
+  up"* / *"… didn’t keep up"*), with no email.
+
+A fresh review: no Critical; I1 recorded as m285 (the coordinator's ruling); M1, M2, M4, M6, M7 fixed (`9452cd5`); M3 widens m284.
+3939 tests in 128 files twice after the fixes (3932 before them); the seven, `check-clocks.sh` and the press's walk (62/62) in
+mock mode before them. **Owed at the next FREE:** the fixes' tests red against the code before them, and the press's walk again.
+Not seen: a real run on 7100.
+
+**Ours, for Rich:** no new words beyond his. Proposed, unbuilt: a sentence for the dry run running when the test is pressed; m284's
+choice; m285's.
+
+**New:** m283, m284, m285 (*Still true*, above). **m282 left open**, not small (its row says why).
 
 ## Accepted as they are, by Rich
 

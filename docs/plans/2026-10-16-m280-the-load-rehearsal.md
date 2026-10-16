@@ -9,9 +9,12 @@ any code. The words are those of the 1100 adoption record's *Proposed for Rich*
 ([`../research/2026-10-15-contract-1100-adoption.md`](../research/2026-10-15-contract-1100-adoption.md)), built exactly as written and
 `cmp`-checked against it; no other new words of ours.*
 
-**The window.** Written under HOLD and then Hatchery's day (Rich, manifest `63bc12cd`): no Vitest, typecheck, lint, build or install
-until `manifest-coord5` gives a window. Tests and code land as checkpoint commits (tests, then code, per task); in the window each
-checkpoint is run red-first, then the gates, then squashed into the tasks' commits with the proven tree unchanged (ORIENTATION §7).
+**The window, as it went.** Step 0 was written under B7's HOLD. At ~10:00 (Rich: Hatchery's work first today, manifest
+`63bc12cd`) `manifest-coord5` allowed LIGHT work — an offline install, single Vitest files, typecheck and lint on our files, at
+utility priority with at most four workers — so each task was proved file by file, red first, as it was written. A FREE window
+10:19–10:30 (Hatchery's *"fine"*) ran the whole suite twice, the gates, the acceptance and the walk. B7's HOLD from 10:30:52: the
+review's fixes were written as checkpoint commits (tests, then code), to be proved at the next FREE and squashed with the proven tree
+unchanged (ORIENTATION §7).
 
 ## What it builds
 
@@ -110,7 +113,18 @@ mapped to `’`.
   failed state): a version that failed can only be fixed, never run again as it is. **We recommend (b)**: unlike the dry run (FE-43),
   the platform keeps every run, so what it saw survives a reload; and a run can fail for a reason outside the app (the platform's
   own sitting 6 found a false fail, never a false pass), so running it again must stay possible. No new words; one state with two
-  presses.
+  presses. **Within the page too** (the review's M3): a run that didn't keep up offers [Fix it] alone until a reload or a new
+  version, so when a fix changes nothing — a false fail: the platform's `failed` also covers a load it could not measure, and
+  production's shape that could not start — [Fix it] only reopens the same conversation. (b) mends both. Telling a run that
+  measured nothing apart from one that didn't keep up would need words of its own: his call.
+- **m285 — a launched app whose audience was raised past its passed run** (the review's I1; `manifest-coord5`'s ruling: (1)). The
+  item stays blocking after launch, so every new version waits on a run; the Overview's *Waiting to reach your students* draws the
+  row *Needs you* · *"We pretend to be your whole class arriving together, on your trying-out address. Nothing new can go on it
+  until it ends."* · *you, about ten minutes* with nothing to press (before M280: *Not yet* · *us, in minutes*, also with nothing
+  to press), and Going live draws no rows once an app is live. (1) **As built** (the coordinator's choice: rare — only an audience
+  raised after launch; a large course could never launch before 1.10.0). (2) **The press on that panel too**, as F5b draws the
+  sign-off's there: no new words; `LoadRehearsal` takes a `returnTo` and the Overview reads `?then=load-rehearsal` (the router's
+  Overview list, the panel's `back`); panel tests; a second walk. About an hour.
 
 ## Not built, and why
 
@@ -119,7 +133,74 @@ mapped to `’`.
   window (its `granted.instanceIds` names only the set serving at the load's start, not the deploy that gives staging its shape
   back), and a sentence saying a test is running there — new words. Stays open, with this note.
 - An email when a run ends (new words); a line for `teardown_failed`/`abandoned` (none approved).
+- **m283** (the band reads Going live as needing them while a run is under way: R2's cost) and **m285** (above): minors, unbuilt.
+- *Start it again*'s deploy refused `LOAD_REHEARSAL_RUNNING` (R8): no approved words; unchanged.
 
 ## What was built
 
-*(Filled at the end.)*
+Built in the order 2, 1, 3, 4: the page's press imports the fix's types from `@manifest-app/server/progress`.
+
+- **`8da4036` — [Fix it] on our server** (R6): `{ fix: { loadRehearsal: { loadRehearsalId, reason } } }` (`loadRehearsalOf`:
+  exactly two keys, a UUID, the reason trimmed, one line, at most 500), `LOAD_FIX_WORDS` (the approved line, the coordinator's
+  ruling 2), `store.fixForLoadRehearsal` and `GET /api/apps/:projectId/load-rehearsals/:id/conversation`; the piece on the trying-out
+  address with no incident; the round hands the lead the reason alone, and the lead is told what ran and where to look. The page's
+  client `fixForLoadRehearsal`; every `Ours` fake answers it.
+- **`c7a50dd` — the row and the press** (R1–R5): `going-live/load-rehearsal.tsx` (`loadRehearsalRow`, `LoadRehearsal`,
+  `forgetLoadRehearsals`, `LOAD_POLL_S`), `checklist.ts`, `going-live.tsx`, `router.ts` (`then: 'load-rehearsal'`),
+  `platform/api.ts` (`runLoadRehearsal`, `getLoadRehearsal`, `listLoadRehearsals`), `words.ts` (`owners.us` and
+  `rows.loadRehearsal.said` gone, unused); every `Platform` fake answers the three.
+- **`8abcef9` — m281's refusals** (R8): trying-out's press and the dry run's, each said as a status, no reference, nothing
+  reported.
+- **`830b1c0` — the line** (R7): `load_rehearsal.completed`, judged, in *what happened*; no line for one that could not finish, and
+  no email (both held by tests).
+- **`9452cd5` — the review's fixes** (M1, M2, M4, M6, M7), written under B7's HOLD as `2442c40` (tests) and `4c2def9` (code):
+  [Fix it]'s reason as one plain line whatever it holds (`/[\s\p{Cc}]+/gu`), *"no reason was recorded"* for the agent when none,
+  our server refusing U+2028/U+2029 too; read at most once a second whatever `pollAfterSeconds` asks; a failed list read after
+  `LOAD_REHEARSAL_RUNNING` given the generic notice, and a forgotten page hearing nothing; `launch-actions.test.ts` and
+  `check-going-live.sh` naming `runLoadRehearsal`; [Fix it] refused, tested. **Proved in a FREE gap (10:41–10:43):** its three test files 175/175, prettier unchanged,
+  web and server typecheck and eslint on its five files clean, `pnpm test` twice **3939 tests in 128 files**, both clean (23.1 s,
+  21.5 s); squashed with the tree unchanged (`git diff 4c2def9 9452cd5` empty). **Owed at the next FREE:** the new tests red against
+  `830b1c0`'s code, one file at a time with a per-test timeout — the first try hung, since against the old code the
+  `pollAfterSeconds` 0 test is an endless fake-timer loop (`setInterval` 0: ORIENTATION §7's *"a negative control can hang"*;
+  that hang is its red), and was stopped, the files restored; M2's control (the run's value ignored); the press walk (passed,
+  failed) again under a 7105 grant, since M2 and M4 touch its path.
+
+**Words:** the record's sixteen, built with curly apostrophes, and the fix's title and `LOAD_FIX_WORDS` (the approved line): all
+eighteen `cmp`-equal to the record once its `'` is mapped to `’` (a `tsx` script reading `words.ts` and `apps.ts`). No other new
+words of ours.
+
+**Proved, task by task under LIGHT** (single Vitest files, red first): the fix 18 red, then 522/522 across its seven files; the press
+9 red and its two new files unresolvable, then green (Going live's five files 131/131); m281 2 red; the line 4 red. Typecheck of
+the server, the web and the root clean at each task; eslint on the branch's 48 files clean. **Negative controls, sixteen**, each red
+on its own test, each file restored `cmp`-equal: the press ten (the reason sent raw; a fixed 5-s poll; no look for a run under way;
+BUSY as any refusal; RUNNING as any refusal; an unfinished run read as passed; a 404 read on; a missed read giving up; the step-up
+back to the dry run; m23's gate removed), m281's three, the line's three.
+
+**Gates (FREE, 10:19–10:21):** `pnpm test` twice, **3932 tests in 128 files**, both clean (29.9 s and 21.4 s at utility, four
+workers); `pnpm lint`, `pnpm format:check`, `pnpm typecheck` clean.
+
+**The acceptance in mock mode** (`manifest-coord5`'s *"7105 is yours, and 7102 with it"*; main's trees stopped by pid; the
+worktree's `pnpm mock` and `pnpm dev:mock` on a fresh `.data`, 10:21–10:30): **seeing 8/8, going-live 8/8, slice 8/8, describing
+18/18, building 12/12, together 10 + 14, keeping 8 + 12**; the mock at `drafted` with its request log, **`check-clocks.sh` 9/9**; our
+server's log held no `FOREIGN KEY` or `INTERNAL`. **The walk of the press** (`walk-m280.mjs` in the session's scratchpad, a fresh
+mock per run since it keeps one run, `MANIFEST_MOCK_STEP_UP=1`): `MANIFEST_MOCK_LOAD=passed` **14/14** at 1440 and **14/14** at 375,
+`=failed` **17/17** and **17/17** — offered; the step-up card in place, back with *"You’re signed in again."* and the `?then` gone;
+working, said as a status; passed after two reads 10 s apart, or didn't keep up with [Fix it], which opened the fix our server keeps
+for that run (found again by the run's id), titled with Rich's line; the platform's reason never on the page; every state fits, and
+no machinery. Its control (the press removed from the row) red. **Not walkable in mock mode:** m281's refusals (this stage offers no
+dry run, and the mock's trying-out is always *"already there"*) and the history line (the mock streams no
+`load_rehearsal.completed`): their tests alone. Kept as main's `packages/server/.data/app-m280-acceptance.sqlite`. 7105 and 7102
+given back from the main checkout, no switches, read back (10:30).
+
+## The review
+
+A fresh read-only review (a subagent of this session; no tests) of `ecee8b6..830b1c0`: **no Critical**. It checked the words byte for
+byte, the dry run's pattern line by line, the polling and page memory (`held`, `looked`, `mine()`: a press during the mount-time read,
+an in-flight read after a forget, StrictMode, unmount and remount), the refusals against the operation's declared codes, the server's
+validation and SQL, and that the reason never reaches the person. **Important — I1:** a launched app whose audience was raised past its
+passed run reads *Needs you* with nothing to press on the Overview's panel — **m285**, ruled (1) by `manifest-coord5` (above).
+**Minor:** M1 (a reason holding control characters, or none, refused by our server on every press), M2 (the poll test passed with the
+run's value ignored, and a `pollAfterSeconds` of 0 would poll in a loop), M4 (a failed list read after `LOAD_REHEARSAL_RUNNING` said
+nothing; no stale guard there), M6 (the guards did not name the operation), M7 ([Fix it] refused untested) — **fixed** (above); M3 —
+**m284 widened** (above); M5 (a failed mount-time read is never retried: harmless, a press then follows the run) — left; M8 — these
+records.
