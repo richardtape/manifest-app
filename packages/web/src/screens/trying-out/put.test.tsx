@@ -849,6 +849,27 @@ describe('a press that does not go through', () => {
   })
 })
 
+describe('m281: a test with everyone at once running on trying-out (LOAD_REHEARSAL_RUNNING)', () => {
+  it('said in Rich’s words, as a status: nothing reported, no reference, and the button again; pressed again, the sentence goes', async () => {
+    const s = await open(stage())
+    await putOn(s)
+    await s.refuse(refused(409, 'LOAD_REHEARSAL_RUNNING'))
+    const said = await screen.findByText(
+      'A test with everyone at once is running on your trying-out address, so nothing new can go on it until it ends, in up to about ten minutes. Nothing has changed.',
+    )
+    expect(said.getAttribute('role')).toBe('status')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(t.couldnt)).toBeNull()
+    expect(fetched.filter((f) => f.url === '/api/problems')).toEqual([])
+    fireEvent.click(await put())
+    expect(
+      screen.queryByText(
+        'A test with everyone at once is running on your trying-out address, so nothing new can go on it until it ends, in up to about ten minutes. Nothing has changed.',
+      ),
+    ).toBeNull()
+  })
+})
+
 describe('our server is never asked to deploy (Global Constraints)', () => {
   it('the whole way, from the question to the end, calls no route of ours but reads', async () => {
     const s = await open(stage())

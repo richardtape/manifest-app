@@ -1443,6 +1443,12 @@ export const words = {
         'A dry run is already running for this app. This row updates when it ends.',
       /** (S6) Ours: the platform's 5b take-down refused (REHEARSAL_TEARDOWN_FAILED, 500). */
       teardown: 'It ran, but didn’t finish taking itself down. Run it again.',
+      /**
+       * ✓ M281: a test with everyone at once holds trying-out (409 LOAD_REHEARSAL_RUNNING): Rich's words of 2026-10-16
+       * (manifest `c3c25955`).
+       */
+      loadRunning:
+        'A test with everyone at once is running on your trying-out address. The dry run can start once it ends, in up to about ten minutes.',
       /** ✓ The fix conversation's title (our server's DRY_RUN_FIX_WORDS). */
       fixTitle: "The dry run didn't sign anyone in",
     },
@@ -1621,6 +1627,12 @@ export const words = {
     },
     /** Ours: a press that did not go through. */
     couldnt: "We couldn't do that just now. Nothing is lost.",
+    /**
+     * ✓ M281: a test with everyone at once holds trying-out (409 LOAD_REHEARSAL_RUNNING): Rich's words of 2026-10-16
+     * (manifest `c3c25955`).
+     */
+    loadRunning:
+      'A test with everyone at once is running on your trying-out address, so nothing new can go on it until it ends, in up to about ten minutes. Nothing has changed.',
     /**
      * M1 (F5 Decision 11): our deadline cut the wait, not the platform's answer. The words
      * approved for putting it live (Words proposed for Rich ✓), on trying-out too.

@@ -47,7 +47,8 @@ type Phase =
   /** The draft serves nothing, or it could not be read: nothing to offer. */
   | { at: 'none' }
   | { at: 'there' }
-  | { at: 'offer' }
+  /** `said`: why the last press did not go through, when it is no failure (m281: a test running there). */
+  | { at: 'offer'; said?: string }
   | { at: 'asking' }
   | { at: 'question'; held: Held }
   | { at: 'putting'; held: Held; instance: Schemas['InstanceSummary'] | null }
@@ -340,6 +341,12 @@ export function PutOnTryingOut({
     }
     if (refusal.kind === 'refused' && refusal.code === 'RELEASE_SECRET_NOT_SET')
       return needsSecrets(held)
+    // M281: a test with everyone at once holds trying-out while it runs: said in Rich's words, never a failure, and
+    // nothing reported (none is ours).
+    if (refusal.kind === 'refused' && refusal.code === 'LOAD_REHEARSAL_RUNNING') {
+      if (live.current) setPhase({ at: 'offer', said: t.loadRunning })
+      return
+    }
     failed(error, 'deploy', { at: 'offer' })
   }
 
@@ -462,6 +469,11 @@ export function PutOnTryingOut({
     <section className="trying-out" aria-label={t.put}>
       {noticeCard}
       {phase.at === 'there' ? <p className="body-lead">{t.alreadyThere}</p> : null}
+      {phase.at === 'offer' && phase.said !== undefined ? (
+        <p className="body-lead" role="status">
+          {phase.said}
+        </p>
+      ) : null}
       {phase.at === 'offer' || phase.at === 'asking' ? (
         <div className="describe__actions">
           <Button

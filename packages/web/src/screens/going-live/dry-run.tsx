@@ -265,6 +265,9 @@ export function DryRun({
     if (code === 'STEP_UP_REQUIRED') return set({ at: 'step-up' })
     // The platform's 5b: one is already running for this app (another tab, or before a reload: FE-43).
     if (code === 'REHEARSAL_RUNNING') return readOn(d.elsewhere)
+    // M281: a test with everyone at once holds trying-out while it runs: said in Rich's words, nothing reported.
+    if (code === 'LOAD_REHEARSAL_RUNNING')
+      return set({ at: 'offer', said: d.loadRunning })
     if (code !== null && READ_AGAIN.has(code)) {
       set(OFFER)
       return onRan()

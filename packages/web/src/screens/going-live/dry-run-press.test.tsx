@@ -569,6 +569,21 @@ describe('the dry run, yours to start (F5 Task 7, FE-42 (a))', () => {
     expect(s.called('runRehearsal')).toHaveLength(1)
   })
 
+  it('m281: a test with everyone at once is running on trying-out (LOAD_REHEARSAL_RUNNING): Rich’s words, nothing reported, no reference, and the button again', async () => {
+    const s = stage()
+    const li = await press(s)
+    await s.refuse(refused(409, 'LOAD_REHEARSAL_RUNNING'))
+    expect(within(li).getByRole('status').textContent).toBe(
+      'A test with everyone at once is running on your trying-out address. The dry run can start once it ends, in up to about ten minutes.',
+    )
+    expect(within(li).queryByRole('alert')).toBeNull()
+    expect(runButton(li)).toBeTruthy()
+    await settle()
+    expect(
+      vi.mocked(globalThis.fetch).mock.calls.filter(([url]) => url === '/api/problems'),
+    ).toEqual([])
+  })
+
   it('a refusal we did not foresee: we couldn’t, with a reference, and the button again', async () => {
     const s = stage()
     const li = await press(s)
