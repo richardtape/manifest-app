@@ -186,8 +186,32 @@ export function happeningOf(entry: HistoryEntry): Happening | null {
  * including the replacements it starts with no exit heard (a member that stopped long ago, after a
  * person's deploy or its restart; W4's review, Issue 3). An event kept before store version 8 has no
  * `actor` at all, and is read as named.
+ *
+ * CONTRACT 1.10.0 (FE-62): the events now say it — `incident.opened` its `cause` and `replacing`, a
+ * production deploy's `instance.*` its `replacing` — and are read so. The order and the actor are read
+ * only for an event heard before 1.10.0 (kept, or replayed as recorded), which carries neither key.
  */
 const REPLACING_MS = 10 * 60_000
+
+type Cause = 'deploy' | 'exit' | 'exit_stopped'
+
+/** FE-62: what an Incident is about, as its event says since 1.10.0; undefined before it. */
+const causeOf = (detail: Detail): Cause | undefined =>
+  detail.cause === 'deploy' || detail.cause === 'exit' || detail.cause === 'exit_stopped'
+    ? detail.cause
+    : undefined
+
+/**
+ * FE-62: whether a production deploy's event, or its Incident's, is the platform's replacement of a
+ * member that stopped — its `replacing`, where it carries the key (null: a deploy a person asked for,
+ * whoever it names); before 1.10.0, an event naming nobody (§26).
+ */
+const isReplacement = (entry: HistoryEntry): boolean => {
+  const detail = detailOf(entry)
+  return 'replacing' in detail
+    ? text(detail.replacing) !== undefined
+    : entry.actor === null
+}
 
 function productionSet() {
   /** Instances a deploy said failed: an Incident on one of them is that deploy's. */
@@ -216,15 +240,24 @@ function productionSet() {
   const nobody = (entry: HistoryEntry) => entry.actor === null
   const replacingAt = (at: number) => replacing !== null && at - replacing <= REPLACING_MS
   return {
-    /** A production Incident a person's change would answer for: a deploy's, and someone's. */
+    /**
+     * A production Incident a person's change would answer for: a deploy's that replaced nothing, as
+     * its event says (FE-62), whoever it names; before 1.10.0, a deploy's heard failing, and someone's.
+     */
     isChange(entry: HistoryEntry): boolean {
-      const instanceId = text(detailOf(entry).instanceId)
+      const detail = detailOf(entry)
+      const cause = causeOf(detail)
+      if (cause !== undefined) return cause === 'deploy' && !isReplacement(entry)
+      const instanceId = text(detail.instanceId)
       return instanceId !== undefined && failed.has(instanceId) && !nobody(entry)
     },
     replacingAt,
     stopped: () => stop,
     shortSince: () => since,
-    /** Minors m202: every production member heard stopping (`instance.exited`). */
+    /**
+     * Minors m202: every production member heard stopping (`instance.exited`, or since 1.10.0 its exit's
+     * Incident: FE-62).
+     */
     exitedIds: (): ReadonlySet<string> => new Set(exited.keys()),
     see(entry: HistoryEntry): void {
       if (entry.type === 'project.archived') {
@@ -238,13 +271,15 @@ function productionSet() {
       switch (entry.type) {
         case 'instance.failed':
           if (instanceId !== undefined) failed.add(instanceId)
-          // A replacement that failed: the platform tries again after its backoff.
-          if (replacingAt(at) && nobody(entry)) replacing = at
+          // A replacement that failed: the platform tries again after its backoff. Said so by its
+          // event (FE-62); before 1.10.0, one naming nobody while the platform replaced.
+          if (isReplacement(entry) && ('replacing' in detail || replacingAt(at)))
+            replacing = at
           return
         case 'instance.provisioning':
         case 'instance.starting':
           // A deploy nobody asked for: the platform replacing a member that stopped.
-          if (nobody(entry)) {
+          if (isReplacement(entry)) {
             replacing = at
             stopAt(null, entry.at)
           }
@@ -254,24 +289,45 @@ function productionSet() {
           const next = typeof detail.nextInSeconds === 'number' ? detail.nextInSeconds : 0
           replacing = detail.replacement === 'scheduled' ? at + next * 1000 : null
           // Stopped at the exit: its own Incident, opened just before it (`exit_stopped`).
-          stopAt(
-            detail.replacement === 'stopped' && instanceId !== undefined
-              ? (incidentOf.get(instanceId) ?? null)
-              : null,
-            entry.at,
-          )
+          const own = instanceId === undefined ? undefined : incidentOf.get(instanceId)
+          stopAt(detail.replacement === 'stopped' ? (own ?? null) : null, entry.at)
+          // That Incident said the stop a moment before (FE-62): the stop is dated by the exit.
+          if (since !== null && own !== undefined && since.incidentId === own)
+            since = { incidentId: own, at: entry.at }
           return
         }
-        case 'incident.opened':
-          // Replacing stopped, said on the member that stopped (`exit_stopped`): its own Incident
-          // came before its `instance.exited`.
-          if (instanceId !== undefined && exited.has(instanceId)) {
-            replacing = null
-            stopAt(text(detail.incidentId) ?? null, exited.get(instanceId)!)
+        case 'incident.opened': {
+          const cause = causeOf(detail)
+          const incidentId = text(detail.incidentId)
+          // FE-62: an exit's Incident says so, its member heard stopping though its `instance.exited`
+          // is missed; the exit itself, when heard, dates it after.
+          if (
+            (cause === 'exit' || cause === 'exit_stopped') &&
+            instanceId !== undefined &&
+            !exited.has(instanceId)
+          )
+            exited.set(instanceId, entry.at)
+          // An exit the platform is replacing (`exit`): replacing from it, its `instance.exited`
+          // missed or not, which says when the replacement starts (the review's M2).
+          if (cause === 'exit') {
+            replacing = at
+            stopAt(null, entry.at)
           }
-          if (instanceId !== undefined && text(detail.incidentId) !== undefined)
-            incidentOf.set(instanceId, text(detail.incidentId)!)
+          // Replacing stopped (`exit_stopped`), as its Incident says (FE-62); before 1.10.0, an
+          // Incident on the member that stopped: its own came before its `instance.exited`.
+          const stops =
+            cause !== undefined
+              ? cause === 'exit_stopped'
+              : instanceId !== undefined && exited.has(instanceId)
+          if (stops) {
+            replacing = null
+            const exit = instanceId === undefined ? undefined : exited.get(instanceId)
+            stopAt(incidentId ?? null, exit ?? entry.at)
+          }
+          if (instanceId !== undefined && incidentId !== undefined)
+            incidentOf.set(instanceId, incidentId)
           return
+        }
         case 'instance.healthy':
           replacing = null
           stopAt(null, entry.at)
@@ -325,7 +381,8 @@ const EXIT_LEAD_MS = 2 * 60_000
 /**
  * MINORS m198: THE INCIDENT OF A LIVE MEMBER HEARD STOPPING IN AN OUTAGE'S WINDOW (since A1 a live
  * member that exits has one, `cause: exit`), for its fix's lead to read as an incident's fix reads its
- * own; null when none was heard (a gap, or it hung without exiting).
+ * own; null when none was heard (a gap, or it hung without exiting). Since 1.10.0 (FE-62) the
+ * Incident's event says it is an exit's, so its `instance.exited` need not be heard.
  */
 export function exitIncidentIn(
   entries: HistoryEntry[],
@@ -340,7 +397,10 @@ export function exitIncidentIn(
     const instanceId = text(detail.instanceId)
     if (detail.environment !== 'production' || instanceId === undefined) continue
     const at = Date.parse(entry.at)
-    if (entry.type === 'instance.exited' && at >= start && at <= end)
+    const cause = entry.type === 'incident.opened' ? causeOf(detail) : undefined
+    const exit =
+      entry.type === 'instance.exited' || cause === 'exit' || cause === 'exit_stopped'
+    if (exit && at >= start && at <= end && !exits.includes(instanceId))
       exits.push(instanceId)
     const incidentId = text(detail.incidentId)
     if (entry.type === 'incident.opened' && incidentId !== undefined && at <= end)

@@ -5,6 +5,8 @@ import {
   asksFor,
   changeAskedOf,
   changeWaitsOf,
+  exitIncidentIn,
+  exitedOf,
   fromOf,
   gapsOf,
   happeningOf,
@@ -1008,6 +1010,253 @@ describe('W7 (Rich, manifest 8e04181): shortSinceOf — the stop a set runs shor
     expect(shortSinceOf([...stopped, starting({ userId: ALICE })])).toEqual({
       incidentId: 'n-1',
       at: iso(0),
+    })
+  })
+})
+
+describe('contract 1.10.0 (FE-62): what an Incident and a deploy are about, read from their events — the order only for an event heard before it', () => {
+  const at = (minute: number, second = 0) =>
+    new Date(Date.UTC(2026, 9, 1, 16, minute, second)).toISOString()
+  const LAUNCHED = at(0)
+  const live = (): HistoryEntry[] => [
+    entry('instance.healthy', healthy('production', I1, R1), '2026-10-01T15:59:00.000Z'),
+    entry('project.launched', { releaseId: R1, instanceId: I1 }, LAUNCHED),
+  ]
+  const I4 = 'i4000000-0000-4000-8000-000000000004'
+  const PERSON = {
+    name: 'Alice Owner',
+    asAdministrator: false,
+    reason: null,
+    token: null,
+  }
+  /** An `incident.opened` as 1.10.0 sends it: its `cause`, and the instance it replaced, if any. */
+  const opened = (
+    incidentId: string,
+    instanceId: string,
+    when: string,
+    cause: 'deploy' | 'exit' | 'exit_stopped',
+    replacing: string | null = null,
+    actor: unknown = null,
+  ) => ({
+    ...entry(
+      'incident.opened',
+      {
+        incidentId,
+        instanceId,
+        releaseId: R1,
+        environment: 'production',
+        cause,
+        replacing,
+      },
+      when,
+    ),
+    actor,
+  })
+  /** A production deploy's event as 1.10.0 sends it, saying whether it replaces a member. */
+  const deploying = (
+    type: 'instance.provisioning' | 'instance.starting' | 'instance.failed',
+    instanceId: string,
+    when: string,
+    replacing: string | null,
+    actor: unknown = null,
+  ) => ({
+    ...entry(
+      type,
+      {
+        instanceId,
+        releaseId: R1,
+        environment: 'production',
+        environmentId: 'env-1',
+        state: type.slice('instance.'.length),
+        replacing,
+      },
+      when,
+    ),
+    actor,
+  })
+  const exited = (
+    instanceId: string,
+    when: string,
+    replacement: 'scheduled' | 'stopped',
+  ) =>
+    entry(
+      'instance.exited',
+      {
+        instanceId,
+        releaseId: R1,
+        environmentId: 'env-1',
+        environment: 'production',
+        reason: 'exited',
+        exitCode: 137,
+        attempt: 1,
+        replacement,
+        nextInSeconds: replacement === 'stopped' ? null : 0,
+      },
+      when,
+    )
+  const changes = (entries: HistoryEntry[]) =>
+    linesOf(entries, MEMBERS, LAUNCHED).filter(
+      (line) => line.happening.kind === 'change-failed',
+    )
+
+  describe("a change that didn't go live is an Incident that says `cause: deploy` and `replacing: null`", () => {
+    it('whoever its event names: a person’s deploy the platform finished after its own restart names nobody, and is still their change (FE-62’s mend)', () =>
+      expect(changes([...live(), opened('n-1', I4, at(20), 'deploy')])).toHaveLength(1))
+
+    it('a replacement that never became healthy (`cause: deploy`, `replacing` set) is no change, even naming someone and heard failing first', () =>
+      expect(
+        changes([
+          ...live(),
+          deploying('instance.failed', I4, at(20), I1, PERSON),
+          opened('n-1', I4, at(20), 'deploy', I1, PERSON),
+        ]),
+      ).toEqual([]))
+
+    it('an exit’s Incident (`exit`, `exit_stopped`) is no change, even on an instance heard failing in a named deploy', () => {
+      for (const cause of ['exit', 'exit_stopped'] as const)
+        expect(
+          changes([
+            ...live(),
+            deploying('instance.failed', I4, at(20), null, PERSON),
+            opened('n-1', I4, at(21), cause, null, PERSON),
+          ]),
+        ).toEqual([])
+    })
+
+    it('one with no `cause` (heard before 1.10.0) reads by the order, as before: a named deploy’s instance heard failing first', () => {
+      const old = (actor: unknown) => ({
+        ...entry(
+          'incident.opened',
+          { incidentId: 'n-1', instanceId: I4, releaseId: R2, environment: 'production' },
+          at(21),
+        ),
+        actor,
+      })
+      const failing = {
+        ...entry(
+          'instance.failed',
+          { ...healthy('production', I4, R2), state: 'failed' },
+          at(20),
+        ),
+        actor: PERSON,
+      }
+      expect(changes([...live(), failing, old(PERSON)])).toHaveLength(1)
+      expect(changes([...live(), old(PERSON)])).toEqual([])
+      expect(changes([...live(), failing, old(null)])).toEqual([])
+    })
+  })
+
+  describe('replacing, as the deploy’s events say it', () => {
+    const now = (minute: number) => Date.parse(at(minute))
+
+    it('a production deploy starting that says it replaces a member is the platform replacing, whoever it names', () => {
+      for (const type of ['instance.provisioning', 'instance.starting'] as const)
+        expect(replacingOf([deploying(type, I2, at(0), I1, PERSON)], now(1))).toBe(true)
+    })
+
+    it('one that says `replacing: null` is a person’s deploy, though it names nobody (after the platform’s restart): not replacing', () => {
+      for (const type of ['instance.provisioning', 'instance.starting'] as const)
+        expect(replacingOf([deploying(type, I2, at(0), null)], now(1))).toBe(false)
+    })
+
+    it('a replacement that failed holds it from its moment, with no exit or start heard; a person’s failure naming nobody does not extend it', () => {
+      expect(replacingOf([deploying('instance.failed', I2, at(0), I1)], now(9))).toBe(
+        true,
+      )
+      const scheduled = [exited(I1, at(0), 'scheduled')]
+      expect(
+        replacingOf(
+          [...scheduled, deploying('instance.failed', I4, at(8), null)],
+          now(17),
+        ),
+      ).toBe(false)
+      expect(
+        replacingOf([...scheduled, deploying('instance.failed', I4, at(8), I1)], now(17)),
+      ).toBe(true)
+    })
+
+    it('a stop said by its Incident (`exit_stopped`) ends it, its member never heard exiting (the review’s M5)', () =>
+      expect(
+        replacingOf(
+          [
+            deploying('instance.provisioning', I2, at(0), I1),
+            opened('n-2', I1, at(6), 'exit_stopped'),
+          ],
+          now(7),
+        ),
+      ).toBe(false))
+
+    it('an exit’s Incident (`exit`) is the platform replacing, its `instance.exited` missed (the review’s M2)', () =>
+      expect(replacingOf([opened('n-1', I1, at(0), 'exit')], now(4))).toBe(true))
+  })
+
+  describe('the stop is `exit_stopped`, as its Incident says', () => {
+    it('said with its exit unheard (a gap): that Incident, dated by itself', () => {
+      const entries = [opened('n-2', I1, at(6), 'exit_stopped')]
+      expect(stoppedOf(entries)).toBe('n-2')
+      expect(shortSinceOf(entries)).toEqual({ incidentId: 'n-2', at: at(6) })
+    })
+
+    it('after failed replacements, its member’s exit heard only as its own Incident (`exit`): dated by that exit', () => {
+      const entries = [
+        opened('n-1', I1, at(0), 'exit'),
+        deploying('instance.failed', I2, at(1), I1),
+        opened('n-x', I2, at(1), 'deploy', I1),
+        opened('n-2', I1, at(6), 'exit_stopped'),
+      ]
+      expect(stoppedOf(entries)).toBe('n-2')
+      expect(shortSinceOf(entries)).toEqual({ incidentId: 'n-2', at: at(0) })
+    })
+
+    it('stopped at the exit (`exit_stopped`, then `instance.exited` `stopped`): dated by the exit itself (W7’s Decision 11)', () => {
+      const entries = [
+        opened('n-1', I1, at(0, 0), 'exit_stopped'),
+        exited(I1, at(0, 2), 'stopped'),
+      ]
+      expect(stoppedOf(entries)).toBe('n-1')
+      expect(shortSinceOf(entries)).toEqual({ incidentId: 'n-1', at: at(0, 2) })
+    })
+
+    it('an Incident whose cause is `exit` or `deploy` never says a stop, though on a member heard exiting', () => {
+      for (const cause of ['exit', 'deploy'] as const) {
+        const entries = [
+          opened('n-1', I1, at(0), 'exit'),
+          exited(I1, at(0), 'scheduled'),
+          opened('n-2', I1, at(6), cause),
+        ]
+        expect(stoppedOf(entries)).toBeNull()
+        expect(shortSinceOf(entries)).toBeNull()
+      }
+    })
+  })
+
+  describe('an exit, as its Incident says it', () => {
+    const outage = { from: at(10), to: at(20) }
+
+    it('m198: an exit’s Incident in the outage’s window is its record, its `instance.exited` unheard', () => {
+      for (const cause of ['exit', 'exit_stopped'] as const)
+        expect(exitIncidentIn([opened('n-1', I1, at(9), cause)], outage)).toBe('n-1')
+    })
+
+    it('m198: a deploy’s Incident is no exit’s; one outside the window is not this outage’s', () => {
+      expect(exitIncidentIn([opened('n-1', I1, at(12), 'deploy')], outage)).toBeNull()
+      expect(exitIncidentIn([opened('n-1', I1, at(5), 'exit')], outage)).toBeNull()
+      expect(exitIncidentIn([opened('n-1', I1, at(21), 'exit')], outage)).toBeNull()
+    })
+
+    it('m198: before 1.10.0, an exit heard in the window paired with its member’s Incident, as before', () => {
+      const old = entry(
+        'incident.opened',
+        { incidentId: 'n-1', instanceId: I1, releaseId: R1, environment: 'production' },
+        at(9),
+      )
+      expect(exitIncidentIn([old, exited(I1, at(9), 'scheduled')], outage)).toBe('n-1')
+      expect(exitIncidentIn([old], outage)).toBeNull()
+    })
+
+    it('m202: an exit’s Incident’s member is a member heard stopping, its `instance.exited` unheard', () => {
+      expect(exitedOf([opened('n-1', I1, at(0), 'exit')]).has(I1)).toBe(true)
+      expect(exitedOf([opened('n-1', I4, at(0), 'deploy')]).has(I4)).toBe(false)
     })
   })
 })

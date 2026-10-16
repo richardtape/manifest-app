@@ -1342,6 +1342,60 @@ describe("contract 1.9.0: an exit's Incident is never \"a change didn't go live\
     await settle()
     expect(t.sent).toEqual([])
   })
+  it('contract 1.10.0 (FE-62): an Incident that says it is a deploy’s, nobody’s replacement, is a change though it names nobody (a person’s deploy the platform finished after its restart): every owner told once', async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(
+        1,
+        'incident.opened',
+        production('i-new', { incidentId: 'n-1', cause: 'deploy', replacing: null }),
+      ),
+    )
+    await settle()
+    expect(subjects(t)).toEqual([CHANGE])
+  })
+
+  it('contract 1.10.0 (FE-62): a replacement that failed, its events saying so, is nobody’s change though they name someone; and so is an exit’s Incident', async () => {
+    const t = await launched()
+    t.handlers.event(
+      event(
+        1,
+        'instance.failed',
+        production('i-again', { state: 'failed', replacing: 'i-live' }),
+        PERSON,
+      ),
+    )
+    t.handlers.event(
+      event(
+        2,
+        'incident.opened',
+        production('i-again', {
+          incidentId: 'n-1',
+          cause: 'deploy',
+          replacing: 'i-live',
+        }),
+        PERSON,
+      ),
+    )
+    t.handlers.event(
+      event(
+        3,
+        'instance.failed',
+        production('i-new', { state: 'failed', replacing: null }),
+        PERSON,
+      ),
+    )
+    t.handlers.event(
+      event(
+        4,
+        'incident.opened',
+        production('i-new', { incidentId: 'n-2', cause: 'exit', replacing: null }),
+        PERSON,
+      ),
+    )
+    await settle()
+    expect(t.sent).toEqual([])
+  })
 })
 
 describe('someone taken off the app: their work here ends, once (F6b Task 4, Decision 5)', () => {
