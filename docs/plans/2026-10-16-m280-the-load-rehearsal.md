@@ -21,25 +21,29 @@ checkpoint is run red-first, then the gates, then squashed into the tasks' commi
   with a reference; `load_rehearsal.completed` is a line in *what happened*.
 - **m282 — not built** (below, *Not built*): not small.
 
-## The words, each where it goes (the record's, byte for byte: its apostrophes are straight `'`)
+## The words, each where it goes
+
+The record's words, word for word, **with curly apostrophes** (`manifest-coord5`'s ruling 1 on Step 0: the house convention for
+words people read, m180; Rich approved words, not typography): each built string is `cmp`-equal to the record's once its `'` is
+mapped to `’`.
 
 | The approved string | Key | Drawn |
 |---|---|---|
-| *A test with everyone at once* | `goingLive.rows.loadRehearsal.name` (kept) | the row's name |
-| *you, about ten minutes* | `goingLive.owners.youAboutTen` (replaces the row's *us, in minutes*) | the row's owner, every state |
+| *A test with everyone at once* | `goingLive.rows.loadRehearsal.name` (kept) | the row’s name |
+| *you, about ten minutes* | `goingLive.owners.youAboutTen` (replaces the row’s *us, in minutes*) | the row’s owner, every state |
 | *We pretend to be your whole class arriving together, on your trying-out address. Nothing new can go on it until it ends.* | `goingLive.rows.loadRehearsal.yours` (replaces *said*) | unmet, a version on trying-out: needs you, with the press |
 | **[Run the test]** | `goingLive.loadRehearsal.button` | the press |
 | *Pretending to be your whole class arriving together. It takes about ten minutes.* | `goingLive.loadRehearsal.running` | working |
 | *You can leave: it carries on.* | `goingLive.dryRun.leave` (the same string, approved for the dry run: one key) | under the working line |
 | *Done. It kept up with your whole class arriving together.* | `goingLive.rows.loadRehearsal.met` | passed, and the item met |
-| *It didn't keep up with your whole class arriving together.* | `goingLive.loadRehearsal.failed` | failed, needs you |
+| *It didn’t keep up with your whole class arriving together.* | `goingLive.loadRehearsal.failed` | failed, needs you |
 | **[Fix it]** | `goingLive.dryRun.fixIt` (the same string) | under *failed* |
-| *Another app's test is running, and Manifest runs one at a time. Try again in about ten minutes. Nothing has changed.* | `goingLive.loadRehearsal.busy` | `LOAD_REHEARSAL_BUSY`: the offer again, with it |
-| *It didn't finish. Run it again.* | `goingLive.loadRehearsal.unfinished` | `abandoned`, `teardown_failed`: the offer again, with it |
-| *A test with everyone at once is running on your trying-out address, so nothing new can go on it until it ends, in up to about ten minutes. Nothing has changed.* | `tryingOut.loadRunning` | trying-out's press refused `LOAD_REHEARSAL_RUNNING` |
-| *A test with everyone at once is running on your trying-out address. The dry run can start once it ends, in up to about ten minutes.* | `goingLive.dryRun.loadRunning` | the dry run's press refused `LOAD_REHEARSAL_RUNNING` |
+| *Another app’s test is running, and Manifest runs one at a time. Try again in about ten minutes. Nothing has changed.* | `goingLive.loadRehearsal.busy` | `LOAD_REHEARSAL_BUSY`: the offer again, with it |
+| *It didn’t finish. Run it again.* | `goingLive.loadRehearsal.unfinished` | `abandoned`, `teardown_failed`: the offer again, with it |
+| *A test with everyone at once is running on your trying-out address, so nothing new can go on it until it ends, in up to about ten minutes. Nothing has changed.* | `tryingOut.loadRunning` | trying-out’s press refused `LOAD_REHEARSAL_RUNNING` |
+| *A test with everyone at once is running on your trying-out address. The dry run can start once it ends, in up to about ten minutes.* | `goingLive.dryRun.loadRunning` | the dry run’s press refused `LOAD_REHEARSAL_RUNNING` |
 | *The test with everyone at once kept up* | `keeping.lines.loadRehearsalKeptUp` | *what happened*: `state: passed` |
-| *The test with everyone at once didn't keep up* | `keeping.lines.loadRehearsalDidntKeepUp`; and our server's `LOAD_FIX_WORDS` | *what happened*: `state: failed`; the fix's conversation (R6) |
+| *The test with everyone at once didn’t keep up* | `keeping.lines.loadRehearsalDidntKeepUp`; and our server’s `LOAD_FIX_WORDS` | *what happened*: `state: failed`; the fix’s conversation (R6) |
 
 ## Rulings (ours, routine; each says what changing it costs)
 
@@ -57,18 +61,18 @@ checkpoint is run red-first, then the gates, then squashed into the tasks' commi
 4. **How it ended is held per app in the page's memory**, as the dry run's (`forgetLoadRehearsals`), for the version it ran on (m23):
    a reading naming another version gives way to the offer. **A run that ended while no page held it is not read back** (after a
    reload a failed run reads as the offer, so the press stays): reading it back would hold a version that failed with no way to run
-   it again — a decision, **m284**, new.
+   it again — a decision, **m284**, new, recorded unbuilt and put in *Proposed for Rich* (below; `manifest-coord5`'s ruling 4).
 5. **The press's refusals:** `STEP_UP_REQUIRED` → the step-up card, back at `?then=load-rehearsal` with *"You're signed in again."*
    (approved); `LOAD_REHEARSAL_BUSY` → the offer and *busy*; `LOAD_REHEARSAL_RUNNING` → the run under way, followed (R2);
    `REHEARSAL_NO_CANDIDATE`, `LOAD_REHEARSAL_NOT_NEEDED` → the page reads again; **`REHEARSAL_RUNNING`** (the dry run's seconds) →
-   the press's notice as any other refusal: **no approved words; proposed to `manifest-coord5`, unbuilt**; anything else →
-   `pressFailed`.
+   the press's notice as any other refusal (`manifest-coord5`'s ruling 3), and a sentence for it in *Proposed for Rich*, unbuilt;
+   anything else → `pressFailed`.
 6. **[Fix it] is a fix of its own on our server**, as the dry run's: `{ fix: { loadRehearsal: { loadRehearsalId, reason } } }`,
    **the platform's `reason` given to the agent** (Rich's words), held to one line of at most 500 characters and never shown to the
    person; found again at `GET /api/apps/:projectId/load-rehearsals/:loadRehearsalId/conversation`; on the trying-out address
    (`environment: 'staging'`), with no incident. **Its conversation's title and words, and its token's name, are the approved line
    *"The test with everyone at once didn't keep up"***, as the dry run's are its line (`DRY_RUN_FIX_WORDS` is *"The dry run didn't
-   sign anyone in"*): an approved string in a second place, **put to `manifest-coord5` with this plan**. The lead's view says what
+   sign anyone in"*): an approved string in a second place, **ruled OK by `manifest-coord5`** (ruling 2: no new words). The lead's view says what
    ran and the reason (prompt text, never shown).
 7. **The line:** `load_rehearsal.completed` with `state: 'passed'` → *kept up*, `'failed'` → *didn't keep up*; `teardown_failed` and
    `abandoned` are no line (not judged, never counted; no approved words). **No email** (one would be new words): `emails.ts`'s
@@ -91,6 +95,22 @@ checkpoint is run red-first, then the gates, then squashed into the tasks' commi
    checkpoint red-first, targeted Vitest, `pnpm typecheck`, `pnpm test` twice, `pnpm lint`, prettier on our files; squash. **The
    acceptance in mock mode only under a grant** ("7105 is yours"): the seven and `check-clocks.sh`, and a walk of the press at 1440
    and 375 with the mock at `MANIFEST_MOCK_LOAD=passed`, then `=failed`, and `MANIFEST_MOCK_STEP_UP=1`.
+
+## Proposed for Rich (ours; unbuilt)
+
+- **`REHEARSAL_RUNNING` on [Run the test]** (the dry run running when the test is pressed; built as the generic notice, *"We
+  couldn't do that just now. Nothing is lost."* with a reference): *"A dry run is running for this app. The test can start once it
+  ends, in a moment. Nothing has changed."* — the counterpart of the approved *"… The dry run can start once it ends, in up to about
+  ten minutes."* (the dry run takes seconds: S1: M4).
+- **m284 — a run that ended while no page held it, after a reload.** (a) **As built**: the end is held in the page's memory only;
+  after a reload a failed run reads as the offer (*Needs you*, [Run the test]), what it saw gone until it is run again. (b) **Read the
+  newest run of the version on trying-out back** (`listLoadRehearsals`, already read for a run under way): `failed` → *"It didn’t
+  keep up with your whole class arriving together."* with [Fix it] **and** [Run the test] beside it; `abandoned`/`teardown_failed` →
+  *"It didn’t finish. Run it again."* with the press; `passed` is the item met. (c) As (b), with [Fix it] alone (the dry run's
+  failed state): a version that failed can only be fixed, never run again as it is. **We recommend (b)**: unlike the dry run (FE-43),
+  the platform keeps every run, so what it saw survives a reload; and a run can fail for a reason outside the app (the platform's
+  own sitting 6 found a false fail, never a false pass), so running it again must stay possible. No new words; one state with two
+  presses.
 
 ## Not built, and why
 
