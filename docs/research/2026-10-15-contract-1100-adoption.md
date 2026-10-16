@@ -62,8 +62,9 @@ same `Manifest-Admin-Reason` now replays instead of `409` — we never send that
    1.10.0.** A production `incident.opened` that carries `cause` is a change that didn't go live **exactly when `cause` is `deploy` and
    `replacing` is null** — whoever its event names, so a person's deploy the platform finished after its own restart (naming nobody) is
    told, as FE-62's entry said it would be. One without `cause` (kept before 1.10.0, or replayed as recorded) reads as today: its
-   instance heard `instance.failed`, and named. A key is read when present (`'cause' in detail`), never by its value's truthiness: `null`
-   is a value. *Rejected:* (a) dropping the order outright (a history kept before today holds Incidents without `cause`: an exit's would
+   instance heard `instance.failed`, and named. `replacing` is read by its key (`'replacing' in detail`), never by its value's
+   truthiness: `null` is a value, a person's deploy; `cause` by its value, one of the three (one we do not know reads as before
+   1.10.0 — corrected to the code by the review's M1). *Rejected:* (a) dropping the order outright (a history kept before today holds Incidents without `cause`: an exit's would
    email *"a change didn't go live"* again at the next replay); (b) reading `cause` and keeping the actor rule too (keeps FE-62's cost).
 2. **Replacing is read from the deploy events' `replacing` where they carry it** (FE-62's second half): a production
    `instance.provisioning` or `.starting` with `replacing` set is the platform replacing (opens *replacing*, ends a stop, as a nobody-named
