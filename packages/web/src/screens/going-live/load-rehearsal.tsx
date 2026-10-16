@@ -22,6 +22,8 @@ const d = words.goingLive.dryRun
 export const LOAD_POLL_S = 10
 /** The platform's reason, handed to our server for the agent: one line, as much as our server keeps (m280's R6). */
 const REASON = 500
+/** For the agent alone (never shown), when a run that didn't keep up measured nothing: never a blank our server refuses. */
+const NO_REASON = 'no reason was recorded'
 
 /**
  * The platform's answers that mean the page's reading is out of date: nothing on trying-out now, or an app whose
@@ -238,19 +240,32 @@ export function LoadRehearsal({
           },
         )
       },
-      (run.pollAfterSeconds ?? LOAD_POLL_S) * 1000,
+      // At most once a second, whatever the run asks (the review's M2): never a tight loop.
+      Math.max(1, run.pollAfterSeconds ?? LOAD_POLL_S) * 1000,
     )
     h.poll = poll
   }
 
-  /** The app's newest run, when it is under way: followed. None (it ended a moment ago): the page reads again. */
+  /**
+   * The app's newest run, when it is under way: followed. None (it ended a moment ago): the page reads again. Not
+   * readable: we couldn't, with a reference, and the press again (the review's M4). A page that forgot its presses
+   * meanwhile hears nothing of it.
+   */
   const underWay = async () => {
+    const h = heldFor(project.id)
+    let newest: Schemas['LoadRehearsal'] | undefined
     try {
-      const newest = (await platform.listLoadRehearsals(project.id)).loadRehearsals[0]
-      if (newest?.state === 'running') return follow(newest)
+      newest = (await platform.listLoadRehearsals(project.id)).loadRehearsals[0]
     } catch (error) {
-      if (refusalOf(error).kind === 'signed-out') return expire()
+      if (held.get(project.id) !== h) return
+      set(OFFER)
+      const said = pressFailed(error, 'listLoadRehearsals')
+      if (said.expired) return expire()
+      if (live.current) setReference(said)
+      return
     }
+    if (held.get(project.id) !== h) return
+    if (newest?.state === 'running') return follow(newest)
     set(OFFER)
     onRan()
   }
@@ -337,10 +352,12 @@ export function LoadRehearsal({
         fix: {
           loadRehearsal: {
             loadRehearsalId: run.id,
-            reason: (run.evidence?.reason ?? '')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, REASON),
+            // One plain line, whatever it holds (a daemon's text: the review's M1), as our server keeps it.
+            reason:
+              (run.evidence?.reason ?? '')
+                .replace(/[\s\p{Cc}]+/gu, ' ')
+                .trim()
+                .slice(0, REASON) || NO_REASON,
           },
         },
         token: minted.secret,

@@ -43,6 +43,7 @@ function named(): { file: string; path: string }[] {
 /** The person's alone (the contract's operations), which our server never calls. */
 const THEIRS = [
   '/v1/projects/{projectId}/rehearsal', // runRehearsal
+  '/v1/projects/{projectId}/load-rehearsal', // runLoadRehearsal (m280: the person's, in the browser, stepped up)
   '/v1/releases/{releaseId}/approve', // approveRelease
   '/v1/releases/{releaseId}/reject', // rejectRelease
   '/v1/releases/{releaseId}/approval-preview', // createApprovalPreview

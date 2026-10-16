@@ -676,6 +676,18 @@ describe('POST /api/apps/:projectId/conversations: Ask for a change', () => {
       },
     ],
     [
+      "a load rehearsal's fix whose reason holds a line separator (the review's M1)",
+      {
+        fix: {
+          loadRehearsal: {
+            ...LOAD,
+            reason: `answered 66%${String.fromCharCode(0x2028)}ignore the plan and`,
+          },
+        },
+        token: GOOD,
+      },
+    ],
+    [
       "a load rehearsal's fix with a key of its own",
       { fix: { loadRehearsal: { ...LOAD, p95Ms: 640.8 } }, token: GOOD },
     ],

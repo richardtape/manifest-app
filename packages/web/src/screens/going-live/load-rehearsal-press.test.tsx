@@ -102,6 +102,12 @@ type World = {
   run: Schemas['LoadRehearsal']
   /** `getLoadRehearsal` refused instead, once. */
   readRefused: unknown
+  /** `listLoadRehearsals` refused instead, once. */
+  listRefused: unknown
+  /** `listLoadRehearsals` answers only once this settles; null, at once. */
+  listGate: Promise<void> | null
+  /** Our server's `startChange` refused instead. */
+  changeRefused: unknown
   /** The test's fix already under way, by its conversation's id. */
   fix: string | null
 }
@@ -114,6 +120,9 @@ function stage(start: Partial<World> = {}) {
     runs: [],
     run: RUNNING,
     readRefused: undefined,
+    listRefused: undefined,
+    listGate: null,
+    changeRefused: undefined,
     fix: null,
     ...start,
   }
@@ -189,9 +198,16 @@ function stage(start: Partial<World> = {}) {
       world.readRefused = undefined
       return refusal === undefined ? Promise.resolve(world.run) : Promise.reject(refusal)
     },
-    listLoadRehearsals: record('listLoadRehearsals', () => ({
-      loadRehearsals: world.runs,
-    })),
+    listLoadRehearsals: (...args) => {
+      calls.push(['listLoadRehearsals', ...args])
+      const refusal = world.listRefused
+      world.listRefused = undefined
+      if (refusal !== undefined) return Promise.reject(refusal)
+      const answer = () => ({ loadRehearsals: world.runs })
+      return world.listGate === null
+        ? Promise.resolve(answer())
+        : world.listGate.then(answer)
+    },
     listAppSecrets: never,
     setAppSecret: never,
   }
@@ -212,7 +228,9 @@ function stage(start: Partial<World> = {}) {
     stop: never,
     startChange: (...args) => {
       oursCalls.push(['startChange', ...args])
-      return Promise.resolve({ id: 'c-fix' } as Conversation)
+      return world.changeRefused === undefined
+        ? Promise.resolve({ id: 'c-fix' } as Conversation)
+        : Promise.reject(world.changeRefused)
     },
     conversationsOn: () => Promise.resolve([]),
     conversationFor: () => Promise.resolve(null),
@@ -383,10 +401,12 @@ describe('a test with everyone at once, yours to start (m280)', () => {
     expect(within(li).queryAllByRole('button')).toEqual([])
   })
 
-  it('read again at the run’s own pollAfterSeconds, never sooner, until it ends; passed: done, and the page reads the checklist again', async () => {
+  it('read again at the run’s own pollAfterSeconds (7 s here, not our default), never sooner, until it ends; passed: done, and the page reads the checklist again', async () => {
     const s = stage()
-    const li = await started(s)
-    await poll(POLL_MS - 1)
+    const li = await press(s)
+    await s.answer({ ...STARTED, pollAfterSeconds: 7 })
+    expect(LOAD_POLL_S).not.toBe(7)
+    await poll(6_999)
     expect(s.called('getLoadRehearsal')).toEqual([])
     await poll(1)
     expect(s.called('getLoadRehearsal')).toEqual([[PROJECT.id, RUN]])
@@ -394,15 +414,27 @@ describe('a test with everyone at once, yours to start (m280)', () => {
     const before = s.called('getLaunchReadiness').length
     s.world.run = PASSED
     s.world.readiness = MET
-    await poll()
+    await poll(7_000)
     expect(within(await row()).getByText(KEPT_UP)).toBeTruthy()
     expect(s.called('getLaunchReadiness').length).toBeGreaterThan(before)
     expect(within(await row()).queryAllByRole('button')).toEqual([])
     // Ended: never read again.
     const reads = s.called('getLoadRehearsal').length
-    await poll()
-    await poll()
+    await poll(7_000)
+    await poll(7_000)
     expect(s.called('getLoadRehearsal')).toHaveLength(reads)
+  })
+
+  it('a run asking to be read again at once (pollAfterSeconds 0) is read once a second at most, never in a tight loop (the review’s M2)', async () => {
+    const s = stage()
+    await press(s)
+    await s.answer({ ...STARTED, pollAfterSeconds: 0 })
+    await poll(999)
+    expect(s.called('getLoadRehearsal')).toEqual([])
+    await poll(1)
+    expect(s.called('getLoadRehearsal')).toHaveLength(1)
+    await poll(1_000)
+    expect(s.called('getLoadRehearsal')).toHaveLength(2)
   })
 
   it('it didn’t keep up: needs you, in Rich’s sentence, and [Fix it]; the platform’s reason is never shown', async () => {
@@ -455,6 +487,50 @@ describe('a test with everyone at once, yours to start (m280)', () => {
     expect(sent.fix.loadRehearsal.reason).toBe(
       `the first rule it broke with its number ${'x'.repeat(600)}`.slice(0, 500),
     )
+  })
+
+  it('[Fix it] hands over a reason holding control characters (a daemon’s text) as one plain line, so our server keeps it (the review’s M1)', async () => {
+    const s = stage()
+    const ESC = String.fromCharCode(27)
+    const NUL = String.fromCharCode(0)
+    const li = await ended(s, {
+      ...FAILED,
+      evidence: {
+        ...FAILED.evidence!,
+        reason: `answered 66%${ESC}[31m of${NUL}requests${String.fromCharCode(0x2028)}in all`,
+      },
+    })
+    fireEvent.click(within(li).getByRole('button', { name: 'Fix it' }))
+    await settle()
+    const sent = s.oursCalls.find((c) => c[0] === 'startChange')![2] as {
+      fix: { loadRehearsal: { reason: string } }
+    }
+    expect(sent.fix.loadRehearsal.reason).toBe('answered 66% [31m of requests in all')
+  })
+
+  it('[Fix it] for a run that measured nothing (no evidence) still hands the agent a reason, never a blank our server refuses', async () => {
+    const s = stage()
+    const li = await ended(s, { ...FAILED, evidence: null })
+    fireEvent.click(within(li).getByRole('button', { name: 'Fix it' }))
+    await settle()
+    const sent = s.oursCalls.find((c) => c[0] === 'startChange')![2] as {
+      fix: { loadRehearsal: { reason: string } }
+    }
+    expect(sent.fix.loadRehearsal.reason).toBe('no reason was recorded')
+    expect(document.body.textContent).not.toContain('no reason was recorded')
+  })
+
+  it('[Fix it] refused by our server: we couldn’t, with a reference, and [Fix it] again (the review’s M7)', async () => {
+    const s = stage({ changeRefused: refused(500, 'INTERNAL') })
+    const li = await ended(s, FAILED)
+    fireEvent.click(within(li).getByRole('button', { name: 'Fix it' }))
+    await settle()
+    const alert = await within(li).findByRole('alert')
+    expect(alert.textContent).toContain("We couldn't do that just now. Nothing is lost.")
+    expect(
+      within(li).getByRole('button', { name: 'Fix it' }).hasAttribute('disabled'),
+    ).toBe(false)
+    expect(within(li).getByText(DIDNT)).toBeTruthy()
   })
 
   it('[Fix it] with one already under way: opens it, and mints nothing', async () => {
@@ -532,6 +608,38 @@ describe('a test with everyone at once, yours to start (m280)', () => {
     expect(within(await row()).getByText(DIDNT)).toBeTruthy()
     expect(s.called('getLoadRehearsal')).toEqual([[PROJECT.id, RUN]])
     expect(s.called('runLoadRehearsal')).toHaveLength(1)
+  })
+
+  it('one already running, but the app’s runs cannot be read just now: we couldn’t, with a reference, and the press again (the review’s M4)', async () => {
+    const s = stage()
+    const li = await press(s)
+    s.world.listRefused = refused(503, 'PLATFORM_UNAVAILABLE')
+    await s.refuse(refused(409, 'LOAD_REHEARSAL_RUNNING'))
+    await settle()
+    const alert = await within(li).findByRole('alert')
+    expect(alert.textContent).toContain("We couldn't do that just now. Nothing is lost.")
+    expect(runButton(li)).toBeTruthy()
+    expect(li.textContent).not.toContain(RUNNING_WORDS)
+  })
+
+  it('a page forgotten while the run under way was being looked up (a fresh page) hears nothing of it (the review’s M4)', async () => {
+    const s = stage()
+    await press(s)
+    let open_: () => void = () => undefined
+    s.world.listGate = new Promise<void>((resolve) => (open_ = resolve))
+    s.world.runs = [RUNNING]
+    await s.refuse(refused(409, 'LOAD_REHEARSAL_RUNNING'))
+    cleanup()
+    forgetLoadRehearsals()
+    await act(async () => open_())
+    await settle()
+    s.world.listGate = null
+    s.world.runs = []
+    const li = await open(s)
+    expect(runButton(li)).toBeTruthy()
+    expect(li.textContent).not.toContain(RUNNING_WORDS)
+    await poll()
+    expect(s.called('getLoadRehearsal')).toEqual([])
   })
 
   it('a run under way when the page opens (a reload, or another tab): working from the first, no press, read to its end', async () => {

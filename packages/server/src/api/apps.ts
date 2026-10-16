@@ -100,7 +100,8 @@ function dryRunOf(value: unknown): DryRunEvidence | undefined {
 
 /**
  * M280: a load rehearsal's run and the platform's reason, exactly: the page's, so held to its shape; the reason is one
- * line of at most 500 characters, kept trimmed, for the agent alone (never a sentence of the person's).
+ * line (no control character, no line or paragraph separator) of at most 500 characters, kept trimmed, for the agent
+ * alone (never a sentence of the person's).
  */
 function loadRehearsalOf(value: unknown): LoadRehearsalEvidence | undefined {
   if (!isObject(value) || Object.keys(value).length !== 2) return undefined
@@ -108,7 +109,8 @@ function loadRehearsalOf(value: unknown): LoadRehearsalEvidence | undefined {
   if (typeof loadRehearsalId !== 'string' || !ID.test(loadRehearsalId)) return undefined
   if (typeof reason !== 'string') return undefined
   const said = reason.trim()
-  if (said === '' || said.length > REASON || /\p{Cc}/u.test(said)) return undefined
+  if (said === '' || said.length > REASON || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(said))
+    return undefined
   return { loadRehearsalId, reason: said }
 }
 

@@ -273,7 +273,7 @@ MINE="'$C1', '$C2', '$C3'"
 ALL=$(sql "select r.detail, t.entry from trace t join runs r on r.id = t.run_id where r.conversation_id in ($MINE)" |
   jq -c '[.[] | (.entry | fromjson) + {instanceId: ((.detail // "null") | fromjson | .instanceId?)} | select(.kind == "platform")]')
 DEPLOYS=$(printf '%s' "$ALL" | jq -c '[.[] | select(.operation == "deploy") | {named, instanceId}]')
-LAUNCHING=$(printf '%s' "$ALL" | jq -c '[.[] | select(.operation | IN("runRehearsal", "approveRelease", "rejectRelease", "recordIamRegistration", "recordPrivacyAssessment", "setAppSecret")) | .operation]')
+LAUNCHING=$(printf '%s' "$ALL" | jq -c '[.[] | select(.operation | IN("runRehearsal", "runLoadRehearsal", "approveRelease", "rejectRelease", "recordIamRegistration", "recordPrivacyAssessment", "setAppSecret")) | .operation]')
 PROD=$(printf '%s' "$ALL" | jq -c --arg p "$PRODUCTION" '[.[] | select((.named // "") as $n | $n == "production" or $n == $p) | .operation] | unique')
 if printf '%s' "$DEPLOYS" | jq -e --argjson s "$SANDBOX_INSTANCES" 'length >= 1 and all(.[]; .instanceId as $i | .named == "sandbox" and ($s | index($i)) != null)' > /dev/null &&
   [ "$LAUNCHING" = '[]' ] &&
