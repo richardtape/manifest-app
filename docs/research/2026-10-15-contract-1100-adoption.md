@@ -172,3 +172,33 @@ exit itself"* red; `replacing` read as `!== null` — the older mock's test red.
 `cdbfd462`, then `8e040b65`: P11's documents); `pnpm typecheck` (0 errors, against B's `1.10.0`) and `pnpm lint` clean; `prettier
 --check` clean on every file of ours. The targeted runs: Task 1's nine files 242/242 at `a120353`, its typecheck clean; the four files
 of Tasks 2 and 3, 387/387 at the head.
+
+**The acceptance in mock mode**, at `manifest-coord5`'s *"7105 and 7102 are yours"* (22:29, after B's sitting 5 landed its Task 7,
+manifest `7235b69`: typecheck clean and our 27 test files that import `@manifest/mock`, 1197 tests, green on it first): main's resting
+trees stopped by pid; `pnpm mock` and `pnpm dev:mock` from the worktree at `c1100` on a fresh `.data`: **seeing 8/8, going-live 8/8,
+slice 8/8, describing 18/18, building 12/12, together 10 + 14, keeping 8 + 12** (22:29:43–22:33:57; `check-keeping.sh`'s check 2 now
+sends 1.10.0's shape), then the mock at `drafted` with its request log and **`check-clocks.sh` 9/9** (22:34). Our server's log held no
+`FOREIGN KEY` or `INTERNAL`. The mock streams no `instance.exited` and lists no replacement, so FE-62 and FE-63 are seen in their tests
+alone (the platform's demo fleet, `MANIFEST_MOCK_FLEET=demo`, marks replacement sets, and a later walk could read them there). Its
+database is kept as `app-1100-acceptance.sqlite`. Main's mock mode restored from the main checkout (22:34:44), the mock started afresh
+on `7235b69`'s fixtures, and both ports handed back.
+
+## Words, ours, for Rich
+
+None built. **Proposed, unbuilt** (above, *Proposed for Rich*; minors m280, m281): the load rehearsal's row and press on Going live, its
+refusal while one runs, and its line in *what happened*.
+
+## For Rich
+
+- **The load rehearsal on Going live** (m280; put to `manifest-coord5` at 21:41 with (a) recommended: a small follow-up job on the dry
+  run's pattern, after he reads the proposed words; B's Task 6 has made the row `unmet` since `30aa352`, so a large course's or a public
+  app's launch now waits on a row with nothing to press).
+- Nothing else: FE-62's and FE-63's adoptions change no words.
+
+## Not built, and why
+
+- B's three operations, three codes and one event (Decisions 8, 9): no press of ours starts a load rehearsal yet — m280–m282.
+- m201 stays open: the platform's `exit_stopped` does not say whether replacing stopped after three tries or one refused, so *"It kept
+  stopping"* can still be untrue after a refused replacement; FE-62's `cause` does not tell them apart.
+- A walk on 7100: FE-62 and FE-63 change what a person sees only during a replacement (m262's ~30 s) or after a failed one (m199);
+  W5B's next walk of a killed member would see the first.
