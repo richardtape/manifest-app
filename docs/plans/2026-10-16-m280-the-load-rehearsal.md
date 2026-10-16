@@ -159,11 +159,16 @@ Built in the order 2, 1, 3, 4: the page's press imports the fix's types from `@m
   `LOAD_REHEARSAL_RUNNING` given the generic notice, and a forgotten page hearing nothing; `launch-actions.test.ts` and
   `check-going-live.sh` naming `runLoadRehearsal`; [Fix it] refused, tested. **Proved in a FREE gap (10:41–10:43):** its three test files 175/175, prettier unchanged,
   web and server typecheck and eslint on its five files clean, `pnpm test` twice **3939 tests in 128 files**, both clean (23.1 s,
-  21.5 s); squashed with the tree unchanged (`git diff 4c2def9 9452cd5` empty). **Owed at the next FREE:** the new tests red against
-  `830b1c0`'s code, one file at a time with a per-test timeout — the first try hung, since against the old code the
-  `pollAfterSeconds` 0 test is an endless fake-timer loop (`setInterval` 0: ORIENTATION §7's *"a negative control can hang"*;
-  that hang is its red), and was stopped, the files restored; M2's control (the run's value ignored); the press walk (passed,
-  failed) again under a 7105 grant, since M2 and M4 touch its path.
+  21.5 s); squashed with the tree unchanged (`git diff 4c2def9 9452cd5` empty). **Red first, at the next FREE (14:52–14:56):** a
+  first try in the gap hung — against the old code the `pollAfterSeconds` 0 test is an endless fake-timer loop (`setInterval` 0,
+  which Vitest's own timeout cannot interrupt: ORIENTATION §7's *"a negative control can hang"*) — and was stopped, the files
+  restored. Then each new test against `830b1c0`'s code, one at a time, in its own process group killed whole after 90 s (never a
+  `pkill`: another session's Vitest ran beside it): **six red** — the `pollAfterSeconds` 0 test by its hang, the reason's two,
+  the run that can't be read, the forgotten page, our server's line separator — and **two green by design** (the honest 7-s test
+  and [Fix it] refused), **each red under its control** (the run's value ignored; a refused fix said nothing); the code restored,
+  no diff to `HEAD`. **The press's walk again** (M2 and M4 touch its path), on a fresh `.data`: passed **14/14** at 1440 and 375,
+  failed **17/17** at 1440 and 375; our server's log clean; kept as `app-m280-walk2.sqlite`; 7105 and 7102 given back from the
+  main checkout, no switches, read back (14:57).
 
 **Words:** the record's sixteen, built with curly apostrophes, and the fix's title and `LOAD_FIX_WORDS` (the approved line): all
 eighteen `cmp`-equal to the record once its `'` is mapped to `’` (a `tsx` script reading `words.ts` and `apps.ts`). No other new

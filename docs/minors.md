@@ -1936,7 +1936,8 @@ coordinator's ruling 1), each `cmp`-equal to the record. The record: [`plans/202
 
 A fresh review: no Critical; I1 recorded as m285 (the coordinator's ruling); M1, M2, M4, M6, M7 fixed (`9452cd5`); M3 widens m284.
 3939 tests in 128 files twice after the fixes (3932 before them); the seven, `check-clocks.sh` and the press's walk (62/62) in
-mock mode before them. **Owed at the next FREE:** the fixes' tests red against the code before them, and the press's walk again.
+mock mode before them; at the next FREE (14:52–14:56) the fixes' tests red against the code before them (six; two green by
+design, each red under its control) and the press's walk again (62/62).
 Not seen: a real run on 7100.
 
 **Ours, for Rich:** no new words beyond his. Proposed, unbuilt: a sentence for the dry run running when the test is pressed; m284's
