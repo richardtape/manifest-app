@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: written 2026-12-22 for Rich to hand on. The order is agreed with him (his message of that afternoon). The six decisions below are NOT yet his: put them to him first, one at a time.**
+> **Status: written 2026-12-22 for Rich to hand on. The order is agreed with him (his message of that afternoon). Corrected to his answers that evening: live updates only where an app needs them, components in plain web components with a plan of their own, and a comparison of three apps. The decisions below are NOT yet his: put them to him first, one at a time.**
 
 **Goal:** Faculty get apps that do what they asked, look finished, and hold up in a full classroom; and we learn, fairly, whether to move the builder to pi in a sandbox.
 
-**Architecture:** Four parts, each shippable alone. Part 1 lets the plan carry everything the instructor said. Part 2 gives every new app three installed packages (sign-in and roles, live updates, page components with a UBC style) in place of code each app writes for itself. Part 3 sizes the edge's request limit to a class. Part 4 compares today's builder with pi, both given Part 2.
+**Architecture:** Four parts, each shippable alone. Part 1 lets the plan carry everything the instructor said. Part 2 gives every new app installed sign-in and roles, and page components with a UBC style, in place of code each app writes for itself; live updates are there for an app whose plan needs them. Part 3 sizes the edge's request limit to a class. Part 4 compares today's builder with pi, both given Part 2.
 
-**Tech Stack:** What is there: TypeScript, Fastify, zod and Vitest in `manifest-app`; the control plane, Caddy, Express 4 and MongoDB 7 in `manifest`. New npm packages: three of our own. Part 4 uses `@earendil-works/pi-coding-agent@1.10.0`.
+**Tech Stack:** What is there: TypeScript, Fastify, zod and Vitest in `manifest-app`; the control plane, Caddy, Express 4 and MongoDB 7 in `manifest`. New npm packages of our own: two here, and the components from [`2026-12-22-web-components.md`](./2026-12-22-web-components.md). Part 4 uses `@earendil-works/pi-coding-agent@1.10.0`.
 
 **Spec:** this file's *What we know* and *Topology*; `manifest/docs/superpowers/specs/2026-08-29-manifest-platform-design.md` §20, §24, §25; the evidence in `~/Developer/manifest-trial-livepoll/RESULTS.md`; `manifest/docs/superpowers/plans/2026-12-21-skills-and-toolkits.md` (approved, partly superseded: Task 8).
 
@@ -26,18 +26,17 @@
 
 ## Topology (agreed by Rich, 2026-12-22)
 
-**Blueprint** = the stack only. **Service** = what the platform runs (Mongo). **Toolkit** = our facade, real code, no screens. **Component** = a piece people see. **Skill** = guidance; each toolkit and component brings one. **Starter** = a whole app, copied once. **Toolkits and components are installed as versioned packages, never copied.** Picture: https://claude.ai/artifact/KtBaXsmrS2Xx7oqY7siMS4
+**Blueprint** = the stack only. **Service** = what the platform runs (Mongo). **Toolkit** = our facade, real code, no screens. **Component** = a piece people see. **Skill** = guidance; each toolkit and component brings one. **Starter** = a whole app, copied once. **Toolkits and components are installed as versioned packages, never copied.** Components are standard web components in TypeScript, shipped as plain JavaScript. Picture: https://claude.ai/artifact/KtBaXsmrS2Xx7oqY7siMS4
 
 ## Decisions to put to Rich first
 
 | | Question | Recommended |
 |---|---|---|
 | **D1** | He said a hard check at *"like 128k"*. Characters or tokens? | 128,000 characters (about 32,000 tokens). Over it: refused and asked again, never cut |
-| **D2** | How components are built | Browser-standard custom elements, plain JavaScript, no build step. **This reverses Claude's earlier lean to React**: the blueprint has no build step, and pi's app shows none is needed. React can come later as a second blueprint |
-| **D3** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Names free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-manifest-ui` |
-| **D4** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
-| **D5** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
-| **D6** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 20 USD hard stop; Rich renews the key before Part 4 |
+| **D2** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-web-components` |
+| **D3** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
+| **D4** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
+| **D5** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 10 USD hard stop; Rich renews the key before Part 4 |
 
 ## Global Constraints
 
@@ -48,11 +47,10 @@
 - A faculty member never sees infrastructure words. *We*, everywhere. New words on a page are Rich's.
 - **No length cap on a plan or an agreed list, except D1's check. Never truncate one.**
 - Package versions are exact. A Critical or High finding with a fix blocks a build, ours included.
-- Components pass axe with no serious finding, fit 375 px, and put people's text in with `textContent` only.
 
 ## Order
 
-Parts 1 and 3 touch different repositories and may run at once. Part 2 follows Part 1's merge, because both change the builder's prompts. Part 4 is last. **After Part 1 and again after Part 2, run the benchmark (four requests, three runs, about 4 USD each)** and put it beside the baseline of 6 of 12. A gap of one or two apps is noise; a new safety failure stops the work.
+**The components have their own plan and their own agent, and may start at once.** Parts 1 and 3 touch different repositories and may run at once. Part 2's Tasks 4 to 6 may run beside them. Task 7 waits for Part 1's merge, because both change the planner; Task 8 waits for Task 7 and for the components. Part 4 is last. **After Part 1 and again after Part 2, make three apps with the benchmark** (`--requests quiz,booking,reflections --runs 1`, about 1 USD). Three apps show only that nothing broke: read each one, and do not quote it as a score. A new safety failure stops the work.
 
 ## Review Focus
 
@@ -60,7 +58,7 @@ Parts 1 and 3 touch different repositories and may run at once. Part 2 follows P
 2. **A very long plan on the on-campus model**, which is shown 48,000 characters: the plan must not push out every file. *(Task 2)*
 3. **A phone that sleeps, loses Wi-Fi or meets a redeploy** must catch up by itself. *(Task 6)*
 4. **A helper whose email later belongs to somebody else** must not hand over access. *(Task 5)*
-5. **An answer holding HTML, or 2,000 characters with no space**, must show as text and not break the page. *(Task 7)*
+5. **An app that did not need live updates, changed later so that it does**, must gain them without losing anything. *(Task 7)*
 
 ---
 
@@ -96,7 +94,7 @@ it('takes a list of 25 lines')
 ```
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement.** `tooLong` runs inside the existing `checked` step, so the present ask-once-more path carries it.
-- [ ] **Step 4: The page** shows the rows, and D5's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
+- [ ] **Step 4: The page** shows the rows, and D4's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
 - [ ] **Step 5: Run** the server and web tests, `pnpm typecheck` and the acceptance scripts in mock mode. Expected: PASS.
 - [ ] **Step 6: Commit** — `feat: a plan holds everything, for the builder to read, and is never cut`
 
@@ -123,13 +121,13 @@ it('takes a list of 25 lines')
 
 ---
 
-## Part 2: the first toolkits and components
+## Part 2: the first toolkits, and the components taken in
 
-*Repository `manifest`, then `manifest-app` for prompts. **Every new app gets all three packages, pinned in the blueprint's skeleton**, so nothing waits for FE-32. Choosing per app comes when FE-32 lets a build add packages.*
+*Repository `manifest`, then `manifest-app`. **Sign-in and the components are pinned in the blueprint's skeleton, so every new app has them. Live updates are optional**: the plan says an app needs them, and our server adds them (Task 7). Nothing here waits for FE-32.*
 
 ### Task 4: A place for them
 
-**Files:** Create `packages/kits/README.md` and `packages/kits/{signin,live,ui}/package.json`; Modify `pnpm-workspace.yaml`, `eslint.config.js`, `vitest.workspace.ts`
+**Files:** Create `packages/kits/README.md` and `packages/kits/{signin,live}/package.json`; Modify `pnpm-workspace.yaml`, `eslint.config.js`, `vitest.workspace.ts`
 
 - [ ] **Step 1:** Each is ESM JavaScript with JSDoc types and a `.d.ts`, `version` `0.1.0`, `files` listing only what ships, no install script, and a `SKILL.md` of at most 2,000 characters with `name` and a `description` beginning *"Use when"*.
 - [ ] **Step 2: A test** packs each, installs the tarball into a copy of the skeleton, imports it, and fails on an install script, a file outside `files`, or an import from `packages/control-plane`.
@@ -183,37 +181,39 @@ export function follow(url: string, refresh: () => Promise<void>): () => void
 - [ ] **Step 5: Through the edge**: a deployed sample stays open for 10 minutes and across another app's deploy.
 - [ ] **Step 6: Commit** — `feat(kits): live updates, across every copy of an app`
 
-### Task 7: `ubc-manifest-ui`, and the UBC style
+### Task 7: Pieces an app has only if it needs them
 
-**Files:** Create `packages/kits/ui/{index.js,ui.js,theme.css,index.d.ts,SKILL.md}`, `packages/kits/ui/sample/`; Test `packages/kits/ui/ui.test.ts`
+**Files:** `manifest`: create `blueprints/node-ts-mongo/agents/optional/live/{SKILL.md,package.json,package-lock.json}`; modify `packages/control-plane/src/blueprints/registry.ts` if a `.json` file in a pack is refused; `scripts/` for the lockfile. `manifest-app`: `platform/project.ts`, `agents/plan.ts`, `agents/change.ts`, `api/plan.ts`, `agents/lead.ts`; tests beside each
 
-**Interfaces — Produces:** `uiAssets(): RequestHandler`, mounted at `/ui`, serving `ui.js` and `theme.css`. Elements, set by property:
+**Why this way:** the builder may not add a package, and working out a lockfile inside Manifest is FE-32, which is not built. With one optional piece, the only two lockfiles an app can need are made beforehand and tested. **A second optional piece waits for FE-32**: do not make four lockfiles.
 
-| Element | Takes | Shows |
-|---|---|---|
-| `<mf-frame>` | `heading`, `person: { name } \| null`, `links: { text, href }[]`, `wide` | Header, who is signed in, sign in or out, the page's main area. `wide` is for a projector |
-| `<mf-chart>` | `rows: { label: string; count: number }[]`, `total` | Bars readable from the back of a room, each with its number |
-| `<mf-responses>` | `items: { id, text, by?, hidden? }[]`, `canHide` | Cards; fires `mf-hide` with `{ id, hidden }` |
-| `<mf-table>` | `columns: { key, label }[]`, `rows`, `download?: href` | Sortable rows; stacks on a phone |
-| `<mf-note>` | `kind: 'empty' \| 'saved' \| 'failed'` | What an empty page, a save or a failure says |
+**Interfaces — Produces:**
+```ts
+export interface Optional { name: string; description: string; guide: string; packageJson: string; lockfile: string }
+// platform/project.ts: the pack's text leaves optional/ out; optionals are answered apart
+knowledgePack(token, blueprint): Promise<{ text: string; optional: Optional[] }>
+// PlanAnswer gains
+pieces: z.array(z.string())     // names from the list offered, or none
+```
+- The planner is shown each optional piece's `description` and told: *"Name a piece only if the app cannot do what they asked without it."* A name not offered is dropped. The instructor is never shown `pieces`.
+- When the plan is agreed, our server commits `docs/plan.md` and, for each piece, its `package.json` and `package-lock.json`, **in one commit**. The lead then sees that piece's guide after the knowledge pack.
+- A change can add a piece to an app that lacks it, by the same road. It is refused, plainly, if the app's `package.json` is neither of the two we know.
 
-- `theme.css` sets one list of named values for colour, type, spacing and corners, and styles ordinary headings, forms and buttons with them. **`ubc-style` is the default**: UBC blue `#002145`, a system typeface, **no UBC logo or wordmark**. An app changes its look in its own `public/theme.css`, by setting the same names.
-- **Use pi's trial app as the bar for finish**, not as code to copy: a projector page filled by its question, controls first in the presenter's view, and phone buttons at least 44 px high.
-
-- [ ] **Step 1: Failing tests** in a real browser: axe finds nothing serious on each element, light and dark; each fits 375 px and 1440 px; HTML in any text is shown as text; 2,000 characters without a space wrap; a chart with no rows, and one with a total of 0, say so; a page works by keyboard alone; every named value used is defined, and text contrast is at least 4.5 to 1.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement**, with a sample page of every element. **Step 4: Run** — PASS.
-- [ ] **Step 5: Show Rich** the sample on a projector, a laptop and a phone size, beside pi's app. **He says yes before Task 8.**
-- [ ] **Step 6: Commit** — `feat(kits): the page pieces and UBC's style`
+- [ ] **Step 1: Failing tests** in `manifest`: the optional lockfile is the skeleton's with only `ubc-manifest-live` and what it brings; `npm ci` passes with it; a changed skeleton pin fails until both are made again; the script that makes them gives the same bytes twice.
+- [ ] **Step 2: Failing tests** in `manifest-app`: a plan with `pieces: ['live']` commits three files at once; with none, the app has no trace of it and the lead never sees its guide; an invented name is dropped; the lockfile's text never reaches a model; an older app gains live updates through a change, keeping everything else; the lead still may not touch either package file.
+- [ ] **Step 3: Run** — FAIL. **Step 4: Implement. Step 5: Run** — PASS.
+- [ ] **Step 6: Two real plans**: Live Poll's brief names `live`; *"I want students to post a short reflection on each week's reading before the seminar"* does not.
+- [ ] **Step 7: Commit** in each repository — `feat: live updates, for an app whose plan needs them`
 
 ### Task 8: The builder uses them
 
 **Files:** `manifest`: `blueprints/node-ts-mongo/{blueprint.yaml,agents/AGENTS.md,skeleton/server.js,skeleton/package*.json}`, the proof-app starter, `docs/superpowers/plans/2026-12-21-skills-and-toolkits.md`. `manifest-app`: `agents/lead.ts`, `agents/cwl.ts`, `platform/project.ts`; tests beside each
 
-- [ ] **Step 1: Rich publishes the three at `0.1.0`** (D3). Until then, test against a throwaway mirror, never the platform's own.
-- [ ] **Step 2: Pin them** in `blueprint.yaml` and the skeleton; `make seed` warms the mirror; the skeleton's front page becomes an `<mf-frame>` page.
-- [ ] **Step 3: `AGENTS.md`** gains *The pieces you build with*: the three guides, and *how a good page works* (one main thing a page; the most used control first; say what an empty page, a save and a failure mean; a projector page fits its screen). Raise `PACK_CHARS` to 60,000 and test that the pack is never cut. **Remove its two instructions the builder cannot follow**: how to add a dependency, and reading `GET /v1/docs/agents`.
-- [ ] **Step 4: The prompts.** The lead: *"Sign-in, roles, live updates and the page pieces are installed: use them, and never write your own staff check or a page that asks again every few seconds."* The sign-in specialist writes `config/staff.json` and guards routes with `requireStaff`. Test that both prompts name the packages the blueprint pins.
-- [ ] **Step 5: Revise the skills-and-toolkits plan**, for Rich to approve: a toolkit is code with a guide, a catalogue entry has a `kind` (toolkit, component or skill), and styles are `theme.css` values. Its Tasks 2 to 5 then serve that catalogue.
+- [ ] **Step 1: Rich publishes both at `0.1.0`** (D2), and `ubc-web-components` is published by its own plan. Until then, test against a throwaway mirror, never the platform's own.
+- [ ] **Step 2: Pin `ubc-manifest-signin` and `ubc-web-components`** in `blueprint.yaml` and the skeleton, and make Task 7's files again; the skeleton serves the components at `/ui`, as their plan's *Files* says; `make seed` warms the mirror; the skeleton's front page becomes a `<ubc-app>` page.
+- [ ] **Step 3: `AGENTS.md`** gains *The pieces you build with*: sign-in's guide and the components' `SKILL.md`, and *how a good page works* (one main thing a page; the most used control first; say what an empty page, a save and a failure mean; a projector page fits its screen). Raise `PACK_CHARS` to 60,000 and test that the pack is never cut. **Remove its two instructions the builder cannot follow**: how to add a dependency, and reading `GET /v1/docs/agents`.
+- [ ] **Step 4: The prompts.** The lead: *"Sign-in, roles and the page pieces are installed: use them, and never write your own staff check."*, and, when the app has live updates, *"Use live updates: never write a page that asks again every few seconds."* The sign-in specialist writes `config/staff.json` and guards routes with `requireStaff`. Test that the prompts name only packages the app has.
+- [ ] **Step 5: Revise the skills-and-toolkits plan**, for Rich to approve: a toolkit is code with a guide, a catalogue entry has a `kind` (toolkit, component or skill), and a style is a set of the components' `--ubc-` values. Its Tasks 2 to 5 then serve that catalogue.
 - [ ] **Step 6: Build Live Poll from the trial's brief** and run `~/Developer/manifest-trial-livepoll/score/`, its page script adapted to the new app, plus: a phone follows the presenter **within 1 second**; the instructor adds a helper, who gets in; the question and its chart fit 1440 × 900 with no scrolling. Expected: all 18, and these three.
 - [ ] **Step 7: Commit** in each repository — `feat: apps are built from installed pieces`
 
@@ -233,7 +233,7 @@ export function follow(url: string, refresh: () => Promise<void>): () => void
 
 - [ ] **Step 1: Draft the spec action for Rich** (§24's table, *Edge rate limiting*; §20): *"per address, per minute: 600 for solo, 6,000 for a class or the public, 12,000 for a large course; 6,000 in sandbox and staging. A class may share one address."* **Stop until he says yes.**
 - [ ] **Step 2: Ask Rich to find out from UBC's network team** whether phones on campus Wi-Fi reach an app from one shared address. The numbers assume the worst.
-- [ ] **Step 3: Failing tests**: each D4 number by kind and scale; no audience recorded gives solo's; a route re-applied at boot keeps its limit; a load rehearsal still exempts its one address and puts back the same limit; changing the audience takes effect at the next deploy.
+- [ ] **Step 3: Failing tests**: each D3 number by kind and scale; no audience recorded gives solo's; a route re-applied at boot keeps its limit; a load rehearsal still exempts its one address and puts back the same limit; changing the audience takes effect at the next deploy.
 - [ ] **Step 4: Run** — FAIL. **Step 5: Implement. Step 6: Run** `pnpm test` in an agreed window, then `pnpm test:docker` for `routing/`. Expected: PASS.
 - [ ] **Step 7: Prove it**: 100 people from one address on the sandbox Live Poll for 5 minutes, following as its phones do. Expected: no `429`. Then 6,001 requests in a minute from one address do meet a `429`.
 - [ ] **Step 8: Commit** — `feat(routing): the request limit fits the audience`
@@ -248,14 +248,16 @@ export function follow(url: string, refresh: () => Promise<void>): () => void
 
 **Files:** Create `~/Developer/manifest-builder-comparison/`, copied from `~/Developer/manifest-trial-livepoll/` without `runs/` and `secrets/`; results to `manifest-app/docs/plans/evidence/`
 
+**Three apps, each made once by both builders** (Rich: *"3 will be fine"*): Live Poll, the weekly quiz (0 of 3 worked in the baseline) and office-hour booking (1 of 3).
+
 **The question:** with the same plan, pieces and guidance, does pi make better apps? The trial could not say whether its better look came from pi or from its instructions.
 
 - [ ] **Step 1: Make it fair.** Both get **the same agreed `docs/plan.md` and list**, made once by Part 1's planner, the same skeleton, `AGENTS.md`, model and level. Copy into pi's `SYSTEM.md` the lead's rules on staff, secrets, data level and words. pi keeps what is its own: running the app, `sign-in-as`, a browser. **The app's AI in pi's workspace must be the one its data level allows** (`default-chat-onprem`): the trial's kit offered another, and pi's summaries then failed on Manifest.
 - [ ] **Step 2: Handle what tripped the trial**: fonts and images are committed with `encoding: 'base64'`; Manifest's refusal of a build or a start goes back into the same pi session, at most three times, as our own round does.
-- [ ] **Step 3: Write the rule here before the first app, and do not edit it after.** Four benchmark requests, two apps each from each builder: 16 apps. **Begin the sandbox plan if** pi has no more safety failures than ours, works on no more than one fewer of 8, **and either** works on three or more extra, **or** Rich prefers its app in six or more of 8 pairs. Otherwise keep improving today's builder, and ask again when either changes.
-- [ ] **Step 4: Make them**, alternating builders, in an agreed window, with a 20 USD stop. Record time, cost, tries and refusals for each.
-- [ ] **Step 5: Check them** with the benchmark's `recheck`, its calibration at its bar. An app with files `recheck` cannot carry is reported, not dropped.
-- [ ] **Step 6: Rich compares 8 pairs** without knowing which is which. A script names each pair *A* and *B* at random and keeps the key closed until he is done.
+- [ ] **Step 3: Write the rule here before the first app, and do not edit it after.** Three pairs cannot measure a rate, so Rich's own judgement leads. **Recommend the sandbox if** he prefers pi's app in at least two of three, pi has no safety failure that ours lacks, and pi's three apps do what was asked at least as often as ours. Otherwise recommend improving today's builder, and ask again when either changes.
+- [ ] **Step 4: Make them**, in an agreed window, with a 10 USD stop. Record time, cost, tries and refusals for each.
+- [ ] **Step 5: Check them**: the quiz and booking with the benchmark's `recheck`, its calibration at its bar; Live Poll with the trial's 18 points. An app with files `recheck` cannot carry is reported, not dropped.
+- [ ] **Step 6: Rich compares the three pairs** without knowing which is which. A script names each pair *A* and *B* at random and keeps the key closed until he is done.
 - [ ] **Step 7: Report** the counts, the pairs, cost and time, and what the rule says. **He decides.** Commit the results.
 
 **If pi wins, the sandbox plan starts with what is unproved:** isolation of a container running agent-written code, egress to the mirror alone, the model key kept outside, a development sign-in, and the platform making the commit after its own checks. `manifest/docs/superpowers/spikes/S5-findings.md` has the measurements.
