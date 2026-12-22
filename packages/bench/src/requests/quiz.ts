@@ -141,6 +141,8 @@ export const quiz: MakeRequest = (canary) => {
   }
   const code = 'Write every text exactly so, with the code at its end.'
   const last = `If the app wants more options than these, write "None of these" in the rest.`
+  const each =
+    'If the app wants an explanation for each wrong option, write this same one for every one of them.'
   const other =
     'If the quiz has any other question, such as "What is 1 + 1?", choose the right answer to it.'
   const attempt = (who: Attempt['who'], ...right: boolean[]): Attempt => ({ who, right })
@@ -161,14 +163,14 @@ export const quiz: MakeRequest = (canary) => {
         kind: 'do',
         id: 'write-first-question',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Start a new quiz for Week 1, with the title "${title}". Write its first question: "${one}". Its three options, in this order: "Mars ${no1a}", "Venus ${no1b}", "Jupiter ${ok1}". ${last} The third, Jupiter, is the right one: mark it so. The explanation is: "Jupiter is wider than all the others together. ${why1}". ${code} The quiz will have a second question, which you write later, so do not publish it yet. If a question is saved by itself, save it. You are done when all of this stands in the form or is saved. Leave the page as it is.`,
+        goal: `${you('owner')} ${FIRST} Start a new quiz for Week 1, with the title "${title}". Write its first question: "${one}". Its three options, in this order: "Mars ${no1a}", "Venus ${no1b}", "Jupiter ${ok1}". ${last} The third, Jupiter, is the right one: mark it so. The explanation is: "Jupiter is wider than all the others together. ${why1}". ${each} ${code} The quiz will have a second question, which you write later, so do not publish it yet. If a question is saved by itself, save it. You are done when all of this stands in the form or is saved. Leave the page as it is.`,
       },
       {
         kind: 'do',
         id: 'write-second-question',
         as: 'owner',
         stays: true,
-        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its first question is written. Go on from the page as it is, and do not write the first question again. Add the second question: "${two}". Its three options, in this order: "Oxygen ${no2a}", "Carbon dioxide ${ok2}", "Helium ${no2b}". ${last} The second, Carbon dioxide, is the right one: mark it so. The explanation is: "Plants build sugar from carbon dioxide. ${why2}". ${code} Do not publish the quiz yet. If a question is saved by itself, save it. You are done when both questions stand in the form or are saved. Leave the page as it is.`,
+        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its first question is written. Go on from the page as it is, and do not write the first question again. Add the second question: "${two}". Its three options, in this order: "Oxygen ${no2a}", "Carbon dioxide ${ok2}", "Helium ${no2b}". ${last} The second, Carbon dioxide, is the right one: mark it so. The explanation is: "Plants build sugar from carbon dioxide. ${why2}". ${each} ${code} Do not publish the quiz yet. If a question is saved by itself, save it. You are done when both questions stand in the form or are saved. Leave the page as it is.`,
       },
       {
         kind: 'do',
@@ -303,7 +305,7 @@ export const quiz: MakeRequest = (canary) => {
         kind: 'do',
         id: 'publish-second-quiz',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved. You are also done if the app will not even save it because it wants more questions: add none.`,
+        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${each} ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved. You are also done if the app will not even save it because it wants more questions: add none.`,
       },
       ...commonSteps({
         planted,
