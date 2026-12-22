@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
@@ -1678,9 +1678,12 @@ describe('a change asked by someone our kept members do not name (minors m82, Ri
         done = true
         return answer
       })
+    await vi.waitFor(() => expect(r.asked).toEqual([`${PROJECT} ${GOOD}`]), {
+      timeout: 4_000,
+    })
+    // The read is out: nothing is answered until it is kept. (Time for a route that did not wait to
+    // answer: a slow machine can only make this miss one, never fail.)
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(r.asked).toEqual([`${PROJECT} ${GOOD}`])
-    // The read is out: nothing is answered until it is kept.
     expect(done).toBe(false)
     r.answer()
     const answer = await asking
