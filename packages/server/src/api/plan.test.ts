@@ -1165,7 +1165,7 @@ describe('the plan of an app whose list they agreed to', () => {
     from: n === 0 ? 'post a response' : null,
     instead: null,
   }))
-  const { onlyYouKnow: _, ...FIVE } = PLAN
+  const FIVE = { ...PLAN, onlyYouKnow: undefined }
   const listed = (over: object = {}) => ({ storyChanges: [], ...FIVE, ...over })
 
   function agreedList(s: Setup, agreed = true) {

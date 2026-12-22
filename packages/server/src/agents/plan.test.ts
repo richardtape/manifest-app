@@ -154,7 +154,7 @@ describe('writePlan from the list they agreed to', () => {
     story(3, 'edges', 'A late response is still accepted.'),
   ]
   const LISTED = { ...INPUT, stories: LIST }
-  const { onlyYouKnow: _, ...FIVE } = WALKTHROUGH
+  const FIVE = { ...WALKTHROUGH, onlyYouKnow: undefined }
   const answer = (over: object = {}) => ({ storyChanges: [], ...FIVE, ...over })
 
   it('is written from its lines, and asks nothing, whatever the model sent', async () => {
