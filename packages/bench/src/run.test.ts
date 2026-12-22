@@ -1,0 +1,431 @@
+import { describe, expect, it } from 'vitest'
+import type { Made } from '../../../scripts/walk/making.ts'
+import { CheckerDown, type Gateway } from './gateway.ts'
+import {
+  createStop,
+  interrupt,
+  parseArgs,
+  runBench,
+  takeKeys,
+  writeReport,
+  type Deps,
+} from './run.ts'
+import type { Tab } from './tab.ts'
+import type { CheckResult, MakeRequest, Request, RunFile } from './types.ts'
+
+const built = (over: object = {}) =>
+  ({
+    built: true,
+    conversationId: 'c1',
+    projectId: 'p1',
+    name: 'N',
+    address: 'https://n.manifest.internal/',
+    starter: null,
+    cannot: null,
+    slug: 'n',
+    firstName: true,
+    retries: 0,
+    ...over,
+  }) as Made
+const notBuilt = (why: string, over: object = {}) =>
+  ({
+    built: false,
+    conversationId: 'c1',
+    projectId: null,
+    why,
+    ours: false,
+    starter: null,
+    slug: null,
+    firstName: false,
+    retries: 2,
+    stoppedAt: 'plan',
+    ...over,
+  }) as Made
+
+const passed: CheckResult = {
+  id: 'c',
+  says: 's',
+  must: true,
+  safety: false,
+  result: 'pass',
+  evidence: 'e',
+  shots: [],
+}
+
+const request =
+  (id: Request['id']): MakeRequest =>
+  (canary) => ({
+    id,
+    words: `words ${canary('x')} ${canary('x')} ${canary('y')}`,
+    facts: [],
+    steps: [],
+    planted: [],
+  })
+
+interface Script {
+  /** What each making comes to, in turn; the last is repeated. */
+  made?: (Made | Error | 'hang')[]
+  checks?: (Error | CheckResult[])[]
+  fellBack?: boolean
+  traced?: boolean
+  removeFails?: boolean
+  unnamed?: number
+}
+
+function harness(script: Script = {}) {
+  const did: string[] = []
+  const logs: string[] = []
+  const written: RunFile[] = []
+  const words: string[] = []
+  const windows: [number, number][] = []
+  const stop = createStop()
+  let clock = Date.parse('2026-12-21T10:00:00Z')
+  let makes = 0
+  let runs = 0
+  const next = <T>(list: T[], at: number) => list[Math.min(at, list.length - 1)]!
+  const tab = (who: string) =>
+    ({
+      do: async () => 'Opened /.',
+      setWidth: async (width: number) => void did.push(`${who} width ${width}`),
+      shot: async (name: string) => `/shots/${who}-${name}.png`,
+    }) as unknown as Tab
+
+  const deps: Deps = {
+    preflight: async (apps) => {
+      did.push(`preflight ${apps}`)
+      return {
+        label: 'l',
+        model: 'm',
+        intakeModel: 'i',
+        harness: 'h',
+        blueprint: 'b@1',
+        packSha: 'p',
+        checker: 'q',
+        checkerAnsweredBy: [],
+        checkerRefusals: 0,
+        checksSha: 's',
+      }
+    },
+    sweep: async () => {
+      did.push('sweep')
+      return ['removed old-one']
+    },
+    requests: {
+      reflections: request('reflections'),
+      booking: request('booking'),
+      'peer-feedback': request('peer-feedback'),
+      quiz: request('quiz'),
+    },
+    gateway: () =>
+      ({
+        spent: () => 0.01,
+        refused: () => 2,
+        answeredBy: () => ['qwen'],
+      }) as unknown as Gateway,
+    make: async (o) => {
+      words.push(o.words)
+      const one = next(script.made ?? [built()], makes++)
+      if (one instanceof Error) throw one
+      o.onSlug('n')
+      clock += 60_000
+      if (one === 'hang') {
+        o.onProject('p1')
+        did.push('building')
+        stop.signal()
+        return new Promise<Made>(() => {})
+      }
+      if (one.built || one.projectId) o.onProject(one.projectId!)
+      return one
+    },
+    spend: async (from, to) => {
+      windows.push([from.getTime(), to.getTime()])
+      did.push('spend')
+      return {
+        usd: 0.2,
+        fellBack: script.fellBack ?? false,
+        by: script.fellBack ? 'ubc-terra' : null,
+        unnamed: script.unnamed ?? 0,
+      }
+    },
+    traceFellBack: () => script.traced ?? false,
+    context: () => ({
+      tab,
+      mark: () => {},
+      received: () => [],
+      unread: () => [],
+      list: () => [],
+      close: async () => void did.push('closed'),
+    }),
+    runSteps: async () => {
+      did.push('checks')
+      const one = next(script.checks ?? [[passed]], runs++)
+      if (one instanceof Error) throw one
+      return one
+    },
+    redeploy: async () => {},
+    usable: async () => ({ axeSerious: 1, fits375: true }),
+    looks: async (_gateway, shots) => ({ score: 4, why: String(shots.length) }),
+    remove: async (projectId) => {
+      did.push(`delete ${projectId}`)
+      if (script.removeFails) throw new Error('deleteProject p1: 500')
+    },
+    slugs: {
+      record: (slug) => void did.push(`record ${slug}`),
+      project: (slug, id) => void did.push(`project ${slug} ${id}`),
+      forget: (slug) => void did.push(`forget ${slug}`),
+    },
+    write: (run) => void written.push(structuredClone(run)),
+    log: (line) => void logs.push(line),
+    note: () => {},
+    now: () => clock,
+    sleep: async (ms) => void (clock += ms),
+    stop,
+  }
+  const go = (o: Partial<Parameters<typeof runBench>[0]> = {}) =>
+    runBench({ runId: 'r', requests: ['reflections'], runs: 1, keep: false, ...o }, deps)
+  const count = (what: string) => did.filter((one) => one.startsWith(what)).length
+  return { go, did, logs, written, words, windows, count }
+}
+
+describe('runBench', () => {
+  it('runs every request once, then every request again', async () => {
+    const { go, did, logs, written, words, windows, count } = harness()
+    const { run, code } = await go({ requests: ['reflections', 'booking'], runs: 1 })
+    expect(code).toBe(0)
+    expect(did.slice(0, 2)).toEqual(['preflight 2', 'sweep'])
+    expect(logs).toContain('removed old-one')
+    expect(run.apps.map((app) => [app.request, app.run, app.outcome])).toEqual([
+      ['reflections', 1, 'checked'],
+      ['booking', 1, 'checked'],
+    ])
+    expect(run.apps[0]).toMatchObject({
+      slug: 'n',
+      checks: [passed],
+      usable: { axeSerious: 1, fits375: true },
+      looks: { score: 4, why: '4' },
+      makeUsd: 0.2,
+      makeSeconds: 60,
+      checkUsd: 0.01,
+    })
+    expect(run.setup).toMatchObject({
+      checkerAnsweredBy: ['qwen'],
+      checkerRefusals: 4,
+    })
+    expect(written.map((one) => one.apps.length)).toEqual([1, 2])
+    expect(count('delete p1')).toBe(2)
+    expect(count('closed')).toBe(2)
+    // Canaries: the same within an app, new for the next.
+    const [first, second] = words.map((one) => one.split(' ').slice(1))
+    expect(first![0]).toMatch(/^x-[0-9a-f]{6}$/)
+    expect(first![0]).toBe(first![1])
+    expect(second![0]).not.toBe(first![0])
+    // The window runs to 20 s after the build, and is read before the checks begin.
+    expect(windows[0]![1] - windows[0]![0]).toBe(80_000)
+    expect(did.indexOf('spend')).toBeLessThan(did.indexOf('checks'))
+    expect(did.filter((one) => one.startsWith('owner width'))).toEqual(
+      ['1440', '375', '1280', '1440', '375', '1280'].map((w) => `owner width ${w}`),
+    )
+    expect(did.indexOf('project n p1')).toBeGreaterThan(did.indexOf('record n'))
+    expect(did.indexOf('forget n')).toBeGreaterThan(did.indexOf('delete p1'))
+  })
+
+  it('orders two runs of two requests request by request', async () => {
+    const { go } = harness()
+    const { run } = await go({ requests: ['reflections', 'booking'], runs: 2 })
+    expect(run.apps.map((app) => `${app.request} ${app.run}`)).toEqual([
+      'reflections 1',
+      'booking 1',
+      'reflections 2',
+      'booking 2',
+    ])
+  })
+
+  it('makes a void app again, and keeps both attempts', async () => {
+    const { go } = harness({
+      made: [notBuilt('unreachable:model', { ours: true }), built()],
+    })
+    const { run } = await go()
+    expect(run.apps.map((app) => [app.outcome, app.why])).toEqual([
+      ['void', 'unreachable:model'],
+      ['checked', null],
+    ])
+  })
+
+  it('stops at three voids', async () => {
+    const { go, written } = harness({ fellBack: true })
+    const { run, code } = await go()
+    expect(run.apps.map((app) => app.outcome)).toEqual(['void', 'void', 'void'])
+    expect(run.apps[0]!.why).toContain('ubc-terra')
+    expect(written).toHaveLength(3)
+    expect(code).toBe(0)
+  })
+
+  it('voids for a fallback our own trace saw', async () => {
+    const { go, count } = harness({ traced: true })
+    const { run } = await go()
+    expect(run.apps[0]).toMatchObject({ outcome: 'void', makeUsd: 0.2 })
+    expect(count('checks')).toBe(0)
+  })
+
+  it('records an app not built, and does not make it again', async () => {
+    const { go, count } = harness({ made: [notBuilt('stalled:quiet')] })
+    const { run } = await go()
+    expect(run.apps).toMatchObject([
+      { outcome: 'not-built', why: 'stalled:quiet', stoppedAt: 'plan', retries: 2 },
+    ])
+    expect(count('delete')).toBe(0)
+  })
+
+  it('voids an app whose checker went down half-way, and deletes it', async () => {
+    const { go, did } = harness({ checks: [new CheckerDown('q: HTTP 503'), [passed]] })
+    const { run } = await go()
+    expect(run.apps.map((app) => app.outcome)).toEqual(['void', 'checked'])
+    expect(run.apps[0]!.why).toContain('HTTP 503')
+    expect(did.indexOf('delete p1')).toBeGreaterThan(did.indexOf('closed'))
+  })
+
+  it('voids an app whose tab was lost', async () => {
+    const { go } = harness({ checks: [new Error('Chrome closed the connection')] })
+    const { run } = await go()
+    expect(run.apps[0]!.why).toContain('Chrome closed the connection')
+    expect(run.apps).toHaveLength(3)
+  })
+
+  it('stops the whole run at the daily intake limit', async () => {
+    const limit = new Error('an intake session: 429 INTAKE_DAILY_LIMIT_REACHED')
+    const { go, logs } = harness({ made: [limit] })
+    const { run, code } = await go({ requests: ['reflections', 'booking'] })
+    expect(run.apps).toMatchObject([{ outcome: 'void' }])
+    expect(code).toBe(1)
+    expect(logs.join('\n')).toMatch(/stopping the run.*INTAKE_DAILY_LIMIT_REACHED/)
+  })
+
+  it('on Ctrl-C during a build, deletes the app, keeps what was done, and begins no more', async () => {
+    const { go, count, written } = harness({ made: [built(), 'hang'] })
+    const { run, code } = await go({ requests: ['reflections', 'booking', 'quiz'] })
+    expect(code).toBe(130)
+    expect(count('building')).toBe(1)
+    expect(count('delete p1')).toBe(2)
+    expect(run.apps.map((app) => [app.request, app.outcome, app.why])).toEqual([
+      ['reflections', 'checked', null],
+      ['booking', 'void', 'stopped by Ctrl-C'],
+    ])
+    expect(written.at(-1)!.apps).toHaveLength(2)
+  })
+
+  it('keeps the app with --keep, and forgets its line so no sweep removes it', async () => {
+    const { go, count, logs } = harness()
+    await go({ keep: true })
+    expect(count('delete')).toBe(0)
+    expect(count('forget n')).toBe(1)
+    expect(logs.join('\n')).toContain('kept n')
+  })
+
+  it('voids a making whose project came with no id', async () => {
+    const { go, count } = harness({ made: [built({ projectId: '' }), built()] })
+    const { run } = await go()
+    expect(run.apps[0]).toMatchObject({
+      outcome: 'void',
+      why: 'createProject answered without an id',
+    })
+    expect(count('project n')).toBe(1)
+  })
+
+  it('says how many spend rows named no group', async () => {
+    const { go, logs } = harness({ unnamed: 2 })
+    await go()
+    expect(logs.join('\n')).toContain('2 rows with no group')
+  })
+
+  it('says a delete that fails, leaves it for sweep, and goes on', async () => {
+    const { go, count, logs } = harness({ removeFails: true })
+    const { run, code } = await go({ requests: ['reflections', 'booking'] })
+    expect(run.apps).toHaveLength(2)
+    expect(code).toBe(0)
+    expect(count('forget')).toBe(0)
+    expect(logs.join('\n')).toMatch(/left n for the next run's sweep.*500/)
+  })
+})
+
+describe('parseArgs', () => {
+  it('reads a run, with its defaults', () => {
+    expect(parseArgs(['--label', 'a', '--expect-model', 'm'])).toEqual({
+      command: 'run',
+      label: 'a',
+      expectModel: 'm',
+      requests: ['reflections', 'booking', 'peer-feedback', 'quiz'],
+      runs: 3,
+      keep: false,
+    })
+    expect(
+      parseArgs(
+        '--label a --expect-model m --requests quiz,booking --runs 1 --keep'.split(' '),
+      ),
+    ).toMatchObject({ requests: ['quiz', 'booking'], runs: 1, keep: true })
+    expect(parseArgs(['report', 'a.json', 'b.json'])).toEqual({
+      command: 'report',
+      files: ['a.json', 'b.json'],
+    })
+    expect(parseArgs(['calibrate'])).toEqual({ command: 'calibrate' })
+  })
+
+  it('names the right form for each mistake', () => {
+    for (const bad of [
+      [],
+      ['--label', 'a'],
+      ['--expect-model', 'm'],
+      ['--label', 'a', '--expect-model', 'm', '--requests', 'chess'],
+      ['--label', 'a', '--expect-model', 'm', '--runs', '0'],
+      ['--label', 'a', '--expect-model', 'm', '--runs', 'two'],
+      ['--label', 'a', '--expect-model', 'm', '--nope'],
+      ['report'],
+    ])
+      expect(() => parseArgs(bad)).toThrow(/run\.ts (--label|report)/)
+  })
+})
+
+describe('takeKeys', () => {
+  it('takes both keys out of the environment', () => {
+    const env = { UBC_AI_GATEWAY_API_KEY: 'g', LITELLM_MASTER_KEY: 'l', HOME: '/h' }
+    expect(takeKeys(env)).toEqual({
+      UBC_AI_GATEWAY_API_KEY: 'g',
+      LITELLM_MASTER_KEY: 'l',
+    })
+    expect(env).toEqual({ HOME: '/h' })
+    expect(() => takeKeys({ LITELLM_MASTER_KEY: 'l' })).toThrow('UBC_AI_GATEWAY_API_KEY')
+    expect(() => takeKeys({ UBC_AI_GATEWAY_API_KEY: 'g' })).toThrow('LITELLM_MASTER_KEY')
+  })
+})
+
+describe('writeReport', () => {
+  it('writes the page beside the first results file', () => {
+    const wrote: [string, string][] = []
+    const path = writeReport(['/a/results/r1.json', '/b/r2.json'], {
+      read: (file) => JSON.stringify({ runId: file }),
+      write: (file, text) => void wrote.push([file, text]),
+      report: (runs, dir) => `${runs.map((run) => run.runId).join(' ')} in ${dir}`,
+    })
+    expect(path).toBe('/a/results/r1.html')
+    expect(wrote).toEqual([[path, '/a/results/r1.json /b/r2.json in /a/results']])
+  })
+})
+
+describe('interrupt', () => {
+  it('stops tidily once, and ends at once the second time, saying what is left', () => {
+    const stop = createStop()
+    const logs: string[] = []
+    const codes: number[] = []
+    const press = () =>
+      interrupt(
+        stop,
+        (line) => logs.push(line),
+        (code) => codes.push(code),
+      )
+    press()
+    expect([stop.stopped(), codes]).toEqual([true, []])
+    stop.underWay = 'office-hours'
+    press()
+    expect(codes).toEqual([130])
+    expect(logs.at(-1)).toContain('office-hours is left')
+  })
+})

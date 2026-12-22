@@ -337,6 +337,15 @@ export class Tab {
     }
   }
 
+  /** An expression run in the page, its value returned. */
+  evaluate<T>(expression: string): Promise<T> {
+    return this.#page.evaluate<T>(expression)
+  }
+
+  setWidth(width: number): Promise<void> {
+    return this.#page.setWidth(width)
+  }
+
   async shot(name: string): Promise<string> {
     const taken = await within(ANSWER_MS * 2, this.#page.shot(name))
     if (taken !== LATE) return taken
