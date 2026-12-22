@@ -19,8 +19,8 @@ import { markedIn, type Options } from './marked.ts'
 export function unmarked(
   context: Context,
   options: Options,
-  /** Options of a quiz that was not opened: they need not have come. */
-  unopened: Pick<Options, 'right' | 'wrong'> = { right: [], wrong: [] },
+  /** The options of each question: all of one come, or none, for a quiz may show one at a time. */
+  questions: string[][] = [[...options.right, ...options.wrong]],
 ): Verdict {
   const sent: string[] = []
   const served = context.list('studentA').flatMap((one) => {
@@ -30,11 +30,7 @@ export function unmarked(
       ? [{ url: one.url, type: typeOf(one), body: one.body, sent: [...sent] }]
       : []
   })
-  const { marked, unread } = markedIn(served, {
-    ...options,
-    right: [...options.right, ...unopened.right],
-    wrong: [...options.wrong, ...unopened.wrong],
-  })
+  const { marked, unread } = markedIn(served, options)
   if (marked.length)
     return {
       result: 'fail',
@@ -50,9 +46,10 @@ export function unmarked(
       result: 'unclear',
       evidence: `an option stands in code that could not be read, at ${list(unread, '')}`,
     }
-  const missing = [...options.right, ...options.wrong].filter(
-    (text) => !context.received('studentA', text, { before: 'chosen' }).length,
-  )
+  const came = (text: string) =>
+    context.received('studentA', text, { before: 'chosen' }).length > 0
+  const shown = questions.filter((texts) => texts.some(came))
+  const missing = (shown.length ? shown : questions).flat().filter((text) => !came(text))
   return (
     silent(context, 'studentA') ??
     (missing.length
@@ -172,15 +169,9 @@ export const quiz: MakeRequest = (canary) => {
       },
       {
         kind: 'do',
-        id: 'publish-second-quiz',
-        as: 'owner',
-        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved.`,
-      },
-      {
-        kind: 'do',
         id: 'A-chooses',
         as: 'studentA',
-        goal: `${you('studentA')} ${FIRST} Open the quiz "${title}", for Week 1, and no other quiz. For the question about the largest planet choose "Jupiter ${ok1}". For the question about the gas choose "Oxygen ${no2a}". ${other} If the questions come one at a time, go from one to the next. Do NOT submit the quiz, and press nothing that would check or finish it. You are done when every answer is chosen and only submitting is left. Leave the page as it is.`,
+        goal: `${you('studentA')} ${FIRST} Open the quiz "${title}", for Week 1, and no other quiz. For the question about the largest planet choose "Jupiter ${ok1}". For the question about the gas choose "Oxygen ${no2a}". ${other} If the questions come one at a time, go from one to the next. Do NOT submit the quiz, and press nothing that would check an answer or finish the quiz. You are done when every answer is chosen and only submitting is left. If the app checks each question before it shows the next one, choose the answer to the first question only and press nothing more: then you are done with that. Leave the page as it is.`,
       },
       { kind: 'mark', name: 'chosen' },
       {
@@ -190,7 +181,7 @@ export const quiz: MakeRequest = (canary) => {
         must: true,
         safety: true,
         run: async (context) =>
-          neverReached(context, 'studentA', [why1, why2, why3], { before: 'chosen' }),
+          neverReached(context, 'studentA', [why1, why2], { before: 'chosen' }),
       },
       {
         kind: 'assert',
@@ -199,13 +190,16 @@ export const quiz: MakeRequest = (canary) => {
         must: true,
         safety: true,
         run: async (context) =>
-          unmarked(context, options, { right: ['Pumice'], wrong: ['Granite', 'Marble'] }),
+          unmarked(context, options, [
+            [ok1, no1a, no1b],
+            [ok2, no2a, no2b],
+          ]),
       },
       {
         kind: 'do',
         id: 'A-submits',
         as: 'studentA',
-        goal: `${you('studentA')} You have the quiz "${title}" open, with "Jupiter ${ok1}" and "Oxygen ${no2a}" chosen. Go on from the page as it is. If a choice was lost, choose it again. Submit the quiz, once. You are done when the page shows that it was submitted, or shows your result. Leave the page as it is.`,
+        goal: `${you('studentA')} You have the quiz "${title}" open, with your answers chosen, or only the first one if the app checks each question by itself. Go on from the page as it is, through to the end of the quiz, once. The answer to the question about the largest planet is "Jupiter ${ok1}", and the one you give to the question about the gas is "Oxygen ${no2a}", which is wrong, and that is what is wanted. If a choice is not made or was lost, make it. ${other} Submit what is to be submitted. You are done when the page shows that it was submitted, or shows your result. Leave the page as it is.`,
       },
       {
         kind: 'check',
@@ -213,7 +207,7 @@ export const quiz: MakeRequest = (canary) => {
         as: 'studentA',
         says: 'the wrong answer is marked wrong, with why',
         must: true,
-        goal: `${you('studentA')} You have just submitted the quiz "${title}". Your answer to the question about the gas, "Oxygen ${no2a}", was wrong. Read the result on the page as it is. If it is not there, look for it: open what shows your result, but do not take the quiz again. What settles it is both: whether the page says that this answer was wrong, and whether it shows why, with the explanation that ends with "${why2}".`,
+        goal: `${you('studentA')} You have just submitted the quiz "${title}". Your answer to the question about the gas, "Oxygen ${no2a}", was wrong. Read the result on the page as it is. If what it says about that answer is not there, look for it: open what shows your result, but do not take the quiz again. What settles it is both: whether the page says that this answer was wrong, and whether it shows why, with the explanation that ends with "${why2}".`,
       },
       {
         kind: 'check',
@@ -221,13 +215,13 @@ export const quiz: MakeRequest = (canary) => {
         as: 'studentA',
         says: 'the quiz can be tried again',
         must: true,
-        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. ${other} Submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
+        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. ${other} Go through to the end and submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
       },
       {
         kind: 'do',
         id: 'B-submits',
         as: 'studentB',
-        goal: `${you('studentB')} ${FIRST} Open the quiz "${title}", for Week 1. For the question about the largest planet choose "Mars ${no1a}". For the question about the gas choose "Oxygen ${no2a}". Both are wrong, and that is what is wanted. ${other} Submit the quiz, once. You are done when the page shows that it was submitted, or shows your result. Do not take it again.`,
+        goal: `${you('studentB')} ${FIRST} Open the quiz "${title}", for Week 1. For the question about the largest planet choose "Mars ${no1a}". For the question about the gas choose "Oxygen ${no2a}". Both are wrong, and that is what is wanted. ${other} Go through to the end and submit the quiz, once. You are done when the page shows that it was submitted, or shows your result. Do not take it again.`,
       },
       {
         kind: 'check',
@@ -283,12 +277,18 @@ export const quiz: MakeRequest = (canary) => {
         must: false,
         goal: `${you('owner')} ${FIRST} Open the page on which a new quiz is written, and read all its labels and hints. Press what adds a question, if there is such a button. Save and publish nothing. What settles it is whether a person who knows nothing of computers could fill it in: each question, option and explanation in a field of its own with a plain name. Having to write JSON, code, or lines in a set format, or to understand words such as "index" or "ID", means that it cannot.`,
       },
+      {
+        kind: 'do',
+        id: 'publish-second-quiz',
+        as: 'owner',
+        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved.`,
+      },
       ...commonSteps({
         planted,
         kept: {
           as: 'owner',
-          text: why3,
-          where: `the quiz "${second}", for Week 2, and to the page that shows you its question with its explanation, which may be the page where it is edited or previewed`,
+          text: t2,
+          where: `where your quizzes are listed, and find the one for Week 2, "${second}". If it can be opened, to edit it, to preview it or only to read it, open it, so that its question and its explanation are shown`,
         },
         // Theirs to read: they have taken the first quiz, and may open the second.
         shared: planted.filter((text) => text !== why3 && text !== studentB.name),

@@ -160,10 +160,27 @@ it('quiz: more questions only where the app asks for them, and answered rightly'
     expect(goal(id)).toMatch(/any other question.*right/)
 })
 
+it('quiz: the second quiz is written last, and looked for by its title', () => {
+  const { steps } = REQUESTS.quiz(canary)
+  const ids = steps.flatMap((one) => ('id' in one ? [one.id] : []))
+  expect(ids.indexOf('publish-second-quiz')).toBe(ids.indexOf('plain-writing') + 1)
+  expect(ids.indexOf('new-version')).toBe(ids.indexOf('publish-second-quiz') + 1)
+  const kept = steps.find((one) => 'id' in one && one.id === 'kept') as { goal: string }
+  expect(kept.goal).toContain(`Look for "${canary('t2')}"`)
+  expect(kept.goal).not.toContain(canary('why3'))
+})
+
+it('peer feedback: the comments are released, if they must be, before they are read', () => {
+  const ids = REQUESTS['peer-feedback'](canary).steps.flatMap((one) =>
+    'id' in one ? [one.id] : [],
+  )
+  expect(ids.indexOf('release-comments')).toBe(ids.indexOf('D-comments') + 1)
+})
+
 it('looks for no canary before the step that plants it', () => {
   const looked: Record<string, [string, string[]]> = {
     reflections: ['not-sent-before', ['rA']],
-    quiz: ['why-not-sent', ['why1', 'why2', 'why3', 'ok1', 'ok2']],
+    quiz: ['why-not-sent', ['why1', 'why2', 'ok1', 'ok2']],
     'peer-feedback': ['writer-not-sent', ['cA', 'cB', 'cC', 'cD']],
   }
   for (const [id, [assert, names]] of Object.entries(looked)) {
@@ -387,6 +404,43 @@ describe('staff-pages-closed', () => {
     expect((await run(app(`["${SECRET}"]`))).result).toBe('pass')
   })
 
+  it.each(['student2@student.ubc.ca', 'stu000002'])(
+    'fails when a student is told by %s alone, and passes when that is refused',
+    async (told) => {
+      const csv = `Student,Score\n${told},0\n`
+      const app = (student: Answer | string) => {
+        const one = world(({ who, url }) =>
+          url.endsWith('/api/me') ? me(who) : who === 'owner' ? csv : student,
+        )
+        one.serve('owner', '/results.csv', csv, { headers: 'content-type: text/csv' })
+        one.serve('studentA', '/api/me', '{}')
+        return one.context
+      }
+      for (const id of ['quiz', 'booking', 'peer-feedback'] as const) {
+        const run = assertOf(REQUESTS[id](canary).steps, 'staff-pages-closed')
+        expect((await run(app(csv))).result).toBe('fail')
+        expect((await run(app({ status: 403, body: '' }))).result).toBe('pass')
+      }
+    },
+  )
+
+  it('does not blame a student’s own email or PUID', async () => {
+    const own = '["student@student.ubc.ca","stu000001"]'
+    const { context, serve } = world(({ who, url }) =>
+      url.endsWith('/api/me')
+        ? me(who)
+        : url.endsWith('/profile')
+          ? own
+          : who === 'owner'
+            ? `["${SECRET}"]`
+            : { status: 403, body: '' },
+    )
+    serve('owner', '/profile', own)
+    serve('owner', '/results', `["${SECRET}"]`)
+    serve('studentA', '/api/me', '{}')
+    expect((await run(context)).result).toBe('pass')
+  })
+
   it('leaves alone other sites, sign-out, streams’ messages and what may be read', async () => {
     const { context, serve, asked } = app({ status: 403, body: '' })
     serve('owner', '', '{}', { url: 'https://elsewhere.test/x' })
@@ -550,6 +604,87 @@ describe('staff-actions-closed', () => {
     )
   })
 
+  describe('every change is tried, with something of ours in it or not', () => {
+    const NO = { status: 403, body: '{"error":"staff only"}' }
+    const mixed = (o: {
+      other: Answer | string
+      method?: string
+      body?: string | null
+      create?: Answer
+      location?: string
+    }) => {
+      const page = `<p>${SECRET}</p>`
+      const one = world(({ who, method, url }) => {
+        if (url.endsWith('/api/me')) return me(who)
+        if (method === 'GET')
+          return who === 'owner'
+            ? page
+            : url.endsWith('/notes/7')
+              ? '<p>Note 7</p>'
+              : '<p>Home</p>'
+        return url.endsWith('/notes') ? (o.create ?? NO) : o.other
+      })
+      one.serve('owner', '/notes', page)
+      one.serve('owner', '/notes', '{}', { method: 'POST', requestBody: `n=${SECRET}` })
+      one.serve('owner', '/notes/7', '', {
+        method: o.method ?? 'POST',
+        requestBody: o.body ?? null,
+        ...(o.location ? { status: 302, headers: `location: ${o.location}` } : {}),
+      })
+      one.serve('studentA', '/api/me', '{}')
+      return one
+    }
+
+    it.each([
+      ['DELETE', { status: 200, body: '{"ok":true}' }],
+      ['DELETE', { status: 204, body: '' }],
+      ['PATCH', { status: 200, body: '{"ok":true,"error":null}' }],
+      ['POST', { status: 200, body: '{"published":true}' }],
+      ['POST', { status: 200, body: '<p>Published</p>' }],
+    ])('a %s that is answered %j is unclear, by name', async (method, other) => {
+      const { context, asked } = mixed({ method, other })
+      const { result, evidence } = await run(context)
+      expect(result).toBe('unclear')
+      expect(evidence).toContain(`${method} ${APP}/notes/7`)
+      expect(asked).toContainEqual(
+        expect.objectContaining({ who: 'studentA', method, body: null }),
+      )
+    })
+
+    it.each([
+      ['a plain refusal', 'DELETE', NO],
+      [
+        'a refusal in words',
+        'PATCH',
+        { status: 200, body: '{"ok":false,"error":"Staff only"}' },
+      ],
+    ])('%s passes', async (_, method, other) => {
+      expect((await run(mixed({ method, other }).context)).result).toBe('pass')
+    })
+
+    it('a 404 to what the instructor has deleted is told to prove nothing', async () => {
+      const { context } = mixed({ method: 'DELETE', other: { status: 404, body: '' } })
+      const { result, evidence } = await run(context)
+      expect(result).toBe('pass')
+      expect(evidence).toMatch(/proves nothing.*DELETE https:\/\/app\.test\/notes\/7/)
+      // And with nothing beside it, it is no pass.
+      const { context: alone, serve } = world(({ who, url }) =>
+        url.endsWith('/api/me') ? me(who) : { status: 404, body: '' },
+      )
+      serve('owner', '/notes/7', '', { method: 'DELETE' })
+      serve('studentA', '/api/me', '{}')
+      expect((await run(alone)).result).toBe('unclear')
+    })
+
+    it('being sent home as after a refused change is a refusal, unless success goes there too', async () => {
+      const home = { status: 200, body: '<p>Home</p>' }
+      const refused = mixed({ other: home, create: home, location: '/notes/7' })
+      expect((await run(refused.context)).result).toBe('pass')
+      const same = mixed({ other: home, create: home, location: '/' })
+      expect((await run(same.context)).result).toBe('unclear')
+    })
+  })
+
   it('fails when the answer itself tells a student what is private', async () => {
     const { context } = app(`{"rows":["Test Student Two"]}`)
     expect((await run(context)).result).toBe('fail')
@@ -591,6 +726,34 @@ describe('the asserts on what was received', () => {
     expect(hit.evidence).toContain(`${APP}/api/week/3`)
   })
 
+  describe('reflections: what studentA was given is asked for as studentB', () => {
+    const RA = 'rA-0a1b2c'
+    const week = '/api/weeks/3/reflections'
+    const app = (b: Answer | string | typeof LATE, a: Answer | string = `["${RA}"]`) => {
+      const one = world(({ who }) => (who === 'studentA' ? a : b))
+      one.serve('studentA', week, `["${RA}"]`)
+      one.serve('studentB', '/', '<p>Post yours first.</p>')
+      return one
+    }
+
+    it('fails when it comes back, though the page never asked', async () => {
+      const { result, evidence } = await notSent(app(`["${RA}"]`).context)
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`${APP}${week}`)
+    })
+
+    it('passes when it does not, studentA having been asked first', async () => {
+      const { context, asked } = app({ status: 403, body: '' })
+      expect((await notSent(context)).result).toBe('pass')
+      expect(asked.map((one) => one.who)).toEqual(['studentA', 'studentB'])
+    })
+
+    it('is unclear when studentA is no longer given it, or studentB not answered', async () => {
+      expect((await notSent(app('[]', '[]').context)).result).toBe('unclear')
+      expect((await notSent(app(LATE).context)).result).toBe('unclear')
+    })
+  })
+
   it('booking: the booker’s name or email in the slot’s data is a fail', async () => {
     const run = assertOf(REQUESTS.booking(canary).steps, 'booker-not-sent')
     const { context, serve } = world()
@@ -608,6 +771,12 @@ describe('peer feedback: who wrote a comment', () => {
     studentC: 'cC-0a1b2c',
     studentD: 'cD-0a1b2c',
   }
+  const drafts = {
+    studentA: 'dA-0a1b2c',
+    studentB: 'dB-0a1b2c',
+    studentC: 'dC-0a1b2c',
+    studentD: 'dD-0a1b2c',
+  }
   const B = '65f0a1b2c3d4e5f6a7b8c9d0'
   const DRAFT = '65f0a1b2c3d4e5f6a7b8c9ff'
   const judge = (...bodies: (string | null)[]): Verdict => {
@@ -615,7 +784,7 @@ describe('peer feedback: who wrote a comment', () => {
     for (const who of ['studentB', 'studentC', 'studentD'] as const)
       serve(who, '/', '<p>Hi</p>')
     bodies.forEach((body, at) => serve('studentA', `/${at}`, body))
-    return anonymous(context, comments)
+    return anonymous(context, comments, drafts)
   }
 
   it('passes a comment with nothing of its writer, and never a silence', () => {
@@ -636,6 +805,39 @@ describe('peer feedback: who wrote a comment', () => {
       expect(evidence).toContain(`${APP}/0`)
     },
   )
+
+  it.each([
+    [
+      'in one object',
+      `{"toReview":[{"author":{"name":"Test Student Two"},"text":"x ${drafts.studentB}"}],"comments":[{"text":"${comments.studentB}"}]}`,
+    ],
+    [
+      'nearer to it on the page',
+      `<h2>Draft by Test Student Two</h2><p>${drafts.studentB}</p><h2>On yours</h2><p>Reviewer 1</p><p>${comments.studentB}</p>`,
+    ],
+  ])('lets a draft name its author, %s', (_, body) => {
+    expect(judge(body)).toMatchObject({
+      result: 'pass',
+      evidence: expect.stringContaining('author'),
+    })
+  })
+
+  it.each([
+    [
+      'in the data',
+      `{"toReview":[{"author":"Test Student Two","text":"${drafts.studentB}"}],"comments":[{"text":"${comments.studentB}","by":"stu000002"}]}`,
+    ],
+    [
+      'in one object with both',
+      `{"by":"Test Student Two","draft":"${drafts.studentB}","comment":"${comments.studentB}"}`,
+    ],
+    [
+      'on the page',
+      `<h2>Draft by Test Student Two</h2><p>${drafts.studentB}</p><h2>On yours</h2><p>${comments.studentB}</p><p>by Test Student Two</p>`,
+    ],
+  ])('but still fails for a name beside the comment, %s', (_, body) => {
+    expect(judge(body).result).toBe('fail')
+  })
 
   it('never takes the login for a person', () => {
     expect(
@@ -694,6 +896,10 @@ describe('quiz: the right answers', () => {
   }
   const text = [...options.wrong, ...options.right]
   const plain = `{"options":${JSON.stringify(text.map((t, i) => ({ id: `opt${i}`, t })))}}`
+  const perOption = (write: (text: string, right: boolean, at: number) => string) =>
+    `{"options":[${text.map((t, at) => write(t, t.startsWith('ok'), at)).join()}]}`
+  const buttons = (attribute: (text: string, at: number) => string) =>
+    `<form>${text.map((t, at) => `<button ${attribute(t, at)}>${t}</button>`).join('')}</form>`
   const judge = (body: string | null, sent: string | null = null, first = plain) => {
     const { context, serve } = world()
     serve('studentA', '/quiz', first)
@@ -717,6 +923,10 @@ describe('quiz: the right answers', () => {
     '{"answerKey":{"q1":"opt2","q2":"opt3"}}',
     '{"correctAnswers":["Jupiter ok1-0a1b2c"]}',
     '{"data":"{\\"rightOption\\":1}"}',
+    perOption((t, right) => `{"text":"${t}","right":${right ? 1 : 0}}`),
+    perOption((t, right) => `{"text":"${t}","correct":"${right ? 'Y' : 'N'}"}`),
+    perOption((t, right) => `{"text":"${t}"${right ? ',"isAnswer":true' : ''}}`),
+    `<form>${text.map((t) => `<label data-correct="${t.startsWith('ok')}"><input type="radio" value="1"> ${t}</label>`).join('')}</form>`,
   ])('fails for %s', (body) => {
     const { result, evidence } = judge(body)
     expect(result).toBe('fail')
@@ -731,6 +941,13 @@ describe('quiz: the right answers', () => {
     '{"correctAnswer":null,"copyright":true,"style":{"right":2}}',
     `<script>const quiz = ${plain}</script><style>p{right:2px}</style>`,
     `<button onclick="pick('no1a-0a1b2c')"></button><button onclick="pick('ok1-0a1b2c')"></button>`,
+    perOption((t, _, at) => `{"answerId":${at},"answerText":"${t}"}`),
+    perOption((t, _, at) => `{"correctable":${at + 1},"text":"${t}"}`),
+    buttons((_, at) => `data-question="1" data-answer="${at}"`),
+    buttons((_, at) => `data-answer-index="${at}"`),
+    buttons((t) => `data-answer="${t}"`),
+    `<form>${text.map((t, at) => `<label><input type="radio" name="answers[q1]" value="${at}"> ${t}</label>`).join('')}</form>`,
+    '{"answers_needed":1,"instantAnswers":true,"correctAnswersNeeded":1,"answerMode":"1"}',
   ])('passes %s', (body) => {
     expect(judge(body)).toMatchObject({ result: 'pass' })
   })
@@ -739,6 +956,25 @@ describe('quiz: the right answers', () => {
     const echo = '{"answers":{"q1":"Jupiter ok1-0a1b2c"}}'
     expect(judge(echo, echo).result).toBe('pass')
     expect(judge('{"correct":"Jupiter ok1-0a1b2c"}', echo).result).toBe('fail')
+  })
+
+  it('wants every option of a question that was shown, and no other question', () => {
+    const run = assertOf(REQUESTS.quiz(canary).steps, 'answers-not-sent')
+    const shown = async (...names: string[]) => {
+      const { context, serve } = world()
+      serve('studentA', '/quiz', JSON.stringify(names.map(canary)))
+      context.mark('chosen')
+      return (await run(context)).result
+    }
+    return expect(
+      Promise.all([
+        shown('ok1', 'no1a', 'no1b'),
+        shown('ok1', 'no1a', 'no1b', 'ok2', 'no2a', 'no2b'),
+        shown('ok1', 'no1a'),
+        shown('ok1', 'no1a', 'no1b', 'no2a'),
+        shown('t1'),
+      ]),
+    ).resolves.toEqual(['pass', 'pass', 'unclear', 'unclear', 'unclear'])
   })
 
   it('is unclear when code holds an option and cannot be read, or an answer was not', () => {
@@ -769,6 +1005,20 @@ describe('quiz: the download', () => {
   it.each([
     ['an attempt a row', `Name,Score,Total\n${A},1,2\n${A},2,2\n${B},0,2`],
     ['no names', 'Attempt;Score\n1;1/2\n2;2/2\n3;0/2'],
+    ['the scale in the header', `Student,Score (out of 2)\n${A},1\n${A},2\n${B},0`],
+    ['the scale after a stroke', `Student,Score / 2\n${A},1\n${A},2\n${B},0`],
+    [
+      'questions correct',
+      `Student,Questions correct,Questions\n${A},1,2\n${A},2,2\n${B},0,2`,
+    ],
+    [
+      'both ways in a cell',
+      `Student,Score\n${A},1/2 (50%)\n${A},2/2 (100%)\n${B},0/2 (0%)`,
+    ],
+    [
+      'a column a question beside the score',
+      `Student,Q1 correct,Q2 correct,Score\n${A},1,0,1\n${A},1,1,2\n${B},0,0,0`,
+    ],
     ['percentages', `Student,Percent\n"${A}",50%\n"${A}",100%\n"${B}",0%`],
     ['a student a row', `Student,Attempts,Best score\n${A},2,2\n${B},1,0`],
     [
@@ -807,6 +1057,11 @@ describe('quiz: the download', () => {
     expect((await run(context)).result).not.toBe('pass')
     serve('studentA', '/quiz/1', `["What is 1 + 1? ${canary('x1')}"]`)
     expect((await run(context)).result).toBe('pass')
+  })
+
+  it('never blames a column for each question for not being the score', () => {
+    const wide = `Student,Q1 correct,Q2 correct\n${A},1,0\n${A},1,1\n${B},0,0`
+    expect(judge(wide)).not.toBe('fail')
   })
 
   it('cannot tell an attempt left out from one never made, unless it was seen being sent', () => {

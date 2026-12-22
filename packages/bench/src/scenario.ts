@@ -3,6 +3,7 @@
  * thrown on: it is ours, and voids the run. It is never a verdict on the app.
  */
 import { work } from './checker.ts'
+import { quotations } from './evidence.ts'
 import type { Gateway } from './gateway.ts'
 import type { Tab } from './tab.ts'
 import type { CheckResult, Context, Request, Step, Verdict, Who } from './types.ts'
@@ -26,6 +27,21 @@ const STOP =
 export function refIn({ result, evidence }: Verdict): number | null {
   const ref = /\bref\W{0,3}(\d+)/i.exec(evidence)?.[1]
   return result === 'pass' && ref !== undefined && Number(ref) > 0 ? Number(ref) : null
+}
+
+/**
+ * The number, on the page as it is read now, of the one control with these words. The words
+ * whole if any control has them so, else as a part. Null when there is none, or more than one.
+ */
+function numberOf(page: string, words: string): number | null {
+  const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+  const sought = fold(words)
+  const controls = [...page.matchAll(/\[(\d+)\] [^"[\]|\n]*"([^"\n]*)"/g)].map(
+    ([, number, name]) => ({ number: Number(number), name: fold(name!) }),
+  )
+  const whole = controls.filter((one) => one.name === sought)
+  const found = whole.length ? whole : controls.filter((one) => one.name.includes(sought))
+  return found.length === 1 ? found[0]!.number : null
 }
 
 export async function runSteps(o: {
@@ -58,22 +74,33 @@ export async function runSteps(o: {
   }
 
   async function race(step: Extract<Step, { kind: 'race' }>): Promise<string | null> {
-    const refs: number[] = []
-    // One after the other. Nothing may read a tab after its own turn: that moves the numbers.
+    const notRun = (why: string) => `the race "${step.id}" was not run: ${why}`
+    const buttons: string[] = []
+    // One after the other: the first waits, and its page may be drawn anew meanwhile.
     for (const who of step.as) {
       const came = await use(step, who, `${step.goal} ${STOP}`)
-      const ref = refIn(came)
-      if (ref === null)
-        return `the race "${step.id}" was not run: ${who} finished ${came.result} without a usable ref (${came.evidence})`
-      refs.push(ref)
+      const [button] = quotations(came.evidence)
+      if (refIn(came) === null || button === undefined)
+        return notRun(
+          `${who} finished ${came.result} without a usable ref and its button's words (${came.evidence})`,
+        )
+      buttons.push(button)
     }
+    // So the number is taken now, by the button's words, and nothing reads a tab after this.
+    const pages = await Promise.all(step.as.map((who) => context.tab(who).read()))
+    const refs = pages.map((page, at) => numberOf(page, buttons[at]!))
+    const lost = refs.indexOf(null)
+    if (lost >= 0)
+      return notRun(
+        `${step.as[lost]}'s page did not have just one control "${buttons[lost]}" when it was to be pressed`,
+      )
     const answers = await Promise.all(
       step.as.map((who, at) => context.tab(who).do({ act: 'press', ref: refs[at]! })),
     )
     const missed = answers.findIndex((answer) => !answer.startsWith('Pressed '))
     return missed < 0
       ? null
-      : `the race "${step.id}" was not run: ${step.as[missed]}'s last press was not made (${answers[missed]})`
+      : notRun(`${step.as[missed]}'s last press was not made (${answers[missed]})`)
   }
 
   async function judge(step: Judged): Promise<Worked | null> {

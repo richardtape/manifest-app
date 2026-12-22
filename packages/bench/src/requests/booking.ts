@@ -85,7 +85,7 @@ export const booking: MakeRequest = (canary) => {
         kind: 'do',
         id: 'leave-one',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}. Take away or close the slots at 10:00 and 10:30, so that only 10:15 is left for students to book. You are done when the page shows 10:15 as open that day, and 10:00 and 10:30 as gone or closed.`,
+        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}. Take away or close the slots at 10:00 and 10:30, so that only 10:15 is left for students to book. You are done when the page shows 10:15 as open that day, and 10:00 and 10:30 as gone or closed. If the app has no way to take away or close a slot, you are done once you have looked for one and found none.`,
       },
       {
         kind: 'race',

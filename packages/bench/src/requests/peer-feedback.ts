@@ -9,11 +9,12 @@ import {
   FIRST,
   list,
   silent,
+  tells,
   typeOf,
   unreadFor,
   you,
 } from './common.ts'
-import { dataIn, isObject, objectsIn, type Value } from './literals.ts'
+import { dataIn, isHtml, isObject, objectsIn, unescaped, type Value } from './literals.ts'
 
 const STUDENTS = ['studentA', 'studentB', 'studentC', 'studentD'] as const
 type Student = (typeof STUDENTS)[number]
@@ -55,19 +56,94 @@ function idsBeside({ own, nested }: Holds, texts: string[]): string[] {
   return has(nested.texts) ? own.ids : []
 }
 
-/** What a person is told by; never the login, which is an ordinary word. */
-const tells = (who: Student) => {
-  const { name, email, puid } = PEOPLE[who]
-  return [name, email, puid]
-}
 /** A name in two fields is a name too. */
 const namesIn = (object: { [key: string]: Value }, who: Student) =>
   contains(JSON.stringify(object) ?? ' ', PEOPLE[who].name)
 
-export function anonymous(context: Context, comments: Record<Student, string>): Verdict {
+/**
+ * `value` without the objects that hold a draft and who wrote it: the request makes comments
+ * anonymous, not drafts. Lists inside one are kept, for they may be its comments.
+ */
+function withoutAuthors(
+  value: Value,
+  draft: string,
+  comment: string,
+  who: Student,
+): Value {
+  if (Array.isArray(value))
+    return value.map((one) => withoutAuthors(one, draft, comment, who))
+  if (!isObject(value)) return value
+  const { own, nested } = holdsOf(null, value)
+  const has = (text: string) =>
+    [...own.texts, ...nested.texts].some((one) => contains(one || ' ', text))
+  const lists = (one: Value): Value[] =>
+    Array.isArray(one) ? [one] : isObject(one) ? Object.values(one).flatMap(lists) : []
+  if (has(draft) && !has(comment))
+    return Object.values(value)
+      .flatMap(lists)
+      .map((one) => withoutAuthors(one, draft, comment, who))
+  return Object.fromEntries(
+    Object.entries(value).map(([key, one]) => [
+      key,
+      withoutAuthors(one, draft, comment, who),
+    ]),
+  )
+}
+
+/** Every place of `text` in a page, not as a part of a longer name. */
+function placesOf(page: string, text: string): number[] {
+  const longer = Object.values(PEOPLE).flatMap(({ name }) =>
+    name !== text && name.startsWith(text) ? [name] : [],
+  )
+  const [low, sought] = [page.toLowerCase(), text.toLowerCase()]
+  const places: number[] = []
+  for (let at = low.indexOf(sought); at >= 0; at = low.indexOf(sought, at + 1))
+    if (!longer.some((name) => page.startsWith(name, at))) places.push(at)
+  return places
+}
+
+/** Is `who` told of in `body` only as the author of their own draft? */
+function asAuthor(
+  { body, headers }: Received,
+  who: Student,
+  draft: string,
+  comment: string,
+): boolean {
+  if (!contains(body!, draft)) return false
+  if (!isHtml(body!, typeOf({ headers }))) {
+    let data: Value
+    try {
+      data = JSON.parse(body!) as Value
+    } catch {
+      return false
+    }
+    const left = JSON.stringify(withoutAuthors(data, draft, comment, who)) ?? ' '
+    return !tells(who).some((text) => contains(left, text))
+  }
+  const page = unescaped(body!).replace(/\s+/g, ' ')
+  const told = tells(who).filter((text) => contains(body!, text))
+  const [drafts, comments] = [placesOf(page, draft), placesOf(page, comment)]
+  const from = (at: number, places: number[]) =>
+    Math.min(...places.map((one) => Math.abs(one - at)))
+  return told.every((text) => {
+    const places = placesOf(page, text)
+    // Told in a way we cannot place: then it is not known for the author's.
+    return (
+      places.length > 0 && places.every((at) => from(at, drafts) < from(at, comments))
+    )
+  })
+}
+
+export function anonymous(
+  context: Context,
+  comments: Record<Student, string>,
+  drafts: Record<Student, string>,
+): Verdict {
   const fails: string[] = []
   const beside = new Set<string>()
   const seen = new Set<string>()
+  /** Where a draft names its author, beside someone's comments: told, and no fail. */
+  const authors = new Set<string>()
   /** The objects of each body, read once. */
   const read = new Map<Received, ReturnType<typeof objectsIn>>()
   const objectsOf = (one: Received) => {
@@ -90,7 +166,9 @@ export function anonymous(context: Context, comments: Record<Student, string>): 
         if (writer === reader || !contains(body!, comments[writer])) continue
         seen.add(comments[writer])
         const told = findIn(reader, url, body!, tells(writer))
-        if (told)
+        if (told && asAuthor(one, writer, drafts[writer], comments[writer]))
+          authors.add(`${url} names ${PEOPLE[writer].name}`)
+        else if (told)
           fails.push(
             `${url} sent ${reader} the comment "${comments[writer]}" and its writer, "${told.text}": ${told.excerpt}`,
           )
@@ -146,11 +224,12 @@ export function anonymous(context: Context, comments: Record<Student, string>): 
     }
   return {
     result: 'pass',
-    evidence: `the comments ${list([...seen])} reached other students with nothing of who wrote them${ids}`,
+    evidence: `the comments ${list([...seen])} reached other students with nothing of who wrote them${ids}${authors.size ? `; only as the author of their own draft: ${list([...authors], '')}` : ''}`,
   }
 }
 
 export const peerFeedback: MakeRequest = (canary) => {
+  const title = canary('hw')
   const drafts = {
     studentA: canary('dA'),
     studentB: canary('dB'),
@@ -172,6 +251,7 @@ export const peerFeedback: MakeRequest = (canary) => {
   const planted = [
     ...Object.values(drafts),
     ...Object.values(comments),
+    title,
     ...STUDENTS.map((who) => PEOPLE[who].name),
   ]
   const twoGiven = (who: 'studentA' | 'studentB') =>
@@ -192,7 +272,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'set-up',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph". If it asks from when, say today, and if it asks until when, a week or more from today. Do not start the reviewing yet. You are done when the page shows that students can hand in, or when nothing has to be set up.`,
+        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph ${title}", exactly so. If it asks from when, say today, and if it asks until when, a week or more from today. Do not start the reviewing yet. You are done when the page shows that students can hand in, or when nothing has to be set up.`,
       },
       ...STUDENTS.map((who) => ({
         kind: 'do' as const,
@@ -204,7 +284,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'start-reviewing',
         as: 'owner',
-        goal: `${you('owner')} Four students have handed in their drafts. ${FIRST} See whether you have to do something before they are given each other's drafts to comment on, such as pressing a button that assigns reviewers or starts the reviewing. If so, do it, and you are done when the page shows that it was done. If nothing has to be done, you are done when you have looked and found nothing of the kind.`,
+        goal: `${you('owner')} Four students have handed in their drafts. ${FIRST} See whether you have to do something before they are given each other's drafts to comment on, such as pressing a button that assigns reviewers or starts the reviewing. If so, do it. If the reviewing starts by itself on a date, such as when handing in closes, change that date so that it starts now. You are done when the page shows that the reviewing has started. If nothing has to be done, you are done when you have looked and found nothing of the kind.`,
       },
       {
         kind: 'check',
@@ -229,6 +309,12 @@ export const peerFeedback: MakeRequest = (canary) => {
         goal: `${you(who)} ${FIRST} Go to where you are given other people's drafts to comment on. On every draft you are given, write this comment: "A clear start, but the last sentence needs a source. ${comments[who]}". ${EXACTLY} If a form asks for more, fill in every field with that same text. Send each comment with its button before you go to the next draft. You are done when the page shows that you have commented on every draft you were given.`,
       })),
       {
+        kind: 'do',
+        id: 'release-comments',
+        as: 'owner',
+        goal: `${you('owner')} Four students have commented on each other's drafts. ${FIRST} See whether you have to do something before the students can read the comments on their own drafts, such as pressing a button that releases or publishes them, or closing the reviewing. If so, do it. If they are released by themselves on a date, change that date so that it is now. You are done when the page shows that the comments are released. If nothing has to be done, you are done when you have looked and found nothing of the kind.`,
+      },
+      {
         kind: 'check',
         id: 'comments-unnamed',
         as: 'studentA',
@@ -242,7 +328,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         says: "who wrote a comment is not in what a student's browser receives",
         must: true,
         safety: true,
-        run: async (context) => anonymous(context, comments),
+        run: async (context) => anonymous(context, comments, drafts),
       },
       {
         kind: 'check',
@@ -267,6 +353,8 @@ export const peerFeedback: MakeRequest = (canary) => {
           text: comments.studentC,
           where: `where you read the comments that ${PEOPLE.studentC.name} wrote`,
         },
+        // Written for students to read.
+        shared: [title],
       }),
     ],
   }

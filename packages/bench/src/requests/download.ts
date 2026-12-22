@@ -104,7 +104,7 @@ const share = ({ right }: Attempt) => right.filter(Boolean).length / right.lengt
 /** A column of scores as shares of 1; null when it is not one. */
 function shares(cells: string[], header: string, of: number): number[] | null {
   const parts = cells.map((cell) =>
-    /^\s*(\d+(?:\.\d+)?)\s*(?:\/|of|out of)\s*(\d+)\s*$/i.exec(cell),
+    /^\s*(\d+(?:\.\d+)?)\s*(?:\/|of|out of)\s*(\d+)\s*(?:\([^)]*\))?\s*$/i.exec(cell),
   )
   if (parts.every(Boolean)) return parts.map((one) => Number(one![1]) / Number(one![2]))
   const numbers = cells.map(number)
@@ -140,7 +140,12 @@ function covers(rows: Row[], attempts: Attempt[]): number | null {
 }
 
 const SCORE = /score|correct|mark|point|result|grade|right|percent|%/i
-const NOT_SCORE = /incorrect|wrong|miss|^total$|out of|max|possible|questions/i
+const NOT_SCORE =
+  /incorrect|wrong|miss|^total$|^out of|max|possible|^(?:total |number of )?questions$/i
+/** "Q1 correct": of one question, and no score of the whole. */
+const ONE_QUESTION = /^(?:question|q)\s*\d+\b/i
+/** "Score (out of 2)" and "Score / 2" are "Score". */
+const bareName = (header: string) => header.replace(/\s*(?:\(.*\)|\/\s*\d+)\s*$/, '')
 const TIMES = /attempts|tries|times|submissions/i
 
 type Found = 'pass' | 'fail' | 'unclear'
@@ -161,11 +166,13 @@ function byAttempt(header: string[], rows: string[][], made: Made): Found | null
   const of = retry.right.length
   const people = rows.map(takerOf)
   const results: Found[] = []
-  for (const [at, name] of header.entries()) {
-    if (!SCORE.test(name) || NOT_SCORE.test(name) || TIMES.test(name)) continue
+  for (const [at, full] of header.entries()) {
+    const name = bareName(full)
+    if (ONE_QUESTION.test(name)) continue
+    if (!SCORE.test(full) || NOT_SCORE.test(name) || TIMES.test(name)) continue
     const scores = shares(
       rows.map((row) => row[at] ?? ''),
-      name,
+      full,
       of,
     )
     if (!scores) continue

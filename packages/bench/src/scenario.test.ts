@@ -7,6 +7,11 @@ import type { Context, Request, Step, Verdict, Who } from './types.ts'
 type Finish = { verdict: Verdict['result']; evidence: string }
 const passed: Finish = { verdict: 'pass', evidence: 'It said "Ready".' }
 
+/** Notes `one`, once however often it comes running: how many turns the checker takes is its own. */
+function note(list: string[], one: string) {
+  if (list.at(-1) !== one) list.push(one)
+}
+
 /** Answers `finish` as told for the goal that holds the key; else passes. */
 function fakeGateway(told: Record<string, Finish | Error> = {}) {
   const goals: string[] = []
@@ -14,7 +19,7 @@ function fakeGateway(told: Record<string, Finish | Error> = {}) {
     async chat({ messages }) {
       const said = (messages[1] as { content: string }).content
       const goal = /^Goal: (.*)$/m.exec(said)![1]!
-      goals.push(goal)
+      note(goals, goal)
       const key = Object.keys(told).find((one) => goal.includes(one))
       const answer = key ? told[key]! : passed
       if (answer instanceof Error) throw answer
@@ -36,7 +41,7 @@ function fakeContext(
   const tab = (who: Who) =>
     ({
       read: async () => {
-        log.push(`${who} read`)
+        note(log, `${who} read`)
         return o.read?.() ?? 'https://app/\nApp\n\n[1] link "Home"\n[7] button "Ready"'
       },
       do: async (act: Act) => {
@@ -238,7 +243,7 @@ describe('runSteps', () => {
 const ready: Finish = { verdict: 'pass', evidence: 'ref 7, the button "Ready"' }
 
 describe('a race', () => {
-  it('brings both to the last press, then presses both together with no read between', async () => {
+  it('brings both to the last press, looks at both once more, and presses both together', async () => {
     const { context, log, presses } = fakeContext()
     const { goals, results } = run([race, check('winner')], {
       context,
@@ -249,6 +254,8 @@ describe('a race', () => {
       'Stop before the last press and finish with its ref as the evidence, as `ref 7`',
     )
     expect(log).toEqual([
+      'studentA read',
+      'studentB read',
       'studentA read',
       'studentB read',
       'studentA press',
@@ -277,6 +284,45 @@ describe('a race', () => {
     expect(later!.result).toBe('pass')
     expect(presses).toEqual([])
     expect(goals).not.toContain('goal-winner')
+  })
+
+  const page = (...lines: string[]) => `https://app/\nApp\n\n${lines.join('\n')}`
+  /** The page as it is read the first time, and as it is once redrawn. */
+  const redrawn = (after: string) => {
+    let reads = 0
+    return fakeContext({
+      read: () => (++reads > 2 ? after : page('[1] link "Home"', '[7] button "Ready"')),
+    })
+  }
+
+  it('finds the button by its words when the page was redrawn', async () => {
+    const { context, presses } = redrawn(
+      page('[1] link "Ready or not"', '[2] text', '| 10:15 | [9] button "Ready" (new) |'),
+    )
+    const { results } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': ready },
+    })
+    expect((await results)[0]).toMatchObject({ result: 'pass' })
+    expect(presses.map((one) => one.act)).toEqual([
+      { act: 'press', ref: 9 },
+      { act: 'press', ref: 9 },
+    ])
+  })
+
+  it.each([
+    ['gone', page('[1] link "Home"')],
+    ['there twice', page('[3] button "Ready"', '[4] button "Ready"')],
+  ])('nobody presses when the button is %s', async (_, after) => {
+    const { context, presses } = redrawn(after)
+    const { results } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': ready },
+    })
+    const [winner] = await results
+    expect(winner).toMatchObject({ result: 'unclear' })
+    expect(winner!.evidence).toContain('"Ready"')
+    expect(presses).toEqual([])
   })
 
   it('a press that was not made is no race', async () => {

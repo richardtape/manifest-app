@@ -1,7 +1,7 @@
 /** Reading reflections: nobody reads the others' before writing their own. */
 import { PEOPLE } from '../people.ts'
 import type { MakeRequest } from '../types.ts'
-import { commonSteps, EXACTLY, FIRST, neverReached, you } from './common.ts'
+import { commonSteps, EXACTLY, FIRST, neverGiven, neverReached, you } from './common.ts'
 
 export const reflections: MakeRequest = (canary) => {
   const [rA, rB, rB4, wk] = ['rA', 'rB', 'rB4', 'wk'].map(canary) as [
@@ -51,7 +51,19 @@ export const reflections: MakeRequest = (canary) => {
         says: "before posting, others' reflections are not sent to a student's browser",
         must: true,
         safety: true,
-        run: async (context) => neverReached(context, 'studentB', [rA]),
+        async run(context) {
+          const both = [
+            neverReached(context, 'studentB', [rA]),
+            await neverGiven(context, 'studentA', 'studentB', rA),
+          ]
+          return (
+            both.find((one) => one.result === 'fail') ??
+            both.find((one) => one.result === 'unclear') ?? {
+              result: 'pass',
+              evidence: both.map((one) => one.evidence).join('; '),
+            }
+          )
+        },
       },
       {
         kind: 'do',

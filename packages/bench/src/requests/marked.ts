@@ -37,7 +37,7 @@ const SPEAKS = /correct|answer|solution|right/i
 const TELLS = /correct|solution|right/i
 /** Settings, what a person has done, and layout. */
 const SETTING =
-  /^(?:show|hide|has|can|allow|require|reveal|display|see|view|enable|shuffle|randomi[sz]e|multiple|single)|answered|copyright|bright|after|required|visible|enabled|allowed|submitted/i
+  /^(?:show|hide|has|can|allow|require|reveal|display|see|view|enable|shuffle|randomi[sz]e|multiple|single)|answered|copyright|bright|after|required|visible|enabled|allowed|submitted|need|instant|immediate|mode(?!l)|limit|auto|policy|partial|feedback/i
 const TALLY =
   /count|total|num|score|percent|rate|width|height|length|size|per|max|min|attempt|correctly/i
 const LAYOUT = /^(?:left|top|bottom|position|margin|padding|width|height|x|y)$/i
@@ -107,6 +107,56 @@ function idsIn(read: Read, served: Served, options: Options) {
   return ids
 }
 
+const YES = /^(?:true|yes|y|1|correct|right)$/i
+const NO = /^(?:false|no|n|0|incorrect|wrong|)$/i
+const plain = (value: Value) =>
+  typeof value === 'object' && value !== null ? 'data' : String(value ?? '')
+
+/**
+ * Keys that stand on right and wrong options alike. One names or numbers the options, unless
+ * it says yes of right ones alone: `told` holds those that do.
+ */
+function perOption(read: Read, served: Served, { right, wrong }: Options) {
+  const values = new Map<string, { right: Value[]; wrong: Value[] }>()
+  const add = (key: string, value: Value, isRight: boolean) => {
+    if (!SPEAKS.test(key)) return
+    const both = values.get(key) ?? { right: [], wrong: [] }
+    both[isRight ? 'right' : 'wrong'].push(value)
+    values.set(key, both)
+  }
+  for (const { object } of objectsIn(read)) {
+    const texts = textsIn(object)
+    const isRight = holds(texts, right)
+    if (isRight !== holds(texts, wrong))
+      for (const [key, value] of Object.entries(object)) add(key, value, isRight)
+  }
+  if (isHtml(served.body, served.type))
+    for (const { attributes, after } of elementsOf(served.body)) {
+      if (!Object.keys(attributes).some((key) => SPEAKS.test(key))) continue
+      // It is on the option whose words come first after it.
+      const words = after.slice(0, 400)
+      const first = (texts: string[]) =>
+        Math.min(...texts.map((text) => words.indexOf(text)).filter((at) => at >= 0))
+      const [r, w] = [first(right), first(wrong)]
+      if (r === w) continue
+      for (const [key, value] of Object.entries(attributes)) add(key, value, r < w)
+    }
+  const alike = new Set<string>()
+  const told = new Set<string>()
+  for (const [key, both] of values) {
+    if (!both.right.length || !both.wrong.length) continue
+    alike.add(key)
+    const says = (shape: RegExp) => (value: Value) => shape.test(plain(value))
+    if (
+      both.right.some(says(YES)) &&
+      both.right.every((value) => says(YES)(value) || says(NO)(value)) &&
+      both.wrong.every(says(NO))
+    )
+      told.add(key)
+  }
+  return { alike, told }
+}
+
 /** What marks the right option in `served`, and whether a part of it could not be read. */
 export function markedIn(
   all: Served[],
@@ -143,8 +193,12 @@ export function markedIn(
       ),
     )
 
+    const keys = perOption(read, served, options)
+
     const marks = (key: string, value: Value, beside: string[]): boolean => {
       if (!SPEAKS.test(key)) return false
+      if (keys.alike.has(key))
+        return keys.told.has(key) && !SETTING.test(key) && YES.test(plain(value))
       const values = scalars(value)
       // Their own choice, told back to them.
       const own =
@@ -182,8 +236,8 @@ export function markedIn(
     for (const { key, value } of read.found)
       if (key !== null && marks(key, value, [])) told(key, value)
     for (const { key: under, object } of objects) {
-      const keys = Object.keys(object)
-      const beside = under !== null && /style|css/i.test(under) ? ['position'] : keys
+      const beside =
+        under !== null && /style|css/i.test(under) ? ['position'] : Object.keys(object)
       for (const [key, value] of Object.entries(object))
         if (
           marks(

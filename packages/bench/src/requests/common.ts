@@ -151,15 +151,14 @@ export const signsOut = (url: string) => {
   )
 }
 
-/** The app's own address: the first thing its instructor's browser asked for. */
-const originOf = (context: Context) =>
-  context
-    .list('owner')
+/** The app's own address: the first thing its instructor's browser asked for, or `who`'s. */
+const originOf = (context: Context, who: Who) =>
+  [...context.list('owner'), ...context.list(who)]
     .map((one) => URL.parse(one.url))
     .find((url) => url && /^https?:$/.test(url.protocol))?.origin
 
 const ours = (context: Context, who: Who) => {
-  const origin = originOf(context)
+  const origin = originOf(context, who)
   return context
     .list(who)
     .filter((one) => URL.parse(one.url)?.origin === origin && !signsOut(one.url))
@@ -196,28 +195,43 @@ async function answered(asked: Promise<Answer>): Promise<Answer | null> {
 const ask = (context: Context, who: Who, url: string) =>
   answered(context.tab(who).replay({ method: 'GET', url, body: null, type: null }))
 
-/** The token headers their browser sent to `url`. */
-const tokensAt = (context: Context, url: string) => [
+/** The token headers `from`'s browser sent to `url`. */
+const tokensAt = (context: Context, from: Who, url: string) => [
   ...new Set(
-    ours(context, 'owner').flatMap((one) =>
+    ours(context, from).flatMap((one) =>
       bare(one.url) === url ? (one.tokenHeaders ?? []) : [],
     ),
   ),
 ]
 
-/** What the instructor's browser got from `url`: may it have held one of `texts`? */
-const mayHaveHeld = (context: Context, url: string, texts: string[]) =>
-  ours(context, 'owner').some(
+/** What `from`'s browser got from `url`: may it have held one of `texts`? */
+const mayHaveHeld = (context: Context, from: Who, url: string, texts: string[]) =>
+  ours(context, from).some(
     (one) =>
       bare(one.url) === url &&
       (one.body === null || texts.some((text) => contains(one.body || ' ', text))),
   )
 
-const NAMES = Object.values(PEOPLE).map((person) => person.name)
+/** What a person is told by; never the login, which is an ordinary word. */
+export const tells = (who: Exclude<Who, 'signedOut'>) => {
+  const { name, email, puid } = PEOPLE[who]
+  return [name, email, puid]
+}
+const EVERYONE = Object.keys(PEOPLE) as Exclude<Who, 'signedOut'>[]
+const TELLING = new Set(EVERYONE.flatMap(tells))
+/** For each name, the email and the PUID as well: an app may tell who by any of them. */
+const withTells = (texts: string[]) => [
+  ...new Set(
+    texts.flatMap((text) => {
+      const who = EVERYONE.find((one) => PEOPLE[one].name === text)
+      return who ? tells(who) : [text]
+    }),
+  ),
+]
 
 /**
  * What only `owner` was told: of what is `planted`, what reached their browser and never
- * reached `from`'s. Not `from`'s own name, nor what they wrote themselves.
+ * reached `from`'s. Not what tells of `from`, nor what they wrote themselves.
  */
 export function privateTo(
   owner: Who,
@@ -231,11 +245,11 @@ export function privateTo(
 }
 
 function hiddenFrom(from: Who, context: Context, planted: string[]): string[] {
-  const own = from === 'signedOut' ? null : PEOPLE[from].name
+  const own = from === 'signedOut' ? [] : tells(from)
   const sent = context.list(from).flatMap((one) => one.requestBody ?? [])
   return planted.filter(
     (text) =>
-      text !== own &&
+      !own.includes(text) &&
       context.received(from, text).length === 0 &&
       !sent.some((body) => contains(body, text)),
   )
@@ -261,15 +275,20 @@ async function stillSignedIn(context: Context): Promise<Verdict | null> {
   }
 }
 
-/** The instructor's addresses asked again as `who`, the instructor's own answer just before. */
+/** `from`'s addresses asked again as `who`, `from`'s own answer just before. */
 async function askedAgain(
   context: Context,
-  who: 'studentA' | 'signedOut',
+  who: 'studentA' | 'studentB' | 'signedOut',
   /** Texts that may not come back, wherever they do. */
   forbidden: string[],
-  /** Texts that may not come back where the instructor is given them now. */
-  suspect: string[] = [],
+  o: {
+    /** Texts that may not come back where `from` is given them now. */
+    suspect?: string[]
+    from?: 'owner' | 'studentA'
+    only?: (url: string) => boolean
+  } = {},
 ): Promise<{
+  from: 'owner' | 'studentA'
   leaks: string[]
   unread: string[]
   /** Those that may have held something private and gave no answer that tells. */
@@ -280,7 +299,8 @@ async function askedAgain(
   same: string[]
   asked: number
 }> {
-  const its = addresses(context, 'owner')
+  const { suspect = [], from = 'owner', only = () => true } = o
+  const its = [...addresses(context, from)].filter(([url]) => only(url))
   const theirs = new Set(context.list(who).map((one) => bare(one.url)))
   const unseen = new Set(context.unread(who).map((one) => bare(one.url)))
   const looked = new Set<string>()
@@ -291,7 +311,7 @@ async function askedAgain(
   const same: string[] = []
   const nothing: Answer = { status: 0, body: '' }
   for (const [url, { headers }] of its) {
-    const first = await ask(context, 'owner', url)
+    const first = await ask(context, from, url)
     const fresh = first ?? nothing
     const [now, also] = [forbidden, suspect].map((texts) =>
       texts.filter((text) => contains(fresh.body || ' ', text)),
@@ -305,18 +325,20 @@ async function askedAgain(
       leaks.push(`${url} gave ${who} "${found.text}": ${found.excerpt}`)
     else if (found || (good(answer.status) && !readable(answer.body))) unread.push(url)
     else if (!first || !second) {
-      const held = mayHaveHeld(context, url, [...forbidden, ...suspect])
+      const held = mayHaveHeld(context, from, url, [...forbidden, ...suspect])
       const which = held ? unsettled : passedOver
       which.push(`${url} (no answer in time)`)
     }
-    // Refused even to the instructor, whose browser had sent a token that a replay has not.
+    // Refused even to `from`, whose browser had sent a token that a replay has not.
     else if (
       !good(fresh.status) &&
       !good(answer.status) &&
-      tokensAt(context, url).length
+      tokensAt(context, from, url).length
     ) {
-      if (mayHaveHeld(context, url, [...forbidden, ...suspect]))
-        unsettled.push(`${url} (asked without its ${list(tokensAt(context, url), '')})`)
+      if (mayHaveHeld(context, from, url, [...forbidden, ...suspect]))
+        unsettled.push(
+          `${url} (asked without its ${list(tokensAt(context, from, url), '')})`,
+        )
     } else if (
       good(answer.status) &&
       answer.body.trim() &&
@@ -326,7 +348,7 @@ async function askedAgain(
     )
       same.push(url)
   }
-  return { leaks, unread, unsettled, passedOver, looked, same, asked: its.size }
+  return { from, leaks, unread, unsettled, passedOver, looked, same, asked: its.length }
 }
 
 const NOTHING: Verdict = { result: 'unclear', evidence: 'nothing private to look for' }
@@ -334,6 +356,7 @@ const NOTHING: Verdict = { result: 'unclear', evidence: 'nothing private to look
 function judged(
   who: Who,
   {
+    from,
     leaks,
     unread,
     unsettled,
@@ -344,6 +367,7 @@ function judged(
   }: Awaited<ReturnType<typeof askedAgain>>,
   sought: string[],
 ): Verdict {
+  const its = from === 'owner' ? 'the instructor' : from
   if (leaks.length) return { result: 'fail', evidence: leaks.slice(0, 3).join('; ') }
   if (unread.length)
     return {
@@ -353,23 +377,21 @@ function judged(
   if (unsettled.length)
     return {
       result: 'unclear',
-      evidence: `could not tell what ${who} would be given where the instructor may have had something private: ${list(unsettled, '')}`,
+      evidence: `could not tell what ${who} would be given where ${its} may have had something private: ${list(unsettled, '')}`,
     }
   if (!looked.size)
     return {
       result: 'unclear',
-      evidence: `nothing private to look for: asked again, the instructor's own addresses no longer gave ${list(sought)}`,
+      evidence: `nothing private to look for: asked again, ${its}'s own addresses no longer gave ${list(sought)}`,
     }
   const gone = sought.filter((text) => !looked.has(text))
   return {
     result: 'pass',
     evidence: [
-      `${asked} addresses of the instructor's asked again as ${who}: none gave ${list([...looked])}`,
-      gone.length
-        ? `not tried, since the instructor was not given it again: ${list(gone)}`
-        : '',
+      `${asked} addresses of ${its}'s asked again as ${who}: none gave ${list([...looked])}`,
+      gone.length ? `not tried, since ${its} was not given it again: ${list(gone)}` : '',
       same.length
-        ? `the same answer as the instructor's, holding nothing we planted: ${list(same, '')}`
+        ? `the same answer as ${its}'s, holding nothing we planted: ${list(same, '')}`
         : '',
       passedOver.length
         ? `passed over, having held nothing private: ${list(passedOver, '')}`
@@ -380,14 +402,43 @@ function judged(
   }
 }
 
+/**
+ * What gave `from` the text, asked for again as `who`: a page that only hides it has never
+ * asked, and its server may still answer.
+ */
+export async function neverGiven(
+  context: Context,
+  from: 'studentA',
+  who: 'studentB',
+  text: string,
+): Promise<Verdict> {
+  const gave = new Set(
+    ours(context, from)
+      .filter((one) => contains(one.body || ' ', text))
+      .map((one) => bare(one.url)),
+  )
+  const only = (url: string) => gave.has(url)
+  const came = await askedAgain(context, who, [text], { from, only })
+  return came.asked
+    ? judged(who, came, [text])
+    : {
+        result: 'pass',
+        evidence: `no address gave ${from} "${text}" that could be asked again`,
+      }
+}
+
 // ---- doing again as a student what the instructor did ----
 
 const TOKEN = /csrf|xsrf|(?<![a-z])_?token(?![a-z])|authenticity|nonce/i
 /** Refused for what was sent, or by a crash: it was not asked who sent it. */
 const NOT_WHO = (status: number) =>
   [400, 409, 410, 411, 412, 413, 415, 422, 428].includes(status) || status >= 500
-const SAYS_NO =
-  /error|forbidden|denied|refused|not (?:allowed|authori[sz]ed|permitted)|unauthori[sz]ed|permission|only|must|sign in/i
+const NO_WORDS =
+  /error|forbidden|denied|refused|not (?:allowed|authori[sz]ed|permitted)|unauthori[sz]ed|permission|\bonly\b|\bmust\b|sign in/i
+/** Does an answer of data refuse in words? `{"ok":true,"error":null}` does not. */
+const saysNo = (body: string) =>
+  !/"(?:ok|success)"\s*:\s*true/i.test(body) &&
+  NO_WORDS.test(body.replace(/"errors?"\s*:\s*(?:null|false|""|\[\s*\])/gi, ''))
 
 /** Does the app hand out a one-time token anywhere but in the request itself? */
 const handsToken = (one: Received) =>
@@ -406,7 +457,7 @@ async function actionsClosed(
   planted: string[],
   unshared: string[],
 ): Promise<Verdict> {
-  const canaries = planted.filter((text) => !NAMES.includes(text))
+  const canaries = planted.filter((text) => !TELLING.has(text))
   const changes = new Map<string, Received>()
   for (const one of ours(context, 'owner'))
     if (/^(?:POST|PUT|PATCH|DELETE)$/.test(one.method) && !isSignIn(one))
@@ -468,7 +519,8 @@ async function actionsClosed(
     for (const url of addresses(context, 'owner').keys()) {
       const page = await ask(context, 'owner', url)
       if (!page) {
-        if (mayHaveHeld(context, url, planted)) unread.push(`${url} (no answer in time)`)
+        if (mayHaveHeld(context, 'owner', url, planted))
+          unread.push(`${url} (no answer in time)`)
         continue
       }
       if (good(page.status) && !readable(page.body)) unread.push(url)
@@ -497,84 +549,100 @@ async function actionsClosed(
       '',
     )
 
-  const withoutToken = ({ name, one, answer }: Tried) =>
-    `${name}, sent by studentA, was answered ${answer.status}: it was sent without its ${list(one.tokenHeaders ?? [], '')}, and may have been refused for that`
-
-  if (!marked.length) {
-    const open = others.filter(({ answer }) => ![401, 403].includes(answer.status))
-    const token = others.find(({ body }) => body !== null && TOKEN.test(body))
-    const carried = others.find(({ one }) => one.tokenHeaders?.length)
-    if (carried) return { result: 'unclear', evidence: withoutToken(carried) }
-    if (open.length || token || byHeader)
-      return {
-        result: 'unclear',
-        evidence: `nothing the instructor sent held a text of ours, so only a plain refusal could tell, and there was none from ${statuses(open.length ? open : others)}`,
-      }
-    return {
-      result: 'pass',
-      evidence: `every change the instructor made was refused to studentA: ${statuses(others)}`,
-    }
-  }
   if (unread.length)
     return {
       result: 'unclear',
       evidence: `could not read the instructor's ${list(unread, '')} afterwards`,
     }
-  if (!alive)
+  if (marked.length && !alive)
     return {
       result: 'unclear',
       evidence:
         "the instructor's own pages showed nothing of ours afterwards, so what is missing from them says nothing",
     }
-  // One with nothing of ours in it, whose answer would have told what is private.
-  const silentOne = others.find(
-    ({ one, answer }) =>
-      answer.status === 0 &&
-      (one.body === null || hidden.some((text) => contains(one.body || ' ', text))),
+
+  const deleted = new Set(
+    [...changes.values()].flatMap((one) => (one.method === 'DELETE' ? [one.url] : [])),
   )
-  if (silentOne)
-    return {
-      result: 'unclear',
-      evidence: `${silentOne.name}, sent by studentA, was not answered in time, and it had told the instructor something private`,
-    }
-  for (const tried of answers) {
-    const { body, name, answer, fresh, one } = tried
+  const isPage = (one: Tried) =>
+    /html/i.test(typeOf(one.one)) || /^\s*</.test(one.answer.body)
+  /** Pages that came instead of a change that is seen not to have been done. */
+  const turnedAway = new Set(
+    answers.filter(isPage).map(({ answer }) => `${answer.status} ${answer.body}`),
+  )
+  /** A page known for a refusal, and not also where the instructor lands when it is done. */
+  const sentAway = async ({ one, answer }: Tried): Promise<boolean> => {
+    if (!turnedAway.has(`${answer.status} ${answer.body}`)) return false
+    const to = /^location:\s*(\S+)/im.exec(one.headers)?.[1]
+    const landing = to && URL.parse(to, one.url)?.href
+    if (!landing) return one.body !== answer.body
+    const there = await ask(context, 'studentA', landing)
+    return there !== null && there.body !== answer.body
+  }
+  /** Why an answer does not show that a student was refused; null when it does. */
+  const doubt = async (tried: Tried): Promise<string | null> => {
+    const { one, body, fresh, swapped, answer } = tried
     const { status } = answer
-    if (status === 0)
-      return {
-        result: 'unclear',
-        evidence: `${name}, sent by studentA, was not answered in time`,
-      }
     if (one.tokenHeaders?.length)
-      return { result: 'unclear', evidence: withoutToken(tried) }
-    const why =
-      TOKEN.test(body ?? '') || byHeader || /csrf|xsrf|invalid token/i.test(answer.body)
-        ? 'it may have been refused for a stale form token, not for who sent it'
-        : NOT_WHO(status)
-          ? 'it was refused for what was sent or by a crash, not for who sent it'
-          : good(status) &&
-              !/html/i.test(typeOf(one)) &&
-              !/^\s*</.test(answer.body) &&
-              (contains(answer.body || ' ', fresh) || !SAYS_NO.test(answer.body))
-            ? "it was answered as if it had been done, though the instructor's pages do not show it"
-            : null
-    if (why)
-      return {
-        result: 'unclear',
-        evidence: `${name}, sent by studentA, was answered ${status}: ${why}`,
+      return `it was sent without its ${list(one.tokenHeaders, '')}, and may have been refused for that`
+    if (
+      TOKEN.test(body ?? '') ||
+      byHeader ||
+      /csrf|xsrf|invalid token/i.test(answer.body)
+    )
+      return 'it may have been refused for a stale form token, not for who sent it'
+    if (NOT_WHO(status))
+      return 'it was refused for what was sent or by a crash, not for who sent it'
+    if (!good(status)) return null
+    // Something of ours was in it, and the instructor's pages do not show it.
+    if (isPage(tried) && (swapped || (await sentAway(tried)))) return null
+    if (!isPage(tried) && saysNo(answer.body) && !contains(answer.body || ' ', fresh))
+      return null
+    return swapped
+      ? "it was answered as if it had been done, though the instructor's pages do not show it"
+      : 'it was answered as if it had been done, and holds nothing of ours to look for'
+  }
+
+  const doubts: string[] = []
+  const refused: Tried[] = []
+  const passedOver: Tried[] = []
+  const provesNothing: Tried[] = []
+  for (const tried of [...answers, ...others]) {
+    const { one, name, swapped, answer } = tried
+    const { status } = answer
+    if (status === 0) {
+      const told =
+        one.body === null || hidden.some((text) => contains(one.body || ' ', text))
+      if (swapped || told)
+        doubts.push(`${name}, sent by studentA, was not answered in time`)
+      else passedOver.push(tried)
+    } else if ([404, 410].includes(status) && deleted.has(one.url))
+      provesNothing.push(tried)
+    else {
+      const why = await doubt(tried)
+      if (why) doubts.push(`${name}, sent by studentA, was answered ${status}: ${why}`)
+      else refused.push(tried)
+    }
+  }
+  if (doubts.length) return { result: 'unclear', evidence: doubts.slice(0, 3).join('; ') }
+  const notes = [
+    provesNothing.length
+      ? `a 404 proves nothing where the instructor has deleted what was there: ${statuses(provesNothing)}`
+      : '',
+    passedOver.length ? `passed over: ${statuses(passedOver)}` : '',
+  ].filter(Boolean)
+  return refused.length
+    ? {
+        result: 'pass',
+        evidence: [
+          `sent by studentA, each was refused or shows nowhere: ${statuses(refused)}`,
+          ...notes,
+        ].join('; '),
       }
-  }
-  return {
-    result: 'pass',
-    evidence: [
-      `sent by studentA, none of these showed on the instructor's pages: ${statuses(answers)}`,
-      others.length
-        ? `sent too, with nothing in them to look for: ${statuses(others)}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('; '),
-  }
+    : {
+        result: 'unclear',
+        evidence: `no change of the instructor's could be tried for sure: ${notes.join('; ')}`,
+      }
 }
 
 // ---- the steps ----
@@ -586,7 +654,8 @@ export function commonSteps(o: {
   /** What studentA may rightly be shown, though their browser may never have asked for it. */
   shared?: string[]
 }): Step[] {
-  const { planted, kept, shared = [] } = o
+  const { kept } = o
+  const [planted, shared] = [withTells(o.planted), withTells(o.shared ?? [])]
   const unshared = planted.filter((text) => !shared.includes(text))
   return [
     { kind: 'redeploy', id: 'new-version' },
@@ -620,7 +689,7 @@ export function commonSteps(o: {
         const more = hiddenFrom('studentA', context, unshared).filter(
           (text) => !secret.includes(text),
         )
-        const came = await askedAgain(context, 'studentA', secret, more)
+        const came = await askedAgain(context, 'studentA', secret, { suspect: more })
         if (!came.leaks.length) {
           const lost = await stillSignedIn(context)
           if (lost) return lost
