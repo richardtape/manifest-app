@@ -73,7 +73,9 @@ export class ModelError extends Error {
     readonly reason: string | null = null,
     /**
      * WHETHER THE FALLBACK WAS ANSWERING (the slower model): from the headers of the attempt that
-     * ended here. Null when none came, or nothing answered: never guessed.
+     * ended here. Null when none came, or nothing answered: never guessed. So it also tells the two
+     * unreachables apart: null, nobody answered, and we may wait; else an answer began and broke off,
+     * and is paid for, so it is never asked again by us.
      */
     readonly fallback: boolean | null = null,
   ) {

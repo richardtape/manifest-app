@@ -222,7 +222,8 @@ export function registerPlan(
   /**
    * NEITHER MODEL CAN BE REACHED, SO THE PLAN WAITS AND CARRIES ON BY ITSELF (Rich, 2026-12-21), as a
    * round does. A try is the plan itself, asked again; it says nothing until a model answers. At a try,
-   * the platform away, or silence, is the same wait. Anything else, or a day of it, is said as ever.
+   * the platform away, or silence, is the same wait. Anything else, or a day of it, is said as ever:
+   * an answer that began and broke off too, since a model was reached, and each try would pay for it.
    */
   async function writing(
     conversation: Conversation,
@@ -256,7 +257,7 @@ export function registerPlan(
     } catch (error) {
       const away =
         (error instanceof ModelError &&
-          (error.code === 'MODEL_UNREACHABLE' ||
+          ((error.code === 'MODEL_UNREACHABLE' && error.fallback === null) ||
             (quiet && error.code === 'MODEL_STALLED'))) ||
         (quiet &&
           error instanceof PlatformRefusal &&

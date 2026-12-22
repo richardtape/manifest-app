@@ -193,7 +193,10 @@ type Ending =
       requestId: string | null
       /** Why a model's answers were refused, when that is what ended it: kept beside it too. */
       reason: string | null
+      /** An answer began, and is paid for, and broke off: theirs to ask again, never ours. */
+      brokeOff: boolean
     }
+type NeedsThem = Extract<Ending, { kind: 'needs' }>
 type Outcome = Ending | { kind: 'next' }
 
 const STOPPED: Ending = { kind: 'stopped' }
@@ -203,12 +206,14 @@ const needs = (
   code: string | null = null,
   requestId: string | null = null,
   reason: string | null = null,
+  brokeOff = false,
 ): Ending => ({
   kind: 'needs',
   needs: what,
   code,
   requestId,
   reason,
+  brokeOff,
 })
 
 /** What the round holds in memory for one conversation: its key and token never leave here. */
@@ -1782,7 +1787,13 @@ export function createRounds(deps: RoundDeps): Rounds & {
         })
       }
       if (error.code === 'MODEL_UNREACHABLE')
-        return needs({ kind: 'unreachable', what: 'model' }, error.code, error.requestId)
+        return needs(
+          { kind: 'unreachable', what: 'model' },
+          error.code,
+          error.requestId,
+          null,
+          error.fallback !== null,
+        )
       // Carry on re-asks, as from unreachable: a stall is never asked again by itself.
       const smaller = error.fallback === true
       if (error.code === 'MODEL_STALLED')
@@ -1815,14 +1826,16 @@ export function createRounds(deps: RoundDeps): Rounds & {
   /**
    * NEITHER MODEL CAN BE REACHED, SO WE PAUSE AND TRY AGAIN OURSELVES (Rich, 2026-12-21). At a try of
    * ours that no model has answered, the platform away, or a model that takes the request and says
-   * nothing, is the same wait: it is not over.
+   * nothing, is the same wait: it is not over. An answer that began and broke off is no wait: a model
+   * was reached, and each try would pay for it again.
    */
-  const isAway = (live: Live, what: Needs) =>
-    (what.kind === 'unreachable' && (what.what === 'model' || live.trying)) ||
-    (what.kind === 'stalled' && live.trying)
+  const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem) =>
+    !brokeOff &&
+    ((what.kind === 'unreachable' && (what.what === 'model' || live.trying)) ||
+      (what.kind === 'stalled' && live.trying))
 
   /** The wait, kept with the round: true while we go on trying. One problem, however many tries. */
-  function away(live: Live, final: Extract<Ending, { kind: 'needs' }>): boolean {
+  function away(live: Live, final: NeedsThem): boolean {
     const d = detail(live)
     const now = deps.now()
     const wait = d.away ?? { since: now.toISOString(), tries: 0 }
@@ -1906,7 +1919,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         break
       case 'needs':
         live.run.status = 'needs-you'
-        if (isAway(live, final.needs)) {
+        if (isAway(live, final)) {
           if (away(live, final)) tryLater(live)
           break
         }

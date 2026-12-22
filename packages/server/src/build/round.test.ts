@@ -2908,6 +2908,76 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
       () => viewOf(h, id),
     )
 
+  /** A gateway whose answer begins, headers and some words, and then breaks off, each time it is asked. */
+  function breaking(how: 'ends' | 'errors') {
+    let asked = 0
+    const fetch = (async () => {
+      asked++
+      const words = { choices: [{ delta: { content: '{"partly":"' } }] }
+      const error = how === 'errors' ? 'data: {"error":{"code":"500"}}\n\n' : ''
+      return new Response(`data: ${JSON.stringify(words)}\n\n${error}`, {
+        headers: { 'x-litellm-attempted-fallbacks': '0' },
+      })
+    }) as unknown as typeof globalThis.fetch
+    return { fetch, asked: () => asked }
+  }
+
+  it.each(['ends', 'errors'] as const)(
+    'an answer that began and broke off (its stream %s) is not a model we could not reach: today’s card and its button, never a wait, and never asked and paid for again',
+    async (how) => {
+      const gateway = breaking(how)
+      const { h, id } = await startedRound({
+        script: {},
+        waits: again([5]),
+        modelFor: (session, onAnswer, signal, onHeaders) =>
+          openAiCompatible({
+            ...session,
+            fetch: gateway.fetch,
+            onAnswer,
+            signal,
+            onHeaders,
+          }),
+      })
+      await paused(h, id)
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      expect(gateway.asked()).toBe(1)
+      expect(viewOf(h, id)).toMatchObject({ status: 'needs-you' })
+      expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'model' })
+      expect(viewOf(h, id)?.reference).toBe(problems(h)[0]!.reference)
+      expect(h.store.latestRun(id)?.detail?.away ?? null).toBeNull()
+      // Its button is theirs, and asks once.
+      h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+      await until(
+        () => gateway.asked() === 2 && !h.hub.busy(id),
+        () => h.did,
+      )
+    },
+  )
+
+  it('at a try of ours, an answer that began and broke off ends the wait: today’s card, and no more tries', async () => {
+    const broke = new ModelError(
+      'MODEL_UNREACHABLE',
+      null,
+      { chars: 9000, firstWordMs: 5, ms: 90, longestQuietMs: 20 },
+      null,
+      null,
+      null,
+      false,
+    )
+    const { h, id } = await startedRound({
+      script: { lead: [down(), broke, broke] },
+      waits: again([5]),
+    })
+    await until(
+      () => leads(h) === 2 && !h.hub.busy(id),
+      () => h.did,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(leads(h)).toBe(2)
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'model' })
+    expect(h.store.latestRun(id)?.detail?.away).toBeNull()
+  })
+
   it('after 1, 2 and 5 minutes, then every 10, for a day', () => {
     expect(WAITS).toMatchObject({
       againMs: [60_000, 120_000, 300_000, 600_000],

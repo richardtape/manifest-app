@@ -4,7 +4,12 @@ import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import { readConfig, type Config } from '../config.js'
-import { ModelError, type Hearing, type Model } from '../model/client.js'
+import {
+  ModelError,
+  openAiCompatible,
+  type Hearing,
+  type Model,
+} from '../model/client.js'
 import { createLastHeard } from '../model/last-heard.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
@@ -1270,6 +1275,69 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     const problems = (s: Setup) =>
       JSON.parse(dumpAll(s.file)['problems']!) as { code: string; reference: string }[]
     const pause = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+    /** A gateway whose answer begins, headers and some words, and then breaks off, each time it is asked. */
+    function breaking(how: 'ends' | 'errors') {
+      let asked = 0
+      const fetch = (async () => {
+        asked++
+        const words = { choices: [{ delta: { content: '{"partly":"' } }] }
+        const error = how === 'errors' ? 'data: {"error":{"code":"500"}}\n\n' : ''
+        return new Response(`data: ${JSON.stringify(words)}\n\n${error}`, {
+          headers: { 'x-litellm-attempted-fallbacks': '0' },
+        })
+      }) as unknown as typeof globalThis.fetch
+      return { fetch, asked: () => asked }
+    }
+
+    it.each(['ends', 'errors'] as const)(
+      'an answer that began and broke off (its stream %s) is not a model we could not reach: today’s refusal, never a wait, and never asked and paid for again',
+      async (how) => {
+        const gateway = breaking(how)
+        const s = await waitingOn(
+          (heard) =>
+            openAiCompatible({
+              ...heard,
+              baseUrl: 'http://127.0.0.1:9/v1',
+              key: 'sk-test',
+              model: 'default-chat-large',
+              fetch: gateway.fetch,
+            }),
+          { againMs: [5], awayMs: 60_000 },
+        )
+        const { id } = made(s)
+        const { frames } = begin(s, id)
+        await vi.waitFor(() => expect(gateway.asked()).toBe(1))
+        await pause()
+        expect([gateway.asked(), s.named('start').length]).toEqual([1, 1])
+        expect(frames.filter((f) => f.kind === 'refusal')).toEqual([
+          expect.objectContaining({ code: 'MODEL_UNREACHABLE' }),
+        ])
+        expect(frames).toContainEqual({ kind: 'step', step: 'writing', state: 'halted' })
+        expect([s.hub.working(id), stateOf(s, id)]).toEqual([[], 'planning'])
+      },
+    )
+
+    it('at a try of ours, an answer that began and broke off ends the wait: today’s refusal, and no more tries', async () => {
+      const broke = new ModelError(
+        'MODEL_UNREACHABLE',
+        null,
+        RECEIVED,
+        null,
+        null,
+        null,
+        false,
+      )
+      const { calls, model } = answering([DOWN, broke, broke])
+      const s = await waitingOn(model, { againMs: [5], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() => expect(calls).toHaveLength(2))
+      await pause()
+      expect(calls).toHaveLength(2)
+      expect(frames.filter((f) => f.kind === 'refusal')).toHaveLength(1)
+      expect(s.hub.working(id)).toEqual([])
+    })
 
     it('says it waits, to a page that opens meanwhile too; then writes the plan with no press, and no refusal', async () => {
       const { calls, model } = answering([DOWN, DOWN, DOWN, PLAN])

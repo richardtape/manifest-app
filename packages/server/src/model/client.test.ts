@@ -1000,6 +1000,62 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     expect([error.code, error.fallback, heard]).toEqual(['MODEL_STALLED', null, []])
   })
 
+  const encoded = (text: string) => new TextEncoder().encode(text)
+  const WORDS = `data: ${JSON.stringify({ choices: [{ delta: { content: '{"re' } }] })}\n\n`
+  it.each([
+    ['ends before its end', (c) => c.close()],
+    ['is dropped', (c) => c.error(new Error('ECONNRESET'))],
+    [
+      'sends the gateway’s own error',
+      (c) => c.enqueue(encoded('data: {"error":{"code":"500"}}\n\n')),
+    ],
+    ['sends what is not JSON', (c) => c.enqueue(encoded('data: <html>\n\n'))],
+  ] as [string, (c: ReadableStreamDefaultController<Uint8Array>) => void][])(
+    'unreachable is told apart by `fallback`: an answer that began and %s has one, by its headers',
+    async (_, breaks) => {
+      for (const words of ['', WORDS]) {
+        const error = await openAiCompatible({
+          baseUrl: 'http://gateway.test/v1',
+          key: KEY,
+          model: 'default-chat-large',
+          fetch: (async () => {
+            let pulled = 0
+            return new Response(
+              new ReadableStream<Uint8Array>({
+                pull(c) {
+                  if (pulled++ === 0 && words !== '') c.enqueue(encoded(words))
+                  else breaks(c)
+                },
+              }),
+            )
+          }) as unknown as typeof fetch,
+        })
+          .complete('a', Guess, MESSAGES)
+          .catch((e: unknown) => e as ModelError)
+        expect(error).toMatchObject({ code: 'MODEL_UNREACHABLE', fallback: false })
+      }
+    },
+  )
+
+  it.each([
+    ['no gateway', () => Promise.reject(new Error('ECONNREFUSED'))],
+    ['both models failing', async () => new Response('{}', { status: 503 })],
+    [
+      'the provider refusing its own credential',
+      async () => new Response('{"error":{"type":"x"}}', { status: 401 }),
+    ],
+  ])('unreachable is told apart by `fallback`: %s has none (null)', async (_, answer) => {
+    const error = await openAiCompatible({
+      baseUrl: 'http://gateway.test/v1',
+      key: KEY,
+      model: 'default-chat-large',
+      fetch: answer as unknown as typeof fetch,
+    })
+      .complete('a', Guess, MESSAGES)
+      .catch((e: unknown) => e as ModelError)
+    expect(error).toMatchObject({ code: 'MODEL_UNREACHABLE', fallback: null })
+  })
+
   it('m60: an outside signal (Stop) aborts the request mid-answer: what came counted, never asked again', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const gateway = paced()
