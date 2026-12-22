@@ -47,9 +47,16 @@ export type Moves = { move: { kind: string } & Record<string, unknown> }
  * Schema's root is an object (Decision 1). F3 M1 measured why: with the union at the root,
  * OpenAI's strict mode refused it and LiteLLM answered every call from the small fallback
  * (FE-34). The runner unwraps `move`.
+ *
+ * `kind` COMES FIRST. Strict output writes a move's fields in the schema's order, so a `kind` written
+ * last is settled by the field before it. Only `done` begins with `line`, and `gpt-6.2-sol`, opening
+ * with what it was about to do, could then only say `done`, with nothing committed: 12 of 27 replays,
+ * and 0 of 14 with `kind` first (2026-12-22).
  */
 export function movesOf(tools: ToolDef<never, never>[]): z.ZodType<Moves> {
-  const kinds = tools.map((tool) => tool.input.extend({ kind: z.literal(tool.kind) }))
+  const kinds = tools.map((tool) =>
+    z.object({ kind: z.literal(tool.kind), ...tool.input.shape }),
+  )
   const union = z.discriminatedUnion(
     'kind',
     kinds as unknown as [(typeof kinds)[number], ...(typeof kinds)[number][]],
