@@ -40,7 +40,7 @@ describe('persona', () => {
     const answers = await make(gateway).answer([free('length', 'How long is a slot?')])
     expect(answers).toEqual({ length: '15 minutes.' })
     expect((sent[0]!.messages[0] as { content: string }).content).toBe(
-      'You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, answer with one of them, word for word, only if it agrees with the facts and with what you asked for. If none does, answer null with the note "no choice fits". If the facts do not say which, answer null with the note "facts do not say".',
+      'You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. First say in `because`, in a few words, which fact or which words of your request settle the question, or that none do. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, and the facts or what you asked for settle it, whether they say so outright or it plainly follows from them (a number falls within a range, say), answer with that choice, word for word. Never answer with a choice that goes against the facts or what you asked for: if every choice does, answer null with the note "no choice fits". If the facts and what you asked for say nothing about the question, answer null with the note "facts do not say".',
     )
     for (const part of [
       `Facts about you:\n${WHO}`,
@@ -115,6 +115,35 @@ describe('persona', () => {
     const p = make(gateway)
     await p.answer([free('a'), free('b')])
     expect(p.asked.map((one) => one.note)).toEqual([null, 'facts do not say'])
+  })
+
+  it('asks for the reason first, keeps it in `asked`, and sends none of it', async () => {
+    const { gateway, sent } = scripted({
+      c: { because: '25 students is under 30.', answer: 'Under 30', note: null },
+      a: { because: 'none do', answer: 'You decide.', note: 'facts do not say' },
+    })
+    const p = make(gateway)
+    expect(await p.answer([choice('c', 'Under 30', '30 to 100'), free('a')])).toEqual({
+      c: 'Under 30',
+      a: 'You decide.',
+    })
+    expect(p.asked.map((one) => one.because)).toEqual([
+      '25 students is under 30.',
+      'none do',
+    ])
+    const entry = (
+      sent[0]!.response_format as {
+        json_schema: {
+          schema: {
+            properties: {
+              answers: { properties: { c: { properties: object; required: string[] } } }
+            }
+          }
+        }
+      }
+    ).json_schema.schema.properties.answers.properties.c
+    expect(Object.keys(entry.properties)).toEqual(['because', 'answer', 'note'])
+    expect(entry.required).toEqual(['because', 'answer', 'note'])
   })
 
   it('takes the choice given the second time', async () => {

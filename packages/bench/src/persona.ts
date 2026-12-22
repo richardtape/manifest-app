@@ -9,13 +9,17 @@ import { CheckerDown, type Gateway } from './gateway.ts'
 import type { Asked } from './types.ts'
 
 const SYSTEM =
-  'You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, answer with one of them, word for word, only if it agrees with the facts and with what you asked for. If none does, answer null with the note "no choice fits". If the facts do not say which, answer null with the note "facts do not say".'
+  'You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. First say in `because`, in a few words, which fact or which words of your request settle the question, or that none do. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, and the facts or what you asked for settle it, whether they say so outright or it plainly follows from them (a number falls within a range, say), answer with that choice, word for word. Never answer with a choice that goes against the facts or what you asked for: if every choice does, answer null with the note "no choice fits". If the facts and what you asked for say nothing about the question, answer null with the note "facts do not say".'
 
 const NOTES = ['facts do not say', 'no choice fits'] as const
 type Note = (typeof NOTES)[number]
 
 const ANSWERS = z.object({ answers: z.record(z.unknown()) })
-const ONE = z.object({ answer: z.string().nullable(), note: z.string().nullish() })
+const ONE = z.object({
+  because: z.string().nullish(),
+  answer: z.string().nullable(),
+  note: z.string().nullish(),
+})
 
 /** The shape asked for: every id, and a choice only among its choices. */
 function shape(questions: Question[]) {
@@ -28,6 +32,7 @@ function shape(questions: Question[]) {
   })
   const entry = ({ choices }: Question) =>
     object({
+      because: { type: 'string' },
       answer: nullable({ type: 'string', ...(choices?.length ? { enum: choices } : {}) }),
       note: nullable({ type: 'string', enum: NOTES }),
     })
@@ -55,6 +60,7 @@ function read(content: unknown): Record<string, unknown> | null {
 interface Settled {
   answer: string | null
   note: Asked['note']
+  because?: string
 }
 
 /** What an entry answers, or undefined when it is still wanting. */
@@ -63,15 +69,16 @@ function settled(question: Question, entry: unknown): Settled | undefined {
   if (!parsed.success) return undefined
   const answer = parsed.data.answer?.trim() ?? null
   const note = NOTES.find((one): one is Note => one === parsed.data.note) ?? null
+  const why = parsed.data.because ? { because: parsed.data.because } : {}
   if (question.choices?.length) {
     // A note says why there is no answer: one that comes with a choice takes it back.
-    if (answer === null || note !== null) return { answer: null, note }
+    if (answer === null || note !== null) return { answer: null, note, ...why }
     const chosen = question.choices.find((one) => one.trim() === answer)
-    return chosen === undefined ? undefined : { answer: chosen, note: null }
+    return chosen === undefined ? undefined : { answer: chosen, note: null, ...why }
   }
   if (!answer) return undefined
   const undecided = note === 'facts do not say' && /^you decide\b/i.test(answer)
-  return { answer, note: undecided ? note : null }
+  return { answer, note: undecided ? note : null, ...why }
 }
 
 /** What stands for a question that two answers did not settle. */
@@ -141,10 +148,11 @@ export function persona(o: {
       }
       const answers: Record<string, string> = {}
       for (const question of questions) {
-        const { answer, note } =
+        const settledOn =
           got.get(question) ??
           givenUp(question, [first?.[question.id], second?.[question.id]])
-        asked.push({ ask: question.ask, choices: question.choices, answer, note })
+        const { answer } = settledOn
+        asked.push({ ask: question.ask, choices: question.choices, ...settledOn })
         if (answer !== null) answers[question.id] = answer
       }
       return answers

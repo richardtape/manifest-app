@@ -82,6 +82,8 @@ export interface Asked {
   choices: string[] | null
   answer: string | null
   note: 'facts do not say' | 'no choice fits' | null
+  /** What the persona said settles it, before it answered. Never sent to the product. */
+  because?: string
 }
 
 export interface CheckResult extends Verdict {

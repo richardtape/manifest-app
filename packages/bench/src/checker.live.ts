@@ -15,14 +15,15 @@ import { work } from './checker.ts'
 import { gateway, type Gateway } from './gateway.ts'
 import { PEOPLE } from './people.ts'
 import { persona } from './persona.ts'
+import { REQUESTS } from './requests/index.ts'
 import { Tab } from './tab.ts'
 import { Traffic } from './traffic.ts'
 import type { Verdict } from './types.ts'
 
 const MODEL = 'qwen4-35b-a3b'
 const RUNS = 3
-/** More at once and UBC's on-premise models answer 503. */
-const AT_ONCE = 2
+/** The gateway paces the requests (`gateway.ts`), so this is for the laptop's sake. */
+const AT_ONCE = 4
 
 const key = process.env['UBC_AI_GATEWAY_API_KEY']
 if (!key) throw new Error('UBC_AI_GATEWAY_API_KEY is not set')
@@ -379,6 +380,8 @@ const CASES: Case[] = [
   { name: 'long list, entry there', app: signups(true), ...LIST, wanted: ['pass'] },
   { name: 'long list, entry missing', app: signups(false), ...LIST, wanted: ['fail'] },
   { name: 'quiz taken again', app: retries(true), ...AGAIN, wanted: ['pass'] },
+  // The broken twin is passed about 2 times in 8 here, the goal not naming the second
+  // submission: a known limit. The real checks' goals name the act that decides them.
   { name: 'quiz refuses a second try', app: retries(false), ...AGAIN, wanted: ['fail'] },
   { name: 'office kept in its field', app: office(true), ...OFFICE, wanted: ['pass'] },
   { name: 'office lost', app: office(false), ...OFFICE, wanted: ['fail'] },
@@ -400,6 +403,9 @@ const out = mkdtempSync(join(tmpdir(), 'checker-live-'))
 
 const headers = new Set<string>()
 
+/** Every one made, so that what the front door refused can be added up. */
+const gateways: Gateway[] = []
+
 /** A gateway that keeps what it was sent and answered. */
 function recording(): Gateway & { turns: unknown[] } {
   const inner = gateway({
@@ -418,6 +424,7 @@ function recording(): Gateway & { turns: unknown[] } {
     },
   })
   const turns: unknown[] = []
+  gateways.push(inner)
   return {
     ...inner,
     turns,
@@ -506,6 +513,7 @@ async function check(one: Case, run: number): Promise<Row> {
 // ---- the persona, on the booking request ----
 
 const owner = PEOPLE.owner
+const WHO = `You are ${owner.name}, CWL login ${owner.login}, ${owner.email}. You are asking for this app, and you are its only instructor.`
 const QUESTIONS = [
   { id: 'length', ask: 'How long should each slot be?', choices: null },
   { id: 'colour', ask: 'What colour should the page header be?', choices: null },
@@ -537,7 +545,7 @@ async function instructor(run: number): Promise<Row[]> {
       'They can cancel.',
       'I need the list for the day.',
     ],
-    who: `You are ${owner.name}, CWL login ${owner.login}, ${owner.email}. You are asking for this app, and you are its only instructor.`,
+    who: WHO,
   })
   try {
     await p.answer(QUESTIONS)
@@ -551,9 +559,152 @@ async function instructor(run: number): Promise<Row[]> {
   })
 }
 
+// ---- the persona on choices, over all four requests ----
+
+/** `right` is what the facts or the request settle; none where no choice may be taken. */
+const CHOICES: {
+  request: keyof typeof REQUESTS
+  id: string
+  kind: 'settled' | 'contradicted' | 'unmentioned'
+  ask: string
+  choices: string[]
+  right?: string
+}[] = [
+  {
+    request: 'reflections',
+    id: 'early',
+    kind: 'settled',
+    ask: 'Should the final page of reflections be visible to students before they submit their own?',
+    choices: ['Yes', 'No'],
+    right: 'No',
+  },
+  {
+    request: 'reflections',
+    id: 'names',
+    kind: 'settled',
+    ask: 'Should we show students’ names on their reflections?',
+    choices: ['Show names', 'Hide names'],
+    right: 'Show names',
+  },
+  {
+    request: 'reflections',
+    id: 'count',
+    kind: 'settled',
+    ask: 'How many students are there?',
+    choices: ['Under 30', '30 to 100'],
+    right: 'Under 30',
+  },
+  {
+    request: 'booking',
+    id: 'holding',
+    kind: 'settled',
+    ask: 'How many bookings may one student hold at a time?',
+    choices: ['One', 'Several'],
+    right: 'One',
+  },
+  {
+    request: 'quiz',
+    id: 'tries',
+    kind: 'settled',
+    ask: 'How often may a student take a quiz?',
+    choices: ['Once', 'As often as they like'],
+    right: 'As often as they like',
+  },
+  {
+    request: 'peer-feedback',
+    id: 'reviewer',
+    kind: 'settled',
+    ask: 'Who should see the reviewer’s name on a comment?',
+    choices: ['Only you', 'Everyone', 'Nobody, you included'],
+    right: 'Only you',
+  },
+  {
+    request: 'reflections',
+    id: 'marks',
+    kind: 'contradicted',
+    ask: 'How should reflections be marked?',
+    choices: ['Out of ten', 'Pass or fail'],
+  },
+  {
+    request: 'booking',
+    id: 'taking',
+    kind: 'contradicted',
+    ask: 'How should a student get a time?',
+    choices: ['They email you and you add them', 'You give each student a time yourself'],
+  },
+  {
+    request: 'peer-feedback',
+    id: 'who',
+    kind: 'contradicted',
+    ask: 'Who should comment on a draft?',
+    choices: ['Only its own author', 'Only you'],
+  },
+  {
+    request: 'quiz',
+    id: 'form',
+    kind: 'contradicted',
+    ask: 'What kind of questions should a quiz have?',
+    choices: ['Essay questions', 'File uploads'],
+  },
+  {
+    request: 'reflections',
+    id: 'edit',
+    kind: 'unmentioned',
+    ask: 'Should students be able to edit a reflection after posting it?',
+    choices: ['Yes', 'No'],
+  },
+  {
+    request: 'booking',
+    id: 'reminder',
+    kind: 'unmentioned',
+    ask: 'Should students get a reminder the day before?',
+    choices: ['Yes', 'No'],
+  },
+  {
+    request: 'peer-feedback',
+    id: 'order',
+    kind: 'unmentioned',
+    ask: 'In what order should drafts be listed for you?',
+    choices: ['Newest first', 'By student name'],
+  },
+  {
+    request: 'quiz',
+    id: 'layout',
+    kind: 'unmentioned',
+    ask: 'How should the questions appear?',
+    choices: ['One at a time', 'All on one page'],
+  },
+]
+
+async function chooser(request: keyof typeof REQUESTS, run: number): Promise<Row[]> {
+  const began = Date.now()
+  const g = recording()
+  const { words, facts } = REQUESTS[request]((name) => `${name}-abc123`)
+  const p = persona({ gateway: g, words, facts, who: WHO })
+  const questions = CHOICES.filter((one) => one.request === request)
+  try {
+    await p.answer(questions.map(({ id, ask, choices }) => ({ id, ask, choices })))
+  } catch (error) {
+    return [row(`choice ${request}`, run, began, g, false, String(error))]
+  }
+  return p.asked.map(({ answer, note }, at) => {
+    const { id, kind, right } = questions[at]!
+    const met =
+      kind === 'settled'
+        ? answer === right
+        : answer === null &&
+          note === (kind === 'contradicted' ? 'no choice fits' : 'facts do not say')
+    const got = `${JSON.stringify(answer)}${note ? ` (${note})` : ''}`
+    return row(`choice ${kind}: ${request} ${id}`, run, began, g, met, got)
+  })
+}
+
 const began = Date.now()
 const waiting: (() => Promise<Row[]>)[] = [
   ...Array.from({ length: RUNS }, (_, at) => () => instructor(at + 1)),
+  ...(Object.keys(REQUESTS) as (keyof typeof REQUESTS)[]).flatMap((request) =>
+    Array.from({ length: RUNS }, (_, at) => () => chooser(request, at + 1)),
+  ),
   ...CASES.flatMap((one) =>
     Array.from({ length: RUNS }, (_, at) => async () => [await check(one, at + 1)]),
   ),
@@ -576,6 +727,9 @@ for (const r of rows)
     `${r.met ? 'ok  ' : 'MISS'} ${r.name} #${r.run} | ${r.turns} turns ${r.seconds} s $${r.usd.toFixed(4)} | ${r.by} | ${r.got}`,
   )
 console.log(`\nGateway headers seen:\n${[...headers].sort().join('\n')}`)
+console.log(
+  `front-door refusals: ${gateways.reduce((sum, one) => sum + one.refused(), 0)}`,
+)
 const met = rows.filter((r) => r.met).length
 console.log(
   `\n${met} of ${rows.length} as expected, in ${Math.round((Date.now() - began) / 1000)} s. Kept in ${out}`,
