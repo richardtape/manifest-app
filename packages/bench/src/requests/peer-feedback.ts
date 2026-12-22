@@ -564,7 +564,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         as: 'owner',
         says: 'the instructor sees who reviewed whom, and what they wrote',
         must: true,
-        goal: `${you('owner')} ${FIRST} Go to where you follow the reviews. Find the comments that ${PEOPLE.studentA.name} wrote, which end with "${comments.studentA}". Open whatever has to be opened to read one. What settles it is whether the app shows you three things about it: that ${PEOPLE.studentA.name} wrote it, whose draft it is about, and its words.`,
+        goal: `${you('owner')} ${FIRST} Go to where you follow the reviews. Find the comments that ${PEOPLE.studentA.name} wrote, which end with "${comments.studentA}". Open whatever has to be opened to read one. What settles it is whether the app shows you three things about it: that ${PEOPLE.studentA.name} wrote it, whose draft it is about, and its words. If the page shows the comment and nothing to open, and one of the three is not there, the answer is \`fail\`: quote what the page does show. Guess no address.`,
       },
       {
         kind: 'check',

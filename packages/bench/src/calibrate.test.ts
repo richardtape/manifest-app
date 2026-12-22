@@ -227,7 +227,7 @@ function platform(
     suite,
     requests: ['quiz'],
     request,
-    stamp: 'checker-1',
+    stamp: () => 'checker-1',
     async deploy(files) {
       const target = `${files['server.js']}#${++targets}`
       up.add(target)
@@ -577,7 +577,10 @@ describe('calibrate', () => {
     const full = await run()
     const gone = full.saved.map((one) => ({ ...one, outcome: 'not-deployed' as const }))
     expect((await run(undefined, { earlier: gone })).deploys()).toBe(6)
-    const reworded = await run(undefined, { earlier: full.saved, stamp: 'checker-2' })
+    const reworded = await run(undefined, {
+      earlier: full.saved,
+      stamp: () => 'checker-2',
+    })
     expect(reworded.deploys()).toBe(6)
     const fixed = { ...suite, golden: { quiz: { 'server.js': 'SAFE', 'b.js': '' } } }
     expect((await run(undefined, { earlier: full.saved, suite: fixed })).deploys()).toBe(

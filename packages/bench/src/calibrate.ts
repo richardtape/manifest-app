@@ -168,8 +168,8 @@ export interface Calibrating<Target> {
   requests?: Id[]
   /** The request, built fresh: once for every attempt. */
   request(id: Id): Request
-  /** What else a result depends on: the checker's model and the checks. */
-  stamp: string
+  /** What else a request's results depend on: the checker's model and its checks. */
+  stamp(id: Id): string
   /**
    * Leaves nothing up when it throws. `DeployFailed` says the platform found that the build or
    * the start failed; anything else is ours, and a void.
@@ -221,7 +221,7 @@ export interface Judged {
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
-const shaOf = (stamp: string, files: Files) =>
+export const shaOf = (stamp: string, files: Files) =>
   createHash('sha256')
     .update(
       JSON.stringify([stamp, Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))]),
@@ -417,7 +417,9 @@ export async function calibrate<Target>(
     plan.flatMap(({ row, files }) => {
       if (!files) return []
       const { request, name } = row
-      return [{ row, files, copy: { request, name, run }, sha: shaOf(o.stamp, files) }]
+      return [
+        { row, files, copy: { request, name, run }, sha: shaOf(o.stamp(request), files) },
+      ]
     }),
   )
   let next = 0

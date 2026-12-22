@@ -13,7 +13,7 @@ const ATTEMPTS = 3
 
 export interface RecheckDeps
   extends
-    Omit<CalibrateDeps, 'suite' | 'earlier' | 'save' | 'ready'>,
+    Omit<CalibrateDeps, 'suite' | 'earlier' | 'save' | 'ready' | 'stamp'>,
     Pick<Deps, 'usable' | 'looks' | 'calibration' | 'write' | 'now'> {
   /** Refuses unless the platform may be used; answers what the checks are now. */
   ready(): Promise<Pick<RunFile['setup'], 'harness' | 'checker' | 'checksSha'>>

@@ -25,7 +25,7 @@ import {
   type RedeployOptions,
   type Waits,
 } from './redeploy.ts'
-import type { RunFile } from './types.ts'
+import type { Request, RunFile } from './types.ts'
 
 const EDGE = 'https://app.manifest.internal'
 const CONTROL = 'http://127.0.0.1:7100'
@@ -117,16 +117,29 @@ export async function removeProject(
 ): Promise<void> {
   await again('the second sign-in', () => owner.stepUp('/'), o.sleep)
   const path = `/v1/projects/${projectId}`
-  const headers = { 'idempotency-key': randomUUID() }
   let tries = 0
-  const answer = await again(
-    `DELETE ${path}`,
-    () => {
-      tries++
-      return owner.call('DELETE', path, undefined, headers)
-    },
-    o.sleep,
-  )
+  const ask = () => {
+    const headers = { 'idempotency-key': randomUUID() }
+    return again(
+      `DELETE ${path}`,
+      () => {
+        tries++
+        return owner.call('DELETE', path, undefined, headers)
+      },
+      o.sleep,
+    )
+  }
+  let answer = await ask()
+  // The platform, when busy, stops part way and says to ask again. Ten apps left up so on
+  // 2026-12-22 took Docker past the networks it can make.
+  for (
+    let more = 1;
+    more <= 6 && field(answer.body, 'error', 'code') === 'PROJECT_TEARDOWN_INCOMPLETE';
+    more++
+  ) {
+    await (o.sleep ?? sleepFor)(more * 5_000)
+    answer = await ask()
+  }
   // Gone on a second try: the first one's answer was what got lost.
   if (answer.status === 404 && tries > 1) return
   if (answer.status < 200 || answer.status >= 300)
@@ -739,14 +752,18 @@ export const DOES_NOT_DECIDE = [
   'types',
 ]
 
+const REQUEST_FILES = ['reflections.ts', 'booking.ts', 'peer-feedback.ts', 'quiz.ts']
 /** Of all that decides a verdict: two results with the same one were checked the same way. */
 export function checksSha(
   readText = (path: string) => readFileSync(path, 'utf8'),
   readDir = (path: string): string[] => readdirSync(path),
+  /** Only what decides this request's verdicts: the other requests' own files are left out. */
+  only?: Request['id'],
 ): string {
+  const others = REQUEST_FILES.filter((name) => only && name !== `${only}.ts`)
   const names = [
     ...readDir(join(BENCH_SRC, 'requests'))
-      .filter((name) => !/\.(test|live)\.ts$/.test(name))
+      .filter((name) => !/\.(test|live)\.ts$/.test(name) && !others.includes(name))
       .map((name) => `requests/${name}`),
     ...DECIDES.map((name) => `${name}.ts`),
   ]

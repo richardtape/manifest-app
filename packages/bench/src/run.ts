@@ -703,7 +703,7 @@ export async function savedCalibration(
   o: {
     requests: Deps['requests']
     suite: Suite
-    stamp: string
+    stamp(id: Request['id']): string
     earlier: Saved[]
     /** When the file was last written: for results that do not say when. */
     savedAt: string | null
@@ -752,15 +752,17 @@ function savedResults(): Saved[] {
     })
 }
 
-/** What a calibration's results depend on, beside the files deployed. */
-const stampNow = () => `${CHECKER} ${checksSha()}`
+/** What a request's calibration depends on, beside the files deployed. */
+const stampOf = (id: Request['id']) => `${CHECKER} ${checksSha(undefined, undefined, id)}`
 
 export interface CalibrateDeps extends Pick<
   Deps,
   'context' | 'runSteps' | 'redeploy' | 'stop' | 'gateway' | 'log' | 'requests'
 > {
-  /** Refuses unless the platform may be used; answers what results depend on. */
-  ready(): Promise<string>
+  /** Refuses unless the platform may be used. */
+  ready(): Promise<void>
+  /** What a request's results depend on, beside the files deployed. */
+  stamp(id: Request['id']): string
   sweep(): Promise<string[]>
   suite(): Suite
   /** `recordId` as soon as the project exists, before anything that can fail. */
@@ -788,7 +790,7 @@ export async function runCalibration(
   deps: CalibrateDeps,
 ): Promise<number> {
   const { stop } = deps
-  const stamp = await stop.race(() => deps.ready())
+  await stop.race(() => deps.ready())
   for (const line of await stop.race(() => deps.sweep())) deps.log(line)
 
   async function remove({ projectId, slug }: Pick<Deployed, 'projectId' | 'slug'>) {
@@ -801,7 +803,7 @@ export async function runCalibration(
       requests: o.requests,
       atOnce: o.atOnce,
       request: (id) => deps.requests[id](canaries()),
-      stamp,
+      stamp: deps.stamp,
       earlier: deps.earlier(),
       async deploy(files, copy) {
         // Not the break's name: the checker reads the app.
@@ -895,7 +897,7 @@ async function realDeps(
       savedCalibration(requests, {
         requests: REQUESTS,
         suite: readSuite(BENCH),
-        stamp: stampNow(),
+        stamp: stampOf,
         earlier: savedResults(),
         savedAt: existsSync(CALIBRATION)
           ? statSync(CALIBRATION).mtime.toISOString()
@@ -981,8 +983,8 @@ async function realCalibration(
     async ready() {
       await platformUp()
       networksFree()
-      return stampNow()
     },
+    stamp: stampOf,
     suite: () => readSuite(BENCH),
     deploy: async (slug, files, recordId) =>
       deployFiles(await signedIn(), slug, files, { recordId }),
