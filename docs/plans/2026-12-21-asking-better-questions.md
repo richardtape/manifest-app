@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, for `manifest-coord`. ✅ APPROVED BY RICH the same evening**: the extra screen (*"yes"*), the words (*"yes"*), and in place of eight questions, *"I think we can ask more, as long as they're worthwhile questions. Let's say 15 max. But … if they say 'no this doesn't sound right' after we've asked them questions … we have another round of questions possible."* Both are worked in below. **Task 1 checks every fact.** The three sentences marked **NEW** came after his yes and are still his to approve.
+> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, for `manifest-coord`. ✅ APPROVED BY RICH the same evening**: the extra screen (*"yes"*), the words (*"yes"*), and in place of eight questions, *"I think we can ask more, as long as they're worthwhile questions. Let's say 15 max. But … if they say 'no this doesn't sound right' after we've asked them questions … we have another round of questions possible."* Both are worked in below. **Task 1 checks every fact.** The three sentences marked **NEW** came after that, and he approved them too (*"sentences approved"*).
 > **When it may land:** it changes the harness, so never between the app benchmark's baseline and the end of Luna against Sol. See *Where it goes*.
 
 **Goal:** Before anything is planned, we know what we are building: we ask only what changes it, over as many short rounds as that takes, then show the instructor what people will be able to do, line by line, to confirm or correct.
@@ -76,8 +76,8 @@ each time is one more round. It replaces today's *"That's not it"*, which sends 
 ### Where it goes
 Baseline → Luna against Sol → **this** → the agent tries its own app → skills. The agent needs this list to try. A guide should be measured on apps we understood, or it gets blamed or thanked for our questions. *Slower model* may land before or after.
 
-## The words — proposals, each for Rich
-| Where | Proposed |
+## The words — approved by Rich, 2026-12-21; build them word for word
+| Where | Approved |
 |---|---|
 | First round's title | *(as today)* "A few questions, so we build the right thing." |
 | Later rounds' titles | "One more thing, because of what you told us." · "Two more things, because of what you told us." · "Three more things, because of what you told us." |
