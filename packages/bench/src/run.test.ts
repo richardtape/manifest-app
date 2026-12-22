@@ -75,6 +75,8 @@ interface Script {
   traced?: boolean
   removeFails?: boolean
   unnamed?: number
+  /** The persona's model: the making then asks it one question. */
+  asks?: Pick<Gateway, 'chat'>
 }
 
 function harness(script: Script = {}) {
@@ -126,9 +128,11 @@ function harness(script: Script = {}) {
         spent: () => 0.01,
         refused: () => 2,
         answeredBy: () => ['qwen'],
+        ...script.asks,
       }) as unknown as Gateway,
     make: async (o) => {
       words.push(o.words)
+      if (script.asks) await o.answer([{ id: 'q', ask: 'Who?', choices: null }])
       const one = next(script.made ?? [built()], makes++)
       if (one instanceof Error) throw one
       o.onSlug('n')
@@ -601,5 +605,23 @@ describe('runCalibration', () => {
     expect(count('deploy')).toBe(1)
     expect(count('delete p1')).toBe(1)
     expect(saved).toEqual([])
+  })
+})
+
+describe('the instructor', () => {
+  it('is told who they are: name, CWL login, email and PUID', async () => {
+    const asked: unknown[] = []
+    const { go } = harness({
+      asks: {
+        chat: async (body: unknown) => {
+          asked.push(body)
+          return { message: { content: '{"answers":{"q":{"answer":"x"}}}' }, usd: 0 }
+        },
+      },
+    })
+    await go()
+    expect(JSON.stringify(asked[0])).toContain(
+      'You are Test Colleague, CWL login colleague, colleague@ubc.ca, PUID col000001. You are asking for this app, and you are its only instructor.',
+    )
   })
 })

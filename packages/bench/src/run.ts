@@ -368,11 +368,12 @@ async function attempt(
   const say = (line: string) => deps.log(`${id} run ${run}: ${line}`)
   const request = deps.requests[id](canaries())
   const judge = deps.gateway()
+  const { name: full, login, email, puid } = PEOPLE.owner
   const person = persona({
     gateway: judge,
     words: request.words,
     facts: request.facts,
-    who: `${PEOPLE.owner.name}, an instructor at UBC`,
+    who: `You are ${full}, CWL login ${login}, ${email}, PUID ${puid}. You are asking for this app, and you are its only instructor.`,
   })
   const result: AppResult = {
     request: id,
