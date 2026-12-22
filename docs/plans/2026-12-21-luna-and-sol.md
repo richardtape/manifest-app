@@ -7,6 +7,8 @@
 > **SINCE IT WAS WRITTEN (Rich, the same evening):** *"I think sol-level models will be the norm, with perhaps a fallback to terra."* `gpt-6.2-sol` is now the usual model, `gpt-6.1-terra` its fallback, both at `high`, and the benchmark's baseline is
 > Sol's. So the question turned round: **is Sol worth about twelve times Luna's price?** The rule below was changed to match, before any app was made. One booking app each that evening: Sol 23 cents, Luna under 2, Terra 14.
 
+> **ORDER CHANGED BY RICH, 2026-12-22** (*"yes, put better questions ahead of Luna against Sol"*): the Sol baseline, then better questions measured against it, then the agent trying its own app, then Luna against Sol, in January. It then needs Sol rounds of its own: the baseline of 2026-12-22 was made by the product as it was before.
+
 **Goal:** Decide, from the apps themselves, whether `gpt-6.2-sol` earns its price over `gpt-6-luna` as the model that plans and builds.
 
 **Architecture:** The benchmark as it stands, run for each model in turn, a round of all four requests at a time, with the rule for deciding written before the first app is made. Then Rich reads pairs of apps without knowing which model made which.
