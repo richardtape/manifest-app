@@ -203,12 +203,21 @@ export class Traffic {
   #marks = new Map<string, Moment>()
   #order = 0
 
-  add(received: Received): void {
-    this.#items.push({
+  /**
+   * Puts a response on record. One whose body is still on its way is added with none, unread,
+   * and completed by what this answers: the same record, at the time it came.
+   */
+  add(received: Received): (body: string) => void {
+    const item: Item = {
       at: received.at,
       order: this.#order++,
       received: { ...received, headers: withoutCookies(received.headers) },
-    })
+    }
+    this.#items.push(item)
+    return (body) => {
+      item.received = { ...item.received, body }
+      delete item.seen
+    }
   }
 
   mark(name: string, at: number = Date.now()): void {

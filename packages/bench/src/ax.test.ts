@@ -34,6 +34,10 @@ function read(...parts: Part[]) {
       display: 'block',
       clickable: null,
       labels: null,
+      checked: false,
+      disabled: false,
+      paint: '',
+      among: 0,
       ...part.fact,
     })
     node.childIds = (part.in ?? []).map(add)

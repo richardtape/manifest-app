@@ -108,6 +108,35 @@ const PAGES: Record<string, string> = {
   '/enter': `<form onsubmit="event.preventDefault(); out.textContent = 'sent ' + q.value">
     <input id=q aria-label=Find></form><p id=out></p>
     <button onclick="out.textContent = 'got ' + prompt('Which week?', 'Week 3')">Ask</button>`,
+  '/chosen': `<style>input{display:none} label{cursor:pointer} input:checked+label{background:gold}
+      .slot{cursor:pointer;border:1px solid} .slot:hover{background:pink} .sel{background:green}</style>
+    <p>Capital</p><input type=radio name=q id=qp value=p><label for=qp>Paris</label>
+    <input type=radio name=q id=qr value=r><label for=qr>Rome</label>
+    <input type=radio name=q id=qo value=o disabled><label for=qo>Oslo</label>
+    <p>Stars</p>${[1, 2, 3].map((n) => `<input type=radio name=s id=s${n} value=${n}><label for=s${n}>★</label>`).join('')}
+    <section>${['10:00', '10:15', '10:30'].map((at) => `<div class=slot onclick="this.classList.toggle('sel')">${at}</div>`).join('')}</section>
+    <div><div class=slot onclick="this.style.background='red'">Alone</div></div>
+    <button>Idle</button>`,
+  '/keys': `<input id=f aria-label=Search onkeyup="for (const one of document.querySelectorAll('li')) one.hidden = !one.textContent.includes(f.value)">
+    <ul><li>Ann<li>Bob</ul><textarea aria-label=Text onkeyup="c.textContent = this.value.length + ' of 100'"></textarea><p id=c>0 of 100</p>
+    <label>Answer <textarea onchange="fetch('/autosave', { method: 'POST', body: this.value })"></textarea></label>`,
+  '/toast': `<h1>T</h1><button onclick="t.innerHTML = '<div role=alert>Slot is already taken</div>'; setTimeout(() => t.innerHTML = '', 3000)">Book</button>
+    <button onclick="t.innerHTML = '<p>words</p><div role=alert>Gone soon</div>'; setTimeout(() => t.innerHTML = '', 300); setTimeout(() => fetch('/quick'), 400)">Blink</button><div id=t></div>`,
+  '/slow': `<h1>Slow</h1><script>fetch('/half')</script>`,
+  '/abort': `<h1>Abort</h1><script>const c = new AbortController()
+    fetch('/half', { signal: c.signal }).catch(() => {}); setTimeout(() => c.abort(), 200)</script>`,
+  '/finite': `<h1>Finite</h1><script>for (let i = 0; i < 20; i++)
+    for (const kind of ['nd', 'sse', 'ndlate']) fetch('/' + kind + '?' + i, { method: 'POST' }).then((r) => r.text())</script>`,
+  '/roster': `<h1>Assign</h1><table>${Array.from({ length: 200 }, (_, n) => `<tr><td>Student Number ${n} of the whole long class list<td><select aria-label="Reviewer for ${n}">${Array.from({ length: 30 }, (_, m) => `<option>Reviewer Number ${m}`).join('')}</select>`).join('')}</table>
+    <button onclick="out.textContent = 'saved it'">Save assignments</button><p id=out></p>`,
+  '/modal': `<style>nav ul{display:none} nav:hover ul{display:block}</style>
+    <button onclick="out.textContent = 'behind'">Behind</button><p id=out></p>
+    <label><input type=checkbox style="opacity:0;position:absolute"><span style="position:relative;display:inline-block;width:40px;height:20px;background:#ccc"></span> Agree</label>
+    <div id=over style="position:fixed;inset:0;background:#000c;display:none"><h2>Confirm</h2><button onclick="over.remove()">OK</button></div>
+    <div style="position:fixed;left:45%;top:0;width:10%;height:100%;pointer-events:auto" id=bar></div>
+    <button style="display:block;width:100%" onclick="over.style.display = 'block'">Wide</button>
+    <nav><a href="#">Menu</a><ul><li><a href=/second>Sub</a></ul></nav>`,
+  '/many': `<select multiple aria-label=Many onchange="out.textContent = 'now ' + [...this.selectedOptions].map((o) => o.value)"><option>A<option>B</select><p id=out></p>`,
   '/leave': `<button>Here</button>
     <button onclick="location = 'http://localhost:' + location.port + '/crowd'">Leave</button>`,
   '/crowd': `<p id=out></p>${`<button aria-label=Other onclick="out.textContent = 'pressed'"></button>`.repeat(200)}`,
@@ -172,6 +201,23 @@ function answer(
     })
   if (path === '/quick') return say('application/json', '{"it":"canary-quick"}')
   if (path === '/never') return
+  if (path === '/half') {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.write('{"it":"canary-half"')
+    return void setTimeout(() => response.end('}'), 10_000)
+  }
+  if (path === '/nd' || path === '/ndlate') {
+    response.writeHead(200, { 'content-type': 'application/x-ndjson' })
+    response.write('{"a":1}\n')
+    return void setTimeout(
+      () => response.end('{"b":"canary-last"}'),
+      path === '/nd' ? 0 : 50,
+    )
+  }
+  if (path === '/sse') {
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    return void response.end('data: one\n\ndata: canary-last\n\n')
+  }
   if (path === '/events') {
     response.writeHead(200, { 'content-type': 'text/event-stream' })
     return void response.write('data: {"note":"canary-event"}\n\n')
@@ -324,7 +370,7 @@ const groups: Record<string, () => Promise<void>> = {
     has(
       'pressing the second books the second',
       await tab.do({ act: 'press', ref: await ref('"Book"', 1) }),
-      'changed',
+      'Booked 10:15',
     )
     has('the page says so', await tab.read(), 'Booked 10:15')
     has('the traffic holds the fetch', body('/book')?.body, 'canary-book')
@@ -431,7 +477,7 @@ const groups: Record<string, () => Promise<void>> = {
     const long = await tab.read()
     report.check(
       'a long page is cut, and says so',
-      long.length < 12_020 && long.endsWith('…(cut)'),
+      long.length <= 12_000 && long.endsWith('…(cut)'),
       `${long.length}`,
     )
     report.check('a shot is a file', (await tab.shot('first')).endsWith('.png'))
@@ -505,7 +551,11 @@ const groups: Record<string, () => Promise<void>> = {
     await type('"Seats"', '12')
     await type('"Note"', 'two\nlines')
     await type('old rich', 'new rich')
-    has('a checkbox', await tab.do({ act: 'press', ref: await ref('"Late"') }), 'changed')
+    has(
+      'a checkbox',
+      await tab.do({ act: 'press', ref: await ref('"Late"') }),
+      '(checked)',
+    )
     has('a read-only field is refused in words', await type('"Fixed"', 'x'), 'read-only')
     const page = await tab.read()
     has(
@@ -568,6 +618,209 @@ const groups: Record<string, () => Promise<void>> = {
       'Which week?',
     )
     has('and given what it offers', await tab.read(), 'got Week 3')
+  },
+  async 'what is chosen by its looks'() {
+    const { tab, ref } = await person('/chosen')
+    const page = await tab.read()
+    has(
+      'a hidden field is listed by its label',
+      page,
+      'radio "Paris" (not checked)',
+      'radio "Oslo" (disabled, not checked)',
+    )
+    has('alike labels are told apart', page, 'radio "★" value="1"', 'radio "★" value="3"')
+    has(
+      'choosing one is told',
+      await tab.do({ act: 'press', ref: await ref('"Rome"') }),
+      'radio "Rome" (checked)',
+    )
+    has(
+      'and read',
+      await tab.read(),
+      'radio "Rome" (checked)',
+      'radio "Paris" (not checked)',
+    )
+    has(
+      'a hidden disabled one is not pressed',
+      await tab.do({ act: 'press', ref: await ref('"Oslo"') }),
+      'is disabled',
+    )
+    report.check('slots alike are not marked', !page.includes('looks different'), page)
+    has(
+      'a card that only changes its look',
+      await tab.do({ act: 'press', ref: await ref('10:15') }),
+      'look changed',
+    )
+    has(
+      'is marked among its siblings',
+      await tab.read(),
+      'clickable (looks different: sel): 10:15',
+    )
+    report.check(
+      'and they are not',
+      (await tab.read()).split('looks different').length === 2,
+      await tab.read(),
+    )
+    has(
+      'one with no siblings',
+      await tab.do({ act: 'press', ref: await ref('Alone') }),
+      'look changed',
+    )
+    const idle = await tab.do({ act: 'press', ref: await ref('"Idle"') })
+    report.check(
+      'nothing: only the words are denied',
+      idle.includes('No words on the page changed') && !idle.includes('look changed'),
+      idle,
+    )
+  },
+  async 'keys, and leaving a field'() {
+    const { tab, ref } = await person('/keys')
+    await tab.do({ act: 'type', ref: await ref('"Search"'), text: 'Ann' })
+    report.check('a filter on keyup ran', !(await tab.read()).includes('Bob'))
+    has(
+      'a counter on keyup is told',
+      await tab.do({ act: 'type', ref: await ref('"Text"'), text: 'hello' }),
+      '5 of 100',
+    )
+    await tab.do({ act: 'type', ref: await ref('"Answer"'), text: 'mine' })
+    await tab.do({ act: 'open', path: '/' })
+    report.check(
+      'a last field is saved before the page is left',
+      seen.some((one) => one.url === '/autosave' && one.body === 'mine'),
+    )
+    report.check(
+      'its text is typed once',
+      !seen.some((one) => one.url === '/autosave' && one.body !== 'mine'),
+    )
+  },
+  async 'what came and went'() {
+    const { tab, ref } = await person('/toast')
+    has(
+      'an alert is told',
+      await tab.do({ act: 'press', ref: await ref('"Book"') }),
+      'alert: Slot is already taken',
+    )
+    has(
+      'one that goes while settling too',
+      await tab.do({ act: 'press', ref: await ref('"Blink"') }),
+      'alert: Gone soon',
+    )
+  },
+  async 'a body on its way'() {
+    const slow = await person('/slow')
+    report.check(
+      'is on record, unread',
+      slow.body('/half')?.body === null,
+      JSON.stringify(slow.body('/half')),
+    )
+    const at = slow.body('/half')?.at
+    const left = await person()
+    const [, ms] = await timed(left.tab.do({ act: 'open', path: '/abort' }))
+    report.check('one given up is not waited for', ms < 3000, `${ms} ms`)
+    report.check('and stays unread', left.body('/half')?.body === null)
+    await slow.tab.do({ act: 'wait', seconds: 4 })
+    const now = slow.traffic.list('studentA').filter((one) => one.url.endsWith('/half'))
+    report.check(
+      'is filled in, one record, the same time',
+      now.length === 1 && !!now[0]?.body?.includes('canary-half') && now[0].at === at,
+      JSON.stringify(now),
+    )
+  },
+  async 'streams that end'() {
+    const { traffic } = await person('/finite')
+    for (const kind of ['nd', 'sse', 'ndlate']) {
+      const of = (n: number) =>
+        traffic.list('studentA').filter((one) => one.url.endsWith(`/${kind}?${n}`))
+      const kept = Array.from({ length: 20 }, (_, n) => of(n)).filter(
+        (all) =>
+          all.some((one) => one.body?.includes('canary-last')) &&
+          all.every((one) => one.body !== null),
+      )
+      report.check(
+        `${kind}: kept whole 20 of 20`,
+        kept.length === 20,
+        `${kept.length}; ${JSON.stringify(of(0))}`,
+      )
+    }
+  },
+  async 'a page in parts'() {
+    const { tab } = await person('/roster')
+    const first = await tab.read()
+    report.check(
+      'is cut at the end of a line',
+      first.length <= 12_000 && /"\n…\(cut\)$|\[\d+\]\n…\(cut\)$/.test(first),
+      first.slice(-80),
+    )
+    has('a list of options is printed once', first, 'options as in [1]')
+    report.check('and only once', first.split('"Reviewer Number 29"').length === 2)
+    let part = first
+    for (let n = 0; n < 9 && !part.includes('Save assignments'); n++) {
+      await tab.do({ act: 'more' })
+      part = await tab.read()
+    }
+    has('more reaches the end', part, 'button "Save assignments"')
+    has('and then says there is none', await tab.do({ act: 'more' }), 'no more')
+    has(
+      'a ref of an earlier part is good',
+      await tab.do({ act: 'choose', ref: 2, option: 'Reviewer Number 7' }),
+      'Chose',
+    )
+    has(
+      'another act goes back to the top',
+      await tab.read(),
+      '# Assign',
+      'Reviewer for 1" = "Reviewer Number 7"',
+    )
+    await tab.do({ act: 'more' })
+    has('a ref of the last part', await tab.do({ act: 'press', ref: 201 }), 'saved it')
+  },
+  async 'covered, hovered, unchosen'() {
+    const { tab, ref } = await person('/modal')
+    has(
+      'a box over its middle does not block a wide button',
+      await tab.do({ act: 'press', ref: await ref('"Wide"') }),
+      'Confirm',
+    )
+    has(
+      'one behind a modal is said to be covered',
+      await tab.do({ act: 'press', ref: await ref('"Behind"') }),
+      'covered',
+    )
+    report.check('and not pressed', !(await tab.read()).includes('behind'))
+    await tab.do({ act: 'press', ref: await ref('"OK"') })
+    has(
+      "a label's own child covers nothing",
+      await tab.do({ act: 'press', ref: await ref('"Agree"') }),
+      '(checked)',
+    )
+    await tab.do({ act: 'press', ref: await ref('"Menu"') })
+    has(
+      'a menu opens under the mouse',
+      await tab.do({ act: 'press', ref: await ref('"Sub"') }),
+      '/second',
+    )
+    await tab.do({ act: 'open', path: '/many' })
+    for (const option of ['A', 'B'])
+      await tab.do({ act: 'choose', ref: await ref('"Many"'), option })
+    has('two are chosen', await tab.read(), 'now A,B')
+    has(
+      'one is unchosen',
+      await tab.do({ act: 'choose', ref: await ref('"Many"'), option: 'A' }),
+      'Unchose "A"',
+      'now B',
+    )
+    const nowhere = await Tab.open({
+      chrome,
+      who: 'studentA',
+      login: null,
+      origin: 'http://127.0.0.1:1',
+      traffic: new Traffic(),
+      out,
+    }).then(
+      () => 'opened',
+      (error: Error) => error.message,
+    )
+    has('an app that is not there is thrown', nowhere, 'could not be opened')
   },
   async 'a page of another site'() {
     const { tab, ref } = await person('/leave')

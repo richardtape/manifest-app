@@ -9,6 +9,7 @@
 /** What acting on an element came to: `no` says why not. */
 export interface Acted {
   no?:
+    | 'covered'
     | 'gone'
     | 'disabled'
     | 'select'
@@ -27,6 +28,11 @@ export interface Acted {
   file?: boolean
   options?: string[]
   chosen?: string
+  unchosen?: boolean
+  /** What covers it, in its own words. */
+  by?: string
+  /** Where the mouse goes to press it. */
+  at?: { x: number; y: number }
 }
 
 /**
@@ -92,10 +98,16 @@ export function prepare(told: string): void {
   )
 }
 
-export function press(this: Element): Acted {
+/** Is it there to press, and where? Brings it into view. */
+export function aim(this: Element): Acted {
   const view = this.ownerDocument.defaultView
   if (!this.isConnected || !view) return { no: 'gone' }
-  if (this.matches(':disabled') || this.closest('[aria-disabled="true"]'))
+  const field = this instanceof view.HTMLLabelElement ? this.control : null
+  if (
+    this.matches(':disabled') ||
+    field?.matches(':disabled') ||
+    this.closest('[aria-disabled="true"]')
+  )
     return { no: 'disabled' }
   if (this instanceof view.HTMLSelectElement) return { no: 'select' }
   if (
@@ -104,6 +116,104 @@ export function press(this: Element): Acted {
   )
     return { no: 'field' }
   this.scrollIntoView({ block: 'center', behavior: 'instant' })
+  const root = this.getRootNode() as Document | ShadowRoot
+  const labels = [...((this as HTMLInputElement).labels ?? [])]
+  // What is part of it or around it does not cover it, nor its label, nor what is in that.
+  const own = (hit: Element) =>
+    [this, ...labels].some((one) => one.contains(hit) || hit.contains(one)) ||
+    (field !== null && hit.contains(field))
+  let over: Element | null = null
+  let open: { x: number; y: number } | null = null
+  for (const one of [this, ...labels])
+    for (const box of one.getClientRects()) {
+      // Nothing to see, so nothing that is covered.
+      if (box.width < 4 || box.height < 4) continue
+      for (const [across, down] of [
+        [0.5, 0.5],
+        [0.1, 0.5],
+        [0.9, 0.5],
+        [0.5, 0.15],
+        [0.5, 0.85],
+      ] as const) {
+        const [x, y] = [box.x + box.width * across, box.y + box.height * down]
+        const hit = root.elementFromPoint(x, y)
+        if (!hit) continue
+        if (own(hit)) open ??= { x, y }
+        else over ??= hit
+      }
+    }
+  if (over && !open) {
+    // The outermost box of what covers it, whose words say what it is.
+    let whole: Element = over
+    while (whole.parentElement && !whole.parentElement.contains(this))
+      whole = whole.parentElement
+    const words = ((whole as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()
+    return { no: 'covered', by: words.slice(0, 80) }
+  }
+  const box = this.getBoundingClientRect()
+  let { x, y } = open ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  for (
+    let frame = view.frameElement;
+    frame;
+    frame = frame.ownerDocument.defaultView?.frameElement ?? null
+  ) {
+    const outer = frame.getBoundingClientRect()
+    x += outer.x + frame.clientLeft
+    y += outer.y + frame.clientTop
+  }
+  return { at: { x, y } }
+}
+
+/** How a control looks, to be compared before and after a press. */
+export interface Looks {
+  focused: boolean
+  /** The control, then what is in it. */
+  parts: string[]
+  /** What the focus changes too: compared only when the focus is where it was. */
+  rings: string[]
+}
+export function looks(this: Element): Looks {
+  const focused = this.contains(this.ownerDocument.activeElement)
+  const parts: string[] = []
+  const rings: string[] = []
+  for (const one of [this, ...[...this.querySelectorAll('*')].slice(0, 30)]) {
+    for (const moving of one.getAnimations?.() ?? [])
+      if ('transitionProperty' in moving) moving.finish()
+    const style = getComputedStyle(one)
+    const aria = [...one.attributes]
+      .filter((each) => /^(class|style|aria-.*)$/.test(each.name))
+      .map((each) => `${each.name}=${each.value}`)
+    const { color, backgroundColor, backgroundImage } = style
+    parts.push([...aria, color, backgroundColor, backgroundImage].join())
+    rings.push(
+      [style.borderColor, style.borderWidth, style.outline, style.boxShadow].join(),
+    )
+  }
+  return { focused, parts, rings }
+}
+
+/** Leaving a field, as pressing anywhere else does: only then is its change told. */
+export function leaveField(): boolean {
+  let at: Element | null = document.activeElement
+  while (at) {
+    const inside: Element | null | undefined =
+      at.shadowRoot?.activeElement ??
+      (at as HTMLIFrameElement).contentDocument?.activeElement
+    if (!inside) break
+    at = inside
+  }
+  if (
+    !at?.matches('input, textarea, select') &&
+    !(at as HTMLElement | null)?.isContentEditable
+  )
+    return false
+  ;(at as HTMLElement).blur()
+  return true
+}
+
+export function press(this: Element): Acted {
+  const view = this.ownerDocument.defaultView
+  if (!this.isConnected || !view) return { no: 'gone' }
   const box = this.getBoundingClientRect()
   const at = {
     bubbles: true,
@@ -126,10 +236,7 @@ export function press(this: Element): Acted {
     )
   const mouse = (type: string, buttons = 0) =>
     this.dispatchEvent(new view.MouseEvent(type, { ...at, buttons, detail: 1 }))
-  pointer('pointerover')
-  pointer('pointerenter')
-  mouse('mouseover')
-  mouse('mouseenter')
+  // The mouse is there already (`aim`), and has told the page so.
   pointer('pointermove')
   mouse('mousemove')
   pointer('pointerdown', 1)
@@ -222,10 +329,11 @@ export function choose(this: Element, option: string): Acted {
     return { no: 'option disabled', options }
   select.scrollIntoView({ block: 'center', behavior: 'instant' })
   select.focus({ preventScroll: true })
-  found.selected = true
+  const unchosen = select.multiple && found.selected
+  found.selected = !unchosen
   select.dispatchEvent(new view.Event('input', { bubbles: true }))
   select.dispatchEvent(new view.Event('change', { bubbles: true }))
-  return { chosen: plain(found.label) }
+  return { chosen: plain(found.label), unchosen }
 }
 
 /** The IdP's form, filled and sent; `again` when it is asked a second time. */

@@ -17,7 +17,19 @@ import {
   type Control,
   type Snapshot,
 } from './ax.ts'
-import { choose, fill, held, prepare, press, signIn, type Acted } from './in-page.ts'
+import {
+  aim,
+  choose,
+  fill,
+  held,
+  leaveField,
+  looks,
+  prepare,
+  press,
+  signIn,
+  type Acted,
+  type Looks,
+} from './in-page.ts'
 import { Recorder, SETTLE_MS } from './recorder.ts'
 import type { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
@@ -29,6 +41,8 @@ export type Act =
   | { act: 'open'; path: string }
   | { act: 'back' }
   | { act: 'wait'; seconds: number }
+  /** The next `read` gives the following part of a long page. */
+  | { act: 'more' }
 
 export interface TabOptions {
   chrome: Chrome
@@ -46,6 +60,11 @@ export interface TabOptions {
 
 const LONGEST_READ = 12_000
 const LONGEST_WAIT_S = 30
+/** How often the page is looked at while it settles: what a person had time to see is seen. */
+const WATCH_MS = 150
+/** How much of what is new on the page an answer tells. */
+const LONGEST_NEWS = 600
+const CUT = '\n…(cut)'
 /** How long the page has for one command, before it counts as stuck. */
 const ANSWER_MS = 5_000
 /** How long a replayed answer is read for: an event stream has no end. */
@@ -73,6 +92,12 @@ const wentAway = (error: unknown) =>
     String(error),
   )
 
+/** For a look at a page that may be going: no answer is an answer, a stuck page is not. */
+const notStuck = (error: unknown) => {
+  if (wentAway(error)) return undefined
+  throw error
+}
+
 /** What happened since the last act, to be told with its answer. */
 interface News {
   dialogs: string[]
@@ -80,6 +105,9 @@ interface News {
   refused: string[]
   signIn: string | null
   asksFile: boolean
+  /** Lines the page showed while it settled, at the address it had then. */
+  passing: { url: string; line: Line }[]
+  lookChanged: boolean
 }
 const nothingNew = (): News => ({
   dialogs: [],
@@ -87,6 +115,8 @@ const nothingNew = (): News => ({
   refused: [],
   signIn: null,
   asksFile: false,
+  passing: [],
+  lookChanged: false,
 })
 
 interface View {
@@ -94,6 +124,58 @@ interface View {
   title: string
   text: string
   controls: Control[]
+  /** It is the IdP's page, not the app's. */
+  signIn?: boolean
+}
+
+/** A line of the page as an answer tells it: no number, which the next read may change, and no options. */
+interface Line {
+  text: string
+  /** In an alert or a dialog: told first. */
+  loud: boolean
+}
+function linesOf(view: View): Line[] {
+  let dialog = false
+  return view.text.split('\n').flatMap((line) => {
+    if (line === 'end of dialog') {
+      dialog = false
+      return []
+    }
+    const starts = /^(alert|dialog)( "|:)/.exec(line)?.[1]
+    if (starts === 'dialog') dialog = true
+    const text = line
+      .replace(/\[\d+\] /g, '')
+      .replace(
+        / options(: ".*?"( \(disabled\))?(, ".*?"( \(disabled\))?)*| as in \[\d+\])/g,
+        '',
+      )
+    return text === 'dialog:' ? [] : [{ text, loud: dialog || starts !== undefined }]
+  })
+}
+/** The lines of `now` that are not in `before`, each as often as it is new. */
+function added(before: Line[], now: Line[]): Line[] {
+  const known = new Map<string, number>()
+  for (const { text } of before) known.set(text, (known.get(text) ?? 0) + 1)
+  return now.filter(({ text }) => {
+    const left = known.get(text) ?? 0
+    known.set(text, left - 1)
+    return left <= 0
+  })
+}
+
+/** A long page in parts, each ending with a line. */
+function partsOf(text: string, longest: number): string[] {
+  const parts: string[] = []
+  let part = ''
+  for (const whole of text.split('\n'))
+    // A line longer than a part is no line a person reads as one.
+    for (const line of whole.match(new RegExp(`.{1,${longest}}`, 'gsu')) ?? ['']) {
+      if (part && part.length + 1 + line.length > longest) {
+        parts.push(part)
+        part = line
+      } else part = part ? `${part}\n${line}` : line
+    }
+  return [...parts, part]
 }
 
 export class Tab {
@@ -111,6 +193,11 @@ export class Tab {
   /** The control that was pressed when the page asked for a file, and the field it is for. */
   #asksFile: { by: number; field: number } | null = null
   #made = 0
+  /** The part of a long page the next `read` gives, and how many the last one found. */
+  #part = 0
+  #parts = 1
+  /** Why the app could not be opened, when it could not. */
+  #unopened: string | null = null
 
   private constructor(
     options: TabOptions,
@@ -160,6 +247,7 @@ export class Tab {
     })
     await page.setWidth(1280)
     await tab.do({ act: 'open', path: '/' })
+    if (tab.#unopened) throw new Error(tab.#unopened)
     return tab
   }
 
@@ -175,8 +263,22 @@ export class Tab {
       return `${url}\n${title}\n\n${await this.#unstick()}`
     }
     this.#controls = view.controls
-    const all = `${view.url}\n${view.title}\n\n${view.text || '(the page is empty)'}`
-    return all.length > LONGEST_READ ? `${all.slice(0, LONGEST_READ)}…(cut)` : all
+    const { url, title, text } = view
+    const whole = `${url}\n${title}\n\n${text || '(the page is empty)'}`
+    if (whole.length <= LONGEST_READ) {
+      this.#parts = 1
+      return whole
+    }
+    const head = (part: number, of: number) =>
+      `${url}\n${title}\n(part ${part} of ${of})\n\n`
+    const parts = partsOf(
+      text,
+      Math.max(1000, LONGEST_READ - CUT.length - head(99, 99).length),
+    )
+    this.#parts = parts.length
+    this.#part = Math.min(this.#part, parts.length - 1)
+    const last = this.#part === parts.length - 1
+    return `${head(this.#part + 1, parts.length)}${parts[this.#part]}${last ? '' : CUT}`
   }
 
   /**
@@ -184,6 +286,11 @@ export class Tab {
    * ending in a new line, typed into a field of one line, presses Enter after it.
    */
   async do(act: Act): Promise<string> {
+    if (act.act === 'more') {
+      if (this.#part + 1 >= this.#parts) return 'There is no more of this page.'
+      return `The next read gives part ${++this.#part + 1} of ${this.#parts}.`
+    }
+    this.#part = 0
     this.#news = nothingNew()
     let did = ''
     try {
@@ -192,6 +299,7 @@ export class Tab {
       if (done.no !== undefined) return done.no
       did = done.did
       await this.#settle()
+      if (done.look && (await this.#looksNew(done.look))) this.#news.lookChanged = true
       await this.#passSignIn()
       const after = await this.#look()
       return [did, ...this.#told(), this.#change(before, after, act)]
@@ -268,7 +376,14 @@ export class Tab {
 
   // ---- acting ----
 
-  async #act(act: Act): Promise<{ no: string } | { no?: undefined; did: string }> {
+  async #act(act: Exclude<Act, { act: 'more' }>): Promise<
+    | { no: string }
+    // `look`: what was pressed, and how it looked.
+    | { no?: undefined; did: string; look?: { on: string; was: Looks } }
+  > {
+    if (act.act === 'open' || act.act === 'back' || act.act === 'wait')
+      if (await this.#bound(this.#page.run(leaveField)).catch(notStuck))
+        await this.#settle()
     switch (act.act) {
       case 'open': {
         const url = URL.parse(act.path, this.#o.origin)
@@ -279,9 +394,17 @@ export class Tab {
           SETTLE_MS,
           this.#page.send<{ errorText?: string }>('Page.navigate', { url: url.href }),
         )
-        if (opened === LATE) await this.#alive()
-        else if (opened.errorText && opened.errorText !== 'net::ERR_ABORTED')
-          return { no: `${url.href} could not be opened: ${opened.errorText}.` }
+        this.#unopened = null
+        if (opened === LATE) {
+          await this.#alive()
+          if (!/^http/.test((await this.#where()).url))
+            this.#unopened = `${url.href} could not be opened: it did not answer.`
+        } else if (opened.errorText && opened.errorText !== 'net::ERR_ABORTED') {
+          const no = `${url.href} could not be opened: ${opened.errorText}.`
+          // These are the app's own answers: it is there.
+          if (!/RESPONSE_CODE|REDIRECTS/.test(opened.errorText)) this.#unopened = no
+          return { no }
+        }
         return { did: `Opened ${url.pathname}${url.search}.` }
       }
       case 'back': {
@@ -300,7 +423,7 @@ export class Tab {
       }
       case 'wait': {
         const seconds = Math.min(Math.max(act.seconds || 0, 0), LONGEST_WAIT_S)
-        await sleep(seconds * 1000)
+        await this.#watch(sleep(seconds * 1000))
         return { did: `Waited ${seconds} s.` }
       }
     }
@@ -314,6 +437,8 @@ export class Tab {
       switch (acted.no) {
         case 'disabled':
           return `${name} is disabled, so nothing was done.`
+        case 'covered':
+          return `${name} is covered by something else on the page${acted.by ? `, "${acted.by}"` : ''}, so it was not pressed.`
         case 'select':
           return `${name} is a list: choose one of its options.`
         case 'field':
@@ -341,14 +466,21 @@ export class Tab {
 
     if (act.act === 'press') {
       this.#pressed = control.node
+      const aimed = await this.#call(on, aim, [])
+      if (aimed?.no) return { no: why(aimed) }
+      // The real mouse, so that a menu that opens under it opens.
+      if (aimed?.at)
+        await this.#send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...aimed.at })
+      const was = await this.#call(on, looks, [])
       const acted = await this.#call(on, press, [])
       if (acted?.no) return { no: why(acted) }
-      return { did: `Pressed ${name}.` }
+      return { did: `Pressed ${name}.`, ...(was ? { look: { on, was } } : {}) }
     }
     if (act.act === 'choose') {
       const acted = await this.#call(on, choose, [act.option])
       if (acted?.no) return { no: why(acted) }
-      return { did: `Chose "${acted?.chosen ?? act.option}" in ${name}.` }
+      const chose = acted?.unchosen ? 'Unchose' : 'Chose'
+      return { did: `${chose} "${acted?.chosen ?? act.option}" in ${name}.` }
     }
     // The button that asked for a file stands for the field it asks for.
     const asked = this.#asksFile?.by === control.node ? this.#asksFile.field : null
@@ -360,7 +492,17 @@ export class Tab {
     if (acted?.insert) {
       const enter = acted.type !== '' && act.text.endsWith('\n')
       const text = enter ? act.text.slice(0, -1) : act.text
+      // The keys around it, for a page that listens to those; they put in no text themselves.
+      const last = text.at(-1) ?? 'Backspace'
+      const key = {
+        key: last === '\n' ? 'Enter' : last,
+        windowsVirtualKeyCode: /^[a-z0-9 ]$/i.test(last)
+          ? last.toUpperCase().charCodeAt(0)
+          : ({ Backspace: 8, '\n': 13 }[last] ?? 0),
+      }
+      await this.#send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
       if (text) await this.#send('Input.insertText', { text })
+      await this.#send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
       if (enter) {
         for (const type of ['keyDown', 'keyUp'])
           await this.#send('Input.dispatchKeyEvent', {
@@ -460,6 +602,7 @@ export class Tab {
             title,
             text: 'This is the CWL sign-in page. You are not signed in, and you go no further than this.',
             controls: [],
+            signIn: true,
           }
         const { facts, frames } = factsOf(
           await this.#send<Snapshot>('DOMSnapshot.captureSnapshot', {
@@ -475,7 +618,7 @@ export class Tab {
           ).nodes
         const inside = new Map<number, AxNode[]>()
         for (const [element, frame] of frames) inside.set(element, await tree(frame))
-        return { url, title, ...pageText(await tree(), facts, inside) }
+        return { url, title, ...pageText(await tree(), facts, inside, this.#pressed) }
       } catch (error) {
         // Between two documents there is nothing to read yet.
         if (error instanceof Stuck || !wentAway(error) || tries >= 5) throw error
@@ -505,18 +648,102 @@ export class Tab {
   }
 
   #change(before: View, after: View, act: Act): string {
-    const left = before.url !== after.url || before.title !== after.title
-    if (left || act.act === 'open' || act.act === 'back')
-      return `Now at ${after.url}, "${after.title}".`
-    // Its own field's words are told already.
-    if (act.act === 'type') return ''
-    const words = (view: View) => view.text.replace(/\[\d+\] /g, '')
-    return words(before) === words(after)
-      ? 'Nothing on the page changed.'
-      : 'The page changed.'
+    const left =
+      before.url !== after.url ||
+      before.title !== after.title ||
+      act.act === 'open' ||
+      act.act === 'back'
+    // A page may write its address without being another page.
+    const page = (view: View) => view.url.split('#')[0]
+    const other = page(before) !== page(after) || act.act === 'open' || act.act === 'back'
+    const [was, is] = [linesOf(before), linesOf(after)]
+    // Its own field is told already.
+    const own = act.act === 'type' ? this.#controls[act.ref - 1]?.said : undefined
+    const telling = (line: Line) =>
+      (!other || line.loud) && !(own && line.text.includes(own))
+    const loudFirst = (lines: Line[]) => [
+      ...new Set(
+        [...lines.filter((one) => one.loud), ...lines.filter((one) => !one.loud)].map(
+          (one) => one.text,
+        ),
+      ),
+    ]
+    const fresh = loudFirst((after.signIn ? [] : added(was, is)).filter(telling))
+    // Words still being written are told once, whole.
+    const passed = loudFirst(
+      added(
+        [...was, ...is],
+        this.#news.passing
+          .filter((one) => one.url === before.url || one.line.loud)
+          .map((one) => one.line),
+      ).filter(telling),
+    ).filter((text) => !is.some((one) => one.text.startsWith(text)))
+    const gone = other
+      ? []
+      : loudFirst(added(is, was)).filter((text) => !(own && text.includes(own)))
+    let room = LONGEST_NEWS
+    const tell = (what: string, lines: string[]) => {
+      const told: string[] = []
+      for (const line of lines) {
+        if (room <= 0) break
+        told.push(line.length > room ? `${line.slice(0, room)}…` : line)
+        room -= line.length
+      }
+      if (told.length === 0) return ''
+      return `${what}: ${told.join(' / ')}${told.length < lines.length ? ' / …' : ''}.`
+    }
+    const words = [
+      tell('New on the page', fresh),
+      tell('Shown for a moment', passed),
+      // What went matters by itself; beside something new it is mostly what that replaced.
+      fresh.length ? '' : tell('Gone from the page', gone),
+    ].filter(Boolean)
+    if (left) return [`Now at ${after.url}, "${after.title}".`, ...words].join(' ')
+    if (this.#news.lookChanged) words.push('Its look changed.')
+    if (act.act === 'type') return words.join(' ')
+    if (fresh.length + passed.length + gone.length === 0)
+      words.unshift('No words on the page changed.')
+    return words.join(' ')
   }
 
-  async #settle(): Promise<void> {
+  /** Has what was pressed another look than it had? No, when it is gone: the words tell that. */
+  async #looksNew({ on, was }: { on: string; was: Looks }): Promise<boolean> {
+    const is = await this.#call(on, looks, [])
+    if (!is) return false
+    const other = (a: string[], b: string[]) =>
+      a.some((one, at) => at in b && b[at] !== one)
+    return (
+      other(was.parts, is.parts) ||
+      (was.focused === is.focused && other(was.rings, is.rings))
+    )
+  }
+
+  /** Looks at the page again and again until `work` is done, so that what comes and goes is told. */
+  async #watch(work: Promise<unknown>): Promise<void> {
+    let over = false
+    const done = work.finally(() => {
+      over = true
+    })
+    done.catch(() => undefined)
+    for (;;) {
+      await Promise.race([done, sleep(WATCH_MS)])
+      if (over) return
+      const view = await this.#look()
+      if (view.signIn) continue
+      const known = new Set(
+        this.#news.passing.map((one) => `${one.url} ${one.line.text}`),
+      )
+      for (const line of linesOf(view))
+        if (!known.has(`${view.url} ${line.text}`))
+          this.#news.passing.push({ url: view.url, line })
+    }
+  }
+
+  #settle(): Promise<void> {
+    return this.#watch(this.#settled())
+  }
+
+  async #settled(): Promise<void> {
     const until = Date.now() + SETTLE_MS
     await this.#recorder.settled()
     while (

@@ -190,6 +190,18 @@ function got(over: Partial<Received> = {}): Received {
 const urls = (of: { url: string }[]) => of.map((one) => one.url)
 
 describe('Traffic', () => {
+  it('completes a record in its place, though it was looked in before', () => {
+    const traffic = new Traffic()
+    const complete = traffic.add(got({ url: 'slow', at: 1000, body: null }))
+    traffic.add(got({ url: 'next', at: 2000, body: 'x' }))
+    expect(traffic.hits('studentA', 'canary-4f1')).toEqual([])
+    expect(urls(traffic.unread('studentA'))).toEqual(['slow'])
+    complete('canary-4f1')
+    expect(urls(traffic.hits('studentA', 'canary-4f1'))).toEqual(['slow'])
+    expect(traffic.unread('studentA')).toEqual([])
+    expect(urls(traffic.list('studentA'))).toEqual(['slow', 'next'])
+  })
+
   const marked = () => {
     const traffic = new Traffic()
     traffic.add(got({ url: 'early', at: 1000 }))

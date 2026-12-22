@@ -103,6 +103,11 @@ interface Open {
   events: boolean
   rest: string
   decoder: TextDecoder
+  /** Its record is unread until its messages are sure to be seen. */
+  followed: () => void
+  /** Chrome is being asked for what has come: its end waits for the answer. */
+  asking: boolean
+  ended: boolean
 }
 
 export interface RecorderOptions {
@@ -125,7 +130,8 @@ export class Recorder {
   /** What `Fetch` has shown us, so that what it has not is told apart. */
   #met = new Set<string>()
   #open = new Map<string, Open>()
-  #reading = 0
+  /** Bodies being read, by request, and the document that waits for each. */
+  #reading = new Map<string, string>()
   #moved = Date.now()
 
   private constructor(options: RecorderOptions) {
@@ -164,17 +170,21 @@ export class Recorder {
     this.#moved = from
     while (Date.now() - from < ms) {
       await sleep(25)
-      const waiting = [...this.#inFlight.keys()].some((id) => !this.#background.has(id))
-      if (waiting || this.#reading > 0) this.#moved = Date.now()
+      const waiting = [...this.#inFlight.keys(), ...this.#reading.keys()].some(
+        (id) => !this.#background.has(id),
+      )
+      if (waiting) this.#moved = Date.now()
       else if (Date.now() - this.#moved >= QUIET_MS) return true
     }
-    for (const id of this.#inFlight.keys()) this.#background.add(id)
+    for (const waits of [this.#inFlight, this.#reading])
+      for (const id of waits.keys()) this.#background.add(id)
     return false
   }
 
   /** The page is now this document: nothing asked for by the one before will be waited for. */
   committed(document: string): void {
-    for (const [id, of] of this.#inFlight) if (of !== document) this.#inFlight.delete(id)
+    for (const waits of [this.#inFlight, this.#reading])
+      for (const [id, of] of waits) if (of !== document) waits.delete(id)
     for (const open of this.#open.values()) this.#rest(open)
   }
 
@@ -212,11 +222,12 @@ export class Recorder {
           status: number
           headers: Record<string, string>
         }
-        if (open && params['type'] !== 'EventSource') return this.#stream(id, open, send)
+        if (open && params['type'] === 'EventSource') return open.followed()
+        if (open) return this.#stream(id, open, send)
         if (this.#met.has(id) || !/^https?:/.test(response.url)) return
         // It reached the page and `Fetch` never showed it.
         const empty = /^(Image|Font|Preflight)$/.test(String(params['type']))
-        return this.#add({
+        return void this.#add({
           url: response.url,
           status: response.status,
           headers: lines(fromObject(response.headers)),
@@ -231,7 +242,12 @@ export class Recorder {
       case 'Network.loadingFinished':
       case 'Network.loadingFailed':
         this.#done(id)
-        if (open) this.#rest(open)
+        // The page has given up on it, or has it: whatever is still being read, nobody waits for.
+        this.#reading.delete(id)
+        if (open) {
+          open.ended = true
+          if (!open.asking) this.#rest(open)
+        }
         return void this.#open.delete(id)
       case 'Network.eventSourceMessageReceived': {
         const named = `event: ${String(params['eventName'])}\nid: ${String(params['eventId'])}`
@@ -245,7 +261,7 @@ export class Recorder {
           headers: Record<string, string>
         }
         const said = lines(fromObject(headers))
-        return this.#add({ url: open?.url ?? '', status, headers: said, body: '' })
+        return void this.#add({ url: open?.url ?? '', status, headers: said, body: '' })
       }
       case 'Network.webSocketFrameReceived': {
         const { opcode, payloadData } = params['response'] as {
@@ -272,13 +288,14 @@ export class Recorder {
     const { requestId, networkId, request, responseStatusCode: status } = paused
     const at = Date.now()
     if (networkId) this.#met.add(networkId)
-    this.#reading++
+    const reading = networkId ?? requestId
+    this.#reading.set(reading, this.#inFlight.get(reading) ?? '')
     let ended = true
     try {
       if (status === undefined || this.#isIdp(request.url)) return
       const headers = paused.responseHeaders ?? []
       const type = header(headers, 'content-type')
-      const add = (body: string | null) =>
+      const record = (body: string | null) =>
         this.#add({
           url: request.url,
           method: request.method,
@@ -297,12 +314,17 @@ export class Recorder {
         [204, 205, 304].includes(status) ||
         /^(HEAD|OPTIONS)$/.test(request.method)
       )
-        return add('')
+        return void record('')
+      // From here on it is on record, unread until its body is all here.
+      const complete = record(null)
       if (streams(headers)) {
         // Its messages are recorded as they come, each its own.
         if (networkId)
-          this.#open.set(networkId, opened(request.url, /event-stream/i.test(type)))
-        return add(networkId ? '' : null)
+          this.#open.set(
+            networkId,
+            opened(request.url, /event-stream/i.test(type), () => complete?.('')),
+          )
+        return
       }
       const read = send<{ body: string; base64Encoded: boolean }>(
         'Fetch.getResponseBody',
@@ -324,9 +346,9 @@ export class Recorder {
       const late = Symbol()
       const body = await Promise.race([read, sleep(BODY_MS).then(() => late)])
       ended = body !== late
-      add(typeof body === 'string' ? body : null)
+      if (typeof body === 'string') complete?.(body)
     } finally {
-      this.#reading--
+      this.#reading.delete(reading)
       if (networkId) this.#done(networkId)
       // Always: a request left paused hangs the page. One whose body never ended can only be
       // failed (measured: continuing waits for the body too).
@@ -342,14 +364,29 @@ export class Recorder {
     open: Open,
     send: <T>(name: string, args?: object) => Promise<T>,
   ): Promise<void> {
+    open.asking = true
+    this.#reading.set(requestId, '')
     try {
       const { bufferedData } = await send<{ bufferedData: string }>(
         'Network.streamResourceContent',
         { requestId },
       )
       this.#pieces(open, Buffer.from(bufferedData, 'base64'))
+      open.followed()
     } catch {
-      this.#said(open.url, null)
+      // It ended before it could be followed: then all of it is here.
+      const { body, base64Encoded } = await send<{
+        body: string
+        base64Encoded: boolean
+      }>('Network.getResponseBody', { requestId })
+      this.#pieces(open, Buffer.from(body, base64Encoded ? 'base64' : 'utf8'))
+      open.ended = true
+      open.followed()
+    } finally {
+      open.asking = false
+      if (open.ended) this.#rest(open)
+      this.#reading.delete(requestId)
+      this.#moved = Date.now()
     }
   }
 
@@ -389,9 +426,9 @@ export class Recorder {
   #add(
     received: Omit<Received, 'who' | 'method' | 'at' | 'requestBody' | 'requestType'> &
       Partial<Received>,
-  ): void {
-    if (this.#isIdp(received.url)) return
-    this.#o.traffic.add({
+  ): ((body: string) => void) | undefined {
+    if (this.#isIdp(received.url)) return undefined
+    return this.#o.traffic.add({
       method: 'GET',
       at: Date.now(),
       requestBody: null,
@@ -411,9 +448,12 @@ export class Recorder {
   }
 }
 
-const opened = (url: string, events = false): Open => ({
+const opened = (url: string, events = false, followed = () => {}): Open => ({
   url,
   events,
   rest: '',
   decoder: new TextDecoder(),
+  followed,
+  asking: false,
+  ended: false,
 })
