@@ -205,16 +205,17 @@ describe('report', () => {
         nb(2, 'intake', 'WHY-INTAKE'),
         nb(3, 'plan', 'WHY-PLAN'),
         nb(4, 'build', 'WHY-BUILD'),
+        nb(5, null, 'WHY-UNRECORDED'),
       ]),
     ])
     const made = section(html, 'made')
-    expect(made).toMatch(/Stopped at intake 1 of 4/)
-    expect(made).toMatch(/Stopped while planning or building 2 of 4/)
-    expect(made).toMatch(/Needed a retry 1 of 4/)
+    expect(made).toMatch(/Stopped at intake 1 of 5/)
+    expect(made).toMatch(/Stopped while planning or building 3 of 5/)
+    expect(made).toMatch(/Needed a retry 1 of 5/)
     expect(made).toMatch(
       /at intake.*WHY-INTAKE.*planning or building.*WHY-PLAN.*WHY-BUILD/,
     )
-    expect(section(html, 'works')).toContain('1 of 4')
+    expect(section(html, 'works')).toContain('1 of 5')
   })
 
   it('says how many apps a median is of', () => {

@@ -381,7 +381,7 @@ function made(runs: RunFile[], apps: Placed[], many: boolean): string {
       ['Stopped at intake', share((a) => notBuilt(a) && a.stoppedAt === 'intake')],
       [
         'Stopped while planning or building',
-        share((a) => notBuilt(a) && (a.stoppedAt === 'plan' || a.stoppedAt === 'build')),
+        share((a) => notBuilt(a) && a.stoppedAt !== 'intake'),
       ],
       ['Needed a retry', share((a) => a.retries > 0)],
     ])}
