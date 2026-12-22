@@ -11,6 +11,7 @@ import { explaining } from './explaining.js'
 import { suggestNames } from './naming.js'
 import { writePlan, type Plan } from './plan.js'
 import { suggestAnswers } from './privacy.js'
+import { reviseStories, writeStories } from './stories.js'
 import { understand } from './understanding.js'
 
 /**
@@ -85,6 +86,25 @@ const changing: Ask = (model) =>
     asked: [theirs],
     knowledge: '',
   })
+const listing: Ask = (model) =>
+  writeStories(model, {
+    description: theirs,
+    asked: [],
+    cannot: [],
+    wrong: [],
+    kept: [],
+    removed: [],
+  })
+const revising: Ask = (model) =>
+  reviseStories(model, {
+    description: theirs,
+    stories: [
+      { id: 'S1', about: 'you', text: theirs, from: theirs, instead: null },
+      { id: 'S2', about: 'you', text: MODELS, from: null, instead: null },
+    ],
+    theirs: ['S1'],
+  })
+const line = (text: string) => ({ about: 'you', text, from: null, instead: null })
 const signIn: Ask = (model) =>
   askAgent(cwl, model, {
     plan: { whoGetsIn: theirs, youSee: theirs, studentsSee: theirs },
@@ -170,6 +190,19 @@ describe('why an answer was refused holds no word of the answer’s, or of their
       changing,
       change({ onlyYouKnow: [{ id: 'a', ask: `Is ${MODELS}\nin use here?` }] }),
     ],
+    ['stories', listing, { stories: [line(MODELS)] }],
+    ['stories', listing, { stories: [line(MODELS), line(' '), line(MODELS)] }],
+    [
+      'stories-revise',
+      revising,
+      { changes: [{ id: MODELS, about: 'you', text: MODELS }], cannot: [] },
+    ],
+    [
+      'stories-revise',
+      revising,
+      { changes: [{ id: 'S1', about: 'you', text: MODELS }], cannot: [] },
+    ],
+    ['stories-revise', revising, { changes: [], cannot: [{ id: 'S2', what: MODELS }] }],
     ['cwl', signIn, staff(MODELS)],
     ['cwl', signIn, staff(JSON.stringify({ puids: [MODELS], emails: [] }))],
     [

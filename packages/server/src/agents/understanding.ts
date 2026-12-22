@@ -76,10 +76,10 @@ export const UNDERSTANDING_PROMPT = [
 ].join('\n')
 
 /** Lower case, one kind of apostrophe, single spaces. */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim()
 /** Without the quotes around it or the punctuation after it. */
-const bare = (text: string) =>
+export const bare = (text: string) =>
   plain(text)
     .replace(/^["'“”]+/, '')
     .replace(/["'“”.,;:!?]+$/, '')
@@ -129,7 +129,7 @@ function checkedAgainst(theirs: string): Check<Answer> {
 /** A guess as the page puts it in a sentence of its own: without its full stop. */
 const tidied = (usual: string) => usual.trim().replace(/[\s.;,]+$/, '')
 
-const askedLine = ({ ask, answer, usual }: Asked) =>
+export const askedLine = ({ ask, answer, usual }: Asked) =>
   answer !== null
     ? `- ${ask} ${answer}`
     : `- ${ask} (left to us${usual === '' ? '' : `: ${usual}`})`

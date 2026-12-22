@@ -242,14 +242,14 @@ export function readStoriesMarkdown(markdown: string): Story[] | null
 > Write what people will be able to do in this app, as four to ten lines the instructor will check. Each line is one thing somebody could watch happen, in one plain sentence of at most 25 words: "Post one reflection for each week's reading." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.
 
 - `docs/stories.md`: `# <title>: what we agreed it does`, a blank line, *"Each line is something a person can do or see, and can be checked. Where a later change in docs/plan.md says otherwise, the later words win."*, then a `##` for each heading in *The words* that has lines, each `- S3. <text>`, with ` (our guess)` when `from` is null. Read back like `readPlanMarkdown`: anything not ours byte for byte is `null`. Neither `instead` nor the words of `from` are written: read back, `instead` is `null`, and `from` is the line's own text, or `null` for a guess.
-- [ ] **Step 1: Write the tests:**
+- [x] **Step 1: Write the tests:**
   - a `from` that is not in their words becomes `null`; one that differs only by a curly apostrophe is kept;
   - **the real case**: description *"see the others' only after posting their own"*, answer *"Yes"* to being visible before → the line carries `instead: 'only after posting their own'`; an `instead` not in the description becomes `null`;
   - `applyEdits` keeps *"  They can edit it, OK?? "* as typed, trimmed only; removing S2 and adding one gives S1, S3…S8, never a second S2;
   - `reviseStories` answering a change to a line they wrote is refused, and the second attempt's answer is used; *"Email me when somebody posts"* comes back in `cannot`;
   - the Markdown round-trips, a line starting with `#` included; one edited character gives `null`; each heading appears only when it has lines.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** — `feat(server): what people will be able to do, a line each, in the instructor's words where they gave them`
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
+- [x] **Step 5: Commit** — `feat(server): what people will be able to do, a line each, in the instructor's words where they gave them`
 
 ### Task 4: The flow on our server
 **Files:** Modify `api/{intake,intake-state,progress}.ts`, `store/{schema.sql,migrate.ts}`, `model/walkthrough.ts`; Tests `api/intake.test.ts`, `store/db.test.ts`
