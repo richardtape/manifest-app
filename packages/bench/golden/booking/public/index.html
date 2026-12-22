@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Office hours</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="/">Office hours</a>
+        <div id="account" class="account"></div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="intro">
+        <p class="eyebrow">Meet with your instructor</p>
+        <h1>Book office hours</h1>
+        <p id="intro">Choose an open time below. You can hold one booking at a time. Your bookings are visible only to you and the instructor.</p>
+      </section>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <section id="signed-out" class="panel" hidden>
+        <h2>Sign in to continue</h2>
+        <p>Use your CWL to see available times and manage your bookings.</p>
+        <a class="button" href="/login">Sign in with CWL</a>
+      </section>
+      <section id="student-view" hidden>
+        <div class="section-heading">
+          <div><p class="eyebrow">Your schedule</p><h2>Available times</h2></div>
+        </div>
+        <p id="holding" class="muted"></p>
+        <div id="slots" class="slot-list"></div>
+      </section>
+      <section id="instructor-view" class="instructor" hidden>
+        <div class="section-heading">
+          <div><p class="eyebrow">Instructor tools</p><h2>Manage office hours</h2></div>
+        </div>
+        <div class="panel">
+          <h3>Offer times</h3>
+          <p>We cut the time you give into 15-minute slots. Start and end on the hour, or at 15, 30 or 45 minutes past.</p>
+          <form id="new-slot" class="time-form">
+            <label>Starts <input name="startsAt" type="datetime-local" step="900" required></label>
+            <label>Ends <input name="endsAt" type="datetime-local" step="900" required></label>
+            <button class="button" type="submit">Offer these slots</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Posted times</h3>
+          <div id="instructor-slots" class="slot-list"></div>
+        </div>
+        <div class="panel">
+          <h3>Bookings, day by day</h3>
+          <div id="bookings" class="booking-list"></div>
+        </div>
+      </section>
+      <footer><span>Office hours</span><span>Sign in with CWL for private access</span></footer>
+    </main>
+  </body>
+</html>

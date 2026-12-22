@@ -1,0 +1,18 @@
+manifest: 1
+name: book-office-hours
+blueprint: node-ts-mongo@1
+runtime:
+  port: 3000
+  health: /healthz
+services:
+  - { type: mongo, version: '7', name: db }
+data:
+  classification: high
+auth:
+  provider: cwl
+  callback: /auth/ubcshib/callback
+  attributes:
+    - ubcEduCwlPuid
+    - mail
+    - givenName
+    - sn

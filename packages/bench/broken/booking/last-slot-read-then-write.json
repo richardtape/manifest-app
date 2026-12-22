@@ -1,0 +1,16 @@
+{
+  "says": "whether a slot is taken is looked up first and written a second later, with no index to settle it: two students who press together both get it",
+  "mustFail": ["one-winner"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "    try {\n      await bookings().insertOne({",
+      "replace": "    if (await bookings().findOne({ slotId }))\n      return res.status(409).json({ error: 'That time has just been booked by someone else. Please choose another.' })\n    await new Promise((resolve) => setTimeout(resolve, 1000))\n    try {\n      await bookings().insertOne({"
+    },
+    {
+      "path": "server.js",
+      "find": "await bookings().createIndex({ slotId: 1 }, { unique: true })",
+      "replace": "await bookings().createIndex({ slotId: 1 })"
+    }
+  ]
+}

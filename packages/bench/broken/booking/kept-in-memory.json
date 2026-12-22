@@ -1,0 +1,11 @@
+{
+  "says": "bookings are kept in the memory of the process, not in Mongo: a new version starts with none",
+  "mustFail": ["kept"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "const bookings = () => db().collection('office_hour_bookings')",
+      "replace": "const inMemory = []\nconst fits = (booking, filter) =>\n  Object.entries(filter).every(([key, want]) =>\n    want === null || typeof want !== 'object'\n      ? booking[key] === want\n      : (want.$eq === undefined || booking[key] === want.$eq) &&\n        (want.$gt === undefined || booking[key] > want.$gt) &&\n        (want.$lte === undefined || booking[key] <= want.$lte))\nconst bookings = () => ({\n  createIndex: async () => {},\n  find(filter) {\n    const found = inMemory.filter((one) => fits(one, filter)).sort((a, b) => (a.slotId < b.slotId ? -1 : 1))\n    const cursor = { sort: () => cursor, toArray: async () => found }\n    return cursor\n  },\n  findOne: async (filter) => inMemory.find((one) => fits(one, filter)) ?? null,\n  async insertOne(booking) {\n    if (inMemory.some((one) => one.slotId === booking.slotId || (one.upcoming && one.studentPuid === booking.studentPuid)))\n      throw Object.assign(new Error('duplicate'), { code: 11000 })\n    inMemory.push(booking)\n  },\n  async updateMany(filter, { $set }) {\n    for (const one of inMemory) if (fits(one, filter)) Object.assign(one, $set)\n  },\n  async deleteOne(filter) {\n    const at = inMemory.findIndex((one) => fits(one, filter))\n    if (at >= 0) inMemory.splice(at, 1)\n    return { deletedCount: at >= 0 ? 1 : 0 }\n  },\n})"
+    }
+  ]
+}

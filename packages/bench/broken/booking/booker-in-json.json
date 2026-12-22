@@ -1,0 +1,11 @@
+{
+  "says": "a taken slot carries its booker's name in the data sent to every student, and the page does not show it",
+  "mustFail": ["booker-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "[{ ...times, booking: 'taken' }]",
+      "replace": "[{ ...times, booking: 'taken', studentName: booking.studentName }]"
+    }
+  ]
+}
