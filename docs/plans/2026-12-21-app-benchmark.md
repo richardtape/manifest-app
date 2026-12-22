@@ -78,6 +78,8 @@ export interface Context {
   mark(name: string): void
   /** Where `needle` reached `who`'s browser: any response body, header or socket message. */
   received(who: Who, needle: string, when?: { before?: string; after?: string }): Hit[]
+  /** What reached `who` and could not be read: finding nothing is then `unclear`, naming the URL. */
+  unread(who: Who, when?: { before?: string; after?: string }): Received[]
   /** Everything `who` was served, in order: `staff-pages-closed` replays it. (Corrected 2026-12-21: it was missing.) */
   list(who: Who): Received[]
 }
@@ -180,17 +182,23 @@ Behaviour is today's `make`, with three differences: the four places that answer
 
 **Interfaces — Produces:**
 ```ts
-export interface Received { who: Who; url: string; method: string; status: number; at: number; requestBody: string | null; body: string }
+export interface Received { who: Who; url: string; method: string; status: number; at: number; requestBody: string | null
+  /** The response's headers, `name: value` a line, `set-cookie` left out: a session is never kept. */
+  headers: string
+  /** null = it came and could not be read (Task 3): never the same as empty. */
+  body: string | null }
 export class Traffic {
   add(received: Received): void
   mark(name: string, at?: number): void
   hits(who: Who, needle: string, when?: { before?: string; after?: string }): Hit[]
   list(who: Who): Received[]
+  /** What came and could not be read: an `assert` that finds nothing while this is not empty is `unclear`, never a pass. */
+  unread(who: Who, when?: { before?: string; after?: string }): Received[]
 }
 export function contains(body: string, needle: string): boolean
 ```
 
-`contains` looks in the body as it is and in the body with JSON `\uXXXX` and backslash escapes and HTML entities decoded, whitespace folded, case kept. A match counts only when the next character is not a letter or digit, **and** when the needle is a known person's name, the text does not go on to make another known person's longer name.
+`contains` looks in the body as it is and in the body with JSON `\uXXXX` and backslash escapes and HTML entities decoded, whitespace folded, case kept. *(Added 2026-12-21: percent-encoding too, for an address or a header; and escapes inside escapes, as JSON within JSON within HTML, decoded until nothing changes.)* A match counts only when the next character is not a letter or digit, **and** when the needle is a known person's name, the text does not go on to make another known person's longer name.
 
 - [ ] **Step 1: Write the tests.**
 ```ts
@@ -414,7 +422,7 @@ export function summarise(run: RunFile): Summary
   slug beside an offered name is an app no faculty member would get, and the lead's guess at it fails the build.
 - **An edited address** is never in the baseline. If it costs little, one run with a given slug is reported beside it.
 - **`looks`**: the owner's and studentA's main page at 1440 and 375, scored 1–5 against a rubric in the file: *5 reads as designed for this task, 3 is plain but clear, 1 is confusing or broken*. Advisory; never part of **Works**.
-- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice; an app whose `Made` says `ours` is `void` (added 2026-12-21).
+- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice; an app whose `Made` says `ours` is `void`, and so is one that ended `unreachable:model`, `unreachable:platform` or `refused:MODEL_UNREACHABLE`: the gateway's or the platform's failure, not the app's (added 2026-12-21). `stalled:*` is the model's own and counts.
 - **`run.ts`**:
 ```
 node packages/bench/src/run.ts --label <name> --expect-model gpt-6-luna [--requests a,b] [--runs 3] [--keep]
