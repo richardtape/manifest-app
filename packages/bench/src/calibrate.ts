@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { median } from './score.ts'
+import { median, neverJudged } from './score.ts'
 import type { CheckResult, Request } from './types.ts'
 
 type Id = Request['id']
@@ -19,8 +19,6 @@ const TIMES = 3
 const ATTEMPTS = 3
 /** Each copy is a running app with its own network, and UBC's gateway turns away a crowd. */
 const MOST_AT_ONCE = 4
-/** How `scenario.ts` begins a check it never judged, because a step before it did not pass. */
-const NOT_REACHED = 'not reached:'
 
 // ---- breaking a good app ----
 
@@ -222,8 +220,8 @@ function problemsOf(row: Row, result: CopyResult): string[] {
     const said = `${id} ${check.result}: ${check.evidence}`
     if (!broken) return check.result === 'pass' ? [] : [said]
     if (check.result !== 'fail') return [said]
-    return check.evidence.startsWith(NOT_REACHED)
-      ? [`${id} was never reached, so it caught nothing: ${check.evidence}`]
+    return neverJudged(check)
+      ? [`${id} was never judged, so it caught nothing: ${check.evidence}`]
       : []
   })
   const stillWorks = row.musts.some(

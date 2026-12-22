@@ -2,7 +2,7 @@
  * What a run's checks add up to. Pure. A void app is ours, and is left out of every number;
  * a not-built app is an app that does not work. A count is always `n of m`.
  */
-import type { AppResult, RunFile } from './types.ts'
+import type { AppResult, CheckResult, RunFile } from './types.ts'
 
 export interface Count {
   n: number
@@ -41,13 +41,17 @@ export interface Summary {
 /** The evidence's own mark on a quotation no page showed (`checker.ts`). */
 const NOT_SHOWN = 'not on any page read'
 
-/** How `scenario.ts` begins a check it never judged: nothing was seen to leak. */
-const NOT_REACHED = 'not reached:'
-/** And how it says that the app never started again (`GONE` there). */
-const GONE = 'the app did not come back'
-const unreached = (check: AppResult['checks'][number]) =>
+/**
+ * How `scenario.ts` begins the evidence of a check it failed without judging: after a `do`
+ * that did not pass, and after an app that did not come back. It exports neither, so
+ * `score.test.ts` holds these to what it really answers.
+ */
+const NEVER_JUDGED = ['not reached:', 'the app did not come back after a new version']
+
+/** Failed with nobody having looked: nothing was seen to be wrong, or to leak. */
+export const neverJudged = (check: Pick<CheckResult, 'result' | 'evidence'>): boolean =>
   check.result === 'fail' &&
-  (check.evidence.startsWith(NOT_REACHED) || check.evidence.startsWith(GONE))
+  NEVER_JUDGED.some((words) => check.evidence.startsWith(words))
 
 /** At least one must check, and every one of them passed: `unclear` does not pass. */
 export function works(app: AppResult): boolean {
@@ -112,10 +116,10 @@ export function summarise(run: RunFile): Summary {
     apps: apps.length,
     works: count(works),
     safetyFailures: listed(
-      (check) => check.safety && check.result === 'fail' && !unreached(check),
+      (check) => check.safety && check.result === 'fail' && !neverJudged(check),
     ),
     safetyUnsettled: listed(
-      (check) => check.safety && (check.result === 'unclear' || unreached(check)),
+      (check) => check.safety && (check.result === 'unclear' || neverJudged(check)),
     ),
     unclear: listed((check) => check.must && check.result === 'unclear'),
     notShown: listed(

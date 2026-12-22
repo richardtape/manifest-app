@@ -18,7 +18,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { field, removeProject, sql } from '../../../scripts/walk/making.ts'
 import { signIn, type Answer, type Person } from '../../../scripts/walk/sign-in.ts'
-import { AppGone } from './scenario.ts'
+import {
+  DeployFailed,
+  startFailed,
+  untilBack,
+  type RedeployOptions,
+  type Waits,
+} from './redeploy.ts'
 import type { RunFile } from './types.ts'
 
 const EDGE = 'https://app.manifest.internal'
@@ -369,9 +375,6 @@ async function sandbox(owner: Person, projectId: string): Promise<Environment> {
   return one
 }
 
-/** The release itself did not come up: the app's, where the platform's refusals are ours. */
-class DeployFailed extends Error {}
-
 /** A deploy that fails answers 200, with the instance saying so. */
 async function deploy(owner: Person, environmentId: string, releaseId: string) {
   const instance = await ask(
@@ -381,7 +384,7 @@ async function deploy(owner: Person, environmentId: string, releaseId: string) {
     `/v1/environments/${environmentId}/deploy`,
     { releaseId },
   )
-  if (field(instance, 'state') !== 'failed') return
+  if (!startFailed(instance)) return
   const incidents = await ask(
     owner,
     'listIncidents',
@@ -395,10 +398,7 @@ async function deploy(owner: Person, environmentId: string, releaseId: string) {
   throw new DeployFailed(`the deploy failed: ${told(owner, why || 'no incident kept')}`)
 }
 
-export interface Waits {
-  sleep?: (ms: number) => Promise<void>
-  now?: () => number
-}
+export type { Waits }
 
 /** The platform refuses a manifest whose `name` is not the slug, so that one line is ours. */
 function named(files: Record<string, string>, slug: string): Record<string, string> {
@@ -507,47 +507,16 @@ async function listedBlueprint(owner: Person): Promise<string> {
   return one.ref
 }
 
-/**
- * The sandbox's current release deployed again, then waited for until its address answers.
- * A release that does not come up is tried once more, as a loaded machine could cause one;
- * twice is `AppGone`. Anything else thrown is ours.
- */
+/** The sandbox's current release deployed again: `redeploy.ts` says when it came back. */
 export async function redeploy(
   owner: Person,
   projectId: string,
-  o: Waits & { fetch?: typeof fetch } = {},
+  o: RedeployOptions = {},
 ): Promise<void> {
-  const { sleep = sleepFor, now = Date.now, fetch: send = fetch } = o
   const environment = await sandbox(owner, projectId)
   if (!environment.instance) throw new Error(`nothing is deployed to ${environment.url}`)
   const { releaseId } = environment.instance
-  async function answered() {
-    const deadline = now() + 90_000
-    for (;;) {
-      try {
-        const answer = await send(environment.url, {
-          redirect: 'manual',
-          signal: AbortSignal.timeout(10_000),
-        })
-        // A redirect to sign-in is the app answering; a 502 is the edge without it.
-        if (answer.status < 500) return
-      } catch {
-        // Not there yet.
-      }
-      if (now() > deadline)
-        throw new DeployFailed(`${environment.url} did not answer in 90 s`)
-      await sleep(1_000)
-    }
-  }
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await deploy(owner, environment.id, releaseId)
-      return await answered()
-    } catch (error) {
-      if (!(error instanceof DeployFailed)) throw error
-      if (attempt === 2) throw new AppGone(error.message)
-    }
-  }
+  await untilBack(environment.url, () => deploy(owner, environment.id, releaseId), o)
 }
 
 // ---- before a run ----
@@ -618,6 +587,7 @@ export const DECIDES = [
   'traffic',
   'names-in-json',
   'people',
+  'redeploy',
 ]
 /** And the rest. A new file goes in one list or the other: a test sees to it. */
 export const DOES_NOT_DECIDE = [

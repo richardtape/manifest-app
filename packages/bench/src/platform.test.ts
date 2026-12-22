@@ -751,6 +751,7 @@ describe('checksSha', () => {
         (path) => (path.endsWith(`/${changed}`) ? 'changed' : 'as it was'),
         () => ['quiz.ts', 'requests.test.ts'],
       )
+    expect(DECIDES).toContain('redeploy')
     const before = sha('nothing')
     for (const name of [...DECIDES.map((one) => `${one}.ts`), 'quiz.ts'])
       expect(sha(name), name).not.toBe(before)

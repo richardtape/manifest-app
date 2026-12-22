@@ -266,12 +266,17 @@ describe('calibrate', () => {
     },
   )
 
-  test('a named check that was never reached is not caught', async () => {
+  test.each([
+    'not reached: setup (it ended fail: no button)',
+    'the app did not come back after a new version',
+  ])('a named check never judged is not caught: %s', async (evidence) => {
     const never = checks({ shows: 'pass', hidden: 'fail' })
-    never[1]!.evidence = 'not reached: setup (it ended fail: no button)'
-    const { verdict } = await run((broken) => (broken ? never : good))
+    never[1]!.evidence = evidence
+    const { verdict, text } = await run((broken) => (broken ? never : good))
     expect(verdict.met).toBe(false)
-    expect(verdict.misses[0]!.problems[0]).toContain('never reached')
+    expect(verdict.misses).toHaveLength(3)
+    expect(verdict.misses[0]!.problems[0]).toContain('never judged')
+    expect(text).toMatch(/leak\s.*0 of 3/)
   })
 
   test('other checks failing beside the named one are recorded, not judged', async () => {

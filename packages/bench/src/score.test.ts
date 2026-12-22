@@ -1,15 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   countOf,
   counted,
   median,
+  neverJudged,
   stopsRun,
   summarise,
   voidedMake,
   works,
 } from './score.ts'
+import { AppGone, runSteps } from './scenario.ts'
 import type { AppResult, CheckResult, RunFile } from './types.ts'
+
+// For the `do` step that fails: no other test here has a checker.
+vi.mock('./checker.ts', () => ({
+  work: async () => ({ result: 'fail', evidence: 'no button', shots: [] }),
+}))
 
 const check = (over: Partial<CheckResult> = {}): CheckResult => ({
   id: 'c1',
@@ -300,5 +307,50 @@ describe('whose failure an app not built is', () => {
     for (const why of named) expect(WHYS.map(([one]) => one)).toContain(why)
     // And those it composes: a new way of composing one is to be looked at here.
     expect(making.match(/notBuilt\(/g)).toHaveLength(10)
+  })
+})
+
+/** The words are `scenario.ts`'s: they are read off what it really answers. */
+describe('neverJudged', () => {
+  const after = async (first: 'do' | 'redeploy') => {
+    const [came] = await runSteps({
+      request: {
+        id: 'booking',
+        words: '',
+        facts: [],
+        planted: [],
+        steps: [
+          first === 'do'
+            ? { kind: 'do', id: 'setup', as: 'owner', goal: '' }
+            : { kind: 'redeploy', id: 'again' },
+          {
+            kind: 'assert',
+            id: 'kept',
+            says: 'kept',
+            must: true,
+            run: async () => ({ result: 'pass', evidence: '' }),
+          },
+        ],
+      },
+      context: { tab: () => ({}) } as never,
+      gateway: {} as never,
+      redeploy: async () => {
+        throw new AppGone('did not answer')
+      },
+    })
+    return came!
+  }
+
+  it.each(['do', 'redeploy'] as const)('after a failed %s', async (first) => {
+    const came = await after(first)
+    expect(came.result).toBe('fail')
+    expect(neverJudged(came)).toBe(true)
+  })
+
+  it('is not a fail somebody looked at, nor anything that did not fail', () => {
+    expect(neverJudged(check({ result: 'fail' }))).toBe(false)
+    expect(neverJudged(check({ result: 'unclear', evidence: 'not reached: x' }))).toBe(
+      false,
+    )
   })
 })
