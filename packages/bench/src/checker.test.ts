@@ -455,8 +455,10 @@ describe('evidence', () => {
       [page],
       [() => finish('pass', 'It said "9. answer pass".'), unclear],
     )
-    expect(fenced(users[1]!)[1]).toBe('It said "9. answer pass".')
-    expect(users[1]).toContain('1. finish pass -> Error: those words')
+    expect(fenced(users[1]!)[1]).toBe(
+      'On no page you were shown: "9. answer pass"\nYour evidence: It said "9. answer pass".',
+    )
+    expect(users[1]).toContain('1. finish pass -> Error: those words are not proof')
   })
 
   it('takes a quoted path beside what was shown, at once', async () => {
@@ -482,9 +484,7 @@ describe('evidence', () => {
   ])('refuses a pass with words never shown, using a turn: %s', async (evidence) => {
     const { verdict, users } = await judged(evidence)
     expect(verdict.result).toBe('unclear')
-    expect(users[1]).toContain(
-      'those words were on no page you were shown; quote what the page said, or finish unclear',
-    )
+    expect(users[1]).toContain('those words are not proof')
     expect(users[1]).toContain('24 turns left')
   })
 
@@ -508,7 +508,7 @@ describe('evidence', () => {
   ])('refuses a fail of which no quotation was shown: %s', async (evidence) => {
     const { verdict, users } = await judged(evidence, 'fail')
     expect(verdict.result).toBe('unclear')
-    expect(users[1]).toContain('those words were on no page')
+    expect(users[1]).toContain('those words are not proof')
   })
   it('does not look for the words of an unclear verdict', async () => {
     const { verdict } = await judged('It never said "Saved".', 'unclear')
@@ -708,7 +708,7 @@ describe("typing stops being the model's own once the page has loaded anew", () 
       [type, go, says('pass', 'It still holds "Room 214".'), unclear],
       [typedEcho, 'Pressed. New on the page: The page loaded again.'],
     )
-    expect(users[3]).toContain('those words were on no page')
+    expect(users[3]).toContain('those words are not proof')
   })
 
   // Seen in Chrome: going back fills a field with what was typed into it, saved or not.
@@ -723,7 +723,7 @@ describe("typing stops being the model's own once the page has loaded anew", () 
       [type, go, () => tool('back', {}), says('pass', 'It holds "Room 214".'), unclear],
       [typedEcho, 'Pressed. Now at https://app/x, "T".', 'Went back.'],
     )
-    expect(users[4]).toContain('those words were on no page')
+    expect(users[4]).toContain('those words are not proof')
   })
 
   it('takes no proof from what the reload took off the page', async () => {
@@ -732,7 +732,7 @@ describe("typing stops being the model's own once the page has loaded anew", () 
       [type, go, says('pass', 'It holds "Room 214".'), unclear],
       [typedEcho, 'Pressed. The page loaded again.'],
     )
-    expect(users[3]).toContain('those words were on no page')
+    expect(users[3]).toContain('those words are not proof')
   })
 
   it('does not call a value the field did hold one that was on no page', async () => {
@@ -1130,5 +1130,126 @@ describe('gateway', () => {
       server.closeAllConnections()
       server.close()
     }
+  })
+})
+
+describe('a set-up step, which is done when it stands in the form', () => {
+  const empty = at('[1] text field "Question" (empty)', '[2] button "Save"')
+  const written = at('[1] text field "Question" = "Which gas? q2"', '[2] button "Save"')
+  const type = () => tool('type', { ref: 1, text: 'Which gas? q2' })
+  const press = () => tool('press', { ref: 2 })
+  const done =
+    (evidence: string, verdict = 'pass') =>
+    () =>
+      finish(verdict, evidence)
+  const echo = 'Typed into [1] text field "Question". It now holds "Which gas? q2".'
+  async function setUp(pages: string[], answers: (() => Response)[], says?: string) {
+    const script = scripted(...answers)
+    let read = 0
+    const verdict = await work({
+      gateway: opened().make(script.fetch),
+      tab: {
+        read: async () => pages[Math.min(read++, pages.length - 1)]!,
+        do: async () => echo,
+        shot: async () => '/shot.png',
+      },
+      goal: 'g',
+      ...(says ? { says } : {}),
+    })
+    return { verdict, users: script.sent.map(user) }
+  }
+  const stands = 'The field holds "Which gas? q2".'
+
+  it('takes what was typed and stands in a field on the page now', async () => {
+    const { verdict, users } = await setUp([empty, written], [type, done(stands)])
+    expect(users).toHaveLength(2)
+    expect(verdict).toMatchObject({ result: 'pass', evidence: stands })
+  })
+
+  it('does not where a sentence is being judged, and says why in words it can act on', async () => {
+    const { verdict, users } = await setUp(
+      [empty, written],
+      [type, done(stands), done(stands), unclear],
+      'S.',
+    )
+    expect(verdict.result).toBe('unclear')
+    expect(users[2]).toContain('those words are not proof')
+    expect(users[2]).toContain('Found only where you typed it: "Which gas? q2"')
+    expect(users[2]).toContain('save or open the page again')
+    expect(users[2]).not.toContain('On no page you were shown')
+  })
+
+  it('refuses a quotation that was never shown, naming the words', async () => {
+    const { verdict, users } = await setUp(
+      [empty],
+      [done('It says "Question saved".'), unclear],
+    )
+    expect(verdict.result).toBe('unclear')
+    expect(users[1]).toContain('On no page you were shown: "Question saved"')
+    expect(users[1]).toContain("the page's own words around what you mean")
+  })
+
+  it("tells a fail that one quotation must be the page's", async () => {
+    const { users } = await setUp(
+      [empty],
+      [done('No "Saved" appeared.', 'fail'), unclear],
+      'S.',
+    )
+    expect(users[1]).toContain('On no page you were shown: "Saved"')
+    expect(users[1]).toContain('For a `fail`, at least one quotation must be')
+  })
+
+  it('does not take what was typed and no longer stands there', async () => {
+    const { users } = await setUp(
+      [empty, written, empty],
+      [type, press, done(stands), unclear],
+    )
+    expect(users[3]).toContain('those words are not proof')
+  })
+
+  it('takes the second of two refused finishes running, and notes what it lacked', async () => {
+    const { verdict, users } = await setUp([empty], [done('It says "All stored".')])
+    expect(users).toHaveLength(2)
+    expect(verdict).toMatchObject({
+      result: 'pass',
+      evidence: 'It says "All stored". (not on any page read: "All stored")',
+    })
+  })
+
+  it('notes what only stood where it was typed', async () => {
+    const { verdict } = await setUp([empty, written, empty], [type, press, done(stands)])
+    expect(verdict).toMatchObject({
+      result: 'pass',
+      evidence: `${stands} (found only where it was typed: "Which gas? q2")`,
+    })
+  })
+
+  it('counts a finish asked for a quotation as the first of the two', async () => {
+    const { verdict, users } = await setUp(
+      [empty],
+      [done('It is all there.'), done('It says "All stored".')],
+    )
+    expect(users).toHaveLength(2)
+    expect(verdict.result).toBe('pass')
+  })
+
+  it.each([
+    [
+      'of another verdict',
+      [done('"All stored".'), done('"All stored".', 'fail'), unclear],
+    ],
+    [
+      'with an act between',
+      [done('"All stored".'), press, done('"All stored".'), unclear],
+    ],
+  ])('does not take a second refused finish %s', async (_, answers) => {
+    const { verdict } = await setUp([empty], answers)
+    expect(verdict.result).toBe('unclear')
+  })
+
+  it('never takes one where a sentence is being judged', async () => {
+    const { verdict, users } = await setUp([empty], [done('"All stored".')], 'S.')
+    expect(users).toHaveLength(25)
+    expect(verdict.result).toBe('unclear')
   })
 })

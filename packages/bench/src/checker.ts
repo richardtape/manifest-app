@@ -278,6 +278,9 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
   let silent = 0
   let askedToQuote = false
   let unfound = false
+  /** The last refused `finish`: a set-up is not held up by two of them running. */
+  let refusal: { turn: number; verdict: string } | null = null
+  const setUp = o.says === undefined
   const turnsFor = o.says === undefined ? SET_UP_TURNS : TURNS
   /** Each act with the start of its answer: what a run that got nowhere was doing. */
   const acts: string[] = []
@@ -355,40 +358,67 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
       const { verdict, evidence } = parsed.data as z.infer<typeof ARGS.finish>
       if (verdict !== 'unclear') {
         const quoted = quotations(evidence)
-        const refuse = (why: string) =>
-          history.push({
-            line: `finish ${verdict} -> Error: ${why}.${rest}`,
-            app: [oneLine(evidence).slice(0, 300)],
-          })
-        if (!quoted.length && !askedToQuote && turn < turnsFor) {
-          askedToQuote = true
-          refuse(
-            'your evidence quotes nothing; quote what the page said, in double quotes',
-          )
-          continue
-        }
+        // A set-up is done when it stands in the form: there, typing is what is to be seen.
+        // Elsewhere what the model typed proves nothing where it stands.
+        const unproved = unshown(quoted, setUp ? [...proof, page] : proof)
+        /** Never on any page, not even in a field. */
+        const missing = unshown(quoted, shown)
+        const typedOnly = unproved.filter((words) => !missing.includes(words))
+        const named = (quotes: string[]) => quotes.map((words) => `"${words}"`).join(', ')
+        const bare = !quoted.length && !askedToQuote && turn < turnsFor
         // A `fail` may name what is missing, beside something that was there.
-        const unproved = unshown(quoted, proof)
         const refused =
-          verdict === 'pass'
+          bare ||
+          (verdict === 'pass'
             ? unproved.length > 0
-            : quoted.length > 0 && unproved.length === quoted.length
-        if (refused) {
+            : quoted.length > 0 && unproved.length === quoted.length)
+        const again = refusal?.turn === turn - 1 && refusal.verdict === verdict
+        if (refused && !(setUp && again)) {
+          refusal = { turn, verdict }
+          // Our words outside the marks, where they are heeded; the quoted ones inside.
+          const refuse = (why: string, listed: string[] = []) =>
+            history.push({
+              line: `finish ${verdict} -> Error: ${why}${rest}`,
+              app: [...listed, `Your evidence: ${oneLine(evidence).slice(0, 300)}`],
+            })
+          if (bare) {
+            askedToQuote = true
+            refuse(
+              'your evidence quotes nothing; quote what the page said, in double quotes.',
+            )
+            continue
+          }
           unfound = true
           refuse(
-            'those words were on no page you were shown; quote what the page said, or finish unclear',
+            [
+              "those words are not proof; which, is listed below. Quote a short stretch exactly as a page wrote it, where the page's own words around what you mean will do, or finish `unclear`.",
+              verdict === 'fail'
+                ? 'For a `fail`, at least one quotation must be words the page did show, such as what stands where the missing thing should be.'
+                : '',
+              typedOnly.length
+                ? 'What you typed shows nothing where it stands in its field: save or open the page again and see whether the app still shows it, or quote what the app itself said.'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            [
+              missing.length ? `On no page you were shown: ${named(missing)}` : '',
+              typedOnly.length
+                ? `Found only where you typed it: ${named(typedOnly)}`
+                : '',
+            ].filter(Boolean),
           )
           continue
         }
-        // What the field held because the model typed it was still on a page.
-        const missing = unshown(quoted, shown)
-        if (missing.length) {
-          const named = missing.map((words) => `"${words}"`).join(', ')
-          return {
-            result: verdict,
-            evidence: `${evidence} (not on any page read: ${named})`,
-          }
-        }
+        const notes = [
+          missing.length ? `not on any page read: ${named(missing)}` : '',
+          // Said only of a set-up taken as it stands: a `fail` may name such words.
+          refused && typedOnly.length
+            ? `found only where it was typed: ${named(typedOnly)}`
+            : '',
+        ].filter(Boolean)
+        if (notes.length)
+          return { result: verdict, evidence: `${evidence} (${notes.join('; ')})` }
       }
       return { result: verdict, evidence }
     }
