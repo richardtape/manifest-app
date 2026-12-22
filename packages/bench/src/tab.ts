@@ -266,9 +266,31 @@ export class Tab {
     })
     await chrome.send('Target.setDiscoverTargets', { discover: true })
     await page.setWidth(1280)
-    await tab.do({ act: 'open', path: '/' })
-    if (tab.#unopened) throw new Error(tab.#unopened)
+    const why = await tab.first()
+    if (why !== null) throw new Error(why)
     return tab
+  }
+
+  /**
+   * The app's first page, loaded anew; null, or why it did not come. Then the tab is empty:
+   * a page from before, still standing there, would tell what is no longer so. Nor can one be
+   * gone back to.
+   */
+  async first(): Promise<string | null> {
+    const document = this.#document
+    this.#unopened = null
+    await this.do({ act: 'open', path: '/' })
+    const why =
+      this.#unopened ??
+      (this.#document === document
+        ? `${this.#o.origin}/ could not be opened: it did not answer.`
+        : null)
+    if (why !== null) {
+      await this.#send('Page.navigate', { url: 'about:blank' })
+      await this.#settle()
+    }
+    await this.#send('Page.resetNavigationHistory')
+    return why
   }
 
   /** URL, title and every visible control and text in reading order; controls as `[7] button "Post"`. */
@@ -440,11 +462,8 @@ export class Tab {
           this.#page.send<{ errorText?: string }>('Page.navigate', { url: url.href }),
         )
         this.#unopened = null
-        if (opened === LATE) {
-          await this.#alive()
-          if (!/^http/.test((await this.#where()).url))
-            this.#unopened = `${url.href} could not be opened: it did not answer.`
-        } else if (opened.errorText && opened.errorText !== 'net::ERR_ABORTED') {
+        if (opened === LATE) await this.#alive()
+        else if (opened.errorText && opened.errorText !== 'net::ERR_ABORTED') {
           const no = `${url.href} could not be opened: ${opened.errorText}.`
           // These are the app's own answers: it is there.
           if (!/RESPONSE_CODE|REDIRECTS/.test(opened.errorText)) this.#unopened = no

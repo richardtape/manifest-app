@@ -133,6 +133,15 @@ describe.each(all.map((one) => [one.id, one] as const))('%s', (id, request) => {
     expect(request.planted).toContain(PEOPLE.studentB.name)
   })
 
+  it('says where each goal starts, and it is so', () => {
+    for (const step of request.steps) {
+      if (!('goal' in step)) continue
+      const first = step.goal.includes("You are on the app's first page, just loaded.")
+      expect([step.id, first]).toEqual([step.id, !('stays' in step && step.stays)])
+      expect(step.goal).not.toContain("Open the app's first page")
+    }
+  })
+
   it('ends with the common checks, what may do damage last', () => {
     const ids = request.steps.flatMap((one) => ('id' in one ? [one.id] : []))
     const common = [

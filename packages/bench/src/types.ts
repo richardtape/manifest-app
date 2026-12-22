@@ -57,9 +57,17 @@ interface Base {
   safety?: boolean
 }
 
+/** What a person is to do, on the app's first page, loaded anew. */
+interface Asks {
+  as: Who
+  goal: string
+  /** It goes on from the page as this person's last step left it: nothing is loaded. */
+  stays?: true
+}
+
 export type Step =
-  | { kind: 'do'; id: string; as: Who; goal: string } // set-up; failing it fails what follows
-  | (Base & { kind: 'check'; as: Who; goal: string }) // the model decides `says`
+  | ({ kind: 'do'; id: string } & Asks) // set-up; failing it fails what follows
+  | (Base & { kind: 'check' } & Asks) // the model decides `says`
   | (Base & { kind: 'assert'; run(context: Context): Promise<Verdict> }) // code decides
   | { kind: 'mark'; name: string }
   | { kind: 'race'; id: string; as: [Who, Who]; goal: string } // both ready, pressed together

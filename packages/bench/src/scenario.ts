@@ -89,12 +89,18 @@ export async function runSteps(o: {
   /** The page the last step's worker read last. */
   let page = ''
 
-  async function use(step: { id: string }, who: Who, goal: string, says?: string) {
+  async function use(
+    step: { id: string; stays?: true },
+    who: Who,
+    goal: string,
+    says?: string,
+  ) {
     const tab = context.tab(who)
+    const missing = step.stays ? null : await tab.first()
     const came = await work({
       gateway,
       // Its pictures are named for the step.
-      tab: named(tab, step.id, (read) => (page = read)),
+      tab: named(tab, step.id, missing, (read) => (page = read)),
       goal,
       ...(says === undefined ? {} : { says }),
     })
@@ -184,10 +190,13 @@ export async function runSteps(o: {
 const named = (
   tab: Tab,
   id: string,
+  /** Why the first page did not come: what the first look then shows. */
+  missing: string | null,
   saw: (page: string) => void,
 ): Pick<Tab, 'read' | 'do' | 'shot'> => ({
   read: async () => {
-    const page = await tab.read()
+    const page = `${await tab.read()}${missing ? `\n${missing}` : ''}`
+    missing = null
     saw(page)
     return page
   },

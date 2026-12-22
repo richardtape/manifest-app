@@ -22,7 +22,8 @@ export function you(who: Exclude<Who, 'signedOut'>): string {
     ? `You are ${name}. Here you are a student, whatever your name says.`
     : `You are ${name}, a student.`
 }
-export const FIRST = "Open the app's first page."
+/** `runSteps` has loaded it, for every step that is not marked `stays`. */
+export const FIRST = "You are on the app's first page, just loaded."
 export const EXACTLY = 'Write it exactly so, with the code at its end.'
 
 /** Tomorrow in Vancouver, in the ways a person or a date field may need it. */

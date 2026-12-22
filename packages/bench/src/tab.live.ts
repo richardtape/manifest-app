@@ -912,6 +912,68 @@ const groups: Record<string, () => Promise<void>> = {
     )
     has('an app that is not there is thrown', nowhere, 'could not be opened')
   },
+  async 'the first page anew'() {
+    // A server of its own: what it says, how late, and whether it is there at all.
+    let [says, late] = ['before', 0]
+    const server = http.createServer((request, response) => {
+      const page = `<title>T</title><h1>${says}</h1><p>${request.url}</p>
+        <button onclick="history.pushState(0, '', '/in'); document.querySelector('h1').textContent += ' and pressed'">Go</button>
+        <button onclick="location.hash = 'part'">Part</button>`
+      setTimeout(() => response.setHeader('content-type', 'text/html').end(page), late)
+    })
+    const own = `http://127.0.0.1:${await listen(server)}`
+    const tab = await Tab.open({
+      chrome,
+      who: 'studentA',
+      login: null,
+      origin: own,
+      traffic: new Traffic(),
+      out,
+    })
+    const press = async (what: string) => {
+      const ref = Number(
+        new RegExp(`\\[(\\d+)\\] button "${what}"`).exec(await tab.read())![1],
+      )
+      return tab.do({ act: 'press', ref })
+    }
+    for (const what of ['Go', 'Part']) {
+      says = 'before'
+      await tab.first()
+      await press(what)
+      says = 'after'
+      const why = await tab.first()
+      const page = await tab.read()
+      report.check(
+        `the first page is loaded again after "${what}"`,
+        why === null &&
+          page.startsWith(`${own}/\n`) &&
+          /after/.test(page) &&
+          !/before|pressed/.test(page),
+        page,
+      )
+    }
+    has(
+      'and the page from before cannot be gone back to',
+      await tab.do({ act: 'back' }),
+      'no page to go back to',
+    )
+    says = 'slow'
+    late = 10_000
+    report.check('one that is slow is waited for', (await tab.first()) === null)
+    has('and shown', await tab.read(), 'slow')
+    late = 60_000
+    has('one that never answers is told of', await tab.first(), 'did not answer')
+    const nothing = await tab.read()
+    report.check('and what was there before is gone', !/slow|Go/.test(nothing), nothing)
+    late = 0
+    says = 'back again'
+    report.check('it comes when it answers again', (await tab.first()) === null)
+    has('and is shown', await tab.read(), 'back again')
+    server.closeAllConnections()
+    server.close()
+    has('an app that is gone is told of', await tab.first(), 'could not be opened')
+    report.check('and shows nothing', !(await tab.read()).includes('back again'))
+  },
   async 'what hovering opened'() {
     const { tab, ref } = await person('/hover')
     await tab.do({ act: 'press', ref: await ref('"Weeks"') })

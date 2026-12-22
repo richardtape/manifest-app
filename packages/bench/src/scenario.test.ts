@@ -34,12 +34,20 @@ function fakeGateway(told: Record<string, Finish | Error> = {}) {
 }
 
 function fakeContext(
-  o: { press?: (who: Who, act: Act) => string; read?: () => string } = {},
+  o: {
+    press?: (who: Who, act: Act) => string
+    read?: () => string
+    first?: (who: Who) => string | null
+  } = {},
 ) {
   const log: string[] = []
   const presses: { who: Who; act: Act; at: number }[] = []
   const tab = (who: Who) =>
     ({
+      first: async () => {
+        log.push(`${who} first page`)
+        return o.first?.(who) ?? null
+      },
       read: async () => {
         note(log, `${who} read`)
         return o.read?.() ?? 'https://app/\nApp\n\n[1] link "Home"\n[7] button "Ready"'
@@ -147,7 +155,50 @@ describe('runSteps', () => {
       },
     ])
     expect(goals).toEqual(['goal-one', 'goal-two'])
-    expect(log).toEqual(['owner read', 'mark here', 'studentA read', 'assert'])
+    expect(log).toEqual([
+      'owner first page',
+      'owner read',
+      'mark here',
+      'studentA first page',
+      'studentA read',
+      'assert',
+    ])
+  })
+
+  it('leaves the page as it is for a step that goes on from it', async () => {
+    const { context, log } = fakeContext()
+    const stays = [act('one'), check('two')].map(
+      (one) => ({ ...one, stays: true }) as Step,
+    )
+    await run([...stays, act('three')], { context }).results
+    expect(log).toEqual(['owner read', 'owner first page', 'owner read'])
+  })
+
+  it('shows the checker why the first page did not come', async () => {
+    const why = 'https://app/ could not be opened: net::ERR_CONNECTION_REFUSED.'
+    const { context } = fakeContext({
+      first: () => why,
+      read: () => 'about:blank\n\n\n(the page is empty)',
+    })
+    const pages: string[] = []
+    const { gateway } = fakeGateway({
+      'goal-one': { verdict: 'fail', evidence: `It said "${why}"` },
+    })
+    const steps = [check('one')]
+    const { checks } = await runSteps({
+      request: { id: 'quiz', words: '', facts: [], steps, planted: [] },
+      context,
+      gateway: {
+        ...gateway,
+        chat: (asked) => {
+          pages.push((asked.messages[1] as { content: string }).content)
+          return gateway.chat(asked)
+        },
+      },
+      redeploy: async () => undefined,
+    })
+    expect(checks[0]).toMatchObject({ result: 'fail', evidence: `It said "${why}"` })
+    expect(pages[0]).toContain(why)
   })
 
   it.each(['fail', 'unclear'] as const)(
@@ -239,6 +290,12 @@ describe('runSteps', () => {
     await expect(run([act('one'), check('two')], { context }).results).rejects.toThrow(
       'Chrome does not answer',
     )
+    const lost = fakeContext({
+      first: () => {
+        throw new Error('Chrome does not answer')
+      },
+    })
+    await expect(run([check('one')], lost).results).rejects.toThrow('does not answer')
     const broken = assert('code', () => {
       throw new Error('replay failed')
     })
@@ -255,7 +312,13 @@ describe('runSteps', () => {
       },
     )
     await results
-    expect(log).toEqual(['owner read', 'redeploy', 'owner read'])
+    expect(log).toEqual([
+      'owner first page',
+      'owner read',
+      'redeploy',
+      'owner first page',
+      'owner read',
+    ])
   })
 })
 
@@ -273,12 +336,15 @@ describe('a race', () => {
       'Stop before the last press and finish with its ref as the evidence, as `ref 7`',
     )
     expect(log).toEqual([
+      'studentA first page',
       'studentA read',
+      'studentB first page',
       'studentB read',
       'studentA read',
       'studentB read',
       'studentA press',
       'studentB press',
+      'owner first page',
       'owner read',
     ])
     expect(presses.map((one) => one.act)).toEqual([

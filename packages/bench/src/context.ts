@@ -44,6 +44,7 @@ export function openContext(o: {
       ))
     }
     return {
+      first: async () => (await real()).first(),
       read: async () => (await real()).read(),
       do: async (act) => (await real()).do(act),
       shot: async (name) => (await real()).shot(name),
@@ -53,7 +54,7 @@ export function openContext(o: {
       setWidth: async (width) => (await real()).setWidth(width),
     } satisfies Pick<
       Tab,
-      'read' | 'do' | 'shot' | 'replay' | 'downloads' | 'evaluate' | 'setWidth'
+      'first' | 'read' | 'do' | 'shot' | 'replay' | 'downloads' | 'evaluate' | 'setWidth'
     > as Tab
   }
 

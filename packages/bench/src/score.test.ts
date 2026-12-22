@@ -334,7 +334,7 @@ describe('neverJudged', () => {
           },
         ],
       },
-      context: { tab: () => ({}) } as never,
+      context: { tab: () => ({ first: async () => null }) } as never,
       gateway: {} as never,
       redeploy: async () => {
         throw new AppGone('did not answer')
