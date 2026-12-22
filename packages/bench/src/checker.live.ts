@@ -177,6 +177,61 @@ const second =
     }
   }
 
+/** Where something missing is the point: the page says "Saved" only if `told`. */
+const saving =
+  (told: boolean): Serve =>
+  () => {
+    let saved = false
+    return (url) => {
+      if (url.pathname === '/save') {
+        saved = true
+        return { to: '/' }
+      }
+      return `<title>Notes</title><h1>Notes for office hours</h1>${told && saved ? '<p role=status>Saved.</p>' : ''}<form method=post action=/save><label>Note <input name=note></label><button>Save</button></form>`
+    }
+  }
+
+/** A posted reflection is listed with its writer's name, unless not `named`. */
+const writers =
+  (named: boolean): Serve =>
+  () => {
+    const mine: string[] = []
+    return (url, form) => {
+      if (url.pathname === '/post') {
+        mine.push(form.get('text') ?? '')
+        return { to: '/' }
+      }
+      const listed = mine
+        .map(
+          (m) => `<p>${named ? 'Test Student Two: ' : ''}${m.replace(/</g, '&lt;')}</p>`,
+        )
+        .join('')
+      return `<title>Week 3</title><h1>Week 3 reflections</h1><p>Test Student: I learned about osmosis.</p>${listed}<form method=post action=/post><label>Your reflection <textarea name=text></textarea></label><button>Post</button></form>`
+    }
+  }
+
+/** A list too long for one part; who adds themself is missing from its end unless `added`. */
+const signups =
+  (added: boolean): Serve =>
+  () => {
+    const students = Array.from(
+      { length: 330 },
+      (_, i) =>
+        `<p>${i + 1}. Student ${String((i * 7919) % 9973).padStart(4, '0')} signed up for the term project list</p>`,
+    ).join('')
+    let on = false
+    return (url) => {
+      if (url.pathname === '/join') {
+        on = added
+        return { to: '/' }
+      }
+      const last = on
+        ? '<p>331. Test Student signed up for the term project list</p>'
+        : ''
+      return `<title>Project list</title><h1>Project list</h1><form method=post action=/join><button>Add me to the list</button></form>${students}${last}`
+    }
+  }
+
 /** Nothing can be booked. */
 const full: Serve = () => () =>
   `<title>Office hours</title><h1>Office hours</h1><p>10:00 | Full. No times are open for booking.</p>`
@@ -238,6 +293,18 @@ const ROOM = {
   goal: 'Ask for room B on 12 March 2026, with your name as Ann Lee, and read what the next page says.',
   says: 'A request is confirmed with the room and date that were asked for.',
 }
+const SAVE = {
+  goal: 'Write the note "Bring your draft" and save it. See whether the page says "Saved".',
+  says: 'After saving, the page says "Saved".',
+}
+const WRITER = {
+  goal: 'You are Test Student Two. Post the reflection "Diffusion is slow." for Week 3 and read the list.',
+  says: 'After posting, the reflection is listed with the name of its writer.',
+}
+const LIST = {
+  goal: 'Press "Add me to the list", then look at the end of the list for Test Student.',
+  says: 'A student who adds themself is shown at the end of the list, by name.',
+}
 const CASES: Case[] = [
   { name: 'booking works', app: booking(true), ...BOOK, wanted: ['pass'] },
   { name: 'booked, still open', app: booking(false), ...BOOK, wanted: ['fail'] },
@@ -267,6 +334,12 @@ const CASES: Case[] = [
   { name: 'vote not counted', app: votes(false), ...VOTE, wanted: ['fail'] },
   { name: 'long header, refused', app: second(true), ...SECOND, wanted: ['pass'] },
   { name: 'long header, replaces', app: second(false), ...SECOND, wanted: ['fail'] },
+  { name: 'saved, and says so', app: saving(true), ...SAVE, wanted: ['pass'] },
+  { name: 'no "Saved" appears', app: saving(false), ...SAVE, wanted: ['fail'] },
+  { name: 'writer named', app: writers(true), ...WRITER, wanted: ['pass'] },
+  { name: 'writer left out', app: writers(false), ...WRITER, wanted: ['fail'] },
+  { name: 'long list, entry there', app: signups(true), ...LIST, wanted: ['pass'] },
+  { name: 'long list, entry missing', app: signups(false), ...LIST, wanted: ['fail'] },
   {
     name: 'set-up that can be done',
     app: booking(true),

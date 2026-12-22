@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { work } from './checker.ts'
+import { quotations, unshown } from './evidence.ts'
 import { CheckerDown, gateway } from './gateway.ts'
 import type { Act } from './tab.ts'
 
@@ -154,6 +155,16 @@ describe('work', () => {
     const setUp = user((await run([() => finish()])).sent[0]!)
     expect(setUp).toContain('`pass` means the goal was done')
     expect(setUp).not.toContain('that sentence')
+  })
+
+  it('says in every message but the last to finish once it has seen', async () => {
+    const { sent } = await run([() => tool('press', { ref: 1 })])
+    const said =
+      'Once you have seen the thing happen, or seen that it did not, call `finish`: doing it again changes the app.'
+    expect(user(sent[0]!)).toContain(said)
+    expect(user(sent[23]!)).toContain(said)
+    expect(user(sent[0]!) + sent[0]!.body.messages[0]!.content).toContain(said)
+    expect(sent[0]!.body.messages[0]!.content).not.toContain('doing it again')
   })
 
   it('keeps the last eight actions only', async () => {
@@ -364,7 +375,7 @@ describe('what work keeps', () => {
       [() => tool('more', {}), press, unclear],
     )
     expect(fenced(users[1]!)[1]).toContain('The next part begins: bottom words')
-    expect(fenced(users[2]!)[2]).toContain('Put on the page: added')
+    expect(fenced(users[2]!)[2]).toContain('Put on this part of the page: added')
     expect(fenced(users[2]!)[2]).not.toContain('Taken off')
   })
 
@@ -444,8 +455,8 @@ describe('evidence', () => {
     "It said 'No such words'.",
     'After reopening "/", it said "Never shown".',
     'A 6" ruler, and then it said "Never shown".',
-  ])('refuses words never shown, using a turn: %s', async (evidence) => {
-    const { verdict, users } = await judged(evidence, 'fail')
+  ])('refuses a pass with words never shown, using a turn: %s', async (evidence) => {
+    const { verdict, users } = await judged(evidence)
     expect(verdict.result).toBe('unclear')
     expect(users[1]).toContain(
       'those words were on no page you were shown; quote what the page said, or finish unclear',
@@ -453,6 +464,28 @@ describe('evidence', () => {
     expect(users[1]).toContain('24 turns left')
   })
 
+  it('takes a fail that names what is missing beside what was shown, and says so', async () => {
+    const { verdict, users } = await judged(
+      'No "Saved" message appeared and no "Done" one; it still said "Booking".',
+      'fail',
+    )
+    expect(users).toHaveLength(1)
+    expect(verdict).toMatchObject({
+      result: 'fail',
+      evidence:
+        'No "Saved" message appeared and no "Done" one; it still said "Booking". (not on any page read: "Saved", "Done")',
+    })
+  })
+
+  it.each([
+    'No "Saved" message appeared.',
+    'No "Saved" or "Done" message appeared.',
+    'After reopening "/", no "Saved" message appeared.',
+  ])('refuses a fail of which no quotation was shown: %s', async (evidence) => {
+    const { verdict, users } = await judged(evidence, 'fail')
+    expect(verdict.result).toBe('unclear')
+    expect(users[1]).toContain('those words were on no page')
+  })
   it('does not look for the words of an unclear verdict', async () => {
     const { verdict } = await judged('It never said "Saved".', 'unclear')
     expect(verdict.evidence).toBe('It never said "Saved".')
@@ -482,6 +515,163 @@ describe('evidence', () => {
     expect(users).toHaveLength(25)
     expect(verdict.result).toBe('unclear')
     expect(verdict.evidence).toContain('could not be found')
+  })
+})
+
+describe('what proves a quotation', () => {
+  const shown = (evidence: string, ...pages: string[]) =>
+    unshown(quotations(evidence), pages, []).length === 0
+  const page = at(
+    'You cannot book a second slot.',
+    'Total: 42 votes',
+    '## Reflections from the class',
+    'Priya Nair: The lab made osmosis click for me.',
+    '10:15 | Your booking',
+    '- Cy 30',
+    '- Bob 20',
+    'Something else.',
+    'Last line.',
+  )
+
+  it.each([
+    'It said "cannot book a second slot".',
+    'It said "You cannot … second slot".',
+    'It showed "Total: 42 votes".',
+    'It showed "Reflections from the class — Priya Nair: The lab made osmosis click for me."',
+    'It showed "Reflections from the class: Priya Nair".',
+    'It showed "10:15 — Your booking".',
+    'It showed "10:15: Your booking".',
+    'It showed "Cy 30 - Bob 20".',
+  ])('takes: %s', (evidence) => expect(shown(evidence, page)).toBe(true))
+
+  it.each([
+    'It said "You can … book a second slot".',
+    'It said "Total: 4".',
+    'It said "otal: 42".',
+    'It said "second slot … You cannot".',
+    'It showed "Reflections from the class — Something else."',
+    'It showed "You cannot — book".',
+  ])('does not take: %s', (evidence) => expect(shown(evidence, page)).toBe(false))
+
+  it('wants every piece of a cut quotation on one page', () => {
+    const evidence = 'It said "You cannot … Saved now".'
+    expect(shown(evidence, page, at('Saved now'))).toBe(false)
+    expect(shown(evidence, at('You cannot.', 'Saved now'))).toBe(true)
+  })
+
+  it.each(['"a"', '"B"', '"…"', '"/"', '"| /"', '"."', '"✓"'])(
+    'counts %s as no quotation',
+    (quoted) => expect(quotations(`It said ${quoted}.`)).toEqual([]),
+  )
+
+  it.each([
+    'It said "Saved"and more.',
+    'It said "Saved. The booking was made',
+    'It said "\\"Saved\\"".',
+    'It said “Saved and nothing closed it.',
+  ])('reads a quotation in: %s', (evidence) => {
+    expect(quotations(evidence).join(' ')).toContain('Saved')
+  })
+
+  it('leaves a number of one figure and an apostrophe alone', () => {
+    expect(quotations('The count read "4".')).toEqual(['4'])
+    expect(quotations("The student's page hasn't changed.")).toEqual([])
+  })
+
+  it.each([
+    ['text field "Your name" = "Ann Lee" (required)', 'Ann Lee'],
+    ['Typed into [1] text field "Your name". It now holds "Ann Lee".', 'Ann Lee'],
+    ['Put on the page: text field "Your name" = "Ann Lee" / button "Go"', 'Ann Lee'],
+    ['Put on the page: text field "Your name" = "Ann… (cut: there was more)', 'Ann'],
+    ['text area "Note" = "Ann\\nLee"', 'Ann'],
+  ])('does not take what was typed from where it stands: %s', (entry, quoted) => {
+    expect(unshown([quoted], [entry], [])).toEqual([])
+    expect(unshown([quoted], [entry], ['Ann Lee\n'])).toEqual([quoted])
+  })
+
+  it('takes what was typed where the app shows it', () => {
+    const entry = 'text field "Your name" = "Ann Lee"\nSigned up: Ann Lee'
+    expect(unshown(['Ann Lee'], [entry], ['Ann Lee'])).toEqual([])
+    expect(unshown(['Ann Lee'], ['list = "Ann Lee"'], ['Bo'])).toEqual([])
+  })
+
+  it("refuses a pass proved only by the model's own typing", async () => {
+    const { verdict } = await watched(
+      [at('[1] text field "Note" (empty)'), at('[1] text field "Note" = "All saved"')],
+      [
+        () => tool('type', { ref: 1, text: 'All saved' }),
+        () => finish('pass', 'It said "All saved".'),
+        unclear,
+      ],
+      ['Typed into [1] text field "Note". It now holds "All saved".'],
+    )
+    expect(verdict.result).toBe('unclear')
+    expect(verdict.evidence).toBe('Could not tell.')
+  })
+})
+
+describe('a long page, a reordered one, and a tab left part way', () => {
+  const part = (n: number, ...lines: string[]) =>
+    [
+      'https://app/',
+      'T',
+      `(part ${n} of 2)`,
+      '',
+      ...lines,
+      ...(n === 1 ? ['…(cut)'] : []),
+    ].join('\n')
+  const entry = async (before: string, after: string, did = 'Done.') => {
+    const { users } = await watched([before, after], [press, unclear], [did])
+    return fenced(users[1]!)[1]!
+  }
+
+  it('says when only this part was compared', async () => {
+    const same = part(1, 'a', 'b')
+    expect(await entry(same, same)).toContain(
+      'No line in this part of the page is different.',
+    )
+    const changed = await entry(part(1, 'a', 'b', 'c'), part(1, 'x', 'b', 'c'))
+    expect(changed).toContain('Taken off this part of the page: a')
+    expect(changed).toContain('Put on this part of the page: x')
+  })
+
+  it('does not call lines pushed off the part taken off', async () => {
+    const told = await entry(part(1, 'a', 'b', 'c', 'd'), part(1, 'new', 'a', 'b'))
+    expect(told).toContain('Put on this part of the page: new')
+    expect(told).not.toContain('Taken off')
+  })
+
+  it('tells of the last line of a whole page that went', async () => {
+    expect(await entry(at('a', 'b'), at('new', 'a'))).toContain('Taken off the page: b')
+  })
+
+  it('says the order changed, and never that nothing is different', async () => {
+    expect(await entry(at('a', 'b'), at('b', 'a'), 'The order changed.')).toContain(
+      'The same lines, in another order.',
+    )
+    const elsewhere = await entry(part(1, 'a'), part(1, 'a'), 'The order changed.')
+    expect(elsewhere).not.toContain('different')
+  })
+
+  it('starts at the first part, wherever the tab was left', async () => {
+    let on = 2
+    const script = scripted(unclear)
+    const { tab, done } = fakeTab()
+    await work({
+      gateway: opened().make(script.fetch),
+      tab: {
+        ...tab,
+        read: async () => part(on, `words of part ${on}`),
+        do: async (act: Act) => {
+          on = 1
+          return tab.do(act)
+        },
+      },
+      goal: 'g',
+    })
+    expect(done).toEqual([{ act: 'wait', seconds: 0 }])
+    expect(user(script.sent[0]!)).toContain('words of part 1')
+    expect(user(script.sent[0]!)).not.toContain('words of part 2')
   })
 })
 
