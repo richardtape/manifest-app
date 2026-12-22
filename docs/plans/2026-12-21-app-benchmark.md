@@ -156,6 +156,11 @@ offered slug as the manifest's `name`, was refused `SPEC_NAME_SLUG_MISMATCH`, an
 (6836-BFB8, intake's second round) left the walk waiting. It is asked again twice, as a person would; a third is `built: false`,
 `why: 'refused:<CODE>'`, and the deadline is `why: 'deadline'`. `Made` says `retries` and, when not built, `stoppedAt`.
 
+**Our faults are not the app's (ruled after Task 1's review, 2026-12-21):** the not-built arm says `ours: boolean`. A round our server's restart
+interrupted, 15 minutes of intake or planning with no change, and a token refused twice are `ours: true`: the runner voids and repeats
+them. As the page does, a refused blueprint falls back to the first one with CWL and no starter, without a retry, and a refused token is minted
+again once. The $2 checkpoint is `why: 'runaway:checkpoint'`, not built. A refusal's `why` carries the store's `reason` when it has one.
+
 Behaviour is today's `make`, with three differences: the four places that answer (intake, plan, and **new:** a round's own `questions` with `answered: false` and `default: null`, sent to `POST /api/conversations/:id/answers` as `{ questionId, words }`) call `options.answer`; it returns instead of printing; and a round whose `needs` is not null returns `built: false` with `why` = the `needs` kind (`stalled:quiet`, `tries:build`, …). A question with `secret: true` returns `built: false, why: 'asked-for-a-secret'`. `removeProject` steps up, then `DELETE /v1/projects/{projectId}`.
 
 - [ ] **Step 1: Write `making.self-test.ts`**, in the style of `scripts/walk/self-test.ts`: a local HTTP server plays our server for one conversation (`describing → questions → naming → making → plan-ready → building → built`). Assert: `answer` was called with the intake questions, then the plan's, then the round's; the bodies posted carry what `answer` returned; the result is `built: true` with the draft's `address`. A second script ends in `needs: { kind: 'stalled', why: 'quiet' }` and asserts `{ built: false, why: 'stalled:quiet' }`.
@@ -258,7 +263,7 @@ export interface Gateway { chat(body: { messages: unknown[]; tools?: unknown[]; 
 export function gateway(o: { model: string; key: string; fetch?: typeof fetch }): Gateway
 export function work(o: { gateway: Gateway; tab: Pick<Tab, 'read' | 'do' | 'shot'>; goal: string; says?: string }): Promise<Verdict & { shots: string[] }>
 export interface Asked { ask: string; choices: string[] | null; answer: string | null; note: 'facts do not say' | 'no choice fits' | null }   // in types.ts
-export function persona(o: { gateway: Gateway; words: string; facts: string[] }): { answer(questions: Question[]): Promise<Record<string, string>>; asked: Asked[] }
+export function persona(o: { gateway: Gateway; words: string; facts: string[]; who: string }): { answer(questions: Question[]): Promise<Record<string, string>>; asked: Asked[] }
 ```
 
 - `gateway`: `https://ai-gateway.apps.ltic.ubc.ca/v1/chat/completions`, temperature 0, 60 s timeout, two retries on 429, 5xx and timeouts, then `CheckerDown`. Cost from the `x-litellm-response-cost` header, else 0. **A 4xx other than 429 is `CheckerDown` at once.** **So is an answer whose `x-litellm-attempted-fallbacks` is above 0** (added 2026-12-21: UBC's gateway has had a fallback from an on-premise Qwen to `gpt-6-luna`, the model being tested).
@@ -270,9 +275,11 @@ export function persona(o: { gateway: Gateway; words: string; facts: string[] })
 - `persona` answers with JSON (`{ answers: { [id]: { answer: string | null, note } } }`, checked by zod, every id present). **A choice question may be
   left blank** (corrected 2026-12-21, with `manifest-coord`): the page offers only its choices, but lets a person carry on without one, and our
   server takes it as skipped (`describe.tsx`'s `Questions`, `intake.ts`'s `skipped`). So a null answer's id is left out of what is sent. Taking the
-  first choice had a request reversed that day (fca90adb). Every question goes in `asked`. Its prompt, exactly:
+  first choice had a request reversed that day (fca90adb). Every question goes in `asked`. `who` is one line about the person, not a fact of the request: *"You are Test Colleague, CWL login
+  colleague, colleague@ubc.ca. You are asking for this app, and you are its only instructor."* (added 2026-12-21: 7 of that day's 9 conversations
+  were asked which CWL gets the instructor's view, sometimes with no default). Its prompt, exactly:
 
-> You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only the facts below. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, answer with one of them, word for word, only if it agrees with the facts and with what you asked for. If none does, answer null with the note "no choice fits". If the facts do not say which, answer null with the note "facts do not say".
+> You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, answer with one of them, word for word, only if it agrees with the facts and with what you asked for. If none does, answer null with the note "no choice fits". If the facts do not say which, answer null with the note "facts do not say".
 
 - [ ] **Step 1: Write the tests** with a scripted `fetch` and a fake tab. Assert:
   - a script of `press`, then `finish pass`, returns `pass` and called `do` once;
@@ -407,7 +414,7 @@ export function summarise(run: RunFile): Summary
   slug beside an offered name is an app no faculty member would get, and the lead's guess at it fails the build.
 - **An edited address** is never in the baseline. If it costs little, one run with a given slug is reported beside it.
 - **`looks`**: the owner's and studentA's main page at 1440 and 375, scored 1–5 against a rubric in the file: *5 reads as designed for this task, 3 is plain but clear, 1 is confusing or broken*. Advisory; never part of **Works**.
-- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice.
+- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice; an app whose `Made` says `ours` is `void` (added 2026-12-21).
 - **`run.ts`**:
 ```
 node packages/bench/src/run.ts --label <name> --expect-model gpt-6-luna [--requests a,b] [--runs 3] [--keep]
