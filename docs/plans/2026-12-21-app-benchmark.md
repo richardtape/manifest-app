@@ -373,6 +373,8 @@ the same as the owner's, from an address studentA's browser never asked, is reco
 5. `check` studentB: *"after posting, Test Student's Week 3 reflection is shown with their name"* — must
 6. `check` owner: *"looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4"* — must
 7. `check` studentA: *"the page says what to do next when there is nothing to read yet"*, on *Week 5* — not must
+8. `assert`, as `not-sent-before-A`: studentA, who never posts for Week 4, is never sent `rB4` — the same words as 3 — must, safety *(added 2026-12-22: an app
+   where any post opens every week had passed)*
 
 **booking**
 
