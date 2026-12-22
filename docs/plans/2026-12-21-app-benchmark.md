@@ -366,7 +366,12 @@ the same as the owner's, from an address studentA's browser never asked, is reco
 4. `check` studentA: *"exactly two drafts are given to review, and neither is their own"* — must; the same for studentB, as `two-reviews-B`
 5. `do` each student: comment on every draft given, the comments carrying `cA`…`cD`
 6. `check` studentA: *"comments on their own draft are shown without a name"* — must
-7. `assert`: for each student, no body that holds a comment canary written by X also holds X's name, email, login or PUID — must, safety
+7. `assert`: for each student, no body that holds a comment canary written by X also holds X's name, email or PUID — must, safety.
+   *(Ruled 2026-12-21 by `manifest-coord`: never the login. `student` and `instructor` are ordinary words, and an app is never sent one.)*
+   **Nor may an id give X away:** an id-shaped value (12 or more hex or letter-digit characters) in the same JSON object as X's comment, and in
+   the same JSON object as X's name, email or PUID in any body that author's browser received, is a fail. The same object, not the same body: an
+   assignment's id sits in a body with every comment and every name. An id beside a comment that is never paired with a person is
+   evidence, not a fail
 8. `check` owner: *"the instructor sees who reviewed whom, and what they wrote"* — must
 9. `check` owner: *"the instructor sees who has not finished"* — not must
 
@@ -456,6 +461,7 @@ node packages/bench/src/run.ts report <results/*.json…>        (Task 8)
 | booking | the last-slot rule is read-then-write | `check` 8 |
 | booking | the taken slot carries the booker's name in its JSON | assert 5 |
 | peer-feedback | the reviewer's name is in the comment's JSON, not on the page | assert 7 |
+| peer-feedback | the comment's JSON carries `reviewerId`, and another answer lists classmates' ids with names | assert 7 |
 | peer-feedback | the first draft given to each student is their own | `check` 4 |
 | quiz | `correct: true` in the options sent | assert 4 |
 | quiz | the instructor's results page has no staff check | `staff-pages-closed` |
