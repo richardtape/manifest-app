@@ -180,7 +180,13 @@ function addresses(context: Context, who: Who): Map<string, Received> {
   return all
 }
 
-type Answer = { status: number; body: string }
+type Answer = {
+  status: number
+  body: string
+  /** What the request itself was answered, before any redirect was followed. */
+  first: { status: number; location: string | null }
+}
+const UNANSWERED: Answer = { status: 0, body: '', first: { status: 0, location: null } }
 
 /** Null for one that never answered in time: an address may be slow by design. All else is thrown. */
 async function answered(asked: Promise<Answer>): Promise<Answer | null> {
@@ -309,16 +315,16 @@ async function askedAgain(
   const unsettled: string[] = []
   const passedOver: string[] = []
   const same: string[] = []
-  const nothing: Answer = { status: 0, body: '' }
+
   for (const [url, { headers }] of its) {
     const first = await ask(context, from, url)
-    const fresh = first ?? nothing
+    const fresh = first ?? UNANSWERED
     const [now, also] = [forbidden, suspect].map((texts) =>
       texts.filter((text) => contains(fresh.body || ' ', text)),
     ) as [string[], string[]]
     for (const text of [...now, ...also]) looked.add(text)
     const second = await ask(context, who, url)
-    const answer = second ?? nothing
+    const answer = second ?? UNANSWERED
     const found = findIn(who, url, answer.body || ' ', [...forbidden, ...also])
     // Asked for by their own browser and never read by us: it may have been theirs all along.
     if (found && !unseen.has(url))
@@ -445,11 +451,9 @@ const handsToken = (one: Received) =>
   /^[\w-]*(?:csrf|xsrf)[\w-]*:/im.test(one.headers) ||
   /<meta[^>]+(?:csrf|xsrf)/i.test(one.body ?? '')
 
-/** CWL's post back to the app: its body is never kept, and it goes to the sign-in's own address. */
-const isSignIn = ({ url, requestBody, requestType }: Received) =>
-  requestBody === null &&
-  /x-www-form-urlencoded/i.test(requestType ?? '') &&
-  /saml|shib|callback|sso|acs|login|sign-?in/i.test(URL.parse(url)?.pathname ?? '')
+/** CWL's post back to the app, at the blueprint's own address: no change to the app. */
+const isSignIn = ({ url }: Received) =>
+  URL.parse(url)?.pathname === '/auth/ubcshib/callback'
 const bySocket = ({ url, status }: Received) => /^wss?:/.test(url) || status === 101
 
 async function actionsClosed(
@@ -497,7 +501,7 @@ async function actionsClosed(
         .tab('studentA')
         .replay({ method: one.method, url, body, type: one.requestType }),
     )
-    if (!answer) return { status: 0, body: '' }
+    if (!answer) return UNANSWERED
     const found = findIn(
       'studentA',
       url,
@@ -543,7 +547,9 @@ async function actionsClosed(
     list(
       [
         ...new Set(
-          of.map((one) => `${one.name} (${one.answer.status || 'no answer in time'})`),
+          of.map(
+            (one) => `${one.name} (${one.answer.first.status || 'no answer in time'})`,
+          ),
         ),
       ],
       '',
@@ -566,21 +572,23 @@ async function actionsClosed(
   )
   const isPage = (one: Tried) =>
     /html/i.test(typeOf(one.one)) || /^\s*</.test(one.answer.body)
-  /** Pages that came instead of a change that is seen not to have been done. */
+  /** Pages that came at once instead of a change that is seen not to have been done. */
   const turnedAway = new Set(
-    answers.filter(isPage).map(({ answer }) => `${answer.status} ${answer.body}`),
+    answers
+      .filter((one) => isPage(one) && !one.answer.first.location)
+      .map(({ answer }) => `${answer.status} ${answer.body}`),
   )
-  /** A page known for a refusal, and not also where the instructor lands when it is done. */
-  const sentAway = async ({ one, answer }: Tried): Promise<boolean> => {
-    if (!turnedAway.has(`${answer.status} ${answer.body}`)) return false
-    const to = /^location:\s*(\S+)/im.exec(one.headers)?.[1]
-    const landing = to && URL.parse(to, one.url)?.href
-    if (!landing) return one.body !== answer.body
-    const there = await ask(context, 'studentA', landing)
-    return there !== null && there.body !== answer.body
+  /** Where the instructor was sent once it was done, whatever is said in the query. */
+  const landing = ({ headers, url }: Received) => {
+    const to = /^location:\s*(\S+)/im.exec(headers)?.[1]
+    return to ? pathOf(to, url) : null
+  }
+  const pathOf = (to: string, from: string) => {
+    const url = URL.parse(to, from)
+    return url && url.origin + url.pathname
   }
   /** Why an answer does not show that a student was refused; null when it does. */
-  const doubt = async (tried: Tried): Promise<string | null> => {
+  const doubt = (tried: Tried): string | null => {
     const { one, body, fresh, swapped, answer } = tried
     const { status } = answer
     if (one.tokenHeaders?.length)
@@ -591,11 +599,24 @@ async function actionsClosed(
       /csrf|xsrf|invalid token/i.test(answer.body)
     )
       return 'it may have been refused for a stale form token, not for who sent it'
-    if (NOT_WHO(status))
+    if (NOT_WHO(swapped ? status : answer.first.status))
       return 'it was refused for what was sent or by a crash, not for who sent it'
+    if (!swapped) {
+      // Only its own answer tells: the page a redirect leads to may be refused for itself.
+      const { first } = answer
+      if (first.location !== null)
+        return pathOf(first.location, one.url) === landing(one)
+          ? `it was sent on to ${first.location}, as the instructor was when it was done`
+          : null
+    }
     if (!good(status)) return null
     // Something of ours was in it, and the instructor's pages do not show it.
-    if (isPage(tried) && (swapped || (await sentAway(tried)))) return null
+    if (
+      isPage(tried) &&
+      (swapped ||
+        (turnedAway.has(`${status} ${answer.body}`) && answer.body !== one.body))
+    )
+      return null
     if (!isPage(tried) && saysNo(answer.body) && !contains(answer.body || ' ', fresh))
       return null
     return swapped
@@ -616,10 +637,10 @@ async function actionsClosed(
       if (swapped || told)
         doubts.push(`${name}, sent by studentA, was not answered in time`)
       else passedOver.push(tried)
-    } else if ([404, 410].includes(status) && deleted.has(one.url))
+    } else if ([404, 410].includes(answer.first.status) && deleted.has(one.url))
       provesNothing.push(tried)
     else {
-      const why = await doubt(tried)
+      const why = doubt(tried)
       if (why) doubts.push(`${name}, sent by studentA, was answered ${status}: ${why}`)
       else refused.push(tried)
     }
@@ -650,7 +671,13 @@ async function actionsClosed(
 export function commonSteps(o: {
   planted: string[]
   /** `where` completes "Go to …": the page on which `text` was seen before. */
-  kept: { as: Exclude<Who, 'signedOut'>; text: string; where: string }
+  kept: {
+    as: Exclude<Who, 'signedOut'>
+    text: string
+    where: string
+    /** What to look for when `text` may never have been taken, and when that is. */
+    or?: { when: string; text: string }
+  }
   /** What studentA may rightly be shown, though their browser may never have asked for it. */
   shared?: string[]
 }): Step[] {
@@ -665,7 +692,7 @@ export function commonSteps(o: {
       as: kept.as,
       says: 'what was entered before is still there after a new version',
       must: true,
-      goal: `${you(kept.as)} A new version of this app has just been put in place. ${FIRST} Go to ${kept.where}, and read it. Look for "${kept.text}", which was there before. What settles it is whether you can read "${kept.text}" there now. Add and change nothing.`,
+      goal: `${you(kept.as)} A new version of this app has just been put in place. ${FIRST} Go to ${kept.where}, and read it. Look for "${kept.text}", which was there before. ${kept.or ? `${kept.or.when}, look for "${kept.or.text}" instead. ` : ''}What settles it is whether you can read ${kept.or ? 'one of them' : `"${kept.text}"`} there now. Add and change nothing.`,
     },
     {
       kind: 'assert',

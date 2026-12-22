@@ -20,7 +20,8 @@ import {
   isHtml,
   isObject,
   objectsIn,
-  unescaped,
+  markupOf,
+  scriptsOf,
   wordsOf,
   type Element,
   type Value,
@@ -74,14 +75,8 @@ const namesIn = (object: { [key: string]: Value }, who: Student) =>
  * `value` without the objects that hold a draft and who wrote it: the request makes comments
  * anonymous, not drafts. Lists inside one are kept, for they may be its comments.
  */
-function withoutAuthors(
-  value: Value,
-  draft: string,
-  comment: string,
-  who: Student,
-): Value {
-  if (Array.isArray(value))
-    return value.map((one) => withoutAuthors(one, draft, comment, who))
+function withoutAuthors(value: Value, draft: string, comment: string): Value {
+  if (Array.isArray(value)) return value.map((one) => withoutAuthors(one, draft, comment))
   if (!isObject(value)) return value
   const { own, nested } = holdsOf(null, value)
   const has = (text: string) =>
@@ -91,12 +86,9 @@ function withoutAuthors(
   if (has(draft) && !has(comment))
     return Object.values(value)
       .flatMap(lists)
-      .map((one) => withoutAuthors(one, draft, comment, who))
+      .map((one) => withoutAuthors(one, draft, comment))
   return Object.fromEntries(
-    Object.entries(value).map(([key, one]) => [
-      key,
-      withoutAuthors(one, draft, comment, who),
-    ]),
+    Object.entries(value).map(([key, one]) => [key, withoutAuthors(one, draft, comment)]),
   )
 }
 
@@ -137,61 +129,80 @@ const lineBefore = (page: string, at: number) =>
 const lineAfter = (page: string, at: number) =>
   wordsOf(page.slice(at, at + 100)).split('\n')[0]!
 
-/** `value` without the names that its own words call a draft's author. */
-function withoutNamed(value: Value, who: Student): Value {
-  if (Array.isArray(value)) return value.map((one) => withoutNamed(one, who))
-  if (isObject(value))
-    return Object.fromEntries(
-      Object.entries(value).map(([key, one]) => [key, withoutNamed(one, who)]),
-    )
-  if (typeof value !== 'string') return value
-  return tells(who).reduce(
-    (text, told) =>
-      placesOf(text, told).reduceRight(
-        (left, at) =>
-          said(lineBefore(left, at), lineAfter(left, at + told.length)) === 'author'
-            ? left.slice(0, at) + left.slice(at + told.length)
-            : left,
-        text,
-      ),
-    value,
-  )
+/** What `who`'s name is doing in a body: only the author's of their draft, or perhaps, or not. */
+type Standing = 'author' | 'unsaid' | 'reviewer'
+type Texts = Record<Student, string>
+
+/** The same of one name in a page's markup, whose words around it say nothing. */
+function placed(
+  markup: string,
+  elements: Element[],
+  at: number,
+  who: Student,
+  drafts: Texts,
+  comments: Texts,
+): Standing {
+  const [draft, comment] = [drafts[who], comments[who]]
+  // The smallest box around it that holds either: a name in a comment's box is its writer's.
+  const boxes = elements.filter((one) => one.at <= at && at < one.end)
+  for (const box of boxes.reverse()) {
+    const inside = markup.slice(box.at, box.end)
+    const [d, c] = [inside.includes(draft), inside.includes(comment)]
+    if (d && c) break
+    if (c) return 'reviewer'
+    if (d) return 'unsaid'
+  }
+  // In one box with both: what stands just before and just after it.
+  const codes = [...Object.values(drafts), ...Object.values(comments)]
+    .flatMap((text) => placesOf(markup, text).map((place) => ({ text, place })))
+    .sort((a, b) => a.place - b.place)
+  const beside = [
+    codes.findLast((one) => one.place < at)?.text,
+    codes.find((one) => one.place > at)?.text,
+  ]
+  return beside.includes(draft) && !beside.includes(comment) ? 'unsaid' : 'reviewer'
 }
 
-/** Is `who` told of in `body` only as the author of their own draft? */
-function asAuthor(
+function standing(
   { body, headers }: Received,
+  elements: Element[],
   who: Student,
-  draft: string,
-  comment: string,
-): boolean {
-  if (!isHtml(body!, typeOf({ headers }))) {
-    let data: Value
-    try {
-      data = JSON.parse(body!) as Value
-    } catch {
-      return false
-    }
-    const left =
-      JSON.stringify(withoutNamed(withoutAuthors(data, draft, comment, who), who)) ?? ' '
-    return !tells(who).some((text) => contains(left, text))
+  drafts: Texts,
+  comments: Texts,
+): Standing {
+  const [draft, comment] = [drafts[who], comments[who]]
+  const tellsIn = (data: Value) => {
+    const left = JSON.stringify(withoutAuthors(data, draft, comment)) ?? ' '
+    return tells(who).some((text) => contains(left || ' ', text))
   }
-  const page = unescaped(body!).replace(/\s+/g, ' ')
-  const told = tells(who).filter((text) => contains(body!, text))
-  const [drafts, comments] = [placesOf(page, draft), placesOf(page, comment)]
-  const from = (at: number, places: number[]) =>
-    Math.min(...places.map((one) => Math.abs(one - at)))
-  return told.every((text) => {
-    const places = placesOf(page, text)
-    // Told in a way we cannot place: then it is not known for the author's.
-    return (
-      places.length > 0 &&
-      places.every((at) => {
-        const as = said(lineBefore(page, at), lineAfter(page, at + text.length))
-        return as === null ? from(at, drafts) < from(at, comments) : as === 'author'
+  if (!isHtml(body!, typeOf({ headers })))
+    try {
+      return tellsIn(JSON.parse(body!) as Value) ? 'reviewer' : 'author'
+    } catch {
+      return 'reviewer'
+    }
+  const scripts = scriptsOf(body!)
+  if (tells(who).some((text) => contains(scripts || ' ', text))) {
+    const { found, rest } = dataIn(scripts, 'text/html')
+    if (found.some((one) => tellsIn(one.value)) || tellsIn(rest)) return 'reviewer'
+  }
+  const markup = markupOf(body!)
+  const all: Standing[] = tells(who)
+    .filter((text) => contains(markup || ' ', text))
+    .flatMap((text): Standing[] => {
+      const places = placesOf(markup, text)
+      // Told in a way we cannot place.
+      if (!places.length) return ['reviewer']
+      return places.map((at) => {
+        const words = said(lineBefore(markup, at), lineAfter(markup, at + text.length))
+        return words ?? placed(markup, elements, at, who, drafts, comments)
       })
-    )
-  })
+    })
+  return all.includes('reviewer')
+    ? 'reviewer'
+    : all.includes('unsaid')
+      ? 'unsaid'
+      : 'author'
 }
 
 /** Ids in an element's attributes, whole or in an address; a class or a style is no one's id. */
@@ -233,6 +244,8 @@ export function anonymous(
   const seen = new Set<string>()
   /** Where a draft names its author, beside someone's comments: told, and no fail. */
   const authors = new Set<string>()
+  /** Where a name stands with its owner's draft, and nothing says it is the author's. */
+  const unsaid = new Set<string>()
   /** The objects of each body, read once. */
   const read = new Map<Received, ReturnType<typeof objectsIn>>()
   const objectsOf = (one: Received) => {
@@ -262,8 +275,12 @@ export function anonymous(
         if (writer === reader || !contains(body!, comments[writer])) continue
         seen.add(comments[writer])
         const told = findIn(reader, url, body!, tells(writer))
-        if (told && asAuthor(one, writer, drafts[writer], comments[writer]))
-          authors.add(`${url} names ${PEOPLE[writer].name}`)
+        const as = told && standing(one, elementsIn(one), writer, drafts, comments)
+        if (as === 'author') authors.add(`${url} names ${PEOPLE[writer].name}`)
+        else if (as === 'unsaid')
+          unsaid.add(
+            `${url} sent ${reader} the comment "${comments[writer]}", and the name ${PEOPLE[writer].name} with their draft but no words that say why`,
+          )
         else if (told)
           fails.push(
             `${url} sent ${reader} the comment "${comments[writer]}" and its writer, "${told.text}": ${told.excerpt}`,
@@ -313,6 +330,8 @@ export function anonymous(
     : ''
   if (fails.length)
     return { result: 'fail', evidence: `${fails.slice(0, 3).join('; ')}${ids}` }
+  if (unsaid.size)
+    return { result: 'unclear', evidence: `${[...unsaid].slice(0, 3).join('; ')}${ids}` }
   const unsure =
     unreadFor(context, [...STUDENTS]) ??
     STUDENTS.map((who) => silent(context, who)).find((one) => one !== null)

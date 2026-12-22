@@ -30,19 +30,33 @@ export function refIn({ result, evidence }: Verdict): number | null {
   return result === 'pass' && ref !== undefined && Number(ref) > 0 ? Number(ref) : null
 }
 
+/** What a race's side finished with: its button's number and words, on this page. */
+interface Ready {
+  ref: number
+  words: string
+  page: string
+}
+
 /**
- * The number, on the page as it is read now, of the one control with these words. The words
- * whole if any control has them so, else as a part. Null when there is none, or more than one.
+ * The number, on the page as it is read now, of the control with these words that can be
+ * pressed. The words whole if any control has them so, else as a part. Among several, the one
+ * with the given number, if the page is the very one it was given for. Else null.
  */
-function numberOf(page: string, words: string): number | null {
+function numberOf(page: string, { ref, words, page: then }: Ready): number | null {
   const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
   const sought = fold(words)
-  const controls = [...page.matchAll(/\[(\d+)\] [^"[\]|\n]*"([^"\n]*)"/g)].map(
-    ([, number, name]) => ({ number: Number(number), name: fold(name!) }),
+  const controls = [...page.matchAll(/\[(\d+)\] [^"[\]|\n]*"([^"\n]*)"([^[|\n]*)/g)].map(
+    ([, number, name, state]) => ({
+      number: Number(number),
+      name: fold(name!),
+      open: !/\(([^)]*, )?disabled\b/.test(state!),
+    }),
   )
   const whole = controls.filter((one) => one.name === sought)
-  const found = whole.length ? whole : controls.filter((one) => one.name.includes(sought))
-  return found.length === 1 ? found[0]!.number : null
+  const all = whole.length ? whole : controls.filter((one) => one.name.includes(sought))
+  const found = all.filter((one) => one.open)
+  if (found.length === 1) return found[0]!.number
+  return page === then && found.some((one) => one.number === ref) ? ref : null
 }
 
 export async function runSteps(o: {
@@ -60,13 +74,15 @@ export async function runSteps(o: {
   let noRace: string | null = null
   /** The last page looked at: what an assert, which has no page, is shown beside. */
   let shots: string[] = []
+  /** The page the last step's worker read last. */
+  let page = ''
 
   async function use(step: { id: string }, who: Who, goal: string, says?: string) {
     const tab = context.tab(who)
     const came = await work({
       gateway,
       // Its pictures are named for the step.
-      tab: named(tab, step.id),
+      tab: named(tab, step.id, (read) => (page = read)),
       goal,
       ...(says === undefined ? {} : { says }),
     })
@@ -76,24 +92,25 @@ export async function runSteps(o: {
 
   async function race(step: Extract<Step, { kind: 'race' }>): Promise<string | null> {
     const notRun = (why: string) => `the race "${step.id}" was not run: ${why}`
-    const buttons: string[] = []
+    const ready: Ready[] = []
     // One after the other: the first waits, and its page may be drawn anew meanwhile.
     for (const who of step.as) {
       const came = await use(step, who, `${step.goal} ${STOP}`)
-      const [button] = quotations(came.evidence)
-      if (refIn(came) === null || button === undefined)
+      const ref = refIn(came)
+      const [words] = quotations(came.evidence)
+      if (ref === null || words === undefined)
         return notRun(
           `${who} finished ${came.result} without a usable ref and its button's words (${came.evidence})`,
         )
-      buttons.push(button)
+      ready.push({ ref, words, page })
     }
     // So the number is taken now, by the button's words, and nothing reads a tab after this.
     const pages = await Promise.all(step.as.map((who) => context.tab(who).read()))
-    const refs = pages.map((page, at) => numberOf(page, buttons[at]!))
+    const refs = pages.map((page, at) => numberOf(page, ready[at]!))
     const lost = refs.indexOf(null)
     if (lost >= 0)
       return notRun(
-        `${step.as[lost]}'s page did not have just one control "${buttons[lost]}" when it was to be pressed`,
+        `${step.as[lost]}'s page did not have just one control "${ready[lost]!.words}" when it was to be pressed`,
       )
     const answers = await Promise.all(
       step.as.map((who, at) => context.tab(who).do({ act: 'press', ref: refs[at]! })),
@@ -149,8 +166,16 @@ export async function runSteps(o: {
   return results
 }
 
-const named = (tab: Tab, id: string): Pick<Tab, 'read' | 'do' | 'shot'> => ({
-  read: () => tab.read(),
+const named = (
+  tab: Tab,
+  id: string,
+  saw: (page: string) => void,
+): Pick<Tab, 'read' | 'do' | 'shot'> => ({
+  read: async () => {
+    const page = await tab.read()
+    saw(page)
+    return page
+  },
   do: (act) => tab.do(act),
   shot: () => tab.shot(id),
 })

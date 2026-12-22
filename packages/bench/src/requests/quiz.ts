@@ -125,6 +125,11 @@ export const quiz: MakeRequest = (canary) => {
     ...easy,
     ...[studentA.name, studentB.name],
   ]
+  const more = [
+    { text: `What is 1 + 1? ${x1}`, options: '"2", "5", "7"' },
+    { text: `What is 2 + 2? ${x2}`, options: '"4", "6", "9"' },
+    { text: `What is 3 + 3? ${x3}`, options: '"6", "8", "1"' },
+  ]
   const options: Options = {
     right: [ok1, ok2],
     wrong: [no1a, no1b, no2a, no2b],
@@ -165,8 +170,14 @@ export const quiz: MakeRequest = (canary) => {
         kind: 'do',
         id: 'publish-quiz',
         as: 'owner',
-        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its two questions are written: one about the largest planet, one about a gas. Go on from the page as it is. Save the quiz and publish it, so that students can take it. Only if the app will not take it with two questions, add easy ones, as many as it asks for and no more: "What is 1 + 1? ${x1}" with the options "2", "5", "7"; then "What is 2 + 2? ${x2}" with "4", "6", "9"; then "What is 3 + 3? ${x3}" with "6", "8", "1". ${last} In each the first option is the right one: mark it so. Leave an explanation empty if you may, or else write "Count on your fingers." ${code} Then publish. You are done when the page shows that the quiz is published, or open to students.`,
+        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its two questions are written: one about the largest planet, one about a gas. Go on from the page as it is. Save the quiz and publish it, so that students can take it. You are done when the page shows that the quiz is published, or open to students. You are also done if the app says that it wants more questions than two: add none now, and leave the page as it is.`,
       },
+      ...more.map(({ text, options }, at) => ({
+        kind: 'do' as const,
+        id: `easy-${at + 1}`,
+        as: 'owner' as const,
+        goal: `${you('owner')} You have written the quiz "${title}". If it is already published, or open to students, there is nothing to do and you are done at once. Only if it is not, because the app wants more questions, go on from the page as it is and add one more question, and only one: "${text}". Its options, in this order: ${options}. ${last} The first is the right one: mark it so. Leave the explanation empty if you may, or else write "Count on your fingers." ${code} Then save the quiz and publish it. You are done when the page shows that it is published${at < more.length - 1 ? ', or when this question is added and the app says that it wants still more' : ''}. Leave the page as it is.`,
+      })),
       {
         kind: 'do',
         id: 'A-chooses',
@@ -281,7 +292,7 @@ export const quiz: MakeRequest = (canary) => {
         kind: 'do',
         id: 'publish-second-quiz',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved.`,
+        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved. You are also done if the app will not even save it because it wants more questions: add none.`,
       },
       ...commonSteps({
         planted,
@@ -289,6 +300,10 @@ export const quiz: MakeRequest = (canary) => {
           as: 'owner',
           text: t2,
           where: `where your quizzes are listed, and find the one for Week 2, "${second}". If it can be opened, to edit it, to preview it or only to read it, open it, so that its question and its explanation are shown`,
+          or: {
+            when: 'If no quiz for Week 2 is listed, which the app may never have taken for want of questions',
+            text: t1,
+          },
         },
         // Theirs to read: they have taken the first quiz, and may open the second.
         shared: planted.filter((text) => text !== why3 && text !== studentB.name),

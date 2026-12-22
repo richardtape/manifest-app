@@ -329,6 +329,47 @@ describe('a race', () => {
     ])
   })
 
+  const slots = (states: string[], from = 3) =>
+    page(
+      '[1] link "Home"',
+      ...states.map(
+        (state, at) =>
+          `| 10:${at} | [${from + at}] button "Ready"${state && ` (${state})`} |`,
+      ),
+    )
+  const choose = async (first: string, after: string, ref: number) => {
+    let reads = 0
+    const { context, presses } = fakeContext({
+      read: () => (++reads > 2 ? after : first),
+    })
+    const evidence = `ref ${ref}, the button "Ready"`
+    const { results } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': { verdict: 'pass', evidence } },
+    })
+    const [winner] = await results
+    return [winner!.result, ...presses.map((one) => (one.act as { ref: number }).ref)]
+  }
+
+  it('takes the one that can be pressed, whatever number it has now', async () => {
+    const after = slots(['disabled', '', 'disabled'], 5)
+    expect(await choose(slots(['disabled', '', 'disabled']), after, 4)).toEqual([
+      'pass',
+      6,
+      6,
+    ])
+  })
+
+  it('takes the given number among several, on the very page it was given for', async () => {
+    const open = slots(['', '', ''])
+    expect(await choose(open, open, 4)).toEqual(['pass', 4, 4])
+    // One slot more, or other numbers, and the number may mean another.
+    expect(await choose(open, slots(['', '', '', '']), 4)).toEqual(['unclear'])
+    expect(await choose(open, slots(['', '', ''], 4), 4)).toEqual(['unclear'])
+    // Not one of those with the words.
+    expect(await choose(open, open, 1)).toEqual(['unclear'])
+  })
+
   it.each([
     ['gone', page('[1] link "Home"')],
     ['there twice', page('[3] button "Ready"', '[4] button "Ready"')],

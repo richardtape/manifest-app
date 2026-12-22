@@ -231,8 +231,16 @@ const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+))
 const COMMENT = /<!--([\s\S]*?)-->/g
 const SCRIPT = /<script\b((?:"[^"]*"|'[^']*'|[^"'>])*)>([\s\S]*?)(?:<\/script\s*>|$)/gi
 
+/** A page without its scripts and comments, and those alone. */
+export const markupOf = (html: string) => html.replace(COMMENT, '').replace(SCRIPT, '')
+export const scriptsOf = (html: string) =>
+  [...html.matchAll(COMMENT), ...html.matchAll(SCRIPT)].map(([whole]) => whole).join('\n')
+
 export interface Element {
   attributes: Record<string, string | true>
+  /** Where it begins and ends in the page's markup. */
+  at: number
+  end: number
   /** What is written after it, up to the end of the page. */
   after: string
   /** What is in it, tags and all; empty for one that holds nothing, as a field. */
@@ -248,11 +256,14 @@ const UNCLOSED = /^(?:li|option|p|tr|td|th|dt|dd)$/
 
 /** The elements of a page outside its scripts and comments, in order. */
 export function elementsOf(html: string): Element[] {
-  const plain = html.replace(COMMENT, '').replace(SCRIPT, '')
+  const plain = markupOf(html)
   const all: Element[] = []
   const open: { tag: string; from: number; element: Element }[] = []
   const closeTo = (depth: number, end: number) => {
-    for (const one of open.splice(depth)) one.element.content = plain.slice(one.from, end)
+    for (const one of open.splice(depth)) {
+      one.element.content = plain.slice(one.from, end)
+      one.element.end = end
+    }
   }
   for (const match of plain.matchAll(TAGS)) {
     const [whole, slash, name, written] = match as unknown as [
@@ -277,6 +288,8 @@ export function elementsOf(html: string): Element[] {
           return [one[1]!.toLowerCase(), value === undefined ? true : unescaped(value)]
         }),
       ),
+      at: match.index,
+      end: from,
       after: plain.slice(from),
       content: '',
       parent: open.at(-1)?.element ?? null,

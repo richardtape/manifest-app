@@ -357,16 +357,22 @@ export class Tab {
   /**
    * The same request again with this person's cookies, from Node. Not in `Traffic`: we asked,
    * so it is not what they were served. An answer with no end is what came of it at once.
+   * `first` is the request's own answer, before any redirect was followed.
    */
   async replay(
     request: Pick<Received, 'method' | 'url'> & {
       body: string | null
       type: string | null
     },
-  ): Promise<{ status: number; body: string }> {
+  ): Promise<{
+    status: number
+    body: string
+    first: { status: number; location: string | null }
+  }> {
     // A socket's address answers an ordinary request with an ordinary refusal.
     let url = request.url.replace(/^ws/, 'http')
     let { method, body } = request
+    let first: { status: number; location: string | null } | undefined
     for (let hop = 0; ; hop++) {
       const { cookies } = await this.#send<{
         cookies: { name: string; value: string }[]
@@ -388,8 +394,9 @@ export class Tab {
       const location = response.headers.get('location')
       const next =
         location && status >= 300 && status < 400 ? URL.parse(location, url) : null
+      first ??= { status, location: next?.href ?? null }
       if (next?.origin !== this.#o.origin || hop >= 10)
-        return { status, body: await bodyOf(response) }
+        return { status, body: await bodyOf(response), first }
       await response.body?.cancel()
       url = next.href
       // As a browser follows: a post becomes a GET, unless the answer says to send it again.

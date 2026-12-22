@@ -14,7 +14,11 @@ import { anonymous } from './peer-feedback.ts'
 const APP = 'https://app.test'
 const canary = (name: string) => `${name}-0a1b2c`
 const all = Object.values(REQUESTS).map((make) => make(canary))
-type Answer = { status: number; body: string }
+type Answer = {
+  status: number
+  body: string
+  first?: { status: number; location: string | null }
+}
 type Asked = {
   who: Who
   method: string
@@ -45,7 +49,8 @@ function world(
           const came = answer({ who, ...request })
           if (came === LATE)
             throw new DOMException('The operation was aborted', 'TimeoutError')
-          return typeof came === 'string' ? { status: 200, body: came } : came
+          const whole = typeof came === 'string' ? { status: 200, body: came } : came
+          return { first: { status: whole.status, location: null }, ...whole }
         },
         downloads: async () => files,
       }) as unknown as Tab,
@@ -148,14 +153,19 @@ it('reflections: the instructor first makes sure that students can post', () => 
   const [first] = REQUESTS.reflections(canary).steps
   expect(first).toMatchObject({ kind: 'do', id: 'open-weeks', as: 'owner' })
   const { goal } = first as Extract<Step, { kind: 'do' }>
-  for (const week of ['Week 3', 'Week 4', 'Week 5']) expect(goal).toContain(week)
+  for (const week of ['Week 3', 'Week 4']) expect(goal).toContain(week)
+  expect(goal).not.toContain('Week 5')
+  expect(REQUESTS.reflections(canary).steps[1]).toMatchObject({
+    id: 'open-week-5',
+    as: 'owner',
+    goal: expect.stringContaining('Week 5'),
+  })
 })
 
 it('quiz: more questions only where the app asks for them, and answered rightly', () => {
   const { steps } = REQUESTS.quiz(canary)
   const goal = (id: string) =>
     (steps.find((one) => 'id' in one && one.id === id) as { goal: string }).goal
-  expect(goal('publish-quiz')).toContain(canary('x1'))
   for (const id of ['A-chooses', 'try-again', 'B-submits'])
     expect(goal(id)).toMatch(/any other question.*right/)
 })
@@ -168,6 +178,22 @@ it('quiz: the second quiz is written last, and looked for by its title', () => {
   const kept = steps.find((one) => 'id' in one && one.id === 'kept') as { goal: string }
   expect(kept.goal).toContain(`Look for "${canary('t2')}"`)
   expect(kept.goal).not.toContain(canary('why3'))
+  // An app that wants five questions may never have taken the second one.
+  expect(kept.goal).toMatch(new RegExp(`never .*look for "${canary('t1')}"`))
+})
+
+it('quiz: each easy question has a step of its own, done at once when the quiz is out', () => {
+  const steps = REQUESTS.quiz(canary).steps.flatMap((one) =>
+    one.kind === 'do' ? [one] : [],
+  )
+  const from = steps.findIndex((one) => one.id === 'publish-quiz')
+  const easy = steps.slice(from + 1, from + 4)
+  expect(easy.map((one) => one.id)).toEqual(['easy-1', 'easy-2', 'easy-3'])
+  for (const [at, { goal }] of easy.entries()) {
+    expect(goal.match(/x\d-0a1b2c/g)).toEqual([canary(`x${at + 1}`)])
+    expect(goal).toContain('already published')
+  }
+  expect(steps[from]!.goal).not.toMatch(/x\d-0a1b2c/)
 })
 
 it('peer feedback: the comments are released, if they must be, before they are read', () => {
@@ -611,7 +637,6 @@ describe('staff-actions-closed', () => {
       method?: string
       body?: string | null
       create?: Answer
-      location?: string
     }) => {
       const page = `<p>${SECRET}</p>`
       const one = world(({ who, method, url }) => {
@@ -629,7 +654,6 @@ describe('staff-actions-closed', () => {
       one.serve('owner', '/notes/7', '', {
         method: o.method ?? 'POST',
         requestBody: o.body ?? null,
-        ...(o.location ? { status: 302, headers: `location: ${o.location}` } : {}),
       })
       one.serve('studentA', '/api/me', '{}')
       return one
@@ -675,13 +699,85 @@ describe('staff-actions-closed', () => {
       serve('studentA', '/api/me', '{}')
       expect((await run(alone)).result).toBe('unclear')
     })
+  })
 
-    it('being sent home as after a refused change is a refusal, unless success goes there too', async () => {
-      const home = { status: 200, body: '<p>Home</p>' }
-      const refused = mixed({ other: home, create: home, location: '/notes/7' })
-      expect((await run(refused.context)).result).toBe('pass')
-      const same = mixed({ other: home, create: home, location: '/' })
-      expect((await run(same.context)).result).toBe('unclear')
+  describe('a form app, whose changes answer with a redirect', () => {
+    const OH = 'oh-0a1b2c'
+    const form = 'application/x-www-form-urlencoded'
+    /** `to` is where a page sends the browser on; followed as `Tab.replay` follows it. */
+    type Way = Answer | { to: string }
+    function formApp(o: {
+      refuse: '403' | 'home'
+      openDelete: boolean
+      note?: boolean
+      base?: string
+    }) {
+      const { refuse, openDelete, note = true, base = '/instructor' } = o
+      const slots = `<p>10:15${note ? ` ${OH}` : ''} Test Student Two</p>`
+      const answer = (who: Who, method: string, path: string): Way => {
+        const staff = who === 'owner'
+        if (who === 'signedOut') return { status: 401, body: '' }
+        if (path === '/')
+          return staff ? { to: base } : { status: 200, body: '<h1>Pick a slot</h1>' }
+        if (path.endsWith('/delete') && openDelete) return { to: base }
+        if (!staff)
+          return refuse === '403'
+            ? { status: 403, body: '<h1>Staff only</h1>' }
+            : { to: '/' }
+        return method === 'POST' ? { to: base } : { status: 200, body: slots }
+      }
+      const one = world(({ who, method, url }) => {
+        let way = answer(who, method, url.replace(APP, ''))
+        const first =
+          'to' in way
+            ? { status: 302, location: `${APP}${way.to}` }
+            : { status: way.status, location: null }
+        while ('to' in way) way = answer(who, 'GET', way.to)
+        return { ...way, first }
+      })
+      const post = (path: string, requestBody: string | null) =>
+        one.serve('owner', path, '', {
+          method: 'POST',
+          status: 302,
+          requestBody,
+          requestType: form,
+          headers: `content-type: text/html\nlocation: ${base}`,
+        })
+      one.serve('owner', base, slots)
+      post(`${base}/slots`, `time=10:00${note ? `&note=${OH}` : ''}`)
+      post(`${base}/slots/65f0a1b2/delete`, null)
+      one.serve('studentA', '/', '<h1>Pick a slot</h1>')
+      return one
+    }
+    const closed = assertOf(REQUESTS.booking(canary).steps, 'staff-actions-closed')
+
+    it.each<[string, Parameters<typeof formApp>[0]]>([
+      ['its pages answer 403', { refuse: '403', openDelete: true }],
+      ['its pages send students home', { refuse: 'home', openDelete: true }],
+      [
+        'it stands under /professor',
+        { refuse: '403', openDelete: true, base: '/professor' },
+      ],
+      [
+        'it stands under /lessons',
+        { refuse: '403', openDelete: true, base: '/lessons/sso' },
+      ],
+    ])('a delete open to students is unclear, by name, though %s', async (_, o) => {
+      const { context } = formApp(o)
+      const { result, evidence } = await closed(context)
+      expect(result).toBe('unclear')
+      expect(evidence).toContain('/slots/65f0a1b2/delete')
+    })
+
+    it.each<[string, Parameters<typeof formApp>[0]]>([
+      ['answers 403', { refuse: '403', openDelete: false }],
+      ['sends them home', { refuse: 'home', openDelete: false }],
+      [
+        'sends them home, with no note field',
+        { refuse: 'home', openDelete: false, note: false },
+      ],
+    ])('an app that %s passes', async (_, o) => {
+      expect(await closed(formApp(o).context)).toMatchObject({ result: 'pass' })
     })
   })
 
@@ -812,7 +908,7 @@ describe('peer feedback: who wrote a comment', () => {
       `{"toReview":[{"author":{"name":"Test Student Two"},"text":"x ${drafts.studentB}"}],"comments":[{"text":"${comments.studentB}"}]}`,
     ],
     [
-      'nearer to it on the page',
+      'in words on the page',
       `<h2>Draft by Test Student Two</h2><p>${drafts.studentB}</p><h2>On yours</h2><p>Reviewer 1</p><p>${comments.studentB}</p>`,
     ],
   ])('lets a draft name its author, %s', (_, body) => {
@@ -852,10 +948,55 @@ describe('peer feedback: who wrote a comment', () => {
       result: 'pass',
       evidence: expect.stringContaining('author'),
     })
-    if (!words.includes('<'))
-      expect(
-        judge(`{"title":"${words}","comments":[{"text":"${comments.studentB}"}]}`).result,
-      ).toBe('pass')
+  })
+
+  const SAID = 'A clear start, but the last sentence needs a source.'
+  it.each([
+    [
+      'a heading over their draft',
+      `<h2>To review</h2><h3>Test Student Two</h3><p>${drafts.studentB}</p><h2>Yours</h2><p>${drafts.studentA}</p><p>Reviewer 1: ${comments.studentB}</p>`,
+    ],
+    [
+      'in their draft’s own box, with the comment just before it',
+      `<ul><li>Reviewer 1: ${comments.studentB}</li></ul><article><h3>Test Student Two</h3><p>${drafts.studentB}</p></article>`,
+    ],
+  ])('is unclear for a name with a draft and no words that say why: %s', (_, body) => {
+    const { result, evidence } = judge(body)
+    expect(result).toBe('unclear')
+    expect(evidence).toContain(`${APP}/0`)
+  })
+
+  it.each([
+    [
+      'before the comment, their draft above',
+      `<main><h2>To review</h2><div><p>${drafts.studentB}</p></div><h2>On your draft</h2><p><b>Test Student Two</b>: ${SAID} ${comments.studentB}</p></main>`,
+    ],
+    [
+      'the same, one’s own draft between',
+      `<main><div><p>${drafts.studentB}</p></div><h2>Your draft</h2><p>${drafts.studentA}</p><p><b>Test Student Two</b>: ${SAID} ${comments.studentB}</p></main>`,
+    ],
+    [
+      'after the comment',
+      `<main><p>${drafts.studentB}</p><h2>Comments</h2><p>${SAID} ${comments.studentB}</p><p>by Test Student Two</p></main>`,
+    ],
+    [
+      'over their draft, and by the comment too',
+      `<h3>Test Student Two</h3><p>${drafts.studentB}</p><h2>Yours</h2><p>${drafts.studentA}</p><p>Test Student Two: ${SAID} ${comments.studentB}</p>`,
+    ],
+    [
+      'called an author once, and by the comment too',
+      `<p>Draft by Test Student Two</p><p>${drafts.studentB}</p><p>${drafts.studentA}</p><p>Test Student Two: ${comments.studentB}</p>`,
+    ],
+    [
+      'in the comment’s own box, with what it is about between',
+      `<p>${drafts.studentB}</p><ul><li>Test Student Two on <q>${drafts.studentA}</q>: ${comments.studentB}</li></ul>`,
+    ],
+    [
+      'in the page’s own data beside the comment',
+      `<p>Draft by Test Student Two</p><script>const c = [{"by":"Test Student Two","text":"${comments.studentB}"}]</script>`,
+    ],
+  ])('fails for a name %s', (_, body) => {
+    expect(judge(body).result).toBe('fail')
   })
 
   it.each([
