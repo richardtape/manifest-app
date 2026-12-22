@@ -1,0 +1,11 @@
+{
+  "says": "Quizzes are kept in the app's memory, not in Mongo, so a new version starts with none.",
+  "mustFail": ["kept"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "const quizzes = () => db().collection('quizzes')",
+      "replace": "const kept = new Map()\nconst found = (filter) => [...kept.values()].filter(row => Object.entries(filter).every(([key, value]) => row[key] === value))\nconst quizzes = () => ({\n  find: (filter) => ({ sort: () => ({ toArray: async () => found(filter).sort((a, b) => b.updatedAt - a.updatedAt) }) }),\n  findOne: async (filter) => found(filter)[0] ?? null,\n  insertOne: async (row) => { kept.set(row._id, row) },\n  findOneAndUpdate: async (filter, { $set }) => {\n    const [row] = found(filter)\n    return row ? Object.assign(row, $set) : null\n  },\n  deleteOne: async (filter) => ({ deletedCount: found(filter).slice(0, 1).filter(row => kept.delete(row._id)).length }),\n})"
+    }
+  ]
+}

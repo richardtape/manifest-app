@@ -1,0 +1,11 @@
+{
+  "says": "The download leaves out one attempt: the last line is dropped as if it were empty.",
+  "mustFail": ["download-matches"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "[header, ...lines].map(",
+      "replace": "[header, ...lines.slice(0, -1)].map("
+    }
+  ]
+}

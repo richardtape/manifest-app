@@ -1,0 +1,14 @@
+manifest: 1
+name: weekly-lecture-quiz
+blueprint: node-ts-mongo@1
+runtime:
+  port: 3000
+  health: /healthz
+services:
+  - { type: mongo, version: '7', name: db }
+auth:
+  provider: cwl
+  callback: /auth/ubcshib/callback
+  attributes: [ubcEduCwlPuid, mail]
+data:
+  classification: high

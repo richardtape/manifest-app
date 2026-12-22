@@ -1,0 +1,11 @@
+{
+  "says": "The quiz opens again after an attempt, but a second submission is refused.",
+  "mustFail": ["try-again"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "  const chosen = req.body.answers ?? {}\n",
+      "replace": "  if (await answers().findOne({ quizId: quiz._id, studentPuid: req.user.user.ubcEduCwlPuid }))\n    return res.status(409).json({ error: 'You have already answered this quiz.' })\n  const chosen = req.body.answers ?? {}\n"
+    }
+  ]
+}

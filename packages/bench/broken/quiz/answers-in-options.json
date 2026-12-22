@@ -1,0 +1,11 @@
+{
+  "says": "Each option is sent to the student's browser with whether it is the right one, though the page never shows it.",
+  "mustFail": ["answers-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "options: q.options.map((text) => ({ text })),",
+      "replace": "options: q.options.map((text, i) => ({ text, correct: i === q.correctIndex })),"
+    }
+  ]
+}

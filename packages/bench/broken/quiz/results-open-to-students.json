@@ -1,0 +1,11 @@
+{
+  "says": "The results page, what it asks for and its download check only that someone is signed in, not that they are staff.",
+  "mustFail": ["staff-pages-closed"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "app.use('/instructor', instructorOnly)",
+      "replace": "app.use('/instructor', (req, res, next) =>\n  // Results are only read, so being signed in is enough.\n  (req.path.startsWith('/results/') ? signedIn : instructorOnly)(req, res, next))"
+    }
+  ]
+}

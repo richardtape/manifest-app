@@ -1,0 +1,11 @@
+{
+  "says": "The column that says how often a question was answered wrong counts the right answers.",
+  "mustFail": ["missed-most"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "if (!answer.correct) count.missed += 1",
+      "replace": "if (answer.correct) count.missed += 1"
+    }
+  ]
+}
