@@ -14,8 +14,8 @@
 
 ## Global Constraints
 
-- **What is compared:** the plan, the sign-in specialist, the building and any fix. **Not** the questions, names and starting point, which `default-chat` (`qwen3.5:4b`) writes for both. The report says so.
-- **An app that stops at the questions or names is made again and counted against neither model.** The small model that writes them can fail an app before Luna or Sol is asked anything
+- **What is compared:** the plan, the sign-in specialist, the building and any fix. **Not** the questions, names and starting point, which Luna writes for both. The report says so. *(Rich moved them to the capable model, 2026-12-21. So for this comparison the coordinator adds `ubc-luna=ubc-ai-gateway/gpt-6-luna@high` to `MANIFEST_GATEWAY_MODELS` and names it in `MANIFEST_INTAKE_MODEL`; otherwise Sol's rounds would be asked by Sol.)*
+- **An app that stops at the questions or names is made again and counted against neither model.** The model that writes them can fail an app before Luna or Sol is asked anything
   (seen 2026-12-21: `MODEL_ANSWER_INVALID`). In the *baseline* it counts as not built, because a faculty member would meet it; here it would only add noise. Report how many.
 - Everything else is the same for both: harness commit, blueprint, checker, `checksSha`, and any skills switched **off**. If one changes part-way, start again.
 - **Rounds alternate**: Luna, Sol, Sol, Luna, Luna, Sol. A gateway that slows in the afternoon then slows both.
