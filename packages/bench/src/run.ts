@@ -3,6 +3,7 @@
  *
  *   node packages/bench/src/run.ts --label <name> --expect-model gpt-6.2-sol
  *        [--requests reflections,booking] [--runs 3] [--keep]
+ *   node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 2]
  *   node packages/bench/src/run.ts report <results/*.json…>
  *
  * A run wants UBC_AI_GATEWAY_API_KEY, LITELLM_MASTER_KEY and NODE_EXTRA_CA_CERTS. The flow
@@ -11,6 +12,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -21,13 +23,18 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs as parse } from 'node:util'
 import { makeApp, removeProject, type Made } from '../../../scripts/walk/making.ts'
 import { launchChrome, signIn, type Person } from '../../../scripts/walk/index.ts'
+import { calibrate, readSuite, table, type CopyResult, type Suite } from './calibrate.ts'
 import { openContext, type BenchContext } from './context.ts'
 import { CheckerDown, gateway, type Gateway } from './gateway.ts'
 import { PEOPLE } from './people.ts'
 import { persona } from './persona.ts'
 import {
   CHECKER,
+  checksSha,
+  deployFiles,
   forgetSlug,
+  networksFree,
+  platformUp,
   preflight,
   readSpend,
   recordProject,
@@ -43,7 +50,7 @@ import {
 import { report } from './report.ts'
 import type { runSteps } from './scenario.ts'
 import { voidedMake } from './score.ts'
-import type { AppResult, MakeRequest, Request, RunFile } from './types.ts'
+import type { AppResult, CheckResult, MakeRequest, Request, RunFile } from './types.ts'
 import { looks, usable } from './usable.ts'
 
 const IDS: Request['id'][] = ['reflections', 'booking', 'peer-feedback', 'quiz']
@@ -62,6 +69,8 @@ const MEASURE_MS = 60_000
 
 const RUN_FORM =
   'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep]'
+const CALIBRATE_FORM =
+  'node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 1 to 4]'
 const REPORT_FORM = 'node packages/bench/src/run.ts report <results/*.json…>'
 
 export type Command =
@@ -74,38 +83,51 @@ export type Command =
       keep: boolean
     }
   | { command: 'report'; files: string[] }
-  | { command: 'calibrate' }
+  | { command: 'calibrate'; requests: Request['id'][]; atOnce: number }
 
 export function parseArgs(argv: string[]): Command {
   if (argv[0] === 'report') {
     if (argv.length < 2) throw new Error(`name the results files: ${REPORT_FORM}`)
     return { command: 'report', files: argv.slice(1) }
   }
-  if (argv[0] === 'calibrate') return { command: 'calibrate' }
-  const wrong = (why: string) => new Error(`${why}: ${RUN_FORM}`)
-  let values
+  const calibrating = argv[0] === 'calibrate'
+  const wrong = (why: string) =>
+    new Error(`${why}: ${calibrating ? CALIBRATE_FORM : RUN_FORM}`)
+  const text = { type: 'string' } as const
+  let values: Record<string, string | boolean | undefined>
   try {
     values = parse({
-      args: argv,
-      options: {
-        label: { type: 'string' },
-        'expect-model': { type: 'string' },
-        requests: { type: 'string' },
-        runs: { type: 'string' },
-        keep: { type: 'boolean' },
-      },
+      args: calibrating ? argv.slice(1) : argv,
+      options: calibrating
+        ? { requests: text, 'at-once': text }
+        : {
+            label: text,
+            'expect-model': text,
+            requests: text,
+            runs: text,
+            keep: { type: 'boolean' },
+          },
     }).values
   } catch (error) {
     throw wrong((error as Error).message)
   }
-  const { label, 'expect-model': expectModel, keep = false } = values
-  if (!label) throw wrong('give --label')
-  if (!expectModel) throw wrong('give --expect-model')
-  const requests = (values.requests?.split(',') ?? IDS) as Request['id'][]
+  const named = values['requests'] as string | undefined
+  const requests = (named?.split(',') ?? IDS) as Request['id'][]
   const unknown = requests.filter((id) => !IDS.includes(id))
   if (unknown.length)
     throw wrong(`no request "${unknown.join(', ')}" (there are ${IDS.join(', ')})`)
-  const runs = Number(values.runs ?? 3)
+  if (calibrating) {
+    const atOnce = Number(values['at-once'] ?? 1)
+    if (!Number.isInteger(atOnce) || atOnce < 1 || atOnce > 4)
+      throw wrong('--at-once is a whole number from 1 to 4')
+    return { command: 'calibrate', requests, atOnce }
+  }
+  const label = values['label'] as string | undefined
+  const expectModel = values['expect-model'] as string | undefined
+  const keep = values['keep'] === true
+  if (!label) throw wrong('give --label')
+  if (!expectModel) throw wrong('give --expect-model')
+  const runs = Number(values['runs'] ?? 3)
   if (!Number.isInteger(runs) || runs < 1) throw wrong('--runs is a whole number above 0')
   return { command: 'run', label, expectModel, requests, runs, keep }
 }
@@ -277,6 +299,38 @@ async function mainPages(
   }
 }
 
+/**
+ * An app that is up, used as its request's people: the one way a made app and a calibration's
+ * copy are both checked. `then` has the browser while it is still open.
+ */
+export async function checkApp(
+  deps: Pick<Deps, 'context' | 'runSteps' | 'redeploy' | 'stop'>,
+  o: {
+    request: ReturnType<MakeRequest>
+    judge: Gateway
+    address: string
+    projectId: string
+    name: string
+  },
+  then: (context: BenchContext, checks: CheckResult[]) => Promise<void> = async () => {},
+): Promise<CheckResult[]> {
+  const context = deps.context({ address: o.address, name: o.name })
+  try {
+    const checks = await deps.stop.race(() =>
+      deps.runSteps({
+        request: o.request,
+        context,
+        gateway: o.judge,
+        redeploy: () => deps.redeploy(o.projectId),
+      }),
+    )
+    await then(context, checks)
+    return checks
+  } finally {
+    await context.close()
+  }
+}
+
 interface Slot {
   id: Request['id']
   run: number
@@ -379,27 +433,27 @@ async function attempt(
     }
 
     const checking = deps.now()
-    const context = deps.context({ address: made.address, name })
+    const app = {
+      request,
+      judge,
+      address: made.address,
+      projectId: made.projectId,
+      name,
+    }
     try {
-      result.checks = await stop.race(() =>
-        deps.runSteps({
-          request,
-          context,
-          gateway: judge,
-          redeploy: () => deps.redeploy(made.projectId),
-        }),
-      )
-      const passed = result.checks.filter((check) => check.result === 'pass').length
-      say(
-        `checked, ${passed} of ${result.checks.length} passed, in ${took(deps.now() - checking)}`,
-      )
-      const looking = deps.now()
-      Object.assign(result, await stop.race(() => mainPages(deps, context, judge)))
-      say(`main pages looked at in ${took(deps.now() - looking)}`)
-      result.outcome = 'checked'
+      await checkApp(deps, app, async (context, checks) => {
+        result.checks = checks
+        const passed = checks.filter((check) => check.result === 'pass').length
+        say(
+          `checked, ${passed} of ${checks.length} passed, in ${took(deps.now() - checking)}`,
+        )
+        const looking = deps.now()
+        Object.assign(result, await stop.race(() => mainPages(deps, context, judge)))
+        say(`main pages looked at in ${took(deps.now() - looking)}`)
+        result.outcome = 'checked'
+      })
     } finally {
       result.checkSeconds = Math.round((deps.now() - checking) / 1000)
-      await context.close()
     }
   }
 
@@ -470,6 +524,104 @@ export async function runBench(
     if (deps.stop.stopped()) return { run, code: 130 }
   }
   return { run, code: 0 }
+}
+
+// ---- calibrating ----
+
+export interface CalibrateDeps extends Pick<
+  Deps,
+  'context' | 'runSteps' | 'redeploy' | 'stop' | 'gateway' | 'log' | 'requests'
+> {
+  /** Refuses unless the platform may be used; answers what results depend on. */
+  ready(): Promise<string>
+  sweep(): Promise<string[]>
+  suite(): Suite
+  /** `recordId` as soon as the project exists, before anything that can fail. */
+  deploy(
+    slug: string,
+    files: Record<string, string>,
+    recordId: (slug: string, projectId: string) => void,
+  ): Promise<{ projectId: string; address: string }>
+  recordId(slug: string, projectId: string): void
+  remove(projectId: string): Promise<void>
+  forget(slug: string): void
+  /** The results saved before. */
+  earlier(): CopyResult[]
+  save(result: CopyResult): void
+}
+
+interface Deployed {
+  projectId: string
+  address: string
+  slug: string
+}
+
+export async function runCalibration(
+  o: { requests: Request['id'][]; atOnce: number },
+  deps: CalibrateDeps,
+): Promise<number> {
+  const { stop } = deps
+  const stamp = await stop.race(() => deps.ready())
+  for (const line of await stop.race(() => deps.sweep())) deps.log(line)
+
+  async function remove({ projectId, slug }: Pick<Deployed, 'projectId' | 'slug'>) {
+    await deps.remove(projectId)
+    deps.forget(slug)
+  }
+  try {
+    const { rows, verdict } = await calibrate<Deployed>({
+      suite: deps.suite(),
+      requests: o.requests,
+      atOnce: o.atOnce,
+      request: (id) => deps.requests[id](canaries()),
+      stamp,
+      earlier: deps.earlier(),
+      async deploy(files, copy) {
+        // Not the break's name: the checker reads the app.
+        const slug = `cal-${copy.request}-${randomBytes(3).toString('hex')}`
+        let projectId = ''
+        try {
+          const app = await stop.race(() => {
+            stop.underWay = slug
+            return deps.deploy(slug, files, (named, id) => {
+              projectId = id
+              deps.recordId(named, id)
+            })
+          })
+          return { ...app, slug }
+        } catch (error) {
+          // The project is made before it is built: a failed deploy leaves one.
+          if (projectId)
+            await remove({ projectId, slug }).catch((left) =>
+              deps.log(`left ${slug} for the next run's sweep: ${reason(left)}`),
+            )
+          throw error
+        }
+      },
+      check: (target, request, copy) =>
+        checkApp(deps, {
+          request,
+          judge: deps.gateway(),
+          address: target.address,
+          projectId: target.projectId,
+          name: `${copy.request}-${copy.name ?? 'good'}-${copy.run}-${target.slug.slice(-6)}`,
+        }),
+      remove,
+      onResult(result) {
+        // What Ctrl-C cut short is no result; what was judged before it is.
+        if (!stop.stopped() || result.outcome === 'judged') deps.save(result)
+        deps.log(
+          `${result.request} ${result.name ?? 'good app'}, run ${result.run}: ${result.outcome} in ${took(result.seconds * 1000)}`,
+        )
+        if (stop.stopped()) throw new Interrupted('stopped by Ctrl-C')
+      },
+    })
+    deps.log(table(rows))
+    return verdict.met ? 0 : 1
+  } catch (error) {
+    if (error instanceof Interrupted) return 130
+    throw error
+  }
 }
 
 // ---- the report ----
@@ -559,15 +711,58 @@ async function realDeps(
   }
 }
 
-/** Task 7 writes it: the golden apps and their broken copies, through `deployFiles`. */
-function calibrate(): number {
-  console.error('calibrate is not built yet')
-  return 1
+async function realCalibration(
+  keys: Keys,
+  stop: Stop,
+  onSigint: () => void,
+): Promise<CalibrateDeps> {
+  // All but making an app is as a run has it.
+  const run = await realDeps(
+    { command: 'run', label: '', expectModel: '', requests: [], runs: 1, keep: false },
+    'calibration',
+    keys,
+    stop,
+    onSigint,
+  )
+  const file = join(BENCH, 'results', 'calibration.jsonl')
+  // Signed in afresh each time: a check outlasts a session, and copies may run together.
+  const signedIn = () => signIn({ app: EDGE, user: 'colleague' })
+  return {
+    ...run,
+    async ready() {
+      await platformUp()
+      networksFree()
+      return `${CHECKER} ${checksSha()}`
+    },
+    suite: () => readSuite(BENCH),
+    deploy: async (slug, files, recordId) =>
+      deployFiles(await signedIn(), slug, files, { recordId }),
+    recordId: recordProject,
+    redeploy: async (projectId) => redeploy(await signedIn(), projectId),
+    remove: async (projectId) => removeProject(await signedIn(), projectId),
+    forget: forgetSlug,
+    earlier() {
+      if (!existsSync(file)) return []
+      return readFileSync(file, 'utf8')
+        .split('\n')
+        .flatMap((line) => {
+          try {
+            return [JSON.parse(line) as CopyResult]
+          } catch {
+            // Empty, or half written when a run was killed: that copy is done again.
+            return []
+          }
+        })
+    },
+    save(result) {
+      mkdirSync(dirname(file), { recursive: true })
+      appendFileSync(file, `${safe(JSON.stringify(result))}\n`)
+    },
+  }
 }
 
 async function main(argv: string[]): Promise<number> {
   const command = parseArgs(argv)
-  if (command.command === 'calibrate') return calibrate()
   if (command.command === 'report') {
     console.log(writeReport(command.files))
     return 0
@@ -581,6 +776,15 @@ async function main(argv: string[]): Promise<number> {
       (code) => process.exit(code),
     )
   process.on('SIGINT', onSigint)
+  if (command.command === 'calibrate') {
+    try {
+      const deps = await realCalibration(keys, stop, onSigint)
+      return await runCalibration(command, deps)
+    } catch (error) {
+      if (error instanceof Interrupted) return 130
+      throw error
+    }
+  }
   // Sorts by time, and is a file's name.
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   try {

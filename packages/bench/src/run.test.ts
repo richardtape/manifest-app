@@ -6,10 +6,13 @@ import {
   interrupt,
   parseArgs,
   runBench,
+  runCalibration,
+  type CalibrateDeps,
   takeKeys,
   writeReport,
   type Deps,
 } from './run.ts'
+import type { CopyResult } from './calibrate.ts'
 import type { Tab } from './tab.ts'
 import type { CheckResult, MakeRequest, Request, RunFile } from './types.ts'
 
@@ -366,7 +369,18 @@ describe('parseArgs', () => {
       command: 'report',
       files: ['a.json', 'b.json'],
     })
-    expect(parseArgs(['calibrate'])).toEqual({ command: 'calibrate' })
+    expect(parseArgs(['calibrate'])).toEqual({
+      command: 'calibrate',
+      requests: ['reflections', 'booking', 'peer-feedback', 'quiz'],
+      atOnce: 1,
+    })
+    expect(parseArgs('calibrate --requests quiz --at-once 3'.split(' '))).toEqual({
+      command: 'calibrate',
+      requests: ['quiz'],
+      atOnce: 3,
+    })
+    for (const bad of ['calibrate --at-once 0', 'calibrate --at-once 5'])
+      expect(() => parseArgs(bad.split(' '))).toThrow(/run\.ts calibrate/)
   })
 
   it('names the right form for each mistake', () => {
@@ -427,5 +441,107 @@ describe('interrupt', () => {
     press()
     expect(codes).toEqual([130])
     expect(logs.at(-1)).toContain('office-hours is left')
+  })
+})
+
+describe('runCalibration', () => {
+  const checking: MakeRequest = () => ({
+    id: 'reflections',
+    words: 'w',
+    facts: [],
+    planted: [],
+    steps: [{ kind: 'check', id: 'c', says: 's', must: true, as: 'owner', goal: 'g' }],
+  })
+
+  function calibrating(
+    o: { fails?: boolean; hang?: boolean; saved?: CopyResult[] } = {},
+  ) {
+    const did: string[] = []
+    const logs: string[] = []
+    const saved: CopyResult[] = [...(o.saved ?? [])]
+    const stop = createStop()
+    const deps: CalibrateDeps = {
+      ready: async () => 'stamp',
+      sweep: async () => ['removed old-one'],
+      suite: () => ({
+        golden: { reflections: { 'manifest.yaml': 'name: a' } },
+        broken: [],
+      }),
+      requests: {
+        reflections: checking,
+        booking: checking,
+        'peer-feedback': checking,
+        quiz: checking,
+      },
+      deploy: async (slug, _files, recordId) => {
+        did.push('deploy')
+        expect(slug).toMatch(/^cal-reflections-[0-9a-f]{6}$/)
+        recordId(slug, 'p1')
+        if (o.fails) throw new Error('the build failed: npm ci')
+        if (o.hang) {
+          stop.signal()
+          return new Promise(() => {})
+        }
+        return { projectId: 'p1', address: 'https://n.manifest.internal' }
+      },
+      recordId: () => {},
+      remove: async (id) => void did.push(`delete ${id}`),
+      forget: () => void did.push('forget'),
+      gateway: () => ({}) as Gateway,
+      context: () => ({
+        tab: () => ({}) as Tab,
+        mark: () => {},
+        received: () => [],
+        unread: () => [],
+        list: () => [],
+        close: async () => void did.push('closed'),
+      }),
+      runSteps: async () => {
+        did.push('checks')
+        return [passed]
+      },
+      redeploy: async () => {},
+      earlier: () => [...saved],
+      save: (result) => void saved.push(result),
+      log: (line) => void logs.push(line),
+      stop,
+    }
+    const go = () => runCalibration({ requests: ['reflections'], atOnce: 1 }, deps)
+    const count = (what: string) => did.filter((one) => one.startsWith(what)).length
+    return { go, did, logs, saved, count }
+  }
+
+  it('deploys, checks as a made app is checked, removes and saves each copy', async () => {
+    const { go, did, logs, saved } = calibrating()
+    // With no break to catch, the bar is not met: nothing shows the check can fail.
+    expect(await go()).toBe(1)
+    expect(did.slice(0, 5)).toEqual(['deploy', 'checks', 'closed', 'delete p1', 'forget'])
+    expect(saved.map((one) => one.outcome)).toEqual(['judged', 'judged', 'judged'])
+    expect(logs).toContain('removed old-one')
+    expect(logs.join('\n')).toContain('there is no break for it')
+  })
+
+  it('removes the project of a deploy that throws', async () => {
+    const { go, count, saved } = calibrating({ fails: true })
+    expect(await go()).toBe(1)
+    expect(saved[0]!.why).toContain('npm ci')
+    expect(count('delete p1')).toBe(3)
+    expect(count('forget')).toBe(3)
+  })
+
+  it('goes on from what was saved', async () => {
+    const first = calibrating()
+    await first.go()
+    const { go, count } = calibrating({ saved: first.saved.slice(0, 2) })
+    expect(await go()).toBe(1)
+    expect(count('deploy')).toBe(1)
+  })
+
+  it('on Ctrl-C, removes what it was deploying, saves no half result and begins no more', async () => {
+    const { go, count, saved } = calibrating({ hang: true })
+    expect(await go()).toBe(130)
+    expect(count('deploy')).toBe(1)
+    expect(count('delete p1')).toBe(1)
+    expect(saved).toEqual([])
   })
 })

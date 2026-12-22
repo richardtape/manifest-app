@@ -1,6 +1,10 @@
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../../../scripts/walk/sign-in.ts'
 import {
+  checksSha,
+  DECIDES,
+  DOES_NOT_DECIDE,
   deployFiles,
   preflight,
   readSpend,
@@ -664,5 +668,27 @@ describe('preflight', () => {
       delete o.env![name]
       await expect(preflight('gpt-6.2-sol', o)).rejects.toThrow(name)
     }
+  })
+})
+
+describe('checksSha', () => {
+  it('knows of every source file whether it decides a verdict', () => {
+    const source = readdirSync(new URL('.', import.meta.url))
+      .filter((name) => name.endsWith('.ts') && !/\.(test|live)\.ts$/.test(name))
+      .map((name) => name.slice(0, -3))
+    expect([...DECIDES, ...DOES_NOT_DECIDE].sort()).toEqual(source.sort())
+  })
+
+  it('changes with any file that decides, and with no test', () => {
+    const sha = (changed: string) =>
+      checksSha(
+        (path) => (path.endsWith(`/${changed}`) ? 'changed' : 'as it was'),
+        () => ['quiz.ts', 'requests.test.ts'],
+      )
+    const before = sha('nothing')
+    for (const name of [...DECIDES.map((one) => `${one}.ts`), 'quiz.ts'])
+      expect(sha(name), name).not.toBe(before)
+    expect(sha('requests.test.ts')).toBe(before)
+    expect(sha('run.ts')).toBe(before)
   })
 })

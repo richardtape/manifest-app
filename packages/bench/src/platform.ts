@@ -554,24 +554,9 @@ const commandOutput = (command: string, args: string[]) =>
 /** A model's own name, without its provider. */
 const bare = (model: string) => model.split('/').at(-1)!
 
-/** Throws at the first thing wrong, naming the one thing to do; else what the run is made with. */
-export async function preflight(
-  expectModel: string,
-  o: PreflightOptions = {},
-): Promise<RunFile['setup']> {
-  const {
-    fetch: send = fetch,
-    env = process.env,
-    run = commandOutput,
-    readText = (path: string) => readFileSync(path, 'utf8'),
-    readDir = (path: string) => readdirSync(path),
-    owner = () => signIn({ app: EDGE, user: 'colleague' }),
-    log = console.log,
-    apps = 12,
-    label = '',
-    checker = CHECKER,
-  } = o
-  const reach = async (what: string, url: string, init: RequestInit = {}) => {
+const reacher =
+  (send: typeof fetch) =>
+  async (what: string, url: string, init: RequestInit = {}) => {
     try {
       return await send(url, {
         redirect: 'manual',
@@ -588,11 +573,59 @@ export async function preflight(
       throw new Error(`${what} does not answer: start it, and run again`)
     }
   }
-  const needed = (name: string) => {
-    const value = env[name]
-    if (!value) throw new Error(`set ${name} in the environment`)
-    return value
-  }
+
+const sha = (parts: [string, string][]) =>
+  createHash('sha256')
+    .update(JSON.stringify(parts.sort(([a], [b]) => (a < b ? -1 : 1))))
+    .digest('hex')
+
+/** The source files of `src/`, beside `requests/`, that decide what a verdict is. */
+export const DECIDES = [
+  'scenario',
+  'checker',
+  'evidence',
+  'gateway',
+  'context',
+  'tab',
+  'ax',
+  'in-page',
+  'choices',
+  'recorder',
+  'traffic',
+  'names-in-json',
+  'people',
+]
+/** And the rest. A new file goes in one list or the other: a test sees to it. */
+export const DOES_NOT_DECIDE = [
+  'run',
+  'report',
+  'score',
+  'platform',
+  'calibrate',
+  'usable',
+  'persona',
+  'types',
+]
+
+/** Of all that decides a verdict: two results with the same one were checked the same way. */
+export function checksSha(
+  readText = (path: string) => readFileSync(path, 'utf8'),
+  readDir = (path: string): string[] => readdirSync(path),
+): string {
+  const names = [
+    ...readDir(join(BENCH_SRC, 'requests'))
+      .filter((name) => !/\.(test|live)\.ts$/.test(name))
+      .map((name) => `requests/${name}`),
+    ...DECIDES.map((name) => `${name}.ts`),
+  ]
+  return sha(names.map((name) => [name, readText(join(BENCH_SRC, name))]))
+}
+
+/** The window is free, both servers answer, and the source driver is the local one. */
+export async function platformUp(o: PreflightOptions = {}): Promise<void> {
+  const { fetch: send = fetch, readText = (path: string) => readFileSync(path, 'utf8') } =
+    o
+  const reach = reacher(send)
 
   const window = readText(`${MANIFEST}/.superpowers/sdd/platform-window`).trim()
   if (window !== 'FREE')
@@ -616,6 +649,43 @@ export async function preflight(
     throw new Error(
       `restart the control plane on the local source driver: /webhooks/github answered ${hook.status}, not 404`,
     )
+}
+
+export function networksFree(
+  run: (command: string, args: string[]) => string = commandOutput,
+): void {
+  const networks = run('docker', ['network', 'ls', '-q']).split('\n').filter(Boolean)
+  if (networks.length >= MOST_NETWORKS)
+    throw new Error(
+      `run manifest's cleanup scripts: there are ${networks.length} Docker networks, and a run needs fewer than ${MOST_NETWORKS}`,
+    )
+}
+
+/** Throws at the first thing wrong, naming the one thing to do; else what the run is made with. */
+export async function preflight(
+  expectModel: string,
+  o: PreflightOptions = {},
+): Promise<RunFile['setup']> {
+  const {
+    fetch: send = fetch,
+    env = process.env,
+    run = commandOutput,
+    readText = (path: string) => readFileSync(path, 'utf8'),
+    readDir = (path: string) => readdirSync(path),
+    owner = () => signIn({ app: EDGE, user: 'colleague' }),
+    log = console.log,
+    apps = 12,
+    label = '',
+    checker = CHECKER,
+  } = o
+  const reach = reacher(send)
+  const needed = (name: string) => {
+    const value = env[name]
+    if (!value) throw new Error(`set ${name} in the environment`)
+    return value
+  }
+
+  await platformUp(o)
 
   const masterKey = needed('LITELLM_MASTER_KEY')
   const info = await reach('LiteLLM on 7106', `${LITELLM}/model/info`, {
@@ -692,11 +762,7 @@ export async function preflight(
       `choose another checker: ${checker} is the capable model's fallback (${fallbacks.join(', ')})`,
     )
 
-  const networks = run('docker', ['network', 'ls', '-q']).split('\n').filter(Boolean)
-  if (networks.length >= MOST_NETWORKS)
-    throw new Error(
-      `run manifest's cleanup scripts: there are ${networks.length} Docker networks, and a run needs fewer than ${MOST_NETWORKS}`,
-    )
+  networksFree(run)
 
   // An app is made up to three times, and each making takes a session and one more for each of
   // up to two refusals: nine. This check takes one.
@@ -717,15 +783,6 @@ export async function preflight(
     `/v1/blueprints/${encodeURIComponent(blueprint)}/knowledge-pack`,
   )) as { files: { path: string; content: string }[] }
 
-  const sha = (parts: [string, string][]) =>
-    createHash('sha256')
-      .update(JSON.stringify(parts.sort(([a], [b]) => (a < b ? -1 : 1))))
-      .digest('hex')
-  const checks = [
-    ...readDir(join(BENCH_SRC, 'requests')).map((name) => `requests/${name}`),
-    'checker.ts',
-    'scenario.ts',
-  ]
   const commit = run('git', ['rev-parse', '--short', 'HEAD']).trim()
   // As `git describe --dirty`: an untracked file does not make the tree dirty.
   const dirty = run('git', ['status', '--porcelain', '--untracked-files=no']).trim()
@@ -740,6 +797,6 @@ export async function preflight(
     checker,
     checkerAnsweredBy: [],
     checkerRefusals: 0,
-    checksSha: sha(checks.map((name) => [name, readText(join(BENCH_SRC, name))])),
+    checksSha: checksSha(readText, readDir),
   }
 }
