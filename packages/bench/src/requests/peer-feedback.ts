@@ -192,7 +192,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'set-up',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph", and give it any date it needs a week from today. Do not start the reviewing yet. You are done when the page shows that students can hand in, or when nothing has to be set up.`,
+        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph". If it asks from when, say today, and if it asks until when, a week or more from today. Do not start the reviewing yet. You are done when the page shows that students can hand in, or when nothing has to be set up.`,
       },
       ...STUDENTS.map((who) => ({
         kind: 'do' as const,

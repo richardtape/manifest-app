@@ -28,7 +28,7 @@ export const reflections: MakeRequest = (canary) => {
         kind: 'do',
         id: 'open-weeks',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3, for Week 4 and for Week 5, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing: Week 3, Week 4 and Week 5. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so, and give any date it needs a week or more from today. Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows all three weeks. Write no reflection yourself.`,
+        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3, for Week 4 and for Week 5, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing: Week 3, Week 4 and Week 5. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. If it asks from when, say today, and if it asks until when, a week or more from today. Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows all three weeks. Write no reflection yourself.`,
       },
       {
         kind: 'do',
