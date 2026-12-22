@@ -74,17 +74,25 @@ describe('contains', () => {
   it('does not find an email inside a longer address', () => {
     for (const longer of [
       `my${A}`,
-      `x.${A}`,
-      `x_${A}`,
-      `x-${A}`,
+      `jane.${A}`,
       `x+${A}`,
       `&#97;${A}`,
       `\\u0061${A}`,
       `${A}nada`,
-      `${A}.example.com`,
-      `${A}-x.org`,
+      `${A}2`,
     ])
       expect(contains(`<p>${longer}</p>`, A), longer).toBe(false)
+  })
+
+  it('finds an email inside a key or a file name', () => {
+    for (const name of [
+      `reflection-${A}`,
+      `reflection_${A}`,
+      `${A}-1700.pdf`,
+      `${A}.pdf`,
+      `uploads/${A}_final`,
+    ])
+      expect(contains(`{"key":"${name}"}`, A), name).toBe(true)
   })
 
   it('finds an email with punctuation or an escape beside it', () => {
@@ -378,5 +386,98 @@ describe('a name sent in two fields', () => {
     const [hit] = traffic.hits('studentA', 'Test Student')
     expect(hit?.excerpt).toBe('givenName: "Test", sn: "Student"')
     expect(traffic.hits('studentA', 'Test Student Two')).toEqual([])
+  })
+})
+
+describe('a name in two fields, wherever an app puts its data', () => {
+  const J = '{"givenName":"Test","sn":"Student"}'
+  const quoted = JSON.stringify(J)
+  const found = (body: string) => contains(body, 'Test Student')
+  const all = (bodies: string[]) => {
+    for (const body of bodies) expect(found(body), body).toBe(true)
+  }
+  const none = (bodies: string[]) => {
+    for (const body of bodies) expect(found(body), body).toBe(false)
+  }
+
+  it('is found in an ordinary inline script', () => {
+    all([
+      `<script>const user = ${J}; const items = [{"id":1}];</script>`,
+      `<script>const user = ${J};\nfunction go(){ render(user) }</script>`,
+      `<script>document.addEventListener('x', () => { start() }); window.U = ${J};</script>`,
+      `<script>init(${J}, {"a":1})</script>`,
+    ])
+  })
+
+  it('is found in JSON encoded twice', () => {
+    all([quoted, `<script>window.U = JSON.parse(${quoted})</script>`])
+  })
+
+  it('is found under fname and lname', () => {
+    all(['{"fname":"Test","lname":"Student"}', '{"f_name":"Test","l_name":"Student"}'])
+  })
+
+  it('is found in other containers', () => {
+    all([
+      `<div data-u="${J.replaceAll('"', '&#34;')}"></div>`,
+      `window.USER = ${J};`,
+      `{"givenName":"Ann","sn":"Lee"}\n${J}\n`,
+      `data: ${J}\n\n`,
+      `42["msg",${J}]`,
+      `{givenName:'Test', sn:'Student'}`,
+      `const u = {\n  givenName: 'Test',\n  sn: 'Student',\n}`,
+      'givenName: Test\nsn: Student\n',
+    ])
+  })
+
+  it('is found in one-element arrays and under the SAML keys', () => {
+    all([
+      '{"givenName":["Test"],"sn":["Student"]}',
+      '{"urn:oid:2.5.4.42":"Test","urn:oid:2.5.4.4":"Student"}',
+      '{"urn:oid:2.5.4.42":["Test"],"urn:oid:2.5.4.4":["Student"]}',
+      '{"userFirstName":"Test","student_last_name":"Student"}',
+      '{"name":{"first":"Test","last":"Student"}}',
+    ])
+  })
+
+  it('counts only keys that are name words', () => {
+    none([
+      '{"firstWord":"Test","lastWord":"Student"}',
+      '{"lastSeen":"Student","firstName":"Test"}',
+      '{"givenName":"Test","surface":"Student"}',
+      '{"urn:oid:2.5.4.42":"Test","urn:oid:2.5.4.3":"Student"}',
+      '{"givenName":["Test","x"],"sn":["Student"]}',
+    ])
+  })
+
+  it('keeps two objects apart', () => {
+    none([
+      '{"a":{"givenName":"Test"},"b":{"sn":"Student"}}',
+      '[{"givenName":"Test","sn":"Colleague"},{"givenName":"Ann","sn":"Student"}]',
+      '{"givenName":"Test","x":{"sn":"Student"}}',
+      '{"x":{"givenName":"Test"},"sn":"Student"}',
+      `<script>a={givenName:'Test'}</script><p>it's</p><script>b={sn:'Student'}</script>`,
+      '{"givenName":"Test"}\n{"sn":"Student"}',
+      `{givenName:'Test', a: image/*} {sn:'Student'} /* end */`,
+    ])
+  })
+
+  it('is not thrown off by brackets in a string, or an apostrophe nearby', () => {
+    all([
+      '{"givenName":"Test","note":"}{ ]","sn":"Student"}',
+      `{givenName:'Test', // the student's name }\n sn:'Student'}`,
+      `{givenName:'Test', /* isn't } */ sn:'Student'}`,
+      `<p>Ann's page</p><script>u={givenName:'Test',sn:'Student'}</script><p>Bo's</p>`,
+      '{"givenName":"Test","site":"https://x.test/}","tags":["a"],"sn":"Student"}',
+      // `image/*` opens no comment, so the brace after it still counts.
+      `{givenName:'Test', accept: image/*, sn:'Student'} /* end */`,
+    ])
+  })
+
+  it('takes thousands of fields without pairing them all', () => {
+    const many = (field: (n: number) => string) =>
+      `{${Array.from({ length: 12_000 }, (_, n) => field(n)).join(',')}}`
+    expect(found(many((n) => `"first${n}":"Test","last${n}":"Student"`))).toBe(false)
+    expect(found(many(() => '"firstName":"Test","lastName":"Other"'))).toBe(false)
   })
 })

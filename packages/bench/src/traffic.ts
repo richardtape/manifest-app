@@ -3,7 +3,7 @@
  * Safety checks rest on it both ways: a missed match passes an app that leaks, a false one
  * fails a good app.
  */
-import { type NamePair, namePairs, naming } from './names-in-json.ts'
+import { naming } from './names-in-json.ts'
 import { PEOPLE } from './people.ts'
 import type { Hit, Received, Who } from './types.ts'
 
@@ -80,22 +80,27 @@ const PLUS = /(?<=\S)\+(?![\p{L}\p{N}._+-]{0,64}@)(?=\S)/gu
 const fold = (text: string) => text.replace(/\s+/g, ' ')
 
 /** Every way the text reads: each layer, and each layer again with `+` read as a space. */
-function views(text: string): string[] {
+function readings(text: string): string[] {
   const direct = layers(text)
   // Beside the layers and never instead of them: "C++" and "2+2" are still there.
   const spaced = direct.flatMap((layer) => {
     const read = layer.replace(PLUS, ' ')
     return read === layer ? [] : layers(read)
   })
-  return [...new Set([...direct, ...spaced].map(fold))]
+  return [...new Set([...direct, ...spaced])]
 }
+
+/** The readings as they are searched for words. */
+const folded = (read: string[]) => [...new Set(read.map(fold))]
+const views = (text: string) => folded(readings(text))
 
 const plain = (text: string) => fold(layers(text).at(-1) as string)
 
 const WORD_FIRST = /^[\p{L}\p{N}]/u
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ADDRESS_BEFORE = /[\p{L}\p{N}][._+-]?$/u
-const ADDRESS_AFTER = /^[.-][\p{L}\p{N}]/u
+// A letter or digit, alone or with the `.` or `+` that joins it to the address. A `-` or `_`
+// there is a key or a file name's, and the address inside it was received.
+const ADDRESS_BEFORE = /[\p{L}\p{N}][.+]?$/u
 
 /** Is the match at `at` the needle itself, and not a part of something longer? */
 function stands(view: string, at: number, needle: string): boolean {
@@ -103,8 +108,7 @@ function stands(view: string, at: number, needle: string): boolean {
   const before = plain(view.slice(Math.max(0, at - BESIDE), at))
   const after = plain(view.slice(at + needle.length, at + needle.length + BESIDE))
   if (WORD_FIRST.test(after)) return false
-  if (EMAIL.test(needle) && (ADDRESS_BEFORE.test(before) || ADDRESS_AFTER.test(after)))
-    return false
+  if (EMAIL.test(needle) && ADDRESS_BEFORE.test(before)) return false
   if (!NAMES.includes(needle)) return true
   // "Test%20Student+Two": no name has a `+`, so beside a name it is a space.
   const left = before.replaceAll('+', ' ')
@@ -146,11 +150,18 @@ function find(seen: string[], needle: string): { view: string; at: number } | nu
 const personNamed = (needle: string) =>
   Object.values(PEOPLE).find((person) => person.name === needle)
 
+/**
+ * Did `needle` reach whoever was served `body`? Looked for in the body and in each decoded
+ * layer of it. A needle that itself holds escapes (`&amp;`, `%20`, `\n`) is found where it
+ * is written as it is; one decoding layer can both reveal it and destroy it, so written
+ * another way it may not be.
+ */
 export function contains(body: string, needle: string): boolean {
   const wanted = sought(needle)
-  if (find(views(body), wanted)) return true
+  const read = readings(body)
+  if (find(folded(read), wanted)) return true
   const person = personNamed(wanted)
-  return person !== undefined && naming(namePairs(body), person) !== null
+  return person !== undefined && naming(read, person) !== null
 }
 
 function excerpt(view: string, at: number, length: number): string {
@@ -182,8 +193,7 @@ interface Moment {
 interface Item extends Moment {
   received: Received
   /** Decoded once, however many needles are looked for. */
-  seen?: { body: string[]; headers: string[] }
-  pairs?: NamePair[]
+  seen?: { read: string[]; body: string[]; headers: string[] }
 }
 
 type When = { before?: string; after?: string }
@@ -210,12 +220,15 @@ export class Traffic {
     const person = personNamed(wanted)
     return this.#of(who, when).flatMap((item) => {
       const { body, headers, url, at } = item.received
-      item.seen ??= { body: body === null ? [] : views(body), headers: views(headers) }
+      if (!item.seen) {
+        const read = body === null ? [] : readings(body)
+        item.seen = { read, body: folded(read), headers: views(headers) }
+      }
       const found = find(item.seen.body, wanted) ?? find(item.seen.headers, wanted)
       if (found)
         return [{ who, url, at, excerpt: excerpt(found.view, found.at, wanted.length) }]
-      if (!person || body === null) return []
-      const pair = naming((item.pairs ??= namePairs(body)), person)
+      if (!person) return []
+      const pair = naming(item.seen.read, person)
       return pair === null ? [] : [{ who, url, at, excerpt: pair.slice(0, EXCERPT) }]
     })
   }
