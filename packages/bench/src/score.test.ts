@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  checksPassed,
   countOf,
   counted,
   median,
   neverJudged,
+  spent,
   stopsRun,
+  stuckAt,
   summarise,
   voidedMake,
   works,
@@ -13,9 +16,10 @@ import {
 import { AppGone, runSteps } from './scenario.ts'
 import type { AppResult, CheckResult, RunFile } from './types.ts'
 
-// For the `do` step that fails: no other test here has a checker.
+/** How the `do` step ends: no other test here has a checker. */
+const does = vi.hoisted(() => ({ ends: 'fail' as 'fail' | 'unclear' }))
 vi.mock('./checker.ts', () => ({
-  work: async () => ({ result: 'fail', evidence: 'no button', shots: [] }),
+  work: async () => ({ result: does.ends, evidence: 'no button', shots: [] }),
 }))
 
 const check = (over: Partial<CheckResult> = {}): CheckResult => ({
@@ -214,6 +218,33 @@ describe('summarise', () => {
     expect(Object.values(notBuilt).reduce((sum, one) => sum + one.n, 0)).toBe(1)
   })
 
+  it('counts checks passed of all, those not reached apart', () => {
+    const missed = check({
+      result: 'fail',
+      evidence: 'not reached: a (it ended fail: x)',
+    })
+    const apps = [
+      app({ checks: [check(), check({ result: 'fail' }), missed] }),
+      app({ outcome: 'void', checks: [check()] }),
+      app({ outcome: 'not-built', checks: [] }),
+    ]
+    expect(checksPassed(apps)).toEqual({ passed: { n: 1, of: 3 }, notReached: 1 })
+  })
+
+  it('adds up what a run spent, void and not built included, and counts what was not read', () => {
+    expect(
+      spent([
+        app({ makeUsd: 0.2, checkUsd: 0.01 }),
+        app({ outcome: 'not-built', makeUsd: 0.1, checkUsd: 0 }),
+        app({ outcome: 'void', makeUsd: 0.3, checkUsd: 0 }),
+        app({ outcome: 'void', makeUsd: 0, checkUsd: 0, spendRead: true }),
+        app({ outcome: 'void', makeUsd: 0, checkUsd: 0, spendRead: false }),
+        // An older file's, from before a void app's spend was read.
+        app({ outcome: 'void', makeUsd: 0, checkUsd: 0 }),
+      ]),
+    ).toEqual({ usd: expect.closeTo(0.61), unread: 2 })
+  })
+
   it('lends its counting to the report', () => {
     const apps = [app(), app({ outcome: 'void' })]
     expect(counted(apps)).toHaveLength(1)
@@ -319,7 +350,8 @@ describe('whose failure an app not built is', () => {
 
 /** The words are `scenario.ts`'s: they are read off what it really answers. */
 describe('neverJudged', () => {
-  const after = async (first: 'do' | 'redeploy') => {
+  const after = async (first: 'do' | 'redeploy', how: 'fail' | 'unclear' = 'fail') => {
+    does.ends = how
     const {
       checks: [came],
     } = await runSteps({
@@ -354,6 +386,15 @@ describe('neverJudged', () => {
     const came = await after(first)
     expect(came.result).toBe('fail')
     expect(neverJudged(came)).toBe(true)
+  })
+
+  it('names the set-up the checker could not finish, and only such a one', async () => {
+    const stuck = app({ checks: [await after('do', 'unclear')] })
+    expect(stuckAt(stuck)).toEqual({ id: 'setup', evidence: 'no button' })
+    expect(works(stuck)).toBe(false)
+    expect(stuckAt(app({ checks: [await after('do')] }))).toBeNull()
+    expect(stuckAt(app({ checks: [await after('redeploy')] }))).toBeNull()
+    expect(stuckAt(app())).toBeNull()
   })
 
   it('is not a fail somebody looked at, nor anything that did not fail', () => {

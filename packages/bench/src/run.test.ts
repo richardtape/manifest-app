@@ -88,6 +88,8 @@ interface Script {
   removeFails?: boolean
   calibrated?: 'met' | 'not met' | 'not tried'
   unnamed?: number
+  /** What each making cost, in turn; the last is repeated, and an error is thrown. */
+  usd?: (number | Error)[]
   /** The persona's model: the making then asks it one question. */
   asks?: Pick<Gateway, 'chat'>
 }
@@ -98,10 +100,12 @@ function harness(script: Script = {}) {
   const written: RunFile[] = []
   const words: string[] = []
   const windows: [number, number][] = []
+  const allowed: string[][] = []
   const stop = createStop()
   let clock = Date.parse('2026-12-21T10:00:00Z')
   let makes = 0
   let runs = 0
+  let spends = 0
   const next = <T>(list: T[], at: number) => list[Math.min(at, list.length - 1)]!
   const tab = (who: string) =>
     ({
@@ -116,8 +120,8 @@ function harness(script: Script = {}) {
       const calibrated = script.calibrated ?? 'met'
       return { calibrated, on: calibrated === 'met' ? '2026-12-22' : null }
     },
-    preflight: async (apps) => {
-      did.push(`preflight ${apps}`)
+    preflight: async (apps, keeps) => {
+      did.push(`preflight ${apps}${keeps ? ` keeping ${keeps}` : ''}`)
       return {
         label: 'l',
         model: 'm',
@@ -151,6 +155,7 @@ function harness(script: Script = {}) {
     make: async (o) => {
       words.push(o.words)
       if (script.asks) await o.answer([{ id: 'q', ask: 'Who?', choices: null }])
+      o.onConversation('c1')
       const one = next(script.made ?? [built()], makes++)
       if (one instanceof Error) throw one
       o.onSlug('n')
@@ -164,11 +169,14 @@ function harness(script: Script = {}) {
       if (one.built || one.projectId) o.onProject(one.projectId!)
       return one
     },
-    spend: async (from, to) => {
+    spend: async (from, to, also) => {
       windows.push([from.getTime(), to.getTime()])
+      allowed.push(also)
       did.push('spend')
+      const usd = next(script.usd ?? [0.2], spends++)
+      if (usd instanceof Error) throw usd
       return {
-        usd: 0.2,
+        usd,
         fellBack: script.fellBack ?? false,
         by: script.fellBack ? 'ubc-terra' : null,
         unnamed: script.unnamed ?? 0,
@@ -209,9 +217,19 @@ function harness(script: Script = {}) {
     stop,
   }
   const go = (o: Partial<Parameters<typeof runBench>[0]> = {}) =>
-    runBench({ runId: 'r', requests: ['reflections'], runs: 1, keep: false, ...o }, deps)
+    runBench(
+      {
+        runId: 'r',
+        requests: ['reflections'],
+        runs: 1,
+        keep: false,
+        maxUsd: 5,
+        ...o,
+      },
+      deps,
+    )
   const count = (what: string) => did.filter((one) => one.startsWith(what)).length
-  return { go, did, logs, written, words, windows, count }
+  return { go, did, logs, written, words, windows, allowed, count }
 }
 
 describe('runBench', () => {
@@ -254,7 +272,7 @@ describe('runBench', () => {
       checkerAnsweredBy: ['qwen'],
       checkerRefusals: 4,
     })
-    expect(written.map((one) => one.apps.length)).toEqual([1, 2])
+    expect(written.map((one) => one.apps.length)).toEqual([1, 2, 2])
     expect(count('delete p1')).toBe(2)
     expect(count('closed')).toBe(2)
     // Canaries: the same within an app, new for the next.
@@ -294,12 +312,93 @@ describe('runBench', () => {
     ])
   })
 
+  it('allows the group the intake session itself names, and no other', async () => {
+    const { go, allowed } = harness()
+    await go()
+    expect(allowed).toEqual([['i']])
+  })
+
+  it('keeps the conversation an app came of, also when its making threw', async () => {
+    const { go } = harness({ made: [new Error('no state'), built()] })
+    const { run } = await go()
+    expect(run.apps.map((app) => app.conversationId)).toEqual(['c1', 'c1'])
+  })
+
+  it('reads what a void app spent, after the same settle, and once it is removed', async () => {
+    const { go, did, windows } = harness({
+      made: [notBuilt('interrupted', { ours: true, projectId: 'p1' }), built()],
+      usd: [0.3, 0.2],
+    })
+    const { run } = await go()
+    expect(run.apps[0]).toMatchObject({ outcome: 'void', makeUsd: 0.3, spendRead: true })
+    expect(did.indexOf('spend')).toBeGreaterThan(did.indexOf('delete p1'))
+    expect(windows[0]![1] - windows[0]![0]).toBe(80_000)
+  })
+
+  it('reads what an app stopped by Ctrl-C spent', async () => {
+    const { run } = await harness({ made: ['hang'], usd: [0.4] }).go()
+    expect(run.apps[0]).toMatchObject({ outcome: 'void', makeUsd: 0.4, spendRead: true })
+  })
+
+  it('says so when what an app spent could not be read', async () => {
+    const { go, logs } = harness({ usd: [new Error('psql answered nothing')] })
+    const { run } = await go()
+    expect(run.apps[0]).toMatchObject({ outcome: 'void', spendRead: false })
+    expect(logs.join('\n')).toContain('its spend could not be read')
+  })
+
+  it('stops before an app that could pass --max-usd, taking the dearest so far as its price', async () => {
+    // 0.21 and 0.51 with their checks: a third at 0.51 would pass 1.2, though 0.21 would not.
+    const { go, logs, written } = harness({ usd: [0.2, 0.5, 0.2] })
+    const { run, code } = await go({ runs: 4, maxUsd: 1.2 })
+    expect(run.apps).toHaveLength(2)
+    expect(code).toBe(1)
+    expect(run.ended).toBe('max-usd')
+    expect(written.at(-1)).toMatchObject({ planned: 4, ended: 'max-usd' })
+    expect(logs.join('\n')).toMatch(/stopping the run.*\$0\.72.*--max-usd 1\.2/)
+  })
+
+  it('counts what void apps spent towards --max-usd, one never read as the dearest', async () => {
+    const read = harness({ fellBack: true, usd: [0.5] })
+    expect((await read.go({ maxUsd: 1.2 })).run.apps).toHaveLength(2)
+    const unread = harness({ usd: [0.5, new Error('x')] })
+    expect((await unread.go({ runs: 3, maxUsd: 1.6 })).run.apps).toHaveLength(3)
+  })
+
+  it('goes on while the next app still fits in --max-usd', async () => {
+    const { run, code } = await harness().go({ runs: 3, maxUsd: 0.64 })
+    expect([run.apps.length, run.ended, code]).toEqual([3, 'finished', 0])
+  })
+
+  it.each([
+    ['finished', {}, 0],
+    ['stopped by hand', { made: ['hang'] }, 130],
+    ['budget', { made: [notBuilt('month')] }, 1],
+    ["the day's limit", { made: [new Error('429 INTAKE_DAILY_LIMIT_REACHED')] }, 1],
+  ] as [string, Script, number][])(
+    'keeps how many apps were planned, and that it ended: %s',
+    async (ended, script, code) => {
+      const { go, written } = harness(script)
+      const came = await go({ requests: ['reflections', 'booking'], runs: 3 })
+      expect(came.code).toBe(code)
+      expect(written.at(-1)).toMatchObject({ planned: 6, ended })
+      // A file with no ending is of a run that was killed.
+      expect(written[0]).toMatchObject({ planned: 6 })
+      expect(written[0]!.ended).toBeUndefined()
+    },
+  )
+
+  it('voids an app whose deploy the platform failed: a network it could not make', async () => {
+    const { go } = harness({ made: [notBuilt('refused:INTERNAL', { projectId: 'p1' })] })
+    expect((await go()).run.apps[0]!.outcome).toBe('void')
+  })
+
   it('stops at three voids', async () => {
     const { go, written } = harness({ fellBack: true })
     const { run, code } = await go()
     expect(run.apps.map((app) => app.outcome)).toEqual(['void', 'void', 'void'])
     expect(run.apps[0]!.why).toContain('ubc-terra')
-    expect(written).toHaveLength(3)
+    expect(written.at(-1)!.apps).toHaveLength(3)
     expect(code).toBe(0)
   })
 
@@ -362,6 +461,13 @@ describe('runBench', () => {
     expect(count('delete')).toBe(0)
     expect(count('forget n')).toBe(1)
     expect(logs.join('\n')).toContain('kept n')
+  })
+
+  it('keeps only the first run of each request, and tells preflight how many', async () => {
+    const { go, did, count } = harness()
+    await go({ requests: ['reflections', 'booking'], runs: 3, keep: true })
+    expect(did[1]).toBe('preflight 6 keeping 2')
+    expect(count('delete')).toBe(4)
   })
 
   it('voids a making whose project came with no id', async () => {
@@ -570,7 +676,11 @@ describe('parseArgs', () => {
       runs: 3,
       keep: false,
       uncalibrated: false,
+      maxUsd: 5,
     })
+    expect(
+      parseArgs('--label a --expect-model m --max-usd 2.5'.split(' ')),
+    ).toMatchObject({ maxUsd: 2.5 })
     expect(
       parseArgs(
         '--label a --expect-model m --requests quiz,booking --runs 1 --keep'.split(' '),
@@ -606,6 +716,8 @@ describe('parseArgs', () => {
       ['--label', 'a', '--expect-model', 'm', '--runs', '0'],
       ['--label', 'a', '--expect-model', 'm', '--runs', 'two'],
       ['--label', 'a', '--expect-model', 'm', '--nope'],
+      ['--label', 'a', '--expect-model', 'm', '--max-usd', '0'],
+      ['--label', 'a', '--expect-model', 'm', '--max-usd', 'lots'],
       ['report'],
     ])
       expect(() => parseArgs(bad)).toThrow(/run\.ts (--label|report)/)

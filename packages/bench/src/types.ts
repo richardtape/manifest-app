@@ -124,6 +124,8 @@ export interface AppResult {
   request: Request['id']
   run: number
   slug: string
+  /** Our server's own, by which its trace and problems are found; null before it was begun. */
+  conversationId?: string | null
   outcome: 'checked' | 'not-built' | 'void'
   why: string | null
   checks: CheckResult[]
@@ -140,6 +142,8 @@ export interface AppResult {
   cannot: string | null
   makeSeconds: number
   makeUsd: number
+  /** Whether `makeUsd` was read. False: 0 is not known to be true. Absent in older files. */
+  spendRead?: boolean
   checkSeconds: number
   checkUsd: number
 }
@@ -147,10 +151,24 @@ export interface AppResult {
 export interface RunFile {
   runId: string
   startedAt: string
+  /** How many apps were to be made. Absent in older files, as `ended` is. */
+  planned?: number
+  /** Written last: a file with `planned` and without this is of a run that was cut short. */
+  ended?: 'finished' | 'stopped by hand' | 'budget' | "the day's limit" | 'max-usd'
   setup: {
     label: string
     model: string
+    /** The group the intake key names; `intakeResolvesTo` is what LiteLLM says answers it. */
     intakeModel: string
+    intakeResolvesTo?: string[]
+    /** Of each group, what LiteLLM answers with when it fails; null when it did not say. */
+    fallbacks?: Record<string, string[] | null>
+    /** The checkout our server on 7105 runs from, and whether its packages/server was changed. */
+    server?: { from: string; commit: string; dirty: boolean }
+    /** Manifest's commit. */
+    manifest?: string
+    /** Of persona.ts, which answers the product's questions. */
+    personaSha?: string
     harness: string
     blueprint: string
     packSha: string

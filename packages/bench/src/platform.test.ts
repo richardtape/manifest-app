@@ -57,6 +57,15 @@ describe('readSpend', () => {
         by: group,
       })
     })
+  it('allows the group it is told of, which the intake session named, and no other', () => {
+    const rows = [row('10:10:00', 'ubc-luna', 0.1), row('10:30:00', 'ubc-terra', 0.2)]
+    expect(readSpend(rows.slice(0, 1), from, to).fellBack).toBe(true)
+    expect(readSpend(rows.slice(0, 1), from, to, ['ubc-luna'])).toMatchObject({
+      usd: 0.1,
+      fellBack: false,
+    })
+    expect(readSpend(rows, from, to, ['ubc-luna'])).toMatchObject({ by: 'ubc-terra' })
+  })
   it('passes over a row with no group, and counts it', () => {
     const rows = [row('10:30:00', '', 0.1), { ...row('10:31:00', ''), model_group: null }]
     const spend = readSpend(rows, from, to)
@@ -675,6 +684,9 @@ interface World {
   fallback?: string
   networks?: number
   dirty?: boolean
+  /** What git says is changed in our server's checkout; null: nothing listens on 7105. */
+  server?: string | null
+  manifestDirty?: boolean
   /** What our own server's doctor answers. */
   doctor?: number
   /** A certificate Node does not trust. */
@@ -698,10 +710,11 @@ function world(w: World = {}, checker?: string) {
     if (url.endsWith('/api/__doctor'))
       return Response.json({ name: 'manifest-app' }, { status: w.doctor ?? 200 })
     if (url.includes('/fallback/')) {
-      expect(url).toBe(
-        'http://127.0.0.1:7106/fallback/default-chat-large?fallback_type=general',
+      expect(url).toMatch(
+        /^http:\/\/127\.0\.0\.1:7106\/fallback\/default-chat(-large)?\?fallback_type=general$/,
       )
       expect(JSON.stringify(init?.headers)).toContain('sk-master-secret')
+      if (!url.includes('-large')) return new Response('{}', { status: 404 })
       if (typeof w.inForce === 'number') return new Response('{}', { status: w.inForce })
       return Response.json({ fallback_models: w.inForce ?? ['ubc-terra'] })
     }
@@ -713,6 +726,7 @@ function world(w: World = {}, checker?: string) {
             litellm_params: { model: `openai/${w.large ?? 'gpt-6.2-sol'}` },
           },
           { model_name: 'ubc-terra', litellm_params: { model: 'openai/gpt-6.1-terra' } },
+          { model_name: 'default-chat', litellm_params: { model: 'openai/gpt-6-luna' } },
         ],
       })
     return new Response('{"error":"Bearer gw-secret was refused"}', {
@@ -737,6 +751,21 @@ function world(w: World = {}, checker?: string) {
     env: { LITELLM_MASTER_KEY: 'sk-master-secret', UBC_AI_GATEWAY_API_KEY: 'gw-secret' },
     run: (command, args) => {
       if (command === 'docker') return 'n\n'.repeat(w.networks ?? 5)
+      if (command === 'lsof') {
+        // As lsof does when it finds nothing.
+        if (w.server === null) throw new Error('Command failed: lsof')
+        if (args.includes('cwd')) return 'p62655\nfcwd\nn/live/packages/server\n'
+        return '62655\n'
+      }
+      const [flag, dir] = args
+      if (flag === '-C' && dir!.startsWith('/live')) {
+        if (args.includes('--show-toplevel')) return '/live\n'
+        if (!args.includes('status')) return 'beef123\n'
+        expect(args).toContain('packages/server')
+        return w.server ?? ''
+      }
+      if (flag === '-C')
+        return args.includes('status') ? (w.manifestDirty ? ' M a\n' : '') : 'feed456\n'
       return args.includes('status') ? (w.dirty ? ' M a.ts\n' : '') : 'abc1234\n'
     },
     readText: (path) => {
@@ -781,6 +810,33 @@ describe('preflight', () => {
     expect(JSON.stringify([setup, logs])).not.toContain('secret')
   })
 
+  it('says which product makes the apps', async () => {
+    const setup = await preflight('gpt-6.2-sol', world().o)
+    expect(setup).toMatchObject({
+      server: { from: '/live', commit: 'beef123', dirty: false },
+      manifest: 'feed456',
+      intakeResolvesTo: ['gpt-6-luna'],
+      fallbacks: {
+        'default-chat-large': ['ubc-terra (gpt-6.1-terra)'],
+        'default-chat': [],
+      },
+    })
+    expect(setup.personaSha).toMatch(/^[0-9a-f]{64}$/)
+    const dirty = await preflight('gpt-6.2-sol', world({ manifestDirty: true }).o)
+    expect(dirty.manifest).toBe('feed456+dirty')
+  })
+
+  it('counts the apps to be kept, and the one being made, among the networks', async () => {
+    const said = (networks: number, keeps: number) =>
+      preflight('gpt-6.2-sol', { ...world({ networks }).o, keeps }).then(
+        () => 'passed',
+        (error: Error) => error.message,
+      )
+    expect(await said(30, 4)).toBe('passed')
+    expect(await said(31, 4)).toMatch(/31 Docker networks.*5 more/)
+    expect(await said(35, 0)).toBe('passed')
+  })
+
   it('marks a dirty tree', async () => {
     const { o } = world({ dirty: true })
     expect((await preflight('gpt-6.2-sol', o)).harness).toBe('abc1234+dirty')
@@ -807,6 +863,12 @@ describe('preflight', () => {
     ['checker = the model', {}, /checker: .* model being tested/, 'gpt-6.2-sol'],
     ['checker = the fallback model', {}, /checker: .* fallback/, 'gpt-6.1-terra'],
     ['checker = the fallback group', {}, /checker: .* fallback/, 'ubc-terra'],
+    ['nothing on 7105', { server: null }, /our server on 7105/],
+    [
+      'our server from a changed checkout',
+      { server: ' M packages/server/src/app.ts\n' },
+      /packages\/server.*\/live/,
+    ],
     ['too many networks', { networks: 36 }, /36 Docker networks/],
   ]
   for (const [name, w, message, checker] of cases)

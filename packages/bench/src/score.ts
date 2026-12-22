@@ -55,6 +55,21 @@ export const neverJudged = (check: Pick<CheckResult, 'result' | 'evidence'>): bo
   check.result === 'fail' &&
   NEVER_JUDGED.some((words) => check.evidence.startsWith(words))
 
+/** `scenario.ts`'s words for a set-up that ended `unclear`, and so stopped the app. */
+const STUCK = /^not reached: (\S+) \(it ended unclear: ([\s\S]*)\)$/
+
+/**
+ * The set-up that the checker could not finish, or null. It may be the app's fault or the
+ * checker's: nobody knows until a person reads it. The app does not work all the same.
+ */
+export function stuckAt(app: AppResult): { id: string; evidence: string } | null {
+  for (const check of app.checks) {
+    const found = STUCK.exec(check.evidence)
+    if (found && neverJudged(check)) return { id: found[1]!, evidence: found[2]! }
+  }
+  return null
+}
+
 /** At least one must check, and every one of them passed: `unclear` does not pass. */
 export function works(app: AppResult): boolean {
   const musts = app.checks.filter((check) => check.must)
@@ -75,6 +90,29 @@ export const countOf = (
   which: (app: AppResult) => boolean,
 ): Count => ({ n: apps.filter((app) => which(app)).length, of: apps.length })
 
+/** Of all the counted apps' checks. One never reached did not pass, and is told apart. */
+export function checksPassed(apps: AppResult[]): { passed: Count; notReached: number } {
+  const checks = counted(apps).flatMap((app) => app.checks)
+  return {
+    passed: {
+      n: checks.filter((one) => one.result === 'pass').length,
+      of: checks.length,
+    },
+    notReached: checks.filter(neverJudged).length,
+  }
+}
+
+/** What an app spent is not known: an older file has 0 for every void app, unread. */
+const spendUnread = (app: AppResult): boolean =>
+  app.spendRead === false ||
+  (app.spendRead === undefined && app.outcome === 'void' && app.makeUsd === 0)
+
+/** To make and to check, of every app, void ones included: money is spent on those too. */
+export const spent = (apps: AppResult[]): { usd: number; unread: number } => ({
+  usd: apps.reduce((sum, app) => sum + app.makeUsd + app.checkUsd, 0),
+  unread: apps.filter(spendUnread).length,
+})
+
 /**
  * What of a `why` is the model's own doing. Named here, so that anything else, what we have
  * not met yet included, voids the app and is never scored.
@@ -82,9 +120,15 @@ export const countOf = (
 const MODELS_OWN =
   /^((stalled|tries|runaway|cannot|detail)(:|$)|(moves|conflict|asked-for-a-secret|deadline|no-free-name)$|refused:(MODEL_ANSWER_INVALID|MODEL_STALLED|MODEL_TOO_LONG)(:|$))/
 
+const DAYS_LIMIT = /INTAKE_DAILY_LIMIT_REACHED/
+
+/** Which of the two it was that `stopsRun`. */
+export const limitOf = (why: string): 'budget' | "the day's limit" =>
+  DAYS_LIMIT.test(why) ? "the day's limit" : 'budget'
+
 /** A budget or a day's limit is spent: making the app again, or the next one, cannot help. */
 export const stopsRun = (why: string): boolean =>
-  why === 'month' || /BUDGET_EXHAUSTED|INTAKE_DAILY_LIMIT_REACHED/.test(why)
+  why === 'month' || /BUDGET_EXHAUSTED/.test(why) || DAYS_LIMIT.test(why)
 
 /** Why a making voids its app, or null when what came of it is the app's own. */
 export function voidedMake(

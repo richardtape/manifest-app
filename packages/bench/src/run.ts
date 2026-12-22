@@ -2,7 +2,7 @@
  * THE COMMAND: makes each request's app, uses it, and records what happened.
  *
  *   node packages/bench/src/run.ts --label <name> --expect-model gpt-6.2-sol
- *        [--requests reflections,booking] [--runs 3] [--keep]
+ *        [--requests reflections,booking] [--runs 3] [--keep] [--max-usd 5]
  *   node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 2]
  *   node packages/bench/src/run.ts report <results/*.json…>
  *
@@ -53,7 +53,7 @@ import {
 } from './platform.ts'
 import { report } from './report.ts'
 import type { runSteps } from './scenario.ts'
-import { stopsRun, voidedMake } from './score.ts'
+import { limitOf, spent, stopsRun, voidedMake } from './score.ts'
 import type { AppResult, MakeRequest, Request, RunFile } from './types.ts'
 import { looks, usable } from './usable.ts'
 
@@ -63,6 +63,8 @@ const BENCH = dirname(dirname(fileURLToPath(import.meta.url)))
 const DATA = join(BENCH, '../../.data/bench')
 /** A void app is made again twice. */
 const ATTEMPTS = 3
+/** What a run may spend unless told otherwise: Rich is asked before more. */
+const MAX_USD = 5
 /** Rows of the build's own calls may start this long after it ends. */
 const AFTER_BUILD_MS = 20_000
 /** A page that does not answer is waited for no longer than this to be measured. */
@@ -71,7 +73,7 @@ const MEASURE_MS = 60_000
 // ---- the command line ----
 
 const RUN_FORM =
-  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--uncalibrated]'
+  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--max-usd 5] [--uncalibrated]'
 const CALIBRATE_FORM =
   'node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 1 to 4]'
 const REPORT_FORM = 'node packages/bench/src/run.ts report <results/*.json…>'
@@ -83,7 +85,9 @@ export type Command =
       expectModel: string
       requests: Request['id'][]
       runs: number
+      /** Leave the first run of each request up. */
       keep: boolean
+      maxUsd: number
       /** Run even though the checker has not met its bar. */
       uncalibrated: boolean
     }
@@ -111,6 +115,7 @@ export function parseArgs(argv: string[]): Command {
             requests: text,
             runs: text,
             keep: { type: 'boolean' },
+            'max-usd': text,
             uncalibrated: { type: 'boolean' },
           },
     }).values
@@ -135,8 +140,20 @@ export function parseArgs(argv: string[]): Command {
   if (!expectModel) throw wrong('give --expect-model')
   const runs = Number(values['runs'] ?? 3)
   if (!Number.isInteger(runs) || runs < 1) throw wrong('--runs is a whole number above 0')
+  const maxUsd = Number(values['max-usd'] ?? MAX_USD)
+  if (!Number.isFinite(maxUsd) || maxUsd <= 0)
+    throw wrong('--max-usd is a number of dollars above 0')
   const uncalibrated = values['uncalibrated'] === true
-  return { command: 'run', label, expectModel, requests, runs, keep, uncalibrated }
+  return {
+    command: 'run',
+    label,
+    expectModel,
+    requests,
+    runs,
+    keep,
+    maxUsd,
+    uncalibrated,
+  }
 }
 
 const KEYS = ['UBC_AI_GATEWAY_API_KEY', 'LITELLM_MASTER_KEY'] as const
@@ -226,7 +243,8 @@ export function launchKeeping<T>(
 // ---- the flow ----
 
 export interface Deps {
-  preflight(apps: number): Promise<RunFile['setup']>
+  /** `keeps`: how many of the `apps` will be left running. */
+  preflight(apps: number, keeps: number): Promise<RunFile['setup']>
   sweep(): Promise<string[]>
   requests: Record<Request['id'], MakeRequest>
   /** A new one for each app, so that what it spent is that app's. */
@@ -235,12 +253,14 @@ export interface Deps {
     words: string
     answer: Parameters<typeof makeApp>[0]['answer']
     log(line: string): void
+    onConversation(conversationId: string): void
     onSlug(slug: string): void
     onProject(projectId: string): void
   }): Promise<Made>
   /** Whether the checker has met its bar for these requests' checks, from what was saved. */
   calibration(requests: Request['id'][]): Promise<Calibrated>
-  spend(from: Date, to: Date): Promise<Spend>
+  /** `also`: groups that may answer beside the usual ones. */
+  spend(from: Date, to: Date, also: string[]): Promise<Spend>
   traceFellBack(conversationId: string): boolean
   /** `name` is the app's own folder for pictures. */
   context(o: { address: string; name: string }): BenchContext
@@ -367,13 +387,13 @@ interface Slot {
   attempt: number
 }
 
-/** One making of one app, used and removed. `limit` says the whole run is to stop. */
+/** One making of one app, used and removed. `limit` says that, and why, the whole run is to stop. */
 async function attempt(
   deps: Deps,
   { id, run, attempt }: Slot,
   keep: boolean,
   setup: RunFile['setup'],
-): Promise<{ result: AppResult; limit: boolean }> {
+): Promise<{ result: AppResult; limit: ReturnType<typeof limitOf> | null }> {
   const { stop } = deps
   const name = `${id}-${run}-${attempt}`
   const say = (line: string) => deps.log(`${id} run ${run}: ${line}`)
@@ -390,6 +410,7 @@ async function attempt(
     request: id,
     run,
     slug: '',
+    conversationId: null,
     outcome: 'void',
     why: null,
     checks: [],
@@ -403,6 +424,7 @@ async function attempt(
     cannot: null,
     makeSeconds: 0,
     makeUsd: 0,
+    spendRead: false,
     checkSeconds: 0,
     checkUsd: 0,
   }
@@ -412,6 +434,20 @@ async function attempt(
     result.why = why
   }
   const began = deps.now()
+  /** When the making ended, however it did. */
+  let ended: number | null = null
+
+  /** What it spent, once the rows of its last calls can be there. */
+  async function readSpent(race: <T>(work: () => Promise<T>) => Promise<T>) {
+    const until = (ended ?? deps.now()) + AFTER_BUILD_MS
+    await race(() => deps.sleep(Math.max(0, until - deps.now())))
+    const spend = await race(() =>
+      deps.spend(new Date(began), new Date(until), [setup.intakeModel]),
+    )
+    result.makeUsd = spend.usd
+    result.spendRead = true
+    return spend
+  }
 
   async function makeAndCheck() {
     const made = await stop.race(() =>
@@ -419,6 +455,7 @@ async function attempt(
         words: request.words,
         answer: person.answer,
         log: (line) => deps.note(name, line),
+        onConversation: (made) => (result.conversationId = made),
         onSlug(slug) {
           // A throw here makes no project: nothing is begun after Ctrl-C.
           if (stop.stopped()) throw new Interrupted('stopped by Ctrl-C')
@@ -432,11 +469,12 @@ async function attempt(
         },
       }),
     )
-    const built = deps.now()
+    const built = (ended = deps.now())
     result.makeSeconds = Math.round((built - began) / 1000)
     projectId = made.projectId ?? projectId
     result.slug = made.slug ?? result.slug
     Object.assign(result, {
+      conversationId: made.conversationId,
       retries: made.retries,
       firstName: made.firstName,
       starter: made.starter,
@@ -448,10 +486,7 @@ async function attempt(
     if (ours !== null) return voided(ours)
 
     const reading = deps.now()
-    const until = built + AFTER_BUILD_MS
-    await stop.race(() => deps.sleep(Math.max(0, until - deps.now())))
-    const spend = await stop.race(() => deps.spend(new Date(began), new Date(until)))
-    result.makeUsd = spend.usd
+    const spend = await readSpent(stop.race)
     const unnamed = spend.unnamed ? `, ${spend.unnamed} rows with no group` : ''
     say(`spend $${spend.usd.toFixed(2)}, read in ${took(deps.now() - reading)}${unnamed}`)
     if (spend.fellBack) return voided(`a fallback answered: ${spend.by}`)
@@ -490,13 +525,16 @@ async function attempt(
     }
   }
 
-  let limit = false
   try {
     await makeAndCheck()
   } catch (error) {
+    ended ??= deps.now()
     voided(error instanceof Interrupted ? error.message : reason(error))
   }
-  limit = result.why !== null && result.outcome === 'void' && stopsRun(result.why)
+  const limit =
+    result.why !== null && result.outcome === 'void' && stopsRun(result.why)
+      ? limitOf(result.why)
+      : null
   result.checkUsd = judge.spent()
   setup.checkerRefusals += judge.refused()
   setup.checkerAnsweredBy = [
@@ -505,7 +543,7 @@ async function attempt(
   if (result.outcome === 'void') say(`void (${result.why})`)
 
   // Only an app there is something to look at, of a run that was let finish.
-  if (keep && result.outcome === 'checked' && !stop.stopped()) {
+  if (keep && run === 1 && result.outcome === 'checked' && !stop.stopped()) {
     if (projectId !== null) {
       // With no line, no sweep removes it.
       deps.slugs.forget(result.slug)
@@ -523,6 +561,18 @@ async function attempt(
   } else if (stop.stopped() && result.slug) {
     say(`left ${result.slug} for the next run's sweep, if its project was made`)
   }
+
+  // A void app spent money too. After its removal, which ends what may still be answering it,
+  // and also after Ctrl-C.
+  if (!result.spendRead) {
+    say('reading what it spent, which takes about 40 s')
+    try {
+      const { usd } = await readSpent((work) => work())
+      say(`spend $${usd.toFixed(2)}`)
+    } catch (error) {
+      say(`its spend could not be read: ${reason(error)}`)
+    }
+  }
   return { result, limit }
 }
 
@@ -532,6 +582,7 @@ export async function runBench(
     requests: Request['id'][]
     runs: number
     keep: boolean
+    maxUsd: number
     uncalibrated?: boolean
   },
   deps: Deps,
@@ -548,18 +599,38 @@ export async function runBench(
       )
     deps.log(`${why}: going on, as --uncalibrated says`)
   }
+  const planned = o.requests.length * o.runs
+  const keeps = o.keep ? o.requests.length : 0
   const setup = {
-    ...(await deps.stop.race(() => deps.preflight(o.requests.length * o.runs))),
+    ...(await deps.stop.race(() => deps.preflight(planned, keeps))),
     calibrated,
   }
   for (const line of await deps.stop.race(() => deps.sweep())) deps.log(line)
-  const run: RunFile = { runId: o.runId, startedAt, setup, apps: [] }
+  const run: RunFile = { runId: o.runId, startedAt, planned, setup, apps: [] }
+  const finish = (ended: NonNullable<RunFile['ended']>, code: number) => {
+    run.ended = ended
+    deps.write(run)
+    return { run, code }
+  }
+  /** Why one more app may not be made: the dearest so far is what the next is taken to cost. */
+  function tooDear(): string | null {
+    const { usd, unread } = spent(run.apps)
+    const dearest = Math.max(0, ...run.apps.map((app) => app.makeUsd + app.checkUsd))
+    const sofar = usd + unread * dearest
+    if (sofar < o.maxUsd && sofar + dearest <= o.maxUsd) return null
+    return `it has spent $${sofar.toFixed(2)}, the next app may cost $${dearest.toFixed(2)}, and it may spend --max-usd ${o.maxUsd}`
+  }
   // Every request once, then every request again: a run stopped early still covers all.
   const slots = Array.from({ length: o.runs }, (_, at) =>
     o.requests.map((id) => ({ id, run: at + 1 })),
   ).flat()
   for (const slot of slots) {
     for (let n = 1; n <= ATTEMPTS && !deps.stop.stopped(); n++) {
+      const dear = tooDear()
+      if (dear) {
+        deps.log(`stopping the run: ${dear}`)
+        return finish('max-usd', 1)
+      }
       const { result, limit } = await attempt(
         deps,
         { ...slot, attempt: n },
@@ -570,13 +641,13 @@ export async function runBench(
       deps.write(run)
       if (limit) {
         deps.log(`stopping the run, which repeating cannot help: ${result.why}`)
-        return { run, code: 1 }
+        return finish(limit, 1)
       }
       if (result.outcome !== 'void') break
     }
-    if (deps.stop.stopped()) return { run, code: 130 }
+    if (deps.stop.stopped()) return finish('stopped by hand', 130)
   }
-  return { run, code: 0 }
+  return finish('finished', 0)
 }
 
 // ---- calibrating ----
@@ -797,10 +868,11 @@ async function realDeps(
           ? statSync(CALIBRATION).mtime.toISOString()
           : null,
       }),
-    preflight: (apps) =>
+    preflight: (apps, keeps) =>
       preflight(command.expectModel, {
         env: keys,
         apps,
+        keeps,
         label: command.label,
         owner: signedIn,
       }),
@@ -808,7 +880,7 @@ async function realDeps(
     requests: REQUESTS,
     gateway: () => gateway({ model: CHECKER, key: keys.UBC_AI_GATEWAY_API_KEY }),
     make: async (o) => makeApp({ ...o, owner: await signedIn() }),
-    spend: async (from, to) => readSpend(await spendRows(), from, to),
+    spend: async (from, to, also) => readSpend(await spendRows(), from, to, also),
     traceFellBack: (id) => traceFellBack(traceRows(id)),
     context: ({ address, name }) =>
       openContext({
@@ -853,6 +925,7 @@ async function realCalibration(
       requests: [],
       runs: 1,
       keep: false,
+      maxUsd: MAX_USD,
       uncalibrated: false,
     },
     'calibration',

@@ -36,7 +36,10 @@ const BENCH_SRC = dirname(fileURLToPath(import.meta.url))
 const SLUGS = join(BENCH_SRC, '../../../.data/bench/slugs.txt')
 export const CHECKER = 'qwen4-35b-a3b'
 const CAPABLE = 'default-chat-large'
-/** The only groups a run's calls may be answered by: none of the four apps uses AI. */
+/**
+ * The groups a run's calls may be answered by, beside the one its intake key names: none of
+ * the four apps uses AI.
+ */
 const ALLOWED = [CAPABLE, 'default-chat']
 /** docker, psql and git are waited for no longer than this. */
 const COMMAND_MS = 30_000
@@ -153,7 +156,14 @@ export interface Spend {
 const utc = (time: string) =>
   Date.parse(/(Z|[+-]\d\d(:?\d\d)?)$/.test(time) ? time : `${time.replace(' ', 'T')}Z`)
 
-export function readSpend(rows: SpendRow[], from: Date, to: Date): Spend {
+export function readSpend(
+  rows: SpendRow[],
+  from: Date,
+  to: Date,
+  /** Groups allowed beside the usual ones. */
+  also: string[] = [],
+): Spend {
+  const allowed = [...ALLOWED, ...also]
   const window = rows.filter((row) => {
     const at = utc(row.startTime)
     return at >= from.getTime() && at <= to.getTime()
@@ -162,7 +172,7 @@ export function readSpend(rows: SpendRow[], from: Date, to: Date): Spend {
     ...new Set(
       window
         .map((row) => row.model_group ?? '')
-        .filter((group) => group !== '' && !ALLOWED.includes(group)),
+        .filter((group) => group !== '' && !allowed.includes(group)),
     ),
   ]
   return {
@@ -630,6 +640,8 @@ export interface PreflightOptions {
   log?: (line: string) => void
   /** How many apps the run will make. */
   apps?: number
+  /** How many of them will be left running. */
+  keeps?: number
   label?: string
   checker?: string
 }
@@ -696,6 +708,7 @@ export const DOES_NOT_DECIDE = [
   'calibrate',
   'usable',
   'persona',
+  'rests-on',
   'types',
 ]
 
@@ -745,12 +758,58 @@ export async function platformUp(o: PreflightOptions = {}): Promise<void> {
 
 export function networksFree(
   run: (command: string, args: string[]) => string = commandOutput,
+  /** Apps to be left running, each with a network of its own. */
+  keeps = 0,
 ): void {
   const networks = run('docker', ['network', 'ls', '-q']).split('\n').filter(Boolean)
-  if (networks.length >= MOST_NETWORKS)
+  // Beside those kept there is the one being made. With none kept, the limit allows for it.
+  const more = keeps ? keeps + 1 : 0
+  if (networks.length + more >= MOST_NETWORKS)
     throw new Error(
-      `run manifest's cleanup scripts: there are ${networks.length} Docker networks, and a run needs fewer than ${MOST_NETWORKS}`,
+      `run manifest's cleanup scripts${more ? ', or leave out --keep' : ''}: there are ${networks.length} Docker networks${more ? `, this run adds ${more} more` : ''}, and a run needs fewer than ${MOST_NETWORKS}`,
     )
+}
+
+/** The checkout whose code answers on 7105, by the directory its process was started in. */
+function serverCheckout(
+  run: (command: string, args: string[]) => string,
+): NonNullable<RunFile['setup']['server']> {
+  let cwd: string | undefined
+  try {
+    const pid = run('lsof', ['-nP', '-tiTCP:7105', '-sTCP:LISTEN']).split('\n')[0]!
+    cwd = /^n(.+)$/m.exec(run('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn']))?.[1]
+  } catch {
+    // lsof fails when it finds nothing: told below.
+  }
+  if (!cwd)
+    throw new Error(
+      'start our server on 7105 as this user: lsof does not say which checkout it runs from',
+    )
+  const git = (dir: string, ...args: string[]) => run('git', ['-C', dir, ...args]).trim()
+  const from = git(cwd, 'rev-parse', '--show-toplevel')
+  const changed = git(
+    from,
+    'status',
+    '--porcelain',
+    '--untracked-files=no',
+    '--',
+    'packages/server',
+  )
+  if (changed)
+    throw new Error(
+      `commit or undo the changes to packages/server in ${from}, which our server on 7105 runs from: no commit would say what made the apps`,
+    )
+  return { from, commit: git(from, 'rev-parse', '--short', 'HEAD'), dirty: false }
+}
+
+/** A checkout's commit. As `git describe --dirty`: an untracked file does not make it dirty. */
+function commitOf(
+  run: (command: string, args: string[]) => string,
+  dir: string[] = [],
+): string {
+  const commit = run('git', [...dir, 'rev-parse', '--short', 'HEAD']).trim()
+  const status = ['status', '--porcelain', '--untracked-files=no']
+  return run('git', [...dir, ...status]).trim() ? `${commit}+dirty` : commit
 }
 
 /** Throws at the first thing wrong, naming the one thing to do; else what the run is made with. */
@@ -767,6 +826,7 @@ export async function preflight(
     owner = () => signIn({ app: EDGE, user: 'colleague' }),
     log = console.log,
     apps = 12,
+    keeps = 0,
     label = '',
     checker = CHECKER,
   } = o
@@ -778,6 +838,7 @@ export async function preflight(
   }
 
   await platformUp(o)
+  const server = serverCheckout(run)
 
   const masterKey = needed('LITELLM_MASTER_KEY')
   const info = await reach('LiteLLM on 7106', `${LITELLM}/model/info`, {
@@ -797,12 +858,12 @@ export async function preflight(
       `point ${CAPABLE} at ${expectModel}: it names ${capable.join(', ') || 'nothing'}`,
     )
 
-  /** What LiteLLM answers the capable model with now; null when it does not say. */
-  async function fallbackInForce(): Promise<string[] | null> {
+  /** What LiteLLM answers `group` with now, when it fails; null when it does not say. */
+  async function fallbackInForce(group: string): Promise<string[] | null> {
     try {
       const answer = await reach(
         'LiteLLM on 7106',
-        `${LITELLM}/fallback/${CAPABLE}?fallback_type=general`,
+        `${LITELLM}/fallback/${encodeURIComponent(group)}?fallback_type=general`,
         { headers: { authorization: `Bearer ${masterKey}` } },
       )
       // LiteLLM's way of saying that there is none.
@@ -848,13 +909,13 @@ export async function preflight(
 
   if (bare(checker) === expectModel)
     throw new Error(`choose another checker: ${checker} is the model being tested`)
-  const fallbacks = (await fallbackInForce()) ?? fallbackSet()
+  const fallbacks = (await fallbackInForce(CAPABLE)) ?? fallbackSet()
   if (fallbacks.flatMap((name) => [name, ...modelsOf(name)]).includes(checker))
     throw new Error(
       `choose another checker: ${checker} is the capable model's fallback (${fallbacks.join(', ')})`,
     )
 
-  networksFree(run)
+  networksFree(run, keeps)
 
   // An app is made up to three times, and each making takes a session and one more for each of
   // up to two refusals: nine. This check takes one.
@@ -875,15 +936,27 @@ export async function preflight(
     `/v1/blueprints/${encodeURIComponent(blueprint)}/knowledge-pack`,
   )) as { files: { path: string; content: string }[] }
 
-  const commit = run('git', ['rev-parse', '--short', 'HEAD']).trim()
-  // As `git describe --dirty`: an untracked file does not make the tree dirty.
-  const dirty = run('git', ['status', '--porcelain', '--untracked-files=no']).trim()
+  const named = (groups: string[] | null) =>
+    groups?.map((group) => {
+      const models = modelsOf(group)
+      return models.length ? `${group} (${models.join(', ')})` : group
+    }) ?? null
 
   return {
     label,
     model: expectModel,
     intakeModel,
-    harness: dirty ? `${commit}+dirty` : commit,
+    intakeResolvesTo: modelsOf(intakeModel),
+    fallbacks: {
+      [CAPABLE]: named(fallbacks),
+      ...(intakeModel === CAPABLE
+        ? {}
+        : { [intakeModel]: named(await fallbackInForce(intakeModel)) }),
+    },
+    server,
+    manifest: commitOf(run, ['-C', MANIFEST]),
+    personaSha: sha([['persona.ts', readText(join(BENCH_SRC, 'persona.ts'))]]),
+    harness: commitOf(run),
     blueprint,
     packSha: sha(pack.files.map((file) => [file.path, file.content])),
     checker,
