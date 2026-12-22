@@ -200,11 +200,15 @@ function checkRows(placed: Placed, checks: CheckResult[], dir: string): string {
       const kind = [check.safety ? 'safety' : '', check.must ? '' : 'not required']
         .filter(Boolean)
         .join(', ')
+      const twin = placed.app.checks.filter((one) => one.says === check.says).length > 1
+      const rest = neverJudged(check)
+        ? '<td class="empty"></td>\n<td class="empty"></td>'
+        : `<td data-label="Evidence" class="evidence">${esc(check.evidence)}</td>
+<td data-label="Screenshots">${shots(check, dir) || '<span class="kind">none</span>'}</td>`
       return `<tr id="${checkId(placed, check)}">
 <td data-label="Result"><strong class="state ${told(check)}">${RESULTS[told(check)]}</strong></td>
-<th scope="row">${esc(check.says)}${kind ? ` <span class="kind">(${kind})</span>` : ''}</th>
-<td data-label="Evidence" class="evidence">${esc(evidenceOf(check))}</td>
-<td data-label="Screenshots">${(!neverJudged(check) && shots(check, dir)) || '<span class="kind">none</span>'}</td>
+<th scope="row">${esc(check.says)}${twin ? ` <span class="kind">(${esc(check.id)})</span>` : ''}${kind ? ` <span class="kind">(${kind})</span>` : ''}</th>
+${rest}
 </tr>`
     })
     .join('')
@@ -356,6 +360,23 @@ function byRun(
 const section = (id: string, title: string, body: string) =>
   `<section id="${id}"><h2>${title}</h2>${body}</section>`
 
+const UNRELIABLE = 'These scores are not to be relied on yet.'
+
+/** Whether a run's scores can be trusted at all, said beside them. */
+function bar(run: RunFile, runs: RunFile[]): string {
+  const { calibrated } = run.setup
+  const name = runs.length > 1 ? `${esc(runName(run, runs))}: ` : ''
+  if (calibrated === 'met')
+    return `<p>${name}The checker met its bar for these checks.</p>`
+  if (calibrated === undefined)
+    return `<p>${name}Whether the checker had met its bar was not recorded.</p>`
+  const what =
+    calibrated === 'not met'
+      ? 'did not meet its bar'
+      : 'had not been tried against its bar'
+  return `<p class="warning">${name}<strong>Warning:</strong> The checker ${what} for these checks. ${UNRELIABLE}</p>`
+}
+
 function headline(runs: RunFile[]): string {
   const voids = (run: RunFile) => summarise(run).voids.length
   return section(
@@ -381,7 +402,7 @@ function headline(runs: RunFile[]): string {
             ),
           ),
       ],
-    ])}<p class="noise">${NOISE}</p><p>An app works when every required check passed.</p>`,
+    ])}<p class="noise">${NOISE}</p>${runs.map((run) => bar(run, runs)).join('')}<p>An app works when every required check passed.</p>`,
   )
 }
 
@@ -644,6 +665,7 @@ thead th{background:var(--head)}
 tbody th{font-weight:600}
 .big{font-size:1.5rem;font-weight:700}
 .noise{font-weight:700}
+.warning{border:2px solid var(--maybe);border-radius:.25rem;padding:.5rem .75rem;font-weight:600}
 .state{border:1px solid currentColor;border-radius:.25rem;padding:0 .35rem;font-size:.85rem;white-space:nowrap;display:inline-block}
 .works,.pass{color:var(--good)}
 .broken,.unbuilt,.fail{color:var(--bad)}
@@ -668,6 +690,7 @@ summary{cursor:pointer;padding:.35rem 0}
 .shot img{width:9rem;height:6rem;object-fit:cover;object-position:top;border:1px solid var(--line);font-size:.75rem;overflow:hidden}
 .back{font-size:.9rem}
 @media (max-width:40rem){
+.checks td.empty{display:none}
 .wide th,.wide td{padding:.35rem .4rem}
 .state{white-space:normal}
 .checks,.checks tbody,.checks tr,.checks th,.checks td,.asked,.asked tbody,.asked tr,.asked th,.asked td{display:block;width:auto}

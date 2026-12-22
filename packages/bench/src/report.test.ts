@@ -626,4 +626,73 @@ describe('report', () => {
     expect(list).not.toContain('SAYS-NEVER')
     expect(list).not.toContain('SAYS-PLAIN')
   })
+
+  it.each([
+    ['met', 'The checker met its bar for these checks.', false],
+    ['not met', 'The checker did not meet its bar for these checks.', true],
+    [
+      'not tried',
+      'The checker had not been tried against its bar for these checks.',
+      true,
+    ],
+    [undefined, 'Whether the checker had met its bar was not recorded.', false],
+  ] as const)(
+    'says under the headline whether the checker met its bar: %s',
+    (calibrated, said_, warns) => {
+      const works_ = section(
+        report([run([app()], calibrated ? { calibrated } : {})]),
+        'works',
+      )
+      expect(works_).toContain(said_)
+      expect(works_.includes('These scores are not to be relied on yet.')).toBe(warns)
+      expect(works_.indexOf(said_)).toBeGreaterThan(works_.indexOf('1 of 1'))
+    },
+  )
+
+  it('says it for each run, by name', () => {
+    const works_ = section(
+      report([
+        run([app()], { calibrated: 'met' }),
+        run([app()], { label: 'luna', calibrated: 'not met' }),
+      ]),
+      'works',
+    )
+    expect(works_).toContain('baseline: The checker met its bar')
+    expect(works_).toContain('luna: Warning: The checker did not meet its bar')
+  })
+
+  it('gives a row nobody judged no empty boxes to scroll past', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({ result: 'fail', evidence: 'not reached: a (it ended fail: x)' }),
+          ],
+        }),
+      ]),
+    ])
+    const row = /<tr id="r0-a0-c0">[\s\S]*?<\/tr>/.exec(html)![0]
+    expect(words(row).match(/Not reached/g)).toHaveLength(1)
+    expect(words(row)).not.toContain('none')
+    expect(row.match(/<td class="empty"><\/td>/g)).toHaveLength(2)
+    expect(html).toContain('.checks td.empty{display:none}')
+  })
+
+  it('tells two checks with one sentence apart by their ids', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({ id: 'two-for-a', says: 'SAME', result: 'fail' }),
+            check({ id: 'two-for-b', says: 'SAME', result: 'fail' }),
+            check({ id: 'alone', says: 'OTHER' }),
+          ],
+        }),
+      ]),
+    ])
+    const text = words(html)
+    expect(text).toContain('SAME (two-for-a)')
+    expect(text).toContain('SAME (two-for-b)')
+    expect(text).not.toContain('(alone)')
+  })
 })
