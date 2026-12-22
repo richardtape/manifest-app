@@ -62,6 +62,11 @@ export interface RunDetail {
   instanceId: string | null
   /** Decision 4: said once a round. */
   fallbackSaid: boolean
+  /**
+   * The slower model: whether the last answer of the round's, by its headers, was the fallback's: the
+   * next move is then shown what that model can read. Absent until one is heard.
+   */
+  smaller?: boolean
   /** How many of their messages and answers the lead has been shown. */
   heard: number
   /** On Try a different way: what failed, for the lead's view. */

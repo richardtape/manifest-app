@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { VIEW_CAP } from '../agents/lead.js'
 import { planMarkdown } from '../agents/plan.js'
 import { NO_DETAIL, roundOf } from '../api/round-state.js'
 import { createHub, type Hub } from '../api/events.js'
@@ -2560,6 +2561,80 @@ describe('the slower model: known at the headers', () => {
     ).toEqual([
       expect.objectContaining({ answered: null, fallback: true, stalled: 'quiet' }),
     ])
+  })
+})
+
+describe('the smaller model is shown what it can read (the slower model, Task 3)', () => {
+  // Three files the capable model reads at once, and the smaller one cannot. A read keeps its first
+  // path as the newest.
+  const big = Object.fromEntries(
+    ['oldest', 'middle', 'newest'].map((name) => [
+      `routes/${name}.js`,
+      `// ${name}\n${'x'.repeat(20_000)}\n// the end of ${name}\n`,
+    ]),
+  )
+  const NOT_SHOWN =
+    /Read or written, and not shown for want of room: ([^\n]*)\. The files/
+  const whole = (prompt: string) =>
+    ['oldest', 'middle', 'newest'].filter((name) =>
+      prompt.includes(`// the end of ${name}`),
+    )
+
+  it('usual, fallback, usual: the move after the fallback is kept to its cap, and the one after that has everything again', async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('routes/newest.js', 'routes/middle.js', 'routes/oldest.js'),
+          read('server.js'),
+          read('package.json'),
+          read('manifest.yaml'),
+        ],
+      },
+      files: big,
+      fallback: (_agent, n) => n === 1,
+    })
+    await until(
+      () => leadPrompts(h).length === 5,
+      () => h.did,
+    )
+    const [first, second, afterFallback, afterUsual] = leadPrompts(h) as string[]
+    expect(first).not.toMatch(NOT_SHOWN)
+    // The move that fell back was sent the larger view: known, and left.
+    expect(whole(second!)).toEqual(['oldest', 'middle', 'newest'])
+    expect(second!.length).toBeGreaterThan(VIEW_CAP)
+    expect(afterFallback!.length).toBeLessThanOrEqual(VIEW_CAP)
+    expect(whole(afterFallback!)).not.toContain('oldest')
+    expect(NOT_SHOWN.exec(afterFallback!)?.[1]).toContain('routes/oldest.js')
+    // The plan and the last move, whole, whatever gave way.
+    expect(afterFallback).toContain(PLAN.itKeeps)
+    expect(afterFallback).toContain('Your last move (read)')
+    expect(whole(afterUsual!)).toEqual(['oldest', 'middle', 'newest'])
+    expect(afterUsual).not.toMatch(NOT_SHOWN)
+    // Said once, though the next moves were the usual one's.
+    expect(said(h, id).filter((m) => m.kind === 'fallback')).toHaveLength(1)
+  })
+
+  it('Carry on after it stopped: still the smaller view, until an answer says otherwise', async () => {
+    const received = { chars: 12, firstWordMs: 5, ms: 90, longestQuietMs: 85 }
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('routes/newest.js', 'routes/middle.js', 'routes/oldest.js'),
+          new ModelError('MODEL_STALLED', null, received, null, null, null, true),
+          read('server.js'),
+        ],
+      },
+      files: big,
+      fallback: (_agent, n) => n === 1,
+    })
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => leadPrompts(h).length === 4,
+      () => h.did,
+    )
+    expect(leadPrompts(h)[2]!.length).toBeLessThanOrEqual(VIEW_CAP)
+    expect(whole(leadPrompts(h)[3]!)).toEqual(['oldest', 'middle', 'newest'])
   })
 })
 
