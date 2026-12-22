@@ -124,8 +124,10 @@ describe('useConversation', () => {
       changed: ['youSee' as const],
     }
     const { result } = renderHook(() => useConversation('c-1', open))
-    last().send(state({ state: 'plan-ready' }, NOTHING_YET, { version: 2, plan }))
-    expect(result.current.plan).toEqual({ version: 2, plan })
+    last().send(
+      state({ state: 'plan-ready' }, NOTHING_YET, { version: 2, plan, smaller: true }),
+    )
+    expect(result.current.plan).toEqual({ version: 2, plan, smaller: true })
     last().send({
       kind: 'refusal',
       code: 'MODEL_BUDGET_EXHAUSTED',

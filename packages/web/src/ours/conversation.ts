@@ -13,7 +13,16 @@ import type {
 import { useEffect, useState } from 'react'
 import { conversationEvents, type StreamSource } from './api.js'
 
-export type Step = { step: StepKey; state: 'now' | 'done' | 'halted' }
+/**
+ * `smaller`: the fallback is doing it, our usual model unreachable. `waiting`: neither can be reached, and
+ * our server tries again by itself; its problem's `reference`.
+ */
+export type Step = {
+  step: StepKey
+  state: 'now' | 'done' | 'halted' | 'waiting'
+  smaller?: true
+  reference?: string
+}
 
 export interface ConversationView {
   /** `byName`: its person's name (F6b D3), for whoever reads it. */
@@ -21,7 +30,7 @@ export interface ConversationView {
   /** Moments 3 and 4 so far: the understanding, the answers, the names, the blueprint. */
   intake?: Intake
   /** Moment 5: the latest plan and its version, once one is written. */
-  plan?: { version: number; plan: PlanView } | null
+  plan?: { version: number; plan: PlanView; smaller: boolean } | null
   /** Moment 6 (F3): the latest round of work, whole, once the plan is agreed. */
   round?: RoundView | null
   /** What every round said, oldest first. */
@@ -32,7 +41,7 @@ export interface ConversationView {
   /** Each step at its latest, in the order they began. */
   steps: Step[]
   /** Our code, and the reference the person may quote (Decision 11); whose allowance, if spent. */
-  refusal?: { code: string; reference: string; allowance?: Allowance }
+  refusal?: { code: string; reference: string; allowance?: Allowance; smaller?: true }
   /** Never a terminal "closed" while the page is mounted: a closed stream is reopened. */
   status: 'connecting' | 'live'
 }
@@ -57,7 +66,12 @@ function apply(view: ConversationView, frame: Progress): ConversationView {
         status: 'live',
       }
     case 'step': {
-      const step = { step: frame.step, state: frame.state }
+      const step: Step = {
+        step: frame.step,
+        state: frame.state,
+        ...(frame.smaller === undefined ? {} : { smaller: frame.smaller }),
+        ...(frame.reference === undefined ? {} : { reference: frame.reference }),
+      }
       const at = view.steps.findIndex((s) => s.step === frame.step)
       return {
         ...view,
@@ -74,6 +88,7 @@ function apply(view: ConversationView, frame: Progress): ConversationView {
           code: frame.code,
           reference: frame.reference,
           ...(frame.allowance === undefined ? {} : { allowance: frame.allowance }),
+          ...(frame.smaller === undefined ? {} : { smaller: frame.smaller }),
         },
       }
   }

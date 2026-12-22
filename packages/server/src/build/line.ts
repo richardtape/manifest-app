@@ -76,7 +76,7 @@ export function createLine(deps: {
     onBoot() {
       for (const projectId of store.waitingProjects()) advance(projectId)
     },
-    position: (conversation) => lineOf(store, conversation, hub.busy),
+    position: (conversation) => lineOf(store, conversation, hub.doing),
   }
 }
 

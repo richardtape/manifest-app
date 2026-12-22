@@ -6,10 +6,12 @@ import { assessmentStatements } from './assessment.js'
 import { keepingStatements } from './keeping.js'
 import { migrate } from './migrate.js'
 import { mintedStatements } from './minted.js'
+import { modelOutageStatements } from './model-outage.js'
 import { CREDENTIAL, runStatements } from './runs.js'
 import type {
   Conversation,
   ConversationState,
+  PlanBy,
   Problem,
   Sender,
   Store,
@@ -87,6 +89,7 @@ export function openStore(file: string): Store {
     ...keepingStatements(db, now),
     ...mintedStatements(db),
     ...assessmentStatements(db, now),
+    ...modelOutageStatements(db),
     rememberPerson(person) {
       db.prepare(
         `insert into persons (id, display_name, seen_at, email) values (?, ?, ?, ?)
@@ -339,14 +342,14 @@ export function openStore(file: string): Store {
       }))
     },
 
-    savePlan(conversationId, plan) {
+    savePlan(conversationId, plan, by = null) {
       const row = db
         .prepare(
-          `insert into plans (conversation_id, version, body, at)
-           select ?, coalesce(max(version), 0) + 1, ?, ? from plans where conversation_id = ?
+          `insert into plans (conversation_id, version, body, at, written_by)
+           select ?, coalesce(max(version), 0) + 1, ?, ?, ? from plans where conversation_id = ?
            returning version`,
         )
-        .get(conversationId, JSON.stringify(plan), now(), conversationId) as {
+        .get(conversationId, JSON.stringify(plan), now(), by, conversationId) as {
         version: number
       }
       return row.version
@@ -355,12 +358,13 @@ export function openStore(file: string): Store {
     latestPlan(conversationId) {
       const row = db
         .prepare(
-          'select version, body from plans where conversation_id = ? order by version desc limit 1',
+          'select version, body, written_by from plans where conversation_id = ? order by version desc limit 1',
         )
-        .get(conversationId) as { version: number; body: string } | undefined
+        .get(conversationId) as
+        { version: number; body: string; written_by: PlanBy } | undefined
       return row === undefined
         ? undefined
-        : { version: row.version, plan: JSON.parse(row.body) }
+        : { version: row.version, plan: JSON.parse(row.body), by: row.written_by }
     },
 
     agreedPlanOn(projectId, personId, before) {

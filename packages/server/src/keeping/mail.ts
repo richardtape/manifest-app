@@ -30,31 +30,40 @@ const TRYING_MS = 60 * MINUTE
 const waitMs = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms).unref())
 
-/** Sends one claimed email, and tries again until it goes or the hour is up. */
+/** Sends a message, and tries again until it goes or the hour is up: how many tries, and whether it went. */
+export async function trySending(
+  mailer: Mailer,
+  message: Parameters<Mailer['send']>[0],
+  wait: (ms: number) => Promise<void> = waitMs,
+): Promise<{ sent: boolean; tries: number }> {
+  let waited = 0
+  for (let tries = 1; ; tries++) {
+    try {
+      await mailer.send(message)
+      return { sent: true, tries }
+    } catch {
+      // Never logged: an address and its words are the person's.
+    }
+    if (waited >= TRYING_MS) return { sent: false, tries }
+    const next = Math.min(2 ** (tries - 1) * MINUTE, TRYING_MS - waited)
+    await wait(next)
+    waited += next
+  }
+}
+
+/** Sends one claimed email, and records how it ended. */
 async function send(
   store: Pick<Store, 'emailDone'>,
   mailer: Mailer,
   outgoing: Outgoing,
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
-  const message = {
-    to: outgoing.key.recipient,
-    subject: outgoing.subject,
-    text: outgoing.text,
-  }
-  let waited = 0
-  for (let tries = 1; ; tries++) {
-    try {
-      await mailer.send(message)
-      return store.emailDone(outgoing.key, 'sent', tries)
-    } catch {
-      // Never logged: an address and its words are the person's.
-    }
-    if (waited >= TRYING_MS) return store.emailDone(outgoing.key, 'failed', tries)
-    const next = Math.min(2 ** (tries - 1) * MINUTE, TRYING_MS - waited)
-    await wait(next)
-    waited += next
-  }
+  const { sent, tries } = await trySending(
+    mailer,
+    { to: outgoing.key.recipient, subject: outgoing.subject, text: outgoing.text },
+    wait,
+  )
+  store.emailDone(outgoing.key, sent ? 'sent' : 'failed', tries)
 }
 
 /** Claims, sends, and tries again for an hour, then `failed`. Never throws. */

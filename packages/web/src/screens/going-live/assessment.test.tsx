@@ -932,9 +932,9 @@ describe('[Send it to the Manifest team]', () => {
 
   it('held, and said why, while any question has no answer (FE-46 (ii): every gap answered)', async () => {
     show(DRAFTED)
-    await screen.findAllByRole('textbox')
+    // Said once our agent's answers are in, which is after the fields are drawn.
+    await screen.findByText(w.everyQuestion)
     expect((sendButton() as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(w.everyQuestion)).toBeTruthy()
     answerAll()
     expect((sendButton() as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByText(w.everyQuestion)).toBeNull()

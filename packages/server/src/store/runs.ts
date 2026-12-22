@@ -62,6 +62,16 @@ export interface RunDetail {
   instanceId: string | null
   /** Decision 4: said once a round. */
   fallbackSaid: boolean
+  /**
+   * Since when our models have not answered this round, and how many times we have tried again by
+   * ourselves: null once one gives a whole answer. Absent on a run that never waited for one.
+   */
+  away?: { since: string; tries: number } | null
+  /**
+   * What is left of the round's $2, from the end of a session a wait outlasted until the next has
+   * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.
+   */
+  capLeftUsd?: number | null
   /** How many of their messages and answers the lead has been shown. */
   heard: number
   /** On Try a different way: what failed, for the lead's view. */

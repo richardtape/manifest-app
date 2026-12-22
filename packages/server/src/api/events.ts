@@ -4,7 +4,7 @@ import type { Config } from '../config.js'
 import type { Conversation, Store } from '../store/db.js'
 import { guard } from './guard.js'
 import { intakeOf, planOf } from './intake-state.js'
-import { lineOf } from './line-state.js'
+import { lineOf, type Doing } from './line-state.js'
 import { pieceOf } from './piece-state.js'
 import { problem } from './problems.js'
 import type { Allowance, Progress } from './progress.js'
@@ -26,7 +26,7 @@ export interface Hub {
     personId?: string,
   ): () => void
   /**
-   * The steps at work now, each as its `now` frame (Review Focus 5): a connection made after a
+   * The steps at work now, or waiting to be, each as its last frame (Review Focus 5): a connection made after a
    * step began hears it, so a reconnect mid-step shows it working. After a restart there are
    * none, and the page offers Carry on.
    */
@@ -40,6 +40,11 @@ export interface Hub {
   /** True when this claim was the conversation's, and is now released. */
   unclaim(conversationId: string, claim: symbol): boolean
   busy(conversationId: string): boolean
+  /**
+   * What it is doing, for a chip and the line: work in flight, or `waiting`, a plan whose models
+   * cannot be reached, which carries on by itself: nobody's to press.
+   */
+  doing(conversationId: string): boolean | 'waiting'
   /**
    * F6 Decision 14: a page of THIS PERSON holds this conversation's stream. Since F6b (D3) a
    * colleague's page may hold it too, and that is not its person watching (the review's I1).
@@ -65,6 +70,12 @@ export function createHub(): Hub {
       return true
     },
     busy: (conversationId) => claims.has(conversationId),
+    doing: (conversationId) =>
+      [...(working.get(conversationId)?.values() ?? [])].some(
+        (frame) => frame.kind === 'step' && frame.state === 'waiting',
+      )
+        ? 'waiting'
+        : claims.has(conversationId),
     watched: (conversationId, personId) =>
       [...(listeners.get(conversationId) ?? [])].some(
         (listener) => readers.get(listener) === personId,
@@ -72,10 +83,17 @@ export function createHub(): Hub {
     publish(conversationId, frame) {
       if (frame.kind === 'step') {
         const now = working.get(conversationId) ?? new Map<string, Progress>()
-        if (frame.state === 'now') now.set(frame.step, frame)
+        if (frame.state === 'now' || frame.state === 'waiting') now.set(frame.step, frame)
         else now.delete(frame.step)
         if (now.size === 0) working.delete(conversationId)
         else working.set(conversationId, now)
+      }
+      // A plan's wait ends with its planning (Stop set it aside): no step says so.
+      if (frame.kind === 'state' && frame.conversation.state !== 'planning') {
+        const now = working.get(conversationId)
+        for (const [step, one] of now ?? [])
+          if (one.kind === 'step' && one.state === 'waiting') now?.delete(step)
+        if (now?.size === 0) working.delete(conversationId)
       }
       for (const listener of [...(listeners.get(conversationId) ?? [])]) listener(frame)
     },
@@ -100,7 +118,7 @@ export function createHub(): Hub {
 export function stateFrame(
   store: Store,
   conversation: Conversation,
-  busy: (conversationId: string) => boolean,
+  busy: Doing,
 ): Progress {
   const piece = pieceOf(store, conversation.id)
   return {
@@ -137,13 +155,13 @@ export function stateFrame(
  * app: their frames say who holds it, and whether it waits for them (F4 Decision 5).
  */
 export function publishState(hub: Hub, store: Store, conversation: Conversation): void {
-  hub.publish(conversation.id, stateFrame(store, conversation, hub.busy))
+  hub.publish(conversation.id, stateFrame(store, conversation, hub.doing))
   publishLine(hub, store, conversation.projectId, conversation.id)
 }
 
 /** Each waiting conversation of an app, told its place and its holder afresh. */
 export function publishLine(
-  hub: Pick<Hub, 'publish' | 'busy'>,
+  hub: Pick<Hub, 'publish' | 'doing'>,
   store: Store,
   projectId: string | null,
   except?: string,
@@ -151,7 +169,7 @@ export function publishLine(
   if (projectId === null) return
   for (const waiting of store.waitingOn(projectId))
     if (waiting.id !== except)
-      hub.publish(waiting.id, stateFrame(store, waiting, hub.busy))
+      hub.publish(waiting.id, stateFrame(store, waiting, hub.doing))
 }
 
 /**
@@ -170,6 +188,7 @@ export function publishRefusal(
     allowance,
     requestId = null,
     reason = null,
+    smaller = false,
   }: {
     conversation: Conversation
     code: string
@@ -177,6 +196,7 @@ export function publishRefusal(
     allowance?: Allowance | undefined
     requestId?: string | null
     reason?: string | null
+    smaller?: boolean
   },
   write?: (line: string) => void,
 ): string {
@@ -198,6 +218,7 @@ export function publishRefusal(
     code,
     reference,
     ...(allowance === undefined ? {} : { allowance }),
+    ...(smaller ? { smaller } : {}),
   })
   return reference
 }
@@ -247,7 +268,7 @@ export function registerEvents(
       })
       // THE STATE FIRST, then each change: nothing can be published between the two lines,
       // which run without a pause between them.
-      response.write(data(stateFrame(store, conversation, hub.busy)))
+      response.write(data(stateFrame(store, conversation, hub.doing)))
       for (const frame of hub.working(conversation.id)) response.write(data(frame))
       const unsubscribe = hub.subscribe(
         conversation.id,

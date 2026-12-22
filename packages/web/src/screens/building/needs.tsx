@@ -368,6 +368,13 @@ function needCard(
         </NeedsCard>
       )
     case 'unreachable':
+      // Rich, 2026-12-21: our server tries again by itself, so there is nothing to carry on; only Stop.
+      if (needs.resumes === true)
+        return (
+          <NeedsCard tone="waiting" said={words.paused} reference={reference}>
+            {stopHere(presses)}
+          </NeedsCard>
+        )
       return (
         <NeedsCard
           tone="waiting"
@@ -381,7 +388,15 @@ function needCard(
     case 'stalled':
       // F5 Decision 14: Carry on asks again (a retry re-pays, so it is theirs to press).
       return (
-        <NeedsCard tone="attention" said={words.stalled[needs.why]} reference={reference}>
+        <NeedsCard
+          tone="attention"
+          said={
+            needs.smaller
+              ? words.stalled.smaller(words.building.carryOn)
+              : words.stalled[needs.why]
+          }
+          reference={reference}
+        >
           {carryOn(presses)}
           {stopHere(presses)}
         </NeedsCard>

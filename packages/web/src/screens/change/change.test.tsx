@@ -274,7 +274,7 @@ function stage(
       kind: 'state',
       conversation: { ...CONVERSATION, byName: ME.displayName, ...conversation },
       intake: INTAKE,
-      plan: extra.plan ?? null,
+      plan: extra.plan == null ? null : { ...extra.plan, smaller: false },
       round: null,
       thread: [],
       piece: extra.piece === undefined ? PIECE : extra.piece,
@@ -1456,5 +1456,17 @@ describe('working on it together (F6b Task 7)', () => {
     expect(await screen.findByText(t.started(SAM.name))).toBeTruthy()
     expect(screen.queryByRole('button', { name: words.describe.carryOn })).toBeNull()
     expect(s.called('plan')).toEqual([])
+  })
+})
+
+describe('a change whose plan waits for our models (Rich, 2026-12-21)', () => {
+  it('Stop is there, and reaches our server', async () => {
+    const s = await conversation()
+    s.state({ state: 'planning' })
+    expect(screen.queryByRole('button', { name: words.building.stop })).toBeNull()
+    s.say({ kind: 'step', step: 'writing', state: 'waiting', reference: '0000-0C01' })
+    expect(screen.getByText(words.paused)).toBeTruthy()
+    await press(screen.getByRole('button', { name: words.building.stop }))
+    expect(s.called('stop')).toEqual([['c-2']])
   })
 })

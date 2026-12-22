@@ -9,7 +9,13 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import type { Conversation, Run, Store } from '../store/db.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
-import { lineOf, waitsOnOf, waitsOnOthersOf, waitsOnPerson } from './line-state.js'
+import {
+  lineOf,
+  waitsOnOf,
+  waitsOnOthersOf,
+  waitsOnPerson,
+  type Doing,
+} from './line-state.js'
 import { keepConversationToken, tokenIdOf } from './minted.js'
 import { secretNames } from './token-names.js'
 import type {
@@ -245,7 +251,7 @@ const NOT_THE_TOKENS = new Set([401, 403, 404])
 export function chipOf(
   conversation: Conversation,
   run: Run | undefined,
-  busy: boolean,
+  busy: ReturnType<Doing>,
   change: ChangeWaits = null,
 ): Chip {
   if (
@@ -267,6 +273,7 @@ export function chipOf(
       if (run?.status === 'stopped') return 'notyet'
       return waitsOnPerson(conversation, run, busy) ? 'attention' : 'working'
     case 'planning':
+      if (busy === 'waiting') return 'waiting'
       return busy ? 'working' : 'attention'
     default:
       return 'attention'
@@ -399,7 +406,7 @@ export function registerApps(
       return store
         .listConversationsOn(projectId, member ? null : who.person.id)
         .map((conversation): AppConversation => {
-          const busy = hub.busy(conversation.id)
+          const busy = hub.doing(conversation.id)
           const run = store.latestRun(conversation.id)
           return {
             id: conversation.id,
@@ -407,7 +414,7 @@ export function registerApps(
             state: conversation.state,
             chip: chipOf(conversation, run, busy, change),
             updatedAt: conversation.updatedAt,
-            line: lineOf(store, conversation, hub.busy),
+            line: lineOf(store, conversation, hub.doing),
             by: {
               id: conversation.personId,
               name: store.personName(conversation.personId),
@@ -415,7 +422,9 @@ export function registerApps(
             waitsOn:
               conversation.state === 'building'
                 ? (waitsOnOf(run, change) ?? waitsOnOthersOf(run))
-                : null,
+                : conversation.state === 'planning' && busy === 'waiting'
+                  ? 'model'
+                  : null,
           }
         })
     },

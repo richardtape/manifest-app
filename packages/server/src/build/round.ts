@@ -12,6 +12,7 @@ import { unionOf } from '../api/sensitive.js'
 import type { BuildStep, ConversationState, Needs } from '../api/progress.js'
 import { heardIn, NO_DETAIL, type RoundSaid } from '../api/round-state.js'
 import { Refused, type Work } from '../api/work.js'
+import { AGAIN_MS, AWAY_MS, waitFor as againIn } from '../model/again.js'
 import {
   ModelError,
   modelFor as mostCapable,
@@ -34,7 +35,12 @@ import { exitIncidentIn } from '../keeping/happenings.js'
 import { askAgent } from '../runtime/agent.js'
 import { run as runMoves, type Stop } from '../runtime/run.js'
 import type { ToolDef } from '../runtime/tool.js'
-import type { Trace, TraceEntry } from '../runtime/trace.js'
+import {
+  answerEntry,
+  cutShortEntry,
+  type Trace,
+  type TraceEntry,
+} from '../runtime/trace.js'
 import type { Conversation, Run, RunDetail, Store } from '../store/db.js'
 import { guards } from './guards.js'
 import { importsHold } from './imports.js'
@@ -97,13 +103,19 @@ export interface RoundDeps {
   /** F6b Task 9: what the manifest asks of the people who sign in, and production's registered. */
   details: Details
   stream: ProjectStream
-  /** The model on a session's key, which calls `onAnswer` with each answer paid for. */
+  /**
+   * The model on a session's key, which calls `onHeaders` as the gateway answers each attempt, and
+   * `onAnswer` with each answer paid for.
+   */
   modelFor: (
     session: { key: string; baseUrl: string; model: string },
     onAnswer: (answered: Answered) => void,
     /** Minors m60: aborted when the session ends (Stop): an answer still streaming is cut. */
     signal: AbortSignal,
+    onHeaders: (heard: { fallback: boolean }) => void,
   ) => Model
+  /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
+  fellBack?: (model: string) => boolean
   projects: Projects
   trace: Trace
   now: () => Date
@@ -111,9 +123,17 @@ export interface RoundDeps {
   signIn: SignIn
   /**
    * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
-   * stalled answer's spend (`SETTLE_MS`); a test shortens them.
+   * stalled answer's spend (`SETTLE_MS`); how long before each try of our own while no model answers
+   * (the last again and again), and how long we go on trying; a test shortens them.
    */
-  waits?: { pollMs: number; buildMs: number; draftMs: number; settleMs?: number }
+  waits?: {
+    pollMs: number
+    buildMs: number
+    draftMs: number
+    settleMs?: number
+    againMs?: number[]
+    awayMs?: number
+  }
 }
 
 /** Decision 9: 40 moves a step. */
@@ -138,11 +158,15 @@ const COST_EVERY_MS = 5_000
  */
 /** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
 const SETTLE_MS = 60_000
-const WAITS: NonNullable<RoundDeps['waits']> = {
+/** A session with less than this left is not one to start a try on. */
+const SESSION_LEFT_MS = 15 * 60_000
+export const WAITS: NonNullable<RoundDeps['waits']> = {
   pollMs: 30_000,
   buildMs: 15 * 60_000,
   draftMs: 5 * 60_000,
   settleMs: SETTLE_MS,
+  againMs: AGAIN_MS,
+  awayMs: AWAY_MS,
 }
 
 const NOTHING_COMMITTED =
@@ -169,7 +193,10 @@ type Ending =
       requestId: string | null
       /** Why a model's answers were refused, when that is what ended it: kept beside it too. */
       reason: string | null
+      /** An answer began, and is paid for, and broke off: theirs to ask again, never ours. */
+      brokeOff: boolean
     }
+type NeedsThem = Extract<Ending, { kind: 'needs' }>
 type Outcome = Ending | { kind: 'next' }
 
 const STOPPED: Ending = { kind: 'stopped' }
@@ -179,12 +206,14 @@ const needs = (
   code: string | null = null,
   requestId: string | null = null,
   reason: string | null = null,
+  brokeOff = false,
 ): Ending => ({
   kind: 'needs',
   needs: what,
   code,
   requestId,
   reason,
+  brokeOff,
 })
 
 /** What the round holds in memory for one conversation: its key and token never leave here. */
@@ -193,7 +222,11 @@ interface Live {
   projectId: string
   token: string
   run: Run
-  session: { id: string; model: Model } | null
+  session: { id: string; model: Model; startedAt: number; capUsd: number } | null
+  /** Our own next try, while no model answers. */
+  again: ReturnType<typeof setTimeout> | null
+  /** A try of our own is under way, and no model has answered it: what is shown is still the wait. */
+  trying: boolean
   /** Minors m60: aborts the session's model requests when it ends. */
   cut: AbortController | null
   /** Sessions ended from here: a restart's are ended again, by id, at the next Carry on. */
@@ -520,23 +553,36 @@ export function createRounds(deps: RoundDeps): Rounds & {
     }
   }
 
-  /** Each answer paid for: the trace's, Decision 4's one line, and the cost. */
-  function heard(live: Live, answer: Answered) {
-    traced(live, {
-      kind: 'model',
-      agent: live.agent,
-      asked: live.run.model ?? '',
-      answered: answer.model,
-      fallback: answer.fallback,
-      usage: answer.usage,
-      received: answer.received,
-    })
+  /** The gateway began to answer: Decision 4's one line, said before the first word, once a round. */
+  function answering(live: Live, { fallback }: { fallback: boolean }) {
+    working(live)
+    if (fallback) sayFallback(live)
+  }
+
+  /** Decision 4's one line, once a round. */
+  function sayFallback(live: Live) {
     const d = detail(live)
-    if (answer.fallback && !d.fallbackSaid) {
-      d.fallbackSaid = true
-      say(live, 'we', { kind: 'fallback', round: live.run.round })
-      save(live)
-    }
+    if (d.fallbackSaid) return
+    d.fallbackSaid = true
+    say(live, 'we', { kind: 'fallback', round: live.run.round })
+    save(live)
+  }
+
+  /** Our own try got through: what was the wait is the round at work again. */
+  function working(live: Live) {
+    if (!live.trying || live.stopped) return
+    live.trying = false
+    const d = detail(live)
+    d.needs = null
+    d.reference = null
+    live.run.status = 'working'
+    save(live)
+  }
+
+  /** Each answer paid for: the trace's, and the cost; and a model answers whole, so none is away. */
+  function heard(live: Live, answer: Answered) {
+    detail(live).away = null
+    traced(live, answerEntry(live.agent, live.run.model ?? '', answer))
     void refreshCost(live)
   }
 
@@ -546,22 +592,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
    * mid-answer is one too (minors m35).
    */
   function stalled(live: Live, error: ModelError) {
-    if (error.received === null) return
-    traced(live, {
-      kind: 'model',
-      agent: live.agent,
-      asked: live.run.model ?? '',
-      answered: null,
-      fallback: null,
-      usage: null,
-      received: error.received,
-      stalled:
-        error.code === 'MODEL_TOO_LONG'
-          ? 'ceiling'
-          : error.code === 'MODEL_STALLED'
-            ? 'quiet'
-            : 'broken',
-    })
+    const entry = cutShortEntry(live.agent, live.run.model ?? '', error)
+    if (entry === null) return
+    traced(live, entry)
     void refreshCost(live, true)
     // Minors m36: that read can come before the gateway settles the spend, so once more after it,
     // for the line the person reads while it waits on them; never for a round that is gone.
@@ -619,6 +652,28 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (project === null)
       return needs({ kind: 'refused', code: 'PROJECT_MISSING' }, 'PROJECT_MISSING')
     live.slug = project.slug
+    // A try of our own may come hours after its session began. One about to end is renewed for what is
+    // left of its $2, never asked about: they were told they need press nothing. What is left is kept
+    // with the round before the old one ends, since the next may take more than one try to start.
+    const old = live.session
+    if (
+      live.trying &&
+      old !== null &&
+      deps.now().getTime() - old.startedAt >
+        SESSION.durationMinutes * 60_000 - SESSION_LEFT_MS
+    ) {
+      const listed = await sessions.list(live.token, live.projectId)
+      const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
+      // Not said is not nothing: the wait goes on, and the next try asks again.
+      if (spentUsd === null)
+        return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
+      const left = old.capUsd - spentUsd
+      if (left <= 0)
+        return needs({ kind: 'checkpoint', capUsd: SESSION.capUsd, monthLeftUsd: null })
+      d.capLeftUsd = left
+      store.saveRun(live.run)
+      await endSession(live)
+    }
     if (live.session === null) {
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
       for (const id of live.run.sessionIds)
@@ -628,6 +683,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
             sessions.end(live.token, id),
           ).catch(() => undefined)
         }
+      const capUsd = d.capLeftUsd ?? SESSION.capUsd
       const budget = await sessions.budget(live.token)
       if (budget.remainingUsd !== null && budget.remainingUsd <= 0)
         return needs(
@@ -638,7 +694,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.token,
         live.projectId,
         current(live).title.slice(0, 64),
-        SESSION,
+        { ...SESSION, capUsd },
       )
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
@@ -674,15 +730,21 @@ export function createRounds(deps: RoundDeps): Rounds & {
           .some((m) => (m.body as { kind?: string }).kind === 'campus')
       )
         say(live, 'we', { kind: 'campus', round: live.run.round })
+      // The slower model: known already from someone's last answer, so said before this round's first,
+      // which is a minute away. Only when the lead is what comes next: a build asks no model.
+      if (live.run.step === 'pages' && deps.fellBack?.(name) === true) sayFallback(live)
       const cut = new AbortController()
       live.cut = cut
       const model = deps.modelFor(
         { key: started.key, baseUrl: started.baseUrl, model: name },
         (answer) => heard(live, answer),
         cut.signal,
+        (began) => answering(live, began),
       )
       live.session = {
         id: started.sessionId,
+        startedAt: deps.now().getTime(),
+        capUsd,
         model: {
           complete(agent, schema, messages, check) {
             live.agent = agent
@@ -705,6 +767,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
           },
         },
       }
+      d.capLeftUsd = null
       save(live)
     }
     // F6b (the review's I1): whether this run began after the app first reached its students, read
@@ -1645,6 +1708,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
   async function steps(live: Live): Promise<Ending> {
     const early = await prepare(live)
     if (early !== null) return early
+    // Every step but the pages goes on with no model: the wait was for the session's start.
+    if (live.run.step !== 'pages') working(live)
     for (;;) {
       if (live.stopped) return STOPPED
       const outcome = await STEP[live.run.step as BuildStep](live)
@@ -1730,12 +1795,19 @@ export function createRounds(deps: RoundDeps): Rounds & {
         })
       }
       if (error.code === 'MODEL_UNREACHABLE')
-        return needs({ kind: 'unreachable', what: 'model' }, error.code, error.requestId)
+        return needs(
+          { kind: 'unreachable', what: 'model' },
+          error.code,
+          error.requestId,
+          null,
+          error.fallback !== null,
+        )
       // Carry on re-asks, as from unreachable: a stall is never asked again by itself.
+      const smaller = error.fallback === true
       if (error.code === 'MODEL_STALLED')
-        return needs({ kind: 'stalled', why: 'quiet' }, error.code)
+        return needs({ kind: 'stalled', why: 'quiet', smaller }, error.code)
       if (error.code === 'MODEL_TOO_LONG')
-        return needs({ kind: 'stalled', why: 'ceiling' }, error.code)
+        return needs({ kind: 'stalled', why: 'ceiling', smaller }, error.code)
       return needs(
         { kind: 'refused', code: error.code },
         error.code,
@@ -1757,6 +1829,63 @@ export function createRounds(deps: RoundDeps): Rounds & {
       return needs({ kind: 'refused', code: error.code }, error.code)
     console.error(error)
     return needs({ kind: 'refused', code: 'INTERNAL' }, 'INTERNAL')
+  }
+
+  /**
+   * NEITHER MODEL CAN BE REACHED, SO WE PAUSE AND TRY AGAIN OURSELVES (Rich, 2026-12-21). At a try of
+   * ours that no model has answered, the platform away, or a model that takes the request and says
+   * nothing, is the same wait: it is not over. An answer that began and broke off is no wait: a model
+   * was reached, and each try would pay for it again.
+   */
+  const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem) =>
+    !brokeOff &&
+    ((what.kind === 'unreachable' && (what.what === 'model' || live.trying)) ||
+      (what.kind === 'stalled' && live.trying))
+
+  /** The wait, kept with the round: true while we go on trying. One problem, however many tries. */
+  function away(live: Live, final: NeedsThem): boolean {
+    const d = detail(live)
+    const now = deps.now()
+    const wait = d.away ?? { since: now.toISOString(), tries: 0 }
+    const resumes = now.getTime() - Date.parse(wait.since) < (waits.awayMs ?? AWAY_MS)
+    d.needs = {
+      kind: 'unreachable',
+      what: 'model',
+      ...(resumes ? { resumes } : {}),
+    }
+    if (d.reference === null && final.code !== null)
+      d.reference = reference(live, final.code, final.requestId, final.reason)
+    d.away = resumes ? { ...wait, tries: wait.tries + 1 } : null
+    return resumes
+  }
+
+  /**
+   * THE NEXT TRY: the round itself, from the move it met, as Carry on would, with nothing pressed. It
+   * holds its app all the while, as any round that waits does, so nothing in the line is jumped.
+   */
+  function tryLater(live: Live) {
+    const tries = detail(live).away?.tries ?? 1
+    live.again = setTimeout(
+      () => {
+        live.again = null
+        try {
+          const id = live.conversation.id
+          if (lives.get(id) !== live || live.running || live.stopped || gone(live)) return
+          if (hub.busy(id)) return tryLater(live)
+          begin(live, true)
+        } catch (error) {
+          // Never lost without a word: they were told we would carry on.
+          console.error(error)
+        }
+      },
+      againIn(tries, waits.againMs),
+    )
+    live.again.unref()
+  }
+
+  const noLater = (live: Live) => {
+    if (live.again !== null) clearTimeout(live.again)
+    live.again = null
   }
 
   /** How a leg ends: saved, said, and the conversation moved, all at once. */
@@ -1798,6 +1927,11 @@ export function createRounds(deps: RoundDeps): Rounds & {
         break
       case 'needs':
         live.run.status = 'needs-you'
+        if (isAway(live, final)) {
+          if (away(live, final)) tryLater(live)
+          break
+        }
+        d.away = null
         d.needs = final.needs
         d.reference =
           final.code === null
@@ -1823,11 +1957,16 @@ export function createRounds(deps: RoundDeps): Rounds & {
   }
 
   /** One leg of a round, as one piece of work: from a start, a Carry on, or an answer. */
-  function begin(live: Live) {
+  function begin(live: Live, trying = false) {
+    noLater(live)
     live.running = true
-    live.run.status = 'working'
-    store.saveRun(live.run)
-    publishState(hub, store, store.setState(live.conversation.id, 'building'))
+    live.trying = trying
+    // A try of our own changes nothing they read until a model answers it (`working`).
+    if (!trying) {
+      live.run.status = 'working'
+      store.saveRun(live.run)
+      publishState(hub, store, store.setState(live.conversation.id, 'building'))
+    }
     work.run(live.conversation, null, async () => {
       try {
         let ending: Ending
@@ -1858,6 +1997,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         await end(live, ending)
       } finally {
         live.running = false
+        live.trying = false
       }
       return undefined
     })
@@ -1870,6 +2010,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       token,
       run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
       session: null,
+      again: null,
+      trying: false,
       cut: null,
       ended: new Set(),
       stopped: false,
@@ -1986,6 +2128,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       }
       d.needs = null
       d.reference = null
+      d.away = null
       begin(live)
     },
 
@@ -2084,6 +2227,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       const run = live?.run ?? store.latestRun(conversation.id)
       if (run === undefined || run.status === 'stopped' || run.status === 'done') return
       if (live !== undefined) {
+        noLater(live)
         live.stopped = true
         void endSession(live)
         // m58: a round stopped from needing them is forgotten here too; Carry on reads afresh.
@@ -2104,6 +2248,17 @@ export function createRounds(deps: RoundDeps): Rounds & {
         const detail = run.detail === null ? null : { ...run.detail, forgotten: false }
         store.saveRun({ ...run, status: 'interrupted', detail })
         store.setState(run.conversationId, 'building')
+      }
+      // Waiting for our models, and we were to carry on by ourselves: we hold no token now, so nothing is
+      // promised. As a refused token's: a page that watched it hands one over and carries on, with no
+      // press (building.tsx); one opened later offers Carry on, with nothing of ours to report.
+      for (const run of store.runsIn(['needs-you'])) {
+        const kept = run.detail
+        if (kept?.needs?.kind !== 'unreachable' || kept.needs.resumes !== true) continue
+        store.saveRun({
+          ...run,
+          detail: { ...kept, needs: { kind: 'token' }, reference: null, away: null },
+        })
       }
       // Minors m56: one still `agreed` never reached its round (a crash between the Yes and its
       // start), so it held its app with no way out: interrupted, as one that reached the front of

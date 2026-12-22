@@ -62,9 +62,9 @@
 
 **Interfaces — Produces:** `openAiCompatible` and `planModel` take `onHeaders?: (heard: { fallback: boolean }) => void`, called once an attempt, before the first word. `ModelError` gains `fallback: boolean | null`.
 
-- [ ] **Step 1: Measure first**, on 7100 with `manifest-coord`'s window, started with a capable model that fails (`gpt-6.1-sol` did on 2026-12-21; else the gateway's address black-holed): the seconds from asking to the headers, and to the first word, five times each. **If the headers come only with the first word**, the message comes that much later. Write down how long, and say so to Rich.
-- [ ] **Step 2: Tests**: `onHeaders` is called before the first chunk is read, with `true` for a header of `1` and `false` for `0` and for none; a call that stalls after its headers throws `ModelError` with `fallback: true`; one refused before any headers has `null`; a stalled call's trace entry says `fallback: true`; planning's calls, whole and stalled, are traced under the conversation.
-- [ ] **Step 3: Run** — FAIL. **Step 4: Implement. Step 5: Run** — PASS. **Step 6: Commit** — `feat(server): a fallback is known when the gateway answers, in planning too`
+- [x] **Step 1: Measure first**, on 7100 with `manifest-coord`'s window, started with a capable model that fails (`gpt-6.1-sol` did on 2026-12-21; else the gateway's address black-holed): the seconds from asking to the headers, and to the first word, five times each. **If the headers come only with the first word**, the message comes that much later. Write down how long, and say so to Rich.
+- [x] **Step 2: Tests**: `onHeaders` is called before the first chunk is read, with `true` for a header of `1` and `false` for `0` and for none; a call that stalls after its headers throws `ModelError` with `fallback: true`; one refused before any headers has `null`; a stalled call's trace entry says `fallback: true`; planning's calls, whole and stalled, are traced under the conversation.
+- [x] **Step 3: Run** — FAIL. **Step 4: Implement. Step 5: Run** — PASS. **Step 6: Commit** — `feat(server): a fallback is known when the gateway answers, in planning too`
 
 ### Task 2: Say it
 
@@ -74,8 +74,8 @@
 - `say(… 'fallback')` moves from `heard` to the headers.
 
 - [x] **Step 1: Rich approves the words.** Done, 2026-12-21.
-- [ ] **Step 2: Tests**: the plan page shows the first sentence while writing, the second once written, neither on the usual model, and the second again after a reload and to another member; correcting the plan on the usual model takes it away; the building thread has the sentence before the first move ends; two fallbacks in a round say it once; both stalled cards; an on-campus app shows its own sentence and never this one; `machineryIn` finds nothing in any of them; each fits at 375 px.
-- [ ] **Step 3: Run** — FAIL. **Step 4: Implement**, with a migration for the plan's column. **Step 5: Run** — PASS, and the acceptance scripts in mock mode. **Step 6: Commit** — `feat: a smaller model's work says so, from the plan to a stop`
+- [x] **Step 2: Tests**: the plan page shows the first sentence while writing, the second once written, neither on the usual model, and the second again after a reload and to another member; correcting the plan on the usual model takes it away; the building thread has the sentence before the first move ends; two fallbacks in a round say it once; both stalled cards; an on-campus app shows its own sentence and never this one; `machineryIn` finds nothing in any of them; each fits at 375 px.
+- [x] **Step 3: Run** — FAIL. **Step 4: Implement**, with a migration for the plan's column. **Step 5: Run** — PASS, and the acceptance scripts in mock mode. **Step 6: Commit** — `feat: a smaller model's work says so, from the plan to a stop`
 
 ### Task 3: Give the smaller model what it can read
 
@@ -84,10 +84,10 @@
 - The cap follows **the last answer**: after one that fell back, `VIEW_CAP`; after one that did not, `CAPABLE_VIEW_CAP` again. A round's first move uses the usual cap, since nothing is known yet.
 - **Known now, and left:** the move under way when it falls back was sent the larger view.
 
-- [ ] **Step 1: Tests**: usual, fallback, usual → caps 120,000, 120,000, 48,000, then 120,000; the plan and the last move are always whole; what gives way is the oldest file, named as left out.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
+- [x] **Step 1: Tests**: usual, fallback, usual → caps 120,000, 120,000, 48,000, then 120,000; the plan and the last move are always whole; what gives way is the oldest file, named as left out.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
 - [ ] **Step 5: Does it help?** On 7100 with the usual model failing, `reflections` twice before and twice after: how far each got, and the seconds a move. **If it changes nothing, take it out** and record that. *(Two runs show only a large difference.)*
-- [ ] **Step 6: Commit** — `feat(server): a smaller model is shown what it can read`
+- [x] **Step 6: Commit** — `feat(server): a smaller model is shown what it can read`
 
 ### Task 4: Tell somebody who can fix it
 
@@ -96,8 +96,8 @@
 - It hears every call from Task 1. **It begins** at the third fallback in ten minutes with no usual answer between. **It ends** at the first usual answer after that.
 - One email when it begins and one each 24 hours while it lasts, kept in the store, so a restart does not send another. One line to the operator's log at the start and at the end.
 
-- [ ] **Step 1: Tests**, with a clock: two fallbacks send nothing; a third sends one; fifty more send none; a day later, one; a usual answer ends it and three more begin another; a restart in between sends none; no address set, no email and still the line; the email holds no app's name, no person's and no key.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the Manifest team hears, once a day, that the usual model is not answering`
+- [x] **Step 1: Tests**, with a clock: two fallbacks send nothing; a third sends one; fifty more send none; a day later, one; a usual answer ends it and three more begin another; a restart in between sends none; no address set, no email and still the line; the email holds no app's name, no person's and no key.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the Manifest team hears, once a day, that the usual model is not answering`
 
 ### Task 5: Seen by a person
 
@@ -120,3 +120,34 @@
   start of the next piece of work.
 - **The laptop's stand-in is the slow part, and UBC has a faster one.** The same whole, structured plan: `gpt-6-luna` 4.4 and 5.4 s; the laptop's `qwen3.8:27b` 65.6 s; UBC's hosted `qwen3.8-27b` 71.3, 81.9 and 94.4 s as it is, because it thinks first, and **1.6, 1.6, 2.9 and
   15.4 s with thinking off** (`chat_template_kwargs: { enable_thinking: false }`). All were valid; how good the plans were was not judged. Making it the first stand-in, with the laptop's behind it, is a change to manifest, put to Rich.
+
+*2026-12-21, Tasks 1 to 4, on the branch `slower-model`. Owed: Task 3 Step 5, Task 5, and the acceptance scripts in mock mode.*
+
+- **The headers come only with the fallback's first word** (Task 1 Step 1, measured by the coordinator on 7100): 44.4, 47.6
+  and 54.1 s for a plan-sized prompt, 1.6 and 2.2 s for a tiny one; the usual model's at about 2 s. So the first person
+  affected cannot be told sooner. **Added:** our server remembers for ten minutes, in memory, that the last answer it heard
+  of the usual model fell back (`model/last-heard.ts`), and a plan or a round that starts then says its sentence at once.
+- **A stop before any headers is not said to be the smaller model's**, though it may be: only the header says.
+- **The opening questions and the privacy answers** can fall back too. Both are counted for the team's email; neither says
+  anything to the person, since the approved words cover the plan and the building alone.
+- **A model that went on past its ceiling** on the smaller one uses the approved *stopped before it finished* card too.
+- **An on-campus app's answers never end an outage**: each model is watched by the name asked for.
+- **The email's time is a clock alone**, as approved. In the second day's email, *Since 3:49pm* is a time on the day before.
+- **Two migrations**: 12, `plans.written_by`; 13, `model_outage`.
+
+**2026-12-21, later: Rich set the capable model to `gpt-6.2-sol`, with one fallback, `gpt-6.1-terra`.**
+
+- **Task 3 is taken out.** The fallback now reads as much as the usual model, so a smaller view after it would only cost it
+  the app's files. `VIEW_CAP` stays for an app on the on-campus model.
+- **When neither answers, we pause and carry on by ourselves**, in his words: *"Our models can't be reached just now, so we've
+  paused. Nothing is lost, and we'll carry on when they're back."* A round and the plan each try again after 1, 2 and 5
+  minutes, then every 10, for a day (`model/again.ts`); then today's words and Carry on. A try is the work itself, and says
+  nothing until a model answers. There is no Carry on while it waits: a press that failed would seem to do nothing.
+- **What our server gets when both fail** is the first provider's own failure, passed on by LiteLLM. A provider's expired
+  credential is a 401, which we read as our session key's; it is told apart by the error's `type`, never its message. So are
+  a 403, a 404 and a 408.
+- **A restart forgets the wait**, since our tokens are in memory. A page that saw it hands a token over and carries on with
+  no press; one opened later shows Carry on, and no promise.
+- **The first plan has no Stop while it waits**, as it has none today: it has nothing to go back to. A change has.
+- **The team's email is never sent for this case**: it says a smaller model is answering. The operator's line is written. Its
+  words are Rich's to give. Version 14: `model_outage.smaller_since`.

@@ -9,6 +9,12 @@ import { WAITS_ON_OTHERS, type LineView } from './progress.js'
  * derived.
  */
 
+/**
+ * Whether work is in flight on a conversation (`Hub.doing`): `waiting` is a plan whose models cannot be
+ * reached, which carries on by itself, so it waits on nobody.
+ */
+export type Doing = (conversationId: string) => boolean | 'waiting'
+
 /** Its latest round: a building conversation holds its app unless that round was stopped. */
 const LET_GO = new Set(['stopped', 'done'])
 
@@ -41,7 +47,7 @@ export function holds(conversation: Conversation, run: Run | undefined): boolean
 export function holderOf(
   store: Store,
   projectId: string,
-  busy: (conversationId: string) => boolean,
+  busy: Doing,
 ): Conversation | undefined {
   const on = store.conversationsOn(projectId).filter((c) => c.state !== 'waiting')
   return on.find((c) => holds(c, store.latestRun(c.id))) ?? on.find((c) => busy(c.id))
@@ -51,7 +57,7 @@ export function holderOf(
 export function waitsOnPerson(
   conversation: Conversation,
   run: Run | undefined,
-  busy: boolean,
+  busy: ReturnType<Doing>,
 ): boolean {
   switch (conversation.state) {
     case 'plan-ready':
@@ -108,7 +114,7 @@ export function waitsOnOthersOf(
 export function lineOf(
   store: Store,
   conversation: Conversation,
-  busy: (conversationId: string) => boolean,
+  busy: Doing,
 ): LineView | null {
   if (conversation.state !== 'waiting' || conversation.projectId === null) return null
   const waiting = store.waitingOn(conversation.projectId)

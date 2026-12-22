@@ -387,6 +387,42 @@ describe('openAiCompatible: when the gateway refuses (LiteLLM 1.98.0, as the pla
     ],
     ['400 an unknown model', refused(400, 'None'), 'MODEL_NOT_AVAILABLE'],
     ['500', refused(500, 'internal'), 'MODEL_UNREACHABLE'],
+    // BOTH MODELS FAILED: LiteLLM answers the first provider's own failure (manifest's guard). Told from
+    // our key's by its type, never its words.
+    [
+      "401 a provider's own expired credential (seen 2026-12-21)",
+      {
+        status: 401,
+        body: {
+          error: {
+            message: 'Your API key has expired',
+            type: 'invalid_request_error',
+            code: '401',
+            provider_specific_fields: { code: 'expired_secret_key' },
+          },
+        },
+      },
+      'MODEL_UNREACHABLE',
+    ],
+    ['401 auth_error: our key again', refused(401, 'auth_error'), 'MODEL_KEY_REFUSED'],
+    ['401 that names nothing', { status: 401, body: {} }, 'MODEL_KEY_REFUSED'],
+    [
+      "403 a provider's: its key may not use the model",
+      refused(403, 'invalid_request_error'),
+      'MODEL_UNREACHABLE',
+    ],
+    [
+      '403 a route denial',
+      { status: 403, body: { detail: 'no' } },
+      'MODEL_NOT_AVAILABLE',
+    ],
+    ["404 a provider's", refused(404, 'invalid_request_error'), 'MODEL_UNREACHABLE'],
+    ['408', refused(408, 'invalid_request_error'), 'MODEL_UNREACHABLE'],
+    [
+      "429 the gateway's own budget for Manifest (manifest's [M5](e))",
+      refused(429, 'throttling_error'),
+      'MODEL_UNREACHABLE',
+    ],
     ['503 with no body we know', { status: 503, body: 'down' }, 'MODEL_UNREACHABLE'],
   ] as const)('%s is %s, not retried', async (_, answer, code) => {
     const { baseUrl, seen } = await gateway([answer])
@@ -664,6 +700,90 @@ describe('openAiCompatible: which model answered (F3 Task 3, Decision 4)', () =>
   })
 })
 
+describe('openAiCompatible: a fallback is known at the headers (the slower model, Task 1)', () => {
+  /** Every hearing in order: its headers, then its answer. */
+  async function order(answers: Answer[]): Promise<string[]> {
+    const { baseUrl } = await gateway(answers)
+    const heard: string[] = []
+    await openAiCompatible({
+      baseUrl,
+      key: KEY,
+      model: 'default-chat-large',
+      onHeaders: ({ fallback }) => heard.push(`headers ${fallback}`),
+      onAnswer: ({ fallback }) => heard.push(`answer ${fallback}`),
+    })
+      .complete('a', Guess, MESSAGES)
+      .catch(() => undefined)
+    return heard
+  }
+
+  it.each([
+    ['1', true],
+    ['0', false],
+    [null, false],
+  ] as const)('a header of %s is %s, before the answer', async (header, fallback) => {
+    expect(await order([litellm(GOOD, 'default-chat-large', header)])).toEqual([
+      `headers ${fallback}`,
+      `answer ${fallback}`,
+    ])
+  })
+
+  it('once an attempt: the second may be answered by the other model', async () => {
+    expect(
+      await order([
+        litellm('not json', 'default-chat-large', '1'),
+        litellm(GOOD, 'default-chat-large', '0'),
+      ]),
+    ).toEqual(['headers true', 'answer true', 'headers false', 'answer false'])
+  })
+
+  it('told when nobody answered: a failure of both, or no gateway; never a refusal of the request, a stop part-way, or a Stop', async () => {
+    const heard: string[] = []
+    const ask = (options: Partial<Parameters<typeof openAiCompatible>[0]>) =>
+      openAiCompatible({
+        baseUrl: 'http://127.0.0.1:1/v1',
+        key: KEY,
+        model: 'default-chat-large',
+        onUnanswered: () => heard.push('unanswered'),
+        ...options,
+      })
+        .complete('a', Guess, MESSAGES)
+        .catch(() => undefined)
+    await ask({ baseUrl: (await gateway([refused(503, 'x')])).baseUrl })
+    await ask({})
+    expect(heard).toHaveLength(2)
+    for (const answer of [
+      refused(401, 'expired_key'),
+      refused(429, 'budget_exceeded'),
+      refused(422, 'x'),
+      { status: 200 as const, stream: 'data: {"error":{"code":"500"}}\n\n' },
+    ])
+      await ask({ baseUrl: (await gateway([answer])).baseUrl })
+    const stopped = new AbortController()
+    stopped.abort()
+    await ask({ signal: stopped.signal })
+    // And a Stop while the gateway has the request and has not answered.
+    const pressing = new AbortController()
+    const { baseUrl, seen } = await gateway(['hang'])
+    const asking = ask({ baseUrl, signal: pressing.signal })
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    pressing.abort()
+    await asking
+    expect(heard).toHaveLength(2)
+  })
+
+  it('a refusal has no answer to say it of, whatever its headers', async () => {
+    expect(
+      await order([
+        {
+          ...refused(500, 'server_error'),
+          headers: { 'x-litellm-attempted-fallbacks': '1' },
+        },
+      ]),
+    ).toEqual([])
+  })
+})
+
 /**
  * A RECORDING FETCH WHOSE ANSWER THE TEST STREAMS AT ITS OWN PACE (F5 Task 2), under fake timers:
  * the gateway's headers at once, then each chunk when the test says. Like the real fetch, an
@@ -736,7 +856,11 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     vi.useRealTimers()
   })
 
-  function asked(gateway: ReturnType<typeof paced>, onAnswer?: (a: Answered) => void) {
+  function asked(
+    gateway: ReturnType<typeof paced>,
+    onAnswer?: (a: Answered) => void,
+    onHeaders?: (heard: { fallback: boolean }) => void,
+  ) {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const model = openAiCompatible({
       baseUrl: 'http://gateway.test/v1',
@@ -745,6 +869,7 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
       fetch: gateway.fetch,
       deadlines: ROUND_DEADLINES,
       ...(onAnswer === undefined ? {} : { onAnswer }),
+      ...(onHeaders === undefined ? {} : { onHeaders }),
     })
     return model.complete('lead', Guess, MESSAGES).then(
       (value) => ({ value }),
@@ -845,6 +970,90 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     await vi.advanceTimersByTimeAsync(60_000)
     expect(gateway.requests).toHaveLength(1)
     expect(heard).toEqual([])
+  })
+
+  it.each([
+    ['1', true],
+    ['0', false],
+  ] as const)(
+    'the slower model: headers of %s are heard before any word, and a stall after them says fallback %s',
+    async (header, fallback) => {
+      const gateway = paced({ 'x-litellm-attempted-fallbacks': header })
+      const heard: boolean[] = []
+      const result = asked(gateway, undefined, (h) => heard.push(h.fallback))
+      await vi.advanceTimersByTimeAsync(0)
+      // Not one word has come.
+      expect(heard).toEqual([fallback])
+      await vi.advanceTimersByTimeAsync(120_000)
+      const { error } = (await result) as { error: ModelError }
+      expect([error.code, error.fallback]).toEqual(['MODEL_STALLED', fallback])
+    },
+  )
+
+  it('the slower model: a stall before any headers has no fallback to say (null), however slow', async () => {
+    const gateway = paced()
+    gateway.silent()
+    const heard: boolean[] = []
+    const result = asked(gateway, undefined, (h) => heard.push(h.fallback))
+    await vi.advanceTimersByTimeAsync(120_000)
+    const { error } = (await result) as { error: ModelError }
+    expect([error.code, error.fallback, heard]).toEqual(['MODEL_STALLED', null, []])
+  })
+
+  const encoded = (text: string) => new TextEncoder().encode(text)
+  const WORDS = `data: ${JSON.stringify({ choices: [{ delta: { content: '{"re' } }] })}\n\n`
+  it.each([
+    ['ends before its end', (c) => c.close()],
+    ['is dropped', (c) => c.error(new Error('ECONNRESET'))],
+    [
+      'sends the gateway’s own error',
+      (c) => c.enqueue(encoded('data: {"error":{"code":"500"}}\n\n')),
+    ],
+    ['sends what is not JSON', (c) => c.enqueue(encoded('data: <html>\n\n'))],
+  ] as [string, (c: ReadableStreamDefaultController<Uint8Array>) => void][])(
+    'unreachable is told apart by `fallback`: an answer that began and %s has one, by its headers',
+    async (_, breaks) => {
+      for (const words of ['', WORDS]) {
+        const error = await openAiCompatible({
+          baseUrl: 'http://gateway.test/v1',
+          key: KEY,
+          model: 'default-chat-large',
+          fetch: (async () => {
+            let pulled = 0
+            return new Response(
+              new ReadableStream<Uint8Array>({
+                pull(c) {
+                  if (pulled++ === 0 && words !== '') c.enqueue(encoded(words))
+                  else breaks(c)
+                },
+              }),
+            )
+          }) as unknown as typeof fetch,
+        })
+          .complete('a', Guess, MESSAGES)
+          .catch((e: unknown) => e as ModelError)
+        expect(error).toMatchObject({ code: 'MODEL_UNREACHABLE', fallback: false })
+      }
+    },
+  )
+
+  it.each([
+    ['no gateway', () => Promise.reject(new Error('ECONNREFUSED'))],
+    ['both models failing', async () => new Response('{}', { status: 503 })],
+    [
+      'the provider refusing its own credential',
+      async () => new Response('{"error":{"type":"x"}}', { status: 401 }),
+    ],
+  ])('unreachable is told apart by `fallback`: %s has none (null)', async (_, answer) => {
+    const error = await openAiCompatible({
+      baseUrl: 'http://gateway.test/v1',
+      key: KEY,
+      model: 'default-chat-large',
+      fetch: answer as unknown as typeof fetch,
+    })
+      .complete('a', Guess, MESSAGES)
+      .catch((e: unknown) => e as ModelError)
+    expect(error).toMatchObject({ code: 'MODEL_UNREACHABLE', fallback: null })
   })
 
   it('m60: an outside signal (Stop) aborts the request mid-answer: what came counted, never asked again', async () => {

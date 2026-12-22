@@ -71,6 +71,13 @@ export class ModelError extends Error {
      * sentence, or a field's path and zod's code. OUR words, never the model's or the person's.
      */
     readonly reason: string | null = null,
+    /**
+     * WHETHER THE FALLBACK WAS ANSWERING (the slower model): from the headers of the attempt that
+     * ended here. Null when none came, or nothing answered: never guessed. So it also tells the two
+     * unreachables apart: null, nobody answered, and we may wait; else an answer began and broke off,
+     * and is paid for, so it is never asked again by us.
+     */
+    readonly fallback: boolean | null = null,
   ) {
     super(status === null ? code : `${code} (${status})`)
     this.name = 'ModelError'
@@ -165,6 +172,21 @@ export async function answered<T>(
 }
 
 /**
+ * LITELLM'S OWN REFUSALS OF OUR KEY, by `type` (manifest's `ai/errors.ts`, its S3; `auth_error` is its
+ * admin API's). **Any other type is a provider's failure passed on**: when the capable model and its
+ * fallback both fail, LiteLLM answers the first provider's own (manifest's `manifest_guard.py`), whatever
+ * its status: a 401 for the provider's expired credential, never ours. By the type, never the message.
+ */
+const OURS = new Set([
+  'expired_key',
+  'token_not_found_in_db',
+  'auth_error',
+  'key_model_access_denied',
+  'team_model_access_denied',
+  'user_model_access_denied',
+])
+
+/**
  * LITELLM 1.98.0'S REFUSALS, as the platform measured them (manifest's `ai/errors.ts`):
  * `429 budget_exceeded` for a session's cap or a spent month alike (the caller asks
  * `getAgentBudget` which); `401 expired_key` or `token_not_found_in_db` for a key that has
@@ -172,11 +194,19 @@ export async function answered<T>(
  */
 function refusal(status: number, body: unknown): ModelError {
   const type = (body as { error?: { type?: unknown } } | undefined)?.error?.type
+  /** A route denial, or a body we cannot read, names no type: taken as our key's, as it was. */
+  const providers = typeof type === 'string' && !OURS.has(type)
   if (status === 429)
     return new ModelError(
       type === 'budget_exceeded' ? 'MODEL_BUDGET_EXHAUSTED' : 'MODEL_UNREACHABLE',
       status,
     )
+  // A provider's credential, permission or model name failing, or its time out: nobody answered.
+  if (
+    status === 408 ||
+    ((status === 401 || status === 403 || status === 404) && providers)
+  )
+    return new ModelError('MODEL_UNREACHABLE', status)
   if (status === 401) return new ModelError('MODEL_KEY_REFUSED', status)
   // FE-34: the provider refused the request itself; it answered, and nobody is waited on.
   if (status === 422) return new ModelError('MODEL_ANSWER_INVALID', status)
@@ -197,9 +227,31 @@ export interface Answered {
   received: Received
 }
 
+/**
+ * WHAT A CALL IS HEARD TO DO (the slower model). `onHeaders` is told once an attempt, when the
+ * gateway answers and before the first word, so a person hears of a fallback at once: twice for
+ * one answer when the first was refused. A refusal tells neither, but `onUnanswered`, when nobody
+ * could be reached to answer: the usual model and its fallback both failed, or the gateway is down.
+ */
+export interface Hearing {
+  onHeaders?: (heard: { fallback: boolean }) => void
+  /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
+  onAnswer?: (answered: Answered) => void
+  onUnanswered?: () => void
+}
+
+/**
+ * THE SLOWER MODEL: told of each attempt our server makes, by the model it asked for: whether the
+ * fallback answered it, or null when nobody did.
+ */
+export type OnModel = (asked: string, fallback: boolean | null) => void
+
+/** Our usual model, by the platform's name for it. */
+export const CAPABLE_MODEL = 'default-chat-large'
+
 /** Decision 4: the most capable model a session lists, or none. */
 export function modelFor(listed: string[]): string | undefined {
-  return ['default-chat-large', 'default-chat', 'default-chat-onprem'].find((name) =>
+  return [CAPABLE_MODEL, 'default-chat', 'default-chat-onprem'].find((name) =>
     listed.includes(name),
   )
 }
@@ -260,21 +312,21 @@ const ended = () =>
  * bills for what it streamed (S1: M2), and is never asked again here: that is the person's
  * Carry on, since a retry re-asks and re-pays.
  */
-export function openAiCompatible(options: {
-  baseUrl: string
-  key: string
-  model: string
-  fetch?: typeof fetch
-  /** The intake's and the plan's, unless a round's are given. */
-  deadlines?: Deadlines
-  /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
-  onAnswer?: (answered: Answered) => void
-  /**
-   * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
-   * for what streamed, as a stall is; one not yet sent is never sent.
-   */
-  signal?: AbortSignal
-}): Model {
+export function openAiCompatible(
+  options: {
+    baseUrl: string
+    key: string
+    model: string
+    fetch?: typeof fetch
+    /** The intake's and the plan's, unless a round's are given. */
+    deadlines?: Deadlines
+    /**
+     * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
+     * for what streamed, as a stall is; one not yet sent is never sent.
+     */
+    signal?: AbortSignal
+  } & Hearing,
+): Model {
   const {
     baseUrl,
     key,
@@ -282,7 +334,9 @@ export function openAiCompatible(options: {
     // m37: the global at the moment it asks, never the one when the model was made.
     fetch: send = (input, init) => globalThis.fetch(input, init),
     deadlines = ASKING_DEADLINES,
+    onHeaders,
     onAnswer,
+    onUnanswered,
     signal: outside,
   } = options
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
@@ -312,8 +366,11 @@ export function openAiCompatible(options: {
           }
           // m60: Stop cuts it as our own deadlines do; a broken answer says how much came.
           const stopped = () => cut.abort()
+          const pressed = () => outside?.aborted === true
           outside?.addEventListener('abort', stopped, { once: true })
           let chars = 0
+          /** Null until this attempt's headers come. */
+          let fallback: boolean | null = null
           let firstWordMs: number | null = null
           // W8: when the last chunk came once words or reasoning began, and the longest quiet since.
           let lastAt: number | null = null
@@ -330,17 +387,19 @@ export function openAiCompatible(options: {
           // To the first word from the request; then between words; and the whole.
           let quiet = setTimeout(() => stop('quiet'), deadlines.firstWordMs)
           const ceiling = setTimeout(() => stop('ceiling'), deadlines.ceilingMs)
+          const cutShort = (code: ModelCode) =>
+            new ModelError(code, null, received(), null, null, null, fallback)
           // Refused or cut: never the error itself, whose cause could carry the request, and
           // the request carries the key.
           const failed = (error: unknown, streaming = false): ModelError =>
             why === 'quiet'
-              ? new ModelError('MODEL_STALLED', null, received())
+              ? cutShort('MODEL_STALLED')
               : why === 'ceiling'
-                ? new ModelError('MODEL_TOO_LONG', null, received())
+                ? cutShort('MODEL_TOO_LONG')
                 : // Broken mid-answer: billed for what streamed, so say how much came (m35).
                   streaming &&
                     (!(error instanceof ModelError) || error.code === 'MODEL_UNREACHABLE')
-                  ? new ModelError('MODEL_UNREACHABLE', null, received())
+                  ? cutShort('MODEL_UNREACHABLE')
                   : error instanceof ModelError
                     ? error
                     : new ModelError('MODEL_UNREACHABLE')
@@ -369,6 +428,10 @@ export function openAiCompatible(options: {
               }
               throw refusal(response.status, payload)
             }
+            const fellBack =
+              Number(response.headers.get('x-litellm-attempted-fallbacks') ?? 0) > 0
+            fallback = fellBack
+            onHeaders?.({ fallback: fellBack })
             let content = ''
             let named: string | null = null
             let usage: Answered['usage'] = null
@@ -408,12 +471,20 @@ export function openAiCompatible(options: {
             }
             onAnswer?.({
               model: named,
-              fallback:
-                Number(response.headers.get('x-litellm-attempted-fallbacks') ?? 0) > 0,
+              fallback: fellBack,
               usage,
               received: received(),
             })
             return content
+          } catch (error) {
+            if (
+              error instanceof ModelError &&
+              error.code === 'MODEL_UNREACHABLE' &&
+              fallback === null &&
+              !pressed()
+            )
+              onUnanswered?.()
+            throw error
           } finally {
             clearTimeout(quiet)
             clearTimeout(ceiling)

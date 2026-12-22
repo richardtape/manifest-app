@@ -86,7 +86,7 @@ export function registerKeeping(
     config: Config
     store: Store
     keeper: Keeper
-    hub: Pick<Hub, 'busy'>
+    hub: Pick<Hub, 'doing'>
     rounds: Pick<Rounds, 'stop'>
   },
 ): void {
@@ -172,7 +172,7 @@ export function registerKeeping(
       const chip = chipOf(
         conversation,
         store.latestRun(conversation.id),
-        hub.busy(conversation.id),
+        hub.doing(conversation.id),
         change,
       )
       if (chip === 'attention')

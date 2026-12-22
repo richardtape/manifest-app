@@ -45,6 +45,7 @@ create table if not exists plans (
   version integer not null,
   body text not null,
   at text not null,
+  written_by text,                     -- 'smaller' when the smaller model wrote it, our usual one unreachable; else null
   primary key (conversation_id, version)
 );
 
@@ -87,7 +88,7 @@ create index if not exists runs_by_conversation on runs (conversation_id, round)
 -- F3 Decision 10: what happened in a run, never what was said: no prompt's text, no file's content, and
 -- nothing shaped like a credential (the store refuses one).
 create table if not exists trace (
-  run_id text not null,
+  run_id text not null,                -- a run's id; or, for work with no run (the plan), its conversation's
   seq integer not null,
   at text not null,
   entry text not null,                 -- JSON: a model call, a move and its guard's verdict, a platform call
@@ -219,4 +220,16 @@ create table if not exists assessment_answers (
   edited_by text references persons (id),
   updated_at text not null,
   primary key (project_id, generated_at, key)
+);
+
+-- THE SLOWER MODEL (version 13): our usual model not answering, while it lasts, so a restart emails the
+-- Manifest team no second time (keeping/model-watch.ts). One row at most: a model's name and times, never an
+-- app's, a person's, or the team's address.
+create table if not exists model_outage (
+  id integer primary key check (id = 1),
+  model text not null,
+  since text not null,
+  smaller_since text,                  -- since when the smaller model answers every call; null while nobody does
+  emailed_at text,                     -- claimed before it is sent; null: not yet, or it never went
+  sending integer not null check (sending in (0, 1))
 );

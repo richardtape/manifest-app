@@ -4,7 +4,13 @@ import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import { readConfig, type Config } from '../config.js'
-import { ModelError, type Model } from '../model/client.js'
+import {
+  ModelError,
+  openAiCompatible,
+  type Hearing,
+  type Model,
+} from '../model/client.js'
+import { createLastHeard } from '../model/last-heard.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -13,8 +19,10 @@ import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { openStore, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
-import { createHub, type Hub } from './events.js'
+import { createHub, stateFrame, type Hub } from './events.js'
 import type { Progress } from './progress.js'
+import { chipOf } from './apps.js'
+import { lineOf } from './line-state.js'
 import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
 
 /**
@@ -169,6 +177,12 @@ async function setUp(
   file?: string,
   /** Config's plan model: `default-chat`, named, unless a test asks for another (W8: the default). */
   planModel = 'default-chat',
+  /** A model that is heard, as the gateway's is: its headers, then its answer. */
+  hearing?: (heard: Hearing) => Model,
+  /** What this server last heard, as `main.ts` gives it. */
+  fellBack?: (model: string) => boolean,
+  /** How long before each try of our own, and how long we go on. */
+  again?: { againMs: number[]; awayMs: number },
 ) {
   let where = file
   if (where === undefined) {
@@ -220,12 +234,14 @@ async function setUp(
     sessions: platformFakes.agentSessions,
     authoring: platformFakes.authoring,
     instances: platformFakes.instances,
-    planModel: (key, name) => {
+    planModel: (key, name, heard = {}) => {
       keys.push(key)
       asked.push(name)
-      return model
+      return hearing?.(heard) ?? model
     },
     rounds: () => rounds,
+    ...(fellBack === undefined ? {} : { fellBack }),
+    ...(again === undefined ? {} : { again }),
   })
   cleanups.push(
     () => app.close(),
@@ -317,6 +333,248 @@ async function post(
 }
 
 const never = (): Model => ({ complete: () => new Promise(() => undefined) })
+
+const RECEIVED = { chars: 40, firstWordMs: 5, ms: 90, longestQuietMs: 20 }
+
+/**
+ * THE GATEWAY, HEARD: each call's headers say whether the fallback answers it, then it answers
+ * (`answers`, in turn: an Error is thrown), as `openAiCompatible` hears LiteLLM.
+ */
+function gatewayModel(calls: { fallback: boolean; answer: unknown }[]) {
+  let n = 0
+  return (heard: Hearing): Model => ({
+    async complete(_agent, schema) {
+      const call = calls[n++]
+      if (call === undefined) throw new Error('no more answers')
+      heard.onHeaders?.({ fallback: call.fallback })
+      const answer = await (typeof call.answer === 'function'
+        ? (call.answer as () => Promise<unknown>)()
+        : call.answer)
+      if (answer instanceof Error) throw answer
+      heard.onAnswer?.({
+        model: 'default-chat-large',
+        fallback: call.fallback,
+        usage: { in: 100, out: 10 },
+        received: RECEIVED,
+      })
+      return schema.parse(answer)
+    },
+  })
+}
+const heardSetUp = (calls: { fallback: boolean; answer: unknown }[]) =>
+  setUp(never(), {}, undefined, 'default-chat', gatewayModel(calls))
+
+describe('a plan a smaller model writes says so (the slower model, Task 2)', () => {
+  /** What any page that opens the conversation now is told first: whoever reads it, whenever. */
+  const opened = (s: Setup, id: string) => {
+    const frame = stateFrame(s.store, s.store.conversationById(id)!, s.hub.busy)
+    return frame.kind === 'state' ? frame.plan : undefined
+  }
+
+  it('while it is written, before a word of it has come, and to a page that opens meanwhile', async () => {
+    let finish!: (plan: unknown) => void
+    const writing = new Promise<unknown>((resolve) => (finish = resolve))
+    const s = await heardSetUp([{ fallback: true, answer: () => writing }])
+    const { id } = made(s)
+    const answered = post(s, id, 'plan')
+    const NOW = { kind: 'step', step: 'writing', state: 'now', smaller: true }
+    await vi.waitFor(() => expect(s.hub.working(id)).toEqual([NOW]))
+    finish(PLAN)
+    const { frames, state } = await answered
+    expect(frames).toContainEqual(NOW)
+    // Written: the step says nothing more, and the plan says it from here.
+    expect(s.hub.working(id)).toEqual([])
+    expect(frames).toContainEqual({ kind: 'step', step: 'writing', state: 'done' })
+    expect(state?.plan).toMatchObject({ version: 1, smaller: true })
+    // A reload, or another member: read from the store alone.
+    expect(opened(s, id)).toMatchObject({ version: 1, smaller: true })
+  })
+
+  it('the usual model: no frame and no plan says it; a correction it writes takes it away', async () => {
+    const s = await heardSetUp([
+      { fallback: true, answer: PLAN },
+      { fallback: false, answer: CORRECTED },
+    ])
+    const { id } = made(s)
+    await post(s, id, 'plan')
+    expect(opened(s, id)).toMatchObject({ version: 1, smaller: true })
+    const corrected = await post(s, id, 'plan/correction', {
+      correction: 'My TA should see everything too.',
+    })
+    expect(corrected.state?.plan).toMatchObject({ version: 2, smaller: false })
+    expect(corrected.frames.filter((f) => f.kind === 'step' && f.smaller)).toEqual([])
+    expect(opened(s, id)).toMatchObject({ version: 2, smaller: false })
+  })
+
+  it('answered twice, the smaller one refused and the usual one used: the plan is the usual one’s, and the step stops saying it', async () => {
+    const s = await setUp(never(), {}, undefined, 'default-chat', (heard) => ({
+      async complete(_agent, schema) {
+        heard.onHeaders?.({ fallback: true })
+        heard.onHeaders?.({ fallback: false })
+        return schema.parse(PLAN)
+      },
+    }))
+    const { id } = made(s)
+    const { frames, state } = await post(s, id, 'plan')
+    const writing = frames.filter((f) => f.kind === 'step' && f.step === 'writing')
+    expect(
+      writing.map((f) => f.kind === 'step' && [f.state, f.smaller === true]),
+    ).toEqual([
+      ['now', false],
+      ['now', true],
+      ['now', false],
+      ['done', false],
+    ])
+    expect(state?.plan).toMatchObject({ smaller: false })
+  })
+
+  it('stopped on it: the refusal says so; stopped with no headers, it does not', async () => {
+    const stall = (fallback: boolean | null) =>
+      new ModelError('MODEL_STALLED', null, RECEIVED, null, null, null, fallback)
+    const s = await heardSetUp([
+      { fallback: true, answer: stall(true) },
+      { fallback: false, answer: stall(false) },
+      { fallback: false, answer: stall(null) },
+    ])
+    const { id } = made(s)
+    expect((await post(s, id, 'plan')).refusal).toEqual({
+      kind: 'refusal',
+      code: 'MODEL_STALLED',
+      reference: expect.any(String),
+      smaller: true,
+    })
+    for (let i = 0; i < 2; i++)
+      expect((await post(s, id, 'plan')).refusal).toEqual({
+        kind: 'refusal',
+        code: 'MODEL_STALLED',
+        reference: expect.any(String),
+      })
+  })
+
+  /** Two plans on one server that remembers, `minutes` apart; the second's words are held. */
+  async function second(
+    minutes: number,
+    calls: { first: boolean; then: boolean },
+    models = ['default-chat-large', 'default-embed'],
+  ) {
+    let at = Date.parse('2026-12-21T22:49:00.000Z')
+    const last = createLastHeard(() => at)
+    const asks = [calls.first, calls.then]
+    let begin!: () => void
+    const held = new Promise<void>((resolve) => (begin = resolve))
+    let n = 0
+    const s = await setUp(
+      never(),
+      offering(models),
+      undefined,
+      'default-chat-large',
+      (heard) => ({
+        async complete(_agent, schema) {
+          const call = n++
+          // The gateway's headers come only with its first word (measured: 44 to 54 s).
+          if (call === 1) await held
+          last.heard(s.asked.at(-1)!, asks[call]!)
+          heard.onHeaders?.({ fallback: asks[call]! })
+          return schema.parse(PLAN)
+        },
+      }),
+      last.fellBack,
+    )
+    await post(s, made(s).id, 'plan')
+    at += minutes * 60_000
+    const { id } = made(s)
+    const answered = post(s, id, 'plan')
+    await vi.waitFor(() => expect(n).toBe(2))
+    const meanwhile = s.hub.working(id)
+    begin()
+    return { meanwhile, after: await answered }
+  }
+  const SMALLER = { kind: 'step', step: 'writing', state: 'now', smaller: true }
+  const PLAIN = { kind: 'step', step: 'writing', state: 'now' }
+
+  it('the next plan begun is told at its start, before any answer, while the last one heard fell back', async () => {
+    const { meanwhile, after } = await second(9, { first: true, then: true })
+    expect(meanwhile).toEqual([SMALLER])
+    expect(after.state?.plan).toMatchObject({ smaller: true })
+    // Said once: the headers that agree say nothing more.
+    expect(after.frames.filter((f) => f.kind === 'step' && f.smaller)).toHaveLength(1)
+  })
+
+  it('and if the usual model answers after all, the step stops saying it, and the plan never does', async () => {
+    const { meanwhile, after } = await second(1, { first: true, then: false })
+    expect(meanwhile).toEqual([SMALLER])
+    expect(after.frames.filter((f) => f.kind === 'step').slice(-2)).toEqual([
+      PLAIN,
+      { kind: 'step', step: 'writing', state: 'done' },
+    ])
+    expect(after.state?.plan).toMatchObject({ smaller: false })
+  })
+
+  it.each([
+    ['one usual answer since', 1, { first: false, then: false }, undefined],
+    ['eleven minutes since', 11, { first: true, then: false }, undefined],
+    [
+      'an app on the on-campus model by choice',
+      1,
+      { first: true, then: false },
+      ['default-chat-onprem', 'default-embed'],
+    ],
+  ] as const)('%s: nothing said at the start', async (_, minutes, calls, models) => {
+    const { meanwhile } = await second(minutes, calls, models && [...models])
+    expect(meanwhile).toEqual([PLAIN])
+  })
+
+  it('an app planned on the on-campus model by choice is no fallback: never said', async () => {
+    const s = await setUp(
+      never(),
+      offering(['default-chat-onprem', 'default-embed']),
+      undefined,
+      'default-chat-large',
+      gatewayModel([{ fallback: false, answer: PLAN }]),
+    )
+    const { id } = made(s)
+    const { frames, state } = await post(s, id, 'plan')
+    expect(s.asked).toEqual(['default-chat-onprem'])
+    expect(state?.plan).toMatchObject({ smaller: false })
+    expect(JSON.stringify(frames)).not.toContain('"smaller":true')
+  })
+})
+
+describe('planning is traced under its conversation (the slower model, Task 1)', () => {
+  it('a whole call, and a stalled one, each with whether the fallback answered', async () => {
+    const s = await heardSetUp([
+      {
+        fallback: true,
+        answer: new ModelError('MODEL_STALLED', null, RECEIVED, null, null, null, true),
+      },
+      { fallback: false, answer: PLAN },
+    ])
+    const { id } = made(s)
+    expect((await post(s, id, 'plan')).refusal).toMatchObject({ code: 'MODEL_STALLED' })
+    expect((await post(s, id, 'plan')).state?.conversation.state).toBe('plan-ready')
+    expect(s.store.listTrace(id).map((t) => t.entry)).toEqual([
+      {
+        kind: 'model',
+        agent: 'plan',
+        asked: 'default-chat',
+        answered: null,
+        fallback: true,
+        usage: null,
+        received: RECEIVED,
+        stalled: 'quiet',
+      },
+      {
+        kind: 'model',
+        agent: 'plan',
+        asked: 'default-chat',
+        answered: 'default-chat-large',
+        fallback: false,
+        usage: { in: 100, out: 10 },
+        received: RECEIVED,
+      },
+    ])
+  })
+})
 
 /** A session on our gateway that offers `models`, and nothing else changed. */
 const offering = (models: string[]) => ({
@@ -962,6 +1220,294 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     s.tokens.put(change.id, TOKEN)
     return s.store.setState(change.id, state)
   }
+
+  it('the slower model: a change’s plan says it too', async () => {
+    const s = await heardSetUp([{ fallback: true, answer: CHANGE }])
+    const { id } = changing(s)
+    expect((await post(s, id, 'plan')).state?.plan).toMatchObject({ smaller: true })
+  })
+
+  describe('neither model can be reached: a plan waits, and carries on by itself (Rich, 2026-12-21)', () => {
+    const DOWN = new ModelError('MODEL_UNREACHABLE', 401)
+    /** Each call's answer in turn: an Error is thrown, with no headers when it has none to give. */
+    function answering(answers: unknown[]) {
+      const calls: string[] = []
+      const model = (heard: Hearing): Model => ({
+        async complete(agent, schema) {
+          const next = answers[calls.length]
+          calls.push(agent)
+          const answer = await (typeof next === 'function'
+            ? (next as () => Promise<unknown>)()
+            : next)
+          if (!(answer instanceof ModelError) || answer.fallback !== null)
+            heard.onHeaders?.({ fallback: false })
+          if (answer instanceof Error) throw answer
+          return schema.parse(answer)
+        },
+      })
+      return { calls, model }
+    }
+    const waitingOn = (
+      model: (heard: Hearing) => Model,
+      again: { againMs: number[]; awayMs: number },
+      options: Parameters<typeof fakes>[0] = {},
+    ) => setUp(never(), options, undefined, 'default-chat', model, undefined, again)
+    /** A press whose answer may be a wait: the frames it brought, as they come. */
+    function begin(s: Setup, id: string, route = 'plan', body: unknown = {}) {
+      const frames: Progress[] = []
+      s.hub.subscribe(id, (frame) => frames.push(frame))
+      const response = s.app.inject({
+        method: 'POST',
+        url: `/api/conversations/${id}/${route}`,
+        headers: { cookie: AS_ALICE, origin: ORIGIN, 'content-type': 'application/json' },
+        payload: JSON.stringify(body),
+      })
+      return { frames, response }
+    }
+    const waits = (s: Setup, id: string) =>
+      vi.waitFor(() => {
+        expect(s.hub.busy(id)).toBe(false)
+        expect(s.hub.doing(id)).toBe('waiting')
+      }, 5_000)
+    const stateOf = (s: Setup, id: string) => s.store.conversationById(id)?.state
+    const written = (s: Setup, id: string) =>
+      vi.waitFor(() => expect(stateOf(s, id)).toBe('plan-ready'))
+    const problems = (s: Setup) =>
+      JSON.parse(dumpAll(s.file)['problems']!) as { code: string; reference: string }[]
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+    /** A gateway whose answer begins, headers and some words, and then breaks off, each time it is asked. */
+    function breaking(how: 'ends' | 'errors') {
+      let asked = 0
+      const fetch = (async () => {
+        asked++
+        const words = { choices: [{ delta: { content: '{"partly":"' } }] }
+        const error = how === 'errors' ? 'data: {"error":{"code":"500"}}\n\n' : ''
+        return new Response(`data: ${JSON.stringify(words)}\n\n${error}`, {
+          headers: { 'x-litellm-attempted-fallbacks': '0' },
+        })
+      }) as unknown as typeof globalThis.fetch
+      return { fetch, asked: () => asked }
+    }
+
+    it.each(['ends', 'errors'] as const)(
+      'an answer that began and broke off (its stream %s) is not a model we could not reach: today’s refusal, never a wait, and never asked and paid for again',
+      async (how) => {
+        const gateway = breaking(how)
+        const s = await waitingOn(
+          (heard) =>
+            openAiCompatible({
+              ...heard,
+              baseUrl: 'http://127.0.0.1:9/v1',
+              key: 'sk-test',
+              model: 'default-chat-large',
+              fetch: gateway.fetch,
+            }),
+          { againMs: [5], awayMs: 60_000 },
+        )
+        const { id } = made(s)
+        const { frames } = begin(s, id)
+        await vi.waitFor(() => expect(gateway.asked()).toBe(1))
+        await pause()
+        expect([gateway.asked(), s.named('start').length]).toEqual([1, 1])
+        expect(frames.filter((f) => f.kind === 'refusal')).toEqual([
+          expect.objectContaining({ code: 'MODEL_UNREACHABLE' }),
+        ])
+        expect(frames).toContainEqual({ kind: 'step', step: 'writing', state: 'halted' })
+        expect([s.hub.working(id), stateOf(s, id)]).toEqual([[], 'planning'])
+      },
+    )
+
+    it('at a try of ours, an answer that began and broke off ends the wait: today’s refusal, and no more tries', async () => {
+      const broke = new ModelError(
+        'MODEL_UNREACHABLE',
+        null,
+        RECEIVED,
+        null,
+        null,
+        null,
+        false,
+      )
+      const { calls, model } = answering([DOWN, broke, broke])
+      const s = await waitingOn(model, { againMs: [5], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() => expect(calls).toHaveLength(2))
+      await pause()
+      expect(calls).toHaveLength(2)
+      expect(frames.filter((f) => f.kind === 'refusal')).toHaveLength(1)
+      expect(s.hub.working(id)).toEqual([])
+    })
+
+    it('says it waits, to a page that opens meanwhile too; then writes the plan with no press, and no refusal', async () => {
+      const { calls, model } = answering([DOWN, DOWN, DOWN, PLAN])
+      const s = await waitingOn(model, { againMs: [200, 5], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      const { reference } = problems(s)[0]!
+      expect(s.hub.working(id)).toEqual([
+        { kind: 'step', step: 'writing', state: 'waiting', reference },
+      ])
+      await written(s, id)
+      expect(calls).toHaveLength(4)
+      expect(frames.filter((f) => f.kind === 'refusal')).toEqual([])
+      expect(problems(s).map((p) => p.code)).toEqual(['MODEL_UNREACHABLE'])
+      // Nothing said of a try until a model answered it.
+      expect(
+        frames.flatMap((f) => (f.kind === 'step' ? [`${f.step} ${f.state}`] : [])),
+      ).toEqual([
+        'reading now',
+        'reading done',
+        'writing now',
+        'writing waiting',
+        'reading now',
+        'reading done',
+        'writing now',
+        'writing done',
+      ])
+      expect(s.hub.working(id)).toEqual([])
+      // Each try ends the session it began.
+      expect(s.named('end')).toHaveLength(4)
+    })
+
+    it('a change waiting: on the model, on nobody, never the person; and its app is still held', async () => {
+      const { model } = answering([DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 60_000 })
+      const change = changing(s)
+      begin(s, change.id)
+      await waits(s, change.id)
+      const now = s.store.conversationById(change.id)!
+      expect(chipOf(now, undefined, s.hub.doing(change.id))).toBe('waiting')
+      const behind = s.store.createChange(ALICE.id, PROJECT.id, 'Another', 'Another.')
+      expect(lineOf(s.store, behind, s.hub.doing)).toMatchObject({
+        place: 1,
+        holder: { id: change.id, waitingForYou: false },
+      })
+      const listed = await s.app.inject({
+        method: 'GET',
+        url: `/api/apps/${PROJECT.id}/conversations`,
+        headers: { cookie: AS_ALICE },
+      })
+      expect(listed.json()).toContainEqual(
+        expect.objectContaining({ id: change.id, chip: 'waiting', waitsOn: 'model' }),
+      )
+    })
+
+    it('Stop on a waiting change: set aside, its app freed, and nothing tried again', async () => {
+      const { calls, model } = answering([DOWN, CHANGE])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = changing(s)
+      begin(s, id)
+      await waits(s, id)
+      expect((await begin(s, id, 'stop').response).statusCode).toBe(202)
+      expect(stateOf(s, id)).toBe('set-aside')
+      expect(s.hub.working(id)).toEqual([])
+      await pause()
+      expect([calls.length, stateOf(s, id)]).toEqual([1, 'set-aside'])
+    })
+
+    it('asked again by hand while it waits: once, never by both', async () => {
+      let finish!: (plan: unknown) => void
+      const writing = new Promise<unknown>((resolve) => (finish = resolve))
+      const { calls, model } = answering([DOWN, () => writing, PLAN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = made(s)
+      begin(s, id)
+      await waits(s, id)
+      expect((await begin(s, id).response).statusCode).toBe(202)
+      await pause()
+      expect(calls).toHaveLength(2)
+      finish(PLAN)
+      await written(s, id)
+      await pause()
+      expect([calls.length, s.store.latestPlan(id)?.version]).toEqual([2, 1])
+    })
+
+    it('asked again by hand begins a day of its own', async () => {
+      const { calls, model } = answering([DOWN, DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 100 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      begin(s, id)
+      await vi.waitFor(() => expect(calls).toHaveLength(2))
+      await waits(s, id)
+      expect(frames.filter((f) => f.kind === 'refusal')).toEqual([])
+    })
+
+    it('after a day of trying: today’s refusal, and theirs to carry on', async () => {
+      const { calls, model } = answering([DOWN, DOWN, DOWN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 20 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() =>
+        expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+          code: 'MODEL_UNREACHABLE',
+        }),
+      )
+      expect(s.hub.working(id)).toEqual([])
+      await pause()
+      expect(calls).toHaveLength(2)
+    })
+
+    it('the platform away, or silence, at a try: still waiting; a refusal that is theirs is said as ever', async () => {
+      let budgets = 0
+      const { calls, model } = answering([
+        DOWN,
+        new ModelError('MODEL_STALLED', null, null),
+        new ModelError('MODEL_NOT_AVAILABLE', 400),
+      ])
+      const s = await waitingOn(
+        model,
+        { againMs: [5], awayMs: 60_000 },
+        {
+          budget: () => {
+            if (++budgets === 2)
+              return Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', null))
+            return Promise.resolve({ monthlyUsd: 10, remainingUsd: 9, resetsAt: null })
+          },
+        },
+      )
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() =>
+        expect(frames.filter((f) => f.kind === 'refusal')).toHaveLength(1),
+      )
+      expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+        code: 'MODEL_NOT_AVAILABLE',
+      })
+      expect([budgets, calls.length]).toEqual([4, 3])
+      expect(s.hub.working(id)).toEqual([])
+    })
+
+    it('our token gone by the next try: said, so the page hands another over; never a wait nobody ends', async () => {
+      const { calls, model } = answering([DOWN, PLAN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      s.tokens.drop(id)
+      await vi.waitFor(() =>
+        expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+          code: 'TOKEN_MISSING',
+        }),
+      )
+      expect([calls.length, s.hub.working(id)]).toEqual([1, []])
+    })
+
+    it('our server restarted: it says nothing of a wait, so the page’s Carry on is there', async () => {
+      const { model } = answering([DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 60_000 })
+      const { id } = made(s)
+      begin(s, id)
+      await waits(s, id)
+      const after = await setUp(never(), {}, s.file)
+      expect([after.hub.working(id), after.hub.doing(id)]).toEqual([[], false])
+      expect(stateOf(after, id)).toBe('planning')
+    })
+  })
 
   async function planned(
     model = scripted({ change: [CHANGE] }),

@@ -215,7 +215,12 @@ const keeperOn = (store: Store, probing: boolean): Keeper =>
     now: () => new Date(),
     mailer,
     origin: config.origin,
-    hub: { watched: () => false, busy: () => false, publish: () => undefined },
+    hub: {
+      watched: () => false,
+      busy: () => false,
+      doing: () => false,
+      publish: () => undefined,
+    },
     probe: (url) => probeAddress(url),
     probing,
     lookEveryMs: LOOK_MS,

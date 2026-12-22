@@ -49,6 +49,11 @@ export interface Config {
   smtpUrl: string
   /** Who an email is from: `MANIFEST_APP_MAIL_FROM`, else Manifest at the app's own host. */
   mailFrom: string
+  /**
+   * THE SLOWER MODEL: whom we email, once a day, while our usual model is not answering:
+   * `MANIFEST_APP_TEAM_EMAIL`. Absent, nobody: the operator's output says it either way.
+   */
+  teamEmail?: string
 }
 
 const PLATFORM = { mock: 'http://127.0.0.1:7102', edge: 'http://127.0.0.1:7100' } as const
@@ -65,6 +70,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const mode = env['MANIFEST_APP_MODE'] ?? 'edge'
   if (mode !== 'mock' && mode !== 'edge')
     throw new Error(`MANIFEST_APP_MODE is 'mock' or 'edge', never '${mode}'`)
+  const teamEmail = env['MANIFEST_APP_TEAM_EMAIL']?.trim() ?? ''
   return {
     mode,
     port: 7105,
@@ -76,5 +82,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     smtpUrl: env['MANIFEST_APP_SMTP_URL'] ?? 'smtp://127.0.0.1:7111',
     mailFrom:
       env['MANIFEST_APP_MAIL_FROM'] ?? 'Manifest <manifest@app.manifest.internal>',
+    ...(teamEmail === '' ? {} : { teamEmail }),
   }
 }

@@ -209,12 +209,17 @@ export type Needs =
   | { kind: 'month'; resetsAt: string | null }
   /** 40 moves in one step, or the same refusal three times in a row (Review Focus 2). */
   | { kind: 'moves' }
-  | { kind: 'unreachable'; what: 'platform' | 'model' }
+  /**
+   * `resumes`: our models, and we try again by ourselves until one answers (Rich, 2026-12-21): nobody
+   * is needed. Absent once we have tried for a day, or the wait is the platform's: Carry on is theirs.
+   */
+  | { kind: 'unreachable'; what: 'platform' | 'model'; resumes?: true }
   /**
    * F5 Decision 14: the model's answer stopped coming (`quiet`: no first word, or too long
    * between words) or went on past the ceiling. Never retried by itself: Carry on re-asks.
+   * `smaller`: the fallback was giving it, as its own headers said (the slower model).
    */
-  | { kind: 'stalled'; why: 'quiet' | 'ceiling' }
+  | { kind: 'stalled'; why: 'quiet' | 'ceiling'; smaller: boolean }
   /** FE-32: what they asked for that needs a piece we cannot install, in the lead's plain words. */
   | { kind: 'cannot'; what: string }
   /** The token was refused: the page mints another, without a word. */
@@ -345,7 +350,8 @@ export type Progress =
       conversation: Conversation & { byName: string }
       intake: Intake
       /** The latest plan and its version: null until one is written (Task 9). */
-      plan: { version: number; plan: PlanView } | null
+      /** `smaller`: the fallback wrote it, our usual model unreachable (the slower model). */
+      plan: { version: number; plan: PlanView; smaller: boolean } | null
       /** The latest round of work (F3): null until the plan is agreed. */
       round: RoundView | null
       /** What every round said, oldest first (F3 Task 11): empty until one speaks. */
@@ -356,12 +362,31 @@ export type Progress =
       line: LineView | null
     }
   /** A step, by its key, ticking on real completion. */
-  | { kind: 'step'; step: StepKey; state: 'now' | 'done' | 'halted' }
+  | {
+      kind: 'step'
+      step: StepKey
+      /**
+       * `waiting` (Rich, 2026-12-21): the plan's step, neither model reached. We try again by ourselves:
+       * nobody is needed. Forgotten by a restart, as a step at work is.
+       */
+      state: 'now' | 'done' | 'halted' | 'waiting'
+      /** A waiting step's problem, for the person to quote (Decision 11). */
+      reference?: string
+      /** The plan's `writing`, while the fallback writes it: said again, `now`, as we hear it. */
+      smaller?: true
+    }
   /**
    * Our code, and the support reference the person may quote (Decision 11); a spent
-   * allowance says whose it is and when it resets (Rich).
+   * allowance says whose it is and when it resets (Rich). `smaller`: the fallback was answering when
+   * its answer was cut short.
    */
-  | { kind: 'refusal'; code: string; reference: string; allowance?: Allowance }
+  | {
+      kind: 'refusal'
+      code: string
+      reference: string
+      allowance?: Allowance
+      smaller?: true
+    }
 
 /**
  * A DRY RUN THAT SIGNED NOBODY IN (F5 Decision 8, M4's shape), as the page read it off

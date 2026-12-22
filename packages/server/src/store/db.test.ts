@@ -108,7 +108,11 @@ describe('conversations', () => {
     const made = store.createConversation(ALICE.id, WORDS)
     expect(store.latestPlan(made.id)).toBeUndefined()
     expect([1, 2, 3].map((n) => store.savePlan(made.id, { draft: n }))).toEqual([1, 2, 3])
-    expect(store.latestPlan(made.id)).toEqual({ version: 3, plan: { draft: 3 } })
+    expect(store.latestPlan(made.id)).toEqual({
+      version: 3,
+      plan: { draft: 3 },
+      by: null,
+    })
   })
 
   it('a person remembered twice is one person, with their latest name', () => {
@@ -460,6 +464,7 @@ describe('the migration (F3 Decision 12: building and built)', () => {
     expect(store.latestPlan('c-1')).toEqual({
       version: 1,
       plan: { whoGetsIn: 'Anyone with a CWL' },
+      by: null,
     })
     expect(store.setState('c-1', 'building').state).toBe('building')
     expect(store.setState('c-1', 'built').state).toBe('built')
@@ -587,8 +592,12 @@ describe('the migration (F4 Decision 14: the line)', () => {
       updatedAt: '2026-09-28T01:00:00.000Z',
     })
     const after = dumpAll(file)
-    for (const table of ['messages', 'plans', 'runs', 'questions'])
+    for (const table of ['messages', 'runs', 'questions'])
       expect(after[table]).toBe(before[table])
+    // Version 12's `written_by`: a plan kept before says nothing of who wrote it.
+    expect(JSON.parse(after['plans']!)).toEqual([
+      { ...JSON.parse(before['plans']!)[0], written_by: null },
+    ])
     // Version 5 (F6) adds three columns to persons, each null on a row it did not write.
     expect(JSON.parse(after['persons']!)).toEqual([
       {
@@ -1008,15 +1017,12 @@ describe('the migration (F6 Decision 3: what the keeper keeps)', () => {
     cleanups.push(() => store.close())
     expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
-    for (const table of [
-      'conversations',
-      'messages',
-      'plans',
-      'runs',
-      'trace',
-      'questions',
-    ])
+    for (const table of ['conversations', 'messages', 'runs', 'trace', 'questions'])
       expect(after[table]).toBe(before[table])
+    // Version 12's `written_by`: a plan kept before says nothing of who wrote it.
+    expect(JSON.parse(after['plans']!)).toEqual([
+      { ...JSON.parse(before['plans']!)[0], written_by: null },
+    ])
     // Version 11's `reason`: a problem kept before has none.
     expect(JSON.parse(after['problems']!)).toEqual([
       { ...JSON.parse(before['problems']!)[0], reason: null },
@@ -1340,23 +1346,126 @@ describe('the migration (6836-BFB8: why a model’s answer was refused, kept wit
   const problems = (file: string) =>
     JSON.parse(dumpAll(file)['problems'] ?? '[]') as Record<string, unknown>[]
 
-  it('is version 11', () => {
-    expect(VERSION).toBe(11)
-  })
-
-  it('opens a version 10 file at version 11: every row kept, a problem kept before with no reason, and a new one with its own', () => {
+  it('opens a version 10 file at this version: every row kept, a problem kept before with no reason, and a new one with its own', () => {
     const file = v10File()
     const before = dumpAll(file)
     const [kept] = problems(file)
     expect(kept).not.toHaveProperty('reason')
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(11)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before))
       if (table !== 'problems') expect(after[table]).toBe(before[table])
     expect(problems(file)).toEqual([{ ...kept, reason: null }])
     store.recordProblem({ ...PROBLEM, reference: '0000-0001', reason: 'no restatement' })
     expect(problems(file)[1]).toMatchObject({ reason: 'no restatement' })
+  })
+})
+
+describe('migrating a file from before a plan said which model wrote it (version 12, the slower model)', () => {
+  /** What version 11 left behind: `plans` without `written_by`, a plan kept. */
+  function v11File(): { file: string; id: string } {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const store = openStore(file)
+    store.rememberPerson(ALICE)
+    const { id } = store.createConversation(ALICE.id, 'A page')
+    store.savePlan(id, { draft: 1 })
+    store.close()
+    execOn(file, 'alter table plans drop column written_by; pragma user_version = 11;')
+    return { file, id }
+  }
+  const plans = (file: string) =>
+    JSON.parse(dumpAll(file)['plans'] ?? '[]') as Record<string, unknown>[]
+
+  it('opens a version 11 file: every row kept, a plan kept before said of no smaller model, and a new one with its own', () => {
+    const { file, id } = v11File()
+    const before = dumpAll(file)
+    const [kept] = plans(file)
+    expect(kept).not.toHaveProperty('written_by')
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before))
+      if (table !== 'plans') expect(after[table]).toBe(before[table])
+    expect(plans(file)).toEqual([{ ...kept, written_by: null }])
+    expect(store.latestPlan(id)).toEqual({ version: 1, plan: { draft: 1 }, by: null })
+    store.savePlan(id, { draft: 2 }, 'smaller')
+    expect(store.latestPlan(id)).toEqual({
+      version: 2,
+      plan: { draft: 2 },
+      by: 'smaller',
+    })
+    store.savePlan(id, { draft: 3 })
+    expect(store.latestPlan(id)).toMatchObject({ version: 3, by: null })
+  })
+})
+
+describe('migrating a file from before the usual model was watched (version 13, the slower model)', () => {
+  it('opens a version 12 file: every row kept, the new table made and empty, and one outage kept at a time', () => {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const first = openStore(file)
+    first.rememberPerson(ALICE)
+    first.savePlan(first.createConversation(ALICE.id, 'A page').id, { draft: 1 })
+    first.close()
+    execOn(file, 'drop table model_outage; pragma user_version = 12;')
+    const before = dumpAll(file)
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
+    expect(after['model_outage']).toBe('[]')
+    expect(store.modelOutage()).toBeUndefined()
+    const outage = {
+      model: 'm',
+      since: 's',
+      smallerSince: null,
+      emailedAt: null,
+      sending: false,
+    }
+    store.keepModelOutage(outage)
+    store.keepModelOutage({ ...outage, emailedAt: 'e', sending: true })
+    expect(store.modelOutage()).toEqual({ ...outage, emailedAt: 'e', sending: true })
+    store.endModelOutage()
+    expect(store.modelOutage()).toBeUndefined()
+  })
+})
+
+describe('migrating a file from before an outage said since when the smaller model answered (version 14)', () => {
+  it('is version 14', () => {
+    expect(VERSION).toBe(14)
+  })
+
+  it('opens a version 13 file: the outage kept, answered by the smaller one since it began (all that version knew)', () => {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    openStore(file).close()
+    execOn(
+      file,
+      `alter table model_outage drop column smaller_since;
+       insert into model_outage (id, model, since, emailed_at, sending) values (1, 'm', 's', 'e', 0);
+       pragma user_version = 13;`,
+    )
+    const before = dumpAll(file)
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(14)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before))
+      if (table !== 'model_outage') expect(after[table]).toBe(before[table])
+    expect(store.modelOutage()).toEqual({
+      model: 'm',
+      since: 's',
+      smallerSince: 's',
+      emailedAt: 'e',
+      sending: false,
+    })
   })
 })

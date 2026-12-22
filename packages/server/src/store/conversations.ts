@@ -4,12 +4,16 @@ import type { AskedQuestion, Run, RunStatus } from './runs.js'
 import type { KeepingStatements } from './keeping.js'
 import type { AssessmentStatements } from './assessment.js'
 import type { MintedStatements } from './minted.js'
+import type { ModelOutageStatements } from './model-outage.js'
 
 /** The page's contract owns these (Decision 4); the store keeps them. */
 export type { Conversation, ConversationState } from '../api/progress.js'
 export type { AskedQuestion, Run, RunDetail, RunStatus } from './runs.js'
 
 export type Sender = 'person' | 'we'
+
+/** Which model wrote a plan, when it was not our usual one (the slower model). */
+export type PlanBy = 'smaller' | null
 
 /** What a person was shown a support reference for (Decision 11). */
 export interface Problem {
@@ -34,7 +38,12 @@ export interface Problem {
  * F6's sealed watch token (D2, `KeepingStatements`). A plan is `unknown` here: Task 9's schema
  * parses it on the way out.
  */
-export interface Store extends KeepingStatements, MintedStatements, AssessmentStatements {
+export interface Store
+  extends
+    KeepingStatements,
+    MintedStatements,
+    AssessmentStatements,
+    ModelOutageStatements {
   /**
    * Their name and address, never the decision (FE-39): that is read again with every request.
    * Their visits are kept (F6 Decision 7).
@@ -143,9 +152,11 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
   /** `body` is our structured JSON. */
   addMessage(conversationId: string, from: Sender, body: unknown): void
   listMessages(conversationId: string): { from: Sender; body: unknown; at: string }[]
-  /** Answers the plan's version: 1, 2, 3… */
-  savePlan(conversationId: string, plan: unknown): number
-  latestPlan(conversationId: string): { version: number; plan: unknown } | undefined
+  /** Answers the plan's version: 1, 2, 3… `by`: `smaller` when the fallback wrote it. */
+  savePlan(conversationId: string, plan: unknown, by?: PlanBy): number
+  latestPlan(
+    conversationId: string,
+  ): { version: number; plan: unknown; by: PlanBy } | undefined
   /**
    * THE PLAN AGREED ON AN APP (F5 Task 9): the version the person's latest *Yes* named, on any of
    * their conversations on it (a first build's, or a change's since). Theirs alone. `before` (an

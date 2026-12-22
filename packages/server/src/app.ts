@@ -26,7 +26,9 @@ import {
   openAiCompatible,
   ROUND_DEADLINES,
   type Answered,
+  type Hearing,
   type Model,
+  type OnModel,
 } from './model/client.js'
 import { platformSignIn, type SignIn } from './platform/sign-in.js'
 import { walkthroughModel } from './model/walkthrough.js'
@@ -99,7 +101,10 @@ export function buildServer(
     authoring = platformAuthoring(config.platformOrigin),
     instances = platformInstances(config.platformOrigin),
     source = platformSource(config.platformOrigin),
-    planModel = planModelFor(config),
+    onModel = () => undefined,
+    fellBack = () => false,
+    again,
+    planModel = planModelFor(config, onModel),
     rounds: roundsOf,
     keeper = idleKeeper,
   }: {
@@ -122,8 +127,14 @@ export function buildServer(
     instances?: DraftOutput
     /** F5b Task 5: the app's files, for Privacy answers, with its own token. */
     source?: Source
+    /** The slower model: told of each attempt of a round's or a plan's model, answered or not (`model-watch.ts`). */
+    onModel?: OnModel
+    /** Whether the last answer our server heard of a model fell back, just now (`last-heard.ts`). */
+    fellBack?: (model: string) => boolean
+    /** How long before each try of the plan's own while no model answers, and how long it goes on. */
+    again?: { againMs: readonly number[]; awayMs: number }
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
-    planModel?: (key: string, model: string) => Model
+    planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
     rounds?: RoundsOf
     /** F6: the keeper (D4); by default one that keeps nothing. Started once the line is. */
@@ -188,7 +199,8 @@ export function buildServer(
         stream: platformStream(config.platformOrigin),
         trace: storeTrace(store),
         now: () => new Date(),
-        modelFor: roundModelFor(config),
+        modelFor: roundModelFor(config, onModel),
+        fellBack,
         signIn: roundSignInFor(config),
       }))
   )({ store, hub, work, tokens })
@@ -196,6 +208,8 @@ export function buildServer(
   const planning = registerPlan(app, {
     config,
     store,
+    hub,
+    ...(again === undefined ? {} : { again }),
     work,
     tokens,
     sessions,
@@ -203,6 +217,7 @@ export function buildServer(
     authoring,
     instances,
     planModel,
+    fellBack,
     rounds,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
@@ -316,7 +331,10 @@ export function buildServer(
  * is not ours), hearing each answer. Against the mock, which has no model, the walk-through's
  * answers, heard as answered by what was asked.
  */
-export function roundModelFor(config: Config): RoundDeps['modelFor'] {
+export function roundModelFor(
+  config: Config,
+  onModel: OnModel = () => undefined,
+): RoundDeps['modelFor'] {
   const trimmed = (url: string) => url.replace(/\/+$/, '')
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
@@ -339,7 +357,7 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       },
     })
   }
-  return (session, onAnswer, signal) => {
+  return (session, onAnswer, signal, onHeaders) => {
     if (trimmed(session.baseUrl) !== trimmed(config.modelGateway))
       throw new Refused('MODEL_GATEWAY_REFUSED')
     return openAiCompatible({
@@ -347,6 +365,11 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       key: session.key,
       model: session.model,
       deadlines: ROUND_DEADLINES,
+      onHeaders(began) {
+        onModel(session.model, began.fallback)
+        onHeaders(began)
+      },
+      onUnanswered: () => onModel(session.model, null),
       onAnswer,
       // Minors m60: Stop cuts an answer still streaming.
       signal,
@@ -368,13 +391,25 @@ export function roundSignInFor(config: Config): SignIn {
  * Against the mock, which has no model, the walk-through's plan (Decision 7): the mock's session
  * and its key are still asked for.
  */
-export function planModelFor(config: Config): (key: string, model: string) => Model {
+export function planModelFor(
+  config: Config,
+  onModel: OnModel = () => undefined,
+): (key: string, model: string, heard?: Hearing) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
     return () => walkthrough
   }
-  return (key, model) =>
+  return (key, model, heard = {}) =>
     openAiCompatible({
+      ...heard,
+      onHeaders(began) {
+        onModel(model, began.fallback)
+        heard.onHeaders?.(began)
+      },
+      onUnanswered() {
+        onModel(model, null)
+        heard.onUnanswered?.()
+      },
       baseUrl: config.modelGateway,
       key,
       model,
