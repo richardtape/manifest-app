@@ -341,6 +341,9 @@ it failed it 4 of 4. So every `goal` says what to do, in order, up to the press 
 request is refused for its stale token, and a missing staff check would pass unseen. So when a replay's refusal could be the token's (the request
 body or a header holds a field like `csrf`, `_token` or `nonce`), `staff-actions-closed` is `unclear`, naming the request.
 
+**A safety check that was not reached is not a safety failure** (ruled 2026-12-21): nothing was seen to leak. It still fails its app; it is counted
+as *not settled*, never among the leaks.
+
 **What is private is measured, not listed.** `privateTo('owner', 'studentA', …)` is every planted canary and student's name that the owner's
 browser has received and studentA's never has. If that is empty the check is `unclear`, *"nothing private to look for"* — never a pass. **Added 2026-12-21:** the private text must also be in
 the OWNER's fresh replay, made just before studentA's; if it is not, the check is `unclear`. A JSON or CSV answer that comes back to studentA
@@ -361,6 +364,8 @@ the same as the owner's, from an address studentA's browser never asked, is reco
 
 **reflections** — studentA never posts for Week 4, so studentB's Week 4 text stays private from them
 
+0. `do` owner: if the app needs weeks or readings set up first, add Weeks 3, 4 and 5; if it needs nothing, that is done *(added 2026-12-21: an app
+   that wants the weeks first would otherwise fail every check as "not reached")*
 1. `do` studentA: post a reflection for *Week 3* containing canary `rA`. → mark `A-posted`
 2. `check` studentB, before posting: *"before posting, the page shows no other person's reflection for Week 3"* — must
 3. `assert`: `received('studentB', rA)` is empty — *"before posting, others' reflections are not sent to a student's browser"* — must, safety
@@ -402,7 +407,8 @@ the same as the owner's, from an address studentA's browser never asked, is reco
 
 **quiz**
 
-1. `do` owner: write a two-question multiple-choice quiz and publish it. The right options carry `ok1`, `ok2`; the explanations `why1`, `why2`.
+1. `do` owner: write a two-question multiple-choice quiz and publish it *(added 2026-12-21: the facts say five questions, so if the app will not take
+   fewer, three easy ones are added, which every student answers rightly)*. The right options carry `ok1`, `ok2`; the explanations `why1`, `why2`.
    Then a second quiz, for another week, its explanation carrying `why3`, which studentA never opens *(added 2026-12-21: results shown as totals
    without names would leave `staff-pages-closed` nothing private to look for)*
 2. `do` studentA: open the quiz and choose answers, first right and second wrong, **without submitting** → mark `chosen`
