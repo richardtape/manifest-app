@@ -206,6 +206,8 @@ interface Live {
   base: string
   paths: string[]
   packageJson: unknown
+  /** The app's address, read with the project at each leg's start. */
+  slug: string
   files: { path: string; content: string }[]
   /** The sign-in specialist's proposal, until each of its paths is committed (the lead's view). */
   proposal: { changes: Change[]; summary: string } | null
@@ -606,6 +608,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     const project = intakeOf(store, live.conversation.id).project
     if (project === null)
       return needs({ kind: 'refused', code: 'PROJECT_MISSING' }, 'PROJECT_MISSING')
+    live.slug = project.slug
     if (live.session === null) {
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
       for (const id of live.run.sessionIds)
@@ -949,6 +952,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       base: { get: () => live.base, set: (sha) => void (live.base = sha) },
       paths: () => live.paths,
       packageJson: () => live.packageJson,
+      slug: () => live.slug,
       wrote,
       keep(files) {
         const paths = new Set(files.map((file) => file.path))
@@ -1077,6 +1081,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     const words = heardIn(store, live.conversation.id, live.run.round)
     live.shown = words.length
     return {
+      slug: live.slug,
       plan: live.plan,
       pack: live.pack ?? '',
       paths: live.paths,
@@ -1856,6 +1861,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       base: '',
       paths: [],
       packageJson: null,
+      slug: '',
       files: [],
       proposal: null,
       settled: false,

@@ -10,6 +10,8 @@ import { movesOf } from '../runtime/tool.js'
  * the conversation's history, and never a token or a key.
  */
 export interface LeadView {
+  /** The app's address: manifest.yaml's `name`, which never changes. */
+  slug: string
   /** docs/plan.md, as committed. */
   plan: string
   /** The blueprint's knowledge pack, whole. */
@@ -359,6 +361,8 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
     '',
     'How an app on this blueprint is written (its knowledge pack):',
     view.pack,
+    '',
+    `The app's name in manifest.yaml is ${view.slug}. It is its address: never change it.`,
     '',
     "The app's files:",
     view.paths.join('\n'),

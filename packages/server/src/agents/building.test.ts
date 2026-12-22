@@ -100,6 +100,7 @@ function roundContext(over: Partial<RoundContext> = {}) {
     base: { get: () => base, set: (sha) => (base = sha) },
     paths: () => [...Object.keys(FILES), 'package.json', 'package-lock.json'],
     packageJson: () => PACKAGE,
+    slug: () => 'reading-responses',
     wrote: (changes) => written.push(changes),
     keep: (files) => kept.push(...files),
     question: (ask, fallback, secret) => {
@@ -311,6 +312,22 @@ describe('commit', () => {
     expect(result.report).toContain('routes/posts.js')
     expect(result.report).toContain('SPEC_FIELD_NOT_ENFORCED')
     expect(result.refused).toBeUndefined()
+  })
+
+  it('a manifest.yaml with another name never reaches the platform, and is told the name to use', () => {
+    const r = roundContext()
+    const rename = commitMove({
+      changes: [
+        {
+          op: 'write',
+          path: 'manifest.yaml',
+          content: 'manifest: 1\nname: another-name\n',
+        },
+      ],
+    })
+    expect(guardOf('commit', rename, r.context)).toMatch(
+      /must be exactly reading-responses/,
+    )
   })
 
   it("refused SPEC_INVALID: each detail's path, code and hint reach the lead; the base stays; not a try, but counted", async () => {
@@ -625,6 +642,7 @@ describe('done', () => {
 
 describe("the lead's view (Decision 3)", () => {
   const view = (files: { path: string; content: string }[]): LeadView => ({
+    slug: 'reading-responses',
     plan: '# Reading responses\n\n## Who gets in\nAnyone with a CWL.\n',
     pack: `# node-ts-mongo@1 — knowledge pack\n${'The stack is fixed. '.repeat(575)}`,
     paths: ['server.js', 'routes/a.js', 'routes/b.js', 'routes/c.js'],
@@ -642,6 +660,16 @@ describe("the lead's view (Decision 3)", () => {
     asked: [],
     change: null,
     fix: null,
+  })
+
+  it("is told the app's fixed name, which manifest.yaml must keep", () => {
+    const user = lead
+      .brief(view([]))
+      .map((m) => m.content)
+      .join('\n')
+    expect(user).toContain(
+      "The app's name in manifest.yaml is reading-responses. It is its address: never change it.",
+    )
   })
 
   it("W8 (the review's Minor 4): what this round committed is said within its own room, the newest kept and the oldest counted, so it never pushes every file out", () => {
@@ -1238,6 +1266,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       tools: leadMoves,
       context: r.context,
       view: (state) => ({
+        slug: 'reading-responses',
         plan: '# Reading responses\n',
         pack: '# pack\n',
         paths: r.context.paths(),
@@ -1289,6 +1318,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       tools: leadMoves,
       context: r.context,
       view: (state) => ({
+        slug: 'reading-responses',
         plan: '# Reading responses\n',
         pack: '# pack\n',
         paths: r.context.paths(),

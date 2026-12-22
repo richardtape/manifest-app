@@ -363,3 +363,33 @@ describe('unread: never a file rewritten unread (F4 Decision 9, Review Focus 3)'
     expect(reason).not.toMatch(/server\.js/)
   })
 })
+
+describe("name: manifest.yaml's name is the app's address, and never the lead's to change", () => {
+  const named = (content: string) =>
+    guards().name([write('manifest.yaml', content)], 'walk-12211844')
+
+  it.each([
+    ['plain', 'manifest: 1\nname: walk-12211844\nblueprint: node-ts-mongo@1\n'],
+    ['quoted', 'name: "walk-12211844"\n'],
+    ['with a comment', "name: 'walk-12211844' # its address\n"],
+    ['with Windows line ends', 'manifest: 1\r\nname: walk-12211844\r\n'],
+  ])('the right name passes (%s)', (_, content) => {
+    expect(named(content)).toBeNull()
+  })
+
+  it.each([
+    ['another name', 'manifest: 1\nname: post-reflections-now\n'],
+    ['one that only begins with it', 'name: walk-12211844-2\n'],
+    ['none', 'manifest: 1\nservices:\n  - { type: mongo, name: walk-12211844 }\n'],
+    ['only an indented one', 'runtime:\n  name: walk-12211844\n'],
+  ])('%s is sent back with the name to use', (_, content) => {
+    expect(named(content)).toBe(
+      "manifest.yaml's name must be exactly walk-12211844: it is the app's address, and it never changes. Write the file again with that name",
+    )
+  })
+
+  it('looks at no other file, nor at a deletion', () => {
+    expect(guards().name([write('config/x.yaml', 'name: other\n')], 'a-b-c')).toBeNull()
+    expect(guards().name([{ op: 'delete', path: 'manifest.yaml' }], 'a-b-c')).toBeNull()
+  })
+})

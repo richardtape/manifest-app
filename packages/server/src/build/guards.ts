@@ -13,6 +13,12 @@ export interface Guards {
     tree: { paths: string[] },
     packageJson: unknown,
   ): string | null
+  /**
+   * manifest.yaml's `name` is the app's address, fixed when the app was made. A lead that wrote
+   * another was refused five times and stopped (381F-2DC7): only the platform's message names the
+   * right one, and that is never read (FE-29). We know it, so the reason says it.
+   */
+  name(changes: Change[], slug: string): string | null
   /** The lead's `line` and `account`: plain words the person reads (C3), and never "it works". */
   words(text: string): string | null
   /** Decision 13: every staff email is one the person wrote themselves. */
@@ -72,6 +78,11 @@ function runtimeBuild(yaml: string): boolean {
     else if (inRuntime && /^\s+build\s*:/.test(line)) return true
   }
   return false
+}
+
+/** manifest.yaml's own `name`: a key in column 0, plain or quoted, a comment after it or not. */
+function nameOf(yaml: string): string | undefined {
+  return /^name:[ \t]*(["']?)([^"'#\s]+)\1[ \t]*(?:#.*)?\r?$/m.exec(yaml)?.[2]
 }
 
 /**
@@ -175,6 +186,14 @@ export function guards(): Guards {
         }
       }
       return null
+    },
+
+    name(changes, slug) {
+      const manifest = changes.find((change) => change.path === 'manifest.yaml')
+      if (manifest === undefined || manifest.op === 'delete') return null
+      return nameOf(manifest.content) === slug
+        ? null
+        : `manifest.yaml's name must be exactly ${slug}: it is the app's address, and it never changes. Write the file again with that name`
     },
 
     words(said) {

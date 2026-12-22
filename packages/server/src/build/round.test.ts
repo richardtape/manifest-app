@@ -805,6 +805,30 @@ describe('the five steps, each on its own signal (Decision 5)', () => {
     expect(JSON.stringify(entries)).not.toContain('express')
   })
 
+  it("another name in manifest.yaml is never sent, and the lead is told the app's own (381F-2DC7)", async () => {
+    const named = (name: string) =>
+      commit([
+        { op: 'write', path: 'manifest.yaml', content: `manifest: 1\nname: ${name}\n` },
+      ])
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('manifest.yaml'),
+          named('post-reflections-now'),
+          named('reading-responses'),
+          done(),
+        ],
+      },
+      files: { 'manifest.yaml': 'manifest: 1\nname: reading-responses\n' },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    const prompts = leadPrompts(h)
+    expect(prompts[0]).toContain("The app's name in manifest.yaml is reading-responses.")
+    expect(prompts[2]).toContain("manifest.yaml's name must be exactly reading-responses")
+    expect(JSON.stringify(h.commits)).not.toContain('post-reflections-now')
+  })
+
   it('an answer that was not one of the moves costs a move and is told, and the round goes on', async () => {
     const { h, id } = await startedRound({
       script: {

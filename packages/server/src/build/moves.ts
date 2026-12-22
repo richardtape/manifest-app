@@ -25,6 +25,8 @@ export interface RoundContext {
   paths(): string[]
   /** `package.json` as the round last knew it: for the commit guard (FE-32). */
   packageJson(): unknown
+  /** The app's address, which manifest.yaml's `name` must stay. */
+  slug(): string
   /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
   wrote(changes: Change[]): void
   /** The files a read answered, kept for the lead's view, newest first (Decision 3). */
@@ -151,6 +153,7 @@ const commit = defineTool({
   }),
   guard: ({ changes, line, account }, context: RoundContext) =>
     context.guards.commit(changes, { paths: context.paths() }, context.packageJson()) ??
+    context.guards.name(changes, context.slug()) ??
     context.guards.unread(changes, { paths: context.paths() }, (change) =>
       context.known(change),
     ) ??
