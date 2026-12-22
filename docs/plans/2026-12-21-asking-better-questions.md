@@ -356,7 +356,7 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 | The person's time | median 6 questions or fewer, never over 15 before the list | more |
 
 *Works* alone cannot prove this: twelve apps show only a gap of about six. The person's time cannot be measured by a machine, so **Rich makes two apps of his own with a clock running**, and says whether the extra screen earned its place.
-- [ ] **Step 1: Tests**: a fact matched to a missing line does not count; the stand-in's fourth edit is dropped; runs without `asking` still open in the report. FAIL → implement → PASS. Commit — `feat(bench): what we asked, what it found, and what it cost the person`
+- [x] **Step 1: Tests**: a fact matched to a missing line does not count; the stand-in's fourth edit is dropped; runs without `asking` still open in the report. FAIL → implement → PASS. Commit — `feat(bench): what we asked, what it found, and what it cost the person`
 - [ ] **Step 2: Run** the baseline's four requests three times, `--label asking`. Tell Rich first if it would pass 2 USD.
 - [ ] **Step 3: Rich's two apps, and his decision** on the table. Record his words.
 - [ ] **Step 4: Sweep**: moments 3, 4 and 5 of the walk-through, with the third-round sentence replaced and dated; `agents.md`'s roster; ORIENTATION; the roadmap; *What executing this plan found*. **Tell the owner of *the agent tries its own app* where the list is and its format, and the skills plan's owner that its baseline is now this one.** Commit — `docs(plans): asking better questions — executed`
@@ -420,5 +420,15 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - A word changed by hand **inside** a line of `docs/stories.md` still reads back, so a later change wrote over it. A change now keeps the hash of the file it was planned from, and leaves any other alone. (The file read back is not refused for it: before a change is planned, the words changed by hand are the list as it stands.)
 - *Try again* after a reload failed with a `409` and spent a key. It makes the press that was sent.
 - A separator pasted from a document (U+2028, U+2029) made the list unreadable. It is a line break.
+
+### 2026-12-22, Task 8 Step 1 and Task 9 Step 1: the trial and the benchmark are ready, and neither has been run
+- **`making.ts` reads the list**: `agreeStories` (by default it agrees), `stopAt: 'stories'`, and `asking`, which counts what was asked and times each wait to within a second or so. `MANIFEST_APP_DB` names the store of a server that does not run from the main checkout, so a branch can be tried without being merged. Work is called lost after 20 minutes, not 15: one press can now be three model calls, each asked twice.
+- **The trial needs somebody to answer**, which the plan does not say: with every question blank, only one round is ever asked. The benchmark's stand-in answers, from a few facts written for each of the twelve.
+- **It writes a page for a person** (`.data/asking/<time>/read-me.md`) and holds what a machine can: the median, the clear request, the wait, and whether the second reader dropped anything. So a dropped question now says who dropped it, our rules or the reader (`by`). Whether a question undoes, repeats or does not matter is read by hand.
+- **The stand-in reads the list from its facts alone**, three edits at most in the whole conversation, contradictions first. A fact it adds, and *That's not it*, are in the fact's own words. *That's not it* is said twice at most: that limit is ours, because the plan sets none and a run must end.
+- **`factsHeld` is read from the first list, before any edit of its own.** So the facts it then adds do not count as found. They do reach the app: a gain in *Works* may be the list's doing and not the questions', and the two are to be read side by side.
+- **It leaves a question blank when its facts do not say and the page offers a guess**, as a person would. Before, it typed *"You decide."*, which would have been taken for their words.
+- `AppResult.asking` also holds `facts`, how many there were: *found 2* means nothing without it. `storiesFile` is null when the code could not be kept, and `usd` when no list was agreed.
+- **Nothing that decides a verdict was touched**: `checksSha` is the same as on `main`, so a calibration still holds. The reading of facts is in `persona.ts`, so that `platform.ts` is left alone.
 
 **No gap in the platform's API was met**, so `api-findings.md` has nothing new.

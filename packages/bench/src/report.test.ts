@@ -854,3 +854,69 @@ describe('report', () => {
     )
   })
 })
+
+describe('what we asked', () => {
+  const asking = (over: object = {}): NonNullable<AppResult['asking']> => ({
+    rounds: 2,
+    questions: 4,
+    planQuestions: 0,
+    buildQuestions: 1,
+    edits: 1,
+    notIt: 0,
+    seconds: 31.4,
+    usd: 0.03,
+    facts: 4,
+    factsHeld: ['they can cancel', 'one <each>'],
+    storiesFile: [
+      { id: 'S1', about: 'students', text: 'Cancel <it>.', from: 'x', instead: null },
+      { id: 'S2', about: 'edges', text: 'Late is fine.', from: null, instead: null },
+    ],
+    ...over,
+  })
+
+  it('is a section of its own, that says it is no part of Works', () => {
+    const html = report([
+      run([
+        app({ asking: asking() }),
+        app({ run: 2, asking: asking({ questions: 6, factsHeld: [], notIt: 1 }) }),
+        app({ run: 3, outcome: 'void', asking: asking({ questions: 90 }) }),
+      ]),
+    ])
+    const said = section(html, 'asked')
+    expect(said).toContain('Questions before the list 5 (median of 2 apps)')
+    expect(said).toContain('Facts our questions found 2 of 8')
+    expect(said).toContain('Said “That’s not it” 1 of 2')
+    expect(said).toContain('$0.03 (median of 2 apps)')
+    expect(said).toContain('no part of Works')
+    expect(section(html, 'works')).not.toContain('Facts our questions')
+  })
+
+  it('names in each app the facts found, how many were not, and the list it was built to', () => {
+    const html = words(report([run([app({ asking: asking() })])]))
+    expect(html).toContain('they can cancel; one &lt;each&gt; (2 of 4)')
+    expect(html).toContain('S1 Cancel &lt;it&gt;.')
+    expect(html).toContain('S2 Late is fine. (our guess)')
+  })
+
+  it('a cost that was not read, and an app with no list, are said as that', () => {
+    const html = report([
+      run([app({ asking: asking({ usd: null, storiesFile: null }) })]),
+    ])
+    expect(section(html, 'asked')).toContain('no app to measure')
+    expect(words(html)).toContain('No list was kept')
+  })
+
+  it('a run from before it was recorded still opens, with no such section', () => {
+    const html = report([run([app()])])
+    expect(html).not.toContain('id="asked"')
+    expect(section(html, 'works')).toContain('1 of 1')
+  })
+
+  it('beside a run that recorded it, an older one says it did not', () => {
+    const html = report([
+      run([app({ asking: asking() })]),
+      run([app()], { label: 'older' }),
+    ])
+    expect(section(html, 'asked')).toContain('not recorded')
+  })
+})

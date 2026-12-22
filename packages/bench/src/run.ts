@@ -29,7 +29,7 @@ import { calibrate, readSuite, table, type CopyResult, type Suite } from './cali
 import { openContext, type BenchContext } from './context.ts'
 import { CheckerDown, gateway, type Gateway } from './gateway.ts'
 import { PEOPLE } from './people.ts'
-import { persona } from './persona.ts'
+import { persona, storiesFile } from './persona.ts'
 import {
   CHECKER,
   again,
@@ -57,7 +57,7 @@ import {
 import { report } from './report.ts'
 import type { runSteps } from './scenario.ts'
 import { limitOf, spent, stopsRun, voidedMake } from './score.ts'
-import type { AppResult, MakeRequest, Request, RunFile } from './types.ts'
+import type { AppResult, Asking, MakeRequest, Request, RunFile } from './types.ts'
 import { looks, usable } from './usable.ts'
 
 const IDS: Request['id'][] = ['reflections', 'booking', 'peer-feedback', 'quiz']
@@ -276,6 +276,7 @@ export interface Deps {
   make(o: {
     words: string
     answer: Parameters<typeof makeApp>[0]['answer']
+    agreeStories: NonNullable<Parameters<typeof makeApp>[0]['agreeStories']>
     log(line: string): void
     onConversation(conversationId: string): void
     onSlug(slug: string): void
@@ -283,8 +284,16 @@ export interface Deps {
   }): Promise<Made>
   /** Whether the checker has met its bar for these requests' checks, from what was saved. */
   calibration(requests: Request['id'][]): Promise<Calibrated>
-  /** `also`: groups that may answer beside the usual ones. */
-  spend(from: Date, to: Date, also: string[]): Promise<Spend>
+  /**
+   * `also`: groups that may answer beside the usual ones. `agreed`: when the list was, for what was
+   * spent before it, `askingUsd`.
+   */
+  spend(
+    from: Date,
+    to: Date,
+    also: string[],
+    agreed?: Date,
+  ): Promise<Spend & { askingUsd?: number }>
   traceFellBack(conversationId: string): boolean
   /** `name` is the app's own folder for pictures. */
   context(o: { address: string; name: string }): BenchContext
@@ -292,8 +301,8 @@ export interface Deps {
   redeploy(projectId: string): Promise<void>
   usable: typeof usable
   looks: typeof looks
-  /** Keeps a made app's code, for `recheck`: the project is deleted once it is checked. */
-  keepCode(name: string, projectId: string): Promise<void>
+  /** Keeps a made app's code, for `recheck`, and answers it: the project is deleted once checked. */
+  keepCode(name: string, projectId: string): Promise<Record<string, string>>
   remove(projectId: string): Promise<void>
   slugs: {
     record(slug: string): void
@@ -460,6 +469,8 @@ async function attempt(
     result.why = why
   }
   const began = deps.now()
+  /** When their list was agreed. */
+  let agreed: number | null = null
   /** When the making ended, however it did. */
   let ended: number | null = null
 
@@ -468,8 +479,14 @@ async function attempt(
     const until = (ended ?? deps.now()) + AFTER_BUILD_MS
     await race(() => deps.sleep(Math.max(0, until - deps.now())))
     const spend = await race(() =>
-      deps.spend(new Date(began), new Date(until), [setup.intakeModel]),
+      deps.spend(
+        new Date(began),
+        new Date(until),
+        [setup.intakeModel],
+        ...(agreed === null ? [] : [new Date(agreed)]),
+      ),
     )
+    if (result.asking) result.asking.usd = spend.askingUsd ?? null
     result.makeUsd = spend.usd
     result.spendRead = true
     return spend
@@ -480,6 +497,7 @@ async function attempt(
       deps.make({
         words: request.words,
         answer: person.answer,
+        agreeStories: person.list,
         log: (line) => deps.note(name, line),
         onConversation: (made) => (result.conversationId = made),
         onSlug(slug) {
@@ -496,6 +514,21 @@ async function attempt(
       }),
     )
     const built = (ended = deps.now())
+    const { rounds, questions, planQuestions, buildQuestions, edits, notIt } = made.asking
+    agreed = made.asking.agreedAt
+    const asking: Asking = (result.asking = {
+      rounds,
+      questions,
+      planQuestions,
+      buildQuestions,
+      edits,
+      notIt,
+      seconds: Math.round(made.asking.waits.reduce((sum, one) => sum + one, 0)),
+      usd: null,
+      facts: request.facts.length,
+      factsHeld: person.held() ?? [],
+      storiesFile: null,
+    })
     result.makeSeconds = Math.round((built - began) / 1000)
     projectId = made.projectId ?? projectId
     result.slug = made.slug ?? result.slug
@@ -525,7 +558,8 @@ async function attempt(
     }
 
     try {
-      await stop.race(() => deps.keepCode(name, made.projectId))
+      const files = await stop.race(() => deps.keepCode(name, made.projectId))
+      asking.storiesFile = storiesFile(files)
     } catch (error) {
       if (error instanceof Interrupted) throw error
       say(`its code was not kept: ${reason(error)}`)
@@ -913,7 +947,12 @@ async function realDeps(
     requests: REQUESTS,
     gateway: () => gateway({ model: CHECKER, key: keys.UBC_AI_GATEWAY_API_KEY }),
     make: async (o) => makeApp({ ...o, owner: await signedIn() }),
-    spend: async (from, to, also) => readSpend(await spendRows(), from, to, also),
+    async spend(from, to, also, agreed) {
+      const rows = await spendRows()
+      const all = readSpend(rows, from, to, also)
+      if (agreed === undefined) return all
+      return { ...all, askingUsd: readSpend(rows, from, agreed, also).usd }
+    },
     traceFellBack: (id) => traceFellBack(traceRows(id)),
     context: ({ address, name }) =>
       openContext({
@@ -929,6 +968,7 @@ async function realDeps(
       const files = await projectFiles(owner, projectId)
       mkdirSync(join(out, 'code'), { recursive: true })
       writeFileSync(join(out, 'code', `${name}.json`), JSON.stringify(files))
+      return files
     },
     remove: (projectId) => removeProject(owner, projectId),
     slugs: { record: recordSlug, project: recordProject, forget: forgetSlug },

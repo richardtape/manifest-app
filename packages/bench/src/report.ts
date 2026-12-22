@@ -372,6 +372,7 @@ ${checksOf(placed, dir)}
 ${restsOf(app)}${setUpOf(app, dir)}
 <h4>Questions</h4>
 ${questions(app)}
+${listOf(app)}
 <p class="back"><a href="#top">Back to the top</a></p>
 </article>`
 }
@@ -740,6 +741,74 @@ function cost(runs: RunFile[]): string {
   )
 }
 
+const NOT_RECORDED = 'not recorded'
+
+/** What we asked, and what it found: beside *Works*, and never part of it. */
+function asking(runs: RunFile[]): string {
+  const of = (run: RunFile) => counted(run.apps).flatMap((app) => app.asking ?? [])
+  if (!runs.some((run) => of(run).length > 0)) return ''
+  type One = ReturnType<typeof of>[number]
+  const each = (cell: (all: One[]) => string) => (run: RunFile) =>
+    of(run).length === 0 ? NOT_RECORDED : cell(of(run))
+  const middle = (
+    value: (one: One) => number | null,
+    says: (n: number) => string = String,
+  ) =>
+    each((all) => {
+      const numbers = all.map(value).filter((n): n is number => n !== null)
+      const half = median(numbers)
+      return half === null
+        ? 'no app to measure'
+        : `${says(half)} (median of ${plural(numbers.length, 'app')})`
+    })
+  const sum = (all: One[], value: (one: One) => number) =>
+    all.reduce((total, one) => total + value(one), 0)
+  return section(
+    'asked',
+    'What we asked, and what it found',
+    `${byRun(runs, 'Per app', [
+      ['Questions before the list', middle((one) => one.questions)],
+      ['Rounds of them', middle((one) => one.rounds)],
+      ['Questions on the plan', middle((one) => one.planQuestions)],
+      ['Questions in the build', middle((one) => one.buildQuestions)],
+      [
+        'Facts our questions found',
+        each((all) =>
+          said({
+            n: sum(all, (one) => one.factsHeld.length),
+            of: sum(all, (one) => one.facts),
+          }),
+        ),
+      ],
+      ['Lines the instructor put right', middle((one) => one.edits)],
+      [
+        'Said “That’s not it”',
+        each((all) =>
+          said({ n: all.filter((one) => one.notIt > 0).length, of: all.length }),
+        ),
+      ],
+      ['Waited for us', middle((one) => one.seconds, duration)],
+      ['Cost until the list', middle((one) => one.usd, dollars)],
+    ])}<p>This is no part of Works: an app can do all of a list that is itself wrong, and the request's own checks decide. A fact counts when the first list states it, read before the instructor put anything right.</p>`,
+  )
+}
+
+/** The facts the list held, and the list the app was built to. */
+function listOf(app: AppResult): string {
+  if (!app.asking) return ''
+  const { factsHeld, facts, storiesFile } = app.asking
+  const held = `${factsHeld.map(esc).join('; ') || 'none'} (${said({ n: factsHeld.length, of: facts })})`
+  const lines = storiesFile?.map(
+    ({ id, text, from }) =>
+      `<li>${esc(id)} ${esc(text)}${from === null ? ' <span class="kind">(our guess)</span>' : ''}</li>`,
+  )
+  return `<h4>The list</h4><p>Facts our questions found: ${held}</p>${
+    lines === undefined
+      ? '<p>No list was kept.</p>'
+      : `<details><summary>${plural(lines.length, 'line')} the app was built to</summary><ul>${lines.join('')}</ul></details>`
+  }`
+}
+
 function usability(runs: RunFile[]): string {
   const share = (
     run: RunFile,
@@ -927,6 +996,7 @@ export function report(runs: RunFile[], dir: string = process.cwd()): string {
       checks(runs, sorted),
       made(runs, sorted, many),
       cost(runs),
+      asking(runs),
       usability(runs),
       voided(sorted, many),
       section(

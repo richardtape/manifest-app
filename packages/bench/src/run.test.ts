@@ -1,7 +1,7 @@
 import { DeployFailed } from './redeploy.ts'
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import type { Made } from '../../../scripts/walk/making.ts'
+import type { Agreement, Made, Story } from '../../../scripts/walk/making.ts'
 import { CheckerDown, type Gateway } from './gateway.ts'
 import {
   createStop,
@@ -20,9 +20,22 @@ import { calibrate, type CopyResult, type Suite } from './calibrate.ts'
 import type { Tab } from './tab.ts'
 import type { CheckResult, MakeRequest, Request, RunFile, SetUp } from './types.ts'
 
+const asking = (over: object = {}) => ({
+  rounds: 2,
+  questions: 5,
+  planQuestions: 0,
+  buildQuestions: 1,
+  edits: 1,
+  notIt: 0,
+  waits: [4.2, 6.1, 8],
+  agreedAt: Date.parse('2026-12-21T10:00:30Z'),
+  readings: [],
+  ...over,
+})
 const built = (over: object = {}) =>
   ({
     built: true,
+    asking: asking(),
     conversationId: 'c1',
     projectId: 'p1',
     name: 'N',
@@ -37,6 +50,7 @@ const built = (over: object = {}) =>
 const notBuilt = (why: string, over: object = {}) =>
   ({
     built: false,
+    asking: asking({ agreedAt: null }),
     conversationId: 'c1',
     projectId: null,
     why,
@@ -92,6 +106,11 @@ interface Script {
   usd?: (number | Error)[]
   /** The persona's model: the making then asks it one question. */
   asks?: Pick<Gateway, 'chat'>
+  /** The list the making reads to the instructor. */
+  list?: Story[]
+  facts?: string[]
+  /** The made app's code. */
+  code?: Record<string, string> | Error
 }
 
 function harness(script: Script = {}) {
@@ -101,6 +120,8 @@ function harness(script: Script = {}) {
   const words: string[] = []
   const windows: [number, number][] = []
   const allowed: string[][] = []
+  const asked: (Date | undefined)[] = []
+  const agreements: Agreement[] = []
   const stop = createStop()
   let clock = Date.parse('2026-12-21T10:00:00Z')
   let makes = 0
@@ -140,7 +161,10 @@ function harness(script: Script = {}) {
       return ['removed old-one']
     },
     requests: {
-      reflections: request('reflections'),
+      reflections: (canary) => ({
+        ...request('reflections')(canary),
+        facts: script.facts ?? [],
+      }),
       booking: request('booking'),
       'peer-feedback': request('peer-feedback'),
       quiz: request('quiz'),
@@ -155,6 +179,7 @@ function harness(script: Script = {}) {
     make: async (o) => {
       words.push(o.words)
       if (script.asks) await o.answer([{ id: 'q', ask: 'Who?', choices: null }])
+      if (script.list) agreements.push(await o.agreeStories(script.list))
       o.onConversation('c1')
       const one = next(script.made ?? [built()], makes++)
       if (one instanceof Error) throw one
@@ -169,7 +194,8 @@ function harness(script: Script = {}) {
       if (one.built || one.projectId) o.onProject(one.projectId!)
       return one
     },
-    spend: async (from, to, also) => {
+    spend: async (from, to, also, agreed) => {
+      asked.push(agreed)
       windows.push([from.getTime(), to.getTime()])
       allowed.push(also)
       did.push('spend')
@@ -180,6 +206,7 @@ function harness(script: Script = {}) {
         fellBack: script.fellBack ?? false,
         by: script.fellBack ? 'ubc-terra' : null,
         unnamed: script.unnamed ?? 0,
+        ...(agreed === undefined ? {} : { askingUsd: 0.03 }),
       }
     },
     traceFellBack: () => script.traced ?? false,
@@ -200,7 +227,11 @@ function harness(script: Script = {}) {
     redeploy: async () => {},
     usable: async () => ({ axeSerious: 1, fits375: true }),
     looks: async (_gateway, shots) => ({ score: 4, why: String(shots.length) }),
-    keepCode: async (name, projectId) => void did.push(`code ${name} ${projectId}`),
+    keepCode: async (name, projectId) => {
+      did.push(`code ${name} ${projectId}`)
+      if (script.code instanceof Error) throw script.code
+      return script.code ?? {}
+    },
     remove: async (projectId) => {
       did.push(`delete ${projectId}`)
       if (script.removeFails) throw new Error('deleteProject p1: 500')
@@ -230,7 +261,7 @@ function harness(script: Script = {}) {
       deps,
     )
   const count = (what: string) => did.filter((one) => one.startsWith(what)).length
-  return { go, did, logs, written, words, windows, allowed, count }
+  return { go, did, logs, written, words, windows, allowed, asked, agreements, count }
 }
 
 describe('runBench', () => {
@@ -297,6 +328,77 @@ describe('runBench', () => {
     const kept = did.indexOf('code reflections-1-1 p1')
     expect(kept).toBeGreaterThan(-1)
     expect(kept).toBeLessThan(did.indexOf('checks'))
+  })
+
+  it('keeps with an app what it was asked, what our questions found, and the list it was built to', async () => {
+    const line = { id: 'S1', about: 'you' as const, text: 'See who has one.' }
+    const list = [{ ...line, from: null, instead: null }]
+    const held = {
+      held: { f1: { because: 'b', line: 'S1' }, f2: { because: 'b', line: null } },
+    }
+    const read = {
+      lines: { S1: { fact: null, instead: null } },
+      missing: { f2: 'students' },
+    }
+    const answers = [held, read].map((one) => JSON.stringify(one))
+    const first = ['{"answers":{"q":{"answer":"x"}}}']
+    const { go, asked, agreements } = harness({
+      facts: ['a list for the day', 'they can cancel'],
+      list,
+      asks: {
+        // The first is the question every making here asks.
+        chat: async () => ({
+          message: { content: first.shift() ?? answers.shift()! },
+          usd: 0,
+        }),
+      },
+      code: {
+        'docs/stories.md':
+          '# N: what we agreed it does\n\n## What you can do\n\n- S1. See who has one. (our guess)\n',
+      },
+    })
+    const { run } = await go()
+    expect(agreements).toEqual([
+      {
+        changed: {},
+        removed: [],
+        added: [{ about: 'students', text: 'they can cancel' }],
+      },
+    ])
+    expect(run.apps[0]!.asking).toEqual({
+      rounds: 2,
+      questions: 5,
+      planQuestions: 0,
+      buildQuestions: 1,
+      edits: 1,
+      notIt: 0,
+      seconds: 18,
+      usd: 0.03,
+      facts: 2,
+      factsHeld: ['a list for the day'],
+      storiesFile: list,
+    })
+    // Its cost is what was spent until the list was agreed.
+    expect(asked).toEqual([new Date('2026-12-21T10:00:30Z')])
+  })
+
+  it('an app that never came to its list keeps what it was asked, with no cost of its own and no list', async () => {
+    const { go, asked } = harness({ made: [notBuilt('stalled:quiet')] })
+    const { run } = await go()
+    expect(run.apps[0]!.asking).toMatchObject({
+      questions: 5,
+      usd: null,
+      storiesFile: null,
+    })
+    expect(asked).toEqual([undefined])
+  })
+
+  it('code that could not be kept leaves the list unknown, and the app is still checked', async () => {
+    const { run } = await harness({ code: new Error('getTree: 500') }).go()
+    expect(run.apps[0]).toMatchObject({
+      outcome: 'checked',
+      asking: { storiesFile: null },
+    })
   })
 
   it('orders two runs of two requests request by request', async () => {

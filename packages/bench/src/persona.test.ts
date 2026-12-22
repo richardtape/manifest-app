@@ -221,3 +221,167 @@ describe('persona', () => {
     expect(sent).toEqual([])
   })
 })
+
+describe('a question with a guess under it', () => {
+  it('is left blank when the facts do not say, as the page invites, and is still recorded', async () => {
+    const { gateway } = scripted({ a: unsaid, b: unsaid })
+    const person = make(gateway)
+    const answers = await person.answer([{ ...free('a'), usual: 'one each' }, free('b')])
+    // Where the product says nothing of a blank (a round's question), it is answered in words.
+    expect(answers).toEqual({ b: 'You decide.' })
+    expect(person.asked.map((one) => [one.answer, one.note])).toEqual([
+      [null, 'facts do not say'],
+      ['You decide.', 'facts do not say'],
+    ])
+  })
+
+  it('is answered when they do', async () => {
+    const { gateway } = scripted({ a: fine('15 minutes.') })
+    expect(await make(gateway).answer([{ ...free('a'), usual: 'an hour' }])).toEqual({
+      a: '15 minutes.',
+    })
+  })
+})
+
+describe('the list, read by someone who knows only their facts', () => {
+  const FACTS = ['15-minute slots', 'they can cancel', 'one each', 'a list for the day']
+  const line = (id: string, text: string) => ({
+    id,
+    about: 'students' as const,
+    text,
+    from: null,
+    instead: null,
+  })
+  const LIST = [
+    line('S1', 'Take a 30-minute slot.'),
+    line('S2', 'Nobody can cancel.'),
+    line('S3', 'Take as many as they like.'),
+    line('S4', 'See them in blue.'),
+  ]
+  const NONE = { changed: {}, removed: [], added: [] }
+  /** Which line holds each fact, then what the instructor makes of each line. */
+  const reads = (
+    held: Record<string, string | null>,
+    against: Record<string, [number, string]> = {},
+    about: Record<string, string> = {},
+  ) => [
+    JSON.stringify({
+      held: Object.fromEntries(
+        FACTS.map((_, n) => [
+          `f${n + 1}`,
+          { because: 'b', line: held[`f${n + 1}`] ?? null },
+        ]),
+      ),
+    }),
+    JSON.stringify({
+      lines: Object.fromEntries(
+        LIST.map(({ id }) => [
+          id,
+          { fact: against[id]?.[0] ?? null, instead: against[id]?.[1] ?? null },
+        ]),
+      ),
+      missing: about,
+    }),
+  ]
+  const reader = (...answers: string[]) => {
+    const { gateway, sent } = scripted(...answers)
+    const person = persona({ gateway, words: 'My times.', facts: FACTS, who: WHO })
+    return { person, sent }
+  }
+  const ALL = { f1: 'S1', f2: 'S2', f3: 'S3', f4: 'S4' }
+
+  it('says yes when nothing goes against a fact and every fact is there', async () => {
+    const { person } = reader(...reads(ALL))
+    expect(await person.list(LIST)).toEqual(NONE)
+    expect(person.held()).toEqual(FACTS)
+  })
+
+  it('changes a line a fact contradicts, and adds a fact no line holds, in the fact’s own words', async () => {
+    const { person } = reader(
+      ...reads(
+        { f2: 'S2', f3: 'S3' },
+        { S1: [1, 'Take a 15-minute slot.'] },
+        { f4: 'you' },
+      ),
+    )
+    expect(await person.list(LIST)).toEqual({
+      changed: { S1: 'Take a 15-minute slot.' },
+      removed: [],
+      added: [{ about: 'you', text: 'a list for the day' }],
+    })
+    // Read before its own edits: what our questions found, never what it put in.
+    expect(person.held()).toEqual(['they can cancel', 'one each'])
+  })
+
+  it('volunteers nothing else: a line no fact speaks of is left, and so is one it rewrote for no fact', async () => {
+    const [held, lines] = reads(ALL, {
+      S4: [9, 'See them in red.'],
+      S9: [1, 'x'],
+    } as never)
+    const { person } = reader(held!, lines!)
+    expect(await person.list(LIST)).toEqual(NONE)
+  })
+
+  it('three edits at most in the whole conversation: the fourth is dropped, contradictions first', async () => {
+    const against = { S1: [1, 'Take 15.'], S2: [2, 'They can cancel.'] } as never
+    const { person } = reader(
+      ...reads({}, against, { f3: 'students', f4: 'you' }),
+      ...reads({}, { S3: [3, 'Take one.'] }),
+    )
+    expect(await person.list(LIST)).toEqual({
+      changed: { S1: 'Take 15.', S2: 'They can cancel.' },
+      removed: [],
+      added: [{ about: 'students', text: 'one each' }],
+    })
+    expect(await person.list(LIST)).toEqual(NONE)
+  })
+
+  it('three lines against the facts is "That’s not it", with those facts and no other; never a missing one', async () => {
+    const against = { S1: [1, 'a'], S2: [2, 'b'], S3: [3, 'c'] } as never
+    const { person } = reader(...reads({}, against, { f4: 'you' }))
+    expect(await person.list(LIST)).toEqual({
+      ...NONE,
+      wrong: '15-minute slots. they can cancel. one each.',
+    })
+  })
+
+  it('says so twice at most, then puts right what it can', async () => {
+    const against = { S1: [1, 'a'], S2: [2, 'b'], S3: [3, 'c'] } as never
+    const { person } = reader(
+      ...reads({}, against),
+      ...reads({}, against),
+      ...reads({}, against),
+    )
+    const said = [
+      await person.list(LIST),
+      await person.list(LIST),
+      await person.list(LIST),
+    ]
+    expect(said.map((one) => one.wrong !== undefined)).toEqual([true, true, false])
+    expect(said[2]!.changed).toEqual({ S1: 'a', S2: 'b', S3: 'c' })
+    // What the first list held is what is kept.
+    expect(person.held()).toEqual([])
+  })
+
+  it('is told to go by its facts alone, and is not told our guesses from its own words', async () => {
+    const { person, sent } = reader(...reads(ALL))
+    await person.list(LIST)
+    const system = (sent[1]!.messages[0] as { content: string }).content
+    expect(system).toMatch(/Go only by the numbered facts/)
+    expect(user(sent[1]!)).toContain('1. 15-minute slots')
+    expect(user(sent[1]!)).not.toMatch(/guess/i)
+  })
+
+  it('an answer that cannot be read is asked for once more, then is the checker’s fault', async () => {
+    const [held, lines] = reads(ALL)
+    expect(await reader(held!, 'not JSON', lines!).person.list(LIST)).toEqual(NONE)
+    await expect(reader(held!, 'no', 'no').person.list(LIST)).rejects.toThrow(CheckerDown)
+  })
+
+  it('with no facts there is nothing to say, and nobody is asked', async () => {
+    const { gateway, sent } = scripted()
+    const person = persona({ gateway, words: 'x', facts: [], who: WHO })
+    expect(await person.list(LIST)).toEqual(NONE)
+    expect(sent).toEqual([])
+  })
+})

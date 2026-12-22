@@ -2,6 +2,7 @@
  * What the benchmark's parts say to each other. Types only, and it imports only types, so no
  * two files need each other to run.
  */
+import type { Story } from '../../../scripts/walk/making.ts'
 import type { Tab } from './tab.ts'
 
 export type Who =
@@ -102,6 +103,29 @@ export interface Asked {
   because?: string
 }
 
+/**
+ * WHAT WE ASKED, WHAT IT FOUND, AND WHAT IT COST THE PERSON. Never part of whether an app works: an
+ * app can do all of a list that is itself wrong.
+ */
+export interface Asking {
+  rounds: number
+  questions: number
+  planQuestions: number
+  buildQuestions: number
+  edits: number
+  notIt: number
+  /** What they waited for us, from each press to the next screen, until the list was agreed. */
+  seconds: number
+  /** What it cost until then; null when no list was agreed, or it could not be read. */
+  usd: number | null
+  /** How many facts the instructor had. */
+  facts: number
+  /** Those the first list stated, before they put anything right. */
+  factsHeld: string[]
+  /** The list in the app's own code; null when it has none, or its code was not kept. */
+  storiesFile: Story[] | null
+}
+
 export interface CheckResult extends Verdict {
   id: string
   says: string
@@ -143,6 +167,8 @@ export interface AppResult {
   usable: { axeSerious: number; fits375: boolean } | null
   looks: { score: number; why: string } | null
   asked: Asked[]
+  /** Absent in older files, and when the making threw. */
+  asking?: Asking
   retries: number
   stoppedAt: 'intake' | 'plan' | 'build' | null
   firstName: boolean
