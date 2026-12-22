@@ -427,4 +427,35 @@ describe('report', () => {
     )
     expect(usable.match(/1 of 1 of the apps measured/g)).toHaveLength(2)
   })
+
+  it('says beside each answer what the instructor says settled it', () => {
+    const one = (ask: string, because?: string) => ({
+      ask,
+      choices: null,
+      answer: 'Yes',
+      note: null,
+      ...(because === undefined ? {} : { because }),
+    })
+    const html = report([
+      run([
+        app({ asked: [one('A?', 'Fact: <students> only'), one('B?', ''), one('C?')] }),
+      ]),
+    ])
+    expect(html).toContain('because: Fact: &lt;students&gt; only')
+    expect(words(html).match(/because:/g)).toHaveLength(1)
+  })
+
+  it('counts a not-built app with no stage recorded in a row of its own', () => {
+    const lost = app({ outcome: 'not-built', stoppedAt: null, checks: [] })
+    expect(section(report([run([lost, app({ run: 2 })])]), 'made')).toContain(
+      'Stopped: not recorded 1 of 2',
+    )
+    expect(section(report([run([app()])]), 'made')).not.toContain('not recorded')
+  })
+
+  it('says no app was measured, not 0 of 0', () => {
+    const usable = section(report([run([app({ usable: null })])]), 'usable')
+    expect(usable.match(/No app was measured/g)).toHaveLength(2)
+    expect(usable).not.toContain('0 of 0')
+  })
 })

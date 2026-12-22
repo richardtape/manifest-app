@@ -201,7 +201,10 @@ function questions(app: AppResult): string {
       const note = one.note
         ? ` <strong class="state ${one.note === 'no choice fits' ? 'fail' : 'unclear'}">${one.note}</strong>`
         : ''
-      return `<tr><th scope="row">${esc(one.ask)} ${choices}</th><td data-label="Answer">${answer}${note}</td></tr>`
+      const because = one.because
+        ? `<br><span class="kind">because: ${esc(one.because)}</span>`
+        : ''
+      return `<tr><th scope="row">${esc(one.ask)} ${choices}</th><td data-label="Answer">${answer}${note}${because}</td></tr>`
     })
     .join('')
   const summary = `${plural(app.asked.length, 'question')} the product asked${unfit ? `, ${unfit} with no choice that fits` : ''}`
@@ -413,6 +416,20 @@ function made(runs: RunFile[], apps: Placed[], many: boolean): string {
           of: notBuilt.plan.of,
         })),
       ],
+      ...(lost
+        ? [
+            [
+              'Stopped: not recorded',
+              (run: RunFile) =>
+                said(
+                  countOf(
+                    counted(run.apps),
+                    (a) => a.outcome === 'not-built' && unrecorded(a),
+                  ),
+                ),
+            ] satisfies [string, (run: RunFile) => string],
+          ]
+        : []),
       ['Needed a retry', row((score) => score.retried)],
     ])}
 <h3>Not built: stopped at intake</h3>${unbuilt((a) => a.stoppedAt === 'intake')}
@@ -461,13 +478,11 @@ function usability(runs: RunFile[]): string {
   const share = (
     run: RunFile,
     is: (usable: NonNullable<AppResult['usable']>) => boolean,
-  ) =>
-    said(
-      countOf(
-        counted(run.apps).filter((app) => app.usable !== null),
-        (app) => is(app.usable!),
-      ),
-    ) + ' of the apps measured'
+  ) => {
+    const measured = counted(run.apps).filter((app) => app.usable !== null)
+    if (!measured.length) return 'No app was measured'
+    return `${said(countOf(measured, (app) => is(app.usable!)))} of the apps measured`
+  }
   return section(
     'usable',
     'Accessibility, narrow screens and looks',
