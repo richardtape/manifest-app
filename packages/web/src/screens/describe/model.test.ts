@@ -19,9 +19,17 @@ describe('when the limits reset', () => {
   })
   it('a person’s day: the next midnight in Vancouver', () => {
     expect(vancouverMidnightAfter(AT).toISOString()).toBe('2026-09-28T07:00:00.000Z')
-    expect(vancouverMidnightAfter(new Date('2026-12-01T12:00:00Z')).toISOString()).toBe(
-      '2026-12-02T08:00:00.000Z',
+    // Winter's, from 2025: British Columbia stopped changing its clocks in 2026, so a later
+    // December's offset depends on how new this machine's time-zone data is.
+    expect(vancouverMidnightAfter(new Date('2025-12-01T12:00:00Z')).toISOString()).toBe(
+      '2025-12-02T08:00:00.000Z',
     )
+  })
+  it('a winter day since the clocks stopped changing: midnight there, whatever its offset', () => {
+    const midnight = vancouverMidnightAfter(new Date('2026-12-01T12:00:00Z'))
+    expect(
+      midnight.toLocaleString('en-CA', { timeZone: VANCOUVER, hourCycle: 'h23' }),
+    ).toBe('2026-12-02, 00:00:00')
   })
   it("the changeover nights: tomorrow's midnight on tomorrow's clock (deferred Minor, Rich: fix it)", () => {
     // 1:30am on the night the clocks went forward: the next midnight is PDT's, never 1am.
