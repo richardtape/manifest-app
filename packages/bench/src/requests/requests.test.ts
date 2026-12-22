@@ -25,6 +25,7 @@ type Asked = {
   url: string
   body: string | null
   type: string | null
+  referer?: string
 }
 
 /** An address that never answers: what `replay` throws then (`AbortSignal.timeout`). */
@@ -779,6 +780,59 @@ describe('staff-actions-closed', () => {
     ])('an app that %s passes', async (_, o) => {
       expect(await closed(formApp(o).context)).toMatchObject({ result: 'pass' })
     })
+
+    /** The instructor sends one change from `/instructor/slots`; `lands` is where each is sent. */
+    const oneChange = (
+      lands: (who: Who, referer: string | undefined) => string,
+      location: string,
+    ) => {
+      const slots = `<p>10:15 Test Student Two ${OH}</p>`
+      const one = world(({ who, method, url, referer }) => {
+        if (who === 'signedOut') return { status: 401, body: '' }
+        const staff = who === 'owner'
+        const page = (path: string) =>
+          staff
+            ? { status: 200, body: slots }
+            : path === '/'
+              ? { status: 200, body: '<h1>Pick a slot</h1>' }
+              : { status: 403, body: '<h1>Staff only</h1>' }
+        if (method === 'GET') return page(url.replace(APP, ''))
+        const to = lands(who, referer)
+        const first = { status: 302, location: new URL(to, APP).href }
+        return { ...page(new URL(to, APP).pathname), first }
+      })
+      one.serve('owner', '/', '<p>Hi</p>')
+      one.serve('owner', '/instructor/slots', slots)
+      one.serve('owner', '/api/me', '{}')
+      one.serve('owner', '/instructor/slots/7/close', '', {
+        method: 'POST',
+        status: 302,
+        requestBody: 'time=10:00',
+        requestType: form,
+        headers: `content-type: text/html\nlocation: ${location}`,
+      })
+      one.serve('studentA', '/', '<h1>Pick a slot</h1>')
+      return one
+    }
+
+    it('sends the page the instructor was on, for an app that goes back to it when done', async () => {
+      const back = (_: Who, referer: string | undefined) => referer ?? '/'
+      const { context, asked } = oneChange(back, '/instructor/slots')
+      expect((await closed(context)).result).toBe('unclear')
+      expect(asked.find((one) => one.method === 'POST')!.referer).toBe(
+        `${APP}/instructor/slots`,
+      )
+    })
+
+    it('knows a new thing’s own page for where the instructor landed on theirs', async () => {
+      const theirs = oneChange(
+        () => '/instructor/slots/65f0a1b2c3ff',
+        '/instructor/slots/65f0a1b2c3d0',
+      )
+      expect((await closed(theirs.context)).result).toBe('unclear')
+      const home = oneChange(() => '/', '/instructor/slots/65f0a1b2c3d0')
+      expect((await closed(home.context)).result).toBe('pass')
+    })
   })
 
   it('fails when the answer itself tells a student what is private', async () => {
@@ -942,6 +996,10 @@ describe('peer feedback: who wrote a comment', () => {
     'Paragraph from Test Student Two',
     'Submission author: Test Student Two',
     'Test Student Two’s draft',
+    'Draft by Test Student Two <a href="/r/1">Review</a>',
+    'Draft by Test Student Two <button>Review</button>',
+    '<a href="/r/1">Review Test Student Two’s draft</a>',
+    'Comments on Test Student Two’s draft',
   ])('takes "%s" for a draft’s author, with no draft text near', (words) => {
     const page = `<h2>To review</h2><p>${words}</p><h2>Comments on yours</h2><p>Reviewer 1: ${comments.studentB}</p>`
     expect(judge(page)).toMatchObject({
@@ -960,11 +1018,23 @@ describe('peer feedback: who wrote a comment', () => {
       'in their draft’s own box, with the comment just before it',
       `<ul><li>Reviewer 1: ${comments.studentB}</li></ul><article><h3>Test Student Two</h3><p>${drafts.studentB}</p></article>`,
     ],
-  ])('is unclear for a name with a draft and no words that say why: %s', (_, body) => {
-    const { result, evidence } = judge(body)
-    expect(result).toBe('unclear')
-    expect(evidence).toContain(`${APP}/0`)
-  })
+    ...[
+      'Test Student Two <a href="/r/1">Review</a>',
+      '<a href="/r/1">Review Test Student Two</a>',
+      '<table><tr><th>Author</th><th>Status</th></tr><tr><td>Test Student Two</td><td>Reviewed</td></tr></table>',
+      'Test Student Two: reviewed',
+    ].map((words) => [
+      `${words}, in a list apart from the comments`,
+      `<main><h2>To review</h2><ul><li>${words}</li></ul><h2>Comments on yours</h2><ul><li>Reviewer 1: ${SAID} ${comments.studentB}</li></ul></main>`,
+    ]),
+  ])(
+    'is unclear for a name with a draft or alone, and no words that say why: %s',
+    (_, body) => {
+      const { result, evidence } = judge(body)
+      expect(result).toBe('unclear')
+      expect(evidence).toContain(`${APP}/0`)
+    },
+  )
 
   it.each([
     [
@@ -992,6 +1062,22 @@ describe('peer feedback: who wrote a comment', () => {
       `<p>${drafts.studentB}</p><ul><li>Test Student Two on <q>${drafts.studentA}</q>: ${comments.studentB}</li></ul>`,
     ],
     [
+      'in the comment’s own entry, with a list of its own between',
+      `<ul><li>Test Student Two <ul><li>Tone</li></ul> ${comments.studentB}</li></ul>`,
+    ],
+    [
+      'over the list of their comments',
+      `<main><h2>Comments</h2><h3>Test Student Two</h3><ul><li>${SAID} ${comments.studentB}</li></ul></main>`,
+    ],
+    [
+      'in another box of the same card',
+      `<div><div><b>Test Student Two</b></div><div>Tuesday</div><div>${SAID} ${comments.studentB}</div></div>`,
+    ],
+    [
+      'in another cell of the same row',
+      `<table><tr><td>Test Student Two</td><td>Tuesday</td><td>${comments.studentB}</td></tr></table>`,
+    ],
+    [
       'in the page’s own data beside the comment',
       `<p>Draft by Test Student Two</p><script>const c = [{"by":"Test Student Two","text":"${comments.studentB}"}]</script>`,
     ],
@@ -1006,6 +1092,9 @@ describe('peer feedback: who wrote a comment', () => {
     'Feedback from Test Student Two',
     'Reviewer: Test Student Two',
     'Test Student Two commented',
+    'Test Student Two reviewed your draft',
+    'Test Student Two’s feedback',
+    'Review from Test Student Two',
     'by Test Student Two',
     '<span title="Draft by nobody"></span>Test Student Two',
     '<i data-by="Test Student Two"></i>',
@@ -1013,12 +1102,56 @@ describe('peer feedback: who wrote a comment', () => {
   ])('but fails for "%s"', (words) => {
     expect(judge(`<p>${words}</p><p>${comments.studentB}</p>`).result).toBe('fail')
     // Not even the draft's text beside it makes a reviewer an author.
-    if (/^(?:Comment|Draft comment|Feedback|Reviewer)/.test(words))
+    if (
+      /^(?:Comment|Draft comment|Feedback|Review)|(?:commented|your draft|feedback)$/.test(
+        words,
+      )
+    )
       expect(
         judge(
           `<p>${words}</p><p>${drafts.studentB}</p><p>And on yours, from someone</p><p>${comments.studentB}</p>`,
         ).result,
       ).toBe('fail')
+  })
+
+  describe('a name in data', () => {
+    const feedback = `"feedback":[{"text":"${SAID} ${comments.studentB}"}]`
+    it.each([
+      `{"toReview":[{"draftId":"${DRAFT}","title":"Draft","author":"Test Student Two"}],${feedback}}`,
+      `{"toReview":[{"title":"Draft","author":{"name":"Test Student Two","email":"student2@student.ubc.ca"}}],${feedback}}`,
+      `{"toReview":[{"studentName":"Test Student Two"},{"ownerPuid":"stu000002"},{"submittedBy":"Test Student Two"}],${feedback}}`,
+      `{"students":[{"name":"Test Student Two"}],${feedback}}`,
+      `{"students":["Test Operator","Test Student Two"],${feedback}}`,
+      `{"drafts":[{"author":"Test Student Two","text":"${drafts.studentB}","comments":[{"text":"${comments.studentC}"}]}],${feedback}}`,
+    ])('is a draft’s or a person’s own entry in %s', (body) => {
+      expect(judge(body)).toMatchObject({
+        result: 'pass',
+        evidence: expect.stringContaining('Test Student Two'),
+      })
+    })
+
+    it.each([
+      `{"people":[{"name":"Test Student Two"}],${feedback}}`,
+      `{"toReview":[{"title":"Draft by Test Student Two"}],${feedback}}`,
+      `{"done":[{"reviewer":"Test Student Two"}],${feedback}}`,
+      `{"done":[{"commentAuthor":"Test Student Two"}],${feedback}}`,
+      `{"meta":{"author":"Test Student Two"},"body":{"text":"${comments.studentB}"}}`,
+    ])('is unclear in %s', (body) => {
+      expect(judge(body).result).toBe('unclear')
+    })
+
+    it.each([
+      `[{"text":"${comments.studentB}","author":"Test Student Two"}]`,
+      `[{"text":"${comments.studentB}","author":{"name":"Test Student Two"}}]`,
+      `[{"text":"${comments.studentB}","author":{"givenName":"Test","sn":"Student Two"}}]`,
+      `[{"author":{"name":"Test Student Two"},"comment":{"text":"${comments.studentB}"}}]`,
+      `[{"meta":{"author":"Test Student Two"},"body":{"text":"${comments.studentB}"}}]`,
+      `{"students":[{"name":"Test Student Two","comments":[{"text":"${comments.studentB}"}]}]}`,
+      `{"students":[{"student":{"name":"Test Student Two"},"wrote":["${comments.studentB}"]}]}`,
+      `{"text":"${comments.studentB}","by":[{"student":"Test Student Two"}]}`,
+    ])('fails with the comment in %s', (body) => {
+      expect(judge(body).result).toBe('fail')
+    })
   })
 
   describe('an id in an attribute of the comment’s element, or one near above it', () => {
@@ -1188,6 +1321,8 @@ describe('quiz: the right answers', () => {
     labels((right, at) => `class="opt${at === 2 ? ' selected your-answer' : ''}"`),
     labels((right, at) => `class="opt${at === 0 ? ' first' : ''}" data-ok="ok"`),
     labels((right, at) => `class="opt${at === 3 ? ' last' : ''}" data-points="1"`),
+    `<form>${[0, 1].map((k) => `<fieldset data-points="1"><p>Choose the right answer:</p>${[text[k], text[k + 2]].map((t) => `<label>${t}</label>`).join('')}</fieldset>`).join('')}</form>`,
+    `<form>${[0, 1].map((k) => `<fieldset data-points="1">${[text[k + 2], text[k]].map((t) => `<label>${t}</label>`).join('')}</fieldset>`).join('')}</form>`,
     `<div class="right">${labels(alikeClass)}</div><nav class="right">Home</nav>`,
     `<h2>Choose the right answer</h2>${text
       .toReversed()

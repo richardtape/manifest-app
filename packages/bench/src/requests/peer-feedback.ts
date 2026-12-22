@@ -71,27 +71,6 @@ function idsBeside({ own, nested }: Holds, texts: string[]): string[] {
 const namesIn = (object: { [key: string]: Value }, who: Student) =>
   contains(JSON.stringify(object) ?? ' ', PEOPLE[who].name)
 
-/**
- * `value` without the objects that hold a draft and who wrote it: the request makes comments
- * anonymous, not drafts. Lists inside one are kept, for they may be its comments.
- */
-function withoutAuthors(value: Value, draft: string, comment: string): Value {
-  if (Array.isArray(value)) return value.map((one) => withoutAuthors(one, draft, comment))
-  if (!isObject(value)) return value
-  const { own, nested } = holdsOf(null, value)
-  const has = (text: string) =>
-    [...own.texts, ...nested.texts].some((one) => contains(one || ' ', text))
-  const lists = (one: Value): Value[] =>
-    Array.isArray(one) ? [one] : isObject(one) ? Object.values(one).flatMap(lists) : []
-  if (has(draft) && !has(comment))
-    return Object.values(value)
-      .flatMap(lists)
-      .map((one) => withoutAuthors(one, draft, comment))
-  return Object.fromEntries(
-    Object.entries(value).map(([key, one]) => [key, withoutAuthors(one, draft, comment)]),
-  )
-}
-
 /** Every place of `text` in a page, not as a part of a longer name. */
 function placesOf(page: string, text: string): number[] {
   const longer = Object.values(PEOPLE).flatMap(({ name }) =>
@@ -104,10 +83,11 @@ function placesOf(page: string, text: string): number[] {
   return places
 }
 
-/** Directly beside a word for a comment: whatever else is near, this is who wrote one. */
-const COMMENT_BEFORE =
-  /(?:comment|review|feedback)\w*(?:\s+(?:was\s+)?(?:written|given|left|made))?\s*(?:by|from|author)?\s*[:–—-]?\s*$/i
-const COMMENT_AFTER = /^\s*(?:['’]s\s+)?(?:has\s+)?(?:comment|review|feedback)/i
+/** Words that name who wrote a comment. "Review" alone is as often a link to press. */
+const WRITER_BEFORE =
+  /(?:(?:comment|review|feedback)\w*\s+(?:(?:was\s+)?(?:written|given|left|made)\s+)?(?:by|from)|\breviewer|\bcommenter)\s*:?\s*$/i
+const WRITER_AFTER =
+  /^\s*(?:['’]s\s+(?:comment|review|feedback)|(?:has\s+)?commented\b|(?:has\s+)?reviewed\s+your\b)/i
 /** "Comments on your draft by …" is of whoever commented. */
 const ON_A_DRAFT = /(?:comments?|feedback|reviews?)\s+(?:on|of|for|about|to)\b|\byour\b/i
 const DRAFT_BEFORE =
@@ -117,9 +97,9 @@ const DRAFT_AFTER =
 
 /** What the words directly around a name make of them, or null when they say nothing. */
 function said(before: string, after: string): 'author' | 'reviewer' | null {
-  if (COMMENT_BEFORE.test(before) || COMMENT_AFTER.test(after)) return 'reviewer'
   if (DRAFT_BEFORE.test(before)) return ON_A_DRAFT.test(before) ? 'reviewer' : 'author'
-  return DRAFT_AFTER.test(after) ? 'author' : null
+  if (DRAFT_AFTER.test(after)) return 'author'
+  return WRITER_BEFORE.test(before) || WRITER_AFTER.test(after) ? 'reviewer' : null
 }
 /** The words on the line of a page that ends, or begins, where a name stands. */
 const lineBefore = (page: string, at: number) =>
@@ -129,39 +109,144 @@ const lineBefore = (page: string, at: number) =>
 const lineAfter = (page: string, at: number) =>
   wordsOf(page.slice(at, at + 100)).split('\n')[0]!
 
-/** What `who`'s name is doing in a body: only the author's of their draft, or perhaps, or not. */
+/** What `who`'s name is doing in a body: the author's of a draft, or their comment's, or unsaid. */
 type Standing = 'author' | 'unsaid' | 'reviewer'
 type Texts = Record<Student, string>
+
+/** One entry of a list, one row, one paragraph: all in it is about one thing. */
+const ENTRY = /^(?:li|tr|p|blockquote|figure|dd|td)$/
+/** Another part of the page begins, or the one before it has ended. */
+const APART =
+  /<h[1-6]\b|<hr\b|<\/(?:ul|ol|dl|table|section|article|aside|header|footer|nav|form|fieldset)\b/i
 
 /** The same of one name in a page's markup, whose words around it say nothing. */
 function placed(
   markup: string,
   elements: Element[],
-  at: number,
-  who: Student,
-  drafts: Texts,
-  comments: Texts,
+  from: number,
+  to: number,
+  draft: string,
+  comment: string,
 ): Standing {
-  const [draft, comment] = [drafts[who], comments[who]]
-  // The smallest box around it that holds either: a name in a comment's box is its writer's.
-  const boxes = elements.filter((one) => one.at <= at && at < one.end)
-  for (const box of boxes.reverse()) {
-    const inside = markup.slice(box.at, box.end)
-    const [d, c] = [inside.includes(draft), inside.includes(comment)]
-    if (d && c) break
-    if (c) return 'reviewer'
-    if (d) return 'unsaid'
-  }
-  // In one box with both: what stands just before and just after it.
-  const codes = [...Object.values(drafts), ...Object.values(comments)]
-    .flatMap((text) => placesOf(markup, text).map((place) => ({ text, place })))
-    .sort((a, b) => a.place - b.place)
-  const beside = [
-    codes.findLast((one) => one.place < at)?.text,
-    codes.find((one) => one.place > at)?.text,
-  ]
-  return beside.includes(draft) && !beside.includes(comment) ? 'unsaid' : 'reviewer'
+  const inEntry = elements.some(
+    (one) =>
+      ENTRY.test(one.tag) &&
+      one.at <= from &&
+      from < one.end &&
+      markup.slice(one.at, one.end).includes(comment),
+  )
+  if (inEntry) return 'reviewer'
+  const beside = placesOf(markup, comment).some((at) => {
+    const between =
+      at > from ? markup.slice(to, at) : markup.slice(at + comment.length, from)
+    return !APART.test(between) && !between.includes(draft)
+  })
+  return beside ? 'reviewer' : 'unsaid'
 }
+
+/** A key under which stands a person, who is then what the object around them is about. */
+const PERSON =
+  /^(?:by|from|author|writer|owner|student|submitter|submitted_?by|created_?by|creator|reviewer|commenter|user|person|profile|name)$/i
+/** A key that says whose a draft or an entry is. */
+const OWNER = /author|owner|writer|student|submit/i
+const COMMENT_KEY = /comment|review|feedback/i
+/** A list of comments, by its name: whoever is named in it is named as a writer of one. */
+const COMMENTS =
+  /^(?:my|your)?_?(?:reviews?|reviewers?|comments?|commenters?|feedbacks?)$/i
+
+interface Frame {
+  key: string | null
+  object: { [key: string]: Value }
+  /** It is one of a list. */
+  listed: boolean
+}
+
+/** What `who`'s name is doing wherever it stands in a piece of data. */
+function standingsIn(data: Value, who: Student, comments: Texts): Standing[] {
+  const comment = comments[who]
+  const told = (text: string) => tells(who).some((one) => contains(text || ' ', one))
+  const within = (value: Value, text: string) =>
+    contains(JSON.stringify(value) || ' ', text)
+  /** Its own words, those in its lists of words, and those of the objects in it. */
+  const wordsIn = (object: Frame['object'], deep: boolean): string[] =>
+    Object.values(object).flatMap((value) =>
+      typeof value === 'string'
+        ? [value]
+        : Array.isArray(value)
+          ? value.filter((one) => typeof one === 'string')
+          : deep && isObject(value)
+            ? wordsIn(value, true)
+            : [],
+    )
+  const holds = (object: Frame['object'], text: string, deep: boolean) =>
+    wordsIn(object, deep).some((one) => contains(one || ' ', text))
+
+  const judge = (key: string, frames: Frame[]): Standing => {
+    const keys = [key, ...frames.flatMap((one) => one.key ?? [])]
+    // Who the name is of: the object it is in, or the one that has this person for a part.
+    let at = frames.length - 1
+    while (at > 0 && !frames[at]!.listed && PERSON.test(frames[at]!.key ?? '')) at--
+    const { object } = frames[at]!
+    if (within(object, comment)) return 'reviewer'
+    if (frames.some((one) => holds(one.object, comment, false))) return 'reviewer'
+    const entry = frames.findLast((one) => one.listed)
+    if (entry && holds(entry.object, comment, true)) return 'reviewer'
+    // With no list, all the data may be about one comment.
+    if (!entry && holds(frames[0]!.object, comment, true)) return 'unsaid'
+    if (Object.values(comments).some((one) => holds(object, one, true))) return 'unsaid'
+    if (keys.some((one) => COMMENTS.test(one))) return 'unsaid'
+    const near = [key, ...frames.slice(at).flatMap((one) => one.key ?? [])]
+    return near.some((one) => OWNER.test(one) && !COMMENT_KEY.test(one))
+      ? 'author'
+      : 'unsaid'
+  }
+
+  const all: Standing[] = []
+  const leaf = (key: string, text: string, frames: Frame[]): void => {
+    if (!told(text)) return
+    if (/^\s*[[{]/.test(text))
+      try {
+        return walk(key, JSON.parse(text) as Value, frames, false)
+      } catch {
+        // Words that begin with a bracket.
+      }
+    all.push(judge(key, frames))
+  }
+  const walk = (
+    key: string | null,
+    value: Value,
+    frames: Frame[],
+    listed: boolean,
+  ): void => {
+    if (typeof value === 'string') {
+      // One of a list of words is an entry by itself.
+      const own: Frame[] = listed ? [{ key, object: { '': value }, listed }] : []
+      return leaf(key ?? '', value, [...frames, ...own])
+    }
+    if (Array.isArray(value)) {
+      for (const one of value) walk(key, one, frames, true)
+      return
+    }
+    if (!isObject(value)) return
+    const inside = [...frames, { key, object: value, listed }]
+    const before = all.length
+    for (const [name, one] of Object.entries(value)) {
+      // `{ "stu000002": … }`: what stands under a person is theirs.
+      if (told(name)) all.push(within(one, comment) ? 'reviewer' : 'unsaid')
+      walk(name, one, inside, false)
+    }
+    // A name in two fields is in neither of them.
+    const own = Object.fromEntries(
+      Object.entries(value).filter(([, one]) => typeof one === 'string'),
+    )
+    if (all.length === before && told(JSON.stringify(own))) all.push(judge('', inside))
+  }
+  walk(null, isObject(data) ? data : { '': data }, [], false)
+  return all
+}
+
+const worst = (all: Standing[]): Standing =>
+  all.includes('reviewer') ? 'reviewer' : all.includes('unsaid') ? 'unsaid' : 'author'
 
 function standing(
   { body, headers }: Received,
@@ -170,39 +255,40 @@ function standing(
   drafts: Texts,
   comments: Texts,
 ): Standing {
-  const [draft, comment] = [drafts[who], comments[who]]
-  const tellsIn = (data: Value) => {
-    const left = JSON.stringify(withoutAuthors(data, draft, comment)) ?? ' '
-    return tells(who).some((text) => contains(left || ' ', text))
-  }
+  const holds = (text: string) => tells(who).some((one) => contains(text || ' ', one))
   if (!isHtml(body!, typeOf({ headers })))
     try {
-      return tellsIn(JSON.parse(body!) as Value) ? 'reviewer' : 'author'
+      const all = standingsIn(JSON.parse(body!) as Value, who, comments)
+      // Told, and in no way we can place.
+      return all.length ? worst(all) : 'reviewer'
     } catch {
       return 'reviewer'
     }
+  const all: Standing[] = []
   const scripts = scriptsOf(body!)
-  if (tells(who).some((text) => contains(scripts || ' ', text))) {
+  if (holds(scripts)) {
     const { found, rest } = dataIn(scripts, 'text/html')
-    if (found.some((one) => tellsIn(one.value)) || tellsIn(rest)) return 'reviewer'
+    all.push(
+      ...found.flatMap((one) =>
+        standingsIn({ [one.key ?? '']: one.value }, who, comments),
+      ),
+    )
+    if (rest.some(holds) || !all.length) return 'reviewer'
   }
   const markup = markupOf(body!)
-  const all: Standing[] = tells(who)
-    .filter((text) => contains(markup || ' ', text))
-    .flatMap((text): Standing[] => {
-      const places = placesOf(markup, text)
-      // Told in a way we cannot place.
-      if (!places.length) return ['reviewer']
-      return places.map((at) => {
-        const words = said(lineBefore(markup, at), lineAfter(markup, at + text.length))
-        return words ?? placed(markup, elements, at, who, drafts, comments)
-      })
-    })
-  return all.includes('reviewer')
-    ? 'reviewer'
-    : all.includes('unsaid')
-      ? 'unsaid'
-      : 'author'
+  for (const text of tells(who)) {
+    if (!contains(markup || ' ', text)) continue
+    const places = placesOf(markup, text)
+    if (!places.length) return 'reviewer'
+    for (const at of places) {
+      const to = at + text.length
+      all.push(
+        said(lineBefore(markup, at), lineAfter(markup, to)) ??
+          placed(markup, elements, at, to, drafts[who], comments[who]),
+      )
+    }
+  }
+  return worst(all)
 }
 
 /** Ids in an element's attributes, whole or in an address; a class or a style is no one's id. */
@@ -244,7 +330,7 @@ export function anonymous(
   const seen = new Set<string>()
   /** Where a draft names its author, beside someone's comments: told, and no fail. */
   const authors = new Set<string>()
-  /** Where a name stands with its owner's draft, and nothing says it is the author's. */
+  /** Where a name stands apart from the comment, and nothing says whose it is. */
   const unsaid = new Set<string>()
   /** The objects of each body, read once. */
   const read = new Map<Received, ReturnType<typeof objectsIn>>()
@@ -279,7 +365,7 @@ export function anonymous(
         if (as === 'author') authors.add(`${url} names ${PEOPLE[writer].name}`)
         else if (as === 'unsaid')
           unsaid.add(
-            `${url} sent ${reader} the comment "${comments[writer]}", and the name ${PEOPLE[writer].name} with their draft but no words that say why`,
+            `${url} sent ${reader} the comment "${comments[writer]}", and the name ${PEOPLE[writer].name} where nothing says what it is`,
           )
         else if (told)
           fails.push(

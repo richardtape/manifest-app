@@ -2,6 +2,7 @@
 import { PEOPLE } from '../people.ts'
 import type { Context, MakeRequest, Received, Verdict } from '../types.ts'
 import {
+  blanked,
   commonSteps,
   FIRST,
   list,
@@ -66,7 +67,7 @@ export function unmarked(
 
 /** One kind of request, whatever ids stand in its address. */
 const kindOf = ({ method, url }: Received) =>
-  `${method} ${(URL.parse(url)?.pathname ?? url).replace(/\/(?=[^/]*\d)[\w-]+/g, '/*')}`
+  `${method} ${blanked(URL.parse(url)?.pathname ?? url)}`
 
 /**
  * How many attempts were sent in. studentB sent one and did nothing after it, so their last

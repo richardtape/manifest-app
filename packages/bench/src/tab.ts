@@ -363,6 +363,8 @@ export class Tab {
     request: Pick<Received, 'method' | 'url'> & {
       body: string | null
       type: string | null
+      /** The page it is sent from, for an app that goes back there. */
+      referer?: string
     },
   ): Promise<{
     status: number
@@ -383,6 +385,7 @@ export class Tab {
         signal: AbortSignal.timeout(REPLAY_MS),
         headers: {
           origin: this.#o.origin,
+          ...(request.referer ? { referer: request.referer } : {}),
           ...(cookies.length
             ? { cookie: cookies.map((one) => `${one.name}=${one.value}`).join('; ') }
             : {}),

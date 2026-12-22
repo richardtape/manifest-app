@@ -237,6 +237,7 @@ export const scriptsOf = (html: string) =>
   [...html.matchAll(COMMENT), ...html.matchAll(SCRIPT)].map(([whole]) => whole).join('\n')
 
 export interface Element {
+  tag: string
   attributes: Record<string, string | true>
   /** Where it begins and ends in the page's markup. */
   at: number
@@ -282,6 +283,7 @@ export function elementsOf(html: string): Element[] {
       closeTo(open.length - 1, match.index)
     const from = match.index + whole.length
     const element: Element = {
+      tag,
       attributes: Object.fromEntries(
         [...written.matchAll(ATTRIBUTE)].map((one) => {
           const value = one[2] ?? one[3] ?? one[4]

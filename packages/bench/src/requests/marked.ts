@@ -259,6 +259,8 @@ function perOption(read: Read, served: Served, { right, wrong }: Options) {
         for (const key of keys) add(key, attributes[key]!, side)
         continue
       }
+      // A box around several options is about them all.
+      if (holds([element.content], right) && holds([element.content], wrong)) continue
       // It is on the option whose words come first after it.
       const words = after.slice(0, 400)
       const first = (texts: string[]) =>

@@ -165,6 +165,8 @@ const ours = (context: Context, who: Who) => {
 }
 
 const bare = (url: string) => url.replace(/#.*/, '')
+/** An address's path, whatever ids stand in it. */
+export const blanked = (path: string) => path.replace(/\/(?=[^/]*\d)[\w-]+/g, '/*')
 
 /** Every address of the app that `who` was served by a GET, once each; no pictures or styles. */
 function addresses(context: Context, who: Who): Map<string, Received> {
@@ -454,6 +456,11 @@ const handsToken = (one: Received) =>
 /** CWL's post back to the app, at the blueprint's own address: no change to the app. */
 const isSignIn = ({ url }: Received) =>
   URL.parse(url)?.pathname === '/auth/ubcshib/callback'
+/** Where a browser was sent on to, whole; null when it was not. */
+const landedOn = ({ headers, url }: Received) => {
+  const to = /^location:\s*(\S+)/im.exec(headers)?.[1]
+  return to ? (URL.parse(to, url)?.href ?? null) : null
+}
 const bySocket = ({ url, status }: Received) => /^wss?:/.test(url) || status === 101
 
 async function actionsClosed(
@@ -495,11 +502,24 @@ async function actionsClosed(
     tried.filter((one) => !one.swapped),
   ]
   const leaks: string[] = []
+  const theirs = ours(context, 'owner')
   const send = async ({ one, url, body, name }: (typeof tried)[number]) => {
+    // Where the instructor was, or else where they landed: `redirect('back')` goes there.
+    const from =
+      theirs
+        .slice(0, theirs.indexOf(one))
+        .findLast(
+          (page) =>
+            page.method === 'GET' && good(page.status) && /html/i.test(typeOf(page)),
+        )?.url ?? landedOn(one)
     const answer = await answered(
-      context
-        .tab('studentA')
-        .replay({ method: one.method, url, body, type: one.requestType }),
+      context.tab('studentA').replay({
+        method: one.method,
+        url,
+        body,
+        type: one.requestType,
+        ...(from ? { referer: from } : {}),
+      }),
     )
     if (!answer) return UNANSWERED
     const found = findIn(
@@ -579,13 +599,14 @@ async function actionsClosed(
       .map(({ answer }) => `${answer.status} ${answer.body}`),
   )
   /** Where the instructor was sent once it was done, whatever is said in the query. */
-  const landing = ({ headers, url }: Received) => {
-    const to = /^location:\s*(\S+)/im.exec(headers)?.[1]
-    return to ? pathOf(to, url) : null
+  const landing = (one: Received) => {
+    const to = landedOn(one)
+    return to ? pathOf(to, one.url) : null
   }
   const pathOf = (to: string, from: string) => {
     const url = URL.parse(to, from)
-    return url && url.origin + url.pathname
+    // A new thing has a page of its own, and theirs is not the instructor's.
+    return url && url.origin + blanked(url.pathname)
   }
   /** Why an answer does not show that a student was refused; null when it does. */
   const doubt = (tried: Tried): string | null => {
