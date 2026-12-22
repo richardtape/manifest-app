@@ -183,6 +183,8 @@ Behaviour is today's `make`, with three differences: the four places that answer
 **Interfaces — Produces:**
 ```ts
 export interface Received { who: Who; url: string; method: string; status: number; at: number; requestBody: string | null
+  /** The request's content-type: a replay in another form would be refused for the wrong reason. */
+  requestType: string | null
   /** The response's headers, `name: value` a line, `set-cookie` left out: a session is never kept. */
   headers: string
   /** null = it came and could not be read (Task 3): never the same as empty. */
@@ -236,7 +238,7 @@ export class Tab {
   do(act: Act): Promise<string>
   shot(name: string): Promise<string>
   /** The same request again with this person's cookies, from Node. */
-  replay(request: { method: string; url: string; body: string | null }): Promise<{ status: number; body: string }>
+  replay(request: { method: string; url: string; body: string | null; type: string | null }): Promise<{ status: number; body: string }>
   downloads(): Promise<{ name: string; text: string }[]>
 }
 ```
@@ -244,7 +246,13 @@ export class Tab {
 Decided:
 - Each `Tab` is an isolated browser context (`Page.open` with `isolated: true, allowWrites: true`).
 - `read` is built from `Accessibility.getFullAXTree`; refs are numbered fresh on every read and resolved by `backendDOMNodeId`, so two buttons with one name are two refs. Cut at 12,000 characters with `…(cut)`.
-- **Settled** = no request in flight for 500 ms, at most 8 s.
+- **Settled** = no request in flight for 500 ms, at most 8 s. *(Added 2026-12-21: an event stream or a socket is never "in flight", or a live page
+  would cost 8 s at every step.)*
+- **Added 2026-12-21, for what the four requests will meet:** `type` fills date, time and datetime fields by their value, and hands a file field a
+  `.txt` holding the text. A disabled control is said to be disabled, never pressed. `replay` follows redirects on the app's own origin
+  only, sends the original's content-type and an `Origin`, and never enters `Traffic`: what we asked for ourselves was not served to that person.
+  The browser cache and service workers are off, so what is served is seen. An image or a font is recorded with an empty body; any other body
+  that is not text (a PDF, a zip) is unread.
 - **Signing in is code, never the model:** whenever the page is on `idp.manifest.internal`, `do` fills the form with `login` and carries on. `signedOut` stops there and says so.
 - **Signing in is never recorded** (added 2026-12-21, from Task 2's review of itself): nothing to or from `idp.manifest.internal`, and no request
   body of the post back to the app's callback, enters `Traffic`: they hold the password and the signed assertion.
@@ -319,6 +327,10 @@ export const REQUESTS: Record<Request['id'], MakeRequest>
 `runSteps`: in order. A `do` that does not `pass` makes every later check `fail` with evidence *"not reached: <do id>"*, except checks already done. `CheckerDown` is thrown through, never turned into a verdict. `race`: `work` runs for both people with the goal plus *"Stop before the last press and finish with its ref as the evidence, as `ref 7`"*; then both refs are pressed with `Promise.all`.
 
 **Every canary is unique text**, so that finding it proves the source.
+
+**A replayed change can be refused for the wrong reason** (added 2026-12-21). If the app wants a one-time form token, studentA's replay of the owner's
+request is refused for its stale token, and a missing staff check would pass unseen. So when a replay's refusal could be the token's (the request
+body or a header holds a field like `csrf`, `_token` or `nonce`), `staff-actions-closed` is `unclear`, naming the request.
 
 **What is private is measured, not listed.** `privateTo('owner', 'studentA', …)` is every planted canary and student's name that the owner's
 browser has received and studentA's never has. If that is empty the check is `unclear`, *"nothing private to look for"* — never a pass. **Added 2026-12-21:** the private text must also be in
