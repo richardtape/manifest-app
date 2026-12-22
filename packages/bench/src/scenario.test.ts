@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CheckerDown, type Gateway } from './gateway.ts'
-import { refIn, runSteps } from './scenario.ts'
+import { LEFT_OUT, refIn, runSteps } from './scenario.ts'
 import type { Act, Tab } from './tab.ts'
 import type { Context, Request, Step, Verdict, Who } from './types.ts'
 
@@ -183,6 +183,18 @@ describe('runSteps', () => {
       expect([ran, deployed]).toEqual([false, 0])
     },
   )
+
+  it('leaves out an assert that says it does not apply', async () => {
+    const none: Step = {
+      kind: 'assert',
+      id: 'none',
+      says: 'says-none',
+      must: true,
+      run: async () => LEFT_OUT,
+    }
+    const { results } = run([check('one'), none, check('two')])
+    expect((await results).map((one) => one.id)).toEqual(['one', 'two'])
+  })
 
   it('a check that fails stops nothing', async () => {
     const { results } = run([check('one'), check('two')], {

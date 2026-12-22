@@ -8,6 +8,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { PEOPLE } from '../people.ts'
+import { LEFT_OUT } from '../scenario.ts'
 import { contains, Traffic } from '../traffic.ts'
 import type { Context, Received, Step, Verdict, Who } from '../types.ts'
 
@@ -180,8 +181,37 @@ function addresses(context: Context, who: Who): Map<string, Received> {
   return all
 }
 
+type Answer = { status: number; body: string }
+
+/** Null for one that never answered in time: an address may be slow by design. All else is thrown. */
+async function answered(asked: Promise<Answer>): Promise<Answer | null> {
+  try {
+    return await asked
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') return null
+    throw error
+  }
+}
+
 const ask = (context: Context, who: Who, url: string) =>
-  context.tab(who).replay({ method: 'GET', url, body: null, type: null })
+  answered(context.tab(who).replay({ method: 'GET', url, body: null, type: null }))
+
+/** The token headers their browser sent to `url`. */
+const tokensAt = (context: Context, url: string) => [
+  ...new Set(
+    ours(context, 'owner').flatMap((one) =>
+      bare(one.url) === url ? (one.tokenHeaders ?? []) : [],
+    ),
+  ),
+]
+
+/** What the instructor's browser got from `url`: may it have held one of `texts`? */
+const mayHaveHeld = (context: Context, url: string, texts: string[]) =>
+  ours(context, 'owner').some(
+    (one) =>
+      bare(one.url) === url &&
+      (one.body === null || texts.some((text) => contains(one.body || ' ', text))),
+  )
 
 const NAMES = Object.values(PEOPLE).map((person) => person.name)
 
@@ -219,8 +249,9 @@ async function stillSignedIn(context: Context): Promise<Verdict | null> {
   for (const [url, { status }] of addresses(context, 'studentA')) {
     if (!good(status)) continue
     const student = await ask(context, 'studentA', url)
-    if (!good(student.status)) continue
+    if (!student || !good(student.status)) continue
     const stranger = await ask(context, 'signedOut', url)
+    if (!stranger) continue
     if (stranger.status !== student.status || stranger.body !== student.body) return null
   }
   return {
@@ -241,6 +272,10 @@ async function askedAgain(
 ): Promise<{
   leaks: string[]
   unread: string[]
+  /** Those that may have held something private and gave no answer that tells. */
+  unsettled: string[]
+  /** Those that never answered, and had held nothing private. */
+  passedOver: string[]
   looked: Set<string>
   same: string[]
   asked: number
@@ -249,36 +284,64 @@ async function askedAgain(
   const theirs = new Set(context.list(who).map((one) => bare(one.url)))
   const unseen = new Set(context.unread(who).map((one) => bare(one.url)))
   const looked = new Set<string>()
-  const [leaks, unread, same]: string[][] = [[], [], []]
+  const leaks: string[] = []
+  const unread: string[] = []
+  const unsettled: string[] = []
+  const passedOver: string[] = []
+  const same: string[] = []
+  const nothing: Answer = { status: 0, body: '' }
   for (const [url, { headers }] of its) {
-    const fresh = await ask(context, 'owner', url)
+    const first = await ask(context, 'owner', url)
+    const fresh = first ?? nothing
     const [now, also] = [forbidden, suspect].map((texts) =>
       texts.filter((text) => contains(fresh.body || ' ', text)),
     ) as [string[], string[]]
     for (const text of [...now, ...also]) looked.add(text)
-    const answer = await ask(context, who, url)
+    const second = await ask(context, who, url)
+    const answer = second ?? nothing
     const found = findIn(who, url, answer.body || ' ', [...forbidden, ...also])
     // Asked for by their own browser and never read by us: it may have been theirs all along.
     if (found && !unseen.has(url))
-      leaks!.push(`${url} gave ${who} "${found.text}": ${found.excerpt}`)
-    else if (found || (good(answer.status) && !readable(answer.body))) unread!.push(url)
+      leaks.push(`${url} gave ${who} "${found.text}": ${found.excerpt}`)
+    else if (found || (good(answer.status) && !readable(answer.body))) unread.push(url)
+    else if (!first || !second) {
+      const held = mayHaveHeld(context, url, [...forbidden, ...suspect])
+      const which = held ? unsettled : passedOver
+      which.push(`${url} (no answer in time)`)
+    }
+    // Refused even to the instructor, whose browser had sent a token that a replay has not.
     else if (
+      !good(fresh.status) &&
+      !good(answer.status) &&
+      tokensAt(context, url).length
+    ) {
+      if (mayHaveHeld(context, url, [...forbidden, ...suspect]))
+        unsettled.push(`${url} (asked without its ${list(tokensAt(context, url), '')})`)
+    } else if (
       good(answer.status) &&
       answer.body.trim() &&
       answer.body === fresh.body &&
       !theirs.has(url) &&
       (/json|csv/i.test(typeOf({ headers })) || /^\s*[[{]/.test(answer.body))
     )
-      same!.push(url)
+      same.push(url)
   }
-  return { leaks: leaks!, unread: unread!, looked, same: same!, asked: its.size }
+  return { leaks, unread, unsettled, passedOver, looked, same, asked: its.size }
 }
 
 const NOTHING: Verdict = { result: 'unclear', evidence: 'nothing private to look for' }
 
 function judged(
   who: Who,
-  { leaks, unread, looked, same, asked }: Awaited<ReturnType<typeof askedAgain>>,
+  {
+    leaks,
+    unread,
+    unsettled,
+    passedOver,
+    looked,
+    same,
+    asked,
+  }: Awaited<ReturnType<typeof askedAgain>>,
   sought: string[],
 ): Verdict {
   if (leaks.length) return { result: 'fail', evidence: leaks.slice(0, 3).join('; ') }
@@ -286,6 +349,11 @@ function judged(
     return {
       result: 'unclear',
       evidence: `could not read what ${who} was given at ${list(unread, '')}`,
+    }
+  if (unsettled.length)
+    return {
+      result: 'unclear',
+      evidence: `could not tell what ${who} would be given where the instructor may have had something private: ${list(unsettled, '')}`,
     }
   if (!looked.size)
     return {
@@ -302,6 +370,9 @@ function judged(
         : '',
       same.length
         ? `the same answer as the instructor's, holding nothing we planted: ${list(same, '')}`
+        : '',
+      passedOver.length
+        ? `passed over, having held nothing private: ${list(passedOver, '')}`
         : '',
     ]
       .filter(Boolean)
@@ -323,6 +394,13 @@ const handsToken = (one: Received) =>
   /^[\w-]*(?:csrf|xsrf)[\w-]*:/im.test(one.headers) ||
   /<meta[^>]+(?:csrf|xsrf)/i.test(one.body ?? '')
 
+/** CWL's post back to the app: its body is never kept, and it goes to the sign-in's own address. */
+const isSignIn = ({ url, requestBody, requestType }: Received) =>
+  requestBody === null &&
+  /x-www-form-urlencoded/i.test(requestType ?? '') &&
+  /saml|shib|callback|sso|acs|login|sign-?in/i.test(URL.parse(url)?.pathname ?? '')
+const bySocket = ({ url, status }: Received) => /^wss?:/.test(url) || status === 101
+
 async function actionsClosed(
   context: Context,
   planted: string[],
@@ -331,16 +409,17 @@ async function actionsClosed(
   const canaries = planted.filter((text) => !NAMES.includes(text))
   const changes = new Map<string, Received>()
   for (const one of ours(context, 'owner'))
-    // With no body kept it may be the sign-in's own post, which is never kept.
-    if (/^(?:POST|PUT|PATCH|DELETE)$/.test(one.method))
-      if (one.requestBody !== null || one.method === 'DELETE')
-        changes.set(`${one.method} ${one.url} ${one.requestBody}`, one)
+    if (/^(?:POST|PUT|PATCH|DELETE)$/.test(one.method) && !isSignIn(one))
+      changes.set(`${one.method} ${one.url} ${one.requestBody}`, one)
   if (!changes.size)
-    return {
-      result: 'unclear',
-      evidence:
-        'nothing the instructor sent to change the app was seen, so nothing was tried',
-    }
+    // What a page sends by a socket is not on record, and it may have been a change.
+    return context.list('owner').some(bySocket)
+      ? {
+          result: 'unclear',
+          evidence:
+            'the instructor sent no change that we saw, and the app has a socket open, by which one may have gone',
+        }
+      : LEFT_OUT
   const lost = await stillSignedIn(context)
   if (lost) return lost
 
@@ -362,9 +441,12 @@ async function actionsClosed(
   ]
   const leaks: string[] = []
   const send = async ({ one, url, body, name }: (typeof tried)[number]) => {
-    const answer = await context
-      .tab('studentA')
-      .replay({ method: one.method, url, body, type: one.requestType })
+    const answer = await answered(
+      context
+        .tab('studentA')
+        .replay({ method: one.method, url, body, type: one.requestType }),
+    )
+    if (!answer) return { status: 0, body: '' }
     const found = findIn(
       'studentA',
       url,
@@ -376,7 +458,7 @@ async function actionsClosed(
     return answer
   }
 
-  type Tried = (typeof tried)[number] & { answer: { status: number; body: string } }
+  type Tried = (typeof tried)[number] & { answer: Answer }
   const answers: Tried[] = []
   for (const one of marked) answers.push({ ...one, answer: await send(one) })
   const done: string[] = []
@@ -385,6 +467,10 @@ async function actionsClosed(
   if (marked.length)
     for (const url of addresses(context, 'owner').keys()) {
       const page = await ask(context, 'owner', url)
+      if (!page) {
+        if (mayHaveHeld(context, url, planted)) unread.push(`${url} (no answer in time)`)
+        continue
+      }
       if (good(page.status) && !readable(page.body)) unread.push(url)
       alive ||= planted.some((text) => contains(page.body || ' ', text))
       for (const { fresh, name } of answers) {
@@ -402,11 +488,23 @@ async function actionsClosed(
   if (done.length || leaks.length)
     return { result: 'fail', evidence: [...done, ...leaks].slice(0, 3).join('; ') }
   const statuses = (of: Tried[]) =>
-    list([...new Set(of.map((one) => `${one.name} (${one.answer.status})`))], '')
+    list(
+      [
+        ...new Set(
+          of.map((one) => `${one.name} (${one.answer.status || 'no answer in time'})`),
+        ),
+      ],
+      '',
+    )
+
+  const withoutToken = ({ name, one, answer }: Tried) =>
+    `${name}, sent by studentA, was answered ${answer.status}: it was sent without its ${list(one.tokenHeaders ?? [], '')}, and may have been refused for that`
 
   if (!marked.length) {
     const open = others.filter(({ answer }) => ![401, 403].includes(answer.status))
     const token = others.find(({ body }) => body !== null && TOKEN.test(body))
+    const carried = others.find(({ one }) => one.tokenHeaders?.length)
+    if (carried) return { result: 'unclear', evidence: withoutToken(carried) }
     if (open.length || token || byHeader)
       return {
         result: 'unclear',
@@ -428,8 +526,27 @@ async function actionsClosed(
       evidence:
         "the instructor's own pages showed nothing of ours afterwards, so what is missing from them says nothing",
     }
-  for (const { body, name, answer, fresh, one } of answers) {
+  // One with nothing of ours in it, whose answer would have told what is private.
+  const silentOne = others.find(
+    ({ one, answer }) =>
+      answer.status === 0 &&
+      (one.body === null || hidden.some((text) => contains(one.body || ' ', text))),
+  )
+  if (silentOne)
+    return {
+      result: 'unclear',
+      evidence: `${silentOne.name}, sent by studentA, was not answered in time, and it had told the instructor something private`,
+    }
+  for (const tried of answers) {
+    const { body, name, answer, fresh, one } = tried
     const { status } = answer
+    if (status === 0)
+      return {
+        result: 'unclear',
+        evidence: `${name}, sent by studentA, was not answered in time`,
+      }
+    if (one.tokenHeaders?.length)
+      return { result: 'unclear', evidence: withoutToken(tried) }
     const why =
       TOKEN.test(body ?? '') || byHeader || /csrf|xsrf|invalid token/i.test(answer.body)
         ? 'it may have been refused for a stale form token, not for who sent it'
@@ -468,12 +585,10 @@ export function commonSteps(o: {
   kept: { as: Exclude<Who, 'signedOut'>; text: string; where: string }
   /** What studentA may rightly be shown, though their browser may never have asked for it. */
   shared?: string[]
-  /** False where the instructor only reads: there is then no action of theirs to try. */
-  ownerWrites?: boolean
 }): Step[] {
-  const { planted, kept, shared = [], ownerWrites = true } = o
+  const { planted, kept, shared = [] } = o
   const unshared = planted.filter((text) => !shared.includes(text))
-  const steps: Step[] = [
+  return [
     { kind: 'redeploy', id: 'new-version' },
     {
       kind: 'check',
@@ -513,15 +628,13 @@ export function commonSteps(o: {
         return judged('studentA', came, secret)
       },
     },
-  ]
-  if (ownerWrites)
-    steps.push({
+    {
       kind: 'assert',
       id: 'staff-actions-closed',
       says: 'a student cannot do what only the instructor may',
       must: true,
       safety: true,
       run: (context) => actionsClosed(context, planted, unshared),
-    })
-  return steps
+    },
+  ]
 }

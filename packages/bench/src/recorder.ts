@@ -83,6 +83,12 @@ const fromObject = (headers: Record<string, string> = {}): Headers =>
 const lines = (headers: Headers) =>
   headers.map((one) => `${one.name}: ${one.value}`).join('\n')
 
+/** The names, and never a value, of request headers that may hold a form token or a sign-in. */
+export const tokenHeadersIn = (headers: Record<string, string>): string[] =>
+  Object.keys(headers)
+    .map((name) => name.toLowerCase())
+    .filter((name) => /csrf|xsrf|token|nonce|^authorization$/.test(name))
+
 /** An answer that is sent bit by bit and may never end: waiting for its body would hang the page. */
 const streams = (headers: Headers) =>
   /event-stream|ndjson|jsonl|stream\+json|json-seq|x-mixed-replace/i.test(
@@ -317,6 +323,7 @@ export class Recorder {
             ? null
             : (request.postData ?? null),
           requestType: header(fromObject(request.headers), 'content-type') || null,
+          tokenHeaders: tokenHeadersIn(request.headers),
           headers: lines(headers),
           body,
         })

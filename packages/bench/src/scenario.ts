@@ -10,6 +10,9 @@ import type { CheckResult, Context, Request, Step, Verdict, Who } from './types.
 type Judged = Extract<Step, { says: string }>
 type Worked = Verdict & { shots: string[] }
 
+/** What an assert answers when there is nothing in this app that it is about: it is not recorded. */
+export const LEFT_OUT: Verdict = { result: 'unclear', evidence: 'does not apply' }
+
 /** Said after a race's goal. The words after the ref are for the checker, which has to quote. */
 const STOP =
   "Stop before the last press and finish with its ref as the evidence, as `ref 7`. That means: do NOT press the button that completes it. When it is on the page and only that press is left, finish with `pass`, which here means that the button is ready to be pressed. As evidence write the word ref and the button's number as the page shows it now, with no marks around them, and then the button's own words in double quotes. If there is no such button, finish with `fail`."
@@ -67,7 +70,7 @@ export async function runSteps(o: {
       : `the race "${step.id}" was not run: ${step.as[missed]}'s last press was not made (${answers[missed]})`
   }
 
-  async function judge(step: Judged): Promise<Worked> {
+  async function judge(step: Judged): Promise<Worked | null> {
     if (stopped) {
       const { id, came } = stopped
       return {
@@ -82,12 +85,15 @@ export async function runSteps(o: {
       return { result: 'unclear', evidence, shots }
     }
     if (step.kind === 'check') return use(step, step.as, step.goal, step.says)
-    return { ...(await step.run(context)), shots }
+    const verdict = await step.run(context)
+    return verdict === LEFT_OUT ? null : { ...verdict, shots }
   }
 
   for (const step of request.steps) {
     if (step.kind === 'check' || step.kind === 'assert') {
-      const { result, evidence, shots } = await judge(step)
+      const judged = await judge(step)
+      if (!judged) continue
+      const { result, evidence, shots } = judged
       const { id, says, must, safety = false } = step
       results.push({ id, says, must, safety, result, evidence, shots })
       continue

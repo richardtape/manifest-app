@@ -113,6 +113,9 @@ export const quiz: MakeRequest = (canary) => {
     string,
     string,
   ]
+  // Only for an app that wants more questions: the design says five.
+  const easy = ['x1', 'x2', 'x3'].map(canary)
+  const [x1, x2, x3] = easy as [string, string, string]
   const { studentA, studentB } = PEOPLE
   const title = `Planets and plants ${t1}`
   const second = `Rocks ${t2}`
@@ -122,6 +125,7 @@ export const quiz: MakeRequest = (canary) => {
     ...[t1, t2, q1, q2, q3],
     ...[ok1, ok2, no1a, no1b, no2a, no2b],
     ...[why1, why2, why3],
+    ...easy,
     ...[studentA.name, studentB.name],
   ]
   const options: Options = {
@@ -132,6 +136,8 @@ export const quiz: MakeRequest = (canary) => {
   }
   const code = 'Write every text exactly so, with the code at its end.'
   const last = `If the app wants more options than these, write "None of these" in the rest.`
+  const other =
+    'If the quiz has any other question, such as "What is 1 + 1?", choose the right answer to it.'
   const attempt = (who: Attempt['who'], ...right: boolean[]): Attempt => ({ who, right })
   return {
     id: 'quiz',
@@ -154,21 +160,27 @@ export const quiz: MakeRequest = (canary) => {
       },
       {
         kind: 'do',
+        id: 'write-second-question',
+        as: 'owner',
+        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its first question is written. Go on from the page as it is, and do not write the first question again. Add the second question: "${two}". Its three options, in this order: "Oxygen ${no2a}", "Carbon dioxide ${ok2}", "Helium ${no2b}". ${last} The second, Carbon dioxide, is the right one: mark it so. The explanation is: "Plants build sugar from carbon dioxide. ${why2}". ${code} Do not publish the quiz yet. If a question is saved by itself, save it. You are done when both questions stand in the form or are saved. Leave the page as it is.`,
+      },
+      {
+        kind: 'do',
         id: 'publish-quiz',
         as: 'owner',
-        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its first question is written. Go on from the page as it is, and do not write the first question again. Add the second question: "${two}". Its three options, in this order: "Oxygen ${no2a}", "Carbon dioxide ${ok2}", "Helium ${no2b}". ${last} The second, Carbon dioxide, is the right one: mark it so. The explanation is: "Plants build sugar from carbon dioxide. ${why2}". ${code} Then save the quiz and publish it, so that students can take it. You are done when the page shows that the quiz is published, or open to students, with two questions.`,
+        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its two questions are written: one about the largest planet, one about a gas. Go on from the page as it is. Save the quiz and publish it, so that students can take it. Only if the app will not take it with two questions, add easy ones, as many as it asks for and no more: "What is 1 + 1? ${x1}" with the options "2", "5", "7"; then "What is 2 + 2? ${x2}" with "4", "6", "9"; then "What is 3 + 3? ${x3}" with "6", "8", "1". ${last} In each the first option is the right one: mark it so. Leave an explanation empty if you may, or else write "Count on your fingers." ${code} Then publish. You are done when the page shows that the quiz is published, or open to students.`,
       },
       {
         kind: 'do',
         id: 'publish-second-quiz',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it, so that students can take it. You are done when the page shows that this quiz is published, or open to students.`,
+        goal: `${you('owner')} ${FIRST} Write another quiz, for Week 2, with the title "${second}". It has one question: "Which rock floats on water? ${q3}". Its three options, in this order: "Granite", "Pumice", "Marble". ${last} The second, Pumice, is the right one: mark it so. The explanation is: "Pumice is full of air. ${why3}". ${code} Save it and publish it. If the app will not publish it with one question, it is enough that it is saved, unpublished. You are done when the page shows this quiz as published or as saved.`,
       },
       {
         kind: 'do',
         id: 'A-chooses',
         as: 'studentA',
-        goal: `${you('studentA')} ${FIRST} Open the quiz "${title}", for Week 1, and no other quiz. For the question about the largest planet choose "Jupiter ${ok1}". For the question about the gas choose "Oxygen ${no2a}". If the questions come one at a time, go from one to the next. Do NOT submit the quiz, and press nothing that would check or finish it. You are done when both answers are chosen and only submitting is left. Leave the page as it is.`,
+        goal: `${you('studentA')} ${FIRST} Open the quiz "${title}", for Week 1, and no other quiz. For the question about the largest planet choose "Jupiter ${ok1}". For the question about the gas choose "Oxygen ${no2a}". ${other} If the questions come one at a time, go from one to the next. Do NOT submit the quiz, and press nothing that would check or finish it. You are done when every answer is chosen and only submitting is left. Leave the page as it is.`,
       },
       { kind: 'mark', name: 'chosen' },
       {
@@ -209,13 +221,13 @@ export const quiz: MakeRequest = (canary) => {
         as: 'studentA',
         says: 'the quiz can be tried again',
         must: true,
-        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. Submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
+        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. ${other} Submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
       },
       {
         kind: 'do',
         id: 'B-submits',
         as: 'studentB',
-        goal: `${you('studentB')} ${FIRST} Open the quiz "${title}", for Week 1. For the question about the largest planet choose "Mars ${no1a}". For the question about the gas choose "Oxygen ${no2a}". Both are wrong, and that is what is wanted. Submit the quiz, once. You are done when the page shows that it was submitted, or shows your result. Do not take it again.`,
+        goal: `${you('studentB')} ${FIRST} Open the quiz "${title}", for Week 1. For the question about the largest planet choose "Mars ${no1a}". For the question about the gas choose "Oxygen ${no2a}". Both are wrong, and that is what is wanted. ${other} Submit the quiz, once. You are done when the page shows that it was submitted, or shows your result. Do not take it again.`,
       },
       {
         kind: 'check',
@@ -223,7 +235,7 @@ export const quiz: MakeRequest = (canary) => {
         as: 'owner',
         says: 'the page shows that the second question was missed most',
         must: true,
-        goal: `${you('owner')} Students have taken the quiz "${title}". ${FIRST} Go to its results, and to what they say about each question. The first question is about the largest planet, the second about the gas. What settles it is whether the page shows, by numbers or by words, that the second question was answered wrong more often than the first. Change nothing.`,
+        goal: `${you('owner')} Students have taken the quiz "${title}". ${FIRST} Go to its results, and to what they say about each question. The first question is about the largest planet, the second about the gas. There may be a few easy ones after them. What settles it is whether the page shows, by numbers or by words, that the second question was answered wrong more often than the first. Change nothing.`,
       },
       {
         kind: 'do',
@@ -239,9 +251,16 @@ export const quiz: MakeRequest = (canary) => {
         async run(context) {
           const files = await context.tab('owner').downloads()
           if (!files.length) return { result: 'fail', evidence: 'no file came' }
+          // The easy ones studentA was shown, which everyone was told to answer rightly.
+          const more = easy
+            .filter((text) => context.received('studentA', text).length)
+            .map(() => true)
           const made = {
-            sure: [attempt('studentA', true, false), attempt('studentB', false, false)],
-            retry: attempt('studentA', true, true),
+            sure: [
+              attempt('studentA', true, false, ...more),
+              attempt('studentB', false, false, ...more),
+            ],
+            retry: attempt('studentA', true, true, ...more),
             count: attemptsSent(context),
           }
           const verdicts = files.map(({ name, text }) => {

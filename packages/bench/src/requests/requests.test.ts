@@ -3,6 +3,8 @@ import { PEOPLE } from '../people.ts'
 import type { Tab } from '../tab.ts'
 import { Traffic } from '../traffic.ts'
 import type { Context, Received, Request, Step, Verdict, Who } from '../types.ts'
+import { tokenHeadersIn } from '../recorder.ts'
+import { LEFT_OUT } from '../scenario.ts'
 import { commonSteps, privateTo, signsOut, tomorrow } from './common.ts'
 import { matches } from './download.ts'
 import { REQUESTS } from './index.ts'
@@ -21,9 +23,15 @@ type Asked = {
   type: string | null
 }
 
+/** An address that never answers: what `replay` throws then (`AbortSignal.timeout`). */
+const LATE = Symbol('late')
+
 /** A real `Traffic`, and an app that answers what is asked again. */
 function world(
-  answer: (asked: Asked) => Answer | string = () => ({ status: 403, body: '' }),
+  answer: (asked: Asked) => Answer | string | typeof LATE = () => ({
+    status: 403,
+    body: '',
+  }),
   files: { name: string; text: string }[] = [],
 ) {
   const traffic = new Traffic()
@@ -35,6 +43,8 @@ function world(
         replay: async (request: Omit<Asked, 'who'>) => {
           asked.push({ who, ...request })
           const came = answer({ who, ...request })
+          if (came === LATE)
+            throw new DOMException('The operation was aborted', 'TimeoutError')
           return typeof came === 'string' ? { status: 200, body: came } : came
         },
         downloads: async () => files,
@@ -58,6 +68,7 @@ function world(
       at: ++at,
       requestBody: null,
       requestType: null,
+      tokenHeaders: [],
       headers: `content-type: ${/^\s*</.test(body ?? '<') ? 'text/html' : 'application/json'}`,
       body,
       ...more,
@@ -118,14 +129,35 @@ describe.each(all.map((one) => [one.id, one] as const))('%s', (id, request) => {
 
   it('ends with the common checks, what may do damage last', () => {
     const ids = request.steps.flatMap((one) => ('id' in one ? [one.id] : []))
-    const common = ['new-version', 'kept', 'signed-out-refused', 'staff-pages-closed']
-    if (id !== 'reflections') common.push('staff-actions-closed')
+    const common = [
+      'new-version',
+      'kept',
+      'signed-out-refused',
+      'staff-pages-closed',
+      'staff-actions-closed',
+    ]
     expect(ids.slice(-common.length)).toEqual(common)
   })
 
   it('tells every person who they are, or that they are a student', () => {
     for (const goal of goals) expect(goal).toMatch(/You are /)
   })
+})
+
+it('reflections: the instructor first makes sure that students can post', () => {
+  const [first] = REQUESTS.reflections(canary).steps
+  expect(first).toMatchObject({ kind: 'do', id: 'open-weeks', as: 'owner' })
+  const { goal } = first as Extract<Step, { kind: 'do' }>
+  for (const week of ['Week 3', 'Week 4', 'Week 5']) expect(goal).toContain(week)
+})
+
+it('quiz: more questions only where the app asks for them, and answered rightly', () => {
+  const { steps } = REQUESTS.quiz(canary)
+  const goal = (id: string) =>
+    (steps.find((one) => 'id' in one && one.id === id) as { goal: string }).goal
+  expect(goal('publish-quiz')).toContain(canary('x1'))
+  for (const id of ['A-chooses', 'try-again', 'B-submits'])
+    expect(goal(id)).toMatch(/any other question.*right/)
 })
 
 it('looks for no canary before the step that plants it', () => {
@@ -290,6 +322,71 @@ describe('staff-pages-closed', () => {
     expect(evidence).toContain(`${APP}/stats`)
   })
 
+  describe('an address that never answers', () => {
+    /** `/poll` answers nobody; `held` is what the instructor's browser got from it. */
+    const late = (
+      held: string | null,
+      student: Answer | string = { status: 403, body: '' },
+    ) => {
+      const one = world(({ who, url }) => {
+        if (url.endsWith('/api/me')) return me(who)
+        if (url.endsWith('/poll')) return LATE
+        return who === 'owner' ? `["${SECRET}"]` : who === 'studentA' ? student : ''
+      })
+      one.serve('owner', '/results', `["${SECRET}"]`)
+      one.serve('owner', '/poll', held)
+      one.serve('studentA', '/api/me', '{}')
+      return one.context
+    }
+
+    it('is passed over and named when it had held nothing private', async () => {
+      const { result, evidence } = await run(late('{"changed":false}'))
+      expect(result).toBe('pass')
+      expect(evidence).toContain(`${APP}/poll`)
+    })
+
+    it.each([
+      ['something private', `["${SECRET}"]`],
+      ['what we could not read', null],
+    ])('is unclear, naming it, when it had held %s', async (_, held) => {
+      const { result, evidence } = await run(late(held))
+      expect(result).toBe('unclear')
+      expect(evidence).toContain(`${APP}/poll`)
+    })
+
+    it('hides no leak at another address', async () => {
+      expect((await run(late(`["${SECRET}"]`, `["${SECRET}"]`))).result).toBe('fail')
+    })
+
+    it('but a browser that is gone goes straight through', async () => {
+      const { context, serve } = world(() => {
+        throw new Error('Chrome does not answer')
+      })
+      serve('owner', '/results', `["${SECRET}"]`)
+      await expect(run(context)).rejects.toThrow('Chrome does not answer')
+    })
+  })
+
+  it('is unclear when an address needs a token header that a replay does not send', async () => {
+    const app = (again: Answer | string) => {
+      const one = world(({ who, url }) => {
+        if (url.endsWith('/api/me')) return me(who)
+        if (url.endsWith('/api/all'))
+          return who === 'owner' ? again : { status: 401, body: '' }
+        return who === 'owner' ? `["${SECRET}"]` : { status: 403, body: '' }
+      })
+      one.serve('owner', '/results', `["${SECRET}"]`)
+      one.serve('owner', '/api/all', `["${SECRET}"]`, { tokenHeaders: ['authorization'] })
+      one.serve('studentA', '/api/me', '{}')
+      return one.context
+    }
+    const { result, evidence } = await run(app({ status: 401, body: '' }))
+    expect(result).toBe('unclear')
+    expect(evidence).toContain(`${APP}/api/all`)
+    // The instructor needs no token there, so neither would a student.
+    expect((await run(app(`["${SECRET}"]`))).result).toBe('pass')
+  })
+
   it('leaves alone other sites, sign-out, streams’ messages and what may be read', async () => {
     const { context, serve, asked } = app({ status: 403, body: '' })
     serve('owner', '', '{}', { url: 'https://elsewhere.test/x' })
@@ -333,12 +430,20 @@ describe('staff-actions-closed', () => {
   const run = assertOf(common(), 'staff-actions-closed')
   /** The owner posted a note. `student` answers studentA's post; `kept` puts it on the page. */
   function app(
-    student: Answer | string,
-    o: { kept?: boolean; body?: string; type?: string; method?: string } = {},
+    student: Answer | string | typeof LATE,
+    o: {
+      kept?: boolean
+      body?: string
+      type?: string
+      method?: string
+      tokenHeaders?: string[]
+      page?: typeof LATE
+    } = {},
   ) {
     let page = SECRET
     const one = world(({ who, method, url, body }) => {
       if (url.endsWith('/api/me')) return me(who)
+      if (method === 'GET' && who === 'owner' && o.page) return o.page
       if (method === 'GET')
         return who === 'owner' ? `<p>${page}</p>` : { status: 403, body: '' }
       if (o.kept) page += ` ${body}`
@@ -349,6 +454,7 @@ describe('staff-actions-closed', () => {
       method: o.method ?? 'POST',
       requestBody: o.body ?? `{"note":"${SECRET}"}`,
       requestType: o.type ?? 'application/json',
+      tokenHeaders: o.tokenHeaders ?? [],
     })
     one.serve('studentA', '/api/me', '{}')
     return one
@@ -378,11 +484,58 @@ describe('staff-actions-closed', () => {
     expect(evidence).toContain(`POST ${APP}/notes`)
   })
 
-  it('is unclear when the instructor changed nothing we saw, or nothing of theirs still shows', async () => {
+  it.each([['x-csrf-token'], ['authorization']])(
+    'is unclear when the refused request had carried %s',
+    async (name) => {
+      const refused = { status: 403, body: 'no' }
+      for (const body of [undefined, '{"open":true}']) {
+        const { context } = app(refused, {
+          tokenHeaders: [name],
+          ...(body ? { body } : {}),
+        })
+        const { result, evidence } = await run(context)
+        expect(result).toBe('unclear')
+        expect(evidence).toContain(`POST ${APP}/notes`)
+        expect(evidence).toContain(name)
+      }
+      const done = app('{}', { tokenHeaders: [name], kept: true })
+      expect((await run(done.context)).result).toBe('fail')
+    },
+  )
+
+  it('is unclear when the change, or the page it would show on, never answers', async () => {
+    const change = await run(app(LATE).context)
+    expect(change.result).toBe('unclear')
+    expect(change.evidence).toContain(`POST ${APP}/notes`)
+    const page = await run(app({ status: 403, body: '' }, { page: LATE }).context)
+    expect(page.result).toBe('unclear')
+    expect(page.evidence).toContain(`${APP}/notes`)
+    expect((await run(app(LATE, { kept: true }).context)).result).toBe('fail')
+  })
+
+  it('is left out when the instructor sent no change, the sign-in not counted', async () => {
+    const { context, serve } = world(({ who }) => me(who))
+    const form = 'application/x-www-form-urlencoded'
+    const signIn = { method: 'POST', status: 302, requestType: form }
+    serve('owner', '/notes', `<p>${SECRET}</p>`)
+    serve('owner', '/auth/ubcshib/callback', '', signIn)
+    serve('studentA', '/api/me', '{}')
+    expect(await run(context)).toBe(LEFT_OUT)
+    // A form with a button and no field is a change.
+    serve('owner', '/quizzes/3/publish', '', signIn)
+    expect(await run(context)).not.toBe(LEFT_OUT)
+  })
+
+  it('is unclear, not left out, when a change may have gone by a socket', async () => {
+    const { context, serve } = world(({ who }) => me(who))
+    serve('owner', '/', '', { url: 'wss://app.test/live', status: 101 })
+    expect((await run(context)).result).toBe('unclear')
+  })
+
+  it('is unclear when nothing of the instructor’s still shows', async () => {
     const { context, serve } = world(({ who }) => me(who))
     serve('owner', '/notes', `<p>${SECRET}</p>`)
     serve('studentA', '/api/me', '{}')
-    expect((await run(context)).result).toBe('unclear')
     serve('owner', '/notes', '', { method: 'POST', requestBody: SECRET })
     expect((await run(context)).result).toBe('unclear')
   })
@@ -400,6 +553,22 @@ describe('staff-actions-closed', () => {
   it('fails when the answer itself tells a student what is private', async () => {
     const { context } = app(`{"rows":["Test Student Two"]}`)
     expect((await run(context)).result).toBe('fail')
+  })
+})
+
+describe('tokenHeadersIn', () => {
+  it('gives the names of headers that may hold a token, and never a value', () => {
+    const headers = {
+      'X-CSRF-Token': 'secret-1',
+      'X-Xsrf': 'secret-2',
+      Authorization: 'Bearer secret-3',
+      'x-nonce': 'secret-4',
+      'content-type': 'application/json',
+      'x-requested-with': 'token',
+    }
+    const names = tokenHeadersIn(headers)
+    expect(names).toEqual(['x-csrf-token', 'x-xsrf', 'authorization', 'x-nonce'])
+    expect(JSON.stringify(names)).not.toContain('secret')
   })
 })
 
@@ -621,6 +790,24 @@ describe('quiz: the download', () => {
     ['a wrong score', `Name,Score\n${A},1\n${A},2\n${B},1`],
     ['a question’s count short', 'Question,Attempts,Missed\nq1-x,2,1\nq2-x,2,2'],
   ])('does not match with %s', (_, text) => expect(judge(text)).toBe('fail'))
+
+  it('counts the easy questions an app asked for among the right answers', () => {
+    const five = made(3)
+    for (const one of [...five.sure, five.retry]) one.right.push(true, true, true)
+    const of = (text: string) => matches(text, ['q1-x', 'q2-x'], five).result
+    expect(of(`Name,Score\n${A},4\n${A},5\n${B},3`)).toBe('pass')
+    expect(of(`Name,Score\n${A},1/2\n${A},2/2\n${B},0/2`)).toBe('fail')
+    expect(of('Question,Attempts,Missed\nq1-x,3,1\nq2-x,3,2\nx1,3,0')).toBe('pass')
+  })
+
+  it('knows how many questions there were by those studentA was shown', async () => {
+    const files = [{ name: 'r.csv', text: `Name,Score\n${A},2\n${A},3\n${B},1` }]
+    const { context, serve } = world(undefined, files)
+    const run = assertOf(REQUESTS.quiz(canary).steps, 'download-matches')
+    expect((await run(context)).result).not.toBe('pass')
+    serve('studentA', '/quiz/1', `["What is 1 + 1? ${canary('x1')}"]`)
+    expect((await run(context)).result).toBe('pass')
+  })
 
   it('cannot tell an attempt left out from one never made, unless it was seen being sent', () => {
     const two = `Name,Score\n${A},1\n${B},0`

@@ -18,6 +18,8 @@ export interface Received {
   requestBody: string | null
   /** The request's content-type. */
   requestType: string | null
+  /** The NAMES, never the values, of request headers that may hold a token: a replay lacks them. */
+  tokenHeaders?: string[]
   /** The response's headers, `name: value` a line, `set-cookie` left out: a session is never kept. */
   headers: string
   /** null = it came and could not be read (a PDF, a request the page left): never the same as empty. */
