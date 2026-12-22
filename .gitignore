@@ -5,3 +5,5 @@ dist/
 packages/server/.data/
 # F6's D2: the key that seals the Keeping watch tokens. Never committed, never in .data/.
 packages/server/.keys/
+# The app benchmark's runs: screenshots and results, never committed.
+.data/

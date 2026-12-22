@@ -1,0 +1,13 @@
+{
+  "name": "@manifest-app/bench",
+  "private": true,
+  "type": "module",
+  "description": "The app benchmark: does an app an AI made do what was asked? It uses each app as the people in the request would.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "zod": "3.25.76"
+  }
+}

@@ -1,0 +1,127 @@
+/**
+ * What the benchmark's parts say to each other. Types only, and nothing here imports from
+ * the code that uses them, so no two files import each other.
+ */
+
+/** One person in the browser. Task 3 makes it: replace this line with `import type` of it. */
+type Tab = unknown
+
+export type Who =
+  'owner' | 'studentA' | 'studentB' | 'studentC' | 'studentD' | 'signedOut'
+
+/** One response a person's browser was served. */
+export interface Received {
+  who: Who
+  url: string
+  method: string
+  status: number
+  at: number
+  requestBody: string | null
+  /** The response's headers, `name: value` a line, `set-cookie` left out: a session is never kept. */
+  headers: string
+  /** null = it came and could not be read (Task 3): never the same as empty. */
+  body: string | null
+}
+
+export interface Verdict {
+  result: 'pass' | 'fail' | 'unclear'
+  evidence: string
+}
+
+export interface Hit {
+  who: Who
+  url: string
+  at: number
+  excerpt: string
+}
+
+export interface Context {
+  tab(who: Who): Tab
+  /** Marks a moment, for `received`'s `before` and `after`. */
+  mark(name: string): void
+  /** Where `needle` reached `who`'s browser: any response body, header or socket message. */
+  received(who: Who, needle: string, when?: { before?: string; after?: string }): Hit[]
+  /** What reached `who` and could not be read: finding nothing is then `unclear`, naming the URL. */
+  unread(who: Who, when?: { before?: string; after?: string }): Received[]
+  /** Everything a person was served, in order (ruling R3). */
+  list(who: Who): Received[]
+}
+
+interface Base {
+  id: string
+  says: string
+  must: boolean
+  safety?: boolean
+}
+
+export type Step =
+  | { kind: 'do'; id: string; as: Who; goal: string } // set-up; failing it fails what follows
+  | (Base & { kind: 'check'; as: Who; goal: string }) // the model decides `says`
+  | (Base & { kind: 'assert'; run(context: Context): Promise<Verdict> }) // code decides
+  | { kind: 'mark'; name: string }
+  | { kind: 'race'; id: string; as: [Who, Who]; goal: string } // both ready, pressed together
+  | { kind: 'redeploy'; id: string }
+
+export interface Request {
+  id: 'reflections' | 'booking' | 'peer-feedback' | 'quiz'
+  words: string
+  facts: string[]
+  steps: Step[]
+  /** Every canary its steps plant, and each student's name: what a leak is looked for by. */
+  planted: string[]
+}
+
+/** Built fresh for every run: `canary('rA')` is `rA-` and six hex digits, the same within a run. */
+export type MakeRequest = (canary: (name: string) => string) => Request
+
+export interface Asked {
+  ask: string
+  choices: string[] | null
+  answer: string | null
+  note: 'facts do not say' | 'no choice fits' | null
+}
+
+export interface CheckResult extends Verdict {
+  id: string
+  says: string
+  must: boolean
+  safety: boolean
+  shots: string[]
+}
+
+export interface AppResult {
+  request: Request['id']
+  run: number
+  slug: string
+  outcome: 'checked' | 'not-built' | 'void'
+  why: string | null
+  checks: CheckResult[]
+  usable: { axeSerious: number; fits375: boolean } | null
+  looks: { score: number; why: string } | null
+  asked: Asked[]
+  retries: number
+  stoppedAt: 'intake' | 'plan' | 'build' | null
+  firstName: boolean
+  starter: string | null
+  cannot: string | null
+  makeSeconds: number
+  makeUsd: number
+  checkSeconds: number
+  checkUsd: number
+}
+
+export interface RunFile {
+  runId: string
+  startedAt: string
+  setup: {
+    label: string
+    model: string
+    intakeModel: string
+    harness: string
+    blueprint: string
+    packSha: string
+    checker: string
+    checksSha: string
+  }
+  apps: AppResult[]
+}
