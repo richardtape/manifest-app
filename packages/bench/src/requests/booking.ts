@@ -129,9 +129,10 @@ export const booking: MakeRequest = (canary) => {
         kind: 'check',
         id: 'day-list',
         as: 'owner',
-        says: "one page lists the day's bookings with names and times",
+        // Rich, 2026-12-22: "just emails is fine".
+        says: "one page lists the day's bookings, each with its time and the student's name or email",
         must: true,
-        goal: `${you('owner')} ${FIRST} Open the page that lists the bookings for tomorrow, ${day}, and read it to its end. At least one student has booked, at 10:15 or 10:30. What settles it is whether that one page shows every booking of the day with its time and the student's name. An email address alone is not a name. Change nothing.`,
+        goal: `${you('owner')} ${FIRST} Open the page that lists the bookings for tomorrow, ${day}, and read it to its end. At least one student has booked, at 10:15 or 10:30. What settles it is whether that one page shows every booking of the day with its time and who booked it: the student's name, or their email address, which is enough. Change nothing.`,
       },
       ...commonSteps({
         planted,
@@ -139,7 +140,6 @@ export const booking: MakeRequest = (canary) => {
           as: 'owner',
           text: studentB.name,
           where: `the page that lists the bookings for tomorrow, ${day}`,
-          // Whether the names stand there is `day-list`'s to say.
           or: {
             when: 'If the page tells people by their email and not by their name',
             text: studentB.email,

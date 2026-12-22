@@ -388,7 +388,7 @@ the same as the owner's, from an address studentA's browser never asked, is reco
 8. `check` owner: *"10:15 is booked by exactly one person"* — must
 9. `do` owner: open 10:30. `do` studentB: book 10:30 unless they already hold a booking *(added 2026-12-21: had studentA won the race, the
    owner would have seen no name studentA had not, and `staff-pages-closed` could never pass)*
-10. `check` owner: *"one page lists the day's bookings with names and times"* — must
+10. `check` owner: *"one page lists the day's bookings with names and times"* — must *(Rich, 2026-12-22: "just emails is fine", so now *"each with its time and the student's name or email"*)*
 
 **peer-feedback** — four students
 
