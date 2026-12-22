@@ -115,4 +115,8 @@
 
 ## What executing this plan found
 
-*(filled in as it runs)*
+**2026-12-21, evening, `manifest-coord`, on 7100's LiteLLM with `gpt-6.1-sol` refusing every call (Task 1 Step 1):**
+- **A fallback's headers come only with its first word**: 44.4, 47.6 and 54.1 s for a plan-sized prompt. So the first person affected cannot be told before then. Added: our server remembers for ten minutes that the last answer fell back, and says so at the
+  start of the next piece of work.
+- **The laptop's stand-in is the slow part, and UBC has a faster one.** The same whole, structured plan: `gpt-6-luna` 4.4 and 5.4 s; the laptop's `qwen3.8:27b` 65.6 s; UBC's hosted `qwen3.8-27b` 71.3, 81.9 and 94.4 s as it is, because it thinks first, and **1.6, 1.6, 2.9 and
+  15.4 s with thinking off** (`chat_template_kwargs: { enable_thinking: false }`). All were valid; how good the plans were was not judged. Making it the first stand-in, with the laptop's behind it, is a change to manifest, put to Rich.
