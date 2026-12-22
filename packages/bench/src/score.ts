@@ -40,6 +40,8 @@ export interface Summary {
 
 /** The evidence's own mark on a quotation no page showed (`checker.ts`). */
 const NOT_SHOWN = 'not on any page read'
+/** Where `scenario.ts` begins to tell of a set-up, whose quotation it then was. */
+const OF_A_SET_UP = /\(the set-up "[^"]*" was accepted without proof: /
 
 /**
  * How `scenario.ts` begins the evidence of a check it failed without judging: after a `do`
@@ -123,7 +125,9 @@ export function summarise(run: RunFile): Summary {
     ),
     unclear: listed((check) => check.must && check.result === 'unclear'),
     notShown: listed(
-      (check) => check.result === 'fail' && check.evidence.includes(NOT_SHOWN),
+      (check) =>
+        check.result === 'fail' &&
+        check.evidence.split(OF_A_SET_UP)[0]!.includes(NOT_SHOWN),
     ),
     notBuilt: {
       intake: stopped('intake'),

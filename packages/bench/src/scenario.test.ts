@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { CheckerDown, type Gateway } from './gateway.ts'
-import { AppGone, LEFT_OUT, NOT_BACK, NOT_REACHED, runSteps } from './scenario.ts'
+import {
+  AppGone,
+  LEFT_OUT,
+  NOT_BACK,
+  NOT_REACHED,
+  runSteps,
+  unproved,
+} from './scenario.ts'
 import type { Act, Tab } from './tab.ts'
 import type { Change, Hold } from './together.ts'
 import type { Context, Request, Step, Verdict, Who } from './types.ts'
@@ -323,6 +330,78 @@ describe('runSteps', () => {
   })
 })
 
+describe('what each set-up said', () => {
+  const claim: Finish = { verdict: 'pass', evidence: 'It said "Quiz published".' }
+  const why =
+    'the set-up "publish" was accepted without proof: not on any page read: "Quiz published"'
+
+  it('is kept, passed or not, in order', async () => {
+    const steps = [act('one'), check('two'), act('three', 'studentA'), act('four')]
+    const { came } = run(steps, {
+      told: { 'goal-three': { verdict: 'fail', evidence: 'It said "Ready", no more.' } },
+    })
+    expect((await came).setUps).toEqual([
+      {
+        id: 'one',
+        who: ['owner'],
+        result: 'pass',
+        evidence: 'It said "Ready".',
+        shots: ['/shots/owner-one.png'],
+      },
+      expect.objectContaining({ id: 'three', who: ['studentA'], result: 'fail' }),
+    ])
+  })
+
+  it('is told beside every later check that does not pass, when no page had said it', async () => {
+    const steps = [
+      check('before'),
+      act('publish'),
+      check('sees'),
+      check('fine'),
+      act('more'),
+      check('last'),
+    ]
+    const { came } = run(steps, {
+      told: {
+        'goal-before': { verdict: 'fail', evidence: 'It said "Ready".' },
+        'goal-publish': claim,
+        'goal-sees': { verdict: 'unclear', evidence: 'nothing to see' },
+        'goal-more': { verdict: 'fail', evidence: 'It said "Ready".' },
+      },
+    })
+    const { checks, setUps } = await came
+    expect(setUps[0]!.evidence).toContain('(not on any page read: "Quiz published")')
+    expect(checks.map((one) => one.evidence)).toEqual([
+      'It said "Ready".',
+      `nothing to see (${why})`,
+      'It said "Ready".',
+      `not reached: more (it ended fail: It said "Ready". (${why}))`,
+    ])
+  })
+
+  it('says nothing of a set-up that was proved, or that did not pass', async () => {
+    const steps = [act('one'), check('two')]
+    const { results } = run(steps, {
+      told: { 'goal-two': { verdict: 'fail', evidence: 'It said "Ready".' } },
+    })
+    expect((await results)[0]!.evidence).toBe('It said "Ready".')
+    expect(
+      unproved({ result: 'fail', evidence: 'x (not on any page read: "y")' }),
+    ).toBeNull()
+    for (const [evidence, note] of [
+      [
+        'a (b) (found only where it was typed: "c (d)")',
+        'found only where it was typed: "c (d)"',
+      ],
+      [
+        'a (not on any page read: "c") (No screenshot: gone)',
+        'not on any page read: "c"',
+      ],
+    ] as const)
+      expect(unproved({ result: 'pass', evidence })).toBe(note)
+  })
+})
+
 describe('a race', () => {
   const book: Change = { method: 'POST', url: 'https://app/book', body: 'at=10:15' }
   /** Who presses, and so sends a change, before finishing. */
@@ -355,8 +434,26 @@ describe('a race', () => {
 
   it('has both work at once with the goal as it is, and lets their changes go together', async () => {
     const { context, log } = pressing(['studentA', 'studentB'])
-    const { goals, results } = run([race, check('winner'), check('later')], { context })
+    const { goals, results, came } = run([race, check('winner'), check('later')], {
+      context,
+    })
     const [winner, later] = await results
+    const both = ['studentA', 'studentB']
+    const { setUps } = await came
+    expect(
+      setUps
+        .slice(0, 2)
+        .map((one) => one.who[0])
+        .sort(),
+    ).toEqual(both)
+    expect(setUps[2]).toMatchObject({
+      id: 'both',
+      who: both,
+      result: 'pass',
+      evidence: 'both sent POST /book, 0 ms apart',
+      apartMs: [0],
+    })
+    expect(setUps).toHaveLength(3)
     expect(winner).toMatchObject({ id: 'winner', result: 'pass' })
     expect(winner!.evidence).toBe(
       'It said "Ready". (the race "both": both sent POST /book, 0 ms apart)',
@@ -366,6 +463,18 @@ describe('a race', () => {
     const asked = log.findLastIndex((one) => one.endsWith('asks'))
     expect(log.findIndex((one) => one.endsWith('sent'))).toBeGreaterThan(asked)
     expect(log.slice(-2).sort()).toEqual(['studentA let go', 'studentB let go'])
+  })
+
+  it('puts no blame on what one side of it claimed', async () => {
+    const { context } = pressing(['studentA'])
+    const claim: Finish = { verdict: 'pass', evidence: 'It said "Yours".' }
+    const { came } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': claim },
+    })
+    const { checks, setUps } = await came
+    expect(setUps[0]!.evidence).toContain('not on any page read')
+    expect(checks[0]!.evidence).not.toContain('without proof')
   })
 
   it.each<[string, Who[], string]>([

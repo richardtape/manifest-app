@@ -176,6 +176,13 @@ describe('summarise', () => {
             check({ id: 'u', result: 'unclear' }),
             check({ id: 'v', must: false, result: 'unclear' }),
             check({ id: 'n', result: 'fail', evidence: 'x (not on any page read: "Y")' }),
+            // A set-up quoted what no page showed; this check did not.
+            check({
+              id: 's',
+              result: 'fail',
+              evidence:
+                'x (the set-up "open" was accepted without proof: not on any page read: "Y")',
+            }),
           ],
         }),
       ]),

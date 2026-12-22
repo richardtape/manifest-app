@@ -11,6 +11,7 @@ import type {
   Context,
   LeftOut,
   Request,
+  SetUp,
   Step,
   Verdict,
   Who,
@@ -31,15 +32,32 @@ export const LEFT_OUT: Verdict = {
   evidence: 'does not apply: we saw the instructor send no change',
 }
 
+/** What `work` itself noted on a set-up that it let pass, for want of proof; else null. */
+export function unproved({ result, evidence }: Verdict): string | null {
+  const note =
+    / \(((?:not on any page read|found only where it was typed): .*?)\)(?: \(No screenshot: .*\))?$/s
+  return (result === 'pass' && note.exec(evidence)?.[1]) || null
+}
+/** Each set-up that was let pass so, in words: a good app may fail a later check for it. */
+export function withoutProof(setUps: SetUp[]): string[] {
+  // How a side of a race ended was asked by nobody, and accepted by nobody.
+  const races = setUps.filter((one) => one.apartMs).map((one) => one.id)
+  return setUps.flatMap((one) => {
+    const note = races.includes(one.id) ? null : unproved(one)
+    return note ? [`the set-up "${one.id}" was accepted without proof: ${note}`] : []
+  })
+}
+
 export async function runSteps(o: {
   request: Request
   context: Context
   gateway: Gateway
   redeploy(): Promise<void>
-}): Promise<{ checks: CheckResult[]; leftOut: LeftOut[] }> {
+}): Promise<{ checks: CheckResult[]; leftOut: LeftOut[]; setUps: SetUp[] }> {
   const { request, context, gateway } = o
   const results: CheckResult[] = []
   const leftOut: LeftOut[] = []
+  const setUps: SetUp[] = []
   /** The `do` that did not pass: nothing after it can be judged. */
   let stopped: { id: string; came: Worked } | null = null
   let gone = false
@@ -67,12 +85,21 @@ export async function runSteps(o: {
     return came
   }
 
+  async function setUp(step: { id: string; stays?: true; goal: string }, who: Who) {
+    const came = await use(step, who, step.goal)
+    setUps.push({ id: step.id, who: [who], ...came })
+    return came
+  }
+  /** `evidence`, and beside it every set-up that may be to blame for what it says. */
+  const doubted = (evidence: string) =>
+    [evidence, ...withoutProof(setUps).map((one) => `(${one})`)].join(' ')
+
   /** Both do it at once, each at their own pace; their changes wait and leave together. */
   async function race(step: Extract<Step, { kind: 'race' }>): Promise<Raced> {
     const together = new Together(step.as)
     const side = async (at: 0 | 1) => {
       await context.tab(step.as[at]).holdChanges(together.hold(at))
-      await use(step, step.as[at], step.goal)
+      await setUp(step, step.as[at])
       together.done(at)
     }
     try {
@@ -81,7 +108,11 @@ export async function runSteps(o: {
       together.over()
       await Promise.all(step.as.map((who) => context.tab(who).holdChanges(null)))
     }
-    return together.outcome()
+    const came = together.outcome()
+    const { ran, said, apartMs } = came
+    const result = ran ? 'pass' : 'unclear'
+    setUps.push({ id: step.id, who: step.as, result, evidence: said, shots, apartMs })
+    return came
   }
 
   async function judge(step: Judged): Promise<Worked | { leftOut: string }> {
@@ -90,7 +121,7 @@ export async function runSteps(o: {
       const { id, came } = stopped
       return {
         result: 'fail',
-        evidence: `${NOT_REACHED} ${id} (it ended ${came.result}: ${came.evidence})`,
+        evidence: `${NOT_REACHED} ${id} (it ended ${came.result}: ${doubted(came.evidence)})`,
         shots: came.shots,
       }
     }
@@ -118,7 +149,9 @@ export async function runSteps(o: {
         leftOut.push({ id: step.id, why: judged.leftOut })
         continue
       }
-      const { result, evidence, shots } = judged
+      const { result, shots } = judged
+      const clean = result === 'pass' || gone || stopped
+      const evidence = clean ? judged.evidence : doubted(judged.evidence)
       const { id, says, must, safety = false } = step
       results.push({ id, says, must, safety, result, evidence, shots })
       continue
@@ -132,11 +165,11 @@ export async function runSteps(o: {
       })
     else if (step.kind === 'race') raced = { id: step.id, came: await race(step) }
     else {
-      const came = await use(step, step.as, step.goal)
+      const came = await setUp(step, step.as)
       if (came.result !== 'pass') stopped = { id: step.id, came }
     }
   }
-  return { checks: results, leftOut }
+  return { checks: results, leftOut, setUps }
 }
 
 const named = (

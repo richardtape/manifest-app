@@ -465,9 +465,10 @@ async function attempt(
       name,
     }
     try {
-      await checkApp(deps, app, async (context, { checks, leftOut }) => {
+      await checkApp(deps, app, async (context, { checks, leftOut, setUps }) => {
         result.checks = checks
         if (leftOut.length) result.leftOut = leftOut
+        if (setUps.length) result.setUps = setUps
         const passed = checks.filter((check) => check.result === 'pass').length
         say(
           `checked, ${passed} of ${checks.length} passed, in ${took(deps.now() - checking)}`,

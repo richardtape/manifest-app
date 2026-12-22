@@ -8,9 +8,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { DeployFailed } from './redeploy.ts'
-import { NOT_REACHED } from './scenario.ts'
+import { NOT_REACHED, withoutProof } from './scenario.ts'
 import { median, neverJudged } from './score.ts'
-import type { CheckResult, LeftOut, Request } from './types.ts'
+import type { CheckResult, LeftOut, Request, SetUp } from './types.ts'
 
 type Id = Request['id']
 type Files = Record<string, string>
@@ -139,6 +139,8 @@ export interface CopyResult extends Copy {
   checks: CheckResult[]
   /** The checks that did not apply to this app, which is not the same as absent. */
   leftOut: LeftOut[]
+  /** What each set-up came to; a result saved before they were kept has none. */
+  setUps?: SetUp[]
   /** The reason of each attempt that was void. */
   voids: string[]
   /** Removals that failed: something may still be up. */
@@ -166,7 +168,9 @@ export interface Calibrating<Target> {
     target: Target,
     request: Request,
     copy: Copy,
-  ): Promise<{ checks: CheckResult[]; leftOut: LeftOut[] } | { void: string }>
+  ): Promise<
+    { checks: CheckResult[]; leftOut: LeftOut[]; setUps?: SetUp[] } | { void: string }
+  >
   remove(target: Target): Promise<void>
   /** After each copy, to save it. Not called for what `earlier` settled. */
   onResult?(result: CopyResult): void | Promise<void>
@@ -374,7 +378,10 @@ async function once<Target>(
         leftBehind.push(messageOf(error))
       }
     }
-    if (!('void' in came)) return done('judged', null, came.checks, came.leftOut)
+    if (!('void' in came)) {
+      const { checks, leftOut, setUps = [] } = came
+      return { ...done('judged', null, checks, leftOut), setUps }
+    }
     voids.push(came.void)
   }
   return done('not-settled', voids.at(-1)!)
@@ -513,11 +520,20 @@ export function table(rows: Row[]): string {
   const { met, misses } = judged(rows)
   if (misses.length) {
     lines.push('', 'Misses:')
-    for (const miss of misses)
+    for (const miss of misses) {
+      const problems = told(miss.problems)
+      const { setUps = [] } = rows
+        .flatMap((row) => row.runs)
+        .find((one) => nameOf(one) === nameOf(miss) && one.run === miss.run)!
+      // A check that did not pass says so itself; one that passed, or caught nothing, does not.
+      const unsaid = withoutProof(setUps).filter(
+        (one) => !problems.some((problem) => problem.includes(one)),
+      )
       lines.push(
         `  ${nameOf(miss)}, run ${miss.run}`,
-        ...told(miss.problems).map((problem) => `    ${problem.replace(/\s+/g, ' ')}`),
+        ...[...problems, ...unsaid].map((one) => `    ${one.replace(/\s+/g, ' ')}`),
       )
+    }
   }
   const results = rows.flatMap((row) => row.runs)
   const left = results.flatMap((result) =>

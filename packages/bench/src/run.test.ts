@@ -17,7 +17,7 @@ import {
 } from './run.ts'
 import type { CopyResult } from './calibrate.ts'
 import type { Tab } from './tab.ts'
-import type { CheckResult, MakeRequest, Request, RunFile } from './types.ts'
+import type { CheckResult, MakeRequest, Request, RunFile, SetUp } from './types.ts'
 
 const built = (over: object = {}) =>
   ({
@@ -68,11 +68,20 @@ const request =
     planted: [],
   })
 
+const said: SetUp = {
+  id: 'open',
+  who: ['owner'],
+  result: 'pass',
+  evidence: 'It said "Open".',
+  shots: [],
+}
+
 interface Script {
   /** What each making comes to, in turn; the last is repeated. */
   made?: (Made | Error | 'hang')[]
   checks?: (Error | CheckResult[])[]
   leftOut?: { id: string; why: string }[]
+  setUps?: SetUp[]
   fellBack?: boolean
   traced?: boolean
   removeFails?: boolean
@@ -171,7 +180,7 @@ function harness(script: Script = {}) {
       did.push('checks')
       const one = next(script.checks ?? [[passed]], runs++)
       if (one instanceof Error) throw one
-      return { checks: one, leftOut: script.leftOut ?? [] }
+      return { checks: one, leftOut: script.leftOut ?? [], setUps: script.setUps ?? [] }
     },
     redeploy: async () => {},
     usable: async () => ({ axeSerious: 1, fits375: true }),
@@ -204,6 +213,11 @@ describe('runBench', () => {
     const { go } = harness({ leftOut })
     const { run } = await go()
     expect(run.apps[0]!.leftOut).toEqual(leftOut)
+  })
+
+  it('keeps with an app what each set-up said', async () => {
+    const { run } = await harness({ setUps: [said] }).go()
+    expect(run.apps[0]!.setUps).toEqual([said])
   })
 
   it('runs every request once, then every request again', async () => {
@@ -569,7 +583,7 @@ describe('runCalibration', () => {
       }),
       runSteps: async () => {
         did.push('checks')
-        return { checks: [passed], leftOut: [] }
+        return { checks: [passed], leftOut: [], setUps: [] }
       },
       redeploy: async () => {},
       earlier: () => [...saved],
@@ -587,8 +601,10 @@ describe('runCalibration', () => {
     deps.runSteps = async () => ({
       checks: [passed],
       leftOut: [{ id: 'staff-actions-closed', why: 'no change was sent' }],
+      setUps: [said],
     })
     await go()
+    expect(saved[0]!.setUps).toEqual([said])
     expect(saved[0]!.leftOut).toEqual([
       { id: 'staff-actions-closed', why: 'no change was sent' },
     ])

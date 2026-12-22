@@ -108,6 +108,18 @@ export interface LeftOut {
   why: string
 }
 
+/**
+ * What a set-up came to: each `do`; each side of a race, whose verdict decides nothing; and
+ * the race itself, by both, which is `pass` when it was run.
+ */
+export interface SetUp extends Verdict {
+  id: string
+  who: Who[]
+  shots: string[]
+  /** Of a race: how far apart, in ms, each pair of changes left the two browsers. */
+  apartMs?: number[]
+}
+
 export interface AppResult {
   request: Request['id']
   run: number
@@ -117,6 +129,7 @@ export interface AppResult {
   checks: CheckResult[]
   /** Kept only when there is one. */
   leftOut?: LeftOut[]
+  setUps?: SetUp[]
   usable: { axeSerious: number; fits375: boolean } | null
   looks: { score: number; why: string } | null
   asked: Asked[]

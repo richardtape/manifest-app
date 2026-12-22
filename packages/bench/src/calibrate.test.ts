@@ -432,6 +432,40 @@ describe('calibrate', () => {
     expect(verdict.misses[0]!.problems).toHaveLength(3)
   })
 
+  test('a set-up accepted without proof is named beside a miss, and changes no verdict', async () => {
+    const setUps = [
+      { id: 'open', evidence: 'x' },
+      { id: 'publish', evidence: 'It said "Up". (not on any page read: "Up")' },
+    ].map((one) => ({
+      ...one,
+      who: ['owner' as const],
+      result: 'pass' as const,
+      shots: [],
+    }))
+    const line =
+      'the set-up "publish" was accepted without proof: not on any page read: "Up"'
+    const bad = checks({ shows: 'pass', hidden: 'unclear' })
+    const { text, verdict, saved } = await run((broken) => ({
+      checks: broken ? caught : bad,
+      leftOut: [],
+      setUps,
+    }))
+    expect(saved[0]!.setUps).toEqual(setUps)
+    expect(verdict.misses).toHaveLength(3)
+    expect(verdict.misses[0]!.problems).toEqual(['hidden unclear: hidden seen'])
+    expect(text.split(line)).toHaveLength(4)
+    expect(text).not.toContain('"open"')
+    // A check that says so itself is not said again.
+    const told = await run((broken) => ({
+      checks: broken
+        ? caught
+        : bad.map((one) => ({ ...one, evidence: `${one.evidence} (${line})` })),
+      leftOut: [],
+      setUps,
+    }))
+    expect(told.text.split(line)).toHaveLength(4)
+  })
+
   test('a void is repeated, and what then settles counts', async () => {
     const { verdict, deploys, saved, up } = await run((broken, nth) =>
       nth <= 2 ? { void: 'gateway 503' } : broken ? caught : good,
