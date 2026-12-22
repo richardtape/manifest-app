@@ -1,0 +1,594 @@
+/**
+ * THE PLATFORM AROUND A RUN: what must be true before it, the gateway's spend and fallbacks,
+ * files deployed as an app, and the removing of what a run left behind. Nothing happens on
+ * import, and everything that touches the network, Docker or the disk can be replaced.
+ * No error made here holds a key or a cookie.
+ */
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { field, removeProject, sql } from '../../../scripts/walk/making.ts'
+import { signIn, type Answer, type Person } from '../../../scripts/walk/sign-in.ts'
+import type { RunFile } from './types.ts'
+
+const EDGE = 'https://app.manifest.internal'
+const CONTROL = 'http://127.0.0.1:7100'
+const LITELLM = 'http://127.0.0.1:7106'
+const GATEWAY = 'https://ai-gateway.apps.ltic.ubc.ca/v1/chat/completions'
+const MANIFEST = '/Users/rich/Developer/manifest'
+const BENCH_SRC = dirname(fileURLToPath(import.meta.url))
+const SLUGS = join(BENCH_SRC, '../../../.data/bench/slugs.txt')
+export const CHECKER = 'qwen4-35b-a3b'
+const CAPABLE = 'default-chat-large'
+/** The only groups a run's calls may be answered by: none of the four apps uses AI. */
+const ALLOWED = [CAPABLE, 'default-chat']
+/** Network creation failed at 41 (2026-12-21). */
+const MOST_NETWORKS = 36
+
+const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** Text that is not ours, fit to be told. */
+function safe(text: string, secrets: (string | undefined)[] = []): string {
+  let out = text
+  for (const secret of secrets) if (secret) out = out.replaceAll(secret, '[secret]')
+  return out
+    .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [secret]')
+    .replace(/sk-[\w-]{6,}/g, '[secret]')
+    .replace(/(manifest_(?:session|login)=)[^\s;"']+/g, '$1[secret]')
+}
+
+// ---- what the gateway spent, and whether it fell back ----
+
+export interface SpendRow {
+  /** UTC, written without a zone. */
+  startTime: string
+  model_group: string | null
+  spend: number
+  status: string | null
+}
+export interface Spend {
+  usd: number
+  fellBack: boolean
+  /** The groups that should not have answered. */
+  by: string | null
+}
+
+const utc = (time: string) =>
+  Date.parse(/(Z|[+-]\d\d(:?\d\d)?)$/.test(time) ? time : `${time.replace(' ', 'T')}Z`)
+
+export function readSpend(rows: SpendRow[], from: Date, to: Date): Spend {
+  const window = rows.filter((row) => {
+    const at = utc(row.startTime)
+    return at >= from.getTime() && at <= to.getTime()
+  })
+  const others = [
+    ...new Set(
+      window
+        .map((row) => row.model_group || 'no group named')
+        .filter((group) => !ALLOWED.includes(group)),
+    ),
+  ]
+  return {
+    usd: window.reduce((sum, row) => sum + Number(row.spend), 0),
+    fellBack: others.length > 0,
+    by: others.length ? others.join(', ') : null,
+  }
+}
+
+const SPEND_SQL = `select coalesce(json_agg(t), '[]'::json) from (select "startTime", model_group, spend, status from "LiteLLM_SpendLogs" where "startTime" > (now() at time zone 'utc') - interval '1 day') t`
+
+const spendQuery = () =>
+  execFileSync(
+    'docker',
+    [
+      ...['exec', 'manifest-postgres', 'psql', '-U', 'manifest', '-d', 'litellm'],
+      ...['-At', '-c', SPEND_SQL],
+    ],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  )
+
+/** The last day's rows, once their count has been still for 20 s, or after 90 s. */
+export async function spendRows(
+  o: {
+    query?: () => string
+    sleep?: (ms: number) => Promise<void>
+    now?: () => number
+  } = {},
+): Promise<SpendRow[]> {
+  const { query = spendQuery, sleep = sleepFor, now = Date.now } = o
+  const began = now()
+  let rows = JSON.parse(query()) as SpendRow[]
+  let since = now()
+  while (now() - since < 20_000 && now() - began < 90_000) {
+    await sleep(5_000)
+    const next = JSON.parse(query()) as SpendRow[]
+    if (next.length !== rows.length) since = now()
+    rows = next
+  }
+  return rows
+}
+
+// ---- our own trace's fallbacks ----
+
+export interface TraceRow {
+  /** A trace entry, as stored (JSON) or already read. */
+  entry: unknown
+}
+
+/** Any model call that says it was answered by a fallback. What we do not know is passed over. */
+export function traceFellBack(rows: TraceRow[]): boolean {
+  return rows.some(({ entry }) => {
+    let read = entry
+    if (typeof read === 'string')
+      try {
+        read = JSON.parse(read)
+      } catch {
+        return false
+      }
+    const one = read as { kind?: unknown; fallback?: unknown } | null
+    return one?.kind === 'model' && one.fallback === true
+  })
+}
+
+/** A conversation's entries: its runs', and the planner's, traced under its own id. */
+export function traceRows(conversationId: string, query: typeof sql = sql): TraceRow[] {
+  return query<TraceRow>(
+    'select entry from trace where run_id = ? or run_id in (select id from runs where conversation_id = ?)',
+    conversationId,
+    conversationId,
+  )
+}
+
+// ---- the slugs a run made ----
+
+export interface SlugFile {
+  read(): string
+  write(text: string): void
+}
+const slugFile: SlugFile = {
+  read: () => (existsSync(SLUGS) ? readFileSync(SLUGS, 'utf8') : ''),
+  write(text) {
+    mkdirSync(dirname(SLUGS), { recursive: true })
+    // Whole or not at all: a run can be stopped at any moment.
+    writeFileSync(`${SLUGS}.new`, text)
+    renameSync(`${SLUGS}.new`, SLUGS)
+  },
+}
+const slugsIn = (file: SlugFile) => file.read().split('\n').filter(Boolean)
+
+/** Before its project is made. */
+export function recordSlug(slug: string, file: SlugFile = slugFile): void {
+  const slugs = slugsIn(file)
+  if (!slugs.includes(slug)) file.write([...slugs, slug, ''].join('\n'))
+}
+/** Once its project is deleted. */
+export function forgetSlug(slug: string, file: SlugFile = slugFile): void {
+  file.write(
+    slugsIn(file)
+      .filter((one) => one !== slug)
+      .map((one) => `${one}\n`)
+      .join(''),
+  )
+}
+
+/**
+ * Removes what runs left behind: a project whose slug our file names, that `owner` owns,
+ * and that has never launched. Answers the slugs removed.
+ */
+export async function sweep(
+  owner: Person,
+  o: { file?: SlugFile } = {},
+): Promise<string[]> {
+  const file = o.file ?? slugFile
+  const named = slugsIn(file)
+  if (named.length === 0) return []
+  const me = field(owner.me, 'id')
+  if (me === '') throw new Error(`sweep: the platform did not say who ${owner.user} is`)
+  const answer = must(owner, 'listProjects', await owner.call('GET', '/v1/projects'))
+  const projects = answer.body as {
+    id: string
+    slug: string
+    owner: { id: string }
+    launchedAt: string | null
+  }[]
+  const removed: string[] = []
+  for (const project of projects) {
+    if (!named.includes(project.slug)) continue
+    if (project.owner.id !== me) continue
+    if (project.launchedAt !== null) continue
+    await removeProject(owner, project.id)
+    forgetSlug(project.slug, file)
+    removed.push(project.slug)
+  }
+  return removed
+}
+
+// ---- files deployed as an app ----
+
+/** The platform's own words for a refusal. */
+function must(owner: Person, what: string, answer: Answer): Answer {
+  if (answer.status >= 200 && answer.status < 300) return answer
+  const said = ['code', 'message', 'hint', 'details']
+    .map((key) => field(answer.body, 'error', key))
+    .filter(Boolean)
+    .join(' · ')
+  throw new Error(
+    `${what}: ${answer.status} ${told(owner, said || 'no reason given').slice(0, 800)}`,
+  )
+}
+const told = (owner: Person, text: string) =>
+  safe(
+    text,
+    owner.jar.cookies().map((cookie) => cookie.value),
+  )
+
+/** One call in the owner's session, stepping up once if asked. */
+async function ask(
+  owner: Person,
+  what: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<unknown> {
+  const call = () =>
+    method === 'GET' ? owner.call(method, path) : owner.change(method, path, body)
+  let answer = await call()
+  if (field(answer.body, 'error', 'code') === 'STEP_UP_REQUIRED') {
+    await owner.stepUp('/')
+    answer = await call()
+  }
+  return must(owner, what, answer).body
+}
+
+interface Environment {
+  id: string
+  kind: string
+  url: string
+  instance: { releaseId: string } | null
+}
+async function sandbox(owner: Person, projectId: string): Promise<Environment> {
+  const all = (await ask(
+    owner,
+    'listEnvironments',
+    'GET',
+    `/v1/projects/${projectId}/environments`,
+  )) as Environment[]
+  const one = all.find((environment) => environment.kind === 'sandbox')
+  if (!one) throw new Error(`project ${projectId} has no sandbox`)
+  return one
+}
+
+/** A deploy that fails answers 200, with the instance saying so. */
+async function deploy(owner: Person, environmentId: string, releaseId: string) {
+  const instance = await ask(
+    owner,
+    'deploy',
+    'POST',
+    `/v1/environments/${environmentId}/deploy`,
+    { releaseId },
+  )
+  if (field(instance, 'state') !== 'failed') return
+  const incidents = await ask(
+    owner,
+    'listIncidents',
+    'GET',
+    `/v1/environments/${environmentId}/incidents`,
+  )
+  const why = ['exitReason', 'failedCheck']
+    .map((key) => field(incidents, 'incidents', '0', key))
+    .filter(Boolean)
+    .join(' · ')
+  throw new Error(`the deploy failed: ${told(owner, why || 'no incident kept')}`)
+}
+
+export interface Waits {
+  sleep?: (ms: number) => Promise<void>
+  now?: () => number
+}
+
+/** `files` as the whole of a new project's code, built, released and deployed to its sandbox. */
+export async function deployFiles(
+  owner: Person,
+  slug: string,
+  files: Record<string, string>,
+  o: Waits & { record?: (slug: string) => void } = {},
+): Promise<{ projectId: string; address: string }> {
+  const { sleep = sleepFor, now = Date.now, record = recordSlug } = o
+  const blueprint =
+    /^blueprint:\s*["']?([\w@.-]+)/m.exec(files['manifest.yaml'] ?? '')?.[1] ??
+    (await listedBlueprint(owner))
+  record(slug)
+  const created = await ask(owner, 'createProject', 'POST', '/v1/projects', {
+    slug,
+    blueprint,
+    audience: { scale: 'class', burst: 'steady' },
+  })
+  const projectId = field(created, 'id')
+  const project = `/v1/projects/${projectId}`
+  const tree = (await ask(owner, 'getTree', 'GET', `${project}/tree`)) as {
+    commitSha: string
+    truncated: boolean
+    entries: { path: string; type: string }[]
+  }
+  if (tree.truncated) throw new Error('getTree: the seeded tree was cut short')
+  const seeded = new Set(
+    tree.entries.filter((entry) => entry.type === 'file').map((entry) => entry.path),
+  )
+  const changes: { op: 'write' | 'delete'; path: string; content?: string }[] = [
+    ...[...seeded]
+      .filter((path) => !Object.hasOwn(files, path))
+      .map((path) => ({ op: 'delete' as const, path })),
+  ]
+  for (const [path, content] of Object.entries(files)) {
+    if (seeded.has(path)) {
+      const query = new URLSearchParams({ path, ref: tree.commitSha })
+      const held = await owner.call('GET', `${project}/file?${query}`)
+      if (held.status === 200 && (held.body as { content?: string }).content === content)
+        continue
+    }
+    changes.push({ op: 'write', path, content })
+  }
+  if (changes.length > 500)
+    throw new Error(`createCommit takes at most 500 changes, not ${changes.length}`)
+  let commitSha = tree.commitSha
+  // The platform refuses an empty commit.
+  if (changes.length > 0) {
+    const commit = await ask(owner, 'createCommit', 'POST', `${project}/commits`, {
+      baseCommit: tree.commitSha,
+      message: 'The benchmark files',
+      changes,
+    })
+    commitSha = field(commit, 'commitSha')
+  }
+  const started = await ask(owner, 'startBuild', 'POST', `${project}/builds`, {
+    commitSha,
+  })
+  const buildId = field(started, 'id')
+  const deadline = now() + 20 * 60_000
+  for (;;) {
+    const build = await ask(owner, 'getBuild', 'GET', `/v1/builds/${buildId}`)
+    const status = field(build, 'status')
+    if (status === 'succeeded') break
+    if (status === 'failed')
+      throw new Error(`the build failed: ${told(owner, field(build, 'error'))}`)
+    if (now() > deadline) throw new Error(`the build ${buildId} did not end in 20 min`)
+    await sleep(3_000)
+  }
+  const release = await ask(owner, 'createRelease', 'POST', `${project}/releases`, {
+    buildId,
+  })
+  const environment = await sandbox(owner, projectId)
+  await deploy(owner, environment.id, field(release, 'id'))
+  return { projectId, address: environment.url.replace(/\/$/, '') }
+}
+
+async function listedBlueprint(owner: Person): Promise<string> {
+  const list = (await ask(owner, 'listBlueprints', 'GET', '/v1/blueprints')) as {
+    ref: string
+    provides: { authProviders: string[] }
+  }[]
+  // As name-it.tsx's blueprintToUse does.
+  const one = list.find((b) => b.provides.authProviders.includes('cwl')) ?? list[0]
+  if (!one) throw new Error('no blueprint is listed')
+  return one.ref
+}
+
+/** The sandbox's current release deployed again, then waited for until its address answers. */
+export async function redeploy(
+  owner: Person,
+  projectId: string,
+  o: Waits & { fetch?: typeof fetch } = {},
+): Promise<void> {
+  const { sleep = sleepFor, now = Date.now, fetch: send = fetch } = o
+  const environment = await sandbox(owner, projectId)
+  if (!environment.instance) throw new Error(`nothing is deployed to ${environment.url}`)
+  await deploy(owner, environment.id, environment.instance.releaseId)
+  const deadline = now() + 90_000
+  for (;;) {
+    try {
+      const answer = await send(environment.url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      })
+      // A redirect to sign-in is the app answering; a 502 is the edge without it.
+      if (answer.status < 500) return
+    } catch {
+      // Not there yet.
+    }
+    if (now() > deadline) throw new Error(`${environment.url} did not answer in 90 s`)
+    await sleep(1_000)
+  }
+}
+
+// ---- before a run ----
+
+export interface PreflightOptions {
+  fetch?: typeof fetch
+  env?: Record<string, string | undefined>
+  /** A command's standard output. */
+  run?: (command: string, args: string[]) => string
+  readText?: (path: string) => string
+  readDir?: (path: string) => string[]
+  /** `colleague`, signed in. */
+  owner?: () => Promise<Person>
+  log?: (line: string) => void
+  /** How many apps the run will make. */
+  apps?: number
+  label?: string
+  checker?: string
+}
+
+const commandOutput = (command: string, args: string[]) =>
+  execFileSync(command, args, { encoding: 'utf8', cwd: BENCH_SRC })
+
+/** A model's own name, without its provider. */
+const bare = (model: string) => model.split('/').at(-1)!
+
+/** Throws at the first thing wrong, naming the one thing to do; else what the run is made with. */
+export async function preflight(
+  expectModel: string,
+  o: PreflightOptions = {},
+): Promise<RunFile['setup']> {
+  const {
+    fetch: send = fetch,
+    env = process.env,
+    run = commandOutput,
+    readText = (path: string) => readFileSync(path, 'utf8'),
+    readDir = (path: string) => readdirSync(path),
+    owner = () => signIn({ app: EDGE, user: 'colleague' }),
+    log = console.log,
+    apps = 12,
+    label = '',
+    checker = CHECKER,
+  } = o
+  const reach = async (what: string, url: string, init: RequestInit = {}) => {
+    try {
+      return await send(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(60_000),
+        ...init,
+      })
+    } catch {
+      // Never its cause, which may quote what was sent.
+      throw new Error(`${what} does not answer: start it, and run again`)
+    }
+  }
+  const needed = (name: string) => {
+    const value = env[name]
+    if (!value) throw new Error(`set ${name} in the environment`)
+    return value
+  }
+
+  const window = readText(`${MANIFEST}/.superpowers/sdd/platform-window`).trim()
+  if (window !== 'FREE')
+    throw new Error(`wait for the platform window to read FREE: it reads ${window}`)
+
+  await reach('the control plane on 7100', `${CONTROL}/v1/me`)
+  const edge = await reach('https://app.manifest.internal', `${EDGE}/v1/me`)
+  if (edge.status >= 500)
+    throw new Error(
+      `https://app.manifest.internal does not answer: it says ${edge.status}; start the app's server`,
+    )
+
+  const hook = await reach('the control plane on 7100', `${CONTROL}/webhooks/github`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  })
+  if (hook.status !== 404)
+    throw new Error(
+      `restart the control plane on the local source driver: /webhooks/github answered ${hook.status}, not 404`,
+    )
+
+  const masterKey = needed('LITELLM_MASTER_KEY')
+  const info = await reach('LiteLLM on 7106', `${LITELLM}/model/info`, {
+    headers: { authorization: `Bearer ${masterKey}` },
+  })
+  if (!info.ok) throw new Error(`LiteLLM's /model/info answered ${info.status}`)
+  const { data } = (await info.json()) as {
+    data: { model_name: string; litellm_params: { model: string } }[]
+  }
+  const modelsOf = (group: string) =>
+    data
+      .filter((entry) => entry.model_name === group)
+      .map((entry) => bare(entry.litellm_params.model))
+  const capable = modelsOf(CAPABLE)
+  if (capable.length === 0 || capable.some((model) => model !== expectModel))
+    throw new Error(
+      `point ${CAPABLE} at ${expectModel}: it names ${capable.join(', ') || 'nothing'}`,
+    )
+
+  const gatewayKey = needed('UBC_AI_GATEWAY_API_KEY')
+  const answer = await reach("UBC's gateway", GATEWAY, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${gatewayKey}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: expectModel,
+      messages: [{ role: 'user', content: 'Say OK.' }],
+    }),
+  })
+  if (answer.status !== 200)
+    throw new Error(
+      `wait for ${expectModel} to answer: the gateway answered ${answer.status}`,
+    )
+  if (Number(answer.headers.get('x-litellm-attempted-fallbacks')) > 0)
+    throw new Error(`wait for ${expectModel} to answer: the gateway fell back`)
+
+  if (bare(checker) === expectModel)
+    throw new Error(`choose another checker: ${checker} is the model being tested`)
+  // That one line of manifest's .env, which is no secret, and nothing else of it.
+  const fallbacks = (
+    /^MANIFEST_CAPABLE_MODEL_FALLBACK=([^#\n]*)/m.exec(
+      readText(`${MANIFEST}/.env`),
+    )?.[1] ?? ''
+  )
+    .replace(/["']/g, '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (fallbacks.flatMap((name) => [name, ...modelsOf(name)]).includes(checker))
+    throw new Error(
+      `choose another checker: ${checker} is the capable model's fallback (${fallbacks.join(', ')})`,
+    )
+
+  const networks = run('docker', ['network', 'ls', '-q']).split('\n').filter(Boolean)
+  if (networks.length >= MOST_NETWORKS)
+    throw new Error(
+      `run manifest's cleanup scripts: there are ${networks.length} Docker networks, and a run needs fewer than ${MOST_NETWORKS}`,
+    )
+
+  // A void app is made again at most twice, each time with a session; and this check takes one.
+  log(
+    `This run makes ${apps} apps, and may take ${apps + 1} to ${3 * apps + 1} intake sessions (a person may start 10 a day).`,
+  )
+
+  const person = await owner()
+  // Its key is answered beside the model, and is neither read nor kept.
+  const session = await ask(person, 'startIntakeSession', 'POST', '/v1/intake-sessions')
+  const intakeModel = field(session, 'session', 'model')
+  if (!intakeModel) throw new Error('the intake session named no model')
+  const blueprint = await listedBlueprint(person)
+  const pack = (await ask(
+    person,
+    'getKnowledgePack',
+    'GET',
+    `/v1/blueprints/${encodeURIComponent(blueprint)}/knowledge-pack`,
+  )) as { files: { path: string; content: string }[] }
+
+  const sha = (parts: [string, string][]) =>
+    createHash('sha256')
+      .update(JSON.stringify(parts.sort(([a], [b]) => (a < b ? -1 : 1))))
+      .digest('hex')
+  const checks = [
+    ...readDir(join(BENCH_SRC, 'requests')).map((name) => `requests/${name}`),
+    'checker.ts',
+    'scenario.ts',
+  ]
+  const commit = run('git', ['rev-parse', '--short', 'HEAD']).trim()
+  // As `git describe --dirty`: an untracked file does not make the tree dirty.
+  const dirty = run('git', ['status', '--porcelain', '--untracked-files=no']).trim()
+
+  return {
+    label,
+    model: expectModel,
+    intakeModel,
+    harness: dirty ? `${commit}+dirty` : commit,
+    blueprint,
+    packSha: sha(pack.files.map((file) => [file.path, file.content])),
+    checker,
+    checkerAnsweredBy: [],
+    checksSha: sha(checks.map((name) => [name, readText(join(BENCH_SRC, name))])),
+  }
+}

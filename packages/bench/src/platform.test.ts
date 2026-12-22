@@ -1,0 +1,493 @@
+import { describe, expect, it } from 'vitest'
+import type { Person } from '../../../scripts/walk/sign-in.ts'
+import {
+  deployFiles,
+  preflight,
+  readSpend,
+  redeploy,
+  spendRows,
+  sweep,
+  traceFellBack,
+  type PreflightOptions,
+  type SpendRow,
+} from './platform.ts'
+
+const at = (time: string) => new Date(`2026-12-21T${time}Z`)
+const row = (startTime: string, model_group: string, spend = 0.01): SpendRow => ({
+  startTime: `2026-12-21 ${startTime}`,
+  model_group,
+  spend,
+  status: 'success',
+})
+
+describe('readSpend', () => {
+  const [from, to] = [at('10:00:00'), at('11:00:00')]
+  it('adds the window up, and ignores rows outside it', () => {
+    const spend = readSpend(
+      [
+        row('09:59:59', 'ubc-qwen-27b', 5),
+        row('10:00:00.5', 'default-chat-large', 0.2),
+        row('10:30:00', 'default-chat', 0.1),
+        row('11:00:01', 'default-chat-onprem', 5),
+      ],
+      from,
+      to,
+    )
+    expect(spend.usd).toBeCloseTo(0.3)
+    expect(spend).toMatchObject({ fellBack: false, by: null })
+  })
+  it('reads a time without a zone as UTC', () => {
+    const rows = [{ ...row('', 'default-chat'), startTime: '2026-12-21T10:30:00.1' }]
+    expect(readSpend(rows, from, to).usd).toBeCloseTo(0.01)
+  })
+  for (const group of ['default-chat-onprem', 'ubc-qwen-27b'])
+    it(`says a ${group} row fell back, and names it`, () => {
+      expect(readSpend([row('10:30:00', group)], from, to)).toMatchObject({
+        fellBack: true,
+        by: group,
+      })
+    })
+  it('is nothing for an empty window', () => {
+    expect(readSpend([], from, to)).toEqual({ usd: 0, fellBack: false, by: null })
+  })
+})
+
+describe('spendRows', () => {
+  const fake = (counts: number[]) => {
+    let now = 0
+    let reads = 0
+    return {
+      deps: {
+        query: () => {
+          const n = counts[Math.min(reads++, counts.length - 1)]!
+          return JSON.stringify(Array.from({ length: n }, () => row('10:00:00', 'x')))
+        },
+        sleep: async (ms: number) => void (now += ms),
+        now: () => now,
+      },
+      elapsed: () => now,
+    }
+  }
+  it('waits until the count is unchanged for 20 s', async () => {
+    const { deps, elapsed } = fake([1, 2, 3])
+    expect(await spendRows(deps)).toHaveLength(3)
+    expect(elapsed()).toBe(30_000)
+  })
+  it('waits no longer than 90 s', async () => {
+    const { deps, elapsed } = fake(Array.from({ length: 100 }, (_, i) => i))
+    await spendRows(deps)
+    expect(elapsed()).toBe(90_000)
+  })
+})
+
+describe('traceFellBack', () => {
+  const entry = (more: object) => ({ entry: JSON.stringify(more) })
+  it('is any model entry that fell back, whatever its agent', () => {
+    const rows = [
+      entry({ kind: 'move', move: 'x' }),
+      entry({ kind: 'model', agent: 'planner', fallback: true, stalled: 'quiet' }),
+    ]
+    expect(traceFellBack(rows)).toBe(true)
+    expect(traceFellBack([{ entry: { kind: 'model', fallback: true } }])).toBe(true)
+  })
+  it('passes over null, unknown kinds and what it cannot read', () => {
+    expect(
+      traceFellBack([
+        entry({ kind: 'model', fallback: null }),
+        entry({ kind: 'model', fallback: false }),
+        entry({ kind: 'new', fallback: true }),
+        { entry: 'not json' },
+        { entry: 'null' },
+      ]),
+    ).toBe(false)
+  })
+})
+
+// ---- the platform, pretended ----
+
+interface Sent {
+  method: string
+  path: string
+  body: unknown
+  change: boolean
+}
+type Reply = { status?: number; body: unknown }
+
+/** A `Person` whose every call is answered by `route`. */
+function person(route: (sent: Sent) => Reply | undefined, me = 'me-1') {
+  const sent: Sent[] = []
+  let steps = 0
+  const call = async (method: string, path: string, body: unknown, change: boolean) => {
+    const one = { method, path, body, change }
+    sent.push(one)
+    const reply = route(one) ?? { status: 404, body: { error: { code: 'NOT_FOUND' } } }
+    return { status: reply.status ?? 200, body: reply.body, ms: 1, headers: {} }
+  }
+  const owner = {
+    user: 'colleague',
+    me: { id: me },
+    jar: { cookies: () => [{ value: 'c00kie-secret' }] },
+    call: (m: string, p: string, b?: unknown) => call(m, p, b, false),
+    change: (m: string, p: string, b?: unknown) => call(m, p, b, true),
+    stepUp: async () => {
+      steps++
+      return { status: 302, location: '/' }
+    },
+  } as unknown as Person
+  return { owner, sent, steps: () => steps }
+}
+
+describe('sweep', () => {
+  const project = (slug: string, over: object = {}) => ({
+    id: `id-${slug}`,
+    slug,
+    owner: { id: 'me-1' },
+    launchedAt: null,
+    ...over,
+  })
+  const setup = (deleteStatus = 200) => {
+    let text = 'ours\ntheirs\nlaunched\nnever-made\n'
+    const writes: { text: string; deletes: number }[] = []
+    const { owner, sent, steps } = person(({ method, path }) => {
+      if (method === 'GET' && path === '/v1/projects')
+        return {
+          body: [
+            project('ours'),
+            project('by-hand'),
+            project('theirs', { owner: { id: 'someone' } }),
+            project('launched', { launchedAt: '2026-12-01T00:00:00Z' }),
+          ],
+        }
+      if (method === 'DELETE') return { status: deleteStatus, body: {} }
+      return undefined
+    })
+    const deletes = () => sent.filter((one) => one.method === 'DELETE')
+    const file = {
+      read: () => text,
+      write: (next: string) => {
+        writes.push({ text: next, deletes: deletes().length })
+        text = next
+      },
+    }
+    return { owner, deletes, file, writes, steps, text: () => text }
+  }
+
+  it('removes only a project the file names, the owner owns, and that never launched', async () => {
+    const { owner, deletes, file, writes, text } = setup()
+    expect(await sweep(owner, { file })).toEqual(['ours'])
+    expect(deletes().map((one) => one.path)).toEqual(['/v1/projects/id-ours'])
+    expect(text()).toBe('theirs\nlaunched\nnever-made\n')
+    // The line went after the delete answered.
+    expect(writes).toEqual([{ text: text(), deletes: 1 }])
+  })
+
+  it('keeps the line when the delete is refused', async () => {
+    const { owner, file, text } = setup(500)
+    await expect(sweep(owner, { file })).rejects.toThrow('deleteProject id-ours: 500')
+    expect(text()).toContain('ours\n')
+  })
+
+  it('refuses when it cannot tell who the owner is', async () => {
+    const { file } = setup()
+    const { owner } = person(() => ({ body: [project('ours', { owner: {} })] }), '')
+    await expect(sweep(owner, { file })).rejects.toThrow(/who .* is/)
+  })
+})
+
+// ---- deploying files ----
+
+interface Platform {
+  build?: object
+  instance?: object
+  stepUpOn?: string
+}
+function platform(over: Platform = {}) {
+  let asked = 0
+  let stepped = false
+  return person(({ method, path, body }) => {
+    const is = `${method} ${path}`
+    if (over.stepUpOn === is && !stepped) {
+      stepped = true
+      return { status: 403, body: { error: { code: 'STEP_UP_REQUIRED' } } }
+    }
+    if (is === 'POST /v1/projects') return { status: 201, body: { id: 'p1' } }
+    if (is === 'GET /v1/projects/p1/tree')
+      return {
+        body: {
+          commitSha: 'base',
+          truncated: false,
+          entries: [
+            { path: 'src', type: 'directory' },
+            { path: 'src/seed.js', type: 'file' },
+            { path: 'same.txt', type: 'file' },
+            { path: 'manifest.yaml', type: 'file' },
+          ],
+        },
+      }
+    if (path.startsWith('/v1/projects/p1/file?'))
+      return { body: { content: path.includes('same.txt') ? 'same' : 'seeded' } }
+    if (is === 'POST /v1/projects/p1/commits')
+      return { status: 201, body: { commitSha: 'new' } }
+    if (is === 'POST /v1/projects/p1/builds')
+      return { status: 202, body: { id: 'b1', status: 'running' } }
+    if (is === 'GET /v1/builds/b1')
+      return {
+        body:
+          ++asked < 3 ? { status: 'running' } : (over.build ?? { status: 'succeeded' }),
+      }
+    if (is === 'POST /v1/projects/p1/releases') return { status: 201, body: { id: 'r1' } }
+    if (is === 'GET /v1/projects/p1/environments')
+      return {
+        body: [
+          { id: 'e-st', kind: 'staging', url: 'https://x.staging', instance: null },
+          {
+            id: 'e-sb',
+            kind: 'sandbox',
+            url: 'https://x.sandbox/',
+            instance: { releaseId: 'r0' },
+          },
+        ],
+      }
+    if (is === 'POST /v1/environments/e-sb/deploy')
+      return { body: { state: 'healthy', ...over.instance, body } }
+    if (is === 'GET /v1/environments/e-sb/incidents')
+      return {
+        body: { incidents: [{ exitReason: 'exit 1', failedCheck: 'GET /health: 502' }] },
+      }
+    return undefined
+  })
+}
+const FILES = { 'manifest.yaml': 'blueprint: node-ts-mongo@1\n', 'same.txt': 'same' }
+const quiet = { sleep: async () => {}, record: () => {} }
+
+describe('deployFiles', () => {
+  it('records the slug before the project, commits, builds, releases and deploys', async () => {
+    const { owner, sent } = platform()
+    const order: number[] = []
+    const made = await deployFiles(owner, 'office-hours', FILES, {
+      ...quiet,
+      record: (slug) => {
+        expect(slug).toBe('office-hours')
+        order.push(sent.length)
+      },
+    })
+    expect(made).toEqual({ projectId: 'p1', address: 'https://x.sandbox' })
+    expect(order).toEqual([0])
+    expect(sent.filter((one) => one.change).map((one) => [one.path, one.body])).toEqual([
+      [
+        '/v1/projects',
+        {
+          slug: 'office-hours',
+          blueprint: 'node-ts-mongo@1',
+          audience: { scale: 'class', burst: 'steady' },
+        },
+      ],
+      [
+        '/v1/projects/p1/commits',
+        {
+          baseCommit: 'base',
+          message: 'The benchmark files',
+          changes: [
+            { op: 'delete', path: 'src/seed.js' },
+            { op: 'write', path: 'manifest.yaml', content: FILES['manifest.yaml'] },
+          ],
+        },
+      ],
+      ['/v1/projects/p1/builds', { commitSha: 'new' }],
+      ['/v1/projects/p1/releases', { buildId: 'b1' }],
+      ['/v1/environments/e-sb/deploy', { releaseId: 'r1' }],
+    ])
+  })
+
+  it('steps up once when asked, and calls again', async () => {
+    const { owner, steps } = platform({ stepUpOn: 'POST /v1/projects/p1/releases' })
+    await deployFiles(owner, 'office-hours', FILES, quiet)
+    expect(steps()).toBe(1)
+  })
+
+  it('says a failed build in the platform own words, and no cookie', async () => {
+    const { owner } = platform({
+      build: { status: 'failed', error: 'npm ci failed c00kie-secret sk-abcdef123456' },
+    })
+    const error = await deployFiles(owner, 'office-hours', FILES, quiet).catch(String)
+    expect(error).toContain('npm ci failed')
+    expect(error).not.toMatch(/c00kie-secret|sk-abcdef/)
+  })
+
+  it('throws on a 200 whose instance failed', async () => {
+    const { owner } = platform({ instance: { state: 'failed' } })
+    await expect(deployFiles(owner, 'office-hours', FILES, quiet)).rejects.toThrow(
+      'GET /health: 502',
+    )
+  })
+})
+
+describe('redeploy', () => {
+  it('deploys the sandbox release again, and waits until the address answers', async () => {
+    const { owner, sent } = platform()
+    const answers = [502, 502, 302]
+    const asked: string[] = []
+    await redeploy(owner, 'p1', {
+      ...quiet,
+      fetch: (async (url: string) => {
+        asked.push(url)
+        return new Response(null, { status: answers.shift()! })
+      }) as typeof fetch,
+    })
+    expect(sent.at(-1)).toMatchObject({
+      path: '/v1/environments/e-sb/deploy',
+      body: { releaseId: 'r0' },
+    })
+    expect(asked).toHaveLength(3)
+  })
+})
+
+// ---- preflight ----
+
+interface World {
+  window?: string
+  down?: string
+  webhook?: number
+  large?: string
+  gateway?: number
+  gatewayFellBack?: boolean
+  fallback?: string
+  networks?: number
+  dirty?: boolean
+}
+function world(w: World = {}, checker?: string) {
+  const logs: string[] = []
+  const fetched: string[] = []
+  const fake = (async (url: string, init?: RequestInit) => {
+    fetched.push(`${init?.method ?? 'GET'} ${url}`)
+    if (w.down && url.startsWith(w.down)) throw new TypeError('fetch failed')
+    if (url.endsWith('/webhooks/github'))
+      return new Response('{}', { status: w.webhook ?? 404 })
+    if (url.endsWith('/v1/me')) return new Response('{}', { status: 401 })
+    if (url.endsWith('/model/info'))
+      return Response.json({
+        data: [
+          {
+            model_name: 'default-chat-large',
+            litellm_params: { model: `openai/${w.large ?? 'gpt-6.2-sol'}` },
+          },
+          { model_name: 'ubc-terra', litellm_params: { model: 'openai/gpt-6.1-terra' } },
+        ],
+      })
+    return new Response('{"error":"Bearer gw-secret was refused"}', {
+      status: w.gateway ?? 200,
+      headers: w.gatewayFellBack ? { 'x-litellm-attempted-fallbacks': '1' } : {},
+    })
+  }) as typeof fetch
+  const { owner } = person(({ path }) => {
+    if (path === '/v1/intake-sessions')
+      return {
+        status: 201,
+        body: { key: 'sk-intake-secret', session: { model: 'default-chat' } },
+      }
+    if (path === '/v1/blueprints')
+      return { body: [{ ref: 'node@1', provides: { authProviders: ['cwl'] } }] }
+    if (path === '/v1/blueprints/node%401/knowledge-pack')
+      return { body: { files: [{ path: 'AGENTS.md', content: 'x' }] } }
+    return undefined
+  })
+  const o: PreflightOptions = {
+    fetch: fake,
+    env: { LITELLM_MASTER_KEY: 'sk-master-secret', UBC_AI_GATEWAY_API_KEY: 'gw-secret' },
+    run: (command, args) => {
+      if (command === 'docker') return 'n\n'.repeat(w.networks ?? 5)
+      return args.includes('status') ? (w.dirty ? ' M a.ts\n' : '') : 'abc1234\n'
+    },
+    readText: (path) => {
+      if (path.endsWith('platform-window')) return `${w.window ?? 'FREE'}\n`
+      if (path.endsWith('.env'))
+        return `SECRET=1\nMANIFEST_CAPABLE_MODEL_FALLBACK=${w.fallback ?? 'ubc-terra'}\n`
+      return path
+    },
+    readDir: () => ['b.ts', 'a.ts'],
+    owner: async () => owner,
+    log: (line) => logs.push(line),
+    apps: 12,
+    ...(checker ? { checker } : {}),
+  }
+  return { o, logs, fetched }
+}
+
+describe('preflight', () => {
+  const refusal = async (w: World, checker?: string) => {
+    const { o } = world(w, checker)
+    return preflight('gpt-6.2-sol', o).then(
+      () => 'passed',
+      (error: Error) => error.message,
+    )
+  }
+
+  it('fills the setup, and says how many apps and intake sessions', async () => {
+    const { o, logs } = world()
+    const setup = await preflight('gpt-6.2-sol', o)
+    expect(setup).toMatchObject({
+      model: 'gpt-6.2-sol',
+      intakeModel: 'default-chat',
+      harness: 'abc1234',
+      blueprint: 'node@1',
+      checker: 'qwen4-35b-a3b',
+      checkerAnsweredBy: [],
+    })
+    expect(setup.packSha).toMatch(/^[0-9a-f]{64}$/)
+    expect(setup.checksSha).toMatch(/^[0-9a-f]{64}$/)
+    expect(logs.join('\n')).toContain('12 apps')
+    expect(logs.join('\n')).toContain('13 to 37 intake sessions')
+    expect(JSON.stringify([setup, logs])).not.toContain('secret')
+  })
+
+  it('marks a dirty tree', async () => {
+    const { o } = world({ dirty: true })
+    expect((await preflight('gpt-6.2-sol', o)).harness).toBe('abc1234+dirty')
+  })
+
+  const cases: [string, World, RegExp, string?][] = [
+    ['a taken window', { window: 'BUSY rich' }, /platform window .* BUSY rich/],
+    ['7100 down', { down: 'http://127.0.0.1:7100/v1' }, /7100 does not answer/],
+    [
+      'the edge down',
+      { down: 'https://app.' },
+      /app\.manifest\.internal does not answer/,
+    ],
+    ['the GitHub driver', { webhook: 401 }, /local source driver/],
+    [
+      'another capable model',
+      { large: 'gpt-6-luna' },
+      /default-chat-large .* gpt-6-luna/,
+    ],
+    ['a refusing gateway', { gateway: 503 }, /gateway answered 503/],
+    ['a gateway falling back', { gatewayFellBack: true }, /fell back/],
+    ['checker = the model', {}, /checker: .* model being tested/, 'gpt-6.2-sol'],
+    ['checker = the fallback model', {}, /checker: .* fallback/, 'gpt-6.1-terra'],
+    ['checker = the fallback group', {}, /checker: .* fallback/, 'ubc-terra'],
+    ['too many networks', { networks: 36 }, /36 Docker networks/],
+  ]
+  for (const [name, w, message, checker] of cases)
+    it(`refuses ${name}, naming it`, async () => {
+      const said = await refusal(w, checker)
+      expect(said).toMatch(message)
+      expect(said).not.toContain('gw-secret')
+    })
+
+  it('stops at the first thing wrong', async () => {
+    const { o, fetched } = world({ window: 'BUSY' })
+    await preflight('gpt-6.2-sol', o).catch(() => {})
+    expect(fetched).toEqual([])
+  })
+
+  it('allows 35 networks, and no fallback set', async () => {
+    expect(await refusal({ networks: 35, fallback: '' })).toBe('passed')
+  })
+
+  it('names a missing key', async () => {
+    for (const name of ['LITELLM_MASTER_KEY', 'UBC_AI_GATEWAY_API_KEY']) {
+      const { o } = world()
+      delete o.env![name]
+      await expect(preflight('gpt-6.2-sol', o)).rejects.toThrow(name)
+    }
+  })
+})
