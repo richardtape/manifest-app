@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CheckerDown, type Gateway } from './gateway.ts'
-import { AppGone, LEFT_OUT, refIn, runSteps } from './scenario.ts'
+import { AppGone, LEFT_OUT, NOT_BACK, NOT_REACHED, refIn, runSteps } from './scenario.ts'
 import type { Act, Tab } from './tab.ts'
 import type { Context, Request, Step, Verdict, Who } from './types.ts'
 
@@ -199,6 +199,25 @@ describe('runSteps', () => {
     }
     const { results } = run([check('one'), none, check('two')])
     expect((await results).map((one) => one.id)).toEqual(['one', 'two'])
+  })
+
+  it('begins what was never judged with the two phrases it exports', async () => {
+    const broken = {
+      'goal-one': { verdict: 'fail' as const, evidence: 'It said "Ready".' },
+    }
+    const [stopped] = await run([act('one'), check('two')], { told: broken }).results
+    expect(stopped!.evidence.startsWith(NOT_REACHED)).toBe(true)
+    const redeploy = async () => {
+      throw new AppGone()
+    }
+    const [gone] = await run([{ kind: 'redeploy', id: 'new' }, check('two')], {
+      redeploy,
+    }).results
+    expect(gone!.evidence.startsWith(NOT_BACK)).toBe(true)
+    expect([NOT_REACHED, NOT_BACK]).toEqual([
+      'not reached:',
+      'the app did not come back after a new version',
+    ])
   })
 
   it('a check that fails stops nothing', async () => {

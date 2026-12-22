@@ -227,7 +227,6 @@ export const unescaped = (text: string) =>
     return point <= 0x10ffff ? String.fromCodePoint(point) : ''
   })
 
-const ELEMENT = /<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+)))?/g
 const COMMENT = /<!--([\s\S]*?)-->/g
 const SCRIPT = /<script\b((?:"[^"]*"|'[^']*'|[^"'>])*)>([\s\S]*?)(?:<\/script\s*>|$)/gi
@@ -236,20 +235,69 @@ export interface Element {
   attributes: Record<string, string | true>
   /** What is written after it, up to the end of the page. */
   after: string
+  /** What is in it, tags and all; empty for one that holds nothing, as a field. */
+  content: string
+  /** The element it is in. */
+  parent: Element | null
 }
+
+const TAGS = /<(\/?)([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi
+const VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/
+/** Closed by the next of its kind, when its end is left out. */
+const UNCLOSED = /^(?:li|option|p|tr|td|th|dt|dd)$/
 
 /** The elements of a page outside its scripts and comments, in order. */
 export function elementsOf(html: string): Element[] {
   const plain = html.replace(COMMENT, '').replace(SCRIPT, '')
-  return [...plain.matchAll(ELEMENT)].map((tag) => ({
-    attributes: Object.fromEntries(
-      [...tag[2]!.matchAll(ATTRIBUTE)].map((one) => {
-        const value = one[2] ?? one[3] ?? one[4]
-        return [one[1]!.toLowerCase(), value === undefined ? true : unescaped(value)]
-      }),
-    ),
-    after: plain.slice(tag.index + tag[0].length),
-  }))
+  const all: Element[] = []
+  const open: { tag: string; from: number; element: Element }[] = []
+  const closeTo = (depth: number, end: number) => {
+    for (const one of open.splice(depth)) one.element.content = plain.slice(one.from, end)
+  }
+  for (const match of plain.matchAll(TAGS)) {
+    const [whole, slash, name, written] = match as unknown as [
+      string,
+      string,
+      string,
+      string,
+    ]
+    const tag = name.toLowerCase()
+    if (slash) {
+      const depth = open.findLastIndex((one) => one.tag === tag)
+      if (depth >= 0) closeTo(depth, match.index)
+      continue
+    }
+    if (UNCLOSED.test(tag) && open.at(-1)?.tag === tag)
+      closeTo(open.length - 1, match.index)
+    const from = match.index + whole.length
+    const element: Element = {
+      attributes: Object.fromEntries(
+        [...written.matchAll(ATTRIBUTE)].map((one) => {
+          const value = one[2] ?? one[3] ?? one[4]
+          return [one[1]!.toLowerCase(), value === undefined ? true : unescaped(value)]
+        }),
+      ),
+      after: plain.slice(from),
+      content: '',
+      parent: open.at(-1)?.element ?? null,
+    }
+    all.push(element)
+    if (!VOID.test(tag)) open.push({ tag, from, element })
+  }
+  closeTo(0, plain.length)
+  return all
+}
+
+const INLINE =
+  /<\/?(?:a|abbr|b|bdi|cite|code|em|i|mark|q|s|small|span|strong|sub|sup|u)\b(?:"[^"]*"|'[^']*'|[^"'>])*>/gi
+/** The words of a page, shown or hidden, a line for each block. */
+export function wordsOf(html: string): string {
+  const plain = html
+    .replace(COMMENT, '')
+    .replace(SCRIPT, '')
+    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, '')
+    .replace(/\s+/g, ' ')
+  return unescaped(plain.replace(INLINE, '').replace(TAGS, '\n'))
 }
 
 function page(html: string, layer = 0): Read {

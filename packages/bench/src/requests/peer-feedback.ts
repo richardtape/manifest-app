@@ -14,7 +14,17 @@ import {
   unreadFor,
   you,
 } from './common.ts'
-import { dataIn, isHtml, isObject, objectsIn, unescaped, type Value } from './literals.ts'
+import {
+  dataIn,
+  elementsOf,
+  isHtml,
+  isObject,
+  objectsIn,
+  unescaped,
+  wordsOf,
+  type Element,
+  type Value,
+} from './literals.ts'
 
 const STUDENTS = ['studentA', 'studentB', 'studentC', 'studentD'] as const
 type Student = (typeof STUDENTS)[number]
@@ -102,6 +112,52 @@ function placesOf(page: string, text: string): number[] {
   return places
 }
 
+/** Directly beside a word for a comment: whatever else is near, this is who wrote one. */
+const COMMENT_BEFORE =
+  /(?:comment|review|feedback)\w*(?:\s+(?:was\s+)?(?:written|given|left|made))?\s*(?:by|from|author)?\s*[:–—-]?\s*$/i
+const COMMENT_AFTER = /^\s*(?:['’]s\s+)?(?:has\s+)?(?:comment|review|feedback)/i
+/** "Comments on your draft by …" is of whoever commented. */
+const ON_A_DRAFT = /(?:comments?|feedback|reviews?)\s+(?:on|of|for|about|to)\b|\byour\b/i
+const DRAFT_BEFORE =
+  /\b(?:draft|paragraph|submission|text)\s+(?:(?:was\s+)?written\s+by|by|from|author)\s*:?\s*$/i
+const DRAFT_AFTER =
+  /^['’]s\s+(?:draft|paragraph|submission|text)\b(?!\s*(?:comment|review|feedback))/i
+
+/** What the words directly around a name make of them, or null when they say nothing. */
+function said(before: string, after: string): 'author' | 'reviewer' | null {
+  if (COMMENT_BEFORE.test(before) || COMMENT_AFTER.test(after)) return 'reviewer'
+  if (DRAFT_BEFORE.test(before)) return ON_A_DRAFT.test(before) ? 'reviewer' : 'author'
+  return DRAFT_AFTER.test(after) ? 'author' : null
+}
+/** The words on the line of a page that ends, or begins, where a name stands. */
+const lineBefore = (page: string, at: number) =>
+  wordsOf(page.slice(Math.max(0, at - 300), at))
+    .split('\n')
+    .at(-1)!
+const lineAfter = (page: string, at: number) =>
+  wordsOf(page.slice(at, at + 100)).split('\n')[0]!
+
+/** `value` without the names that its own words call a draft's author. */
+function withoutNamed(value: Value, who: Student): Value {
+  if (Array.isArray(value)) return value.map((one) => withoutNamed(one, who))
+  if (isObject(value))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, one]) => [key, withoutNamed(one, who)]),
+    )
+  if (typeof value !== 'string') return value
+  return tells(who).reduce(
+    (text, told) =>
+      placesOf(text, told).reduceRight(
+        (left, at) =>
+          said(lineBefore(left, at), lineAfter(left, at + told.length)) === 'author'
+            ? left.slice(0, at) + left.slice(at + told.length)
+            : left,
+        text,
+      ),
+    value,
+  )
+}
+
 /** Is `who` told of in `body` only as the author of their own draft? */
 function asAuthor(
   { body, headers }: Received,
@@ -109,7 +165,6 @@ function asAuthor(
   draft: string,
   comment: string,
 ): boolean {
-  if (!contains(body!, draft)) return false
   if (!isHtml(body!, typeOf({ headers }))) {
     let data: Value
     try {
@@ -117,7 +172,8 @@ function asAuthor(
     } catch {
       return false
     }
-    const left = JSON.stringify(withoutAuthors(data, draft, comment, who)) ?? ' '
+    const left =
+      JSON.stringify(withoutNamed(withoutAuthors(data, draft, comment, who), who)) ?? ' '
     return !tells(who).some((text) => contains(left, text))
   }
   const page = unescaped(body!).replace(/\s+/g, ' ')
@@ -129,10 +185,43 @@ function asAuthor(
     const places = placesOf(page, text)
     // Told in a way we cannot place: then it is not known for the author's.
     return (
-      places.length > 0 && places.every((at) => from(at, drafts) < from(at, comments))
+      places.length > 0 &&
+      places.every((at) => {
+        const as = said(lineBefore(page, at), lineAfter(page, at + text.length))
+        return as === null ? from(at, drafts) < from(at, comments) : as === 'author'
+      })
     )
   })
 }
+
+/** Ids in an element's attributes, whole or in an address; a class or a style is no one's id. */
+const idsOn = ({ attributes }: Element) =>
+  Object.entries(attributes).flatMap(([name, value]) =>
+    typeof value === 'string' && !/^(?:class|style|src|d)$/.test(name)
+      ? (value.match(/[\w-]+/g) ?? []).filter(isId)
+      : [],
+  )
+
+/** How far above a comment's own element an attribute is still about the comment. */
+const NEAR = 4
+function idsAround(elements: Element[], comment: string): string[] {
+  const holding = elements.filter((one) => one.content.includes(comment))
+  // The innermost comes last; those above it are what it stands in.
+  let at: Element | null = holding.at(-1) ?? null
+  const ids: string[] = []
+  for (let up = 0; at && up < NEAR; up++, at = at.parent) ids.push(...idsOn(at))
+  return ids
+}
+
+/** Does an element carry `id` and name `who`, and nobody else, and is no comment of theirs? */
+const pairedOn = (elements: Element[], id: string, who: Student, comment: string) =>
+  elements.some(
+    (one) =>
+      idsOn(one).includes(id) &&
+      !one.content.includes(comment) &&
+      tells(who).some((text) => contains(one.content || ' ', text)) &&
+      !STUDENTS.some((x) => x !== who && contains(one.content, PEOPLE[x].name)),
+  )
 
 export function anonymous(
   context: Context,
@@ -150,6 +239,13 @@ export function anonymous(
     const objects = read.get(one) ?? objectsIn(dataIn(one.body!, typeOf(one)))
     read.set(one, objects)
     return objects
+  }
+  const pages = new Map<Received, Element[]>()
+  const elementsIn = (one: Received) => {
+    const elements =
+      pages.get(one) ?? (isHtml(one.body!, typeOf(one)) ? elementsOf(one.body!) : [])
+    pages.set(one, elements)
+    return elements
   }
   for (const reader of STUDENTS) {
     const items = context.list(reader).filter((one) => one.body)
@@ -172,9 +268,13 @@ export function anonymous(
           fails.push(
             `${url} sent ${reader} the comment "${comments[writer]}" and its writer, "${told.text}": ${told.excerpt}`,
           )
-        for (const { key, object } of objects)
-          for (const id of idsBeside(holdsOf(key, object), [comments[writer]]))
-            ids.set(id, (ids.get(id) ?? new Map()).set(writer, url))
+        const near = [
+          ...objects.flatMap(({ key, object }) =>
+            idsBeside(holdsOf(key, object), [comments[writer]]),
+          ),
+          ...idsAround(elementsIn(one), comments[writer]),
+        ]
+        for (const id of near) ids.set(id, (ids.get(id) ?? new Map()).set(writer, url))
       }
     }
     for (const [id, writers] of ids) {
@@ -184,21 +284,22 @@ export function anonymous(
       const pair = items.find(
         (one) =>
           contains(one.body!, id) &&
-          objectsOf(one).some(({ key, object }) => {
-            const holds = holdsOf(key, object)
-            if (idsBeside(holds, tells(writer)).includes(id)) return true
-            const { own } = holds
-            return (
-              own.ids.includes(id) &&
-              // Only what is one object: no lists of others in it.
-              namesIn(
-                Object.fromEntries(
-                  Object.entries(object).filter(([, value]) => !Array.isArray(value)),
-                ),
-                writer,
+          (pairedOn(elementsIn(one), id, writer, comments[writer]) ||
+            objectsOf(one).some(({ key, object }) => {
+              const holds = holdsOf(key, object)
+              if (idsBeside(holds, tells(writer)).includes(id)) return true
+              const { own } = holds
+              return (
+                own.ids.includes(id) &&
+                // Only what is one object: no lists of others in it.
+                namesIn(
+                  Object.fromEntries(
+                    Object.entries(object).filter(([, value]) => !Array.isArray(value)),
+                  ),
+                  writer,
+                )
               )
-            )
-          }),
+            })),
       )
       if (pair)
         fails.push(

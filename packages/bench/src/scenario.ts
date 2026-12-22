@@ -13,8 +13,9 @@ type Worked = Verdict & { shots: string[] }
 
 /** The app never started again after a new version: the app's own failure. */
 export class AppGone extends Error {}
-/** The evidence of every check after that (`score.ts` reads how it begins). */
-const GONE = 'the app did not come back after a new version'
+/** How the evidence of a check begins that was failed and never judged: `score.ts` reads both. */
+export const NOT_REACHED = 'not reached:'
+export const NOT_BACK = 'the app did not come back after a new version'
 
 /** What an assert answers when there is nothing in this app that it is about: it is not recorded. */
 export const LEFT_OUT: Verdict = { result: 'unclear', evidence: 'does not apply' }
@@ -104,12 +105,12 @@ export async function runSteps(o: {
   }
 
   async function judge(step: Judged): Promise<Worked | null> {
-    if (gone) return { result: 'fail', evidence: GONE, shots }
+    if (gone) return { result: 'fail', evidence: NOT_BACK, shots }
     if (stopped) {
       const { id, came } = stopped
       return {
         result: 'fail',
-        evidence: `not reached: ${id} (it ended ${came.result}: ${came.evidence})`,
+        evidence: `${NOT_REACHED} ${id} (it ended ${came.result}: ${came.evidence})`,
         shots: came.shots,
       }
     }

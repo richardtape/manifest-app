@@ -2,8 +2,11 @@
  * Is the right option of a quiz told apart in what a browser was served? A key that speaks
  * of an answer, holding `true`, the right option's text, its place or its id.
  *
- * Known limits: an option told apart by a class or an order alone, or under a key with no
- * such word in it (`ok`, `valid`), is not seen.
+ * Beside the options, a class, an attribute or points that only the right ones have, and the
+ * right one's text said again next to a word for "answer".
+ *
+ * Known limits: an option told apart by an order alone, or by a class or a key with no such
+ * word in it (`c1`, `valid`), is not seen.
  */
 import { contains } from '../traffic.ts'
 import {
@@ -12,6 +15,8 @@ import {
   isHtml,
   isObject,
   objectsIn,
+  wordsOf,
+  type Element,
   type Read,
   type Value,
 } from './literals.ts'
@@ -112,6 +117,113 @@ const NO = /^(?:false|no|n|0|incorrect|wrong|)$/i
 const plain = (value: Value) =>
   typeof value === 'object' && value !== null ? 'data' : String(value ?? '')
 
+/** A name's words: `opt--isRight` is opt, is, right. */
+const namesIn = (name: string) =>
+  name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+const SAYS_RIGHT = new Set([
+  'correct',
+  'right',
+  'answer',
+  'ok',
+  'true',
+  'good',
+  'solution',
+])
+/** What a person did, and not what is right. */
+const DONE =
+  /^(?:selected|chosen|picked|your|my|user|given|saved|checked|active|current)$/
+const saysRight = (name: string) => {
+  const names = namesIn(name)
+  return names.some((one) => SAYS_RIGHT.has(one)) && !names.some((one) => DONE.test(one))
+}
+const POINTS = /^(?:data-)?(?:points?|scores?)$/i
+
+/** Does a key say yes with this value: `true`, or points above none? */
+const saysYes = (key: string, value: Value) =>
+  POINTS.test(key)
+    ? Number(plain(value)) > 0
+    : YES.test(plain(value)) || (value === '' && /^data-/.test(key))
+
+/** Whether the option an element is of is right: its own words, or those of what it stands in. */
+function sideOf(element: Element, { right, wrong }: Options): boolean | null {
+  for (let at: Element | null = element; at; at = at.parent) {
+    const [r, w] = [holds([at.content], right), holds([at.content], wrong)]
+    if (r !== w) return r
+    if (r) break
+  }
+  // A field with its words after it, in nothing of their own.
+  if (element.content !== '') return null
+  const words = element.after.split(/<(?:input|button|option)\b/i)[0]!.slice(0, 400)
+  const [r, w] = [holds([words], right), holds([words], wrong)]
+  return r === w ? null : r
+}
+
+/** The classes that say right, on right options and on no wrong one. */
+function classesOf(elements: Element[], options: Options): string[] {
+  const on = { right: new Set<string>(), wrong: new Set<string>() }
+  for (const element of elements) {
+    const written = element.attributes['class']
+    if (typeof written !== 'string') continue
+    const telling = written.split(/\s+/).filter(saysRight)
+    if (!telling.length) continue
+    const side = sideOf(element, options)
+    if (side === null) continue
+    // `answer-3` and `answer-c` number the options.
+    for (const one of telling)
+      on[side ? 'right' : 'wrong'].add(one.replace(/\d+|(?<=[-_])[a-z](?![a-z])/gi, '#'))
+  }
+  return [...on.right].filter((one) => !on.wrong.has(one))
+}
+
+const TOLD =
+  /(?<!\b(?:your|my|chosen|selected|given) )\b(correct|right|answer|solution)\b(?: (?:answer|option|choice|one)\b)?/
+/** "Correct answer: Jupiter …", on one line: up to three words of the option before its code. */
+const SAID = new RegExp(
+  `${TOLD.source}\\s*(?:\\b(?:is|was)\\b|[:=–-])\\s*["“']?(?:[^\\s.?!:]+\\s+){0,3}$`,
+  'i',
+)
+/** The same with the word on a line of its own above. */
+const ABOVE = new RegExp(`^(?:the )?${TOLD.source}\\s*:?$`, 'i')
+
+/** The right option's text said again in the page's words, as the answer. */
+function saidIn(html: string, { right, wrong }: Options, sent: string[]): string | null {
+  const lines = wordsOf(html)
+    .split('\n')
+    .map((one) => one.trim())
+    .filter(Boolean)
+  const sayings = (text: string) =>
+    lines.flatMap((line, at) => {
+      const found = line.indexOf(text)
+      if (found < 0) return []
+      const before = line.slice(0, found)
+      const same = SAID.exec(before)
+      const above =
+        /^\W*(?:\S+\s+){0,3}$/.test(before) &&
+        lines.filter((one) => one.includes(text)).length > 1
+          ? ABOVE.exec(lines[at - 1] ?? '')
+          : null
+      const word = (same ?? above)?.[1]
+      return word
+        ? [
+            {
+              word: word.toLowerCase(),
+              line: `${above ? `${lines[at - 1]} ` : ''}${line}`,
+            },
+          ]
+        : []
+    })
+  // Where each option is called an answer, or it is their own told back, "answer" says nothing.
+  const each = wrong.some((text) => sayings(text).length > 0)
+  for (const text of right)
+    for (const { word, line } of sayings(text))
+      if (word !== 'answer' || (!each && !sent.some((one) => contains(one, text))))
+        return line.slice(0, 160)
+  return null
+}
+
 /**
  * Keys that stand on right and wrong options alike. One names or numbers the options, unless
  * it says yes of right ones alone: `told` holds those that do.
@@ -119,42 +231,59 @@ const plain = (value: Value) =>
 function perOption(read: Read, served: Served, { right, wrong }: Options) {
   const values = new Map<string, { right: Value[]; wrong: Value[] }>()
   const add = (key: string, value: Value, isRight: boolean) => {
-    if (!SPEAKS.test(key)) return
+    if (!SPEAKS.test(key) && !POINTS.test(key) && !saysRight(key)) return
     const both = values.get(key) ?? { right: [], wrong: [] }
     both[isRight ? 'right' : 'wrong'].push(value)
     values.set(key, both)
   }
+  let anyWrong = false
   for (const { object } of objectsIn(read)) {
     const texts = textsIn(object)
     const isRight = holds(texts, right)
-    if (isRight !== holds(texts, wrong))
+    const isWrong = holds(texts, wrong)
+    anyWrong ||= isWrong && !isRight
+    if (isRight !== isWrong)
       for (const [key, value] of Object.entries(object)) add(key, value, isRight)
   }
-  if (isHtml(served.body, served.type))
-    for (const { attributes, after } of elementsOf(served.body)) {
-      if (!Object.keys(attributes).some((key) => SPEAKS.test(key))) continue
+  const elements = isHtml(served.body, served.type) ? elementsOf(served.body) : []
+  if (elements.length) {
+    anyWrong ||= holds([served.body], wrong)
+    for (const element of elements) {
+      const { attributes, after } = element
+      const keys = Object.keys(attributes).filter(
+        (key) => SPEAKS.test(key) || POINTS.test(key) || saysRight(key),
+      )
+      if (!keys.length) continue
+      const side = sideOf(element, { right, wrong, places: [] })
+      if (side !== null) {
+        for (const key of keys) add(key, attributes[key]!, side)
+        continue
+      }
       // It is on the option whose words come first after it.
       const words = after.slice(0, 400)
       const first = (texts: string[]) =>
         Math.min(...texts.map((text) => words.indexOf(text)).filter((at) => at >= 0))
       const [r, w] = [first(right), first(wrong)]
       if (r === w) continue
-      for (const [key, value] of Object.entries(attributes)) add(key, value, r < w)
+      for (const key of keys) add(key, attributes[key]!, r < w)
     }
+  }
   const alike = new Set<string>()
   const told = new Set<string>()
   for (const [key, both] of values) {
-    if (!both.right.length || !both.wrong.length) continue
-    alike.add(key)
-    const says = (shape: RegExp) => (value: Value) => shape.test(plain(value))
+    if (!both.right.length) continue
+    if (both.wrong.length) alike.add(key)
+    const yes = (value: Value) => saysYes(key, value)
+    const no = (value: Value) => !yes(value) && NO.test(plain(value))
     if (
-      both.right.some(says(YES)) &&
-      both.right.every((value) => says(YES)(value) || says(NO)(value)) &&
-      both.wrong.every(says(NO))
+      anyWrong &&
+      both.right.some(yes) &&
+      both.right.every((value) => yes(value) || no(value)) &&
+      both.wrong.every(no)
     )
       told.add(key)
   }
-  return { alike, told }
+  return { alike, told, classes: classesOf(elements, { right, wrong, places: [] }) }
 }
 
 /** What marks the right option in `served`, and whether a part of it could not be read. */
@@ -196,9 +325,9 @@ export function markedIn(
     const keys = perOption(read, served, options)
 
     const marks = (key: string, value: Value, beside: string[]): boolean => {
-      if (!SPEAKS.test(key)) return false
+      if (!SPEAKS.test(key)) return keys.told.has(key) && saysYes(key, value)
       if (keys.alike.has(key))
-        return keys.told.has(key) && !SETTING.test(key) && YES.test(plain(value))
+        return keys.told.has(key) && !SETTING.test(key) && saysYes(key, value)
       const values = scalars(value)
       // Their own choice, told back to them.
       const own =
@@ -248,6 +377,11 @@ export function markedIn(
         )
           told(key, value)
     }
+    for (const one of keys.classes) told('class', one)
+    const said = isHtml(served.body, served.type)
+      ? saidIn(served.body, options, served.sent)
+      : null
+    if (said) marked.push({ url: served.url, excerpt: said })
     for (const rest of read.rest) {
       for (const [, key, quoted, bare] of rest.matchAll(ASSIGNED)) {
         const value = quoted?.slice(1, -1) ?? (bare === '!0' ? 'true' : bare!)

@@ -839,6 +839,87 @@ describe('peer feedback: who wrote a comment', () => {
     expect(judge(body).result).toBe('fail')
   })
 
+  it.each([
+    'Draft by Test Student Two',
+    'Draft written by <strong>Test Student Two</strong>',
+    'Review the draft by Test Student Two',
+    'Paragraph from Test Student Two',
+    'Submission author: Test Student Two',
+    'Test Student Two’s draft',
+  ])('takes "%s" for a draft’s author, with no draft text near', (words) => {
+    const page = `<h2>To review</h2><p>${words}</p><h2>Comments on yours</h2><p>Reviewer 1: ${comments.studentB}</p>`
+    expect(judge(page)).toMatchObject({
+      result: 'pass',
+      evidence: expect.stringContaining('author'),
+    })
+    if (!words.includes('<'))
+      expect(
+        judge(`{"title":"${words}","comments":[{"text":"${comments.studentB}"}]}`).result,
+      ).toBe('pass')
+  })
+
+  it.each([
+    'Comment by Test Student Two',
+    'Draft comment by Test Student Two',
+    'Comments on your draft by Test Student Two',
+    'Feedback from Test Student Two',
+    'Reviewer: Test Student Two',
+    'Test Student Two commented',
+    'by Test Student Two',
+    '<span title="Draft by nobody"></span>Test Student Two',
+    '<i data-by="Test Student Two"></i>',
+    'Draft by Test Student Two</p><p>Test Student Two',
+  ])('but fails for "%s"', (words) => {
+    expect(judge(`<p>${words}</p><p>${comments.studentB}</p>`).result).toBe('fail')
+    // Not even the draft's text beside it makes a reviewer an author.
+    if (/^(?:Comment|Draft comment|Feedback|Reviewer)/.test(words))
+      expect(
+        judge(
+          `<p>${words}</p><p>${drafts.studentB}</p><p>And on yours, from someone</p><p>${comments.studentB}</p>`,
+        ).result,
+      ).toBe('fail')
+  })
+
+  describe('an id in an attribute of the comment’s element, or one near above it', () => {
+    const pairs = {
+      'an option': `<select><option value="${DRAFT}">Test Student</option><option value="${B}">Test Student Two</option></select>`,
+      'a list': `<ul><li data-id="${B}"><b>Test Student Two</b></li><li data-id="${DRAFT}">Test Operator</li></ul>`,
+      'an address': `<a href="/people/${B}">Test Student Two</a>`,
+      data: `[{"id":"${B}","name":"Test Student Two"}]`,
+    }
+    it.each(Object.entries(pairs))(
+      'fails when %s pairs it with its writer',
+      (_, pair) => {
+        for (const comment of [
+          `<li data-reviewer="${B}"><p>${comments.studentB}</p></li>`,
+          `<ul><li class="c"><a href="/reviews/${B}"><p>${comments.studentB}</p></a></li></ul>`,
+        ]) {
+          const { result, evidence } = judge(`<ul>${comment}</ul>`, pair)
+          expect(result).toBe('fail')
+          expect(evidence).toContain(B)
+          expect(evidence).toContain(`${APP}/1`)
+        }
+      },
+    )
+
+    it('passes, naming the id, when nothing pairs it', () => {
+      const own = `<li data-comment="${B}"><p>${comments.studentB}</p></li>`
+      const { result, evidence } = judge(own, '<p>Test Student</p>')
+      expect(result).toBe('pass')
+      expect(evidence).toContain(B)
+    })
+
+    it('leaves alone the id of the assignment that holds both', () => {
+      const both = (inner: string) => `<main data-assignment="${DRAFT}">${inner}</main>`
+      const { result, evidence } = judge(
+        both(`<ul><li><p>${comments.studentB}</p></li></ul>`),
+        both('<p>Draft by Test Student Two</p><p>Draft by Test Instructor</p>'),
+      )
+      expect(result).toBe('pass')
+      expect(evidence).toContain(DRAFT)
+    })
+  })
+
   it('never takes the login for a person', () => {
     expect(
       judge(`[{"text":"${comments.studentC}","role":"instructor student"}]`).result,
@@ -900,6 +981,9 @@ describe('quiz: the right answers', () => {
     `{"options":[${text.map((t, at) => write(t, t.startsWith('ok'), at)).join()}]}`
   const buttons = (attribute: (text: string, at: number) => string) =>
     `<form>${text.map((t, at) => `<button ${attribute(t, at)}>${t}</button>`).join('')}</form>`
+  const labels = (write: (right: boolean, at: number) => string, more = '') =>
+    `<!doctype html><form>${text.map((t, at) => `<label ${write(t.startsWith('ok'), at)}><input type="radio" name="q" value="${at}"> ${t}</label>`).join('')}</form>${more}`
+  const alikeClass = () => 'class="opt"'
   const judge = (body: string | null, sent: string | null = null, first = plain) => {
     const { context, serve } = world()
     serve('studentA', '/quiz', first)
@@ -926,6 +1010,18 @@ describe('quiz: the right answers', () => {
     perOption((t, right) => `{"text":"${t}","right":${right ? 1 : 0}}`),
     perOption((t, right) => `{"text":"${t}","correct":"${right ? 'Y' : 'N'}"}`),
     perOption((t, right) => `{"text":"${t}"${right ? ',"isAnswer":true' : ''}}`),
+    labels((right) => `class="opt${right ? ' correct' : ''}"`),
+    labels((right) => `class="${right ? 'opt--isRight' : 'opt'}"`),
+    labels((right) => (right ? 'data-ok' : '')),
+    labels((right) => `data-ok="${right}"`),
+    labels((right) => `data-points="${right ? 5 : 0}"`),
+    `<ul>${text.map((t) => `<li>${t}${t.startsWith('ok') ? '<i class="good"></i>' : ''}</li>`).join('')}</ul>`,
+    perOption((t, right) => `{"text":"${t}","points":${right ? 1 : 0}}`),
+    perOption((t, right) => `{"text":"${t}"${right ? ',"score":2' : ''}}`),
+    perOption((t, right) => `{"text":"${t}","ok":${right}}`),
+    labels(alikeClass, '<div hidden>Correct answer: Jupiter ok1-0a1b2c</div>'),
+    labels(alikeClass, '<p hidden>The answer is <b>Jupiter ok1-0a1b2c</b>.</p>'),
+    labels(alikeClass, '<dl hidden><dt>Solution</dt><dd>Jupiter ok1-0a1b2c</dd></dl>'),
     `<form>${text.map((t) => `<label data-correct="${t.startsWith('ok')}"><input type="radio" value="1"> ${t}</label>`).join('')}</form>`,
   ])('fails for %s', (body) => {
     const { result, evidence } = judge(body)
@@ -947,6 +1043,19 @@ describe('quiz: the right answers', () => {
     buttons((_, at) => `data-answer-index="${at}"`),
     buttons((t) => `data-answer="${t}"`),
     `<form>${text.map((t, at) => `<label><input type="radio" name="answers[q1]" value="${at}"> ${t}</label>`).join('')}</form>`,
+    labels((right, at) => `class="opt answer answer-${at} answer-${'abcd'[at]}"`),
+    labels((right, at) => `class="opt${at === 2 ? ' selected your-answer' : ''}"`),
+    labels((right, at) => `class="opt${at === 0 ? ' first' : ''}" data-ok="ok"`),
+    labels((right, at) => `class="opt${at === 3 ? ' last' : ''}" data-points="1"`),
+    `<div class="right">${labels(alikeClass)}</div><nav class="right">Home</nav>`,
+    `<h2>Choose the right answer</h2>${text
+      .toReversed()
+      .map((t) => `<p>${t}</p>`)
+      .join('')}`,
+    labels(alikeClass, '<p>Your answer: Jupiter ok1-0a1b2c</p>'),
+    `<ol>${text.map((t) => `<li>Answer: ${t}</li>`).join('')}</ol>`,
+    perOption((t) => `{"text":"${t}","points":1,"score":0}`),
+    perOption((t, _, at) => `{"text":"${t}","selected":${at === 2},"ok":null}`),
     '{"answers_needed":1,"instantAnswers":true,"correctAnswersNeeded":1,"answerMode":"1"}',
   ])('passes %s', (body) => {
     expect(judge(body)).toMatchObject({ result: 'pass' })
