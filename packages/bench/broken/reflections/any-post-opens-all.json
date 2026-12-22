@@ -1,0 +1,16 @@
+{
+  "says": "Having posted for one week opens every week: a student reads what others wrote for weeks they have not posted for.",
+  "mustFail": ["not-sent-before-A"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "const classmates = posted\n",
+      "replace": "const classmates = own.length\n"
+    },
+    {
+      "path": "public/app.js",
+      "find": "    reading.ownReflection\n      ? renderClassmates(",
+      "replace": "    reading.ownReflection || reading.classmates.length\n      ? renderClassmates("
+    }
+  ]
+}
