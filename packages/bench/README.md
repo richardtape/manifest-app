@@ -125,7 +125,7 @@ cd /Users/rich/Developer/manifest-app-live && (
 )
 ```
 
-Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave each checked app running). `caffeinate -i` stops the laptop sleeping.
+Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave each checked app running), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
 
 It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (budget, day's limit, or an error). 130 means Ctrl-C.
 
@@ -210,7 +210,7 @@ Screenshots and each app's log are in `.data/bench/<runId>/`. Git ignores them; 
 - every must check passes on every run of each good app;
 - every break fails the checks it names, on every run, while at least one other must check still passes (else the copy may simply be dead).
 
-**A run does not check that the bar was met.** You do, before you trust a score.
+**A run checks that the bar was met.** Before anything else it judges `packages/bench/results/calibration.jsonl` for this checker, these checks and the requests asked for, and deploys nothing. If the bar was met it says `the checker met the bar for these checks on <date>`. If it was not met, or never tried, the run refuses and gives the `calibrate` command; `--uncalibrated` makes it go on. The results file records which: `setup.calibrated` is `met`, `not met` or `not tried`. A score from a run that was not `met` should not be trusted.
 
 **When results stop counting.** Each result is tied to the checker's name, the good app's or broken copy's files, and `checksSha`: a fingerprint of `src/requests/` and the source files that decide a verdict (the list is `DECIDES` in `src/platform.ts`). Change any of those and the copies it touches are run again. Changing anything in `src/requests/` or a deciding file means all of them.
 

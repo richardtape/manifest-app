@@ -16,6 +16,7 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -70,7 +71,7 @@ const MEASURE_MS = 60_000
 // ---- the command line ----
 
 const RUN_FORM =
-  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep]'
+  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--uncalibrated]'
 const CALIBRATE_FORM =
   'node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 1 to 4]'
 const REPORT_FORM = 'node packages/bench/src/run.ts report <results/*.json…>'
@@ -83,6 +84,8 @@ export type Command =
       requests: Request['id'][]
       runs: number
       keep: boolean
+      /** Run even though the checker has not met its bar. */
+      uncalibrated: boolean
     }
   | { command: 'report'; files: string[] }
   | { command: 'calibrate'; requests: Request['id'][]; atOnce: number }
@@ -108,6 +111,7 @@ export function parseArgs(argv: string[]): Command {
             requests: text,
             runs: text,
             keep: { type: 'boolean' },
+            uncalibrated: { type: 'boolean' },
           },
     }).values
   } catch (error) {
@@ -131,7 +135,8 @@ export function parseArgs(argv: string[]): Command {
   if (!expectModel) throw wrong('give --expect-model')
   const runs = Number(values['runs'] ?? 3)
   if (!Number.isInteger(runs) || runs < 1) throw wrong('--runs is a whole number above 0')
-  return { command: 'run', label, expectModel, requests, runs, keep }
+  const uncalibrated = values['uncalibrated'] === true
+  return { command: 'run', label, expectModel, requests, runs, keep, uncalibrated }
 }
 
 const KEYS = ['UBC_AI_GATEWAY_API_KEY', 'LITELLM_MASTER_KEY'] as const
@@ -233,6 +238,8 @@ export interface Deps {
     onSlug(slug: string): void
     onProject(projectId: string): void
   }): Promise<Made>
+  /** Whether the checker has met its bar for these requests' checks, from what was saved. */
+  calibration(requests: Request['id'][]): Promise<Calibrated>
   spend(from: Date, to: Date): Promise<Spend>
   traceFellBack(conversationId: string): boolean
   /** `name` is the app's own folder for pictures. */
@@ -520,11 +527,31 @@ async function attempt(
 }
 
 export async function runBench(
-  o: { runId: string; requests: Request['id'][]; runs: number; keep: boolean },
+  o: {
+    runId: string
+    requests: Request['id'][]
+    runs: number
+    keep: boolean
+    uncalibrated?: boolean
+  },
   deps: Deps,
 ): Promise<{ run: RunFile; code: number }> {
   const startedAt = new Date(deps.now()).toISOString()
-  const setup = await deps.stop.race(() => deps.preflight(o.requests.length * o.runs))
+  const { calibrated, on } = await deps.stop.race(() => deps.calibration(o.requests))
+  if (calibrated === 'met') deps.log(`the checker met the bar for these checks on ${on}`)
+  else {
+    const why = `the checker ${calibrated === 'not met' ? 'has not met the bar' : 'has never been tried'} for these checks`
+    const calibrate = `node packages/bench/src/run.ts calibrate --requests ${o.requests.join(',')}`
+    if (!o.uncalibrated)
+      throw new Error(
+        `${why}: calibrate it (${calibrate}), or pass --uncalibrated to run all the same`,
+      )
+    deps.log(`${why}: going on, as --uncalibrated says`)
+  }
+  const setup = {
+    ...(await deps.stop.race(() => deps.preflight(o.requests.length * o.runs))),
+    calibrated,
+  }
   for (const line of await deps.stop.race(() => deps.sweep())) deps.log(line)
   const run: RunFile = { runId: o.runId, startedAt, setup, apps: [] }
   // Every request once, then every request again: a run stopped early still covers all.
@@ -553,6 +580,76 @@ export async function runBench(
 }
 
 // ---- calibrating ----
+
+export interface Calibrated {
+  calibrated: NonNullable<RunFile['setup']['calibrated']>
+  /** The day it was met, or null. */
+  on: string | null
+}
+
+/** A saved result, with when it was saved: older ones do not say. */
+type Saved = CopyResult & { at?: string }
+
+/**
+ * The saved calibration judged by `calibrate`'s own rules, deploying nothing: a copy with no
+ * result that stands is one not tried.
+ */
+export async function savedCalibration(
+  requests: Request['id'][],
+  o: {
+    requests: Deps['requests']
+    suite: Suite
+    stamp: string
+    earlier: Saved[]
+    /** When the file was last written: for results that do not say when. */
+    savedAt: string | null
+  },
+): Promise<Calibrated> {
+  const { rows, verdict } = await calibrate<never>({
+    suite: o.suite,
+    requests,
+    request: (id) => o.requests[id](canaries()),
+    stamp: o.stamp,
+    earlier: o.earlier,
+    deploy: async () => {
+      throw new Error('not tried')
+    },
+    check: async () => ({ void: 'not tried' }),
+    remove: async () => {},
+  })
+  const used = rows
+    .flatMap((row) => row.runs as Saved[])
+    .filter((result) => result.outcome === 'judged')
+  if (!verdict.met) return { calibrated: used.length ? 'not met' : 'not tried', on: null }
+  const last = used
+    .flatMap((result) => result.at ?? [])
+    .sort()
+    .at(-1)
+  const when = last ?? o.savedAt
+  return {
+    calibrated: 'met',
+    on: when ? new Date(when).toLocaleDateString('en-CA') : 'a day it did not keep',
+  }
+}
+
+const CALIBRATION = join(BENCH, 'results', 'calibration.jsonl')
+
+function savedResults(): Saved[] {
+  if (!existsSync(CALIBRATION)) return []
+  return readFileSync(CALIBRATION, 'utf8')
+    .split('\n')
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as Saved]
+      } catch {
+        // Empty, or half written when a run was killed: that copy is done again.
+        return []
+      }
+    })
+}
+
+/** What a calibration's results depend on, beside the files deployed. */
+const stampNow = () => `${CHECKER} ${checksSha()}`
 
 export interface CalibrateDeps extends Pick<
   Deps,
@@ -690,6 +787,16 @@ async function realDeps(
     (owner = await again('signing in', () => signIn({ app: EDGE, user: 'colleague' })))
   const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
   return {
+    calibration: (requests) =>
+      savedCalibration(requests, {
+        requests: REQUESTS,
+        suite: readSuite(BENCH),
+        stamp: stampNow(),
+        earlier: savedResults(),
+        savedAt: existsSync(CALIBRATION)
+          ? statSync(CALIBRATION).mtime.toISOString()
+          : null,
+      }),
     preflight: (apps) =>
       preflight(command.expectModel, {
         env: keys,
@@ -739,13 +846,20 @@ async function realCalibration(
 ): Promise<CalibrateDeps> {
   // All but making an app is as a run has it.
   const run = await realDeps(
-    { command: 'run', label: '', expectModel: '', requests: [], runs: 1, keep: false },
+    {
+      command: 'run',
+      label: '',
+      expectModel: '',
+      requests: [],
+      runs: 1,
+      keep: false,
+      uncalibrated: false,
+    },
     'calibration',
     keys,
     stop,
     onSigint,
   )
-  const file = join(BENCH, 'results', 'calibration.jsonl')
   // Signed in afresh each time: a check outlasts a session, and copies may run together.
   const signedIn = () =>
     again('signing in', () => signIn({ app: EDGE, user: 'colleague' }))
@@ -754,7 +868,7 @@ async function realCalibration(
     async ready() {
       await platformUp()
       networksFree()
-      return `${CHECKER} ${checksSha()}`
+      return stampNow()
     },
     suite: () => readSuite(BENCH),
     deploy: async (slug, files, recordId) =>
@@ -763,22 +877,11 @@ async function realCalibration(
     redeploy: async (projectId) => redeploy(await signedIn(), projectId),
     remove: async (projectId) => removeProject(await signedIn(), projectId),
     forget: forgetSlug,
-    earlier() {
-      if (!existsSync(file)) return []
-      return readFileSync(file, 'utf8')
-        .split('\n')
-        .flatMap((line) => {
-          try {
-            return [JSON.parse(line) as CopyResult]
-          } catch {
-            // Empty, or half written when a run was killed: that copy is done again.
-            return []
-          }
-        })
-    },
+    earlier: savedResults,
     save(result) {
-      mkdirSync(dirname(file), { recursive: true })
-      appendFileSync(file, `${safe(JSON.stringify(result))}\n`)
+      mkdirSync(dirname(CALIBRATION), { recursive: true })
+      const saved: Saved = { ...result, at: new Date().toISOString() }
+      appendFileSync(CALIBRATION, `${safe(JSON.stringify(saved))}\n`)
     },
   }
 }

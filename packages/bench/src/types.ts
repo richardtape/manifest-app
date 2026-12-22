@@ -159,6 +159,11 @@ export interface RunFile {
     checkerAnsweredBy: string[]
     /** How often the gateway's front door refused the checker or the persona. */
     checkerRefusals: number
+    /**
+     * Whether the saved calibration had this checker meet the bar, for these checks and the
+     * run's requests, when the run began. Absent in older files.
+     */
+    calibrated?: 'met' | 'not met' | 'not tried'
     checksSha: string
   }
   apps: AppResult[]

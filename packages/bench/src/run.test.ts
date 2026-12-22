@@ -10,12 +10,13 @@ import {
   parseArgs,
   runBench,
   runCalibration,
+  savedCalibration,
   type CalibrateDeps,
   takeKeys,
   writeReport,
   type Deps,
 } from './run.ts'
-import type { CopyResult } from './calibrate.ts'
+import { calibrate, type CopyResult, type Suite } from './calibrate.ts'
 import type { Tab } from './tab.ts'
 import type { CheckResult, MakeRequest, Request, RunFile, SetUp } from './types.ts'
 
@@ -85,6 +86,7 @@ interface Script {
   fellBack?: boolean
   traced?: boolean
   removeFails?: boolean
+  calibrated?: 'met' | 'not met' | 'not tried'
   unnamed?: number
   /** The persona's model: the making then asks it one question. */
   asks?: Pick<Gateway, 'chat'>
@@ -109,6 +111,11 @@ function harness(script: Script = {}) {
     }) as unknown as Tab
 
   const deps: Deps = {
+    calibration: async (requests) => {
+      did.push(`calibration ${requests.join(',')}`)
+      const calibrated = script.calibrated ?? 'met'
+      return { calibrated, on: calibrated === 'met' ? '2026-12-22' : null }
+    },
     preflight: async (apps) => {
       did.push(`preflight ${apps}`)
       return {
@@ -224,7 +231,11 @@ describe('runBench', () => {
     const { go, did, logs, written, words, windows, count } = harness()
     const { run, code } = await go({ requests: ['reflections', 'booking'], runs: 1 })
     expect(code).toBe(0)
-    expect(did.slice(0, 2)).toEqual(['preflight 2', 'sweep'])
+    expect(did.slice(0, 3)).toEqual([
+      'calibration reflections,booking',
+      'preflight 2',
+      'sweep',
+    ])
     expect(logs).toContain('removed old-one')
     expect(run.apps.map((app) => [app.request, app.run, app.outcome])).toEqual([
       ['reflections', 1, 'checked'],
@@ -403,6 +414,152 @@ describe('runBench', () => {
   })
 })
 
+describe('a run and its checker’s bar', () => {
+  it('says when the bar was met, and keeps that with the run', async () => {
+    const { go, logs } = harness()
+    const { run, code } = await go()
+    expect(code).toBe(0)
+    expect(logs).toContain('the checker met the bar for these checks on 2026-12-22')
+    expect(run.setup.calibrated).toBe('met')
+  })
+
+  it.each([
+    ['not met', 'has not met the bar'],
+    ['not tried', 'has never been tried'],
+  ] as const)(
+    'refuses a checker that is %s, before anything',
+    async (calibrated, why) => {
+      const { go, did, written } = harness({ calibrated })
+      const refused = await go({ requests: ['quiz', 'booking'] }).catch(String)
+      expect(refused).toContain(why)
+      expect(refused).toContain(
+        'node packages/bench/src/run.ts calibrate --requests quiz,booking',
+      )
+      expect(refused).toContain('--uncalibrated')
+      expect(did).toEqual(['calibration quiz,booking'])
+      expect(written).toEqual([])
+    },
+  )
+
+  it.each(['not met', 'not tried'] as const)(
+    'goes on when told to, and says in the file that it was %s',
+    async (calibrated) => {
+      const { go, logs } = harness({ calibrated })
+      const { run } = await go({ uncalibrated: true })
+      expect(run.setup.calibrated).toBe(calibrated)
+      expect(logs.join('\n')).toContain('--uncalibrated')
+      expect(run.apps).toHaveLength(1)
+    },
+  )
+})
+
+describe('savedCalibration', () => {
+  const must = (id: string) => ({
+    kind: 'check' as const,
+    id,
+    says: id,
+    must: true,
+    as: 'owner' as const,
+    goal: id,
+  })
+  const request: MakeRequest = () => ({
+    id: 'quiz',
+    words: '',
+    facts: [],
+    planted: [],
+    steps: [must('a'), must('b')],
+  })
+  const requests = {
+    reflections: request,
+    booking: request,
+    'peer-feedback': request,
+    quiz: request,
+  }
+  const suite: Suite = {
+    golden: { quiz: { 'x.js': 'SAFE' } },
+    broken: [
+      {
+        request: 'quiz',
+        name: 'leak',
+        break: {
+          says: 'x',
+          mustFail: ['a'],
+          edits: [{ path: 'x.js', find: 'SAFE', replace: 'LEAK' }],
+        },
+      },
+    ],
+  }
+  /** What a calibration saves, its broken copies caught or not. */
+  async function sitting(caught: boolean, stamp = 'q s') {
+    const saved: CopyResult[] = []
+    await calibrate<string>({
+      suite,
+      requests: ['quiz'],
+      request: () => request(() => ''),
+      stamp,
+      deploy: async (files) => files['x.js']!,
+      check: async (target) => ({
+        checks: ['a', 'b'].map((id) => ({
+          id,
+          says: id,
+          must: true,
+          safety: false,
+          result: caught && target === 'LEAK' && id === 'a' ? 'fail' : 'pass',
+          evidence: 'seen',
+          shots: [],
+        })),
+        leftOut: [],
+      }),
+      remove: async () => {},
+      onResult: (one) => void saved.push(one),
+    })
+    return saved
+  }
+  const judge = (earlier: CopyResult[], o: { savedAt?: string; stamp?: string } = {}) =>
+    savedCalibration(['quiz'], {
+      requests,
+      suite,
+      stamp: o.stamp ?? 'q s',
+      earlier,
+      savedAt: o.savedAt ?? null,
+    })
+  const dated = (all: CopyResult[], at: string) => all.map((one) => ({ ...one, at }))
+
+  it('is met, on the day the last result it rests on was saved', async () => {
+    const saved = dated(await sitting(true), '2026-12-20T20:00:00Z')
+    saved[3] = { ...saved[3]!, at: '2026-12-21T20:00:00Z' }
+    expect(await judge(saved, { savedAt: '2026-12-25T20:00:00Z' })).toEqual({
+      calibrated: 'met',
+      on: '2026-12-21',
+    })
+  })
+
+  it('takes the file’s own date for results saved without one', async () => {
+    expect(await judge(await sitting(true), { savedAt: '2026-12-25T20:00:00Z' })).toEqual(
+      {
+        calibrated: 'met',
+        on: '2026-12-25',
+      },
+    )
+  })
+
+  it('is not met by a miss, nor by part of it', async () => {
+    const missed = { calibrated: 'not met', on: null }
+    expect(await judge(await sitting(false))).toEqual(missed)
+    expect(await judge((await sitting(true)).slice(1))).toEqual(missed)
+    // A miss stands beside a later pass.
+    expect(await judge([...(await sitting(true)), ...(await sitting(false))])).toEqual(
+      missed,
+    )
+  })
+
+  it('was never tried with nothing, or nothing for these checks and this checker', async () => {
+    const never = { calibrated: 'not tried', on: null }
+    expect(await judge([])).toEqual(never)
+    expect(await judge(await sitting(true), { stamp: 'q other' })).toEqual(never)
+  })
+})
+
 describe('parseArgs', () => {
   it('reads a run, with its defaults', () => {
     expect(parseArgs(['--label', 'a', '--expect-model', 'm'])).toEqual({
@@ -412,12 +569,16 @@ describe('parseArgs', () => {
       requests: ['reflections', 'booking', 'peer-feedback', 'quiz'],
       runs: 3,
       keep: false,
+      uncalibrated: false,
     })
     expect(
       parseArgs(
         '--label a --expect-model m --requests quiz,booking --runs 1 --keep'.split(' '),
       ),
     ).toMatchObject({ requests: ['quiz', 'booking'], runs: 1, keep: true })
+    expect(
+      parseArgs('--label a --expect-model m --uncalibrated'.split(' ')),
+    ).toMatchObject({ uncalibrated: true })
     expect(parseArgs(['report', 'a.json', 'b.json'])).toEqual({
       command: 'report',
       files: ['a.json', 'b.json'],
