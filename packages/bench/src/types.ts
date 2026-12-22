@@ -124,6 +124,8 @@ export interface RunFile {
     checker: string
     /** The distinct models that really answered as the checker and the persona. */
     checkerAnsweredBy: string[]
+    /** How often the gateway's front door refused the checker or the persona. */
+    checkerRefusals: number
     checksSha: string
   }
   apps: AppResult[]

@@ -47,6 +47,7 @@ const run = (apps: AppResult[]): RunFile => ({
     packSha: 'p',
     checker: 'c',
     checkerAnsweredBy: [],
+    checkerRefusals: 0,
     checksSha: 's',
   },
   apps,

@@ -31,13 +31,15 @@ export const CHECKER = 'qwen4-35b-a3b'
 const CAPABLE = 'default-chat-large'
 /** The only groups a run's calls may be answered by: none of the four apps uses AI. */
 const ALLOWED = [CAPABLE, 'default-chat']
+/** docker, psql and git are waited for no longer than this. */
+const COMMAND_MS = 30_000
 /** Network creation failed at 41 (2026-12-21). */
 const MOST_NETWORKS = 36
 
 const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** Text that is not ours, fit to be told. */
-function safe(text: string, secrets: (string | undefined)[] = []): string {
+export function safe(text: string, secrets: (string | undefined)[] = []): string {
   let out = text
   for (const secret of secrets) if (secret) out = out.replaceAll(secret, '[secret]')
   return out
@@ -60,6 +62,8 @@ export interface Spend {
   fellBack: boolean
   /** The groups that should not have answered. */
   by: string | null
+  /** Rows of the window with no group, which say nothing of who answered. */
+  unnamed: number
 }
 
 const utc = (time: string) =>
@@ -73,14 +77,15 @@ export function readSpend(rows: SpendRow[], from: Date, to: Date): Spend {
   const others = [
     ...new Set(
       window
-        .map((row) => row.model_group || 'no group named')
-        .filter((group) => !ALLOWED.includes(group)),
+        .map((row) => row.model_group ?? '')
+        .filter((group) => group !== '' && !ALLOWED.includes(group)),
     ),
   ]
   return {
     usd: window.reduce((sum, row) => sum + Number(row.spend), 0),
     fellBack: others.length > 0,
     by: others.length ? others.join(', ') : null,
+    unnamed: window.filter((row) => !row.model_group).length,
   }
 }
 
@@ -93,7 +98,7 @@ const spendQuery = () =>
       ...['exec', 'manifest-postgres', 'psql', '-U', 'manifest', '-d', 'litellm'],
       ...['-At', '-c', SPEND_SQL],
     ],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: COMMAND_MS },
   )
 
 /** The last day's rows, once their count has been still for 20 s, or after 90 s. */
@@ -105,12 +110,18 @@ export async function spendRows(
   } = {},
 ): Promise<SpendRow[]> {
   const { query = spendQuery, sleep = sleepFor, now = Date.now } = o
+  const read = () => {
+    const text = query().trim()
+    if (!text)
+      throw new Error('psql answered nothing for the spend: is manifest-postgres well?')
+    return JSON.parse(text) as SpendRow[]
+  }
   const began = now()
-  let rows = JSON.parse(query()) as SpendRow[]
+  let rows = read()
   let since = now()
   while (now() - since < 20_000 && now() - began < 90_000) {
     await sleep(5_000)
-    const next = JSON.parse(query()) as SpendRow[]
+    const next = read()
     if (next.length !== rows.length) since = now()
     rows = next
   }
@@ -211,7 +222,11 @@ export function recordSlug(
   file: SlugFile = slugFile,
   now: () => number = Date.now,
 ): void {
-  const others = linesIn(file).filter((line) => line.slug !== slug)
+  const lines = linesIn(file)
+  // Its id is all that would ever remove that project.
+  if (lines.some((line) => line.slug === slug && line.projectId !== null))
+    throw new Error(`${slug} is still recorded with a project: sweep first`)
+  const others = lines.filter((line) => line.slug !== slug)
   writeLines(file, [
     ...others,
     { slug, at: new Date(now()).toISOString(), projectId: null },
@@ -268,7 +283,10 @@ export async function sweep(
     )
     if (!project) {
       // A newer line's project may be on its way.
-      if (now() - written > SOON_MS) forgetSlug(slug, file)
+      if (now() - written > SOON_MS) {
+        forgetSlug(slug, file)
+        said.push(`dropped ${slug}: no project of ${owner.user}'s has it`)
+      }
       continue
     }
     const after = Date.parse(project.createdAt) - written
@@ -410,6 +428,7 @@ export async function deployFiles(
     audience: { scale: 'class', burst: 'steady' },
   })
   const projectId = field(created, 'id')
+  if (!projectId) throw new Error('createProject answered without an id')
   recordId(slug, projectId)
   const project = `/v1/projects/${projectId}`
   const tree = (await ask(owner, 'getTree', 'GET', `${project}/tree`)) as {
@@ -526,7 +545,11 @@ export interface PreflightOptions {
 }
 
 const commandOutput = (command: string, args: string[]) =>
-  execFileSync(command, args, { encoding: 'utf8', cwd: BENCH_SRC })
+  execFileSync(command, args, {
+    encoding: 'utf8',
+    cwd: BENCH_SRC,
+    timeout: COMMAND_MS,
+  })
 
 /** A model's own name, without its provider. */
 const bare = (model: string) => model.split('/').at(-1)!
@@ -555,8 +578,13 @@ export async function preflight(
         signal: AbortSignal.timeout(60_000),
         ...init,
       })
-    } catch {
-      // Never its cause, which may quote what was sent.
+    } catch (error) {
+      // Never its cause's words, which may quote what was sent: only its code is read.
+      const code = (error as { cause?: { code?: string } }).cause?.code ?? ''
+      if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code))
+        throw new Error(
+          `start Node with NODE_EXTRA_CA_CERTS=${MANIFEST}/infra/ca/manifest-root.crt: ${what} answered with a certificate it does not trust (${code})`,
+        )
       throw new Error(`${what} does not answer: start it, and run again`)
     }
   }
@@ -571,10 +599,12 @@ export async function preflight(
     throw new Error(`wait for the platform window to read FREE: it reads ${window}`)
 
   await reach('the control plane on 7100', `${CONTROL}/v1/me`)
-  const edge = await reach('https://app.manifest.internal', `${EDGE}/v1/me`)
-  if (edge.status >= 500)
+  // Our own server's answer: the edge sends /v1 to the control plane, not to it.
+  const ours = await reach('https://app.manifest.internal', `${EDGE}/api/__doctor`)
+  const doctor = (await ours.json().catch(() => null)) as { name?: unknown } | null
+  if (ours.status !== 200 || doctor?.name !== 'manifest-app')
     throw new Error(
-      `https://app.manifest.internal does not answer: it says ${edge.status}; start the app's server`,
+      `start our server on 7105: https://app.manifest.internal/api/__doctor answered ${ours.status}, not manifest-app`,
     )
 
   const hook = await reach('the control plane on 7100', `${CONTROL}/webhooks/github`, {
@@ -605,6 +635,36 @@ export async function preflight(
       `point ${CAPABLE} at ${expectModel}: it names ${capable.join(', ') || 'nothing'}`,
     )
 
+  /** What LiteLLM answers the capable model with now; null when it does not say. */
+  async function fallbackInForce(): Promise<string[] | null> {
+    try {
+      const answer = await reach(
+        'LiteLLM on 7106',
+        `${LITELLM}/fallback/${CAPABLE}?fallback_type=general`,
+        { headers: { authorization: `Bearer ${masterKey}` } },
+      )
+      // LiteLLM's way of saying that there is none.
+      if (answer.status === 404) return []
+      const { fallback_models: models } = (await answer.json()) as {
+        fallback_models?: unknown
+      }
+      return answer.ok && Array.isArray(models) ? models.map(String) : null
+    } catch {
+      return null
+    }
+  }
+  /** That one line of manifest's .env, which is no secret, and nothing else of it. */
+  function fallbackSet(): string[] {
+    const line = /^MANIFEST_CAPABLE_MODEL_FALLBACK=([^#\n]*)/m.exec(
+      readText(`${MANIFEST}/.env`),
+    )?.[1]
+    return (line ?? '')
+      .replace(/["']/g, '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+  }
+
   const gatewayKey = needed('UBC_AI_GATEWAY_API_KEY')
   const answer = await reach("UBC's gateway", GATEWAY, {
     method: 'POST',
@@ -626,16 +686,7 @@ export async function preflight(
 
   if (bare(checker) === expectModel)
     throw new Error(`choose another checker: ${checker} is the model being tested`)
-  // That one line of manifest's .env, which is no secret, and nothing else of it.
-  const fallbacks = (
-    /^MANIFEST_CAPABLE_MODEL_FALLBACK=([^#\n]*)/m.exec(
-      readText(`${MANIFEST}/.env`),
-    )?.[1] ?? ''
-  )
-    .replace(/["']/g, '')
-    .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean)
+  const fallbacks = (await fallbackInForce()) ?? fallbackSet()
   if (fallbacks.flatMap((name) => [name, ...modelsOf(name)]).includes(checker))
     throw new Error(
       `choose another checker: ${checker} is the capable model's fallback (${fallbacks.join(', ')})`,
@@ -647,9 +698,10 @@ export async function preflight(
       `run manifest's cleanup scripts: there are ${networks.length} Docker networks, and a run needs fewer than ${MOST_NETWORKS}`,
     )
 
-  // A void app is made again at most twice, each time with a session; and this check takes one.
+  // An app is made up to three times, and each making takes a session and one more for each of
+  // up to two refusals: nine. This check takes one.
   log(
-    `This run makes ${apps} apps, and may take ${apps + 1} to ${3 * apps + 1} intake sessions (a person may start 10 a day).`,
+    `This run makes ${apps} apps, and may take ${apps + 1} to ${9 * apps + 1} intake sessions (a person may start 10 a day).`,
   )
 
   const person = await owner()
@@ -687,6 +739,7 @@ export async function preflight(
     packSha: sha(pack.files.map((file) => [file.path, file.content])),
     checker,
     checkerAnsweredBy: [],
+    checkerRefusals: 0,
     checksSha: sha(checks.map((name) => [name, readText(join(BENCH_SRC, name))])),
   }
 }

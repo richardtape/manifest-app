@@ -36,7 +36,7 @@ describe('readSpend', () => {
       to,
     )
     expect(spend.usd).toBeCloseTo(0.3)
-    expect(spend).toMatchObject({ fellBack: false, by: null })
+    expect(spend).toMatchObject({ fellBack: false, by: null, unnamed: 0 })
   })
   it('reads a time without a zone as UTC', () => {
     const rows = [{ ...row('', 'default-chat'), startTime: '2026-12-21T10:30:00.1' }]
@@ -49,8 +49,19 @@ describe('readSpend', () => {
         by: group,
       })
     })
+  it('passes over a row with no group, and counts it', () => {
+    const rows = [row('10:30:00', '', 0.1), { ...row('10:31:00', ''), model_group: null }]
+    const spend = readSpend(rows, from, to)
+    expect(spend).toMatchObject({ fellBack: false, by: null, unnamed: 2 })
+    expect(spend.usd).toBeCloseTo(0.11)
+  })
   it('is nothing for an empty window', () => {
-    expect(readSpend([], from, to)).toEqual({ usd: 0, fellBack: false, by: null })
+    expect(readSpend([], from, to)).toEqual({
+      usd: 0,
+      fellBack: false,
+      by: null,
+      unnamed: 0,
+    })
   })
 })
 
@@ -74,6 +85,11 @@ describe('spendRows', () => {
     const { deps, elapsed } = fake([1, 2, 3])
     expect(await spendRows(deps)).toHaveLength(3)
     expect(elapsed()).toBe(30_000)
+  })
+  it('says so when psql answers nothing', async () => {
+    await expect(spendRows({ query: () => '\n' })).rejects.toThrow(
+      'psql answered nothing',
+    )
   })
   it('waits no longer than 90 s', async () => {
     const { deps, elapsed } = fake(Array.from({ length: 100 }, (_, i) => i))
@@ -221,9 +237,14 @@ describe('sweep', () => {
   it('drops a line with no project once it is 10 minutes old, and keeps a newer one', async () => {
     const lines = [line('old', 11), line('old-id', 11, 'id-x'), line('new', 9)]
     const { swept, deletes, text } = setup(lines, [])
-    await swept()
+    const said = await swept()
     expect(deletes()).toEqual([])
     expect(text()).toBe(lines[2])
+    expect(said).toEqual(
+      ['old', 'old-id'].map(
+        (slug) => `dropped ${slug}: no project of colleague's has it`,
+      ),
+    )
   })
 
   it('keeps the line when the delete is refused', async () => {
@@ -254,6 +275,13 @@ describe('sweep', () => {
     const { file } = setup([line('ours', 60, 'id-ours')], [])
     const { owner } = person(() => ({ body: [project('ours', { owner: {} })] }), '')
     await expect(sweep(owner, { file })).rejects.toThrow(/who .* is/)
+  })
+
+  it('does not record over a line that holds a project', () => {
+    const lines = [line('ours', 60, 'id-ours')]
+    const { file, text } = setup(lines, [])
+    expect(() => recordSlug('ours', file)).toThrow(/ours .* sweep first/)
+    expect(text()).toBe(lines[0])
   })
 
   it('reads what recordSlug and recordProject write', async () => {
@@ -402,6 +430,16 @@ describe('deployFiles', () => {
     }
   })
 
+  it('stops when createProject answers without an id', async () => {
+    const { owner, sent } = person(({ path }) =>
+      path === '/v1/projects' ? { status: 201, body: {} } : undefined,
+    )
+    await expect(deployFiles(owner, 'office-hours', FILES, quiet)).rejects.toThrow(
+      'createProject answered without an id',
+    )
+    expect(sent).toHaveLength(1)
+  })
+
   it('steps up once when asked, and calls again', async () => {
     const { owner, steps } = platform({ stepUpOn: 'POST /v1/projects/p1/releases' })
     await deployFiles(owner, 'office-hours', FILES, quiet)
@@ -457,6 +495,12 @@ interface World {
   fallback?: string
   networks?: number
   dirty?: boolean
+  /** What our own server's doctor answers. */
+  doctor?: number
+  /** A certificate Node does not trust. */
+  untrusted?: boolean
+  /** The fallback LiteLLM says is in force; a number is its status. */
+  inForce?: string[] | number
 }
 function world(w: World = {}, checker?: string) {
   const logs: string[] = []
@@ -466,7 +510,21 @@ function world(w: World = {}, checker?: string) {
     if (w.down && url.startsWith(w.down)) throw new TypeError('fetch failed')
     if (url.endsWith('/webhooks/github'))
       return new Response('{}', { status: w.webhook ?? 404 })
+    if (w.untrusted && url.startsWith('https://app.'))
+      throw new TypeError('fetch failed', {
+        cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' },
+      })
     if (url.endsWith('/v1/me')) return new Response('{}', { status: 401 })
+    if (url.endsWith('/api/__doctor'))
+      return Response.json({ name: 'manifest-app' }, { status: w.doctor ?? 200 })
+    if (url.includes('/fallback/')) {
+      expect(url).toBe(
+        'http://127.0.0.1:7106/fallback/default-chat-large?fallback_type=general',
+      )
+      expect(JSON.stringify(init?.headers)).toContain('sk-master-secret')
+      if (typeof w.inForce === 'number') return new Response('{}', { status: w.inForce })
+      return Response.json({ fallback_models: w.inForce ?? ['ubc-terra'] })
+    }
     if (url.endsWith('/model/info'))
       return Response.json({
         data: [
@@ -539,7 +597,7 @@ describe('preflight', () => {
     expect(setup.packSha).toMatch(/^[0-9a-f]{64}$/)
     expect(setup.checksSha).toMatch(/^[0-9a-f]{64}$/)
     expect(logs.join('\n')).toContain('12 apps')
-    expect(logs.join('\n')).toContain('13 to 37 intake sessions')
+    expect(logs.join('\n')).toContain('13 to 109 intake sessions')
     expect(JSON.stringify([setup, logs])).not.toContain('secret')
   })
 
@@ -556,6 +614,8 @@ describe('preflight', () => {
       { down: 'https://app.' },
       /app\.manifest\.internal does not answer/,
     ],
+    ['our own server down', { doctor: 502 }, /our server on 7105: .* 502/],
+    ['an untrusted certificate', { untrusted: true }, /NODE_EXTRA_CA_CERTS/],
     ['the GitHub driver', { webhook: 401 }, /local source driver/],
     [
       'another capable model',
@@ -582,8 +642,20 @@ describe('preflight', () => {
     expect(fetched).toEqual([])
   })
 
-  it('allows 35 networks, and no fallback set', async () => {
-    expect(await refusal({ networks: 35, fallback: '' })).toBe('passed')
+  it('allows 35 networks, and no fallback in force', async () => {
+    expect(await refusal({ networks: 35, inForce: 404 })).toBe('passed')
+  })
+
+  it('believes the fallback in force over .env, and .env when nothing says', async () => {
+    const terra = 'gpt-6.1-terra'
+    expect(await refusal({ inForce: [] }, terra)).toBe('passed')
+    expect(await refusal({ inForce: ['ubc-terra'], fallback: '' }, terra)).toMatch(
+      /fallback/,
+    )
+    expect(await refusal({ inForce: 500 }, terra)).toMatch(/fallback/)
+    expect(await refusal({ down: 'http://127.0.0.1:7106/fallback' }, terra)).toMatch(
+      /fallback/,
+    )
   })
 
   it('names a missing key', async () => {
