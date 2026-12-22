@@ -13,7 +13,7 @@ import {
   works,
   type Count,
 } from './score.ts'
-import type { AppResult, CheckResult, Request, RunFile } from './types.ts'
+import type { AppResult, CheckResult, Request, RunFile, SetUp, Who } from './types.ts'
 
 const NOISE = 'A gap of one or two apps is noise.'
 const FREE = "free: UBC's own hardware"
@@ -239,6 +239,43 @@ function stopShots(app: AppResult, dir: string): string {
   return all && `<p>${all}</p>`
 }
 
+const WHO: Record<Who, string> = {
+  owner: 'the instructor',
+  studentA: 'student A',
+  studentB: 'student B',
+  studentC: 'student C',
+  studentD: 'student D',
+  signedOut: 'someone not signed in',
+}
+
+/** How a `do`, a side of a race, or the race itself ended. */
+function ended({ result, apartMs }: SetUp): string {
+  if (!apartMs) return RESULTS[result].toLowerCase()
+  if (result !== 'pass') return 'the race was not run'
+  const apart = apartMs.map((ms) => `${ms} ms`).join(' and ')
+  return `the race was run${apart ? `, its requests ${apart} apart` : ''}`
+}
+
+/** A check the app was not asked, and the set-up it was judged after. */
+function setUpOf(app: AppResult, dir: string): string {
+  const leftOut = (app.leftOut ?? [])
+    .map(
+      ({ id, why }) =>
+        `<p>Not asked of this app: ${esc(id)}, because ${esc(why.replace(/^does not apply: /, ''))}</p>`,
+    )
+    .join('')
+  const done = app.setUps ?? []
+  const races = new Set(done.filter((one) => one.apartMs).map((one) => one.id))
+  const lines = done.map((one) => {
+    const side = !one.apartMs && races.has(one.id) ? ' (its side of the race)' : ''
+    const screens = one.shots
+      .map((shot, at) => ` <a href="${esc(href(shot, dir))}">screen ${at + 1}</a>`)
+      .join('')
+    return `<li>${one.who.map((who) => WHO[who]).join(' and ')}, ${esc(one.id)}${side}: ${ended(one)}. <span class="evidence">${esc(one.evidence)}</span>${screens}</li>`
+  })
+  return `${leftOut}${lines.length ? `<details><summary>What was done to set up</summary><ul>${lines.join('')}</ul></details>` : ''}`
+}
+
 function questions(app: AppResult): string {
   if (!app.asked.length) return '<p>The product asked no questions.</p>'
   const unfit = app.asked.filter((one) => one.note === 'no choice fits').length
@@ -286,6 +323,7 @@ ${reason ? `<p class="why">${esc(reason)}</p>` : ''}${stopShots(app, dir)}
 <dl>${facts.map(([term, value]) => `<div><dt>${term}</dt> <dd>${value}</dd></div>`).join('')}</dl>
 <h4>Checks</h4>
 ${checksOf(placed, dir)}
+${setUpOf(app, dir)}
 <h4>Questions</h4>
 ${questions(app)}
 <p class="back"><a href="#top">Back to the top</a></p>
@@ -399,14 +437,22 @@ function safety(runs: RunFile[], apps: Placed[], many: boolean): string {
   )
 }
 
+/** `scenario.ts` ends a check's evidence with this when a set-up before it proved nothing. */
+const AFTER_DOUBT = /\(the set-up "[^"]*" was accepted without proof: [\s\S]*\)$/
+
+/** The verdicts a person has to settle: each check once, whichever way it is in doubt. */
 function unseen(apps: Placed[], many: boolean): string {
-  const items = found(apps, many, (placed) =>
-    scored('notShown')(placed).filter((check) => !neverJudged(check)),
-  )
+  const items = found(apps, many, (placed) => {
+    const invented = new Set(scored('notShown')(placed))
+    return placed.app.checks.filter(
+      (check) =>
+        !neverJudged(check) && (invented.has(check) || AFTER_DOUBT.test(check.evidence)),
+    )
+  })
   return section(
     'unseen',
-    'Failures to read for yourself',
-    `<p>Each of these quotes words that were on no page the checker read. The quotation may be invented.</p>${list(items, 'None.')}`,
+    'To read for yourself',
+    `<p>Either a failure quotes words that were on no page the checker read, so the quotation may be invented; or a set-up before the check was accepted without proof, so the app may not be at fault.</p>${list(items, 'None.')}`,
   )
 }
 

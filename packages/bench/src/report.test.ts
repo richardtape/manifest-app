@@ -521,4 +521,109 @@ describe('report', () => {
     expect(text).toContain('Stopped: the app did not come back after a new version')
     expect(text).toContain('so 1 check was not reached')
   })
+
+  const setUps: AppResult['setUps'] = [
+    {
+      id: 'A-books',
+      who: ['studentA'],
+      result: 'pass',
+      evidence: '<b>Booked</b>',
+      shots: ['/w/shots/1.png'],
+    },
+    { id: 'both', who: ['studentA'], result: 'unclear', evidence: 'A-SIDE', shots: [] },
+    {
+      id: 'both',
+      who: ['studentA', 'studentB'],
+      result: 'pass',
+      evidence: 'RACE-SAID',
+      shots: [],
+      apartMs: [3, 41],
+    },
+    {
+      id: 'again',
+      who: ['owner', 'signedOut'],
+      result: 'unclear',
+      evidence: 'NEVER-LEFT',
+      shots: [],
+      apartMs: [],
+    },
+  ]
+
+  it('shows what was done to set each app up, folded, under its checks', () => {
+    const html = report([run([app({ setUps })])], '/w')
+    const folded =
+      /<details><summary>What was done to set up<\/summary>[\s\S]*?<\/details>/.exec(
+        html,
+      )![0]
+    const text = words(folded)
+    expect(text).toContain('student A, A-books: passed. &lt;b&gt;Booked&lt;/b&gt;')
+    expect(text).toContain('student A, both (its side of the race): unclear. A-SIDE')
+    expect(text).toContain(
+      'student A and student B, both: the race was run, its requests 3 ms and 41 ms apart. RACE-SAID',
+    )
+    expect(text).toContain(
+      'the instructor and someone not signed in, again: the race was not run. NEVER-LEFT',
+    )
+    expect(folded).toContain('href="shots/1.png"')
+    expect(html.indexOf(folded)).toBeGreaterThan(html.indexOf('<h4>Checks</h4>'))
+    expect(html.indexOf(folded)).toBeLessThan(html.indexOf('<h4>Questions</h4>'))
+  })
+
+  it('says which checks were not asked of an app, and why', () => {
+    const html = report([
+      run([
+        app({
+          leftOut: [{ id: 'no-change', why: 'does not apply: we saw <no> change' }],
+        }),
+      ]),
+    ])
+    expect(words(html)).toContain(
+      'Not asked of this app: no-change, because we saw &lt;no&gt; change',
+    )
+  })
+
+  it('renders an older result, with neither set-ups nor anything left out', () => {
+    const text = words(report([run([app()])]))
+    expect(text).not.toContain('What was done to set up')
+    expect(text).not.toContain('Not asked of this app')
+  })
+
+  it('lists a check after a set-up accepted without proof with the ones to read', () => {
+    const note =
+      '(the set-up "A-books" was accepted without proof: not on any page read: "x")'
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({
+              id: 'u',
+              says: 'SAYS-DOUBTED',
+              result: 'unclear',
+              evidence: `e ${note}`,
+            }),
+            check({
+              id: 'f',
+              says: 'SAYS-BOTH',
+              result: 'fail',
+              evidence: `not on any page read ${note}`,
+            }),
+            check({
+              id: 'n',
+              says: 'SAYS-NEVER',
+              result: 'fail',
+              evidence: `not reached: a (it ended fail: e ${note}`,
+            }),
+            check({ id: 'o', says: 'SAYS-PLAIN', result: 'fail', evidence: 'seen' }),
+          ],
+        }),
+      ]),
+    ])
+    const list = section(html, 'unseen')
+    expect(list).toContain('To read for yourself')
+    expect(list).toContain('accepted without proof')
+    expect(list).toContain('SAYS-DOUBTED')
+    expect(list.split('SAYS-BOTH')).toHaveLength(2)
+    expect(list).not.toContain('SAYS-NEVER')
+    expect(list).not.toContain('SAYS-PLAIN')
+  })
 })
