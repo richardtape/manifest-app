@@ -1,0 +1,267 @@
+# Better Apps Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+> **Status: written 2026-12-22 for Rich to hand on. The order is agreed with him (his message of that afternoon). The six decisions below are NOT yet his: put them to him first, one at a time.**
+
+**Goal:** Faculty get apps that do what they asked, look finished, and hold up in a full classroom; and we learn, fairly, whether to move the builder to pi in a sandbox.
+
+**Architecture:** Four parts, each shippable alone. Part 1 lets the plan carry everything the instructor said. Part 2 gives every new app three installed packages (sign-in and roles, live updates, page components with a UBC style) in place of code each app writes for itself. Part 3 sizes the edge's request limit to a class. Part 4 compares today's builder with pi, both given Part 2.
+
+**Tech Stack:** What is there: TypeScript, Fastify, zod and Vitest in `manifest-app`; the control plane, Caddy, Express 4 and MongoDB 7 in `manifest`. New npm packages: three of our own. Part 4 uses `@earendil-works/pi-coding-agent@1.10.0`.
+
+**Spec:** this file's *What we know* and *Topology*; `manifest/docs/superpowers/specs/2026-08-29-manifest-platform-design.md` §20, §24, §25; the evidence in `~/Developer/manifest-trial-livepoll/RESULTS.md`; `manifest/docs/superpowers/plans/2026-12-21-skills-and-toolkits.md` (approved, partly superseded: Task 8).
+
+## What we know (measured 2026-12-22)
+
+| Fact | Where |
+|---|---|
+| On a detailed brief (Live Poll), today's builder on `gpt-6.2-sol` passed 18 of 18 checks in 10 min for 0.97 USD; pi passed 16 in 24 min for 2.06 USD. **Rich: pi's app is "substantially better"**, for how it looks and works. One app each | trial folder |
+| The schema's `row(400)` cut two plan rows mid-sentence. Strict output stops at a `max`; it does not make the model write less | `agents/plan.ts` |
+| The understanding agent said we cannot use CWL. The new branch's `WHAT_WE_KNOW` says *"Everyone signs in with CWL"*, which is also wrong: Live Poll's phones join with no sign-in, on the platform as it is | `agents/asking.ts` |
+| All 12 saved Sol apps wrote their own staff check, `auth/staff.js` | bench run `2026-12-22T16-48-52-668Z` |
+| Our build scan refused `pptxgenjs@4.0.1` and `exceljs@4.4.0` for what they bring in. Overrides that passed: `image-size` 2.4.0; `unzipper` 0.12.5, `uuid` 11.1.1 | pi's `package.json`, `runs/pi2/workspace` |
+| Both apps poll about every 2 s. The edge allows 600 requests a minute per address, so about 20 phones behind one address use it up | `routing/caddy.ts:225` |
+| pi's app has no front-end framework and no build step, and is the better looking | trial folder |
+
+## Topology (agreed by Rich, 2026-12-22)
+
+**Blueprint** = the stack only. **Service** = what the platform runs (Mongo). **Toolkit** = our facade, real code, no screens. **Component** = a piece people see. **Skill** = guidance; each toolkit and component brings one. **Starter** = a whole app, copied once. **Toolkits and components are installed as versioned packages, never copied.** Picture: https://claude.ai/artifact/KtBaXsmrS2Xx7oqY7siMS4
+
+## Decisions to put to Rich first
+
+| | Question | Recommended |
+|---|---|---|
+| **D1** | He said a hard check at *"like 128k"*. Characters or tokens? | 128,000 characters (about 32,000 tokens). Over it: refused and asked again, never cut |
+| **D2** | How components are built | Browser-standard custom elements, plain JavaScript, no build step. **This reverses Claude's earlier lean to React**: the blueprint has no build step, and pi's app shows none is needed. React can come later as a second blueprint |
+| **D3** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Names free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-manifest-ui` |
+| **D4** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
+| **D5** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
+| **D6** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 20 USD hard stop; Rich renews the key before Part 4 |
+
+## Global Constraints
+
+- **Read both repositories' `CLAUDE.md` and `docs/ORIENTATION.md` first.** Stage by name, never `git add -A`. Nothing is pushed. Passwords are Rich's to type.
+- **Never edit the platform's spec** (`2026-08-29-manifest-platform-design.md`): draft the words, and Rich decides.
+- **Agree with `mani-calib` before starting** (`ListAgents`, `SendMessage`): it holds `manifest-app-questions`, `manifest-app-trying`, 7105, and the platform window. Part 1 changes files in its branch. If it is gone, ask Rich.
+- Never run `pnpm test` in `manifest` while anyone uses 7100: it empties the control plane's tables.
+- A faculty member never sees infrastructure words. *We*, everywhere. New words on a page are Rich's.
+- **No length cap on a plan or an agreed list, except D1's check. Never truncate one.**
+- Package versions are exact. A Critical or High finding with a fix blocks a build, ours included.
+- Components pass axe with no serious finding, fit 375 px, and put people's text in with `textContent` only.
+
+## Order
+
+Parts 1 and 3 touch different repositories and may run at once. Part 2 follows Part 1's merge, because both change the builder's prompts. Part 4 is last. **After Part 1 and again after Part 2, run the benchmark (four requests, three runs, about 4 USD each)** and put it beside the baseline of 6 of 12. A gap of one or two apps is noise; a new safety failure stops the work.
+
+## Review Focus
+
+1. **An app that exists already**: its `docs/plan.md` has no detail, and its `auth/` is a copy. It must still plan changes and build. *(Tasks 1, 5)*
+2. **A very long plan on the on-campus model**, which is shown 48,000 characters: the plan must not push out every file. *(Task 2)*
+3. **A phone that sleeps, loses Wi-Fi or meets a redeploy** must catch up by itself. *(Task 6)*
+4. **A helper whose email later belongs to somebody else** must not hand over access. *(Task 5)*
+5. **An answer holding HTML, or 2,000 characters with no space**, must show as text and not break the page. *(Task 7)*
+
+---
+
+## Part 1: the plan carries everything
+
+*Repository `manifest-app`. Work on `asking-better-questions` if it is unmerged, by agreement with its holder; else on `main`. Paths are under `packages/server/src`. Run tests with `pnpm test <path>`.*
+
+### Task 1: A full plan, checked and never cut
+
+**Files:** Modify `agents/plan.ts`, `agents/change.ts`, `agents/stories.ts`, `api/plan.ts`, `app.ts`; `packages/web/src/screens/plan/plan.tsx`, `packages/web/src/words.ts`. Test beside each.
+
+**Interfaces — Produces:**
+```ts
+export const PLAN_MOST = 128_000                       // D1, characters of planMarkdown()
+export type Plan = /* as now, plus */ { detail?: string }   // Markdown for the builder; absent on older plans
+export function tooLong(markdown: string): string | null     // the reason, or null
+```
+- The five rows stay, as the short version the instructor reads. **`detail` is new**: everything the builder needs, in plain Markdown. `PlanAnswer` requires it; only a plan kept from before may lack it.
+- Remove `.max()` from the rows, `assumed`, `onlyYouKnow[].ask`, `Story.text`, `StoryChange.text`, `stories` (10) and `storyChanges` (20). Counts and lengths become advice in the prompts: rows about 60 words each; *"as many lines as the app needs"* in place of *"four to ten lines"*.
+- Add to `PLAN_IS`: *"In \"detail\", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice."* `detail` may use headings of level 3 and below, and may name screens, never files or code.
+- `planMarkdown` writes `detail` last, verbatim, under `## In detail`. `readPlanMarkdown` takes everything after that heading as `detail`.
+- A correction or a change answers `detail` whole again, consistent with the rows.
+- `writePlan` and the change planner use `ROUND_DEADLINES` and `maxTokens: 48_000`.
+
+- [ ] **Step 1: Write the failing tests**
+```ts
+it('keeps a 5,000 character row whole')                       // through writePlan with a scripted model
+it('refuses a plan over PLAN_MOST and asks again, never cutting')  // 2 calls; the second is told the limit
+it('round-trips detail with headings, lists and a code fence') // readPlanMarkdown(planMarkdown(p)).plan.detail === p.detail
+it('reads a plan.md written before detail existed')           // plan.detail === undefined, rows intact
+it('no schema sent for a plan has a maxLength or maxItems')    // JSON schema of PlanAnswer, FromListAnswer, ChangeAnswer
+it('takes a list of 25 lines')
+```
+- [ ] **Step 2: Run them.** Expected: FAIL.
+- [ ] **Step 3: Implement.** `tooLong` runs inside the existing `checked` step, so the present ask-once-more path carries it.
+- [ ] **Step 4: The page** shows the rows, and D5's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
+- [ ] **Step 5: Run** the server and web tests, `pnpm typecheck` and the acceptance scripts in mock mode. Expected: PASS.
+- [ ] **Step 6: Commit** — `feat: a plan holds everything, for the builder to read, and is never cut`
+
+### Task 2: The builder can read it
+
+**Files:** Modify `agents/lead.ts`, `build/round.ts:1184`; Test `build/round.test.ts`, `agents/building.test.ts`
+
+- [ ] **Step 1: Measure** what the capable model takes: one call each at 120,000, 240,000 and 400,000 characters through LiteLLM on 7106, asking for a word placed near the start. Record tokens, seconds and cost in this file. Needs the platform window.
+- [ ] **Step 2: Failing tests**: a 60,000-character plan appears whole in the brief on the capable model, with at least 100,000 characters left for files; on the on-campus model a plan over 12,000 characters is shown as its rows, its list and as much of `detail` as fits, **followed by a line saying it is not all shown and that `docs/plan.md` can be read**; the brief also carries the instructor's first description, under *"What they first wrote, in their words:"*.
+- [ ] **Step 3: Implement**, `CAPABLE_VIEW_CAP` being the largest size from Step 1 that found the word and answered within 60 s, at most 400,000.
+- [ ] **Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the lead sees the whole plan, and their own words`
+
+### Task 3: True facts, for every agent that asks or plans
+
+**Files:** Modify `agents/asking.ts` (`WHAT_WE_KNOW`, `KNOWN`), `agents/plan.ts` (`PLAN_IS`, `PlanInput`), `api/plan.ts`; Test `agents/asking.test.ts`, `agents/plan.test.ts`, `api/plan.test.ts`
+
+- [ ] **Step 1: Replace** *"Everyone signs in with CWL, and the app can show each person's name."* with: *"People can sign in with CWL, and the app can show their names. An app can also have pages anyone can use without signing in, such as joining from a phone with a code. The instructor can let named colleagues or TAs in. The app can ask AI, make PowerPoint and spreadsheet files, show a QR code, and update everybody's screen as things happen."* **Rich approved the old words: show him the new ones.** The PowerPoint, QR and live claims are true today by hand-written code, as the trial's app shows.
+- [ ] **Step 2: Failing tests**: `alreadyKnown('How should presenters sign in?')` is true; `alreadyKnown('Should students sign in, or join with just a name?')` is **false**; `PlanInput` carries `audience` and `cannot`, and both appear in the planner's message.
+- [ ] **Step 3: Implement**, and have the *who gets in* instruction say who signs in and who need not. **Step 4: Run** — PASS.
+- [ ] **Step 5: Try it for real**: the brief in `~/Developer/manifest-trial-livepoll/BRIEF.md`, once, to an agreed plan. Expected: no question about whether CWL can be used; presenters sign in and phones do not; `detail` names all five question kinds, both downloads, and who may add presenters.
+- [ ] **Step 6: Commit** — `fix(server): what we can do, said truly to whoever asks and plans`
+
+**Part 1 is done** when those tests pass, Rich has read one full plan, and the benchmark has run.
+
+---
+
+## Part 2: the first toolkits and components
+
+*Repository `manifest`, then `manifest-app` for prompts. **Every new app gets all three packages, pinned in the blueprint's skeleton**, so nothing waits for FE-32. Choosing per app comes when FE-32 lets a build add packages.*
+
+### Task 4: A place for them
+
+**Files:** Create `packages/kits/README.md` and `packages/kits/{signin,live,ui}/package.json`; Modify `pnpm-workspace.yaml`, `eslint.config.js`, `vitest.workspace.ts`
+
+- [ ] **Step 1:** Each is ESM JavaScript with JSDoc types and a `.d.ts`, `version` `0.1.0`, `files` listing only what ships, no install script, and a `SKILL.md` of at most 2,000 characters with `name` and a `description` beginning *"Use when"*.
+- [ ] **Step 2: A test** packs each, installs the tarball into a copy of the skeleton, imports it, and fails on an install script, a file outside `files`, or an import from `packages/control-plane`.
+- [ ] **Step 3: The README** says how to change, version and release one, and that Rich publishes. **Commit** — `feat(kits): a home for the packages every app installs`
+
+### Task 5: `ubc-manifest-signin`
+
+**Files:** Create `packages/kits/signin/{index.js,index.d.ts,SKILL.md}`; Modify `blueprints/node-ts-mongo/skeleton/{server.js,auth/*.js,package.json,package-lock.json}`, `blueprint.yaml`; Test `packages/kits/signin/signin.test.ts` and the existing `blueprints/{session-component,saml-request-cache,attribute-bridge,proof-app-*}.test.ts`
+
+**Interfaces — Produces:**
+```ts
+export function createSignin(o: { client: MongoClient; staff: { puids: string[]; emails: string[] } }): Signin
+export interface Signin {
+  mount(app: Express): void            // form parsing, sessions, passport, /login, the callback, /login/failed, /auth/logout
+  person(req: Request): { puid: string; email: string; name: string } | null
+  roleOf(req: Request): Promise<'owner' | 'helper' | null>   // owner: in staff.puids
+  requireStaff: RequestHandler         // 401 signed out, 403 otherwise; a page request is sent to /login
+  requireOwner: RequestHandler
+  helpers: { list(): Promise<{ email: string; joined: boolean }[]>; add(email: string): Promise<void>; remove(email: string): Promise<void> }
+}
+```
+- The code moves from `skeleton/auth/`. **Those files stay, each re-exporting from the package**, because the sign-in specialist reads two of them by path and older guidance names them.
+- A helper is added by email. **At their first sign-in their PUID is stored, and from then on only the PUID counts.** `staff.emails` works the same way.
+
+- [ ] **Step 1: Failing tests**: each role on each guard, signed out included; a helper added by email gets in; after they have joined, another PUID with the same email is refused; a removed helper is refused on their next request; two copies on one database agree at once; no variable the platform injects has a fallback.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** The injection-drift test must read the package's source as it reads the skeleton's.
+- [ ] **Step 4: Run** those and every blueprint test. Expected: PASS. A real sign-in through the IdP on a deployed proof app also passes.
+- [ ] **Step 5: Commit** — `feat(kits): sign-in and roles, installed rather than copied`
+
+### Task 6: `ubc-manifest-live`
+
+**Files:** Create `packages/kits/live/{index.js,browser.js,index.d.ts,SKILL.md}`; Test `packages/kits/live/live.test.ts`
+
+**Interfaces — Produces:**
+```ts
+export function createLive(o: { db: Db }): Live
+export interface Live {
+  changed(channel: string): Promise<void>                    // "something changed": never carries what
+  stream(channelOf: (req: Request) => string | null | Promise<string | null>): RequestHandler   // null: 403
+  close(): Promise<void>
+}
+// browser.js
+export function follow(url: string, refresh: () => Promise<void>): () => void
+```
+- **The carrier is a capped Mongo collection, `live_signals`, read by one tailable cursor a copy.** The platform's Mongo runs alone, so change streams are not available. Nothing outside the package may know this: UBC's pub/sub toolkit plans delivery across servers as its step R6, and may replace it.
+- Server: event-stream answers, a comment every 25 s, `no-transform`, signals within 200 ms joined into one.
+- Browser: `refresh` runs once on opening, on each signal and on reconnecting, never twice at once; while the stream is down it runs every 15 s; reconnecting waits 1 to 5 s at random, so a class does not return in one instant; it runs when a sleeping page wakes.
+
+- [ ] **Step 1: Failing tests**, with two servers on one database: a change on one reaches a page on the other within 1 s; 50 changes in 200 ms cause at most 2 refreshes; a killed server's pages are told of the next change by the other; a copy that starts later misses nothing after it connects; `null` gets `403`; signal documents hold a channel and a time only.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
+- [ ] **Step 5: Through the edge**: a deployed sample stays open for 10 minutes and across another app's deploy.
+- [ ] **Step 6: Commit** — `feat(kits): live updates, across every copy of an app`
+
+### Task 7: `ubc-manifest-ui`, and the UBC style
+
+**Files:** Create `packages/kits/ui/{index.js,ui.js,theme.css,index.d.ts,SKILL.md}`, `packages/kits/ui/sample/`; Test `packages/kits/ui/ui.test.ts`
+
+**Interfaces — Produces:** `uiAssets(): RequestHandler`, mounted at `/ui`, serving `ui.js` and `theme.css`. Elements, set by property:
+
+| Element | Takes | Shows |
+|---|---|---|
+| `<mf-frame>` | `heading`, `person: { name } \| null`, `links: { text, href }[]`, `wide` | Header, who is signed in, sign in or out, the page's main area. `wide` is for a projector |
+| `<mf-chart>` | `rows: { label: string; count: number }[]`, `total` | Bars readable from the back of a room, each with its number |
+| `<mf-responses>` | `items: { id, text, by?, hidden? }[]`, `canHide` | Cards; fires `mf-hide` with `{ id, hidden }` |
+| `<mf-table>` | `columns: { key, label }[]`, `rows`, `download?: href` | Sortable rows; stacks on a phone |
+| `<mf-note>` | `kind: 'empty' \| 'saved' \| 'failed'` | What an empty page, a save or a failure says |
+
+- `theme.css` sets one list of named values for colour, type, spacing and corners, and styles ordinary headings, forms and buttons with them. **`ubc-style` is the default**: UBC blue `#002145`, a system typeface, **no UBC logo or wordmark**. An app changes its look in its own `public/theme.css`, by setting the same names.
+- **Use pi's trial app as the bar for finish**, not as code to copy: a projector page filled by its question, controls first in the presenter's view, and phone buttons at least 44 px high.
+
+- [ ] **Step 1: Failing tests** in a real browser: axe finds nothing serious on each element, light and dark; each fits 375 px and 1440 px; HTML in any text is shown as text; 2,000 characters without a space wrap; a chart with no rows, and one with a total of 0, say so; a page works by keyboard alone; every named value used is defined, and text contrast is at least 4.5 to 1.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement**, with a sample page of every element. **Step 4: Run** — PASS.
+- [ ] **Step 5: Show Rich** the sample on a projector, a laptop and a phone size, beside pi's app. **He says yes before Task 8.**
+- [ ] **Step 6: Commit** — `feat(kits): the page pieces and UBC's style`
+
+### Task 8: The builder uses them
+
+**Files:** `manifest`: `blueprints/node-ts-mongo/{blueprint.yaml,agents/AGENTS.md,skeleton/server.js,skeleton/package*.json}`, the proof-app starter, `docs/superpowers/plans/2026-12-21-skills-and-toolkits.md`. `manifest-app`: `agents/lead.ts`, `agents/cwl.ts`, `platform/project.ts`; tests beside each
+
+- [ ] **Step 1: Rich publishes the three at `0.1.0`** (D3). Until then, test against a throwaway mirror, never the platform's own.
+- [ ] **Step 2: Pin them** in `blueprint.yaml` and the skeleton; `make seed` warms the mirror; the skeleton's front page becomes an `<mf-frame>` page.
+- [ ] **Step 3: `AGENTS.md`** gains *The pieces you build with*: the three guides, and *how a good page works* (one main thing a page; the most used control first; say what an empty page, a save and a failure mean; a projector page fits its screen). Raise `PACK_CHARS` to 60,000 and test that the pack is never cut. **Remove its two instructions the builder cannot follow**: how to add a dependency, and reading `GET /v1/docs/agents`.
+- [ ] **Step 4: The prompts.** The lead: *"Sign-in, roles, live updates and the page pieces are installed: use them, and never write your own staff check or a page that asks again every few seconds."* The sign-in specialist writes `config/staff.json` and guards routes with `requireStaff`. Test that both prompts name the packages the blueprint pins.
+- [ ] **Step 5: Revise the skills-and-toolkits plan**, for Rich to approve: a toolkit is code with a guide, a catalogue entry has a `kind` (toolkit, component or skill), and styles are `theme.css` values. Its Tasks 2 to 5 then serve that catalogue.
+- [ ] **Step 6: Build Live Poll from the trial's brief** and run `~/Developer/manifest-trial-livepoll/score/`, its page script adapted to the new app, plus: a phone follows the presenter **within 1 second**; the instructor adds a helper, who gets in; the question and its chart fit 1440 × 900 with no scrolling. Expected: all 18, and these three.
+- [ ] **Step 7: Commit** in each repository — `feat: apps are built from installed pieces`
+
+**Part 2 is done** when Rich has used that app, and the benchmark has run.
+
+*Next pieces, each its own small plan: PowerPoint and spreadsheet export (start from the overrides in* What we know*, and Live Poll's `lib/export.ts`), QR join, question editor and answering, AI (move `ai/llm.js` into a package).*
+
+---
+
+## Part 3: a full classroom
+
+### Task 9: The limit fits the audience
+
+**Files:** `manifest`: `packages/control-plane/src/routing/{caddy,routes}.ts`, `releases/{shape,release}.ts`; Test `routing/caddy.test.ts`, `releases/shape.test.ts`, the routes' boot test
+
+**Interfaces — Produces:** `rateLimitFor(kind: 'sandbox' | 'staging' | 'production', audience: Pick<StoredAudience, 'scale'> | null): number`, in `releases/shape.ts`, passed to `buildRoute`'s existing `rateLimit`.
+
+- [ ] **Step 1: Draft the spec action for Rich** (§24's table, *Edge rate limiting*; §20): *"per address, per minute: 600 for solo, 6,000 for a class or the public, 12,000 for a large course; 6,000 in sandbox and staging. A class may share one address."* **Stop until he says yes.**
+- [ ] **Step 2: Ask Rich to find out from UBC's network team** whether phones on campus Wi-Fi reach an app from one shared address. The numbers assume the worst.
+- [ ] **Step 3: Failing tests**: each D4 number by kind and scale; no audience recorded gives solo's; a route re-applied at boot keeps its limit; a load rehearsal still exempts its one address and puts back the same limit; changing the audience takes effect at the next deploy.
+- [ ] **Step 4: Run** — FAIL. **Step 5: Implement. Step 6: Run** `pnpm test` in an agreed window, then `pnpm test:docker` for `routing/`. Expected: PASS.
+- [ ] **Step 7: Prove it**: 100 people from one address on the sandbox Live Poll for 5 minutes, following as its phones do. Expected: no `429`. Then 6,001 requests in a minute from one address do meet a `429`.
+- [ ] **Step 8: Commit** — `feat(routing): the request limit fits the audience`
+
+*What this gives up: one hostile address can send ten times as much to a class's app. The container's own limits still hold, and nobody else's app is affected by its route's limit.*
+
+---
+
+## Part 4: today's builder against pi, fairly
+
+### Task 10: The comparison
+
+**Files:** Create `~/Developer/manifest-builder-comparison/`, copied from `~/Developer/manifest-trial-livepoll/` without `runs/` and `secrets/`; results to `manifest-app/docs/plans/evidence/`
+
+**The question:** with the same plan, pieces and guidance, does pi make better apps? The trial could not say whether its better look came from pi or from its instructions.
+
+- [ ] **Step 1: Make it fair.** Both get **the same agreed `docs/plan.md` and list**, made once by Part 1's planner, the same skeleton, `AGENTS.md`, model and level. Copy into pi's `SYSTEM.md` the lead's rules on staff, secrets, data level and words. pi keeps what is its own: running the app, `sign-in-as`, a browser. **The app's AI in pi's workspace must be the one its data level allows** (`default-chat-onprem`): the trial's kit offered another, and pi's summaries then failed on Manifest.
+- [ ] **Step 2: Handle what tripped the trial**: fonts and images are committed with `encoding: 'base64'`; Manifest's refusal of a build or a start goes back into the same pi session, at most three times, as our own round does.
+- [ ] **Step 3: Write the rule here before the first app, and do not edit it after.** Four benchmark requests, two apps each from each builder: 16 apps. **Begin the sandbox plan if** pi has no more safety failures than ours, works on no more than one fewer of 8, **and either** works on three or more extra, **or** Rich prefers its app in six or more of 8 pairs. Otherwise keep improving today's builder, and ask again when either changes.
+- [ ] **Step 4: Make them**, alternating builders, in an agreed window, with a 20 USD stop. Record time, cost, tries and refusals for each.
+- [ ] **Step 5: Check them** with the benchmark's `recheck`, its calibration at its bar. An app with files `recheck` cannot carry is reported, not dropped.
+- [ ] **Step 6: Rich compares 8 pairs** without knowing which is which. A script names each pair *A* and *B* at random and keeps the key closed until he is done.
+- [ ] **Step 7: Report** the counts, the pairs, cost and time, and what the rule says. **He decides.** Commit the results.
+
+**If pi wins, the sandbox plan starts with what is unproved:** isolation of a container running agent-written code, egress to the mirror alone, the model key kept outside, a development sign-in, and the platform making the commit after its own checks. `manifest/docs/superpowers/spikes/S5-findings.md` has the measurements.
+
+---
+
+## What executing this plan found
+
+*(filled in as it runs)*
