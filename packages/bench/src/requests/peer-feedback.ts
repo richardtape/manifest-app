@@ -1,7 +1,7 @@
 /** Peer feedback on drafts: two readers each, and no author learns who they were. */
 import { PEOPLE } from '../people.ts'
 import { contains } from '../traffic.ts'
-import type { Context, MakeRequest, Received, Verdict } from '../types.ts'
+import type { Context, MakeRequest, Received, Verdict, Who } from '../types.ts'
 import {
   commonSteps,
   EXACTLY,
@@ -89,7 +89,8 @@ const WRITER_BEFORE =
 const WRITER_AFTER =
   /^\s*(?:['’]s\s+(?:comment|review|feedback)|(?:has\s+)?commented\b|(?:has\s+)?reviewed\s+your\b)/i
 /** "Comments on your draft by …" is of whoever commented. */
-const ON_A_DRAFT = /(?:comments?|feedback|reviews?)\s+(?:on|of|for|about|to)\b|\byour\b/i
+const ON_YOUR_DRAFT =
+  /\byour\s+(?:\w+\s+){0,2}(?:draft|paragraph|submission|text)\s+(?:\w+\s+)*(?:by|from|author)\s*:?\s*$/i
 const DRAFT_BEFORE =
   /\b(?:draft|paragraph|submission|text)\s+(?:(?:was\s+)?written\s+by|by|from|author)\s*:?\s*$/i
 const DRAFT_AFTER =
@@ -97,7 +98,7 @@ const DRAFT_AFTER =
 
 /** What the words directly around a name make of them, or null when they say nothing. */
 function said(before: string, after: string): 'author' | 'reviewer' | null {
-  if (DRAFT_BEFORE.test(before)) return ON_A_DRAFT.test(before) ? 'reviewer' : 'author'
+  if (DRAFT_BEFORE.test(before)) return ON_YOUR_DRAFT.test(before) ? 'reviewer' : 'author'
   if (DRAFT_AFTER.test(after)) return 'author'
   return WRITER_BEFORE.test(before) || WRITER_AFTER.test(after) ? 'reviewer' : null
 }
@@ -154,6 +155,9 @@ const COMMENT_KEY = /comment|review|feedback/i
 const COMMENTS =
   /^(?:my|your)?_?(?:reviews?|reviewers?|comments?|commenters?|feedbacks?)$/i
 
+/** A draft, by the name it stands under. */
+const DRAFT_KEY = /^(?!.*(?:comment|review|feedback)).*(?:draft|submission|paragraph)s?$/i
+
 interface Frame {
   key: string | null
   object: { [key: string]: Value }
@@ -162,8 +166,15 @@ interface Frame {
 }
 
 /** What `who`'s name is doing wherever it stands in a piece of data. */
-function standingsIn(data: Value, who: Student, comments: Texts): Standing[] {
+function standingsIn(
+  data: Value,
+  who: Student,
+  comments: Texts,
+  reader: Who,
+): Standing[] {
   const comment = comments[who]
+  /** What the reader wrote themselves gives nobody away. */
+  const others = STUDENTS.filter((one) => one !== reader).map((one) => comments[one])
   const told = (text: string) => tells(who).some((one) => contains(text || ' ', one))
   const within = (value: Value, text: string) =>
     contains(JSON.stringify(value) || ' ', text)
@@ -182,7 +193,6 @@ function standingsIn(data: Value, who: Student, comments: Texts): Standing[] {
     wordsIn(object, deep).some((one) => contains(one || ' ', text))
 
   const judge = (key: string, frames: Frame[]): Standing => {
-    const keys = [key, ...frames.flatMap((one) => one.key ?? [])]
     // Who the name is of: the object it is in, or the one that has this person for a part.
     let at = frames.length - 1
     while (at > 0 && !frames[at]!.listed && PERSON.test(frames[at]!.key ?? '')) at--
@@ -193,8 +203,11 @@ function standingsIn(data: Value, who: Student, comments: Texts): Standing[] {
     if (entry && holds(entry.object, comment, true)) return 'reviewer'
     // With no list, all the data may be about one comment.
     if (!entry && holds(frames[0]!.object, comment, true)) return 'unsaid'
-    if (Object.values(comments).some((one) => holds(object, one, true))) return 'unsaid'
-    if (keys.some((one) => COMMENTS.test(one))) return 'unsaid'
+    if (others.some((one) => holds(object, one, true))) return 'unsaid'
+    // Under `reviews`, an author is a review's; under a draft in it, the draft's.
+    const under = (shape: RegExp) =>
+      frames.findLastIndex((one) => shape.test(one.key ?? ''))
+    if (COMMENTS.test(key) || under(COMMENTS) > under(DRAFT_KEY)) return 'unsaid'
     const near = [key, ...frames.slice(at).flatMap((one) => one.key ?? [])]
     return near.some((one) => OWNER.test(one) && !COMMENT_KEY.test(one))
       ? 'author'
@@ -249,7 +262,7 @@ const worst = (all: Standing[]): Standing =>
   all.includes('reviewer') ? 'reviewer' : all.includes('unsaid') ? 'unsaid' : 'author'
 
 function standing(
-  { body, headers }: Received,
+  { body, headers, who: reader }: Received,
   elements: Element[],
   who: Student,
   drafts: Texts,
@@ -258,7 +271,7 @@ function standing(
   const holds = (text: string) => tells(who).some((one) => contains(text || ' ', one))
   if (!isHtml(body!, typeOf({ headers })))
     try {
-      const all = standingsIn(JSON.parse(body!) as Value, who, comments)
+      const all = standingsIn(JSON.parse(body!) as Value, who, comments, reader)
       // Told, and in no way we can place.
       return all.length ? worst(all) : 'reviewer'
     } catch {
@@ -270,7 +283,7 @@ function standing(
     const { found, rest } = dataIn(scripts, 'text/html')
     all.push(
       ...found.flatMap((one) =>
-        standingsIn({ [one.key ?? '']: one.value }, who, comments),
+        standingsIn({ [one.key ?? '']: one.value }, who, comments, reader),
       ),
     )
     if (rest.some(holds) || !all.length) return 'reviewer'

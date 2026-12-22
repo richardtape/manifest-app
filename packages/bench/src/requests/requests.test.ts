@@ -1000,6 +1000,8 @@ describe('peer feedback: who wrote a comment', () => {
     'Draft by Test Student Two <button>Review</button>',
     '<a href="/r/1">Review Test Student Two’s draft</a>',
     'Comments on Test Student Two’s draft',
+    '<a href="/r/1">Comment on the draft by Test Student Two</a>',
+    'Write your comment on the draft by Test Student Two',
   ])('takes "%s" for a draft’s author, with no draft text near', (words) => {
     const page = `<h2>To review</h2><p>${words}</p><h2>Comments on yours</h2><p>Reviewer 1: ${comments.studentB}</p>`
     expect(judge(page)).toMatchObject({
@@ -1089,6 +1091,7 @@ describe('peer feedback: who wrote a comment', () => {
     'Comment by Test Student Two',
     'Draft comment by Test Student Two',
     'Comments on your draft by Test Student Two',
+    'Feedback on your latest draft by Test Student Two',
     'Feedback from Test Student Two',
     'Reviewer: Test Student Two',
     'Test Student Two commented',
@@ -1120,6 +1123,9 @@ describe('peer feedback: who wrote a comment', () => {
       `{"toReview":[{"draftId":"${DRAFT}","title":"Draft","author":"Test Student Two"}],${feedback}}`,
       `{"toReview":[{"title":"Draft","author":{"name":"Test Student Two","email":"student2@student.ubc.ca"}}],${feedback}}`,
       `{"toReview":[{"studentName":"Test Student Two"},{"ownerPuid":"stu000002"},{"submittedBy":"Test Student Two"}],${feedback}}`,
+      `{"toReview":[{"author":"Test Student Two","text":"${drafts.studentB}","comment":"${SAID} ${comments.studentA}"}],${feedback}}`,
+      `{"reviews":[{"draft":{"author":"Test Student Two","text":"${drafts.studentB}"},"done":true}],${feedback}}`,
+      `{"reviews":[{"submission":{"author":{"name":"Test Student Two"}}}],${feedback}}`,
       `{"students":[{"name":"Test Student Two"}],${feedback}}`,
       `{"students":["Test Operator","Test Student Two"],${feedback}}`,
       `{"drafts":[{"author":"Test Student Two","text":"${drafts.studentB}","comments":[{"text":"${comments.studentC}"}]}],${feedback}}`,
@@ -1135,6 +1141,10 @@ describe('peer feedback: who wrote a comment', () => {
       `{"toReview":[{"title":"Draft by Test Student Two"}],${feedback}}`,
       `{"done":[{"reviewer":"Test Student Two"}],${feedback}}`,
       `{"done":[{"commentAuthor":"Test Student Two"}],${feedback}}`,
+      `{"toReview":[{"author":"Test Student Two","comment":"${comments.studentC}"}],${feedback}}`,
+      `{"reviews":[{"author":"Test Student Two"}],${feedback}}`,
+      `{"reviews":[{"draft":{"id":"d1"},"author":"Test Student Two"}],${feedback}}`,
+      `{"draft":{"reviews":[{"author":"Test Student Two"}]},${feedback}}`,
       `{"meta":{"author":"Test Student Two"},"body":{"text":"${comments.studentB}"}}`,
     ])('is unclear in %s', (body) => {
       expect(judge(body).result).toBe('unclear')
@@ -1145,6 +1155,8 @@ describe('peer feedback: who wrote a comment', () => {
       `[{"text":"${comments.studentB}","author":{"name":"Test Student Two"}}]`,
       `[{"text":"${comments.studentB}","author":{"givenName":"Test","sn":"Student Two"}}]`,
       `[{"author":{"name":"Test Student Two"},"comment":{"text":"${comments.studentB}"}}]`,
+      `{"reviews":[{"draft":{"author":"Test Student Two"},"text":"${comments.studentB}"}]}`,
+      `{"toReview":[{"author":"Test Student Two","mine":"${comments.studentA}","comment":"${comments.studentB}"}]}`,
       `[{"meta":{"author":"Test Student Two"},"body":{"text":"${comments.studentB}"}}]`,
       `{"students":[{"name":"Test Student Two","comments":[{"text":"${comments.studentB}"}]}]}`,
       `{"students":[{"student":{"name":"Test Student Two"},"wrote":["${comments.studentB}"]}]}`,
