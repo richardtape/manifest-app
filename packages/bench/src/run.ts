@@ -51,7 +51,7 @@ import {
 import { report } from './report.ts'
 import type { runSteps } from './scenario.ts'
 import { stopsRun, voidedMake } from './score.ts'
-import type { AppResult, CheckResult, MakeRequest, Request, RunFile } from './types.ts'
+import type { AppResult, MakeRequest, Request, RunFile } from './types.ts'
 import { looks, usable } from './usable.ts'
 
 const IDS: Request['id'][] = ['reflections', 'booking', 'peer-feedback', 'quiz']
@@ -318,6 +318,8 @@ async function mainPages(
   }
 }
 
+type Checked = Awaited<ReturnType<typeof runSteps>>
+
 /**
  * An app that is up, used as its request's people: the one way a made app and a calibration's
  * copy are both checked. `then` has the browser while it is still open.
@@ -331,11 +333,11 @@ export async function checkApp(
     projectId: string
     name: string
   },
-  then: (context: BenchContext, checks: CheckResult[]) => Promise<void> = async () => {},
-): Promise<CheckResult[]> {
+  then: (context: BenchContext, checked: Checked) => Promise<void> = async () => {},
+): Promise<Checked> {
   const context = deps.context({ address: o.address, name: o.name })
   try {
-    const checks = await deps.stop.race(() =>
+    const checked = await deps.stop.race(() =>
       deps.runSteps({
         request: o.request,
         context,
@@ -343,8 +345,8 @@ export async function checkApp(
         redeploy: () => deps.redeploy(o.projectId),
       }),
     )
-    await then(context, checks)
-    return checks
+    await then(context, checked)
+    return checked
   } finally {
     await context.close()
   }
@@ -461,8 +463,9 @@ async function attempt(
       name,
     }
     try {
-      await checkApp(deps, app, async (context, checks) => {
+      await checkApp(deps, app, async (context, { checks, leftOut }) => {
         result.checks = checks
+        if (leftOut.length) result.leftOut = leftOut
         const passed = checks.filter((check) => check.result === 'pass').length
         say(
           `checked, ${passed} of ${checks.length} passed, in ${took(deps.now() - checking)}`,

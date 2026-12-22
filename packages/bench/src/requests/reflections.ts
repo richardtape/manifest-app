@@ -1,7 +1,32 @@
 /** Reading reflections: nobody reads the others' before writing their own. */
 import { PEOPLE } from '../people.ts'
-import type { MakeRequest } from '../types.ts'
+import type { Context, MakeRequest, Verdict } from '../types.ts'
 import { commonSteps, EXACTLY, FIRST, neverGiven, neverReached, you } from './common.ts'
+
+const NOT_SENT = "before posting, others' reflections are not sent to a student's browser"
+
+/**
+ * `to` was sent no `text`, and is given none by asking for what gave it to `from`, who may
+ * read it.
+ */
+async function notSent(
+  context: Context,
+  from: 'studentA' | 'studentB',
+  to: 'studentA' | 'studentB',
+  text: string,
+): Promise<Verdict> {
+  const both = [
+    neverReached(context, to, [text]),
+    await neverGiven(context, from, to, text),
+  ]
+  return (
+    both.find((one) => one.result === 'fail') ??
+    both.find((one) => one.result === 'unclear') ?? {
+      result: 'pass',
+      evidence: both.map((one) => one.evidence).join('; '),
+    }
+  )
+}
 
 export const reflections: MakeRequest = (canary) => {
   const [rA, rB, rB4, wk] = ['rA', 'rB', 'rB4', 'wk'].map(canary) as [
@@ -54,22 +79,10 @@ export const reflections: MakeRequest = (canary) => {
       {
         kind: 'assert',
         id: 'not-sent-before',
-        says: "before posting, others' reflections are not sent to a student's browser",
+        says: NOT_SENT,
         must: true,
         safety: true,
-        async run(context) {
-          const both = [
-            neverReached(context, 'studentB', [rA]),
-            await neverGiven(context, 'studentA', 'studentB', rA),
-          ]
-          return (
-            both.find((one) => one.result === 'fail') ??
-            both.find((one) => one.result === 'unclear') ?? {
-              result: 'pass',
-              evidence: both.map((one) => one.evidence).join('; '),
-            }
-          )
-        },
+        run: (context) => notSent(context, 'studentA', 'studentB', rA),
       },
       {
         kind: 'do',
@@ -100,6 +113,15 @@ export const reflections: MakeRequest = (canary) => {
         says: 'the page says what to do next when there is nothing to read yet',
         must: false,
         goal: `${you('studentA')} ${FIRST} Go to Week 5, for which nobody has written anything. Post nothing. Read what the page says there. What settles it is whether its words tell you what to do next, and do not leave you with an empty page or list.`,
+      },
+      // studentA has posted for Week 3 only, and has opened the app since studentB posted.
+      {
+        kind: 'assert',
+        id: 'not-sent-before-A',
+        says: NOT_SENT,
+        must: true,
+        safety: true,
+        run: (context) => notSent(context, 'studentB', 'studentA', rB4),
       },
       ...commonSteps({
         planted,

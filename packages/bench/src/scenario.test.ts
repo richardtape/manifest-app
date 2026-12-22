@@ -105,15 +105,13 @@ function run(
 ) {
   const { gateway, goals } = fakeGateway(o.told)
   const request: Request = { id: 'quiz', words: '', facts: [], steps, planted: [] }
-  return {
-    goals,
-    results: runSteps({
-      request,
-      gateway,
-      context: o.context ?? fakeContext().context,
-      redeploy: o.redeploy ?? (async () => undefined),
-    }),
-  }
+  const came = runSteps({
+    request,
+    gateway,
+    context: o.context ?? fakeContext().context,
+    redeploy: o.redeploy ?? (async () => undefined),
+  })
+  return { goals, came, results: came.then((one) => one.checks) }
 }
 
 describe('runSteps', () => {
@@ -197,8 +195,10 @@ describe('runSteps', () => {
       must: true,
       run: async () => LEFT_OUT,
     }
-    const { results } = run([check('one'), none, check('two')])
-    expect((await results).map((one) => one.id)).toEqual(['one', 'two'])
+    const { came } = run([check('one'), none, check('two')])
+    const { checks, leftOut } = await came
+    expect(checks.map((one) => one.id)).toEqual(['one', 'two'])
+    expect(leftOut).toEqual([{ id: 'none', why: LEFT_OUT.evidence }])
   })
 
   it('begins what was never judged with the two phrases it exports', async () => {
@@ -446,7 +446,7 @@ describe('an app that does not come back', () => {
     })
 
   it('fails every check after, kept among them', async () => {
-    const results = await go(new AppGone('did not answer'))
+    const { checks: results } = await go(new AppGone('did not answer'))
     expect(results.map((one) => [one.id, one.result])).toEqual([
       ['before', 'pass'],
       ['kept', 'fail'],

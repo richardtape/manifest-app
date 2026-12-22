@@ -180,7 +180,8 @@ const suite: Suite = {
   golden: { quiz: { 'server.js': 'SAFE' } },
   broken: [{ request: 'quiz', name: 'leak', break: brk() }],
 }
-type Came = Awaited<ReturnType<Calibrating<string>['check']>>
+/** A plain list of results is one with nothing left out. */
+type Came = Awaited<ReturnType<Calibrating<string>['check']>> | CheckResult[]
 
 /** A platform that keeps count of what is up. A target is the files' text and a number. */
 function platform(
@@ -208,7 +209,8 @@ function platform(
     },
     async check(target) {
       await new Promise((resolve) => setTimeout(resolve, 1))
-      return came(target.startsWith('LEAK'), ++looked)
+      const one = await came(target.startsWith('LEAK'), ++looked)
+      return Array.isArray(one) ? { checks: one, leftOut: [] } : one
     },
     async remove(target) {
       up.delete(target)
@@ -245,6 +247,39 @@ describe('calibrate', () => {
     expect(text).toMatch(/good app\s+every must check passes\s+0 of 3/)
     expect(text).toContain('hidden unclear: hidden seen')
     expect(text).toMatch(/The bar is NOT met/)
+  })
+
+  const without = (id: string, results: CheckResult[]) => ({
+    checks: results.filter((one) => one.id !== id),
+    leftOut: [{ id, why: 'nobody changed anything' }],
+  })
+
+  test('a must check left out of a good run is excused, and named', async () => {
+    const { verdict, text, saved } = await run((broken) =>
+      broken ? caught : without('shows', good),
+    )
+    expect(verdict).toEqual({ met: true, misses: [] })
+    expect(text).toMatch(/good app.*3 of 3.*left out: shows \(nobody changed anything\)/)
+    expect(saved[0]!.leftOut).toEqual([{ id: 'shows', why: 'nobody changed anything' }])
+  })
+
+  test('a named check left out of a broken run was never put to the test', async () => {
+    const { verdict, text } = await run((broken) =>
+      broken ? without('hidden', caught) : good,
+    )
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses).toHaveLength(3)
+    expect(verdict.misses[0]!.problems).toEqual([
+      'hidden was left out, so it was never put to the test: nobody changed anything',
+    ])
+    expect(text).toMatch(/leak\s.*0 of 3/)
+  })
+
+  test('leaving one out excuses no other that is absent', async () => {
+    const { verdict } = await run((broken) =>
+      broken ? caught : without('shows', checks({ shows: 'pass' })),
+    )
+    expect(verdict.misses[0]!.problems).toEqual(['hidden: no result'])
   })
 
   test('a good app missing a must check’s result is a miss', async () => {

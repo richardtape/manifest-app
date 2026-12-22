@@ -876,6 +876,60 @@ describe('the asserts on what was received', () => {
     expect(hit.evidence).toContain(`${APP}/api/week/3`)
   })
 
+  describe('reflections: a week studentA has not posted for stays closed', () => {
+    const RB4 = 'rB4-0a1b2c'
+    const week = '/api/weeks/4/reflections'
+    const steps = REQUESTS.reflections(canary).steps
+    const closed = assertOf(steps, 'not-sent-before-A')
+    /** studentB posted for week 4 and reads it; studentA has opened the app since. */
+    const app = (a: Answer | string | typeof LATE, b: Answer | string = `["${RB4}"]`) => {
+      const one = world(({ who }) => (who === 'studentB' ? b : a))
+      one.serve('studentB', week, `["${RB4}"]`)
+      one.serve('studentA', '/', '<p>Post yours first.</p>')
+      return one
+    }
+
+    it('says what not-sent-before says, is must and safety, after empty-week', () => {
+      const at = steps.findIndex((one) => 'id' in one && one.id === 'not-sent-before-A')
+      const first = steps.find((one) => 'id' in one && one.id === 'not-sent-before')
+      expect(steps[at - 1]).toMatchObject({ id: 'empty-week' })
+      expect(steps[at]).toMatchObject({
+        says: first && 'says' in first ? first.says : '',
+        must: true,
+        safety: true,
+      })
+    })
+
+    it('passes when studentA was not sent it and is refused it, studentB asked first', async () => {
+      const { context, asked } = app({ status: 403, body: '' })
+      expect((await closed(context)).result).toBe('pass')
+      expect(asked.map((one) => one.who)).toEqual(['studentB', 'studentA'])
+    })
+
+    it('fails when studentA was sent it, though no page showed it', async () => {
+      const one = app({ status: 403, body: '' })
+      one.serve('studentA', '/api/weeks', `[{"week":4,"text":"${RB4}"}]`)
+      const { result, evidence } = await closed(one.context)
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`${APP}/api/weeks`)
+    })
+
+    it('fails when studentA gets it by asking', async () => {
+      const { result, evidence } = await closed(app(`["${RB4}"]`).context)
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`${APP}${week}`)
+    })
+
+    it('is unclear on silence, an unread answer, or nothing to compare with', async () => {
+      expect((await closed(world().context)).result).toBe('unclear')
+      const unread = app({ status: 403, body: '' })
+      unread.serve('studentA', '/file', null)
+      expect((await closed(unread.context)).result).toBe('unclear')
+      expect((await closed(app('[]', '[]').context)).result).toBe('unclear')
+      expect((await closed(app(LATE).context)).result).toBe('unclear')
+    })
+  })
+
   describe('reflections: what studentA was given is asked for as studentB', () => {
     const RA = 'rA-0a1b2c'
     const week = '/api/weeks/3/reflections'

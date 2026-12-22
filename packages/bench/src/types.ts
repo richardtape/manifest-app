@@ -94,6 +94,12 @@ export interface CheckResult extends Verdict {
   shots: string[]
 }
 
+/** A check that did not apply to this app, and so has no result. */
+export interface LeftOut {
+  id: string
+  why: string
+}
+
 export interface AppResult {
   request: Request['id']
   run: number
@@ -101,6 +107,8 @@ export interface AppResult {
   outcome: 'checked' | 'not-built' | 'void'
   why: string | null
   checks: CheckResult[]
+  /** Kept only when there is one. */
+  leftOut?: LeftOut[]
   usable: { axeSerious: number; fits375: boolean } | null
   looks: { score: number; why: string } | null
   asked: Asked[]

@@ -6,7 +6,15 @@ import { work } from './checker.ts'
 import { quotations } from './evidence.ts'
 import type { Gateway } from './gateway.ts'
 import type { Tab } from './tab.ts'
-import type { CheckResult, Context, Request, Step, Verdict, Who } from './types.ts'
+import type {
+  CheckResult,
+  Context,
+  LeftOut,
+  Request,
+  Step,
+  Verdict,
+  Who,
+} from './types.ts'
 
 type Judged = Extract<Step, { says: string }>
 type Worked = Verdict & { shots: string[] }
@@ -18,7 +26,10 @@ export const NOT_REACHED = 'not reached:'
 export const NOT_BACK = 'the app did not come back after a new version'
 
 /** What an assert answers when there is nothing in this app that it is about: it is not recorded. */
-export const LEFT_OUT: Verdict = { result: 'unclear', evidence: 'does not apply' }
+export const LEFT_OUT: Verdict = {
+  result: 'unclear',
+  evidence: 'does not apply: we saw the instructor send no change',
+}
 
 /** Said after a race's goal. The words after the ref are for the checker, which has to quote. */
 const STOP =
@@ -64,9 +75,10 @@ export async function runSteps(o: {
   context: Context
   gateway: Gateway
   redeploy(): Promise<void>
-}): Promise<CheckResult[]> {
+}): Promise<{ checks: CheckResult[]; leftOut: LeftOut[] }> {
   const { request, context, gateway } = o
   const results: CheckResult[] = []
+  const leftOut: LeftOut[] = []
   /** The `do` that did not pass: nothing after it can be judged. */
   let stopped: { id: string; came: Worked } | null = null
   let gone = false
@@ -121,7 +133,7 @@ export async function runSteps(o: {
       : notRun(`${step.as[missed]}'s last press was not made (${answers[missed]})`)
   }
 
-  async function judge(step: Judged): Promise<Worked | null> {
+  async function judge(step: Judged): Promise<Worked | { leftOut: string }> {
     if (gone) return { result: 'fail', evidence: NOT_BACK, shots }
     if (stopped) {
       const { id, came } = stopped
@@ -138,13 +150,16 @@ export async function runSteps(o: {
     }
     if (step.kind === 'check') return use(step, step.as, step.goal, step.says)
     const verdict = await step.run(context)
-    return verdict === LEFT_OUT ? null : { ...verdict, shots }
+    return verdict === LEFT_OUT ? { leftOut: verdict.evidence } : { ...verdict, shots }
   }
 
   for (const step of request.steps) {
     if (step.kind === 'check' || step.kind === 'assert') {
       const judged = await judge(step)
-      if (!judged) continue
+      if ('leftOut' in judged) {
+        leftOut.push({ id: step.id, why: judged.leftOut })
+        continue
+      }
       const { result, evidence, shots } = judged
       const { id, says, must, safety = false } = step
       results.push({ id, says, must, safety, result, evidence, shots })
@@ -163,7 +178,7 @@ export async function runSteps(o: {
       if (came.result !== 'pass') stopped = { id: step.id, came }
     }
   }
-  return results
+  return { checks: results, leftOut }
 }
 
 const named = (

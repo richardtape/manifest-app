@@ -71,6 +71,7 @@ interface Script {
   /** What each making comes to, in turn; the last is repeated. */
   made?: (Made | Error | 'hang')[]
   checks?: (Error | CheckResult[])[]
+  leftOut?: { id: string; why: string }[]
   fellBack?: boolean
   traced?: boolean
   removeFails?: boolean
@@ -169,7 +170,7 @@ function harness(script: Script = {}) {
       did.push('checks')
       const one = next(script.checks ?? [[passed]], runs++)
       if (one instanceof Error) throw one
-      return one
+      return { checks: one, leftOut: script.leftOut ?? [] }
     },
     redeploy: async () => {},
     usable: async () => ({ axeSerious: 1, fits375: true }),
@@ -197,6 +198,13 @@ function harness(script: Script = {}) {
 }
 
 describe('runBench', () => {
+  it('keeps with an app what its checks left out, and why', async () => {
+    const leftOut = [{ id: 'staff-actions-closed', why: 'no change was sent' }]
+    const { go } = harness({ leftOut })
+    const { run } = await go()
+    expect(run.apps[0]!.leftOut).toEqual(leftOut)
+  })
+
   it('runs every request once, then every request again', async () => {
     const { go, did, logs, written, words, windows, count } = harness()
     const { run, code } = await go({ requests: ['reflections', 'booking'], runs: 1 })
@@ -560,7 +568,7 @@ describe('runCalibration', () => {
       }),
       runSteps: async () => {
         did.push('checks')
-        return [passed]
+        return { checks: [passed], leftOut: [] }
       },
       redeploy: async () => {},
       earlier: () => [...saved],
@@ -570,8 +578,23 @@ describe('runCalibration', () => {
     }
     const go = () => runCalibration({ requests: ['reflections'], atOnce: 1 }, deps)
     const count = (what: string) => did.filter((one) => one.startsWith(what)).length
-    return { go, did, logs, saved, count }
+    return { go, did, logs, saved, count, deps }
   }
+
+  it('carries what was left out to the calibration', async () => {
+    const { go, logs, saved, deps } = calibrating()
+    deps.runSteps = async () => ({
+      checks: [passed],
+      leftOut: [{ id: 'staff-actions-closed', why: 'no change was sent' }],
+    })
+    await go()
+    expect(saved[0]!.leftOut).toEqual([
+      { id: 'staff-actions-closed', why: 'no change was sent' },
+    ])
+    expect(logs.join('\n')).toContain(
+      'left out: staff-actions-closed (no change was sent)',
+    )
+  })
 
   it('deploys, checks as a made app is checked, removes and saves each copy', async () => {
     const { go, did, logs, saved } = calibrating()

@@ -313,7 +313,9 @@ describe('whose failure an app not built is', () => {
 /** The words are `scenario.ts`'s: they are read off what it really answers. */
 describe('neverJudged', () => {
   const after = async (first: 'do' | 'redeploy') => {
-    const [came] = await runSteps({
+    const {
+      checks: [came],
+    } = await runSteps({
       request: {
         id: 'booking',
         words: '',

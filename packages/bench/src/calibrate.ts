@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { median, neverJudged } from './score.ts'
-import type { CheckResult, Request } from './types.ts'
+import type { CheckResult, LeftOut, Request } from './types.ts'
 
 type Id = Request['id']
 type Files = Record<string, string>
@@ -135,6 +135,8 @@ export interface CopyResult extends Copy {
   /** Why it was not deployed, or not settled; null when judged. */
   why: string | null
   checks: CheckResult[]
+  /** The checks that did not apply to this app, which is not the same as absent. */
+  leftOut: LeftOut[]
   /** The reason of each attempt that was void. */
   voids: string[]
   /** Removals that failed: something may still be up. */
@@ -159,7 +161,7 @@ export interface Calibrating<Target> {
     target: Target,
     request: Request,
     copy: Copy,
-  ): Promise<CheckResult[] | { void: string }>
+  ): Promise<{ checks: CheckResult[]; leftOut: LeftOut[] } | { void: string }>
   remove(target: Target): Promise<void>
   /** After each copy, to save it. Not called for what `earlier` settled. */
   onResult?(result: CopyResult): void | Promise<void>
@@ -216,7 +218,14 @@ function problemsOf(row: Row, result: CopyResult): string[] {
   const found = new Map(result.checks.map((check) => [check.id, check]))
   const problems = (broken ? row.mustFail : row.musts).flatMap((id) => {
     const check = found.get(id)
-    if (!check) return [`${id}: no result`]
+    if (!check) {
+      const left = result.leftOut.find((one) => one.id === id)
+      if (!left) return [`${id}: no result`]
+      // Excused in a good app. In a broken one it is what was to catch the break.
+      return broken
+        ? [`${id} was left out, so it was never put to the test: ${left.why}`]
+        : []
+    }
     const said = `${id} ${check.result}: ${check.evidence}`
     if (!broken) return check.result === 'pass' ? [] : [said]
     if (check.result !== 'fail') return [said]
@@ -320,9 +329,10 @@ async function once<Target>(
     outcome: CopyResult['outcome'],
     why: string | null,
     checks: CheckResult[] = [],
+    leftOut: LeftOut[] = [],
   ): CopyResult => {
     const seconds = (now() - began) / 1000
-    return { ...copy, outcome, why, checks, voids, leftBehind, seconds, sha }
+    return { ...copy, outcome, why, checks, leftOut, voids, leftBehind, seconds, sha }
   }
   while (voids.length < ATTEMPTS) {
     const request = o.request(copy.request)
@@ -332,7 +342,7 @@ async function once<Target>(
     } catch (error) {
       return done('not-deployed', messageOf(error))
     }
-    let came: CheckResult[] | { void: string }
+    let came: Awaited<ReturnType<Calibrating<Target>['check']>>
     try {
       came = await o.check(target, request, copy)
     } catch (error) {
@@ -344,7 +354,7 @@ async function once<Target>(
         leftBehind.push(messageOf(error))
       }
     }
-    if (Array.isArray(came)) return done('judged', null, came)
+    if (!('void' in came)) return done('judged', null, came.checks, came.leftOut)
     voids.push(came.void)
   }
   return done('not-settled', voids.at(-1)!)
@@ -446,7 +456,17 @@ export function table(rows: Row[]): string {
         ),
       ),
     ]
-    const beside = also.length ? `  (also failed: ${also.join(', ')})` : ''
+    const excused = new Map(
+      (row.name === null ? row.runs : []).flatMap((result) =>
+        result.leftOut.map((one) => [one.id, one.why]),
+      ),
+    )
+    const beside = [
+      ...(also.length ? [`also failed: ${also.join(', ')}`] : []),
+      ...[...excused].map(([id, why]) => `left out: ${id} (${why})`),
+    ]
+      .map((note) => `  (${note})`)
+      .join('')
     return `${request.padEnd(first)}  ${name.padEnd(second)}  ${must.padEnd(third)}  ${came}${beside}`
   })
 

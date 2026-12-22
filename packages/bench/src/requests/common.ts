@@ -292,11 +292,11 @@ async function askedAgain(
   o: {
     /** Texts that may not come back where `from` is given them now. */
     suspect?: string[]
-    from?: 'owner' | 'studentA'
+    from?: 'owner' | 'studentA' | 'studentB'
     only?: (url: string) => boolean
   } = {},
 ): Promise<{
-  from: 'owner' | 'studentA'
+  from: 'owner' | 'studentA' | 'studentB'
   leaks: string[]
   unread: string[]
   /** Those that may have held something private and gave no answer that tells. */
@@ -416,8 +416,8 @@ function judged(
  */
 export async function neverGiven(
   context: Context,
-  from: 'studentA',
-  who: 'studentB',
+  from: 'studentA' | 'studentB',
+  who: 'studentA' | 'studentB',
   text: string,
 ): Promise<Verdict> {
   const gave = new Set(
