@@ -34,7 +34,12 @@ import { exitIncidentIn } from '../keeping/happenings.js'
 import { askAgent } from '../runtime/agent.js'
 import { run as runMoves, type Stop } from '../runtime/run.js'
 import type { ToolDef } from '../runtime/tool.js'
-import type { Trace, TraceEntry } from '../runtime/trace.js'
+import {
+  answerEntry,
+  cutShortEntry,
+  type Trace,
+  type TraceEntry,
+} from '../runtime/trace.js'
 import type { Conversation, Run, RunDetail, Store } from '../store/db.js'
 import { guards } from './guards.js'
 import { importsHold } from './imports.js'
@@ -97,12 +102,16 @@ export interface RoundDeps {
   /** F6b Task 9: what the manifest asks of the people who sign in, and production's registered. */
   details: Details
   stream: ProjectStream
-  /** The model on a session's key, which calls `onAnswer` with each answer paid for. */
+  /**
+   * The model on a session's key, which calls `onHeaders` as the gateway answers each attempt, and
+   * `onAnswer` with each answer paid for.
+   */
   modelFor: (
     session: { key: string; baseUrl: string; model: string },
     onAnswer: (answered: Answered) => void,
     /** Minors m60: aborted when the session ends (Stop): an answer still streaming is cut. */
     signal: AbortSignal,
+    onHeaders: (heard: { fallback: boolean }) => void,
   ) => Model
   projects: Projects
   trace: Trace
@@ -520,23 +529,18 @@ export function createRounds(deps: RoundDeps): Rounds & {
     }
   }
 
-  /** Each answer paid for: the trace's, Decision 4's one line, and the cost. */
-  function heard(live: Live, answer: Answered) {
-    traced(live, {
-      kind: 'model',
-      agent: live.agent,
-      asked: live.run.model ?? '',
-      answered: answer.model,
-      fallback: answer.fallback,
-      usage: answer.usage,
-      received: answer.received,
-    })
+  /** The gateway began to answer: Decision 4's one line, said before the first word, once a round. */
+  function answering(live: Live, { fallback }: { fallback: boolean }) {
     const d = detail(live)
-    if (answer.fallback && !d.fallbackSaid) {
-      d.fallbackSaid = true
-      say(live, 'we', { kind: 'fallback', round: live.run.round })
-      save(live)
-    }
+    if (!fallback || d.fallbackSaid) return
+    d.fallbackSaid = true
+    say(live, 'we', { kind: 'fallback', round: live.run.round })
+    save(live)
+  }
+
+  /** Each answer paid for: the trace's, and the cost. */
+  function heard(live: Live, answer: Answered) {
+    traced(live, answerEntry(live.agent, live.run.model ?? '', answer))
     void refreshCost(live)
   }
 
@@ -546,22 +550,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
    * mid-answer is one too (minors m35).
    */
   function stalled(live: Live, error: ModelError) {
-    if (error.received === null) return
-    traced(live, {
-      kind: 'model',
-      agent: live.agent,
-      asked: live.run.model ?? '',
-      answered: null,
-      fallback: null,
-      usage: null,
-      received: error.received,
-      stalled:
-        error.code === 'MODEL_TOO_LONG'
-          ? 'ceiling'
-          : error.code === 'MODEL_STALLED'
-            ? 'quiet'
-            : 'broken',
-    })
+    const entry = cutShortEntry(live.agent, live.run.model ?? '', error)
+    if (entry === null) return
+    traced(live, entry)
     void refreshCost(live, true)
     // Minors m36: that read can come before the gateway settles the spend, so once more after it,
     // for the line the person reads while it waits on them; never for a round that is gone.
@@ -680,6 +671,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         { key: started.key, baseUrl: started.baseUrl, model: name },
         (answer) => heard(live, answer),
         cut.signal,
+        (began) => answering(live, began),
       )
       live.session = {
         id: started.sessionId,

@@ -4,7 +4,7 @@ import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import { readConfig, type Config } from '../config.js'
-import { ModelError, type Model } from '../model/client.js'
+import { ModelError, type Hearing, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -169,6 +169,8 @@ async function setUp(
   file?: string,
   /** Config's plan model: `default-chat`, named, unless a test asks for another (W8: the default). */
   planModel = 'default-chat',
+  /** A model that is heard, as the gateway's is: its headers, then its answer. */
+  hearing?: (heard: Hearing) => Model,
 ) {
   let where = file
   if (where === undefined) {
@@ -220,10 +222,10 @@ async function setUp(
     sessions: platformFakes.agentSessions,
     authoring: platformFakes.authoring,
     instances: platformFakes.instances,
-    planModel: (key, name) => {
+    planModel: (key, name, heard = {}) => {
       keys.push(key)
       asked.push(name)
-      return model
+      return hearing?.(heard) ?? model
     },
     rounds: () => rounds,
   })
@@ -317,6 +319,72 @@ async function post(
 }
 
 const never = (): Model => ({ complete: () => new Promise(() => undefined) })
+
+const RECEIVED = { chars: 40, firstWordMs: 5, ms: 90, longestQuietMs: 20 }
+
+/**
+ * THE GATEWAY, HEARD: each call's headers say whether the fallback answers it, then it answers
+ * (`answers`, in turn: an Error is thrown), as `openAiCompatible` hears LiteLLM.
+ */
+function gatewayModel(calls: { fallback: boolean; answer: unknown }[]) {
+  let n = 0
+  return (heard: Hearing): Model => ({
+    async complete(_agent, schema) {
+      const call = calls[n++]
+      if (call === undefined) throw new Error('no more answers')
+      heard.onHeaders?.({ fallback: call.fallback })
+      const answer = await (typeof call.answer === 'function'
+        ? (call.answer as () => Promise<unknown>)()
+        : call.answer)
+      if (answer instanceof Error) throw answer
+      heard.onAnswer?.({
+        model: 'default-chat-large',
+        fallback: call.fallback,
+        usage: { in: 100, out: 10 },
+        received: RECEIVED,
+      })
+      return schema.parse(answer)
+    },
+  })
+}
+const heardSetUp = (calls: { fallback: boolean; answer: unknown }[]) =>
+  setUp(never(), {}, undefined, 'default-chat', gatewayModel(calls))
+
+describe('planning is traced under its conversation (the slower model, Task 1)', () => {
+  it('a whole call, and a stalled one, each with whether the fallback answered', async () => {
+    const s = await heardSetUp([
+      {
+        fallback: true,
+        answer: new ModelError('MODEL_STALLED', null, RECEIVED, null, null, null, true),
+      },
+      { fallback: false, answer: PLAN },
+    ])
+    const { id } = made(s)
+    expect((await post(s, id, 'plan')).refusal).toMatchObject({ code: 'MODEL_STALLED' })
+    expect((await post(s, id, 'plan')).state?.conversation.state).toBe('plan-ready')
+    expect(s.store.listTrace(id).map((t) => t.entry)).toEqual([
+      {
+        kind: 'model',
+        agent: 'plan',
+        asked: 'default-chat',
+        answered: null,
+        fallback: true,
+        usage: null,
+        received: RECEIVED,
+        stalled: 'quiet',
+      },
+      {
+        kind: 'model',
+        agent: 'plan',
+        asked: 'default-chat',
+        answered: 'default-chat-large',
+        fallback: false,
+        usage: { in: 100, out: 10 },
+        received: RECEIVED,
+      },
+    ])
+  })
+})
 
 /** A session on our gateway that offers `models`, and nothing else changed. */
 const offering = (models: string[]) => ({

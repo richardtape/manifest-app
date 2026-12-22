@@ -87,7 +87,7 @@ create index if not exists runs_by_conversation on runs (conversation_id, round)
 -- F3 Decision 10: what happened in a run, never what was said: no prompt's text, no file's content, and
 -- nothing shaped like a credential (the store refuses one).
 create table if not exists trace (
-  run_id text not null,
+  run_id text not null,                -- a run's id; or, for work with no run (the plan), its conversation's
   seq integer not null,
   at text not null,
   entry text not null,                 -- JSON: a model call, a move and its guard's verdict, a platform call

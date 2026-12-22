@@ -298,6 +298,8 @@ describe('forgetApp (Decision 11)', () => {
         detail: null,
       })
       store.recordTrace(runId, { kind: 'platform', operation: 'deploy', named: words })
+      // The planner's calls are traced under the conversation itself (the slower model, Task 1).
+      store.recordTrace(conversation.id, { kind: 'model', agent: 'plan', asked: words })
       store.addQuestion({
         id: `q-${words}`,
         runId,

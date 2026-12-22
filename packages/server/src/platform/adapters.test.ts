@@ -973,6 +973,7 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
         },
         () => undefined,
         new AbortController().signal,
+        () => undefined,
       )
     expect(await firstWordWait(model)).toEqual({
       abortedAt: 120_000,
@@ -1011,6 +1012,37 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
         authorization: 'Bearer sk-test-plan',
       },
     ])
+  })
+
+  it("the slower model: a round's and the plan's model each say at the headers whether a fallback answers", async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: '{"said":"yes"}' } }] })}\n\ndata: [DONE]\n\n`,
+          { headers: { 'x-litellm-attempted-fallbacks': '1' } },
+        ),
+      ),
+    )
+    const heard: string[] = []
+    const ask = (model: Model) =>
+      model.complete('a', z.object({ said: z.string() }), [
+        { role: 'user', content: 'write it' },
+      ])
+    await ask(
+      roundModelFor(config)(
+        { key: 'sk-test', baseUrl: config.modelGateway, model: 'default-chat-large' },
+        () => heard.push('round answer'),
+        new AbortController().signal,
+        ({ fallback }) => heard.push(`round ${fallback}`),
+      ),
+    )
+    await ask(
+      planModelFor(config)('sk-test', 'default-chat-large', {
+        onHeaders: ({ fallback }) => heard.push(`plan ${fallback}`),
+        onAnswer: () => heard.push('plan answer'),
+      }),
+    )
+    expect(heard).toEqual(['round true', 'round answer', 'plan true', 'plan answer'])
   })
 
   it("the intake's model waits 60 s for a first word", async () => {

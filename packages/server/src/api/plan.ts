@@ -3,12 +3,13 @@ import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/ch
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
-import { ModelError, modelFor, type Model } from '../model/client.js'
+import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
+import { tracedModel, type Trace } from '../runtime/trace.js'
 import type { Conversation, Store } from '../store/db.js'
 import { guard } from './guard.js'
 import { intakeOf, pendingCorrection, planOf, type Said } from './intake-state.js'
@@ -110,6 +111,7 @@ export function registerPlan(
     authoring,
     instances,
     planModel,
+    trace,
     rounds,
     now = () => new Date(),
   }: {
@@ -123,7 +125,9 @@ export function registerPlan(
     /** A1: what the draft printed last, for their change's planner. */
     instances: DraftOutput
     /** The plan's model, by name, on an agent session's key and our own gateway. */
-    planModel: (key: string, model: string) => Model
+    planModel: (key: string, model: string, heard?: Hearing) => Model
+    /** The slower model: the planner's calls, kept under their conversation's id (it has no run). */
+    trace: Trace
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -227,6 +231,15 @@ export function registerPlan(
         ? config.planModel
         : modelFor(session.models)
       if (model === undefined) throw new Refused('PLAN_MODEL_NONE')
+      const planner = tracedModel(
+        model,
+        // Never a row for a conversation forgotten meanwhile (its app deleted: m144's rule).
+        (entry) => {
+          if (store.conversationById(conversation.id) !== undefined)
+            trace.record(conversation.id, entry)
+        },
+        (heard) => planModel(session.key, model, heard),
+      )
       const knowledgePack = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
@@ -249,7 +262,7 @@ export function registerPlan(
         next('writing')
         const read = text === null ? null : readPlanMarkdown(text)
         const change = await spending(token, () =>
-          writeChange(planModel(session.key, model), {
+          writeChange(planner, {
             current: read?.plan ?? null,
             currentText: text ?? '',
             settled: settledOf(read),
@@ -273,7 +286,7 @@ export function registerPlan(
       }
       next('writing')
       const plan = await spending(token, () =>
-        writePlan(planModel(session.key, model), {
+        writePlan(planner, {
           description: conversation.description,
           restatement: intake.understood?.restatement ?? conversation.description,
           answers: intake.answers,

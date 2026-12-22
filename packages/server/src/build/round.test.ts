@@ -149,12 +149,15 @@ type Script = Record<string, unknown[]>
 /**
  * THE MODEL, SCRIPTED, over every session: an answer that is an Error is thrown (the gateway's
  * refusal), anything else goes through the same parse, check and retry as a real answer. Each
- * answer is heard by the session's `onAnswer`, as the gateway's would be.
+ * answer is heard by the session's `onHeaders`, then its `onAnswer`, as the gateway's would be.
  */
 function scriptedModel(script: Script, fallback: (agent: string, n: number) => boolean) {
   const next = new Map<string, number>()
   const calls: { agent: string; messages: Message[] }[] = []
-  const bound = (onAnswer: (a: Answered) => void): Model => ({
+  const bound = (
+    onAnswer: (a: Answered) => void,
+    onHeaders: (heard: { fallback: boolean }) => void = () => undefined,
+  ): Model => ({
     complete(agent, schema, messages, check) {
       calls.push({ agent, messages })
       return answered(
@@ -162,6 +165,8 @@ function scriptedModel(script: Script, fallback: (agent: string, n: number) => b
           const index = next.get(agent) ?? 0
           next.set(agent, index + 1)
           const scriptedAnswer = (script[agent] ?? [])[index]
+          // The gateway's headers come before the first word, as they do from LiteLLM.
+          onHeaders({ fallback: fallback(agent, index) })
           if (scriptedAnswer === undefined) return new Promise(() => undefined)
           // A function is an answer the test holds until it says.
           const answer =
@@ -535,9 +540,12 @@ function harness(options: Options, file?: string, store0?: Store) {
     trace: storeTrace(store),
     now: () => new Date(),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
-    modelFor: (session, onAnswer, signal) => {
+    modelFor: (session, onAnswer, signal, onHeaders) => {
       models.push(session)
-      return options.modelFor?.(session, onAnswer, signal) ?? model.bound(onAnswer)
+      return (
+        options.modelFor?.(session, onAnswer, signal, onHeaders) ??
+        model.bound(onAnswer, onHeaders)
+      )
     },
   })
 
@@ -2518,6 +2526,43 @@ describe('the fallback (Rich: carry on, and say so; Decision 4)', () => {
   })
 })
 
+describe('the slower model: known at the headers', () => {
+  it('the sentence is there before the first move ends', async () => {
+    const thinking = held<unknown>()
+    const { h, id } = await startedRound({
+      script: { lead: [() => thinking.promise] },
+      fallback: () => true,
+    })
+    await until(
+      () => said(h, id).some((m) => m.kind === 'fallback'),
+      () => said(h, id),
+    )
+    // Not one move made, and the page is told: its thread, in a frame of the stream.
+    expect(h.store.latestRun(id)?.moves).toBe(0)
+    const last = h.frames.filter((f) => f.kind === 'state').at(-1)
+    expect(last?.kind === 'state' && last.thread.map((t) => t.kind)).toEqual(['fallback'])
+  })
+
+  it("a stalled call's trace says whether the fallback was answering it", async () => {
+    const received = { chars: 12, firstWordMs: 5, ms: 90, longestQuietMs: 85 }
+    const { h, id } = await startedRound({
+      script: {
+        lead: [new ModelError('MODEL_STALLED', null, received, null, null, null, true)],
+      },
+      fallback: () => true,
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(
+      h.store
+        .listTrace(h.store.latestRun(id)!.id)
+        .map((t) => t.entry as { kind: string })
+        .filter((e) => e.kind === 'model'),
+    ).toEqual([
+      expect.objectContaining({ answered: null, fallback: true, stalled: 'quiet' }),
+    ])
+  })
+})
+
 describe('a stall (F5 Decision 14, Review Focus 2)', () => {
   const RECEIVED: Received = {
     chars: 2_354,
@@ -2716,7 +2761,7 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
         agent: 'lead',
         asked: 'default-chat-large',
         answered: null,
-        fallback: null,
+        fallback: false,
         usage: null,
         received: {
           chars: partial.length,

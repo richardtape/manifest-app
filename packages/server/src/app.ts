@@ -26,6 +26,7 @@ import {
   openAiCompatible,
   ROUND_DEADLINES,
   type Answered,
+  type Hearing,
   type Model,
 } from './model/client.js'
 import { platformSignIn, type SignIn } from './platform/sign-in.js'
@@ -123,7 +124,7 @@ export function buildServer(
     /** F5b Task 5: the app's files, for Privacy answers, with its own token. */
     source?: Source
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
-    planModel?: (key: string, model: string) => Model
+    planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
     rounds?: RoundsOf
     /** F6: the keeper (D4); by default one that keeps nothing. Started once the line is. */
@@ -203,6 +204,7 @@ export function buildServer(
     authoring,
     instances,
     planModel,
+    trace: storeTrace(store),
     rounds,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
@@ -339,7 +341,7 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       },
     })
   }
-  return (session, onAnswer, signal) => {
+  return (session, onAnswer, signal, onHeaders) => {
     if (trimmed(session.baseUrl) !== trimmed(config.modelGateway))
       throw new Refused('MODEL_GATEWAY_REFUSED')
     return openAiCompatible({
@@ -347,6 +349,7 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       key: session.key,
       model: session.model,
       deadlines: ROUND_DEADLINES,
+      onHeaders,
       onAnswer,
       // Minors m60: Stop cuts an answer still streaming.
       signal,
@@ -368,13 +371,16 @@ export function roundSignInFor(config: Config): SignIn {
  * Against the mock, which has no model, the walk-through's plan (Decision 7): the mock's session
  * and its key are still asked for.
  */
-export function planModelFor(config: Config): (key: string, model: string) => Model {
+export function planModelFor(
+  config: Config,
+): (key: string, model: string, heard?: Hearing) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
     return () => walkthrough
   }
-  return (key, model) =>
+  return (key, model, heard = {}) =>
     openAiCompatible({
+      ...heard,
       baseUrl: config.modelGateway,
       key,
       model,

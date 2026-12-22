@@ -455,6 +455,8 @@ export function keepingStatements(
       inOneTransaction(() => {
         // Children first: what hangs on a run, the runs, what hangs on a conversation, then it.
         db.prepare(`delete from trace where run_id in (${RUNS_ON_APP})`).run(projectId)
+        // The planner's calls, kept under the conversation itself.
+        db.prepare(`delete from trace where run_id in (${ON_APP})`).run(projectId)
         db.prepare(`delete from questions where conversation_id in (${ON_APP})`).run(
           projectId,
         )

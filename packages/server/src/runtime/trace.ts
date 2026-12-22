@@ -1,4 +1,10 @@
-import type { Received } from '../model/client.js'
+import {
+  ModelError,
+  type Answered,
+  type Hearing,
+  type Model,
+  type Received,
+} from '../model/client.js'
 import type { Store } from '../store/db.js'
 
 /**
@@ -56,5 +62,80 @@ export function storeTrace(store: Store): Trace {
     record: (runId, entry) => store.recordTrace(runId, entry),
     list: (runId) =>
       store.listTrace(runId).map(({ at, entry }) => ({ ...(entry as ListedEntry), at })),
+  }
+}
+
+/** A whole answer, as the trace keeps it. */
+export function answerEntry(
+  agent: string,
+  asked: string,
+  answer: Answered,
+): Extract<TraceEntry, { kind: 'model' }> {
+  return {
+    kind: 'model',
+    agent,
+    asked,
+    answered: answer.model,
+    fallback: answer.fallback,
+    usage: answer.usage,
+    received: answer.received,
+  }
+}
+
+/** AN ANSWER CUT SHORT (F5 Decision 14): how much came and why it ended; null when it was not one. */
+export function cutShortEntry(
+  agent: string,
+  asked: string,
+  error: ModelError,
+): Extract<TraceEntry, { kind: 'model' }> | null {
+  if (error.received === null) return null
+  return {
+    kind: 'model',
+    agent,
+    asked,
+    answered: null,
+    fallback: error.fallback,
+    usage: null,
+    received: error.received,
+    stalled:
+      error.code === 'MODEL_TOO_LONG'
+        ? 'ceiling'
+        : error.code === 'MODEL_STALLED'
+          ? 'quiet'
+          : 'broken',
+  }
+}
+
+/**
+ * A MODEL WHOSE EVERY CALL IS TRACED (the slower model, Task 1), for the work that has no run: the
+ * opening questions and the plan, kept under their conversation's id. `make` is given what to tell,
+ * and `record` keeps it (or not: a conversation forgotten meanwhile).
+ */
+export function tracedModel(
+  asked: string,
+  record: (entry: TraceEntry) => void,
+  make: (heard: Hearing) => Model,
+  onHeaders: NonNullable<Hearing['onHeaders']> = () => undefined,
+): Model {
+  let asking = ''
+  const model = make({
+    onHeaders,
+    onAnswer: (answer) => record(answerEntry(asking, asked, answer)),
+  })
+  return {
+    async complete(agent, schema, messages, check) {
+      asking = agent
+      try {
+        return await model.complete(agent, schema, messages, check)
+      } catch (error) {
+        if (error instanceof ModelError) {
+          const cut = cutShortEntry(agent, asked, error)
+          if (cut !== null) record(cut)
+          if (error.reason !== null)
+            record({ kind: 'answer', agent, refused: error.reason })
+        }
+        throw error
+      }
+    },
   }
 }

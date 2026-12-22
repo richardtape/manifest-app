@@ -71,6 +71,11 @@ export class ModelError extends Error {
      * sentence, or a field's path and zod's code. OUR words, never the model's or the person's.
      */
     readonly reason: string | null = null,
+    /**
+     * WHETHER THE FALLBACK WAS ANSWERING (the slower model): from the headers of the attempt that
+     * ended here. Null when none came, or nothing answered: never guessed.
+     */
+    readonly fallback: boolean | null = null,
   ) {
     super(status === null ? code : `${code} (${status})`)
     this.name = 'ModelError'
@@ -197,6 +202,17 @@ export interface Answered {
   received: Received
 }
 
+/**
+ * WHAT A CALL IS HEARD TO DO (the slower model). `onHeaders` is told once an attempt, when the
+ * gateway answers and before the first word, so a person hears of a fallback at once: twice for
+ * one answer when the first was refused. A refusal tells neither.
+ */
+export interface Hearing {
+  onHeaders?: (heard: { fallback: boolean }) => void
+  /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
+  onAnswer?: (answered: Answered) => void
+}
+
 /** Decision 4: the most capable model a session lists, or none. */
 export function modelFor(listed: string[]): string | undefined {
   return ['default-chat-large', 'default-chat', 'default-chat-onprem'].find((name) =>
@@ -260,21 +276,21 @@ const ended = () =>
  * bills for what it streamed (S1: M2), and is never asked again here: that is the person's
  * Carry on, since a retry re-asks and re-pays.
  */
-export function openAiCompatible(options: {
-  baseUrl: string
-  key: string
-  model: string
-  fetch?: typeof fetch
-  /** The intake's and the plan's, unless a round's are given. */
-  deadlines?: Deadlines
-  /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
-  onAnswer?: (answered: Answered) => void
-  /**
-   * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
-   * for what streamed, as a stall is; one not yet sent is never sent.
-   */
-  signal?: AbortSignal
-}): Model {
+export function openAiCompatible(
+  options: {
+    baseUrl: string
+    key: string
+    model: string
+    fetch?: typeof fetch
+    /** The intake's and the plan's, unless a round's are given. */
+    deadlines?: Deadlines
+    /**
+     * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
+     * for what streamed, as a stall is; one not yet sent is never sent.
+     */
+    signal?: AbortSignal
+  } & Hearing,
+): Model {
   const {
     baseUrl,
     key,
@@ -282,6 +298,7 @@ export function openAiCompatible(options: {
     // m37: the global at the moment it asks, never the one when the model was made.
     fetch: send = (input, init) => globalThis.fetch(input, init),
     deadlines = ASKING_DEADLINES,
+    onHeaders,
     onAnswer,
     signal: outside,
   } = options
@@ -314,6 +331,8 @@ export function openAiCompatible(options: {
           const stopped = () => cut.abort()
           outside?.addEventListener('abort', stopped, { once: true })
           let chars = 0
+          /** Null until this attempt's headers come. */
+          let fallback: boolean | null = null
           let firstWordMs: number | null = null
           // W8: when the last chunk came once words or reasoning began, and the longest quiet since.
           let lastAt: number | null = null
@@ -330,17 +349,19 @@ export function openAiCompatible(options: {
           // To the first word from the request; then between words; and the whole.
           let quiet = setTimeout(() => stop('quiet'), deadlines.firstWordMs)
           const ceiling = setTimeout(() => stop('ceiling'), deadlines.ceilingMs)
+          const cutShort = (code: ModelCode) =>
+            new ModelError(code, null, received(), null, null, null, fallback)
           // Refused or cut: never the error itself, whose cause could carry the request, and
           // the request carries the key.
           const failed = (error: unknown, streaming = false): ModelError =>
             why === 'quiet'
-              ? new ModelError('MODEL_STALLED', null, received())
+              ? cutShort('MODEL_STALLED')
               : why === 'ceiling'
-                ? new ModelError('MODEL_TOO_LONG', null, received())
+                ? cutShort('MODEL_TOO_LONG')
                 : // Broken mid-answer: billed for what streamed, so say how much came (m35).
                   streaming &&
                     (!(error instanceof ModelError) || error.code === 'MODEL_UNREACHABLE')
-                  ? new ModelError('MODEL_UNREACHABLE', null, received())
+                  ? cutShort('MODEL_UNREACHABLE')
                   : error instanceof ModelError
                     ? error
                     : new ModelError('MODEL_UNREACHABLE')
@@ -369,6 +390,10 @@ export function openAiCompatible(options: {
               }
               throw refusal(response.status, payload)
             }
+            const fellBack =
+              Number(response.headers.get('x-litellm-attempted-fallbacks') ?? 0) > 0
+            fallback = fellBack
+            onHeaders?.({ fallback: fellBack })
             let content = ''
             let named: string | null = null
             let usage: Answered['usage'] = null
@@ -408,8 +433,7 @@ export function openAiCompatible(options: {
             }
             onAnswer?.({
               model: named,
-              fallback:
-                Number(response.headers.get('x-litellm-attempted-fallbacks') ?? 0) > 0,
+              fallback: fellBack,
               usage,
               received: received(),
             })

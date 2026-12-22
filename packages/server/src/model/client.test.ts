@@ -664,6 +664,55 @@ describe('openAiCompatible: which model answered (F3 Task 3, Decision 4)', () =>
   })
 })
 
+describe('openAiCompatible: a fallback is known at the headers (the slower model, Task 1)', () => {
+  /** Every hearing in order: its headers, then its answer. */
+  async function order(answers: Answer[]): Promise<string[]> {
+    const { baseUrl } = await gateway(answers)
+    const heard: string[] = []
+    await openAiCompatible({
+      baseUrl,
+      key: KEY,
+      model: 'default-chat-large',
+      onHeaders: ({ fallback }) => heard.push(`headers ${fallback}`),
+      onAnswer: ({ fallback }) => heard.push(`answer ${fallback}`),
+    })
+      .complete('a', Guess, MESSAGES)
+      .catch(() => undefined)
+    return heard
+  }
+
+  it.each([
+    ['1', true],
+    ['0', false],
+    [null, false],
+  ] as const)('a header of %s is %s, before the answer', async (header, fallback) => {
+    expect(await order([litellm(GOOD, 'default-chat-large', header)])).toEqual([
+      `headers ${fallback}`,
+      `answer ${fallback}`,
+    ])
+  })
+
+  it('once an attempt: the second may be answered by the other model', async () => {
+    expect(
+      await order([
+        litellm('not json', 'default-chat-large', '1'),
+        litellm(GOOD, 'default-chat-large', '0'),
+      ]),
+    ).toEqual(['headers true', 'answer true', 'headers false', 'answer false'])
+  })
+
+  it('a refusal has no answer to say it of, whatever its headers', async () => {
+    expect(
+      await order([
+        {
+          ...refused(500, 'server_error'),
+          headers: { 'x-litellm-attempted-fallbacks': '1' },
+        },
+      ]),
+    ).toEqual([])
+  })
+})
+
 /**
  * A RECORDING FETCH WHOSE ANSWER THE TEST STREAMS AT ITS OWN PACE (F5 Task 2), under fake timers:
  * the gateway's headers at once, then each chunk when the test says. Like the real fetch, an
@@ -736,7 +785,11 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     vi.useRealTimers()
   })
 
-  function asked(gateway: ReturnType<typeof paced>, onAnswer?: (a: Answered) => void) {
+  function asked(
+    gateway: ReturnType<typeof paced>,
+    onAnswer?: (a: Answered) => void,
+    onHeaders?: (heard: { fallback: boolean }) => void,
+  ) {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const model = openAiCompatible({
       baseUrl: 'http://gateway.test/v1',
@@ -745,6 +798,7 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
       fetch: gateway.fetch,
       deadlines: ROUND_DEADLINES,
       ...(onAnswer === undefined ? {} : { onAnswer }),
+      ...(onHeaders === undefined ? {} : { onHeaders }),
     })
     return model.complete('lead', Guess, MESSAGES).then(
       (value) => ({ value }),
@@ -845,6 +899,34 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
     await vi.advanceTimersByTimeAsync(60_000)
     expect(gateway.requests).toHaveLength(1)
     expect(heard).toEqual([])
+  })
+
+  it.each([
+    ['1', true],
+    ['0', false],
+  ] as const)(
+    'the slower model: headers of %s are heard before any word, and a stall after them says fallback %s',
+    async (header, fallback) => {
+      const gateway = paced({ 'x-litellm-attempted-fallbacks': header })
+      const heard: boolean[] = []
+      const result = asked(gateway, undefined, (h) => heard.push(h.fallback))
+      await vi.advanceTimersByTimeAsync(0)
+      // Not one word has come.
+      expect(heard).toEqual([fallback])
+      await vi.advanceTimersByTimeAsync(120_000)
+      const { error } = (await result) as { error: ModelError }
+      expect([error.code, error.fallback]).toEqual(['MODEL_STALLED', fallback])
+    },
+  )
+
+  it('the slower model: a stall before any headers has no fallback to say (null), however slow', async () => {
+    const gateway = paced()
+    gateway.silent()
+    const heard: boolean[] = []
+    const result = asked(gateway, undefined, (h) => heard.push(h.fallback))
+    await vi.advanceTimersByTimeAsync(120_000)
+    const { error } = (await result) as { error: ModelError }
+    expect([error.code, error.fallback, heard]).toEqual(['MODEL_STALLED', null, []])
   })
 
   it('m60: an outside signal (Stop) aborts the request mid-answer: what came counted, never asked again', async () => {
