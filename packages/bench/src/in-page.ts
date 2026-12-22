@@ -47,8 +47,10 @@ export function prepare(told: string): void {
     !/^_(self|parent|top)$/i.test(target) &&
     !document.querySelector(`iframe[name="${CSS.escape(target)}"]`)
   const base = () => document.querySelector<HTMLBaseElement>('base[target]')?.target
-  const here = (element: HTMLAnchorElement | HTMLAreaElement | HTMLFormElement) => {
-    if (elsewhere(element.target || base())) element.target = '_self'
+  // By the attribute, which a link in a drawing (SVG) has too.
+  const here = (element: Element) => {
+    if (elsewhere(element.getAttribute('target') || base()))
+      element.setAttribute('target', '_self')
   }
   // The window it answers is this one, so `w.location = …` and `w.document.write(…)` work.
   window.open = (url) => {
@@ -69,7 +71,7 @@ export function prepare(told: string): void {
     'click',
     (event) => {
       for (const one of event.composedPath())
-        if (one instanceof HTMLAnchorElement || one instanceof HTMLAreaElement) here(one)
+        if (one instanceof Element && one.matches('a, area')) here(one)
     },
     true,
   )
@@ -142,14 +144,6 @@ export function aim(this: Element): Acted {
         else over ??= hit
       }
     }
-  if (over && !open) {
-    // The outermost box of what covers it, whose words say what it is.
-    let whole: Element = over
-    while (whole.parentElement && !whole.parentElement.contains(this))
-      whole = whole.parentElement
-    const words = ((whole as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()
-    return { no: 'covered', by: words.slice(0, 80) }
-  }
   const box = this.getBoundingClientRect()
   let { x, y } = open ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   for (
@@ -161,32 +155,66 @@ export function aim(this: Element): Acted {
     x += outer.x + frame.clientLeft
     y += outer.y + frame.clientTop
   }
+  if (over && !open) {
+    // The outermost box of what covers it, whose words say what it is.
+    let whole: Element = over
+    while (whole.parentElement && !whole.parentElement.contains(this))
+      whole = whole.parentElement
+    const words = ((whole as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()
+    return { no: 'covered', by: words.slice(0, 80), at: { x, y } }
+  }
   return { at: { x, y } }
+}
+
+/** A corner of the window with nothing in it but the page, for a mouse that is to be out of the way. */
+export function corner(): { x: number; y: number } {
+  const [right, bottom] = [innerWidth - 2, innerHeight - 2]
+  const all = [
+    { x: right, y: bottom },
+    { x: 1, y: bottom },
+    { x: right, y: 1 },
+    { x: 1, y: 1 },
+  ]
+  const bare = (at: { x: number; y: number }) =>
+    document.elementFromPoint(at.x, at.y)?.matches('html, body') ?? true
+  return all.find(bare) ?? { x: right, y: bottom }
 }
 
 /** How a control looks, to be compared before and after a press. */
 export interface Looks {
   focused: boolean
-  /** The control, then what is in it. */
-  parts: string[]
+  /** The control, then what is in it; null for what an animation is moving. */
+  parts: (string | null)[]
   /** What the focus changes too: compared only when the focus is where it was. */
-  rings: string[]
+  rings: (string | null)[]
 }
 export function looks(this: Element): Looks {
   const focused = this.contains(this.ownerDocument.activeElement)
-  const parts: string[] = []
-  const rings: string[] = []
+  /** `background` of `backgroundColor`. */
+  const first = (name: string) => name.replace(/[A-Z].*/, '')
+  const parts: (string | null)[] = []
+  const rings: (string | null)[] = []
   for (const one of [this, ...[...this.querySelectorAll('*')].slice(0, 30)]) {
+    const driven = new Set<string>()
     for (const moving of one.getAnimations?.() ?? [])
       if ('transitionProperty' in moving) moving.finish()
+      else if (moving.effect instanceof KeyframeEffect)
+        for (const frame of moving.effect.getKeyframes())
+          for (const name of Object.keys(frame)) driven.add(first(name))
     const style = getComputedStyle(one)
     const aria = [...one.attributes]
       .filter((each) => /^(class|style|aria-.*)$/.test(each.name))
       .map((each) => `${each.name}=${each.value}`)
-    const { color, backgroundColor, backgroundImage } = style
-    parts.push([...aria, color, backgroundColor, backgroundImage].join())
+    const painted = (name: string, value: string) => (driven.has(name) ? null : value)
+    parts.push(
+      aria.join(),
+      painted('color', style.color),
+      painted('background', `${style.backgroundColor} ${style.backgroundImage}`),
+    )
     rings.push(
-      [style.borderColor, style.borderWidth, style.outline, style.boxShadow].join(),
+      painted('border', `${style.borderColor} ${style.borderWidth}`),
+      painted('outline', style.outline),
+      painted('box', style.boxShadow),
     )
   }
   return { focused, parts, rings }

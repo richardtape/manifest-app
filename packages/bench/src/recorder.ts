@@ -8,6 +8,13 @@
  * every `requestPaused` of its session itself. `Fetch` there also sees workers, frames of
  * other sites and downloads (measured); event streams and sockets come from `Network`.
  *
+ * ACCEPTED LIMITS, each with a record or plain to see, none a silent miss:
+ * - a long poll that starts afresh each time costs the full settling time at every step;
+ * - an answer in plain text still coming after 15 s is failed, and the page sees it fail;
+ * - a service worker's own fetches are recorded unread;
+ * - a shared worker's own requests are not seen: its script is recorded again, unread;
+ * - a frame from another site is recorded, and cannot be read as part of the page.
+ *
  * NEVER RECORDED: anything to or from the IdP, and the request body of its post back to the
  * app. They hold the password and the signed assertion.
  */
@@ -179,6 +186,11 @@ export class Recorder {
     for (const waits of [this.#inFlight, this.#reading])
       for (const id of waits.keys()) this.#background.add(id)
     return false
+  }
+
+  /** Something reached this person where we cannot see it: on record, unread. */
+  unseen(url: string): void {
+    this.#add({ url, status: 200, headers: '', body: null })
   }
 
   /** The page is now this document: nothing asked for by the one before will be waited for. */

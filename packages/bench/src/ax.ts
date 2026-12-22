@@ -33,20 +33,7 @@ export interface Snapshot {
     layout: { nodeIndex: number[]; styles: number[][] }
   }[]
 }
-export const STYLES = [
-  'display',
-  'cursor',
-  // What a choice shows itself by.
-  'background-color',
-  'background-image',
-  'border-top-color',
-  'border-top-width',
-  'color',
-  'outline-style',
-  'outline-color',
-  'box-shadow',
-  'font-weight',
-]
+export const STYLES = ['display', 'cursor']
 
 /** What the DOM knows of one element. */
 export interface Fact {
@@ -60,8 +47,7 @@ export interface Fact {
   /** For a field. */
   checked: boolean
   disabled: boolean
-  /** How it is painted, and the box it shares with others like it. */
-  paint: string
+  /** The box it shares with others like it. */
   among: number
 }
 
@@ -145,7 +131,6 @@ export function factsOf(snapshot: Snapshot): {
         labels: labelled < 0 ? null : (nodes.backendNodeId[labelled] as number),
         checked: checked.has(at),
         disabled: FIELDS.includes(tag) && disabled(at),
-        paint: (styles.get(at) ?? []).slice(2).join(),
         among: nodes.backendNodeId[among(at)] ?? 0,
       })
     })
@@ -210,9 +195,9 @@ export function pageText(
   facts: Map<number, Fact>,
   /** The trees of the frames in the page, by their iframe's element. */
   frames: Map<number, AxNode[]> = new Map(),
-  /** The element under the mouse, whose colours may only say so. */
-  hovered: number | null = null,
-): { text: string; controls: Control[] } {
+  /** How the page first drew what may be chosen (`drawn`): only what has changed is marked. */
+  first: ReadonlyMap<string, string[]> = new Map(),
+): { text: string; controls: Control[]; drawn: Map<string, string[]> } {
   // Node ids are per frame, so each node carries its own children.
   interface Node {
     ax: AxNode
@@ -241,7 +226,7 @@ export function pageText(
     return nodes[0] ? make(nodes[0]) : null
   }
   const root = build(tree)
-  if (!root) return { text: '', controls: [] }
+  if (!root) return { text: '', controls: [], drawn: new Map() }
 
   const property = (node: Node, name: string) =>
     node.ax.properties?.find((one) => one.name === name)?.value.value
@@ -342,7 +327,7 @@ export function pageText(
       ? ` value=${quote(value)}`
       : ''
   }
-  const odd = oddOnes()
+  const { odd, drawn } = chosenOnes()
   /** Options already printed, and the control they were printed with. */
   const printed = new Map<string, number>()
 
@@ -581,80 +566,66 @@ export function pageText(
   }
   walk(root, false)
   breakLine()
-  return { text: lines.join('\n'), controls }
+  return { text: lines.join('\n'), controls, drawn }
 
-  /** Those painted unlike the others of their kind beside them, as a chosen card or slot is. */
-  function oddOnes(): Map<number, string> {
+  /**
+   * Those that gained a class, a style or an aria state that others beside them lack, as a
+   * chosen card or slot does. What a page draws so from the start (stripes, a primary button)
+   * is no choice, and paint alone may be the mouse's. Known by their words and place, since a
+   * page may draw them all again to show the choice; when in doubt, nothing is said.
+   */
+  function chosenOnes(): { odd: Map<number, string>; drawn: Map<string, string[]> } {
     interface One {
       id: number
-      classes: string[]
-      own: string
-      all: string
-      /** It is no control by its role, so its looks are all it has. */
-      bare: boolean
+      words: string
+      marks: string[]
     }
     const groups = new Map<string, One[]>()
     every(root as Node, (node) => {
       const { fact } = node
       const id = node.ax.backendDOMNodeId
       if (!fact || id === undefined) return
-      const bare = kindOf(node) === null
-      if (bare ? !pressable(node) : !/^(button|link)$/.test(node.role)) return
+      if (kindOf(node) === null ? !pressable(node) : !/^(button|link)$/.test(node.role))
+        return
       const { attributes } = fact
-      const told = ['selected', 'checked', 'pressed', 'current'].map(
-        (key) => attributes[`aria-${key}`],
-      )
-      const own = [attributes['class'], attributes['style'], ...told].join('|')
-      const key = `${fact.among}|${fact.tag}`
-      const classes = (attributes['class'] ?? '').split(/\s+/).filter(Boolean)
-      const one = { id, classes, own, all: `${own}|${fact.paint}`, bare }
-      groups.set(key, [...(groups.get(key) ?? []), one])
-    })
-    const found = new Map<number, string>()
-    for (const group of groups.values()) {
-      const looks = new Map<string, One[]>()
-      for (const one of group) looks.set(one.all, [...(looks.get(one.all) ?? []), one])
-      if (looks.size < 2) continue
-      const [most = [], next = []] = [...looks.values()].sort(
-        (a, b) => b.length - a.length,
-      )
-      const usual = most.length > group.length / 2 ? most : null
-      // Of buttons, two that differ are only two buttons (Save, Cancel).
-      if (!usual && (looks.size > 2 || !group.every((one) => one.bare))) continue
-      const extra = (one: One, than: One[]) =>
-        one.classes.filter((name) => !than[0]?.classes.includes(name))
-      const mark = (ones: One[], than: One[]) => {
-        for (const one of ones) {
-          if (one.id === hovered && one.own === than[0]?.own) continue
-          const names = extra(one, than).slice(0, 3).join(' ')
-          found.set(one.id, `looks different${names ? `: ${names}` : ''}`)
-        }
-      }
-      if (usual)
-        mark(
-          group.filter((one) => !usual.includes(one)),
-          usual,
+      const marks = (attributes['class'] ?? '').split(/\s+/).filter(Boolean)
+      for (const [name, value] of Object.entries(attributes))
+        if (
+          name === 'style' ||
+          (/^aria-(selected|checked|pressed|current)$/.test(name) && value !== 'false')
         )
-      // One of each, or as many: the one with more to it is the odd one, if either is.
-      else if (
-        most[0] &&
-        extra(most[0], next).length === 0 &&
-        next[0] &&
-        extra(next[0], most).length > 0
+          marks.push(`${name}=${quote(value.slice(0, 60))}`)
+      const key = `${fact.among}|${fact.tag}`
+      groups.set(key, [...(groups.get(key) ?? []), { id, words: wordsOf(node), marks }])
+    })
+    const odd = new Map<number, string>()
+    const drawn = new Map<string, string[]>()
+    for (const [key, group] of groups) {
+      if (group.length < 2) continue
+      const place = `${key.split('|')[1]}|${group.map((one) => one.words).join('|')}`
+      const keys = group.map((_, at) => `${place}|${at}`)
+      group.forEach((one, at) => drawn.set(keys[at] as string, one.marks))
+      const before = keys.map((one) => first.get(one))
+      const gained = group.map((one, at) =>
+        one.marks.filter((mark) => {
+          if (!before[at] || before[at].includes(mark)) return false
+          // What most of the others had from the start is the plain look, come back to.
+          const others = before.filter((_, other) => other !== at)
+          const plain = others.filter((marks) => marks?.includes(mark)).length
+          return (
+            (group.length === 2 || plain <= others.length / 2) &&
+            group.some((other) => !other.marks.includes(mark))
+          )
+        }),
       )
-        mark(next, most)
-      else if (
-        next[0] &&
-        extra(next[0], most).length === 0 &&
-        most[0] &&
-        extra(most[0], next).length > 0
-      )
-        mark(most, next)
-      else {
-        mark(most, next)
-        mark(next, most)
-      }
+      // Of two that swapped, either could be the chosen one.
+      if (group.length === 2 && gained.every((marks) => marks.length > 0)) continue
+      group.forEach((one, at) => {
+        const marks = gained[at] ?? []
+        if (marks.length)
+          odd.set(one.id, `looks different: ${marks.slice(0, 3).join(' ')}`)
+      })
     }
-    return found
+    return { odd, drawn }
   }
 }

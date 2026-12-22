@@ -121,7 +121,7 @@ const PAGES: Record<string, string> = {
     <ul><li>Ann<li>Bob</ul><textarea aria-label=Text onkeyup="c.textContent = this.value.length + ' of 100'"></textarea><p id=c>0 of 100</p>
     <label>Answer <textarea onchange="fetch('/autosave', { method: 'POST', body: this.value })"></textarea></label>`,
   '/toast': `<h1>T</h1><button onclick="t.innerHTML = '<div role=alert>Slot is already taken</div>'; setTimeout(() => t.innerHTML = '', 3000)">Book</button>
-    <button onclick="t.innerHTML = '<p>words</p><div role=alert>Gone soon</div>'; setTimeout(() => t.innerHTML = '', 300); setTimeout(() => fetch('/quick'), 400)">Blink</button><div id=t></div>`,
+    <button onclick="t.innerHTML = '<p>words</p><div role=alert>Gone soon</div>'; setTimeout(() => t.innerHTML = '', 600); setTimeout(() => fetch('/quick'), 400)">Blink</button><div id=t></div>`,
   '/slow': `<h1>Slow</h1><script>fetch('/half')</script>`,
   '/abort': `<h1>Abort</h1><script>const c = new AbortController()
     fetch('/half', { signal: c.signal }).catch(() => {}); setTimeout(() => c.abort(), 200)</script>`,
@@ -137,6 +137,27 @@ const PAGES: Record<string, string> = {
     <button style="display:block;width:100%" onclick="over.style.display = 'block'">Wide</button>
     <nav><a href="#">Menu</a><ul><li><a href=/second>Sub</a></ul></nav>`,
   '/many': `<select multiple aria-label=Many onchange="out.textContent = 'now ' + [...this.selectedOptions].map((o) => o.value)"><option>A<option>B</select><p id=out></p>`,
+  '/hover': `<style>nav{position:relative;width:300px} nav ul{display:none;position:absolute;top:100%;left:0;margin:0;background:#eee;width:300px;height:200px;z-index:9} nav:hover ul{display:block}
+      .t{position:relative;display:inline-block} .t span{display:none;position:absolute;top:0;left:0;width:200px;height:100px;background:#ff0} .t:hover span{display:block}</style>
+    <nav><button>Weeks</button><ul><li><button onclick="out.textContent = 'week 4'">Week 4</button></ul></nav>
+    <button onclick="out.textContent = 'saved'">Save</button><p id=out></p><div style="height:300px"></div>
+    <div class=t><button onclick="n.textContent = +n.textContent + 1">Info</button><span>Tip words</span></div><p id=n>0</p>`,
+  '/chat': `<textarea aria-label=Msg onkeydown="if (event.key === 'Enter') { event.preventDefault(); out.textContent += '[sent:' + this.value + ']'; this.value = '' }"></textarea>
+    <form onsubmit="event.preventDefault(); out.textContent += '[form:' + q.value + ']'"><input id=q aria-label=Q value=kept></form><p id=out></p>
+    <input aria-label=Person oninput="setTimeout(() => { people.innerHTML = '<button>Ann Lee</button>' }, 100)" onblur="people.innerHTML = ''"><div id=people></div>`,
+  '/stripes': `<style>tr,.c{cursor:pointer} tr:nth-child(even){background:#eee} .c:hover{background:#ffd} .primary{background:blue}
+      @keyframes p{from{background:#fff}to{background:#f00}} .pulse{animation:p 1s infinite alternate}</style>
+    <table>${[1, 2, 3, 4, 5].map((n) => `<tr onclick="0"><td>Row ${n}`).join('')}</table>
+    <div><button class=primary>Save</button><button>Copy</button><button>Close</button></div>
+    <div>${[1, 2, 3].map((n) => `<div class=c onclick="0">Card ${n} <button onclick="event.stopPropagation()">Like ${n}</button></div>`).join('')}</div>
+    <div><button class=pulse>Pulse</button></div>
+    <div id=times></div><script>
+      let chosen = 'nine'
+      const draw = () => { times.innerHTML = ['nine', 'ten', 'noon'].map((at) => '<button class="' + (at === chosen ? 'slot on' : 'slot') + '" onclick="chosen=this.textContent;draw()">' + at + '</button>').join('') }
+      draw()</script>`,
+  '/windows': `<svg width=100 height=20><a href="/second?svg" target=_blank><text y=15>Drawn link</text></a></svg>
+    <button onclick="const a = document.createElement('a'); a.href = '/second?loose'; a.target = '_blank'; a.dispatchEvent(new MouseEvent('click'))">Loose</button>`,
+  '/shared': `<h1>Shared</h1><script>new SharedWorker('/shared.js')</script>`,
   '/leave': `<button>Here</button>
     <button onclick="location = 'http://localhost:' + location.port + '/crowd'">Leave</button>`,
   '/crowd': `<p id=out></p>${`<button aria-label=Other onclick="out.textContent = 'pressed'"></button>`.repeat(200)}`,
@@ -239,6 +260,7 @@ function answer(
     return say('image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0]))
   if (path === '/unlabelled') return say('application/octet-stream', 'canary-octet')
   if (path === '/empty') return void response.writeHead(204).end()
+  if (path === '/shared.js') return say('text/javascript', "fetch('/quick?shared')")
   if (path === '/worker.js') return say('text/javascript', "fetch('/quick?worker')")
   // Who is asking, by cookie; and pages that need a sign-in.
   if (path === '/be')
@@ -821,6 +843,93 @@ const groups: Record<string, () => Promise<void>> = {
       (error: Error) => error.message,
     )
     has('an app that is not there is thrown', nowhere, 'could not be opened')
+  },
+  async 'what hovering opened'() {
+    const { tab, ref } = await person('/hover')
+    await tab.do({ act: 'press', ref: await ref('"Weeks"') })
+    has(
+      'a menu under the mouse is used',
+      await tab.do({ act: 'press', ref: await ref('"Week 4"') }),
+      'week 4',
+    )
+    has(
+      'and closes for what is under it',
+      await tab.do({ act: 'press', ref: await ref('"Save"') }),
+      'saved',
+    )
+    await tab.do({ act: 'press', ref: await ref('"Info"') })
+    await tab.do({ act: 'press', ref: await ref('"Info"') })
+    has("a button's own tip does not block it", await tab.read(), '\n2')
+  },
+  async 'a last new line'() {
+    const { tab, ref } = await person('/chat')
+    await tab.do({ act: 'type', ref: await ref('"Msg"'), text: 'hello\n' })
+    const page = await tab.read()
+    report.check(
+      'is text in a text area, and no Enter',
+      page.includes('text area "Msg" = "hello\\n"') && !page.includes('sent:'),
+      page,
+    )
+    await tab.do({ act: 'type', ref: await ref('"Q"'), text: '\n' })
+    has('alone sends a field as it stands', await tab.read(), '[form:kept]')
+    await tab.do({ act: 'type', ref: await ref('"Q"'), text: 'new\n' })
+    has('is Enter after the text', await tab.read(), '[form:new]')
+    await tab.do({ act: 'type', ref: await ref('"Person"'), text: 'An' })
+    await tab.do({ act: 'wait', seconds: 1 })
+    has('waiting does not leave the field', await tab.read(), 'button "Ann Lee"')
+  },
+  async 'looks that no one chose'() {
+    const { tab, ref } = await person('/stripes')
+    const like = await tab.do({ act: 'press', ref: await ref('"Like 2"') })
+    const page = await tab.read()
+    report.check(
+      'stripes, a hovered card and a primary button are not marked',
+      !page.includes('looks different') && !like.includes('looks different'),
+      page,
+    )
+    const pulse = await tab.do({ act: 'press', ref: await ref('"Pulse"') })
+    report.check('an animation is no change', !pulse.includes('look changed'), pulse)
+    await tab.do({ act: 'press', ref: await ref('"noon"') })
+    const chosen = await tab.read()
+    report.check(
+      'a chosen button is, though the page drew it anew',
+      chosen.includes('button "noon" (looks different: on)') &&
+        chosen.split('looks different').length === 2,
+      chosen,
+    )
+  },
+  async 'windows and shared workers'() {
+    const { tab, ref, traffic } = await person('/windows')
+    has(
+      'a link in a drawing opens here',
+      await tab.do({ act: 'press', ref: await ref('"Drawn link"') }),
+      'Now at',
+      '/second?svg',
+    )
+    await tab.do({ act: 'open', path: '/windows' })
+    has(
+      'a window we could not keep here is told',
+      await tab.do({ act: 'press', ref: await ref('"Loose"') }),
+      'new window',
+      '/second?loose',
+    )
+    report.check(
+      'and on record, unread',
+      traffic.unread('studentA').some((one) => one.url.endsWith('/second?loose')),
+    )
+    const { targetInfos } = await chrome.send<{ targetInfos: { url: string }[] }>(
+      'Target.getTargets',
+    )
+    report.check('and closed', !targetInfos.some((one) => one.url.endsWith('?loose')))
+    const shared = await person('/shared')
+    report.check(
+      'a shared worker leaves an unread record',
+      shared.traffic.unread('studentA').some((one) => one.url.endsWith('/shared.js')),
+    )
+    report.check(
+      "and none of another person's",
+      !traffic.list('studentA').some((one) => one.url.endsWith('/shared.js')),
+    )
   },
   async 'a page of another site'() {
     const { tab, ref } = await person('/leave')

@@ -20,6 +20,7 @@ import {
 import {
   aim,
   choose,
+  corner,
   fill,
   held,
   leaveField,
@@ -105,6 +106,8 @@ interface News {
   refused: string[]
   signIn: string | null
   asksFile: boolean
+  /** Where a window went that could not be kept in this tab. */
+  windows: string[]
   /** Lines the page showed while it settled, at the address it had then. */
   passing: { url: string; line: Line }[]
   lookChanged: boolean
@@ -115,6 +118,7 @@ const nothingNew = (): News => ({
   refused: [],
   signIn: null,
   asksFile: false,
+  windows: [],
   passing: [],
   lookChanged: false,
 })
@@ -124,6 +128,8 @@ interface View {
   title: string
   text: string
   controls: Control[]
+  /** How what may be chosen is drawn. */
+  drawn: Map<string, string[]>
   /** It is the IdP's page, not the app's. */
   signIn?: boolean
 }
@@ -190,6 +196,12 @@ export class Tab {
   #news = nothingNew()
   #downloads = new Map<string, { name: string; mine: boolean; path: string | null }>()
   #pressed = 0
+  /** How the page first drew what may be chosen, and which page that was. */
+  #drawn = { page: '', first: new Map<string, string[]>() }
+  /** Windows that opened beside this tab, and how many are still to be closed. */
+  #windows = new Map<string, string>()
+  #opening = ''
+  #closing = 0
   /** The control that was pressed when the page asked for a file, and the field it is for. */
   #asksFile: { by: number; field: number } | null = null
   #made = 0
@@ -231,7 +243,7 @@ export class Tab {
     const tab = new Tab(options, page, recorder, targetId)
     chrome.on((event) => {
       if (event.sessionId === page.sessionId) tab.#onPage(event.method, event.params)
-      else if (event.sessionId === undefined) tab.#onDownload(event.method, event.params)
+      else if (event.sessionId === undefined) tab.#onBrowser(event.method, event.params)
     })
     await page.send('Runtime.addBinding', { name: TOLD })
     await page.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -245,6 +257,7 @@ export class Tab {
       downloadPath: tab.#files,
       eventsEnabled: true,
     })
+    await chrome.send('Target.setDiscoverTargets', { discover: true })
     await page.setWidth(1280)
     await tab.do({ act: 'open', path: '/' })
     if (tab.#unopened) throw new Error(tab.#unopened)
@@ -263,6 +276,7 @@ export class Tab {
       return `${url}\n${title}\n\n${await this.#unstick()}`
     }
     this.#controls = view.controls
+    this.#remember(view)
     const { url, title, text } = view
     const whole = `${url}\n${title}\n\n${text || '(the page is empty)'}`
     if (whole.length <= LONGEST_READ) {
@@ -295,6 +309,7 @@ export class Tab {
     let did = ''
     try {
       const before = await this.#look()
+      this.#remember(before)
       const done = await this.#act(act)
       if (done.no !== undefined) return done.no
       did = done.did
@@ -302,6 +317,7 @@ export class Tab {
       if (done.look && (await this.#looksNew(done.look))) this.#news.lookChanged = true
       await this.#passSignIn()
       const after = await this.#look()
+      this.#remember(after)
       return [did, ...this.#told(), this.#change(before, after, act)]
         .filter(Boolean)
         .join(' ')
@@ -381,7 +397,8 @@ export class Tab {
     // `look`: what was pressed, and how it looked.
     | { no?: undefined; did: string; look?: { on: string; was: Looks } }
   > {
-    if (act.act === 'open' || act.act === 'back' || act.act === 'wait')
+    // Not to wait: a person who waits stays in the field, and a list of suggestions stays open.
+    if (act.act === 'open' || act.act === 'back')
       if (await this.#bound(this.#page.run(leaveField)).catch(notStuck))
         await this.#settle()
     switch (act.act) {
@@ -466,11 +483,10 @@ export class Tab {
 
     if (act.act === 'press') {
       this.#pressed = control.node
-      const aimed = await this.#call(on, aim, [])
+      const aimed = await this.#aim(on)
       if (aimed?.no) return { no: why(aimed) }
       // The real mouse, so that a menu that opens under it opens.
-      if (aimed?.at)
-        await this.#send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...aimed.at })
+      if (aimed?.at) await this.#mouse(aimed.at)
       const was = await this.#call(on, looks, [])
       const acted = await this.#call(on, press, [])
       if (acted?.no) return { no: why(acted) }
@@ -493,16 +509,20 @@ export class Tab {
       const enter = acted.type !== '' && act.text.endsWith('\n')
       const text = enter ? act.text.slice(0, -1) : act.text
       // The keys around it, for a page that listens to those; they put in no text themselves.
-      const last = text.at(-1) ?? 'Backspace'
-      const key = {
-        key: last === '\n' ? 'Enter' : last,
-        windowsVirtualKeyCode: /^[a-z0-9 ]$/i.test(last)
-          ? last.toUpperCase().charCodeAt(0)
-          : ({ Backspace: 8, '\n': 13 }[last] ?? 0),
+      // Never Enter, which sends many a message box; a field that was emptied had Backspace.
+      const last = act.text === '' ? 'Backspace' : text.replaceAll('\n', '').at(-1)
+      const press = async (type: string) => {
+        if (last === undefined) return
+        const code = last === 'Backspace' ? 8 : last.toUpperCase().charCodeAt(0)
+        await this.#send('Input.dispatchKeyEvent', {
+          type,
+          key: last,
+          windowsVirtualKeyCode: code === 8 || /^[a-z0-9 ]$/i.test(last) ? code : 0,
+        })
       }
-      await this.#send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
+      await press('rawKeyDown')
       if (text) await this.#send('Input.insertText', { text })
-      await this.#send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+      await press('keyUp')
       if (enter) {
         for (const type of ['keyDown', 'keyUp'])
           await this.#send('Input.dispatchKeyEvent', {
@@ -519,6 +539,29 @@ export class Tab {
     return {
       did: `Typed into ${name}.${typeof holds === 'string' ? ` It now holds "${holds}".` : ''}`,
     }
+  }
+
+  #mouse(at: { x: number; y: number }): Promise<unknown> {
+    return this.#send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at })
+  }
+
+  /**
+   * Where to press it. What covers it may be a menu or a tip that is open only because the
+   * mouse is where the last press left it: so the mouse goes to the control, then out of the way.
+   */
+  async #aim(on: string): Promise<Acted | undefined> {
+    let aimed = await this.#call(on, aim, [])
+    for (const where of ['there', 'away']) {
+      if (aimed?.no !== 'covered' || !aimed.at) break
+      await this.#mouse(
+        where === 'there' ? aimed.at : await this.#bound(this.#page.run(corner)),
+      )
+      for (let looks = 0; looks < 5 && aimed?.no === 'covered'; looks++) {
+        await sleep(100)
+        aimed = await this.#call(on, aim, [])
+      }
+    }
+    return aimed
   }
 
   /** A file holding `text`, handed to a file field as a person's choice of one is. */
@@ -602,6 +645,7 @@ export class Tab {
             title,
             text: 'This is the CWL sign-in page. You are not signed in, and you go no further than this.',
             controls: [],
+            drawn: new Map(),
             signIn: true,
           }
         const { facts, frames } = factsOf(
@@ -618,7 +662,9 @@ export class Tab {
           ).nodes
         const inside = new Map<number, AxNode[]>()
         for (const [element, frame] of frames) inside.set(element, await tree(frame))
-        return { url, title, ...pageText(await tree(), facts, inside, this.#pressed) }
+        const page = url.split('#')[0] ?? ''
+        if (this.#drawn.page !== page) this.#drawn = { page, first: new Map() }
+        return { url, title, ...pageText(await tree(), facts, inside, this.#drawn.first) }
       } catch (error) {
         // Between two documents there is nothing to read yet.
         if (error instanceof Stuck || !wentAway(error) || tries >= 5) throw error
@@ -627,15 +673,23 @@ export class Tab {
     }
   }
 
+  /** What is seen for the first time is how the page draws it. */
+  #remember({ url, drawn }: View): void {
+    if (this.#drawn.page !== url.split('#')[0]) return
+    for (const [key, marks] of drawn)
+      if (!this.#drawn.first.has(key)) this.#drawn.first.set(key, marks)
+  }
+
   // ---- what came of it ----
 
   #told(): string[] {
-    const { dialogs, files, refused, signIn: signed, asksFile } = this.#news
+    const { dialogs, files, refused, signIn: signed, asksFile, windows } = this.#news
     const different = [...new Set(dialogs)]
     const more = dialogs.length - Math.min(different.length, 3)
     return [
       ...different.slice(0, 3),
       more > 0 ? `(${more} more dialogs.)` : '',
+      ...windows.map((url) => `A new window opened at ${url}, and was closed.`),
       ...files.map((name) => `The file "${name}" was downloaded.`),
       refused.length
         ? `The browser did not accept: ${[...new Set(refused)].join('; ')}.`
@@ -710,8 +764,8 @@ export class Tab {
   async #looksNew({ on, was }: { on: string; was: Looks }): Promise<boolean> {
     const is = await this.#call(on, looks, [])
     if (!is) return false
-    const other = (a: string[], b: string[]) =>
-      a.some((one, at) => at in b && b[at] !== one)
+    const other = (a: (string | null)[], b: (string | null)[]) =>
+      a.some((one, at) => one !== null && b[at] != null && b[at] !== one)
     return (
       other(was.parts, is.parts) ||
       (was.focused === is.focused && other(was.rings, is.rings))
@@ -748,7 +802,8 @@ export class Tab {
     await this.#recorder.settled()
     while (
       Date.now() < until &&
-      [...this.#downloads.values()].some((one) => one.mine && !one.path)
+      (this.#closing > 0 ||
+        [...this.#downloads.values()].some((one) => one.mine && !one.path))
     )
       await sleep(50)
   }
@@ -787,6 +842,7 @@ export class Tab {
         // Chrome may give the next page's elements the same numbers.
         this.#controls = []
         this.#asksFile = null
+        this.#drawn = { page: '', first: new Map() }
         return this.#recorder.committed(frame.loaderId)
       }
       case 'Page.javascriptDialogOpening':
@@ -795,6 +851,9 @@ export class Tab {
           String(params['message']),
           String(params['defaultPrompt'] ?? ''),
         )
+      case 'Page.windowOpen':
+        this.#opening = String(params['url'])
+        return
       case 'Page.fileChooserOpened':
         this.#asksFile = { by: this.#pressed, field: Number(params['backendNodeId']) }
         this.#news.asksFile = true
@@ -818,6 +877,48 @@ export class Tab {
     this.#page
       .send('Page.handleJavaScriptDialog', { accept: true, promptText: given })
       .catch(() => undefined)
+  }
+
+  #onBrowser(method: string, params: Record<string, unknown>): void {
+    if (!method.startsWith('Target.')) return this.#onDownload(method, params)
+    const info = params['targetInfo'] as
+      | {
+          targetId: string
+          type: string
+          subtype?: string
+          url: string
+          browserContextId?: string
+        }
+      | undefined
+    if (!info || info.browserContextId !== this.#page.browserContextId) return
+    const known = this.#windows.has(info.targetId)
+    if (info.type === 'shared_worker' && !known) {
+      this.#windows.set(info.targetId, info.url)
+      this.#recorder.unseen(info.url)
+    }
+    // Not this tab, nor a page Chrome only prepares.
+    if (info.type !== 'page' || info.subtype || info.targetId === this.#targetId) return
+    this.#windows.set(info.targetId, info.url)
+    if (!known) void this.#closeWindow(info.targetId).catch(() => undefined)
+  }
+
+  /** A window that opened all the same: what it was served was not seen, so that is on record. */
+  async #closeWindow(targetId: string): Promise<void> {
+    this.#closing++
+    try {
+      const address = () =>
+        [this.#windows.get(targetId), this.#opening].find((url) =>
+          /^https?:/.test(url ?? ''),
+        )
+      for (let tries = 0; tries < 20 && !address(); tries++) await sleep(50)
+      const url = address() ?? 'about:blank'
+      this.#opening = ''
+      this.#recorder.unseen(url)
+      this.#news.windows.push(url)
+      await within(ANSWER_MS, this.#o.chrome.send('Target.closeTarget', { targetId }))
+    } finally {
+      this.#closing--
+    }
   }
 
   #onDownload(method: string, params: Record<string, unknown>): void {

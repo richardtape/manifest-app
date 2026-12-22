@@ -36,7 +36,6 @@ function read(...parts: Part[]) {
       labels: null,
       checked: false,
       disabled: false,
-      paint: '',
       among: 0,
       ...part.fact,
     })
