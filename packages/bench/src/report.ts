@@ -4,11 +4,15 @@
  * from outside. Every word from an app, a model or a person goes through `esc`.
  */
 import { relative, resolve, sep } from 'node:path'
+import { RESTS } from './rests-on.ts'
 import {
+  checksPassed,
   counted,
   countOf,
   median,
   neverJudged,
+  spent,
+  stuckAt,
   summarise,
   works,
   type Count,
@@ -135,7 +139,10 @@ function stops(app: AppResult): string[] {
   return [...causes].map(([evidence, checks]) => {
     // `scenario.ts`'s words for a step that did not pass; else they are the reason itself.
     const step = /^not reached: (\S+) \(it ended \w+: ([\s\S]*)\)$/.exec(evidence)
-    const cause = step ? `at ${step[1]}: ${step[2]}` : `: ${evidence}`
+    const stuck = stuckAt({ ...app, checks })
+      ? ', which the checker could not finish'
+      : ''
+    const cause = step ? `at ${step[1]}${stuck}: ${step[2]}` : `: ${evidence}`
     const one = checks.length === 1
     const counts = checks.some((check) => check.must)
       ? `. ${one ? 'It still counts' : 'They still count'} against the app`
@@ -302,6 +309,40 @@ function questions(app: AppResult): string {
   return `<details${unfit ? ' open' : ''}><summary>${summary}</summary><table class="asked"><thead><tr><th scope="col">Question</th><th scope="col">Answer given</th></tr></thead><tbody>${rows}</tbody></table></details>`
 }
 
+/** Failed checks that rest on what the instructor tells only if asked, and whether it was. */
+function restsOf(app: AppResult): string {
+  const items = RESTS[app.request].flatMap(({ fact, steps, asks }) => {
+    const failed = app.checks
+      .filter(
+        (one) => one.result === 'fail' && !neverJudged(one) && steps.includes(one.id),
+      )
+      .map((one) => `“${one.says}”`)
+    // A set-up that the checker could not finish says nothing of the app.
+    const stop = app.checks.filter(neverJudged).flatMap(({ evidence }) => {
+      const id = /^not reached: (\S+) \(it ended fail: /.exec(evidence)?.[1]
+      return id !== undefined && steps.includes(id) ? [id] : []
+    })[0]
+    if (stop) failed.push(`the set-up ${stop}, which stopped the app,`)
+    if (!failed.length) return []
+    const asked = app.asked.filter((one) =>
+      asks.test([one.ask, ...(one.choices ?? [])].join(' ')),
+    )
+    const came = asked.length
+      ? asked
+          .map(
+            ({ ask, answer }) =>
+              `It asked “${ask}”, and was ${answer === null ? 'given no answer' : `told “${answer}”`}.`,
+          )
+          .join(' ')
+      : 'The product did not ask about it.'
+    const what = `${failed.join(' and ')} ${failed.length > 1 ? 'rest' : 'rests'} on “${fact}”`
+    return [`<li>${esc(capital(what))}. ${esc(came)}</li>`]
+  })
+  return items.length
+    ? `<h4>Failed on a fact given only if asked</h4><ul>${items.join('')}</ul>`
+    : ''
+}
+
 function article(placed: Placed, many: boolean, dir: string): string {
   const { app, run } = placed
   const reason = why(app)
@@ -310,6 +351,7 @@ function article(placed: Placed, many: boolean, dir: string): string {
     : 'not measured'
   const facts: [string, string][] = [
     ['Address name', esc(app.slug)],
+    ['Conversation', app.conversationId ? esc(app.conversationId) : 'not recorded'],
     ['Starter', app.starter === null ? 'not recorded' : esc(app.starter)],
     ['Retries', String(app.retries)],
     ['It said it could not', app.cannot === null ? 'nothing' : esc(app.cannot)],
@@ -327,7 +369,7 @@ ${reason ? `<p class="why">${esc(reason)}</p>` : ''}${stopShots(app, dir)}
 <dl>${facts.map(([term, value]) => `<div><dt>${term}</dt> <dd>${value}</dd></div>`).join('')}</dl>
 <h4>Checks</h4>
 ${checksOf(placed, dir)}
-${setUpOf(app, dir)}
+${restsOf(app)}${setUpOf(app, dir)}
 <h4>Questions</h4>
 ${questions(app)}
 <p class="back"><a href="#top">Back to the top</a></p>
@@ -377,7 +419,41 @@ function bar(run: RunFile, runs: RunFile[]): string {
   return `<p class="warning">${name}<strong>Warning:</strong> The checker ${what} for these checks. ${UNRELIABLE}</p>`
 }
 
-function headline(runs: RunFile[]): string {
+const ENDED: Record<NonNullable<RunFile['ended']>, string> = {
+  finished: 'The run finished.',
+  'stopped by hand': 'The run was stopped by hand.',
+  budget: 'The run was stopped: a budget was spent.',
+  "the day's limit": "The run was stopped: the day's limit was reached.",
+  'max-usd': 'The run was stopped: it had reached its --max-usd.',
+}
+
+/** How much of what was planned the scores are of. */
+function extent(run: RunFile, runs: RunFile[]): string {
+  const name = runs.length > 1 ? `${runName(run, runs)}: ` : ''
+  const said =
+    run.planned === undefined
+      ? 'How many apps were planned, and how the run ended, was not recorded.'
+      : `${plural(run.planned, 'app was', 'apps were')} planned, and ${counted(run.apps).length} came to a result. ${run.ended ? ENDED[run.ended] : 'The file does not say how the run ended: it was cut short, or is still going.'}`
+  const short = run.planned !== undefined && run.ended !== 'finished'
+  return `<p${short ? ' class="warning"' : ''}>${esc(name + said)}</p>`
+}
+
+const STUCK = 'The checker could not finish a set-up step: read it'
+
+/** The apps so stopped, each linked to: the fault may be the app's or the checker's. */
+function stuckApps(apps: Placed[], many: boolean): string[] {
+  return apps.flatMap((placed) => {
+    const at = placed.app.outcome === 'void' ? null : stuckAt(placed.app)
+    return at
+      ? [
+          `<li><a href="#${placed.id}">${esc(named(placed, many))}: the checker could not finish the set-up step “${esc(at.id)}”</a><p class="evidence">${esc(at.evidence)}</p></li>`,
+        ]
+      : []
+  })
+}
+
+function headline(runs: RunFile[], apps: Placed[], many: boolean): string {
+  const stuck = stuckApps(apps, many)
   const voids = (run: RunFile) => summarise(run).voids.length
   return section(
     'works',
@@ -402,7 +478,8 @@ function headline(runs: RunFile[]): string {
             ),
           ),
       ],
-    ])}<p class="noise">${NOISE}</p>${runs.map((run) => bar(run, runs)).join('')}<p>An app works when every required check passed.</p>`,
+      [STUCK, (run) => said(countOf(counted(run.apps), (app) => stuckAt(app) !== null))],
+    ])}<p class="noise">${NOISE}</p>${runs.map((run) => extent(run, runs) + bar(run, runs)).join('')}<p>An app works when every required check passed. Some required checks rest on a fact the instructor gives only if asked (one booking each, or that a student can cancel), so an app can fail them because our product never asked: each app below says which, and whether it did.</p>${stuck.length ? `<h3>${STUCK}</h3><p>These do not count as working. The app may be at fault, or the checker.</p><ul>${stuck.join('')}</ul>` : ''}`,
   )
 }
 
@@ -463,17 +540,77 @@ const AFTER_DOUBT = /\(the set-up "[^"]*" was accepted without proof: [\s\S]*\)$
 
 /** The verdicts a person has to settle: each check once, whichever way it is in doubt. */
 function unseen(apps: Placed[], many: boolean): string {
-  const items = found(apps, many, (placed) => {
+  const doubtful = found(apps, many, (placed) => {
     const invented = new Set(scored('notShown')(placed))
     return placed.app.checks.filter(
       (check) =>
         !neverJudged(check) && (invented.has(check) || AFTER_DOUBT.test(check.evidence)),
     )
   })
+  const items = [...stuckApps(apps, many), ...doubtful]
   return section(
     'unseen',
     'To read for yourself',
-    `<p>Either a failure quotes words that were on no page the checker read, so the quotation may be invented; or a set-up before the check was accepted without proof, so the app may not be at fault.</p>${list(items, 'None.')}`,
+    `<p>The checker could not finish a set-up step; or a failure quotes words that were on no page the checker read, so the quotation may be invented; or a set-up before the check was accepted without proof, so the app may not be at fault.</p>${list(items, 'None.')}`,
+  )
+}
+
+/** One check in one run's apps: how often it passed, and where it did not. */
+function checkCell(apps: Placed[], id: string): string {
+  const all = apps.flatMap((one) => {
+    const check = one.app.checks.find((check) => check.id === id)
+    return check ? [{ one, check }] : []
+  })
+  if (!all.length) return 'not checked'
+  const rest = all.filter(({ check }) => check.result !== 'pass')
+  const links = rest.map(
+    ({ one, check }) =>
+      `<li><a href="#${checkId(one, check)}">run ${one.app.run}</a> ${RESULTS[told(check)].toLowerCase()}</li>`,
+  )
+  return `${said({ n: all.length - rest.length, of: all.length })}${links.length ? `<ul class="plain">${links.join('')}</ul>` : ''}`
+}
+
+/** The second score: it tells a near miss from a disaster. */
+function checks(runs: RunFile[], apps: Placed[]): string {
+  const live = apps.filter(({ app }) => app.outcome !== 'void')
+  const seen = new Map<string, { app: AppResult; check: CheckResult }>()
+  for (const { app } of live)
+    for (const check of app.checks) {
+      const key = `${app.request} ${check.id}`
+      if (!seen.has(key)) seen.set(key, { app, check })
+    }
+  const rows = [...seen.values()].map(({ app: { request }, check }) => {
+    const twin = [...seen.values()].some(
+      (one) =>
+        one.app.request === request &&
+        one.check.says === check.says &&
+        one.check.id !== check.id,
+    )
+    return [
+      `${REQUESTS[request]}: ${esc(check.says)}${twin ? ` <span class="kind">(${esc(check.id)})</span>` : ''}${check.must ? '' : ' <span class="kind">(not required)</span>'}`,
+      ...runs.map((_, runAt) =>
+        checkCell(
+          live.filter((one) => one.runAt === runAt && one.app.request === request),
+          check.id,
+        ),
+      ),
+    ]
+  })
+  return section(
+    'checks',
+    'Checks passed',
+    `${byRun(runs, 'Count', [
+      ['Checks passed', (run) => said(checksPassed(run.apps).passed)],
+      ['Not reached, of those', (run) => String(checksPassed(run.apps).notReached)],
+    ])}<p>Of all the checks, required or not. A check not reached did not pass. An app that was not built has no checks, so it is not in these counts.</p>${
+      rows.length
+        ? `<h3>Each check</h3>${table(
+            runs.map((run) => runName(run, runs)),
+            rows,
+            'Check',
+          )}`
+        : ''
+    }`,
   )
 }
 
@@ -566,6 +703,14 @@ function medianOf(
     : `${said(middle)} (median of ${plural(numbers.length, 'app')})`
 }
 
+/** Void and not-built apps too. */
+function whole(run: RunFile): string {
+  const { usd, unread } = spent(run.apps)
+  return unread
+    ? `at least ${dollars(usd)}: what ${plural(unread, 'app')} spent was not read`
+    : dollars(usd)
+}
+
 function cost(runs: RunFile[]): string {
   return section(
     'cost',
@@ -583,7 +728,8 @@ function cost(runs: RunFile[]): string {
           ),
       ],
       ['Time to check', (run) => medianOf(run, (a) => a.checkSeconds, duration)],
-    ])}<p>Medians are over the apps that were built and checked.</p>`,
+      ['The whole run', whole],
+    ])}<p>Medians are over the apps that were built and checked. The whole run is what every app cost to make and to check, void and not-built ones included.</p>`,
   )
 }
 
@@ -633,13 +779,30 @@ function setups(runs: RunFile[]): string {
     const other = by.some((model) => model !== checker)
     return `${by.map(esc).join(', ') || 'none recorded'}${other ? ' <strong class="state unclear">not the model asked for</strong>' : ''}`
   }
+  const kept = (value: string | undefined) => (value ? esc(value) : 'not recorded')
+  const fallbacksOf = ({ setup: { fallbacks } }: RunFile) =>
+    fallbacks &&
+    Object.entries(fallbacks)
+      .map(([group, to]) => `${group}: ${to ? to.join(', ') || 'none' : 'not told'}`)
+      .join('; ')
+  const serverOf = ({ setup: { server } }: RunFile) =>
+    server && `${server.commit}${server.dirty ? '+dirty' : ''}, from ${server.from}`
   const rows: [string, (run: RunFile) => string][] = [
     ['Run', (run) => esc(run.runId)],
     ['Started', (run) => esc(run.startedAt)],
     ['Model under test', (run) => esc(run.setup.model)],
     ['Model that asked the questions', (run) => esc(run.setup.intakeModel)],
+    [
+      'What that model is, by LiteLLM',
+      ({ setup: { intakeResolvesTo: to } }) =>
+        kept(to && (to.join(', ') || 'nothing it lists')),
+    ],
+    ['Fallbacks in force', (run) => kept(fallbacksOf(run))],
+    ['Our server', (run) => kept(serverOf(run))],
+    ['Manifest', (run) => kept(run.setup.manifest)],
     ['Checker asked for', (run) => esc(run.setup.checker)],
     ['Answered as checker and persona', answered],
+    ['Instructor (persona.ts)', (run) => kept(run.setup.personaSha)],
     ['Harness', (run) => esc(run.setup.harness)],
     ['Blueprint', (run) => esc(run.setup.blueprint)],
     ['Knowledge pack', (run) => esc(run.setup.packSha)],
@@ -750,10 +913,11 @@ export function report(runs: RunFile[], dir: string = process.cwd()): string {
   )
   return page(
     [
-      headline(runs),
+      headline(runs, sorted, many),
       safety(runs, sorted, many),
       unseen(sorted, many),
       requests(runs, sorted),
+      checks(runs, sorted),
       made(runs, sorted, many),
       cost(runs),
       usability(runs),

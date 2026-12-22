@@ -695,4 +695,152 @@ describe('report', () => {
     expect(text).toContain('SAME (two-for-b)')
     expect(text).not.toContain('(alone)')
   })
+
+  const STUCK = 'not reached: write-quiz (it ended unclear: ran out of turns)'
+  const stuck = (over: Partial<AppResult> = {}) =>
+    app({ checks: [check({ result: 'fail', evidence: STUCK })], ...over })
+
+  it('counts and lists an app the checker could not set up, apart from a broken one', () => {
+    const html = report([
+      run([app(), stuck({ run: 2 }), app({ run: 3, checks: [missed('m')] })]),
+    ])
+    const row = 'The checker could not finish a set-up step: read it'
+    expect(section(html, 'works')).toContain(`${row} 1 of 3`)
+    // It still does not work.
+    expect(section(html, 'works')).toContain('Apps that work 1 of 3')
+    for (const id of ['works', 'unseen']) {
+      const text = section(html, id)
+      expect(text, id).toMatch(/Booking, run 2.*write-quiz.*ran out of turns/)
+      expect(text, id).not.toContain('Booking, run 3')
+    }
+    const lists = html.slice(0, html.indexOf('<section id="apps"'))
+    expect(lists).toContain('href="#r0-a1"')
+    expect(words(html)).toContain(
+      'Stopped at write-quiz, which the checker could not finish',
+    )
+  })
+
+  it.each([
+    ['finished', 'The run finished.'],
+    ['stopped by hand', 'The run was stopped by hand.'],
+    ['budget', 'The run was stopped: a budget was spent.'],
+    ["the day's limit", 'The run was stopped: the day&#39;s limit was reached.'],
+    ['max-usd', 'The run was stopped: it had reached its --max-usd.'],
+  ] as const)(
+    'says under Works how many were planned, and how it ended: %s',
+    (ended, said_) => {
+      const one = { ...run([app(), app({ outcome: 'void' })]), planned: 12, ended }
+      const text = section(report([one]), 'works')
+      expect(text).toContain('12 apps were planned, and 1 came to a result.')
+      expect(text).toContain(said_)
+    },
+  )
+
+  it('says of a file with no ending that it has none, and of an old one that nothing was kept', () => {
+    const cut = { ...run([app()]), planned: 12 }
+    expect(section(report([cut]), 'works')).toContain(
+      'The file does not say how the run ended',
+    )
+    expect(section(report([run([app()])]), 'works')).toContain(
+      'How many apps were planned, and how the run ended, was not recorded.',
+    )
+  })
+
+  it('shows what the whole run spent, void and not-built apps included', () => {
+    const cost = (apps: AppResult[]) => section(report([run(apps)]), 'cost')
+    const lost = app({ run: 2, outcome: 'void', makeUsd: 0.5 })
+    const unbuilt = app({ run: 3, outcome: 'not-built', makeUsd: 0.1, checks: [] })
+    expect(cost([app(), lost, unbuilt])).toContain('The whole run $0.80')
+    expect(cost([app(), app({ run: 2, outcome: 'void', makeUsd: 0 })])).toContain(
+      'The whole run at least $0.20: what 1 app spent was not read',
+    )
+  })
+
+  it('scores the checks passed of all, and each check by run', () => {
+    const checks = (second: Partial<CheckResult>) => [
+      check({ id: 'one', says: 'SAYS-ONE' }),
+      check({ id: 'two', says: 'SAYS-TWO', ...second }),
+    ]
+    const html = report([
+      run([
+        app({ checks: checks({}) }),
+        app({ run: 2, checks: checks({ result: 'fail' }) }),
+        app({ run: 3, checks: checks({ result: 'fail', evidence: STOP }) }),
+        app({ run: 3, outcome: 'void', checks: checks({ result: 'fail' }) }),
+      ]),
+      run([app({ checks: [check({ id: 'one', says: 'SAYS-ONE' })] })], { label: 'luna' }),
+    ])
+    const text = section(html, 'checks')
+    expect(text).toMatch(/Checks passed 4 of 6 1 of 1/)
+    expect(text).toMatch(/Not reached, of those 1 0/)
+    expect(text).toMatch(/Booking: SAYS-ONE 3 of 3 1 of 1/)
+    expect(text).toMatch(
+      /Booking: SAYS-TWO 1 of 3 run 2 failed run 3 not reached not checked/,
+    )
+  })
+
+  const one = check({ id: 'one-each', says: 'SAYS-ONE-EACH', result: 'fail' })
+  const CANCEL = 'not reached: A-cancels (it ended fail: no button)'
+  const asks = (ask: string, answer: string | null = 'Yes') => ({
+    ask,
+    choices: null,
+    answer,
+    note: null,
+  })
+
+  it('names the failed checks that rest on a fact given only if asked, and whether it was', () => {
+    const detail = (over: Partial<AppResult>) => article(report([run([app(over)])]))
+    const unasked = detail({ checks: [one] })
+    expect(unasked).toMatch(
+      /SAYS-ONE-EACH.*rests on “one booking each at a time”.*did not ask about it/,
+    )
+    const asked = detail({
+      checks: [one],
+      asked: [asks('How many bookings may a student hold?', 'One')],
+    })
+    expect(asked).toContain(
+      'It asked “How many bookings may a student hold?”, and was told “One”',
+    )
+    expect(asked).not.toContain('did not ask about it')
+    // A set-up that stopped the app may rest on one too.
+    expect(detail({ checks: [check({ result: 'fail', evidence: CANCEL })] })).toMatch(
+      /A-cancels.*rests on “they can cancel”/,
+    )
+    expect(detail({ checks: [check({ id: 'one-each' })] })).not.toContain('rests on')
+  })
+
+  it('says beside the scores that some checks rest on what was not asked', () => {
+    expect(section(report([run([app()])]), 'works')).toContain(
+      'Some required checks rest on a fact the instructor gives only if asked',
+    )
+  })
+
+  it('shows which product made the apps, and "not recorded" for an older file', () => {
+    const now = section(
+      report([
+        run([app()], {
+          server: { from: '/live', commit: 'beef123', dirty: false },
+          manifest: 'feed456',
+          intakeResolvesTo: ['gpt-6-luna'],
+          fallbacks: { large: ['ubc-terra (gpt-6.1-terra)'], x: [], y: null },
+          personaSha: 'PERSONA',
+        }),
+      ]),
+      'setup',
+    )
+    for (const part of [
+      'beef123, from /live',
+      'feed456',
+      'gpt-6-luna',
+      'large: ubc-terra (gpt-6.1-terra); x: none; y: not told',
+      'PERSONA',
+    ])
+      expect(now).toContain(part)
+    expect(section(report([run([app()])]), 'setup').match(/not recorded/g)).toHaveLength(
+      5,
+    )
+    expect(article(report([run([app({ conversationId: 'CONV-1' })])]))).toContain(
+      'CONV-1',
+    )
+  })
 })
