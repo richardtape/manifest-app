@@ -24,13 +24,31 @@ interface Script {
   starter: string | null
   /** How the first round ends, once its question is dealt with. */
   ending:
-    'built' | 'stalled' | 'cannot' | 'secret' | 'interrupted' | 'stopped' | 'checkpoint'
+    | 'built'
+    | 'stalled'
+    | 'cannot'
+    | 'secret'
+    | 'interrupted'
+    | 'stopped'
+    | 'checkpoint'
+    | 'unreachable'
+  /** What an `unreachable` round needs, as the slower model's server says it. */
+  needs?: { what: 'model' | 'platform'; resumes?: true }
+  /** An interrupted or stopped round that still has a secret question open. */
+  withSecret?: true
+  /**
+   * The plan's step, said in frames of its own after the state: waiting for our models (in the
+   * state's chunk, or its line cut across two), or at work (`now`), and then the plan arrives.
+   */
+  planStep?: 'waiting' | 'waiting-split' | 'now'
   /** A step refused, as the page says it, with [Try again]: which, and how many times. */
   refuse?: {
     at: 'describing' | 'questions' | 'planning' | 'blueprint'
     times: number
     /** The rule the model's answer broke, as our store keeps it. */
     reason?: string
+    /** Default MODEL_ANSWER_INVALID. */
+    code?: string
   }
   /** Reads of the conversation before each refusal is kept: 0, at once. */
   lands?: number
@@ -87,7 +105,7 @@ async function pretend(script: Script) {
   let landing: number | undefined
   const keep = () =>
     refusals.push({
-      ...row('MODEL_ANSWER_INVALID'),
+      ...row(script.refuse?.code ?? 'MODEL_ANSWER_INVALID'),
       reason: script.refuse?.reason ?? null,
       ...(script.refuse?.at === 'blueprint'
         ? { operation: 'conversation blueprint' }
@@ -124,6 +142,8 @@ async function pretend(script: Script) {
   let working = 0
   let after = 0
   let answered = false
+  /** Reads of the conversation while its plan's step is at work. */
+  let planReads = 0
 
   const question = (id: string, more: Record<string, unknown>) => ({
     id,
@@ -142,12 +162,24 @@ async function pretend(script: Script) {
     draft: { address: ADDRESS, serving: true, lastAttempt: 'healthy' },
   }
 
+  const written = () => {
+    state = 'plan-ready'
+    plan = {
+      version: 2,
+      plan: {
+        studentsSee: 'A box to write in',
+        onlyYouKnow: [{ id: 'p1', ask: 'Which day?' }],
+      },
+    }
+  }
+
   /** One frame further on: the round's question arrives under an unchanged state. */
   const move = () => {
     if (landing !== undefined && --landing === 0) {
       landing = undefined
       keep()
     }
+    if (state === 'planning' && script.planStep === 'now' && ++planReads === 3) written()
     if (state !== 'building' || round === null || script.endless) return
     const asks = [
       question('r-default', { default: 'Mondays' }),
@@ -157,6 +189,12 @@ async function pretend(script: Script) {
     if (!answered) {
       if (++working === 3) {
         round = { ...ROUND, questions: asks }
+        if (script.withSecret)
+          round = {
+            ...ROUND,
+            status: script.ending,
+            questions: [question('r-open', { secret: true })],
+          }
         // A round keeps problems of its own as it goes: no [Try again] answers them.
         refusals.push(row('BUILD_FAILED'))
       }
@@ -178,6 +216,12 @@ async function pretend(script: Script) {
         }
       else if (script.ending === 'interrupted' || script.ending === 'stopped')
         round = { ...ROUND, status: script.ending }
+      else if (script.ending === 'unreachable')
+        round = {
+          ...ROUND,
+          status: 'needs-you',
+          needs: { kind: 'unreachable', ...script.needs },
+        }
       else if (script.ending === 'stalled')
         round = {
           ...ROUND,
@@ -259,7 +303,19 @@ async function pretend(script: Script) {
           round,
         }
         res.writeHead(200, { 'content-type': 'text/event-stream' })
-        return res.write(`data: ${JSON.stringify(frame)}\n\n`)
+        const data = (one: unknown) => `data: ${JSON.stringify(one)}\n\n`
+        if (state !== 'planning' || script.planStep === undefined)
+          return res.write(data(frame))
+        const step = data({
+          kind: 'step',
+          step: 'writing',
+          ...(script.planStep === 'now'
+            ? { state: 'now' }
+            : { state: 'waiting', reference: 'WAIT-1234' }),
+        })
+        if (script.planStep !== 'waiting-split') return res.write(data(frame) + step)
+        res.write(`${data(frame)}: keep-alive\n\n${step.slice(0, 20)}`)
+        return setTimeout(() => res.write(step.slice(20)), 5)
       }
       case 'POST /api/conversations/c1/intake':
         if (script.broken === 'intake') return json(500, { error: { code: 'INTERNAL' } })
@@ -320,14 +376,10 @@ async function pretend(script: Script) {
         // As ours: `planning` while it writes, and there still when it is refused.
         state = 'planning'
         if (refusing(state)) return json(202, {})
-        state = 'plan-ready'
-        plan = {
-          version: 2,
-          plan: {
-            studentsSee: 'A box to write in',
-            onlyYouKnow: [{ id: 'p1', ask: 'Which day?' }],
-          },
-        }
+        if (script.planStep === undefined) written()
+        // As the slower model's: a wait keeps its problem, though nothing is refused.
+        else if (script.planStep !== 'now')
+          refusals.push({ ...row('MODEL_UNREACHABLE'), reference: 'WAIT-1234' })
         return json(202, {})
       case 'POST /api/conversations/c1/plan/agree':
         state = 'building'
@@ -379,6 +431,7 @@ async function run(
   const server = await pretend(script)
   const asked: Question[][] = []
   const heard: string[] = []
+  const lines: string[] = []
   // A run that never ends fails the checks that read it, by name.
   const made: Made | { error: string } = await makeApp({
     owner: server.owner,
@@ -393,7 +446,7 @@ async function run(
       asked.push(questions)
       return Object.fromEntries(questions.map((q) => [q.id, `My ${q.id}`]))
     },
-    log: () => {},
+    log: (line) => lines.push(line),
     onConversation: (id) => heard.push(`conversation ${id}`),
     onProject: (id, name) => heard.push(`project ${id} ${name}`),
     onPlan: (words) => heard.push(`plan ${words}`),
@@ -404,7 +457,7 @@ async function run(
   })
     .catch((e: Error) => ({ error: e.message }))
     .finally(server.close)
-  return { ...server, made, asked, heard }
+  return { ...server, made, asked, heard, lines }
 }
 
 const ANSWERS = '/api/conversations/c1/answers'
@@ -856,6 +909,60 @@ same(
   outcome(broke),
   'refused:MODEL_ANSWER_INVALID: an address twice',
 )
+
+// ---- a wait for our models is ours, seen at once ----
+
+for (const [name, needs] of [
+  ['that resumes by itself', { what: 'model', resumes: true }],
+  ['that does not resume', { what: 'model' }],
+  ['for the platform', { what: 'platform' }],
+] as const)
+  same(
+    `a round unreachable ${name} is ours, and ends at once`,
+    short_(await run({ starter: null, ending: 'unreachable', needs })),
+    { why: `unreachable:${needs.what}`, ours: true, at: 'build', retries: 0 },
+  )
+for (const [name, planStep, more] of [
+  ['in the state’s chunk', 'waiting', {}],
+  // A slower pace: the quiet spell must outlast the gap between the two chunks.
+  ['cut across two chunks', 'waiting-split', { pace: 0.05 }],
+] as const) {
+  const waiting = await run({ starter: null, ending: 'built', planStep }, more)
+  same(
+    `a plan step waiting, ${name}, is ours, and nothing is pressed again`,
+    [short_(waiting), count(waiting, '/api/conversations/c1/plan')],
+    [{ why: 'unreachable:model', ours: true, at: 'plan', retries: 0 }, 1],
+  )
+  report.check(
+    `the waiting step’s reference is logged, ${name}`,
+    waiting.lines.some((line) => /^the plan waits .*WAIT-1234/.test(line)),
+    waiting.lines.at(-1) ?? '',
+  )
+}
+same(
+  'a plan step at work is no wait, and the app is built',
+  short_(await run({ starter: null, ending: 'built', planStep: 'now' })),
+  { built: true, retries: 0, starter: null },
+)
+same(
+  'models unreachable at a third refusal are ours',
+  short_(
+    await run({
+      starter: null,
+      ending: 'built',
+      refuse: { at: 'describing', times: 3, code: 'MODEL_UNREACHABLE' },
+    }),
+  ),
+  { why: 'refused:MODEL_UNREACHABLE', ours: true, at: 'intake', retries: 2 },
+)
+for (const ending of ['interrupted', 'stopped'] as const) {
+  const cut = await run({ starter: null, ending, withSecret: true })
+  same(
+    `a round ${ending} with a secret question open is our fault, not the secret’s`,
+    short_(cut),
+    { why: ending, ours: true, at: 'build', retries: 0 },
+  )
+}
 
 // ---- removing the project ----
 

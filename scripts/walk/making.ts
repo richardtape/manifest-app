@@ -9,7 +9,11 @@ import type { Person } from './sign-in.ts'
 
 const DB = '/Users/rich/Developer/manifest-app/packages/server/.data/app.sqlite'
 const EDGE = 'https://app.manifest.internal'
-/** Intake or planning with nothing new for this long has lost its work: nothing says so. */
+/**
+ * Intake or planning with nothing new for this long has lost its work: nothing says so. It must
+ * stay above twice our server's ASKING_DEADLINES ceiling (3 minutes,
+ * packages/server/src/model/client.ts), or a slower model could be called lost.
+ */
 const LOST_MS = 15 * 60_000
 /** Reads failing for this long on end are a fault, not a restart of ours. */
 const SILENT_MS = 5 * 60_000
@@ -44,10 +48,26 @@ export function must(log: Log, what: string, answer: Answer): Answer {
 
 // ---- our API, as the page drives it ----
 
-/** The conversation's whole state: the first frame of its stream, as the page reads it. */
-export async function frame(person: Person, id: string, origin: string): Promise<Frame> {
+/**
+ * The conversation's whole state: the first frame of its stream, as the page reads it. With
+ * `quietMs`, a conversation that is planning is read on until that long passes with nothing new
+ * (and never long): a plan's step that waits for our models is said only in a frame of its own,
+ * after the state, and comes back here as `waiting`.
+ */
+export async function frame(
+  person: Person,
+  id: string,
+  origin: string,
+  quietMs?: number,
+): Promise<Frame> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8_000)
+  const abort = () => controller.abort()
+  const timer = setTimeout(abort, 8_000)
+  let quiet: NodeJS.Timeout | undefined
+  let bound: NodeJS.Timeout | undefined
+  let state: Frame | undefined
+  /** Each step's latest frame. */
+  const steps = new Map<unknown, Frame>()
   try {
     const response = await fetch(`${origin}/api/conversations/${id}/events`, {
       headers: {
@@ -57,24 +77,35 @@ export async function frame(person: Person, id: string, origin: string): Promise
       signal: controller.signal,
     })
     const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
     let text = ''
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
-      text += new TextDecoder().decode(value)
-      // Only a whole line: a large state arrives in pieces (the walk's own first bug on 7100).
-      const data = /^data: (.*)\n/m.exec(text)
-      if (data) {
-        controller.abort()
-        return JSON.parse(data[1]!) as Frame
+      // Only whole lines: a large state arrives in pieces (the walk's own first bug on 7100).
+      const lines = (text + decoder.decode(value, { stream: true })).split('\n')
+      text = lines.pop()!
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        const one = JSON.parse(line.slice('data: '.length)) as Frame
+        if (state === undefined) state = one
+        else if (one['kind'] === 'step') steps.set(one['step'], one)
       }
+      if (state === undefined) continue
+      if (quietMs === undefined || stateOf(state) !== 'planning') break
+      clearTimeout(quiet)
+      quiet = setTimeout(abort, quietMs)
+      bound ??= setTimeout(abort, quietMs * 7)
     }
   } catch {
     // aborted, or between reads: the caller reads again
   } finally {
-    clearTimeout(timer)
+    for (const one of [timer, quiet, bound]) clearTimeout(one)
+    abort()
   }
-  return {}
+  const waiting = [...steps.values()].find((step) => step['state'] === 'waiting')
+  if (state === undefined) return {}
+  return waiting === undefined ? state : { ...state, waiting }
 }
 export const stateOf = (f: Frame) => field(f, 'conversation', 'state')
 
@@ -327,7 +358,8 @@ interface RoundQuestion {
  * building.tsx does.
  *
  * Running out, of retries, names or time, is `built: false`, and so is work of ours that is
- * interrupted, stopped or lost (`ours`). A fault of our own calls throws.
+ * interrupted, stopped or lost, or that waits for our models or the platform (`ours`). A fault of
+ * our own calls throws.
  */
 export async function makeApp(options: MakeOptions): Promise<Made> {
   const { owner, slug, log, answer, resume, pace = 1 } = options
@@ -454,7 +486,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
   }
   const deadline = Date.now() + deadlineMs
   while (Date.now() < deadline) {
-    const f = await frame(owner, id, origin)
+    const f = await frame(owner, id, origin, 300 * pace)
     const now = stateOf(f)
     if (now === '') {
       silentSince ??= Date.now()
@@ -467,6 +499,11 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     if (stateOf(at) === '' && resume && slug === undefined && now === 'naming')
       throw new Error(`resuming ${id} while it is naming needs its slug`)
     at = f
+    // Before the refusals: the wait keeps a problem too, and [Try again] would cut it short.
+    if (f['waiting'] !== undefined) {
+      log(`the plan waits for our models (reference ${field(f, 'waiting', 'reference')})`)
+      return notBuilt('unreachable:model', true)
+    }
     const names = field(f, 'intake', 'names')
     const blueprint = field(f, 'intake', 'blueprint')
     // W5B on 7100: a second round of questions is the same state with new questions (moment 3's
@@ -501,7 +538,10 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       log(`refused: ${short(refused)}; the page says it, with [Try again]`)
       const { code, reason } = retried.at(-1)!
       if (retries === 2)
-        return notBuilt(reason ? `refused:${code}: ${reason}` : `refused:${code}`)
+        return notBuilt(
+          reason ? `refused:${code}: ${reason}` : `refused:${code}`,
+          code === 'MODEL_UNREACHABLE',
+        )
       retries++
       if (stageOf(now) === 'intake') await handKey()
     }
@@ -652,10 +692,13 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
         retries,
         ...project,
       }
-    } else if (open.some((q) => q.secret)) {
-      return notBuilt('asked-for-a-secret')
     } else if (['interrupted', 'stopped'].includes(field(f, 'round', 'status'))) {
       return notBuilt(field(f, 'round', 'status'), true)
+    } else if (needs?.kind === 'unreachable') {
+      // Ours, whether or not our server tries again by itself (`resumes`): not waited out.
+      return notBuilt(whyOf(needs), true)
+    } else if (open.some((q) => q.secret)) {
+      return notBuilt('asked-for-a-secret')
     } else if (needs?.kind === 'token') {
       if (renewed) return notBuilt('token', true)
       renewed = true
