@@ -1405,10 +1405,6 @@ describe('migrating a file from before a plan said which model wrote it (version
 })
 
 describe('migrating a file from before the usual model was watched (version 13, the slower model)', () => {
-  it('is version 13', () => {
-    expect(VERSION).toBe(13)
-  })
-
   it('opens a version 12 file: every row kept, the new table made and empty, and one outage kept at a time', () => {
     const { dir, remove } = scratchDir()
     cleanups.push(remove)
@@ -1421,16 +1417,55 @@ describe('migrating a file from before the usual model was watched (version 13, 
     const before = dumpAll(file)
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(13)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
     expect(after['model_outage']).toBe('[]')
     expect(store.modelOutage()).toBeUndefined()
-    const outage = { model: 'm', since: 's', emailedAt: null, sending: false }
+    const outage = {
+      model: 'm',
+      since: 's',
+      smallerSince: null,
+      emailedAt: null,
+      sending: false,
+    }
     store.keepModelOutage(outage)
     store.keepModelOutage({ ...outage, emailedAt: 'e', sending: true })
     expect(store.modelOutage()).toEqual({ ...outage, emailedAt: 'e', sending: true })
     store.endModelOutage()
     expect(store.modelOutage()).toBeUndefined()
+  })
+})
+
+describe('migrating a file from before an outage said since when the smaller model answered (version 14)', () => {
+  it('is version 14', () => {
+    expect(VERSION).toBe(14)
+  })
+
+  it('opens a version 13 file: the outage kept, answered by the smaller one since it began (all that version knew)', () => {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    openStore(file).close()
+    execOn(
+      file,
+      `alter table model_outage drop column smaller_since;
+       insert into model_outage (id, model, since, emailed_at, sending) values (1, 'm', 's', 'e', 0);
+       pragma user_version = 13;`,
+    )
+    const before = dumpAll(file)
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(14)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before))
+      if (table !== 'model_outage') expect(after[table]).toBe(before[table])
+    expect(store.modelOutage()).toEqual({
+      model: 'm',
+      since: 's',
+      smallerSince: 's',
+      emailedAt: 'e',
+      sending: false,
+    })
   })
 })

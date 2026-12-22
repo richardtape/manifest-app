@@ -114,6 +114,7 @@ export function intakeModelFor(
       (heard) =>
         openAiCompatible({
           ...heard,
+          onUnanswered: () => onModel(key.model, null),
           baseUrl: config.modelGateway,
           key: key.key,
           model: key.model,

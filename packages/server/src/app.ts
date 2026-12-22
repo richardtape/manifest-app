@@ -126,7 +126,7 @@ export function buildServer(
     instances?: DraftOutput
     /** F5b Task 5: the app's files, for Privacy answers, with its own token. */
     source?: Source
-    /** The slower model: told of each attempt a round's or a plan's model answers (`model-watch.ts`). */
+    /** The slower model: told of each attempt of a round's or a plan's model, answered or not (`model-watch.ts`). */
     onModel?: OnModel
     /** Whether the last answer our server heard of a model fell back, just now (`last-heard.ts`). */
     fellBack?: (model: string) => boolean
@@ -364,6 +364,7 @@ export function roundModelFor(
         onModel(session.model, began.fallback)
         onHeaders(began)
       },
+      onUnanswered: () => onModel(session.model, null),
       onAnswer,
       // Minors m60: Stop cuts an answer still streaming.
       signal,
@@ -399,6 +400,10 @@ export function planModelFor(
       onHeaders(began) {
         onModel(model, began.fallback)
         heard.onHeaders?.(began)
+      },
+      onUnanswered() {
+        onModel(model, null)
+        heard.onUnanswered?.()
       },
       baseUrl: config.modelGateway,
       key,

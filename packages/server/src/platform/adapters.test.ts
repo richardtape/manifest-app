@@ -1024,7 +1024,7 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
       ),
     )
     const heard: string[] = []
-    const onModel = (asked: string, fallback: boolean) =>
+    const onModel = (asked: string, fallback: boolean | null) =>
       heard.push(`watch ${asked} ${fallback}`)
     const ask = (model: Model) =>
       model.complete('a', z.object({ said: z.string() }), [
@@ -1054,6 +1054,39 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
       'plan true',
       'plan answer',
       'watch default-chat true',
+    ])
+  })
+
+  it('a call nobody answers is heard by the watch from each of the three, and not from a Stop', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 503 })))
+    const keys = createIntakeKeys()
+    keys.put('c-1', {
+      key: 'sk-test-intake',
+      baseUrl: config.modelGateway,
+      model: 'intake-model',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    const heard: unknown[] = []
+    const onModel = (asked: string, fallback: boolean | null) =>
+      heard.push([asked, fallback])
+    const cut = new AbortController()
+    const round = roundModelFor(config, onModel)(
+      { key: 'sk-test', baseUrl: config.modelGateway, model: 'round-model' },
+      () => undefined,
+      cut.signal,
+      () => undefined,
+    )
+    const ask = (model: Model) =>
+      model.complete('a', z.object({ said: z.string() }), []).catch(() => undefined)
+    await ask(round)
+    await ask(planModelFor(config, onModel)('sk-test', 'plan-model'))
+    await ask(intakeModelFor(config, keys, { onModel })({ id: 'c-1' }))
+    cut.abort()
+    await ask(round)
+    expect(heard).toEqual([
+      ['round-model', null],
+      ['plan-model', null],
+      ['intake-model', null],
     ])
   })
 

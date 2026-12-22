@@ -229,6 +229,7 @@ create table if not exists model_outage (
   id integer primary key check (id = 1),
   model text not null,
   since text not null,
+  smaller_since text,                  -- since when the smaller model answers every call; null while nobody does
   emailed_at text,                     -- claimed before it is sent; null: not yet, or it never went
   sending integer not null check (sending in (0, 1))
 );

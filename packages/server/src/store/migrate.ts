@@ -28,11 +28,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   kept before says nothing.
  * - 13: the slower model. `model_outage`, our usual model not answering while it lasts, is a new table,
  *   which `schema.sql` makes.
+ * - 14: `model_outage` gains `smaller_since`, for a time when no model answers at all; an outage kept
+ *   before had the smaller one answering from its start.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 13
+export const VERSION = 14
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -90,6 +92,16 @@ export function migrate(db: DatabaseSync, schema: string): void {
     const columns = db.prepare('pragma table_info(plans)').all() as { name: string }[]
     if (!columns.some((column) => column.name === 'written_by'))
       db.exec('alter table plans add column written_by text')
+  }
+  if (version < 14) {
+    // A new file's outage already has it (schema.sql); version 13's does not.
+    const columns = db.prepare('pragma table_info(model_outage)').all() as {
+      name: string
+    }[]
+    if (!columns.some((column) => column.name === 'smaller_since')) {
+      db.exec('alter table model_outage add column smaller_since text')
+      db.exec('update model_outage set smaller_since = since')
+    }
   }
   if (version < VERSION) db.exec(`pragma user_version = ${VERSION}`)
 }

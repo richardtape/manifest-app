@@ -23,6 +23,13 @@ describe('the last answer our server heard', () => {
     expect(last.fellBack(CAPABLE)).toBe(false)
   })
 
+  it('nobody answering is no smaller model at work: it clears it too', () => {
+    const { last } = setUp()
+    last.heard(CAPABLE, true)
+    last.heard(CAPABLE, null)
+    expect(last.fellBack(CAPABLE)).toBe(false)
+  })
+
   it('less than ten minutes old, counted from the latest fallback; eleven minutes clears it', () => {
     const { last, pass } = setUp()
     last.heard(CAPABLE, true)

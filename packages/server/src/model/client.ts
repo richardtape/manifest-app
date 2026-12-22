@@ -170,6 +170,21 @@ export async function answered<T>(
 }
 
 /**
+ * LITELLM'S OWN REFUSALS OF OUR KEY, by `type` (manifest's `ai/errors.ts`, its S3; `auth_error` is its
+ * admin API's). **Any other type is a provider's failure passed on**: when the capable model and its
+ * fallback both fail, LiteLLM answers the first provider's own (manifest's `manifest_guard.py`), whatever
+ * its status: a 401 for the provider's expired credential, never ours. By the type, never the message.
+ */
+const OURS = new Set([
+  'expired_key',
+  'token_not_found_in_db',
+  'auth_error',
+  'key_model_access_denied',
+  'team_model_access_denied',
+  'user_model_access_denied',
+])
+
+/**
  * LITELLM 1.98.0'S REFUSALS, as the platform measured them (manifest's `ai/errors.ts`):
  * `429 budget_exceeded` for a session's cap or a spent month alike (the caller asks
  * `getAgentBudget` which); `401 expired_key` or `token_not_found_in_db` for a key that has
@@ -177,11 +192,19 @@ export async function answered<T>(
  */
 function refusal(status: number, body: unknown): ModelError {
   const type = (body as { error?: { type?: unknown } } | undefined)?.error?.type
+  /** A route denial, or a body we cannot read, names no type: taken as our key's, as it was. */
+  const providers = typeof type === 'string' && !OURS.has(type)
   if (status === 429)
     return new ModelError(
       type === 'budget_exceeded' ? 'MODEL_BUDGET_EXHAUSTED' : 'MODEL_UNREACHABLE',
       status,
     )
+  // A provider's credential, permission or model name failing, or its time out: nobody answered.
+  if (
+    status === 408 ||
+    ((status === 401 || status === 403 || status === 404) && providers)
+  )
+    return new ModelError('MODEL_UNREACHABLE', status)
   if (status === 401) return new ModelError('MODEL_KEY_REFUSED', status)
   // FE-34: the provider refused the request itself; it answered, and nobody is waited on.
   if (status === 422) return new ModelError('MODEL_ANSWER_INVALID', status)
@@ -205,16 +228,21 @@ export interface Answered {
 /**
  * WHAT A CALL IS HEARD TO DO (the slower model). `onHeaders` is told once an attempt, when the
  * gateway answers and before the first word, so a person hears of a fallback at once: twice for
- * one answer when the first was refused. A refusal tells neither.
+ * one answer when the first was refused. A refusal tells neither, but `onUnanswered`, when nobody
+ * could be reached to answer: the usual model and its fallback both failed, or the gateway is down.
  */
 export interface Hearing {
   onHeaders?: (heard: { fallback: boolean }) => void
   /** Each whole answer's model, whether a fallback answered, its usage and how much came: every answer paid for. */
   onAnswer?: (answered: Answered) => void
+  onUnanswered?: () => void
 }
 
-/** THE SLOWER MODEL: told of each attempt our server hears answered, by the model it asked for. */
-export type OnModel = (asked: string, fallback: boolean) => void
+/**
+ * THE SLOWER MODEL: told of each attempt our server makes, by the model it asked for: whether the
+ * fallback answered it, or null when nobody did.
+ */
+export type OnModel = (asked: string, fallback: boolean | null) => void
 
 /** Our usual model, by the platform's name for it. */
 export const CAPABLE_MODEL = 'default-chat-large'
@@ -306,6 +334,7 @@ export function openAiCompatible(
     deadlines = ASKING_DEADLINES,
     onHeaders,
     onAnswer,
+    onUnanswered,
     signal: outside,
   } = options
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
@@ -335,6 +364,7 @@ export function openAiCompatible(
           }
           // m60: Stop cuts it as our own deadlines do; a broken answer says how much came.
           const stopped = () => cut.abort()
+          const pressed = () => outside?.aborted === true
           outside?.addEventListener('abort', stopped, { once: true })
           let chars = 0
           /** Null until this attempt's headers come. */
@@ -444,6 +474,15 @@ export function openAiCompatible(
               received: received(),
             })
             return content
+          } catch (error) {
+            if (
+              error instanceof ModelError &&
+              error.code === 'MODEL_UNREACHABLE' &&
+              fallback === null &&
+              !pressed()
+            )
+              onUnanswered?.()
+            throw error
           } finally {
             clearTimeout(quiet)
             clearTimeout(ceiling)

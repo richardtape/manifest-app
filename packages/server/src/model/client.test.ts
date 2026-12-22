@@ -387,6 +387,42 @@ describe('openAiCompatible: when the gateway refuses (LiteLLM 1.98.0, as the pla
     ],
     ['400 an unknown model', refused(400, 'None'), 'MODEL_NOT_AVAILABLE'],
     ['500', refused(500, 'internal'), 'MODEL_UNREACHABLE'],
+    // BOTH MODELS FAILED: LiteLLM answers the first provider's own failure (manifest's guard). Told from
+    // our key's by its type, never its words.
+    [
+      "401 a provider's own expired credential (seen 2026-12-21)",
+      {
+        status: 401,
+        body: {
+          error: {
+            message: 'Your API key has expired',
+            type: 'invalid_request_error',
+            code: '401',
+            provider_specific_fields: { code: 'expired_secret_key' },
+          },
+        },
+      },
+      'MODEL_UNREACHABLE',
+    ],
+    ['401 auth_error: our key again', refused(401, 'auth_error'), 'MODEL_KEY_REFUSED'],
+    ['401 that names nothing', { status: 401, body: {} }, 'MODEL_KEY_REFUSED'],
+    [
+      "403 a provider's: its key may not use the model",
+      refused(403, 'invalid_request_error'),
+      'MODEL_UNREACHABLE',
+    ],
+    [
+      '403 a route denial',
+      { status: 403, body: { detail: 'no' } },
+      'MODEL_NOT_AVAILABLE',
+    ],
+    ["404 a provider's", refused(404, 'invalid_request_error'), 'MODEL_UNREACHABLE'],
+    ['408', refused(408, 'invalid_request_error'), 'MODEL_UNREACHABLE'],
+    [
+      "429 the gateway's own budget for Manifest (manifest's [M5](e))",
+      refused(429, 'throttling_error'),
+      'MODEL_UNREACHABLE',
+    ],
     ['503 with no body we know', { status: 503, body: 'down' }, 'MODEL_UNREACHABLE'],
   ] as const)('%s is %s, not retried', async (_, answer, code) => {
     const { baseUrl, seen } = await gateway([answer])
@@ -699,6 +735,41 @@ describe('openAiCompatible: a fallback is known at the headers (the slower model
         litellm(GOOD, 'default-chat-large', '0'),
       ]),
     ).toEqual(['headers true', 'answer true', 'headers false', 'answer false'])
+  })
+
+  it('told when nobody answered: a failure of both, or no gateway; never a refusal of the request, a stop part-way, or a Stop', async () => {
+    const heard: string[] = []
+    const ask = (options: Partial<Parameters<typeof openAiCompatible>[0]>) =>
+      openAiCompatible({
+        baseUrl: 'http://127.0.0.1:1/v1',
+        key: KEY,
+        model: 'default-chat-large',
+        onUnanswered: () => heard.push('unanswered'),
+        ...options,
+      })
+        .complete('a', Guess, MESSAGES)
+        .catch(() => undefined)
+    await ask({ baseUrl: (await gateway([refused(503, 'x')])).baseUrl })
+    await ask({})
+    expect(heard).toHaveLength(2)
+    for (const answer of [
+      refused(401, 'expired_key'),
+      refused(429, 'budget_exceeded'),
+      refused(422, 'x'),
+      { status: 200 as const, stream: 'data: {"error":{"code":"500"}}\n\n' },
+    ])
+      await ask({ baseUrl: (await gateway([answer])).baseUrl })
+    const stopped = new AbortController()
+    stopped.abort()
+    await ask({ signal: stopped.signal })
+    // And a Stop while the gateway has the request and has not answered.
+    const pressing = new AbortController()
+    const { baseUrl, seen } = await gateway(['hang'])
+    const asking = ask({ baseUrl, signal: pressing.signal })
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    pressing.abort()
+    await asking
+    expect(heard).toHaveLength(2)
   })
 
   it('a refusal has no answer to say it of, whatever its headers', async () => {

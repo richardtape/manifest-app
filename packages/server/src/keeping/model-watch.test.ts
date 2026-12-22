@@ -72,7 +72,7 @@ function setUp(options: { to?: string | undefined; failing?: () => boolean } = {
     sent,
     lines,
     tries: () => tries,
-    hear: async (fallback: boolean, asked = CAPABLE) => {
+    hear: async (fallback: boolean | null, asked = CAPABLE) => {
       watch.heard(asked, fallback)
       await settled()
     },
@@ -161,6 +161,54 @@ describe('the model watch: when it begins and ends', () => {
   })
 })
 
+describe('the model watch: nobody answering, the usual model or the smaller (Rich, 2026-12-21: we pause)', () => {
+  it('counts as the usual model failing: a line at the third, and at the end; never the email, which would say a smaller one answers', async () => {
+    const s = setUp()
+    for (let i = 0; i < 3; i++) await s.hear(null)
+    expect(s.lines).toHaveLength(1)
+    expect(s.lines[0]).toMatch(/nothing answers for it/)
+    s.pass(DAY)
+    await s.hear(null)
+    expect([s.sent, s.tries()]).toEqual([[], 0])
+    await s.hear(false)
+    expect(s.lines).toHaveLength(2)
+  })
+
+  it('then the smaller one answers: the email, from when it began to', async () => {
+    const s = setUp()
+    for (let i = 0; i < 3; i++) await s.hear(null)
+    s.pass(60 * MINUTE)
+    await s.hear(true)
+    expect(s.sent.map((mail) => mail.text)).toEqual([BODY.replace('3:49pm', '4:49pm')])
+    expect(s.lines).toHaveLength(1)
+  })
+
+  it('an unanswered call between fallbacks: the email never claims the time before it', async () => {
+    const s = setUp()
+    await s.hear(true)
+    await s.hear(null)
+    s.pass(MINUTE)
+    await s.hear(true)
+    expect(s.sent.map((mail) => mail.text)).toEqual([BODY.replace('3:49pm', '3:50pm')])
+  })
+
+  it('nobody answering while that email still tries to go: it is not sent, and the next fallback sends its own', async () => {
+    let down = true
+    let again!: () => void
+    const s = setUp({ failing: () => down })
+    s.waiting(() => new Promise((resolve) => (again = resolve)))
+    for (let i = 0; i < 3; i++) await s.hear(true)
+    await s.hear(null)
+    down = false
+    again()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(s.sent).toEqual([])
+    s.pass(MINUTE)
+    await s.hear(true)
+    expect(s.sent.map((mail) => mail.text)).toEqual([BODY.replace('3:49pm', '3:50pm')])
+  })
+})
+
 describe('the model watch: a restart, and a mail server that is down', () => {
   it('a restart in between sends no other, and the day is counted from the one sent', async () => {
     const s = await begun()
@@ -232,6 +280,7 @@ describe('the model watch: whom it tells, and what', () => {
         id: 1,
         model: CAPABLE,
         since: new Date(START).toISOString(),
+        smaller_since: new Date(START).toISOString(),
         emailed_at: new Date(START + 2 * MINUTE).toISOString(),
         sending: 0,
       },

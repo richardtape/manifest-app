@@ -6,6 +6,8 @@ import { CAPABLE_MODEL, type OnModel } from './client.js'
  * a plan is asked for. So the first person cannot be told sooner, and the next one can: a plan or a
  * round that starts while the last answer heard fell back says so at once.
  *
+ * When nobody answers, no smaller model is at work, so that clears it too.
+ *
  * One moment, shared by everyone and nobody's, in memory alone: a restart forgets it. From the headers
  * only, never from slowness. An app on another model by choice neither reads it nor sets it.
  */
@@ -22,7 +24,7 @@ export function createLastHeard(now: () => number = Date.now): LastHeard {
   let fellBackAt: number | null = null
   return {
     heard(asked, fallback) {
-      if (asked === CAPABLE_MODEL) fellBackAt = fallback ? now() : null
+      if (asked === CAPABLE_MODEL) fellBackAt = fallback === true ? now() : null
     },
     fellBack: (model) =>
       model === CAPABLE_MODEL && fellBackAt !== null && now() - fellBackAt < FRESH_MS,
