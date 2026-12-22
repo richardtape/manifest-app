@@ -61,16 +61,16 @@ export function Stories({
   const page = useRef<HTMLDivElement>(null)
   /** What takes the focus once it is drawn, by its `data-at`. */
   const focusOn = useRef<string | undefined>(undefined)
-  /** Ours to clear once answered: false while nothing sent waits. */
-  const waiting = useRef(false)
+  /** The version what they sent is about, while it waits for our answer; else null. */
+  const [awaited, setAwaited] = useState<number | null>(null)
   const [shown, setShown] = useState({ version, list })
 
   // THE LIST MOVED ON. Answered, everything sent is in it, or said above it; moved by another
   // window, what they had not sent is kept. Set while drawing, so the old edits never show on it.
   if (shown.version !== version) {
     setShown({ version, list })
-    if (waiting.current) {
-      waiting.current = false
+    if (awaited === shown.version) {
+      setAwaited(null)
       setEdits(NO_EDITS)
       setSaying(false)
       setWrong('')
@@ -79,7 +79,7 @@ export function Stories({
     } else setEdits(carried(edits, shown.list, list))
   }
   useEffect(() => {
-    if (refusal !== undefined) waiting.current = false
+    if (refusal !== undefined) setAwaited(null)
   }, [refusal])
   useEffect(() => {
     if (focusOn.current === undefined) return
@@ -108,11 +108,11 @@ export function Stories({
           text.trim() !== '' && text !== list.find((line) => line.id === id)?.text,
       ),
     )
-    waiting.current = true
+    setAwaited(version)
     setMoved(false)
     onSend(kind === 'yes' ? null : wrong.trim(), { ...edits, changed, added }).catch(
       (error: unknown) => {
-        waiting.current = false
+        setAwaited(null)
         if (error instanceof OurRefusal && error.code === 'STORIES_CHANGED')
           setMoved(true)
       },

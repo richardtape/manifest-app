@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Intake, Story, StoryEdits } from '@manifest-app/server/progress'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { createRef, type RefObject } from 'react'
+import { createRef, StrictMode, type RefObject } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OurRefusal } from '../../ours/api.js'
 import { words } from '../../words.js'
@@ -211,7 +211,8 @@ describe('the list', () => {
         {...props}
       />
     )
-    const { rerender } = render(page({ ...LISTED, ...over }))
+    // As `main.tsx` draws it: StrictMode draws twice, and must not lose or keep an edit by it.
+    const { rerender } = render(page({ ...LISTED, ...over }), { wrapper: StrictMode })
     return {
       sent,
       again,
@@ -345,10 +346,16 @@ describe('the list', () => {
     const { sent, now } = show()
     await press(/^Change it.*Post one/)
     type(document.activeElement as HTMLElement, 'Post two.')
+    await press(/^Add something.*What you can do/)
+    type(screen.getByLabelText('What else should people be able to do?'), 'Print them')
     await press("Yes, that's it")
     now({
       version: 2,
-      list: [line('S1', 'students', 'Post two.'), ...LIST.slice(1)],
+      list: [
+        line('S1', 'students', 'Post two.'),
+        ...LIST.slice(1),
+        line('S5', 'you', 'Print them'),
+      ],
       changed: ['S4'],
       removed: ['Print them all.'],
     })

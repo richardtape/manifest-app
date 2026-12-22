@@ -381,3 +381,34 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - **Intake's model is the platform's setting** (`MANIFEST_INTAKE_MODEL`; its default in the code is still `default-chat`). Rich moved it to the capable model on 2026-12-21, as `2026-12-21-luna-and-sol.md` records; `.env` was not read to see it. The second attempt is told why (`again`, `model/client.ts`), and the reason is kept (`problems.reason`).
 - **What we cannot do still holds**: no email from an app, no Canvas (FE-20), no sign-in limited to a class, no new package (FE-32). `WHAT_WE_KNOW` is true today.
 - **A long conversation may use more than one of a person's ten keys.** A key lasts 30 minutes, and one that ends is renewed, which is one of the ten. Six rounds is one or two, far from ten.
+
+### 2026-12-22, Tasks 2 to 7 built, on the branch
+**What is proved, and against what.** Every rule of our code (ceilings, what is dropped, the flow, the edits, the files, the guards) is tested against the **scripted** model, whose answers we wrote, and the mock's walk-through. **No real model has been asked anything here.** Whether the prompts draw out what an instructor knows, whether the second reader earns its call, how long the calls take and what they cost are all Task 8's to find out. `check-describing.sh`, `check-building.sh` and `check-seeing.sh` passed in mock mode on ports of our own (7302 and 7305), and both screens were looked at in Chrome at 375 and 1280 pixels wide, with nothing scrolling sideways.
+
+**Before this is merged, or before anything is measured with it:**
+1. The Sol baseline is read, and its understanding saved (Task 1 Step 5): the new flow does not store what the old one did.
+2. **Task 8 Step 1.** `scripts/walk/making.ts`, which the benchmark makes its apps with, does not know the state `stories`. It would wait there until it gives up.
+3. The store goes to version 15 the first time a merged server opens it. A copy of `app.sqlite` first: an older server cannot read a conversation at its list.
+
+**For Rich, words he has not seen:**
+- *"This list changed in another window. Read it again, then say yes."* (on the list; the plan's own sentence, said of the list)
+- *"Taken out"* is his, for the plan. It is also on the list now, beside a line **we** took out to fit an edit: without it, a line would vanish with nothing said.
+- Added to the prompts, which nobody sees: the form of a question and its guess; *never offer "something else"*; the whole prompt that works out what an edit changes; how a plan and a change say which lines they alter.
+- **One approved prompt has a benchmark app's words in it:** the list's writer is shown *"Post one reflection for each week's reading."* as an example of a line. It is built word for word, as approved. But *reflections* is one of the benchmark's four requests, so an example from none of them would be fairer.
+
+**Where the plan was departed from, and why:**
+- `worthAsking` is also given how many were asked (its own rule needs it), and a question dropped because the reader could not be had is recorded as `unread`.
+- With seven asked and no second reader, all three questions are asked, as the test the plan names says. So up to ten can be asked unread, not eight.
+- A guess over 120 characters is refused with the reason, not cut by the schema (m189).
+- `writeStories` is also given the lines they took out, or one could come back after *That's not it*. `applyChanges` is given whose words asked, or a line their correction asked for would be saved as *our guess*.
+- `Intake.stories` also holds `removed`, `again` and `sent`: lines we took out, that it was written again, and what they sent and we have not answered, so a failure or a reload loses nothing typed.
+- *That's not it* is taken with every line left out. The plan refuses it, but someone who struck them all is just who should be asked what we got wrong.
+- Once there is a list, a day's limit or an administrator's wait **offers** *Name it yourself* and never does it for them, as it does before one. Taken, the list is not agreed, and the plan is written as today's is.
+- Unsent edits outlive another window's change only where the line still says the same, not by its number alone: a list written again uses the numbers for other lines.
+- A plan's `stories` and `storyMarks` are optional, not defaulted, so a plan with no list is as it was. With a list, the plan's model is not shown *What we understood*, which may be what they said was wrong.
+- The file is read again when a change is agreed, and left alone if it was edited by hand since.
+- An address typed in a line, or in *That's not it*, counts as their words for who may be staff.
+- One character changed **inside** a line of `docs/stories.md` still reads back, as it does in `docs/plan.md`; only what breaks its form is null.
+- Task 7's tests were written with its code, not before. Two of its rules were broken on purpose to see their tests go red (the file read again at the agreement, and a fix that never alters the list).
+
+**No gap in the platform's API was met**, so `api-findings.md` has nothing new.

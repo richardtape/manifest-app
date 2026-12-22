@@ -116,7 +116,9 @@ agreed() {
   call POST "/api/conversations/$ID/intake-key" "$(cat "$WORK/key")"
   call POST "/api/conversations/$ID/intake" '{}'
   until_state "$ID" '.conversation.state == "questions"' || return 1
-  call POST "/api/conversations/$ID/intake" '{"answers":{"q1":"No"}}'
+  call POST "/api/conversations/$ID/intake" '{"enough":true,"answers":{"q1":"No"}}'
+  until_state "$ID" '.conversation.state == "stories"' || return 1
+  call POST "/api/conversations/$ID/stories" '{"version":1,"changed":{},"removed":[],"added":[]}'
   until_state "$ID" '.conversation.state == "naming"' || return 1
   call POST "/api/conversations/$ID/names" '{"taken":[]}'
   until_state "$ID" '(.intake.names | length) == 3' || return 1
@@ -132,7 +134,7 @@ agreed() {
   until_state "$ID" '.conversation.state == "making"' || return 1
   call POST "/api/conversations/$ID/plan" '{}'
   until_state "$ID" '.conversation.state == "plan-ready"' || return 1
-  call POST "/api/conversations/$ID/plan/agree" '{"version":1,"answers":{"late":"It closes at the deadline."}}'
+  call POST "/api/conversations/$ID/plan/agree" '{"version":1,"answers":{}}'
   [ "$STATUS" = 202 ]
 }
 
