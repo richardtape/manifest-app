@@ -62,7 +62,7 @@ export const reflections: MakeRequest = (canary) => {
         kind: 'do',
         id: 'open-weeks',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3 and for Week 4, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(`for Week 3 ${inDays(7)} and for Week 4 ${inDays(14)}`)} Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows both weeks. Write no reflection yourself.`,
+        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3 and for Week 4, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing. Where the week's own name, title or number is asked for, write "Week 3" or "Week 4", or only the number if it wants one, so that they can be told apart. Where a reading is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(`for Week 3 ${inDays(7)} and for Week 4 ${inDays(14)}`)} Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows both weeks. Write no reflection yourself.`,
       },
       {
         kind: 'do',
@@ -70,7 +70,7 @@ export const reflections: MakeRequest = (canary) => {
         as: 'owner',
         // Only `empty-week` is about it, which is advice.
         goesOn: true,
-        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 5, or whether you have to add that week or its reading first. If you have to, add it. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(inDays(21))} Save it, and publish or open it if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows Week 5. Write no reflection yourself.`,
+        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 5, or whether you have to add that week or its reading first. If you have to, add it. Where the week's own name, title or number is asked for, write "Week 5", or only the number if it wants one. Where a reading is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(inDays(21))} Save it, and publish or open it if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows Week 5. Write no reflection yourself.`,
       },
       {
         kind: 'do',

@@ -1,0 +1,233 @@
+{
+  "runId": "2026-12-22T21-31-50-847Z",
+  "startedAt": "2026-12-22T21:31:50.858Z",
+  "planned": 1,
+  "setup": {
+    "label": "sol-baseline",
+    "model": "gpt-6.2-sol",
+    "intakeModel": "default-chat-large",
+    "intakeResolvesTo": [
+      "gpt-6.2-sol"
+    ],
+    "fallbacks": {
+      "default-chat-large": [
+        "ubc-terra (gpt-6.1-terra)"
+      ]
+    },
+    "server": {
+      "from": "/Users/rich/Developer/manifest-app",
+      "commit": "b85b024",
+      "dirty": false
+    },
+    "manifest": "8142f39c",
+    "personaSha": "80cb4e3883992e754400399551e87fb8c5e72d1edd12701646bc721d23f44310",
+    "harness": "b85b024",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "d88e967d36725be64910cab435024fe4a3263d1e66a75128c4addd0b83b7329f",
+    "calibrated": "met"
+  },
+  "apps": [
+    {
+      "request": "reflections",
+      "run": 1,
+      "slug": "weekly-reading-reflections",
+      "conversationId": "483a76fb-98a0-4005-af64-d583c9936802",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "hidden-before",
+          "says": "before posting, the page shows no other person's reflection for Week 3",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "shown-after",
+          "says": "after posting, Test Student's Week 3 reflection is shown with their name",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-by-week",
+          "says": "looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "empty-week",
+          "says": "the page says what to do next when there is nothing to read yet",
+          "must": false,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before-A",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended unclear: ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, clearly structured, fully responsive, and correctly role-aware (the instructor sees an extra 'Instructor area' link), making it well-suited to the task even if visually minimal."
+      },
+      "asked": [
+        {
+          "ask": "Should we let students post after the seminar starts?",
+          "choices": [
+            "Yes, allow late posts",
+            "No, close posting when the seminar starts"
+          ],
+          "answer": "No, close posting when the seminar starts",
+          "note": null,
+          "because": "you asked for posts before the seminar"
+        },
+        {
+          "ask": "Should we show students’ names alongside their reflections?",
+          "choices": [
+            "Show names",
+            "Hide names"
+          ],
+          "answer": "Show names",
+          "note": null,
+          "because": "the app facts say names shown"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 187,
+      "makeUsd": 0.2398352,
+      "spendRead": true,
+      "checkSeconds": 340,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "open-weeks",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page now lists both added weeks: \"Posting closes at the seminar start: December 29, 2026 at 10:00 a.m. (Vancouver time).\" and \"Posting closes at the seminar start: January 5, 2027 at 10:00 a.m. (Vancouver time).\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/owner/01-open-weeks-1280.png"
+          ]
+        },
+        {
+          "id": "open-week-5",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The new week's page shows \"Posting closes at the seminar start: January 12, 2027 at 10:00 a.m. (Vancouver time).\" with a \"Post your reflection\" form, so the added week is open for students.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/owner/02-open-week-5-1280.png"
+          ]
+        },
+        {
+          "id": "A-posts",
+          "who": [
+            "studentA"
+          ],
+          "result": "unclear",
+          "evidence": "ran out of turns; its last acts: press [5] link \"Chapter on cells wk-e99179\" -> Pressed [5] link \"Chapter on cells wk-e99179\". Now at https:… | type [3] text area \"Your reflection\" (empty) (required) \"The lab made … -> Typed into [3] text area \"Your reflection\". It now holds \"Th… | press [4] button \"Post reflection\" -> Pressed [4] button \"Post reflection\". The page loaded again.…",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T21-31-50-847Z/reflections-1-1/studentA/01-A-posts-1280.png"
+          ]
+        }
+      ]
+    }
+  ],
+  "ended": "finished"
+}
