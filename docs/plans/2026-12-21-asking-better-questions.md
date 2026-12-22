@@ -163,11 +163,11 @@ packages/bench/src/{types,persona,run,report}.ts
 ### Task 1: Is all this still true?
 **Files:** Modify this plan (*What executing this plan found*)
 - [ ] **Step 1: Check the order.** Luna against Sol is closed and Rich has read a baseline. If not, stop.
-- [ ] **Step 2: Re-read** `understanding.ts`, `intake.ts`, `intake-state.ts`, `plan.ts`, `migrate.ts` (`VERSION` was 10, and is 11 since `problems.reason`; `COLUMNS` leaves out `waiting_since`), and `making.ts`, which was uncommitted when this was written. Note every signature below that has moved.
-- [ ] **Step 3: Confirm two things that were landing**: intake runs on the capable model, and a refused answer's second attempt is told which rule it broke, with the reason recorded. Without the first, stop. *(Both landed 2026-12-21, evening: the second attempt's words are `again` in `model/client.ts`.)*
-- [ ] **Step 4: Confirm what we cannot do**: email, Canvas, sign-in limited to a class. FE-32 may have changed what can be installed; `WHAT_WE_KNOW` (Task 2) must be true that day.
+- [x] **Step 2: Re-read** `understanding.ts`, `intake.ts`, `intake-state.ts`, `plan.ts`, `migrate.ts` (`VERSION` was 10, and is 11 since `problems.reason`; `COLUMNS` leaves out `waiting_since`), and `making.ts`, which was uncommitted when this was written. Note every signature below that has moved.
+- [x] **Step 3: Confirm two things that were landing**: intake runs on the capable model, and a refused answer's second attempt is told which rule it broke, with the reason recorded. Without the first, stop. *(Both landed 2026-12-21, evening: the second attempt's words are `again` in `model/client.ts`.)*
+- [x] **Step 4: Confirm what we cannot do**: email, Canvas, sign-in limited to a class. FE-32 may have changed what can be installed; `WHAT_WE_KNOW` (Task 2) must be true that day.
 - [ ] **Step 5: Save the baseline's understanding before it is lost.** From `app.sqlite`, for each baseline app: its questions at intake, plan and build, its plan, and the seconds and cost of each intake call. Count the questions that undo, repeat or do not matter, **by hand, with Rich reading the count**. This is the *before*, on the capable model: the bad intake questions above are from the small one. **If fewer than one app in six had such a question, and the plans hold nearly every fact, take that to Rich before Task 2.** The case for this plan would be weaker.
-- [ ] **Step 6: Commit** — `docs(plans): asking better questions — the facts checked, and what the baseline asked`
+- [x] **Step 6: Commit** — `docs(plans): asking better questions — the facts checked, and what the baseline asked`
 
 ### Task 2: What to ask, and what never to
 **Files:** Create `agents/asking.ts`, `agents/asking.test.ts`; Modify `agents/understanding.ts`, `agents/agents.test.ts`
@@ -370,4 +370,14 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - **The instructor's edits are not polished.** Their line may read less well than ours; it is what they meant.
 
 ## What executing this plan found
-*(filled in as it runs)*
+
+### 2026-12-22, on the branch `asking-better-questions` (cut from `main`)
+**The order changed.** Rich moved this ahead of Luna against Sol on 2026-12-22 (`5a0d444`), so Task 1 Step 1's gate is now only that the Sol baseline is read. Step 5 (the baseline's understanding, saved from `app.sqlite`) is the coordinator's. Tasks 8 and 9 need the platform and Rich.
+
+**What Task 1 found:**
+- **The store's version is 14, not 11** (the slower model took 12, 13 and 14). The upgrade here is to **15**. `COLUMNS` still leaves out `waiting_since`, as the plan says.
+- **A round's answers stop at 24,000 tokens** (`b04f97c`); the questions, the list and the plan have only their three-minute ceiling.
+- **Strict output writes fields in the schema's order** (`56d8996`), so in every new schema what is decided comes before what follows from it: the six things before the questions, a line's text before where it came from.
+- **Intake's model is the platform's setting** (`MANIFEST_INTAKE_MODEL`; its default in the code is still `default-chat`). Rich moved it to the capable model on 2026-12-21, as `2026-12-21-luna-and-sol.md` records; `.env` was not read to see it. The second attempt is told why (`again`, `model/client.ts`), and the reason is kept (`problems.reason`).
+- **What we cannot do still holds**: no email from an app, no Canvas (FE-20), no sign-in limited to a class, no new package (FE-32). `WHAT_WE_KNOW` is true today.
+- **A long conversation may use more than one of a person's ten keys.** A key lasts 30 minutes, and one that ends is renewed, which is one of the ten. Six rounds is one or two, far from ten.
