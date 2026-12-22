@@ -170,7 +170,18 @@ export const words = {
     aside:
       'Next, we say back what we understood and suggest a name. Nothing exists until you agree.',
     questionsTitle: 'A few questions, so we build the right thing.',
-    skip: 'Skip these — use your best guess',
+    /** Rich's (2026-12-21), a later round's: one question, two or three. */
+    questionsMore: (count: number) =>
+      `${['One more thing', 'Two more things', 'Three more things'][count - 1] ?? 'A few more things'}, because of what you told us.`,
+    /** Rich's (2026-12-21): the round that *That's not it* leads to. */
+    questionsAgain: 'Thank you. A few more questions, so we get it right this time.',
+    /** Rich's (2026-12-21): under every question, what a blank means. */
+    notSure: (usual: string) =>
+      `Not sure? Leave it blank and we'll go with this: ${usual}.`,
+    somethingElse: 'Something else',
+    ownWords: 'In your own words',
+    /** Rich's (2026-12-21), on every round. */
+    enough: "That's enough — use your best guess",
     couldntRead:
       "We couldn't read that just now. Your words are kept. Try again, or name it yourself.",
     /** Rich's (2026-09-27): the walk-through names the two ways on, not their buttons. */
@@ -190,6 +201,8 @@ export const words = {
    */
   steps: {
     understanding: 'Reading it',
+    /** Rich's (2026-12-21). */
+    stories: 'Writing down what we understood',
     naming: 'Thinking of names',
     blueprint: 'Choosing how to build it',
     /** Moment 5's two, the walk-through's. */
@@ -197,6 +210,39 @@ export const words = {
     writing: 'Writing the plan',
     /** Rich's (2026-09-27, F2 sitting 5): the agreed plan committed as docs/plan.md. */
     agreeing: 'Saving the plan with your app',
+  },
+  /**
+   * WHAT PEOPLE WILL BE ABLE TO DO, TO AGREE OR PUT RIGHT (asking better questions): Rich's words,
+   * 2026-12-21, but for the one marked. Its headings are the saved file's too (`agents/stories.ts`).
+   */
+  stories: {
+    title: "Here's what we think you need",
+    /** Written again after *That's not it*. */
+    titleAgain: "Here's what we think you need now",
+    lead: "Read each line, and change anything that isn't right. We build what this says.",
+    headings: {
+      students: 'What your students can do',
+      you: 'What you can do',
+      edges: "When things don't go to plan",
+    },
+    guess: 'Our guess',
+    changed: 'Changed',
+    takenOut: 'Taken out',
+    youFirstSaid: (words: string) => `You first said: '${words}'`,
+    change: 'Change it',
+    leaveOut: 'Leave it out',
+    putBack: 'Put it back',
+    add: 'Add something',
+    addLabel: 'What else should people be able to do?',
+    yes: "Yes, that's it",
+    changedToFit: 'We changed the marked lines to fit what you told us.',
+    notIt: "That's not it",
+    wrongTitle: 'What did we get wrong?',
+    ownWords: 'In your own words',
+    asideTitle: 'Nothing is built yet',
+    aside: 'Next, you choose its name. Then we write the plan from this list.',
+    /** Ours, for Rich: a window behind (`plan.changedElsewhere`, said of this list). */
+    changedElsewhere: 'This list changed in another window. Read it again, then say yes.',
   },
   /** MOMENT 4, NAME IT (F2): the walk-through's words, with sitting 5's two things. */
   nameIt: {

@@ -214,6 +214,26 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
       { skip: true },
     ],
     [
+      'stories (yes)',
+      (o: ReturnType<typeof createOurs>) =>
+        o.stories('c-1', { version: 1, changed: { S1: 'x' }, removed: [], added: [] }),
+      '/api/conversations/c-1/stories',
+      { version: 1, changed: { S1: 'x' }, removed: [], added: [] },
+    ],
+    [
+      'storiesWrong (That’s not it)',
+      (o: ReturnType<typeof createOurs>) =>
+        o.storiesWrong('c-1', {
+          version: 1,
+          words: 'x',
+          changed: {},
+          removed: [],
+          added: [],
+        }),
+      '/api/conversations/c-1/stories/wrong',
+      { version: 1, words: 'x', changed: {}, removed: [], added: [] },
+    ],
+    [
       'names',
       (o: ReturnType<typeof createOurs>) => o.names('c-1', ['mock-app']),
       '/api/conversations/c-1/names',

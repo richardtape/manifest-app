@@ -419,6 +419,70 @@
   margin-bottom: var(--space-3);
 }
 
+.describe__usual {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+/* The list to agree: a line each, what is said of it, and what to do with it. */
+.stories__section,
+.stories__said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.stories__said:empty {
+  display: none;
+}
+.stories__said p {
+  margin: 0;
+}
+.stories__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stories__line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-default);
+}
+.stories__line .mf-field {
+  width: 100%;
+}
+.stories__text,
+.stories__instead {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.55;
+}
+.stories__instead,
+s.stories__text {
+  color: var(--ink-secondary);
+}
+.stories__box {
+  height: auto;
+  padding-top: var(--space-3);
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.stories__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 /* Moment 4: one page, in the walk-through's order. */
 .name-it {
   display: flex;

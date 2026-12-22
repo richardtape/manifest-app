@@ -568,11 +568,13 @@ export function NameIt({
     )
 
   const cannot = understood?.cannot ?? []
+  // A list they agreed to has said all this already, and *That's not it* is on it.
+  const sayBack = understood !== null && intake.stories?.agreed !== true
   const isWorking = (key: StepKey) => working.includes(key)
   return (
     <div className="name-it">
       {notice}
-      {understood !== null ? (
+      {sayBack ? (
         <section className="name-it__section">
           <h1 className="page-title">{words.nameIt.understoodTitle}</h1>
           <blockquote className="name-it__quote">{understood.restatement}</blockquote>
@@ -592,7 +594,7 @@ export function NameIt({
       ) : null}
 
       <section className="name-it__section">
-        {understood !== null ? (
+        {sayBack ? (
           <h2 className="subheading">{words.nameIt.callTitle}</h2>
         ) : (
           <h1 className="page-title">{words.nameIt.callTitle}</h1>

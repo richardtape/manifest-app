@@ -16,6 +16,8 @@ export interface ChoiceProps {
    * group instead of `label`, so a screen reader hears it once.
    */
   labelledBy?: string
+  /** Ours: the id of what is said beside the group, as visible text (`aria-describedby`). */
+  describedBy?: string | undefined
   options?: ChoiceOption[]
   /** Radio only; undefined is nothing chosen yet. Checkboxes carry `checked` per option. */
   value?: string | undefined
@@ -38,6 +40,7 @@ export function Choice(props: ChoiceProps) {
       {...(props.labelledBy === undefined
         ? { 'aria-label': props.label }
         : { 'aria-labelledby': props.labelledBy })}
+      aria-describedby={props.describedBy}
     >
       {options.map((o, i) => {
         const on = type === 'radio' ? o.value === props.value : !!o.checked

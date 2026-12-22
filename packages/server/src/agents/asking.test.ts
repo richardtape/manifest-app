@@ -256,6 +256,10 @@ describe('understand: which questions reach the person', () => {
 })
 
 describe('the words', () => {
+  it('leaves "something else" to our page, which opens a box for it', () => {
+    expect(UNDERSTANDING_PROMPT).toMatch(/Never offer a choice like "something else"/)
+  })
+
   it('both prompts say what we know, speak as we, and name no machinery', () => {
     for (const prompt of [UNDERSTANDING_PROMPT, WORTH_ASKING_PROMPT]) {
       expect(prompt).toContain(WHAT_WE_KNOW)

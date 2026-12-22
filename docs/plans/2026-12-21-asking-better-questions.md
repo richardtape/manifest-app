@@ -292,9 +292,9 @@ Decided:
 - A list that comes back after an edit moves focus to its first marked line and is announced. `STORIES_CHANGED` shows the new list with their unsent edits kept where the ids still exist.
 - ***That's not it*** opens its box under the list, focused; *Carry on* is off until something is typed; *Put it back* and typed edits survive it. It is on every version of the list.
 - `cannot` is said above the list, in today's words (*"One thing we can't do yet: …"*).
-- [ ] **Step 1: Write the tests:** each sentence in *The words* appears where the table says; *Something else* sends the typed words, never *"Something else"*; blank sends nothing for that id; *That's enough* carries what was typed; no line left disables *Yes, that's it*; *That's not it* sends the words and the edits made so far, and empty words send nothing; *You first said* shows only with `instead`; Name it opens at *What should we call it?* when there is a list, and as today when there is none; no screen says *story*, and `machineryIn` finds nothing; at 375 px nothing scrolls sideways.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `bash scripts/check-describing.sh` in mock mode, extended by one step that changes a line and agrees.
-- [ ] **Step 5: Commit** — `feat(web): a way to say something else, what a blank means, and the list to put right`
+- [x] **Step 1: Write the tests:** each sentence in *The words* appears where the table says; *Something else* sends the typed words, never *"Something else"*; blank sends nothing for that id; *That's enough* carries what was typed; no line left disables *Yes, that's it*; *That's not it* sends the words and the edits made so far, and empty words send nothing; *You first said* shows only with `instead`; Name it opens at *What should we call it?* when there is a list, and as today when there is none; no screen says *story*, and `machineryIn` finds nothing; at 375 px nothing scrolls sideways.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `bash scripts/check-describing.sh` in mock mode, extended by one step that changes a line and agrees.
+- [x] **Step 5: Commit** — `feat(web): a way to say something else, what a blank means, and the list to put right`
 
 ### Task 6: A new app's plan, its files and its builder
 **Files:** Modify `agents/{plan,lead}.ts`, `api/plan.ts`, `platform/authoring.ts`, `build/{round,moves,guards}.ts`, `screens/plan/plan.tsx`; Tests beside each

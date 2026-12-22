@@ -11,6 +11,7 @@ import type {
   Line,
   Need,
   SinceLine,
+  StoryEdits,
   TheirAgent,
 } from '@manifest-app/server/progress'
 import { noticeRefusal } from '../not-open.js'
@@ -203,7 +204,11 @@ const at = (id: string, route = '') =>
   `/api/conversations/${encodeURIComponent(id)}${route}`
 
 export type IntakeBody =
-  Record<string, never> | { answers: Record<string, string> } | { skip: true }
+  | Record<string, never>
+  | { answers: Record<string, string> }
+  /** *That's enough*, with what they had typed. */
+  | { enough: true; answers: Record<string, string> }
+  | { skip: true }
 
 /** The conversation and its intake (moments 3 and 4): each answers when our server has taken it. */
 export interface Ours {
@@ -215,6 +220,13 @@ export interface Ours {
     key: { key: string; baseUrl: string; model: string; expiresAt: string },
   ): Promise<void>
   intake(id: string, body: IntakeBody): Promise<void>
+  /** Yes to the list on screen, by its version, with their edits (none is a plain yes). */
+  stories(id: string, body: { version: number } & StoryEdits): Promise<void>
+  /** *That's not it*: what we got wrong, in their words, and their edits so far. */
+  storiesWrong(
+    id: string,
+    body: { version: number; words: string } & StoryEdits,
+  ): Promise<void>
   names(id: string, taken: string[]): Promise<void>
   blueprint(id: string, blueprints: Schemas['BlueprintList']): Promise<void>
   /**
@@ -420,6 +432,12 @@ export function createOurs(): Ours {
     },
     intake: async (id, body) => {
       await call('POST', at(id, '/intake'), body)
+    },
+    stories: async (id, body) => {
+      await call('POST', at(id, '/stories'), body)
+    },
+    storiesWrong: async (id, body) => {
+      await call('POST', at(id, '/stories/wrong'), body)
     },
     names: async (id, taken) => {
       await call('POST', at(id, '/names'), { taken })

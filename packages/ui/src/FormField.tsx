@@ -48,6 +48,8 @@ export interface FormFieldProps {
   count?: { text: string; over: boolean }
   /** A secret the app needs (ours, F3 Task 11): never shown as typed, never kept by the browser. */
   secret?: boolean
+  /** Ours: the id of what is said beside the field, as visible text (`aria-describedby`). */
+  describedBy?: string | undefined
   className?: string
 }
 
@@ -89,7 +91,11 @@ export function FormField(props: FormFieldProps) {
   const id = props.id || 'mf-field'
   const msg = props.message
   const t = msg ? TONE[msg.tone] || TONE['neutral']! : null
-  const describedBy = [props.count && id + '-count', msg && id + '-msg']
+  const describedBy = [
+    props.describedBy,
+    props.count && id + '-count',
+    msg && id + '-msg',
+  ]
     .filter(Boolean)
     .join(' ')
   return (

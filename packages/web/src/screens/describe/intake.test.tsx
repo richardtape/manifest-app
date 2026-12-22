@@ -54,6 +54,8 @@ const NOTHING_YET: Intake = {
   understood: null,
   answers: {},
   skipped: [],
+  asked: [],
+  stories: null,
   names: null,
   namesAsked: 0,
   blueprint: null,
@@ -278,6 +280,8 @@ function stage(
     readConversation: (id) => Promise.resolve({ ...CONVERSATION, id }),
     handIntakeKey: record('handIntakeKey') as Ours['handIntakeKey'],
     intake: record('intake') as Ours['intake'],
+    stories: record('stories') as Ours['stories'],
+    storiesWrong: record('storiesWrong') as Ours['storiesWrong'],
     names: record('names') as Ours['names'],
     blueprint: record('blueprint') as Ours['blueprint'],
     handProject: record('handProject') as Ours['handProject'],
@@ -481,7 +485,7 @@ describe('how much we read at once, said before it is sent (deferred Minor, Rich
 describe('the follow-up questions (moment 3)', () => {
   // Its first frame is already `questions`, with no steps before it: a stream that connected
   // late. The press made on Describe is over, and the page is never left working.
-  it('shows each with its choices or its field; Carry on sends the answers by question; Skip sends a skip', async () => {
+  it('shows each with its choices or its field; Carry on sends the answers by question; That’s enough sends what was typed', async () => {
     const s = stage()
     await describeAndCarryOn(s)
     s.state({ state: 'questions' }, { round: 1, understood: UNDERSTOOD })
@@ -520,10 +524,131 @@ describe('the follow-up questions (moment 3)', () => {
     expect(screen.getByLabelText('Does each week open on a set date?')).toBeTruthy()
     expect(screen.queryByText(Q[0]!.ask)).toBeNull()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: words.describe.skip }))
+      fireEvent.click(screen.getByRole('button', { name: words.describe.enough }))
     })
-    expect(s.called('intake').at(-1)).toEqual(['c-1', { skip: true }])
+    expect(s.called('intake').at(-1)).toEqual(['c-1', { enough: true, answers: {} }])
     expect(machineryIn(text())).toEqual([])
+  })
+})
+
+describe('the list, before its name', () => {
+  const LISTED: NonNullable<Intake['stories']> = {
+    version: 1,
+    list: (['students', 'you', 'edges'] as const).map((about, n) => ({
+      id: `S${n + 1}`,
+      about,
+      text: `Line ${n + 1}.`,
+      from: 'their words',
+      instead: null,
+    })),
+    changed: [],
+    removed: [],
+    cannot: [],
+    agreed: false,
+    again: false,
+    sent: null,
+  }
+  const NONE = { changed: {}, removed: [], added: [] }
+  const listed = async (s: ReturnType<typeof stage>) => {
+    await describeAndCarryOn(s)
+    s.state(
+      { state: 'stories' },
+      { round: 1, understood: { ...UNDERSTOOD, questions: [] }, stories: LISTED },
+    )
+  }
+  const pressed = (name: string) =>
+    act(async () => void fireEvent.click(screen.getByRole('button', { name })))
+  const failing = (s: ReturnType<typeof stage>, code: string, reference: string) => {
+    s.say({ kind: 'step', step: 'stories', state: 'now' })
+    s.say({ kind: 'step', step: 'stories', state: 'halted' })
+    s.say({ kind: 'refusal', code, reference })
+  }
+
+  it('the working words while it is written', async () => {
+    const s = stage()
+    await describeAndCarryOn(s)
+    s.state({})
+    s.say({ kind: 'step', step: 'understanding', state: 'done' })
+    s.say({ kind: 'step', step: 'stories', state: 'now' })
+    expect(screen.getByText('Writing down what we understood')).toBeTruthy()
+    expect(screen.queryByText(words.steps.understanding)).toBeNull()
+  })
+
+  it('yes sends the version read, and its name comes next, with no "What we understood"', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    expect(s.called('stories')).toEqual([['c-1', { version: 1, ...NONE }]])
+    s.state(
+      { state: 'naming' },
+      { round: 1, understood: UNDERSTOOD, stories: { ...LISTED, agreed: true } },
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: words.nameIt.callTitle }),
+    ).toBeTruthy()
+    expect(screen.queryByText(words.nameIt.understoodTitle)).toBeNull()
+    expect(screen.queryByText(words.nameIt.notIt)).toBeNull()
+  })
+
+  it('that’s not it sends their words; the round it opens thanks them', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.notIt)
+    fireEvent.change(screen.getByLabelText(words.stories.ownWords), {
+      target: { value: 'For my TAs.' },
+    })
+    await pressed(words.describe.carryOn)
+    expect(s.called('storiesWrong')).toEqual([
+      ['c-1', { version: 1, words: 'For my TAs.', ...NONE }],
+    ])
+    s.state({ state: 'questions' }, { round: 2, understood: UNDERSTOOD, stories: LISTED })
+    expect(
+      screen.getByRole('heading', { name: words.describe.questionsAgain }),
+    ).toBeTruthy()
+  })
+
+  it('a key ended while they read it is renewed, and the same press made again, without a word', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    failing(s, 'INTAKE_KEY_EXPIRED', '0000-00E1')
+    await waitFor(() => expect(s.called('stories')).toHaveLength(2))
+    expect(s.called('handIntakeKey')).toHaveLength(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a failure is said with its reference, and Try again makes the same press', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    failing(s, 'MODEL_UNREACHABLE', '0000-00E2')
+    const notice = await screen.findByRole('alert')
+    expect(within(notice).getByText(referenceLine('0000-00E2'))).toBeTruthy()
+    await pressed(words.describe.tryAgain)
+    expect(s.called('stories')).toHaveLength(2)
+  })
+
+  it('a limit met at the list says so and offers a name of their own, and never throws the list away by itself', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    failing(s, 'MODEL_NOT_AVAILABLE', '0000-00E3')
+    const notice = await screen.findByRole('alert')
+    expect(within(notice).getByText(words.describe.waitingOnAdmin)).toBeTruthy()
+    expect(s.called('intake').filter((c) => 'skip' in (c[1] as object))).toEqual([])
+    expect(screen.getByText('Line 1.')).toBeTruthy()
+    await pressed(words.describe.nameItYourself)
+    expect(s.called('intake').at(-1)).toEqual(['c-1', { skip: true }])
+  })
+
+  it('a list another window moved on is said by the list, never as a failure of ours', async () => {
+    const s = stage()
+    s.ours.stories = () => Promise.reject(new OurRefusal('STORIES_CHANGED', 409))
+    await listed(s)
+    await pressed(words.stories.yes)
+    expect(screen.getByRole('alert').textContent).toBe(words.stories.changedElsewhere)
+    expect(screen.getByRole('button', { name: words.stories.yes })).toBeTruthy()
+    expect(reports).toEqual([])
   })
 })
 

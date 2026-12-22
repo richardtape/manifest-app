@@ -138,13 +138,29 @@ else
   no 2 "round 1" "$(body)"
 fi
 
-# 3. Round 2, with an answer: it asks none, and goes on to naming.
+# 3. Round 2, because of an answer: one more; answered, there is nothing left to ask, and the list.
 call POST "/api/conversations/$ID/intake" '{"answers":{"q1":"No"}}'
-if until_state "$ID" '.conversation.state == "naming"' &&
-  jq -e '.intake.round == 2 and (.intake.understood.questions | length) == 0' "$BODY" > /dev/null; then
-  ok 3 "round 2 asked none, and it is naming: $(jq -c .intake.answers "$BODY")"
+if until_state "$ID" '.conversation.state == "questions" and .intake.round == 2' &&
+  jq -e '(.intake.understood.questions | length) == 1 and .intake.answers == {"Can a student change a response after posting it?":"No"}' "$BODY" > /dev/null; then
+  ok 3 "round 2 asked one more: $(jq -c '[.intake.understood.questions[].ask]' "$BODY")"
 else
   no 3 "round 2" "$(body)"
+fi
+call POST "/api/conversations/$ID/intake" '{"answers":{"q4":"Yes"}}'
+if until_state "$ID" '.conversation.state == "stories"' &&
+  jq -e '.intake.stories.version == 1 and (.intake.stories.list | length) == 6 and ([.intake.asked[] | select(.answer == null)] | length) == 2' "$BODY" > /dev/null; then
+  ok 3b "the list, six lines, $(jq '[.intake.stories.list[] | select(.from == null)] | length' "$BODY") of them our guess"
+else
+  no 3b "the list" "$(body)"
+fi
+
+# 3c. One line changed, and agreed: their words exactly, and on to its name.
+call POST "/api/conversations/$ID/stories" '{"version":1,"changed":{"S1":" Post one response a week, or two. "},"removed":[],"added":[]}'
+if [ "$STATUS" = 202 ] && until_state "$ID" '.conversation.state == "naming"' &&
+  jq -e '.intake.stories.agreed and .intake.stories.version == 2 and .intake.stories.list[0].text == "Post one response a week, or two."' "$BODY" > /dev/null; then
+  ok 3c "a line changed and the list agreed: $(jq -c '.intake.stories.list[0].text' "$BODY")"
+else
+  no 3c "the list, changed and agreed" "wanted 202 and naming, got $STATUS: $(body)"
 fi
 
 # 4. Three names; the blueprint, from the list the browser read.

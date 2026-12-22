@@ -1,7 +1,7 @@
 import type { Schemas } from '@manifest/contract'
-import type { Intake, Question, StepKey } from '@manifest-app/server/progress'
-import { Button, Card, Choice, FieldCount, FormField, StateChip } from '@manifest-app/ui'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Intake, StepKey } from '@manifest-app/server/progress'
+import { Button, Card, FieldCount, StateChip } from '@manifest-app/ui'
+import { useEffect, useRef, useState } from 'react'
 import { OurRefusal, ourReported, reportProblem, type Ours } from '../../ours/api.js'
 import { useConversation } from '../../ours/conversation.js'
 import type { Platform } from '../../platform/api.js'
@@ -15,10 +15,12 @@ import { SetAsideScreen, WaitingScreen } from '../change/waiting.js'
 import { useRole } from '../keeping/role.js'
 import { NameIt } from '../name-it/name-it.js'
 import { PlanScreen } from '../plan/plan.js'
-import { countOf, countProp, LIMITS, tooLong } from '../limits.js'
+import { countOf, LIMITS, tooLong } from '../limits.js'
 import { SupportReference, useReported } from '../reference.js'
 import { rememberIntakeSession } from './memory.js'
 import { intakeRefused } from './model.js'
+import { Questions } from './questions.js'
+import { Stories } from './stories.js'
 
 /**
  * A problem shown, with its reference (Decision 11). `naming`: it goes on to Name it with no
@@ -89,13 +91,14 @@ export function Describing({
     // Told when the project's name or address changes, never on every frame.
   }, [projectKey])
   /**
-   * WHERE A PRESS WAS MADE: the state and the intake round. The press is over when the page
+   * WHERE A PRESS WAS MADE: the state, the intake round and the list's version. The press is over when the page
    * it was made on is gone, so a stream that connects late, or reconnects and never hears
    * the steps, can never leave a working state stuck (Review Focus 5).
    */
   const [pressedAt, setPressedAt] = useState<string | undefined>()
   const state = view.conversation?.state
-  const here = `${state ?? 'describing'}:${view.intake?.round ?? ''}`
+  const listed = view.intake?.stories ?? null
+  const here = `${state ?? 'describing'}:${view.intake?.round ?? ''}:${listed?.version ?? ''}`
   const pressed = pressedAt === here
   const press = () => setPressedAt(here)
   const unpress = () => setPressedAt(undefined)
@@ -106,12 +109,16 @@ export function Describing({
   const handed = useRef(false)
   /** "Name it yourself": no names are asked for after that. */
   const selfNamed = useRef(false)
-  const lastAnswers = useRef<Record<string, string> | undefined>(undefined)
+  /** The press made last on a round or on the list, made again with what the page holds now. */
+  const again = useRef<(() => void) | null>(null)
   const lastTaken = useRef<string[]>([])
   const blueprints = useRef<Schemas['BlueprintList'] | undefined>(undefined)
   /** Where the conversation is now, for work that finishes after a render has passed. */
   const stateNow = useRef(state)
   stateNow.current = state
+  /** Once there is a list, going on without it is theirs to choose: never done for them. */
+  const hasList = useRef(false)
+  hasList.current = listed !== null && !listed.agreed
   /** No such conversation, or another person's (the final review): said, never a blank page. */
   const [missing, setMissing] = useState(false)
 
@@ -137,7 +144,7 @@ export function Describing({
     renewed.current = false
     handed.current = false
     selfNamed.current = false
-    lastAnswers.current = undefined
+    again.current = null
     lastTaken.current = []
     blueprints.current = undefined
   }, [id])
@@ -201,8 +208,9 @@ export function Describing({
       timeZone,
       refusal.kind === 'refused' ? refusal.limit?.resetsAt : undefined,
     )
-    show(said, { ...report, operation })
-    return said.then
+    const then = hasList.current ? 'choose' : said.then
+    show({ ...said, then }, { ...report, operation })
+    return then
   }
 
   /**
@@ -283,9 +291,8 @@ export function Describing({
       if (list !== undefined) void post(id, () => ours.blueprint(id, list), 'blueprint')
       return
     }
-    const answers = lastAnswers.current
-    if (view.conversation?.state === 'questions' && answers !== undefined)
-      return void post(id, () => ours.intake(id, { answers }), 'intake')
+    const at = view.conversation?.state
+    if (at === 'questions' || at === 'stories') return again.current?.()
     void post(id, () => ours.intake(id, {}), 'intake')
   }
 
@@ -298,7 +305,10 @@ export function Describing({
     if (refusal === undefined || id === undefined) return
     // Moments 3 and 4 only: from Make it on, a refusal is the plan's (PlanScreen).
     const at = view.conversation?.state
-    if (at !== undefined && at !== 'describing' && at !== 'questions' && at !== 'naming')
+    if (
+      at !== undefined &&
+      !['describing', 'questions', 'stories', 'naming'].includes(at)
+    )
       return
     unpress()
     // The blueprint, which the person never sees, renews nothing: Make it falls back to the
@@ -314,8 +324,9 @@ export function Describing({
       setNotice({
         words: words.describe.waitingOnAdmin,
         reference: refusal.reference,
-        then: 'naming',
+        then: hasList.current ? 'choose' : 'naming',
       })
+      if (hasList.current) return
       const state = view.conversation?.state
       if (state === 'describing' || state === 'questions')
         void post(id, () => ours.intake(id, { skip: true }), 'intake')
@@ -334,15 +345,24 @@ export function Describing({
     })
   }, [view.refusal])
 
-  // And over when the understanding step answers (now, done or halted): from then on, the
+  // And over when either step of the reading answers (now, done or halted): from then on, the
   // step itself says whether we are working.
-  const understanding = view.steps.find((s) => s.step === 'understanding')?.state
+  const reading = view.steps
+    .filter((s) => s.step === 'understanding' || s.step === 'stories')
+    .map((s) => `${s.step}:${s.state}`)
+    .join()
   useEffect(() => {
-    if (understanding !== undefined) setPressedAt(undefined)
-  }, [understanding])
+    if (reading !== '') setPressedAt(undefined)
+  }, [reading])
 
   const working = (key: StepKey) =>
     view.steps.some((s) => s.step === key && s.state === 'now')
+  /** What we are doing with their words, or null: the list is written once they are read. */
+  const doing = working('stories')
+    ? words.steps.stories
+    : pressed || working('understanding')
+      ? words.steps.understanding
+      : null
 
   const noticeCard =
     notice === undefined ? undefined : (
@@ -413,18 +433,53 @@ export function Describing({
       <Questions
         key={intake.round ?? 0}
         questions={intake.understood.questions}
-        working={pressed || working('understanding')}
+        after={
+          intake.stories !== null ? 'wrong' : (intake.round ?? 1) > 1 ? 'answers' : null
+        }
+        given={intake.asked}
+        working={doing}
         notice={noticeCard}
-        onAnswer={(answers) => {
+        again={again}
+        onAnswer={(answers, enough) => {
           if (id === undefined) return
-          lastAnswers.current = answers
+          setNotice(undefined)
           press()
-          void post(id, () => ours.intake(id, { answers }), 'intake')
+          void post(
+            id,
+            () => ours.intake(id, enough ? { enough, answers } : { answers }),
+            'intake',
+          )
         }}
-        onSkip={() => {
-          if (id === undefined) return
+      />
+    )
+
+  // What people will be able to do, to agree or put right before it has a name.
+  if (state === 'stories' && id !== undefined && listed !== null)
+    return (
+      <Stories
+        key={id}
+        stories={listed}
+        working={
+          pressed && doing === words.steps.understanding ? words.steps.stories : doing
+        }
+        notice={noticeCard}
+        again={again}
+        refusal={view.refusal}
+        onSend={async (said, edits) => {
+          setNotice(undefined)
           press()
-          void post(id, () => ours.intake(id, { skip: true }), 'intake')
+          const body = { version: listed.version, ...edits }
+          try {
+            await (said === null
+              ? ours.stories(id, body)
+              : ours.storiesWrong(id, { ...body, words: said }))
+          } catch (error) {
+            unpress()
+            // Another window's list: the list itself says so, and nothing failed.
+            if (!(error instanceof OurRefusal && error.code === 'STORIES_CHANGED'))
+              failed(error, said === null ? 'stories' : 'storiesWrong')
+            throw error
+          }
         }}
       />
     )
@@ -515,7 +570,6 @@ export function Describing({
 
   // THEIR WORDS: typed here, or, once sent, theirs as they wrote them.
   const theirs = view.conversation?.description ?? text
-  const reading = pressed || working('understanding')
   // Near 4,000 characters, a count; past it, said, and Carry on waits (a deferred Minor).
   const count = id === undefined ? countOf(theirs, LIMITS.description) : undefined
   return (
@@ -543,8 +597,8 @@ export function Describing({
           )}
         </div>
         <div className="describe__actions">
-          {reading ? (
-            <StateChip state="working" label={words.steps.understanding} />
+          {doing !== null ? (
+            <StateChip state="working" label={doing} />
           ) : notice?.then === 'choose' ? null : (
             <Button
               kind="primary"
@@ -579,72 +633,6 @@ function Undrawn({ state }: { state: string }) {
         <p className="body-lead">{words.refused.body}</p>
         <SupportReference reference={reference} />
       </Card>
-    </div>
-  )
-}
-
-/** The follow-up questions (moment 3): at most three, each with its field or its choices. */
-function Questions({
-  questions,
-  working,
-  notice,
-  onAnswer,
-  onSkip,
-}: {
-  questions: Question[]
-  working: boolean
-  notice?: ReactNode
-  onAnswer: (answers: Record<string, string>) => void
-  onSkip: () => void
-}) {
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const set = (questionId: string, answer: string) =>
-    setAnswers((current) => ({ ...current, [questionId]: answer }))
-  return (
-    <div className="describe__main">
-      <h1 className="page-title">{words.describe.questionsTitle}</h1>
-      {notice}
-      {questions.map((q) =>
-        q.choices !== null ? (
-          <fieldset key={q.id} className="describe__question">
-            <legend className="mf-field__label">{q.ask}</legend>
-            <Choice
-              name={`question-${q.id}`}
-              label={q.ask}
-              value={answers[q.id]}
-              onChange={(value) => set(q.id, value)}
-              options={q.choices.map((choice) => ({ title: choice, value: choice }))}
-            />
-          </fieldset>
-        ) : (
-          <FormField
-            key={q.id}
-            id={`question-${q.id}`}
-            label={q.ask}
-            value={answers[q.id] ?? ''}
-            onChange={(e) => set(q.id, e.target.value)}
-            {...countProp(answers[q.id] ?? '')}
-          />
-        ),
-      )}
-      <div className="describe__actions">
-        {working ? (
-          <StateChip state="working" label={words.steps.understanding} />
-        ) : (
-          <>
-            <Button
-              kind="primary"
-              disabled={Object.values(answers).some((a) => tooLong(a, LIMITS.sentence))}
-              onClick={() => onAnswer(answers)}
-            >
-              {words.describe.carryOn}
-            </Button>
-            <Button kind="tertiary" onClick={onSkip}>
-              {words.describe.skip}
-            </Button>
-          </>
-        )}
-      </div>
     </div>
   )
 }

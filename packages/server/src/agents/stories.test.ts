@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
+import { words } from '../../../web/src/words.js'
 import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { WHAT_WE_KNOW } from './asking.js'
@@ -10,6 +11,7 @@ import {
   REVISE_PROMPT,
   reviseStories,
   STORIES_PROMPT,
+  STORY_HEADINGS,
   storiesMarkdown,
   writeStories,
   type Edits,
@@ -351,6 +353,10 @@ describe('docs/stories.md', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('has the headings the person agreed it under, on the page', () => {
+    expect(STORY_HEADINGS).toEqual(words.stories.headings)
   })
 
   it('reads back as it was agreed: a line that is no guess is its own words', () => {
