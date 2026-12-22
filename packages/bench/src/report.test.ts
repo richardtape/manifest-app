@@ -1,0 +1,340 @@
+import { describe, expect, it } from 'vitest'
+import { report } from './report.ts'
+import type { AppResult, CheckResult, RunFile } from './types.ts'
+
+const check = (over: Partial<CheckResult> = {}): CheckResult => ({
+  id: 'c1',
+  says: 'A student can book a slot',
+  must: true,
+  safety: false,
+  result: 'pass',
+  evidence: 'The page said "Booked".',
+  shots: [],
+  ...over,
+})
+
+const app = (over: Partial<AppResult> = {}): AppResult => ({
+  request: 'booking',
+  run: 1,
+  slug: 'office-hours',
+  outcome: 'checked',
+  why: null,
+  checks: [check()],
+  usable: { axeSerious: 0, fits375: true },
+  looks: { score: 4, why: 'Clear.' },
+  asked: [],
+  retries: 0,
+  stoppedAt: null,
+  firstName: true,
+  starter: 'sign-up',
+  cannot: null,
+  makeSeconds: 100,
+  makeUsd: 0.2,
+  checkSeconds: 60,
+  checkUsd: 0,
+  ...over,
+})
+
+const run = (apps: AppResult[], setup: Partial<RunFile['setup']> = {}): RunFile => ({
+  runId: 'r1',
+  startedAt: '2026-12-21T20:00:00Z',
+  setup: {
+    label: 'baseline',
+    model: 'gpt-6.2-sol',
+    intakeModel: 'gpt-6.2-sol',
+    harness: 'abc1234',
+    blueprint: 'web@1',
+    packSha: 'p1',
+    checker: 'qwen4-35b-a3b',
+    checkerAnsweredBy: ['qwen4-35b-a3b'],
+    checksSha: 's1',
+    ...setup,
+  },
+  apps,
+})
+
+/** What a person reads: no styles, no tags, entities left as they are. */
+const words = (html: string) =>
+  html
+    .replace(/<style>[\s\S]*?<\/style>/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+
+/** The part of the page under one heading id, up to the next section. */
+const section = (html: string, id: string) => {
+  const found = new RegExp(`<section id="${id}"[\\s\\S]*?</section>`).exec(html)
+  return found ? words(found[0]) : ''
+}
+
+describe('report', () => {
+  it('writes counts as n of m and never a percentage alone', () => {
+    const html = report([
+      run([app(), app({ run: 2, checks: [check({ result: 'fail' })] })]),
+    ])
+    expect(section(html, 'works')).toContain('1 of 2')
+    expect(words(html)).not.toMatch(/\d\s*%/)
+  })
+
+  it('always says a gap of one or two apps is noise, under the headline', () => {
+    for (const runs of [[run([app()])], [run([])]])
+      expect(section(report(runs), 'works')).toContain(
+        'A gap of one or two apps is noise.',
+      )
+  })
+
+  it('leaves a void app out of every count and lists it with its reason', () => {
+    const html = report([
+      run([
+        app(),
+        app({
+          run: 2,
+          outcome: 'void',
+          why: 'the gateway fell back',
+          checks: [check({ result: 'fail', safety: true, evidence: 'VOIDFAIL' })],
+          retries: 2,
+          makeSeconds: 9999,
+        }),
+      ]),
+    ])
+    expect(section(html, 'works')).toContain('1 of 1')
+    expect(section(html, 'works')).toContain('1 void, not counted')
+    expect(section(html, 'safety')).not.toContain('VOIDFAIL')
+    expect(section(html, 'made')).toContain('0 of 1')
+    expect(section(html, 'cost')).not.toContain('2 h 46 min')
+    expect(section(html, 'void')).toContain('the gateway fell back')
+  })
+
+  it('keeps an app’s text as text, in the body and in attributes', () => {
+    const bad = '<script>alert(1)</script> "x" \'y\' & <img src=x onerror=1>'
+    const html = report([
+      run(
+        [
+          app({
+            slug: bad,
+            starter: bad,
+            cannot: bad,
+            asked: [{ ask: bad, choices: [bad], answer: bad, note: null }],
+            looks: { score: 2, why: bad },
+            checks: [
+              check({
+                says: bad,
+                evidence: bad,
+                result: 'fail',
+                safety: true,
+                shots: ['/tmp/a"><script>.png', 'javascript:alert(1)'],
+              }),
+            ],
+          }),
+          app({ run: 2, outcome: 'void', why: bad }),
+          app({ run: 3, outcome: 'not-built', why: bad, stoppedAt: 'build' }),
+        ],
+        { label: bad, model: bad, checkerAnsweredBy: [bad] },
+      ),
+    ])
+    expect(html).not.toMatch(/<script|<img src=x|href="javascript:|src="javascript:/i)
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).toContain('&quot;x&quot; &#39;y&#39; &amp;')
+  })
+
+  it.each([
+    ['checker', { checker: 'qwen3.8-27b' }],
+    ['checksSha', { checksSha: 's2' }],
+  ])('refuses runs whose %s differ side by side', (_, setup) => {
+    const html = report([run([app()]), run([app()], { label: 'other', ...setup })])
+    expect(words(html)).toContain('these were not checked the same way')
+    expect(words(html)).not.toContain('1 of 1')
+    expect(words(html)).toContain('other')
+  })
+
+  it('puts a column per run', () => {
+    const html = report([
+      run([app()]),
+      run([app({ checks: [check({ result: 'fail' })] })], { label: 'luna' }),
+    ])
+    expect(section(html, 'works')).toMatch(/baseline.*luna.*1 of 1.*0 of 1/)
+  })
+
+  it('names each safety failure with its evidence, however the app failed besides', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({ id: 'a', result: 'fail', evidence: 'other thing' }),
+            check({
+              id: 'b',
+              says: 'A student cannot see another’s reflection',
+              safety: true,
+              must: false,
+              result: 'fail',
+              evidence: 'It showed "rB-123456".',
+            }),
+          ],
+        }),
+      ]),
+    ])
+    const safety = section(html, 'safety')
+    expect(safety).toContain('A student cannot see another’s reflection')
+    expect(safety).toContain('rB-123456')
+    expect(safety).not.toContain('other thing')
+  })
+
+  it('lists a fail whose quotation was not on any page, for a person to read', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({
+              says: 'Shows the booked slot',
+              result: 'fail',
+              evidence: 'It said "Full". (not on any page read: "Full")',
+            }),
+          ],
+        }),
+      ]),
+    ])
+    expect(section(html, 'unseen')).toContain('Shows the booked slot')
+    expect(section(report([run([app()])]), 'unseen')).toContain('None')
+  })
+
+  it('lists apps not built, intake apart from planning and building, and retries', () => {
+    const nb = (run_: number, stoppedAt: AppResult['stoppedAt'], why: string) =>
+      app({ run: run_, outcome: 'not-built', stoppedAt, why, checks: [] })
+    const html = report([
+      run([
+        app({ retries: 1 }),
+        nb(2, 'intake', 'WHY-INTAKE'),
+        nb(3, 'plan', 'WHY-PLAN'),
+        nb(4, 'build', 'WHY-BUILD'),
+      ]),
+    ])
+    const made = section(html, 'made')
+    expect(made).toMatch(/Stopped at intake 1 of 4/)
+    expect(made).toMatch(/Stopped while planning or building 2 of 4/)
+    expect(made).toMatch(/Needed a retry 1 of 4/)
+    expect(made).toMatch(
+      /at intake.*WHY-INTAKE.*planning or building.*WHY-PLAN.*WHY-BUILD/,
+    )
+    expect(section(html, 'works')).toContain('1 of 4')
+  })
+
+  it('says how many apps a median is of', () => {
+    const html = report([
+      run([
+        app({ makeSeconds: 100, makeUsd: 0.2 }),
+        app({ run: 2, makeSeconds: 200, makeUsd: 0.4 }),
+        app({ run: 3, outcome: 'not-built', stoppedAt: 'plan', checks: [] }),
+      ]),
+    ])
+    const cost = section(html, 'cost')
+    expect(cost).toContain('2 min 30 s (median of 2 apps)')
+    expect(cost).toContain('$0.30 (median of 2 apps)')
+  })
+
+  it('says a Qwen checker is free, not missing, and another checker’s cost plainly', () => {
+    expect(section(report([run([app()])]), 'cost')).toContain(
+      'free: UBC&#39;s own hardware',
+    )
+    const astra = report([
+      run([app({ checkUsd: 0.5 })], {
+        checker: 'gpt-6.3-astra',
+        checkerAnsweredBy: ['gpt-6.3-astra'],
+      }),
+    ])
+    expect(words(astra)).not.toContain('UBC&#39;s own hardware')
+    expect(section(astra, 'cost')).toContain('$0.50')
+  })
+
+  it('says which model really answered when it is not the one asked for', () => {
+    expect(words(report([run([app()])]))).not.toContain('not the model asked for')
+    const html = report([run([app()], { checkerAnsweredBy: ['gpt-6-luna'] })])
+    expect(section(html, 'setup')).toContain('gpt-6-luna')
+    expect(section(html, 'setup')).toContain('not the model asked for')
+  })
+
+  it('shows each app’s checks unclear first, then failed, then passed', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            check({ id: 'p', says: 'SAYS-PASS' }),
+            check({ id: 'f', says: 'SAYS-FAIL', result: 'fail' }),
+            check({ id: 'u', says: 'SAYS-UNCLEAR', result: 'unclear' }),
+          ],
+        }),
+      ]),
+    ])
+    const detail = words(html.slice(html.indexOf('<section id="apps"')))
+    const at = (s: string) => detail.lastIndexOf(s)
+    expect(at('SAYS-UNCLEAR')).toBeLessThan(at('SAYS-FAIL'))
+    expect(at('SAYS-FAIL')).toBeLessThan(at('SAYS-PASS'))
+  })
+
+  it('tells each app’s request, run, verdict, why, questions, starter, cost and time', () => {
+    const html = report([
+      run([
+        app({
+          run: 3,
+          checks: [check({ says: 'Slots cannot be taken twice', result: 'fail' })],
+          asked: [
+            {
+              ask: 'How long?',
+              choices: ['10', '20'],
+              answer: null,
+              note: 'no choice fits',
+            },
+            { ask: 'Who?', choices: null, answer: 'My class', note: null },
+          ],
+          retries: 1,
+          cannot: 'Send email',
+          makeSeconds: 172,
+          makeUsd: 0.23,
+        }),
+      ]),
+    ])
+    const text = words(html.slice(html.indexOf('<section id="apps"')))
+    for (const said of [
+      'Booking',
+      'run 3',
+      'Does not work',
+      'Failed: Slots cannot be taken twice',
+      'How long?',
+      'no choice fits',
+      'My class',
+      'sign-up',
+      'Retries 1',
+      'Send email',
+      '$0.23',
+      '2 min 52 s',
+    ])
+      expect(text).toContain(said)
+  })
+
+  it('links screenshots relative to the page, small, with words if one is missing', () => {
+    const html = report(
+      [run([app({ checks: [check({ shots: ['/w/.data/bench/a b#1/01-end.png'] })] })])],
+      '/w/results',
+    )
+    expect(html).toContain('href="../.data/bench/a%20b%231/01-end.png"')
+    expect(html).toMatch(/<img [^>]*alt="Screenshot 1[^"]*"/)
+    expect(html).toMatch(/<img [^>]*width="\d+"/)
+  })
+
+  it('is one page with nothing from outside and no script', () => {
+    const html = report([run([app()])])
+    expect(html.startsWith('<!doctype html>')).toBe(true)
+    expect(html).not.toMatch(/<script|<link |@import|url\(|https?:\/\//i)
+    expect(html).toContain('name="viewport"')
+  })
+
+  it('gives every link within the page somewhere to go', () => {
+    const html = report([
+      run([
+        app({ checks: [check({ result: 'fail', safety: true })] }),
+        app({ run: 2, outcome: 'void', why: 'x' }),
+      ]),
+    ])
+    const links = [...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1])
+    expect(links.length).toBeGreaterThan(2)
+    for (const link of links) expect(html).toContain(`id="${link}"`)
+  })
+})
