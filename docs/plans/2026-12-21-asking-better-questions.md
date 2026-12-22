@@ -323,9 +323,9 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - The prompt gains `WHAT_WE_KNOW` and: *"Say which lines this change alters, adds or takes out, and leave every other alone."* Questions found by `alreadyKnown` are dropped. Still two at most.
 - No file, or one edited by hand: `stories: null`, no `storyChanges` kept, no file written. The list is never invented for an old app.
 - The lead's change section names the altered lines.
-- [ ] **Step 1: Write the tests:** *"let them edit until the seminar"* changes one line and leaves the rest byte for byte; an app without the file commits `docs/plan.md` alone, as today; a hand-edited file is left untouched; *Not now* changes nothing; a fix of ours never alters the list.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `check-seeing.sh` in mock mode.
-- [ ] **Step 5: Commit** — `feat(server): a change says which agreed lines it alters`
+- [x] **Step 1: Write the tests:** *"let them edit until the seminar"* changes one line and leaves the rest byte for byte; an app without the file commits `docs/plan.md` alone, as today; a hand-edited file is left untouched; *Not now* changes nothing; a fix of ours never alters the list.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `check-seeing.sh` in mock mode.
+- [x] **Step 5: Commit** — `feat(server): a change says which agreed lines it alters`
 
 ### Task 8: Try the questions before any app is built with them
 **Files:** Modify `scripts/walk/making.ts` and its self-test; Create `scripts/walk/asking-trial.ts`

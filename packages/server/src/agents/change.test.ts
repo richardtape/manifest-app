@@ -8,7 +8,9 @@ import {
   writeChange,
   type ChangeInput,
 } from './change.js'
+import { WHAT_WE_KNOW } from './asking.js'
 import { HONEST_WHO_GETS_IN, planMarkdown, ROWS, type Plan } from './plan.js'
+import type { Story } from './stories.js'
 
 /**
  * THE CHANGE PLANNER (F4 Decision 7; Rich: a change is agreed before it is built). Given the
@@ -48,6 +50,8 @@ const INPUT: ChangeInput = {
   settled: SETTLED,
   asked: ASKED,
   knowledge: '## AGENTS.md\n\nHow it is built.',
+  stories: null,
+  since: [],
 }
 /** M5's answer: two parts changed, three kept word for word, titled "Word count". */
 const ANSWER = {
@@ -635,5 +639,112 @@ describe('m143: asked once more for machinery in any part, or a name copied from
     const change = await writeChange(model, { ...INPUT, printed: PRINTED })
     expect(model.calls).toHaveLength(2)
     expect(change.title).toBe('Still')
+  })
+})
+
+describe('the list they agreed to, when the app has one (asking better questions, Task 7)', () => {
+  const story = (
+    n: number,
+    about: Story['about'],
+    text: string,
+    theirs = true,
+  ): Story => ({
+    id: `S${n}`,
+    about,
+    text,
+    from: theirs ? text : null,
+    instead: null,
+  })
+  const LIST = [
+    story(1, 'students', 'Post one response a week.'),
+    story(2, 'students', 'Nobody can change a response once it is posted.', false),
+    story(3, 'you', 'Read them all on one page.'),
+  ]
+  const EDIT = ['Let them edit it until the seminar.']
+  const LISTED: ChangeInput = { ...INPUT, asked: EDIT, stories: LIST }
+  const text = 'A student can change a response until the seminar starts.'
+  const S2 = { id: 'S2', about: 'students', text }
+
+  it('"let them edit until the seminar" changes one line, in their words, and leaves the rest byte for byte', async () => {
+    const model = scripted({ change: [{ storyChanges: [S2], ...ANSWER }] })
+    const change = await writeChange(model, {
+      ...LISTED,
+      since: ['28 September 2026: Show a word count.'],
+    })
+    expect(change.stories).toEqual([
+      LIST[0],
+      { ...LIST[1], text, from: EDIT[0] },
+      LIST[2],
+    ])
+    expect(change.storyMarks).toEqual({ changed: ['S2'], removed: [] })
+    const user = model.calls[0]!.messages[1]!.content
+    expect(user).toContain(`- S2 (students): ${LIST[1]!.text}`)
+    // What was agreed since, which the list may not say yet.
+    expect(user).toContain('- 28 September 2026: Show a word count.')
+  })
+
+  it('a correction starts again from the list as agreed, and reads it as the change so far has it', async () => {
+    const first = await writeChange(
+      scripted({ change: [{ storyChanges: [S2], ...ANSWER }] }),
+      LISTED,
+    )
+    const later = { ...S2, text: 'A student can change a response until Friday.' }
+    const model = scripted({ change: [{ storyChanges: [later], ...ANSWER }] })
+    const change = await writeChange(model, {
+      ...LISTED,
+      previous: first,
+      correction: 'Until Friday.',
+    })
+    expect(change.stories![1]!.text).toBe(later.text)
+    expect(change.storyMarks).toEqual({ changed: ['S2'], removed: [] })
+    const user = model.calls[0]!.messages[1]!.content
+    expect(user).toContain(LIST[1]!.text)
+    expect(user.slice(user.indexOf('The change so far'))).toContain(text)
+  })
+
+  it('an app with no list keeps none, whatever the model sent', async () => {
+    const model = scripted({ change: [{ storyChanges: [S2], ...ANSWER }] })
+    const change = await writeChange(model, INPUT)
+    expect(change).not.toHaveProperty('stories')
+    expect(change).not.toHaveProperty('storyMarks')
+  })
+
+  it('a change to a line that is not there is refused, and asked again', async () => {
+    const model = scripted({
+      change: [
+        { storyChanges: [{ ...S2, id: 'S9' }], ...ANSWER },
+        { storyChanges: [], ...ANSWER },
+      ],
+    })
+    expect((await writeChange(model, LISTED)).stories).toEqual(LIST)
+  })
+
+  it('machinery in a line is asked about once more, as in any part', async () => {
+    const slip = { ...S2, text: 'Each container keeps its responses.' }
+    const model = scripted({
+      change: [
+        { storyChanges: [slip], ...ANSWER },
+        { storyChanges: [S2], ...ANSWER },
+      ],
+    })
+    expect((await writeChange(model, LISTED)).stories![1]!.text).toBe(text)
+    expect(model.calls).toHaveLength(2)
+  })
+
+  it('drops a question we know the answer to, and its prompt says what we know', async () => {
+    const good = { id: 'b', ask: 'Which seminar closes it?' }
+    const model = scripted({
+      change: [
+        {
+          ...ANSWER,
+          onlyYouKnow: [{ id: 'a', ask: 'Which CWL account may edit?' }, good],
+        },
+      ],
+    })
+    expect((await writeChange(model, INPUT)).onlyYouKnow).toEqual([good])
+    expect(CHANGE_PROMPT).toContain(WHAT_WE_KNOW)
+    expect(CHANGE_PROMPT).toContain(
+      'Say which lines this change alters, adds or takes out, and leave every other alone.',
+    )
   })
 })

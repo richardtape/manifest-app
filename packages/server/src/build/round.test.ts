@@ -3864,6 +3864,31 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(h.commits.flatMap((c) => c.changes)).toContainEqual(staff)
   })
 
+  it('a change’s round names the lines of the list it alters, and takes out', async () => {
+    const line = 'See a word count beside each response.'
+    const { h } = started(
+      { script: STRAIGHT, files: { 'docs/plan.md': TREE_PLAN } },
+      (h) => {
+        const change = agreedChange(h)
+        h.store.savePlan(change.id, {
+          ...PLAN,
+          onlyYouKnow: [],
+          changed: ['youSee'],
+          stories: [{ id: 'S2', about: 'you', text: line, from: line, instead: null }],
+          storyMarks: { changed: ['S2'], removed: ['Read them as a list.'] },
+        })
+        return change
+      },
+    )
+    expect(await firstPrompt(h)).toContain(
+      [
+        'The lines of docs/stories.md it changed, as they now read:',
+        `- S2. ${line}`,
+        '- Taken out: Read them as a list.',
+      ].join('\n'),
+    )
+  })
+
   it("a docs/plan.md it cannot read falls back to the store's plan", async () => {
     const { h } = started({ script: STRAIGHT })
     expect(await firstPrompt(h)).toContain(TREE_PLAN)

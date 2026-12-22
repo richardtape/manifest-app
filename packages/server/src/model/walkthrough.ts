@@ -192,9 +192,15 @@ function change(user: string): unknown {
   const words = asked.join(' ') || 'The change you asked for.'
   const plain = words.replace(/[.!?]+$/, '')
   const cut = plain.length <= 60 ? plain : plain.slice(0, plain.lastIndexOf(' ', 60))
+  // The first of the instructor's own lines, when the app has a list.
+  const line = /^- (S\d+) \(you\): (.+?)\.?$/m.exec(user)
   const title =
     guards().words(cut) === null && !/^\S+-\S+$/.test(cut) ? cut : 'Your change'
   return {
+    storyChanges:
+      line === null
+        ? []
+        : [{ id: line[1], about: 'you', text: `${line[2]}, changed as you asked.` }],
     studentsSee: user.includes('Their correction:')
       ? current.studentsSee
       : `${current.studentsSee} We changed this as you asked.`,

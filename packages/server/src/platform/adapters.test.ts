@@ -944,6 +944,8 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
       settled: plan.onlyYouKnow.map((q) => ({ ask: q.ask, answer: null })),
       asked: ['Also show a word count on each response.'],
       knowledge: '# guide',
+      stories: null,
+      since: [],
     }
     const change = await writeChange(model, input)
     expect(change.title).toBe('Also show a word count on each response')

@@ -143,7 +143,13 @@ function fakes(
   const authoring: Authoring = {
     tree: (token, projectId) => {
       calls.push(['tree', token, projectId])
-      return Promise.resolve({ commitSha: 'a'.repeat(40), paths: ['package.json'] })
+      return Promise.resolve({
+        commitSha: 'a'.repeat(40),
+        paths: [
+          'package.json',
+          ...(options.listFile === undefined ? [] : ['docs/stories.md']),
+        ],
+      })
     },
     readPlan: (token, projectId, ref) => {
       calls.push(['readPlan', token, projectId, ref])
@@ -1731,8 +1737,9 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       expect(s.named('end')).toHaveLength(1)
     })
 
-    it("a fix's planner is not given the draft's: the draft is not where it failed", async () => {
+    it("a fix's planner is not given the draft's (the draft is not where it failed), nor the list, which a fix of ours never alters", async () => {
       const s = await setUp(scripted({ change: [CHANGE] }), {
+        listFile: () => Promise.reject(new Error('never read for a fix')),
         printed: () => Promise.resolve({ lines: [COURSE_CODE], failure: null }),
       })
       s.store.rememberPerson(ALICE)
@@ -1879,6 +1886,84 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       .map((m) => m.body as { kind: string })
       .find((body) => body.kind === 'agreed')
     expect(agreed).toMatchObject({ version: 1, answers: { count: 'Yes, as they type.' } })
+  })
+
+  describe('on an app with a list they agreed to', () => {
+    const LIST: Story[] = [
+      ['S1', 'students', 'Post one response a week.'],
+      ['S2', 'you', 'Read them all on one page.'],
+    ].map(([id, about, text]) => ({
+      id: id!,
+      about: about as Story['about'],
+      text: text!,
+      from: text!,
+      instead: null,
+    }))
+    const FILE = storiesMarkdown(PROJECT.name, LIST)
+    const line = 'Read them all on one page, each with its word count.'
+    const LISTED = {
+      storyChanges: [{ id: 'S2', about: 'you', text: line }],
+      ...CHANGE,
+      onlyYouKnow: [],
+    }
+    const filesOf = (s: Setup) =>
+      s.named('committed')[0]![0] as { path: string; content: string }[]
+
+    it('the line it alters is on its plan, and Yes commits the plan and the list, every other line as it was', async () => {
+      const { s, change, answer } = await planned(scripted({ change: [LISTED] }), {
+        listFile: () => Promise.resolve(FILE),
+      })
+      expect(answer.state?.plan?.plan.storyMarks).toEqual({
+        changed: ['S2'],
+        removed: [],
+      })
+      await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
+      expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md', 'docs/stories.md'])
+      expect(filesOf(s)[1]!.content).toBe(
+        FILE.replace('Read them all on one page.', line),
+      )
+    })
+
+    it('a list edited by hand is left untouched, and the planner is given none', async () => {
+      const model = scripted({ change: [LISTED] })
+      const { s, change } = await planned(model, {
+        listFile: () => Promise.resolve(`${FILE}Ours now.\n`),
+      })
+      expect(model.calls[0]!.messages[1]!.content).not.toContain(LIST[0]!.text)
+      await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
+      expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md'])
+    })
+
+    it('a list edited by hand since the change was planned is left untouched too', async () => {
+      let file = FILE
+      const { s, change } = await planned(scripted({ change: [LISTED] }), {
+        listFile: () => Promise.resolve(file),
+      })
+      file = `${FILE}Ours now.\n`
+      await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
+      expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md'])
+    })
+
+    it('an app with none commits its plan alone, and is never asked for one', async () => {
+      const { s, change } = await planned()
+      await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
+      expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md'])
+      expect(s.named('readStories')).toEqual([])
+    })
+
+    it('Not now changes nothing', async () => {
+      const { s, change } = await planned(scripted({ change: [LISTED] }), {
+        listFile: () => Promise.resolve(FILE),
+      })
+      await s.app.inject({
+        method: 'POST',
+        url: `/api/conversations/${change.id}/stop`,
+        headers: { cookie: AS_ALICE, origin: ORIGIN, 'content-type': 'application/json' },
+        payload: '{}',
+      })
+      expect(s.store.getConversation(change.id, ALICE.id)?.state).toBe('set-aside')
+      expect(s.named('committed')).toEqual([])
+    })
   })
 
   it('a second change keeps the first change in the Changes, and every settled answer', async () => {

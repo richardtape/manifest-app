@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
-import { storiesMarkdown } from '../agents/stories.js'
+import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
@@ -202,6 +202,21 @@ export function registerPlan(
       )
       return null
     }
+  }
+
+  /** The list the app holds, or null: it has none, or somebody edited it by hand, and it is theirs. */
+  async function listAt(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+    commitSha: string,
+    paths: string[],
+  ) {
+    if (!paths.includes(STORIES_FILE)) return null
+    const text = await asked(conversation, () =>
+      authoring.readStories(token, projectId, commitSha),
+    )
+    return text === null ? null : readStoriesMarkdown(text)
   }
 
   /** What the page is told of a plan being written; `answering`, that a model began to answer. */
@@ -421,6 +436,11 @@ export function registerPlan(
           piece.kind === 'change'
             ? await printedFor(conversation, token, project.id)
             : null
+        // Their change alone: a fix of ours never alters what they agreed the app does.
+        const list =
+          piece.kind === 'change'
+            ? await listAt(conversation, token, project.id, commitSha, paths)
+            : null
         begin()
         const read = text === null ? null : readPlanMarkdown(text)
         const change = await spending(token, () =>
@@ -430,6 +450,8 @@ export function registerPlan(
             settled: settledOf(read),
             asked: piece.asked,
             knowledge: knowledgePack,
+            stories: list,
+            since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
             ...(printed === null ? {} : { printed }),
             // m167: [Take it out]'s change names its attribute, for the planner to know, never to write.
             ...(piece.attribute === null ? {} : { attribute: piece.attribute }),
@@ -560,12 +582,12 @@ export function registerPlan(
       if (token === undefined) return reply
       const piece = pieceOf(store, conversation.id)
       work.run(conversation, 'agreeing', async () => {
-        const { commitSha } = await asked(conversation, () =>
+        const { commitSha, paths } = await asked(conversation, () =>
           authoring.tree(token, project.id),
         )
         let markdown = planMarkdown(project.name, latest.plan, answers)
         let message: string | undefined
-        const stories = latest.plan.stories
+        let stories = latest.plan.stories ?? null
         if (piece.kind !== 'first') {
           // F4 Decision 7: the agreement as it now stands, and its Changes, before the round.
           const text = await asked(conversation, () =>
@@ -579,6 +601,12 @@ export function registerPlan(
             { at: dayOf(now()), words: piece.asked.join(' ') },
           )
           message = `The change we agreed: ${conversation.title}`
+          // Edited by hand since it was planned: left as they made it.
+          if (
+            stories !== null &&
+            (await listAt(conversation, token, project.id, commitSha, paths)) === null
+          )
+            stories = null
         }
         const committed = await asked(conversation, () =>
           authoring.commitPlan(
@@ -587,7 +615,7 @@ export function registerPlan(
             commitSha,
             [
               { path: PLAN_FILE, content: markdown },
-              ...(stories == null
+              ...(stories === null
                 ? []
                 : [
                     {

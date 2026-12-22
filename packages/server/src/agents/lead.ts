@@ -52,9 +52,15 @@ export interface LeadView {
   asked: { ask: string; wentWith: string | null }[]
   /**
    * F4: the agreed change: their words, and the plan's parts that changed, as they now read; m167:
-   * from *[Take it out]*, the attribute it stops asking UBC for, by its name (else null).
+   * from *[Take it out]*, the attribute it stops asking UBC for, by its name (else null). `lines`:
+   * the lines of docs/stories.md it altered, as they now read, and those it took out.
    */
-  change: { asked: string[]; parts: string[]; attribute: string | null } | null
+  change: {
+    asked: string[]
+    parts: string[]
+    lines: string[]
+    attribute: string | null
+  } | null
   /**
    * F4: a fix of ours, when the app did not start on the trying-out address, or (F5 Decision 13)
    * on the live address: what the platform recorded there, or none, and why (`high`: the record of
@@ -263,6 +269,12 @@ function pieceOf(view: LeadView): string[] {
           ]),
       'The parts of the plan it changed, as they now read:',
       ...view.change.parts.map((part) => `- ${cut(part, CHANGE_CAP)}`),
+      ...(view.change.lines.length === 0
+        ? []
+        : [
+            'The lines of docs/stories.md it changed, as they now read:',
+            ...view.change.lines.map((line) => `- ${cut(line, CHANGE_CAP)}`),
+          ]),
       CHANGE_PARAGRAPH,
     ]
   if (view.fix?.dryRun != null) {

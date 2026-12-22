@@ -86,6 +86,8 @@ const changing: Ask = (model) =>
     settled: [{ ask: `Should ${THEIRS} students post?`, answer: null }],
     asked: [theirs],
     knowledge: '',
+    stories: null,
+    since: [],
   })
 const listing: Ask = (model) =>
   writeStories(model, {

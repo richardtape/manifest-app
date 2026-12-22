@@ -586,6 +586,30 @@ describe("the change's plan: \"Here's what we'd change\" (Rich: agree the change
     expect(screen.queryByText('Everything else stays as we agreed.')).toBeNull()
   })
 
+  it('the lines of the list it alters are shown beside the parts that change', async () => {
+    const s = await conversation()
+    const text = 'See a word count beside each response.'
+    s.state(
+      { state: 'plan-ready', title: 'Word count' },
+      {
+        plan: {
+          version: 1,
+          plan: {
+            ...CHANGE,
+            stories: [{ id: 'S2', about: 'you', text, from: null, instead: null }],
+            storyMarks: { changed: ['S2'], removed: [] },
+          },
+        },
+      },
+    )
+    const said = (
+      await screen.findByRole('heading', { name: 'This also changes what you agreed' })
+    ).closest('section')!
+    expect(said.textContent).toContain(text)
+    expect(said.textContent).toContain('Changed')
+    plain()
+  })
+
   it('Not now sets it aside (/stop); a correction is one sentence, as the first plan’s', async () => {
     const s = await conversation()
     ready(s)

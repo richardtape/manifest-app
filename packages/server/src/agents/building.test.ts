@@ -894,6 +894,7 @@ describe("the lead's view (Decision 3)", () => {
           'What students see: One page listing the weeks. Each response shows its words.',
         ],
         attribute: null,
+        lines: [],
       },
     })
     expect(user).toMatch(/The change we agreed/)
@@ -913,6 +914,7 @@ describe("the lead's view (Decision 3)", () => {
         asked: ['Stop asking UBC for their first name: nothing in the app uses it.'],
         parts: [],
         attribute: 'givenName',
+        lines: [],
       },
     })
     expect(user).toMatch(/stops asking UBC for[^\n]*auth\.attributes[^\n]*: givenName$/im)
@@ -1129,7 +1131,7 @@ describe("the lead's view (Decision 3)", () => {
     const huge = 'x'.repeat(30_000)
     const input: LeadView = {
       ...view([{ path: 'server.js', content: 's'.repeat(10_000) }]),
-      change: { asked: [huge], parts: [huge], attribute: null },
+      change: { asked: [huge], parts: [huge], attribute: null, lines: [] },
       fix: {
         environment: 'production',
         incident: { ...INCIDENT, logTail: huge, prompt: huge, diffSinceHealthy: huge },
@@ -1375,7 +1377,12 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         proposal: null,
         settled: false,
         asked: [],
-        change: { asked: ['Also show a word count.'], parts: [], attribute: null },
+        change: {
+          asked: ['Also show a word count.'],
+          parts: [],
+          attribute: null,
+          lines: [],
+        },
         fix: null,
       }),
       state: {
