@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (or superpowers:subagent-driven-development) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, by `manifest-coord` with Rich. AWAITING RICH'S REVIEW, its words above all.** **When it may land matters:** it changes the harness, so it goes in
+> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, by `manifest-coord` with Rich. ✅ APPROVED BY RICH the same evening: *"sentences and plan approved"*.** **When it may land matters:** it changes the harness, so it goes in
 > before the app benchmark's baseline (its Task 8) or after Luna against Sol is finished, never between.
 
 **Goal:** When our usual model cannot be reached, the person knows from the first slow moment, the work suits the model doing it, and somebody who can fix it is told.
@@ -31,13 +31,13 @@
 - **We carry on.** Nothing here stops work or asks permission to go on.
 - The person never sees a model's name, a provider, or a word from `machinery.ts`.
 - Once for each piece of work: never one message a move.
-- **The words below are proposals. None is built until Rich approves it, word for word.**
+- **The words below are Rich's, approved 2026-12-21. Build them word for word; anything else a person reads is asked of him.**
 - A fallback is known only from `x-litellm-attempted-fallbacks` above 0. Never guess it from slowness.
 - `[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ]` before any Vitest run; stage by name; commit on `main`.
 
 ## The words
 
-| Where | Proposed |
+| Where | Approved |
 |---|---|
 | Planning, while it is written | *"Our usual model can't be reached just now, so a smaller one is writing this. It may take a few minutes."* |
 | The plan, once written by it | *"A smaller model wrote this plan, because our usual one couldn't be reached. Read it a little more closely than you would."* |
@@ -73,7 +73,7 @@
 - `Needs`'s `stalled` gains `smaller: boolean`; the plan view gains `smaller: boolean`, true while it is being written and after.
 - `say(… 'fallback')` moves from `heard` to the headers.
 
-- [ ] **Step 1: Rich approves the words.** Until then this task waits.
+- [x] **Step 1: Rich approves the words.** Done, 2026-12-21.
 - [ ] **Step 2: Tests**: the plan page shows the first sentence while writing, the second once written, neither on the usual model, and the second again after a reload and to another member; correcting the plan on the usual model takes it away; the building thread has the sentence before the first move ends; two fallbacks in a round say it once; both stalled cards; an on-campus app shows its own sentence and never this one; `machineryIn` finds nothing in any of them; each fits at 375 px.
 - [ ] **Step 3: Run** — FAIL. **Step 4: Implement**, with a migration for the plan's column. **Step 5: Run** — PASS, and the acceptance scripts in mock mode. **Step 6: Commit** — `feat: a smaller model's work says so, from the plan to a stop`
 
