@@ -6,41 +6,35 @@ import type { Who } from './types.ts'
 
 export interface Person {
   login: string
+  givenName: string
+  sn: string
+  /** The two joined, as an app would show them. */
   name: string
   email: string
   puid: string
 }
 
+function person(
+  login: string,
+  givenName: string,
+  sn: string,
+  email: string,
+  puid: string,
+): Person {
+  return { login, givenName, sn, name: `${givenName} ${sn}`, email, puid }
+}
+
 /** `owner` is `colleague`, so the agent budget it spends is not the one used by hand. */
 export const PEOPLE: Readonly<Record<Exclude<Who, 'signedOut'>, Person>> = {
-  owner: {
-    login: 'colleague',
-    name: 'Test Colleague',
-    email: 'colleague@ubc.ca',
-    puid: 'col000001',
-  },
-  studentA: {
-    login: 'student',
-    name: 'Test Student',
-    email: 'student@student.ubc.ca',
-    puid: 'stu000001',
-  },
-  studentB: {
-    login: 'student2',
-    name: 'Test Student Two',
-    email: 'student2@student.ubc.ca',
-    puid: 'stu000002',
-  },
-  studentC: {
-    login: 'instructor',
-    name: 'Test Instructor',
-    email: 'instructor@ubc.ca',
-    puid: 'ins000001',
-  },
-  studentD: {
-    login: 'operator',
-    name: 'Test Operator',
-    email: 'operator@ubc.ca',
-    puid: 'opr000001',
-  },
+  owner: person('colleague', 'Test', 'Colleague', 'colleague@ubc.ca', 'col000001'),
+  studentA: person('student', 'Test', 'Student', 'student@student.ubc.ca', 'stu000001'),
+  studentB: person(
+    'student2',
+    'Test',
+    'Student Two',
+    'student2@student.ubc.ca',
+    'stu000002',
+  ),
+  studentC: person('instructor', 'Test', 'Instructor', 'instructor@ubc.ca', 'ins000001'),
+  studentD: person('operator', 'Test', 'Operator', 'operator@ubc.ca', 'opr000001'),
 }

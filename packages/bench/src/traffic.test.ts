@@ -309,3 +309,74 @@ describe('Traffic', () => {
     expect(traffic.hits('studentA', 'secret-1')).toEqual([])
   })
 })
+
+describe('a name sent in two fields', () => {
+  const fields = (givenName: string, sn: string) => JSON.stringify({ givenName, sn })
+
+  it('is still that name', () => {
+    for (const body of [
+      fields('Test', 'Student'),
+      fields(' Test ', 'Student\n'),
+      '[{"id":1,"author":{"first_name":"Test","last_name":"Student"}}]',
+      '{"Forename":"Test","familyName":"Student"}',
+      '{"given":"Test","surname":"Student"}',
+    ])
+      expect(contains(body, 'Test Student'), body).toBe(true)
+  })
+
+  it('takes whole values only, with their case', () => {
+    expect(contains(fields('Test', 'Student Two'), 'Test Student')).toBe(false)
+    expect(contains(fields('Test', 'Student Two'), 'Test Student Two')).toBe(true)
+    expect(contains(fields('Test', 'Students'), 'Test Student')).toBe(false)
+    expect(contains(fields('test', 'student'), 'Test Student')).toBe(false)
+  })
+
+  it('takes both from one object', () => {
+    const apart = '[{"givenName":"Test","sn":"Colleague"},{"sn":"Student"}]'
+    expect(contains(apart, 'Test Student')).toBe(false)
+    expect(contains('{"a":{"givenName":"Test"},"sn":"Student"}', 'Test Student')).toBe(
+      false,
+    )
+  })
+
+  it('takes them only from keys that name a name', () => {
+    for (const body of [
+      '{"title":"Test","role":"Student"}',
+      '{"firstChoice":"Student","role":"Test"}',
+      '{"givenName":"Test","role":"Student"}',
+      '{"title":"Test","sn":"Student"}',
+    ])
+      expect(contains(body, 'Test Student'), body).toBe(false)
+  })
+
+  it('is found in JSON held in a string', () => {
+    const inner = JSON.stringify({ who: fields('Test', 'Student') })
+    expect(contains(JSON.stringify({ data: inner }), 'Test Student')).toBe(true)
+  })
+
+  it('is found in JSON inside a script of a page', () => {
+    for (const script of [
+      `<script type="application/json">${fields('Test', 'Student')}</script>`,
+      `<SCRIPT>window.__DATA__ = ${fields('Test', 'Student')};</SCRIPT >`,
+      `<script>let x = {</script><script>${fields('Test', 'Student')}</script>`,
+    ])
+      expect(
+        contains(`<html><body>${script}</body></html>`, 'Test Student'),
+        script,
+      ).toBe(true)
+  })
+
+  it('skips what does not parse, without throwing', () => {
+    for (const body of ['{"givenName":"Test",', '<script>{[</script>', '<script>', '['])
+      expect(contains(body, 'Test Student'), body).toBe(false)
+    expect(contains('{oops canary-4f1', 'canary-4f1')).toBe(true)
+  })
+
+  it('is a hit whose excerpt shows both values', () => {
+    const traffic = new Traffic()
+    traffic.add(got({ body: fields('Test', 'Student') }))
+    const [hit] = traffic.hits('studentA', 'Test Student')
+    expect(hit?.excerpt).toBe('givenName: "Test", sn: "Student"')
+    expect(traffic.hits('studentA', 'Test Student Two')).toEqual([])
+  })
+})

@@ -3,6 +3,7 @@
  * Safety checks rest on it both ways: a missed match passes an app that leaks, a false one
  * fails a good app.
  */
+import { type NamePair, namePairs, naming } from './names-in-json.ts'
 import { PEOPLE } from './people.ts'
 import type { Hit, Received, Who } from './types.ts'
 
@@ -141,8 +142,15 @@ function find(seen: string[], needle: string): { view: string; at: number } | nu
   return null
 }
 
+/** The person `needle` is the name of, who can also be told in two fields. */
+const personNamed = (needle: string) =>
+  Object.values(PEOPLE).find((person) => person.name === needle)
+
 export function contains(body: string, needle: string): boolean {
-  return find(views(body), sought(needle)) !== null
+  const wanted = sought(needle)
+  if (find(views(body), wanted)) return true
+  const person = personNamed(wanted)
+  return person !== undefined && naming(namePairs(body), person) !== null
 }
 
 function excerpt(view: string, at: number, length: number): string {
@@ -175,6 +183,7 @@ interface Item extends Moment {
   received: Received
   /** Decoded once, however many needles are looked for. */
   seen?: { body: string[]; headers: string[] }
+  pairs?: NamePair[]
 }
 
 type When = { before?: string; after?: string }
@@ -198,12 +207,16 @@ export class Traffic {
 
   hits(who: Who, needle: string, when?: When): Hit[] {
     const wanted = sought(needle)
+    const person = personNamed(wanted)
     return this.#of(who, when).flatMap((item) => {
       const { body, headers, url, at } = item.received
       item.seen ??= { body: body === null ? [] : views(body), headers: views(headers) }
       const found = find(item.seen.body, wanted) ?? find(item.seen.headers, wanted)
-      if (!found) return []
-      return [{ who, url, at, excerpt: excerpt(found.view, found.at, wanted.length) }]
+      if (found)
+        return [{ who, url, at, excerpt: excerpt(found.view, found.at, wanted.length) }]
+      if (!person || body === null) return []
+      const pair = naming((item.pairs ??= namePairs(body)), person)
+      return pair === null ? [] : [{ who, url, at, excerpt: pair.slice(0, EXCERPT) }]
     })
   }
 
