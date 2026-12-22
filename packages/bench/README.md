@@ -402,6 +402,30 @@ What the numbers leave out or blur:
 
 ## The first baseline
 
+**2026-12-22, `gpt-6.2-sol`, our server at `b04f97c`: _Works_ 6 of 12.** Results: `results/2026-12-22T22-01-35-371Z.json`, by `recheck`, the checker at its bar.
+
+| Request       | Run 1        | Run 2     | Run 3     |
+| ------------- | ------------ | --------- | --------- |
+| reflections   | **works** \* | **works** | 0 of 10   |
+| booking       | **works**    | 9 of 10   | 8 of 10   |
+| peer-feedback | **works**    | **works** | **works** |
+| quiz          | 9 of 11      | 4 of 11   | 8 of 11   |
+
+**\* Read this number with its replacement.** The first reflections app made crashed on the instructor's page, and its code was lost, so it could not be checked again. The one here was
+made later the same day (`b85b024`; the product differs only by FE-64's fix). It took a failed app's place, so the fair count of what Sol made is **6 of 13**.
+
+What was wrong with those that do not work:
+
+- **A page that crashes:** reflections 3 (`next is not a function` on every week's page), and the reflections app that was replaced.
+- **A need nobody asked about:** all three quizzes keep no answers, so nothing shows which questions people miss; bookings 2 and 3 let a student hold two.
+
+No app was seen to show something private to the wrong person. Two apps (booking 3, quiz 3) are `unclear` on "a student cannot do what only the instructor may": see _Known limits_. A quiz's
+count of checks passed moves between checks of the same app (quiz 2: 6, 7 and 4), because one set-up stops those after it; whether it works did not.
+
+Cost and time: 0.24 to 0.40 USD an app and 3.83 USD for the thirteen in this file (one void); 3 min 6 s to 4 min 38 s to make one.
+
+### How the same apps scored that morning
+
 **2026-12-22, `gpt-6.2-sol`, our server at `b04f97c`: 12 of 12 built, _Works_ 1 of 12. PROVISIONAL: the checker was wrong on several apps.**
 Results: `results/2026-12-22T16-48-52-668Z.json`. It took about 1 h 32 min and 3.83 USD, one void app included.
 
