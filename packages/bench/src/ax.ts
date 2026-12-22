@@ -5,6 +5,8 @@
  * field is for, and what is pressable though no one marked it as a button.
  */
 
+import type { Drawn } from './choices.ts'
+
 export interface AxNode {
   nodeId: string
   ignored: boolean
@@ -195,9 +197,14 @@ export function pageText(
   facts: Map<number, Fact>,
   /** The trees of the frames in the page, by their iframe's element. */
   frames: Map<number, AxNode[]> = new Map(),
-  /** How the page first drew what may be chosen (`drawn`): only what has changed is marked. */
-  first: ReadonlyMap<string, string[]> = new Map(),
-): { text: string; controls: Control[]; drawn: Map<string, string[]> } {
+  /** Told what may be chosen, answers what each has gained that shows it is (`Choices`). */
+  chosen: (all: Drawn[]) => ReadonlyMap<number, string[]> = () => new Map(),
+): {
+  text: string
+  /** The text without what `chosen` said. */
+  plain: string
+  controls: Control[]
+} {
   // Node ids are per frame, so each node carries its own children.
   interface Node {
     ax: AxNode
@@ -226,7 +233,7 @@ export function pageText(
     return nodes[0] ? make(nodes[0]) : null
   }
   const root = build(tree)
-  if (!root) return { text: '', controls: [], drawn: new Map() }
+  if (!root) return { text: '', plain: '', controls: [] }
 
   const property = (node: Node, name: string) =>
     node.ax.properties?.find((one) => one.name === name)?.value.value
@@ -327,7 +334,6 @@ export function pageText(
       ? ` value=${quote(value)}`
       : ''
   }
-  const { odd, drawn } = chosenOnes()
   /** Options already printed, and the control they were printed with. */
   const printed = new Map<string, number>()
 
@@ -359,6 +365,16 @@ export function pageText(
       .slice(0, 2)
       .map((key) => `${key}=${quote(squash(attributes[key] ?? ''))}`)
     return `${kind} (no name${hints.length ? `; ${hints.join(', ')}` : ''})`
+  }
+  const clickableName = (node: Node) => {
+    const words = shown(node)
+    return words ? `clickable ${quote(words.slice(0, 80))}` : called(node, 'clickable')
+  }
+  const odd = chosen(drawnNow())
+  /** Between signs no page writes, so that an answer can leave it out. */
+  const differs = (node: Node): string => {
+    const marks = odd.get(node.ax.backendDOMNodeId as number)
+    return marks ? `\u0001(looks different: ${marks.slice(0, 3).join(' ')})\u0002` : ''
   }
   /** What it holds and the state it is in. */
   const state = (node: Node, kind: string): string => {
@@ -424,9 +440,8 @@ export function pageText(
     if (invalid !== undefined && String(invalid) !== 'false') states.push('invalid')
     if (property(node, 'readonly') === true) states.push('read-only')
     if (property(node, 'disabled') === true) states.push('disabled')
-    const differs = odd.get(node.ax.backendDOMNodeId as number)
-    if (differs && states.length === 0) states.push(differs)
     if (states.length) parts.push(`(${states.join(', ')})`)
+    else parts.push(differs(node))
     if (options.length) {
       const all = options.join(', ')
       const before = printed.get(all)
@@ -443,11 +458,11 @@ export function pageText(
   /** Its words follow it on the page; one with none is told by what it has. */
   const clickable = (node: Node): string => {
     const words = shown(node)
-    const said = words
-      ? `clickable ${quote(words.slice(0, 80))}`
-      : called(node, 'clickable')
-    const differs = odd.get(node.ax.backendDOMNodeId as number)
-    return `${number(node, said)} ${words ? 'clickable' : said}${differs ? ` (${differs})` : ''}:`
+    const said = clickableName(node)
+    return (
+      `${number(node, said)} ${words ? 'clickable' : said} ${differs(node)}`.trimEnd() +
+      ':'
+    )
   }
 
   /** `quiet`: inside a control, whose name already said the words. */
@@ -566,28 +581,23 @@ export function pageText(
   }
   walk(root, false)
   breakLine()
-  return { text: lines.join('\n'), controls, drawn }
+  const text = lines.join('\n')
+  return {
+    text: text.replace(/[\u0001\u0002]/g, ''),
+    plain: text.replace(/ ?\u0001[^\u0002]*\u0002/g, ''),
+    controls,
+  }
 
-  /**
-   * Those that gained a class, a style or an aria state that others beside them lack, as a
-   * chosen card or slot does. What a page draws so from the start (stripes, a primary button)
-   * is no choice, and paint alone may be the mouse's. Known by their words and place, since a
-   * page may draw them all again to show the choice; when in doubt, nothing is said.
-   */
-  function chosenOnes(): { odd: Map<number, string>; drawn: Map<string, string[]> } {
-    interface One {
-      id: number
-      words: string
-      marks: string[]
-    }
-    const groups = new Map<string, One[]>()
+  /** What may be chosen, with what may show that it is. */
+  function drawnNow(): Drawn[] {
+    const all: Drawn[] = []
     every(root as Node, (node) => {
       const { fact } = node
       const id = node.ax.backendDOMNodeId
       if (!fact || id === undefined) return
-      if (kindOf(node) === null ? !pressable(node) : !/^(button|link)$/.test(node.role))
-        return
-      const { attributes } = fact
+      const kind = kindOf(node)
+      if (kind === null ? !pressable(node) : !/^(button|link)$/.test(node.role)) return
+      const { attributes, tag } = fact
       const marks = (attributes['class'] ?? '').split(/\s+/).filter(Boolean)
       for (const [name, value] of Object.entries(attributes))
         if (
@@ -595,37 +605,10 @@ export function pageText(
           (/^aria-(selected|checked|pressed|current)$/.test(name) && value !== 'false')
         )
           marks.push(`${name}=${quote(value.slice(0, 60))}`)
-      const key = `${fact.among}|${fact.tag}`
-      groups.set(key, [...(groups.get(key) ?? []), { id, words: wordsOf(node), marks }])
+      const words = wordsOf(node)
+      const said = kind === null ? clickableName(node) : called(node, kind)
+      all.push({ id, tag, words, said, group: `${fact.among}|${tag}`, marks })
     })
-    const odd = new Map<number, string>()
-    const drawn = new Map<string, string[]>()
-    for (const [key, group] of groups) {
-      if (group.length < 2) continue
-      const place = `${key.split('|')[1]}|${group.map((one) => one.words).join('|')}`
-      const keys = group.map((_, at) => `${place}|${at}`)
-      group.forEach((one, at) => drawn.set(keys[at] as string, one.marks))
-      const before = keys.map((one) => first.get(one))
-      const gained = group.map((one, at) =>
-        one.marks.filter((mark) => {
-          if (!before[at] || before[at].includes(mark)) return false
-          // What most of the others had from the start is the plain look, come back to.
-          const others = before.filter((_, other) => other !== at)
-          const plain = others.filter((marks) => marks?.includes(mark)).length
-          return (
-            (group.length === 2 || plain <= others.length / 2) &&
-            group.some((other) => !other.marks.includes(mark))
-          )
-        }),
-      )
-      // Of two that swapped, either could be the chosen one.
-      if (group.length === 2 && gained.every((marks) => marks.length > 0)) continue
-      group.forEach((one, at) => {
-        const marks = gained[at] ?? []
-        if (marks.length)
-          odd.set(one.id, `looks different: ${marks.slice(0, 3).join(' ')}`)
-      })
-    }
-    return { odd, drawn }
+    return all
   }
 }

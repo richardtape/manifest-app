@@ -17,6 +17,12 @@ import type { Received, Who } from './types.ts'
 
 // ---- the app under test ----
 
+/** Slots of which a press chooses one, `more` done with it. */
+const slots = (more = '', inside = '') =>
+  `<div>${['10:00', '10:15', '10:30'].map((at) => `<div class=s onclick="for (const x of document.querySelectorAll('.s')) x.classList.remove('sel'); this.classList.add('sel'); ${more.replace('AT', at)}">${at}${inside}</div>`).join('')}</div>`
+const CHOICES =
+  '<style>.s{cursor:pointer;display:block} .sel,.on{background:gold}</style>'
+
 const PAGES: Record<string, string> = {
   '/': `<title>Office hours</title><h1>Office hours</h1>
     <table>
@@ -158,6 +164,19 @@ const PAGES: Record<string, string> = {
   '/windows': `<svg width=100 height=20><a href="/second?svg" target=_blank><text y=15>Drawn link</text></a></svg>
     <button onclick="const a = document.createElement('a'); a.href = '/second?loose'; a.target = '_blank'; a.dispatchEvent(new MouseEvent('click'))">Loose</button>`,
   '/shared': `<h1>Shared</h1><script>new SharedWorker('/shared.js')</script>`,
+  '/count': `${CHOICES}${slots("this.querySelector('i').textContent = '1 left'", ' <i>2 left</i>')}`,
+  '/words': `${CHOICES}${slots("this.querySelector('i').textContent = 'yours'", ' <i>free</i>')}`,
+  '/address': `${CHOICES}${slots("history.replaceState(0, '', '?slot=AT')")}`,
+  '/grows': `${CHOICES}<div id=box></div><button onclick="all4.push('10:45'); draw()">More times</button><script>
+      const all4 = ['10:00', '10:15', '10:30']; let chosen = ''
+      function draw() { box.innerHTML = all4.map((at) => '<div class="s' + (at === chosen ? ' sel' : '') + '" onclick="chosen = this.textContent; draw()">' + at + '</div>').join('') }
+      draw()</script>`,
+  '/stars': `${CHOICES}<div id=box>${[1, 2, 3, 4, 5].map((n) => `<span class=s onclick="[...box.children].forEach((x, at) => x.classList.toggle('on', at < ${n}))">★</span>`).join('')}</div>`,
+  '/days': `${CHOICES}<div>${['Mon', 'Tue'].map((day) => `<div class=s onclick="this.classList.toggle('sel')">${day}</div>`).join('')}</div>`,
+  '/lone': `${CHOICES}<div><div class=s onclick="this.classList.toggle('sel')">Only slot</div></div>`,
+  '/picks': `${CHOICES}<table>${['10:00', '10:15', '10:30'].map((at) => `<tr><td>${at}<td><button onclick="for (const x of document.querySelectorAll('button')) x.className = ''; this.className = 'sel'">Pick</button>`).join('')}</table>`,
+  '/fades': `${CHOICES}<div>${['Ann', 'Bo', 'Cy'].map((who) => `<div class=s onclick="this.classList.add('sel')">${who}</div>`).join('')}</div>
+    <script>setTimeout(() => { for (const x of document.querySelectorAll('.s')) x.classList.add('shown') }, 1500)</script>`,
   '/leave': `<button>Here</button>
     <button onclick="location = 'http://localhost:' + location.port + '/crowd'">Leave</button>`,
   '/crowd': `<p id=out></p>${`<button aria-label=Other onclick="out.textContent = 'pressed'"></button>`.repeat(200)}`,
@@ -898,6 +917,177 @@ const groups: Record<string, () => Promise<void>> = {
       chosen,
     )
   },
+  async 'a choice, for as long as it shows'() {
+    /** Presses, and holds the answer and the two reads after it to the marks they should show. */
+    const chooses = async (
+      name: string,
+      { tab, ref }: Person,
+      press: [what: string, nth?: number],
+      told: string[],
+      marked: string[],
+      not: string[] = [],
+    ) => {
+      const said = await tab.do({ act: 'press', ref: await ref(...press) })
+      report.check(
+        `${name}: told`,
+        told.every((one) => said.includes(one)) && !not.some((one) => said.includes(one)),
+        said,
+      )
+      for (const read of ['first', 'second']) {
+        const page = await tab.read()
+        const marks = page
+          .split('\n')
+          .filter((line) => line.includes('looks different'))
+          .map((line) => line.replace(/\[\d+\] /g, ''))
+        report.check(
+          `${name}: ${read} read`,
+          JSON.stringify(marks) === JSON.stringify(marked),
+          page,
+        )
+      }
+    }
+    const slot = (words: string) => `clickable (looks different: sel): ${words}`
+    const now = (words: string, mark = 'sel') =>
+      `clickable "${words}" now looks different: ${mark}`
+    const gone = (words: string, mark = 'sel') =>
+      `clickable "${words}" no longer: ${mark}`
+    await Promise.all([
+      (async () => {
+        const one = await person('/count')
+        await chooses(
+          'words that change with it',
+          one,
+          ['10:15'],
+          [now('10:15 1 left')],
+          [slot('10:15 1 left')],
+        )
+        await chooses(
+          'and another',
+          one,
+          ['10:30'],
+          [now('10:30 1 left'), gone('10:15 1 left')],
+          [slot('10:30 1 left')],
+        )
+      })(),
+      (async () => {
+        const one = await person('/words')
+        await chooses(
+          'other words with it',
+          one,
+          ['10:15'],
+          [now('10:15 yours')],
+          [slot('10:15 yours')],
+        )
+      })(),
+      (async () => {
+        const one = await person('/address')
+        await chooses(
+          'written in the address',
+          one,
+          ['10:15'],
+          [now('10:15'), '?slot=10:15'],
+          [slot('10:15')],
+        )
+        await chooses(
+          'and another in the address',
+          one,
+          ['10:30'],
+          [now('10:30'), gone('10:15')],
+          [slot('10:30')],
+        )
+      })(),
+      (async () => {
+        const one = await person('/grows')
+        await chooses('drawn again', one, ['10:15'], [now('10:15')], [slot('10:15')])
+        await chooses(
+          'drawn again with one more',
+          one,
+          ['More times'],
+          ['New on the page: clickable: 10:45'],
+          [slot('10:15')],
+          ['looks different', 'no longer'],
+        )
+      })(),
+      (async () => {
+        const one = await person('/stars')
+        const star = 'clickable (looks different: on): ★'
+        const on = (n: number) => Array.from({ length: n }, () => star)
+        await chooses(
+          'five of five',
+          one,
+          ['clickable', 4],
+          [now('★', 'on'), '5 times'],
+          on(5),
+        )
+        await chooses(
+          'three of five',
+          one,
+          ['clickable', 2],
+          [gone('★', 'on'), '2 times'],
+          on(3),
+          ['now looks'],
+        )
+      })(),
+      (async () => {
+        const one = await person('/days')
+        await chooses('Mon', one, ['Mon'], [now('Mon')], [slot('Mon')])
+        await chooses(
+          'then Tue as well',
+          one,
+          ['Tue'],
+          [now('Tue')],
+          [slot('Mon'), slot('Tue')],
+          ['Mon'],
+        )
+        await chooses(
+          'Mon unchosen',
+          one,
+          ['Mon'],
+          [gone('Mon')],
+          [slot('Tue')],
+          ['Tue', 'New on the page'],
+        )
+      })(),
+      (async () => {
+        await chooses(
+          'a lone card',
+          await person('/lone'),
+          ['Only slot'],
+          [now('Only slot')],
+          [slot('Only slot')],
+        )
+      })(),
+      (async () => {
+        const one = await person('/picks')
+        const row = (at: string) => `${at} | button "Pick" (looks different: sel)`
+        await chooses(
+          'a button in each row',
+          one,
+          ['Pick', 1],
+          ['button "Pick" now looks different: sel'],
+          [row('10:15')],
+        )
+        await chooses(
+          'and another row',
+          one,
+          ['Pick', 2],
+          ['button "Pick" now looks different: sel', 'button "Pick" no longer: sel'],
+          [row('10:30')],
+        )
+      })(),
+      (async () => {
+        const one = await person('/fades')
+        await one.tab.do({ act: 'wait', seconds: 2 })
+        const page = await one.tab.read()
+        report.check(
+          'all of a group, with no press, is no choice',
+          !page.includes('looks different'),
+          page,
+        )
+        await chooses('and one of them then is', one, ['Bo'], [now('Bo')], [slot('Bo')])
+      })(),
+    ])
+  },
   async 'windows and shared workers'() {
     const { tab, ref, traffic } = await person('/windows')
     has(
@@ -1084,14 +1274,17 @@ idp.prependListener('request', (request) =>
 const seenAtIdp = (password: string) => passwords.some((one) => one.includes(password))
 
 const only = process.env['ONLY']
+const waiting = Object.entries(groups).filter(([name]) => !only || name === only)
+// Eight at a time: some checks are of how long a page takes, which a crowd of tabs would tell of.
 await Promise.all(
-  Object.entries(groups)
-    .filter(([name]) => !only || name === only)
-    .map(([name, run]) =>
-      run().catch((error: Error) =>
+  Array.from({ length: 8 }, async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [name, run] = next
+      await run().catch((error: Error) =>
         report.check(`${name}: ran to its end`, false, error.stack),
-      ),
-    ),
+      )
+    }
+  }),
 )
 // Last: losing Chrome is no app's fault, and is thrown.
 const last = await person()

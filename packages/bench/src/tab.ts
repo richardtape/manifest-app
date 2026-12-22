@@ -31,6 +31,7 @@ import {
   type Acted,
   type Looks,
 } from './in-page.ts'
+import { Choices } from './choices.ts'
 import { Recorder, SETTLE_MS } from './recorder.ts'
 import type { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
@@ -128,8 +129,12 @@ interface View {
   title: string
   text: string
   controls: Control[]
-  /** How what may be chosen is drawn. */
-  drawn: Map<string, string[]>
+  /** The text without the marks of what is chosen, which are told on their own. */
+  plain: string
+  /** What has been chosen or unchosen since the look before. */
+  changes: string[]
+  /** The document it is of: an address may change without another. */
+  document: number
   /** It is the IdP's page, not the app's. */
   signIn?: boolean
 }
@@ -142,7 +147,7 @@ interface Line {
 }
 function linesOf(view: View): Line[] {
   let dialog = false
-  return view.text.split('\n').flatMap((line) => {
+  return view.plain.split('\n').flatMap((line) => {
     if (line === 'end of dialog') {
       dialog = false
       return []
@@ -196,8 +201,10 @@ export class Tab {
   #news = nothingNew()
   #downloads = new Map<string, { name: string; mine: boolean; path: string | null }>()
   #pressed = 0
-  /** How the page first drew what may be chosen, and which page that was. */
-  #drawn = { page: '', first: new Map<string, string[]>() }
+  /** What this document shows as chosen; and whether anything was pressed since the last read. */
+  #choices = new Choices()
+  #touched = false
+  #document = 0
   /** Windows that opened beside this tab, and how many are still to be closed. */
   #windows = new Map<string, string>()
   #opening = ''
@@ -276,7 +283,7 @@ export class Tab {
       return `${url}\n${title}\n\n${await this.#unstick()}`
     }
     this.#controls = view.controls
-    this.#remember(view)
+    this.#touched = false
     const { url, title, text } = view
     const whole = `${url}\n${title}\n\n${text || '(the page is empty)'}`
     if (whole.length <= LONGEST_READ) {
@@ -309,15 +316,17 @@ export class Tab {
     let did = ''
     try {
       const before = await this.#look()
-      this.#remember(before)
+      const document = this.#document
       const done = await this.#act(act)
       if (done.no !== undefined) return done.no
       did = done.did
+      // Set only now: a new document has had no press of its own.
+      if (/^(press|type|choose)$/.test(act.act) && document === this.#document)
+        this.#touched = true
       await this.#settle()
       if (done.look && (await this.#looksNew(done.look))) this.#news.lookChanged = true
       await this.#passSignIn()
       const after = await this.#look()
-      this.#remember(after)
       return [did, ...this.#told(), this.#change(before, after, act)]
         .filter(Boolean)
         .join(' ')
@@ -635,7 +644,8 @@ export class Tab {
     return targetInfo
   }
 
-  async #look(): Promise<View> {
+  /** `passing`: a look while the page settles, which is not yet how a press left it. */
+  async #look(passing = false): Promise<View> {
     for (let tries = 1; ; tries++) {
       try {
         const { url, title } = await this.#where()
@@ -644,8 +654,10 @@ export class Tab {
             url: `https://${this.#idp}/`,
             title,
             text: 'This is the CWL sign-in page. You are not signed in, and you go no further than this.',
+            plain: '',
             controls: [],
-            drawn: new Map(),
+            changes: [],
+            document: this.#document,
             signIn: true,
           }
         const { facts, frames } = factsOf(
@@ -662,22 +674,22 @@ export class Tab {
           ).nodes
         const inside = new Map<number, AxNode[]>()
         for (const [element, frame] of frames) inside.set(element, await tree(frame))
-        const page = url.split('#')[0] ?? ''
-        if (this.#drawn.page !== page) this.#drawn = { page, first: new Map() }
-        return { url, title, ...pageText(await tree(), facts, inside, this.#drawn.first) }
+        const all = await tree()
+        const document = this.#document
+        let changes: string[] = []
+        const seen = pageText(all, facts, inside, (drawn) => {
+          if (passing) return new Map()
+          const told = this.#choices.see(drawn, this.#touched, this.#pressed)
+          changes = told.changes
+          return told.marks
+        })
+        return { url, title, ...seen, changes, document }
       } catch (error) {
         // Between two documents there is nothing to read yet.
         if (error instanceof Stuck || !wentAway(error) || tries >= 5) throw error
         await sleep(200)
       }
     }
-  }
-
-  /** What is seen for the first time is how the page draws it. */
-  #remember({ url, drawn }: View): void {
-    if (this.#drawn.page !== url.split('#')[0]) return
-    for (const [key, marks] of drawn)
-      if (!this.#drawn.first.has(key)) this.#drawn.first.set(key, marks)
   }
 
   // ---- what came of it ----
@@ -708,8 +720,10 @@ export class Tab {
       act.act === 'open' ||
       act.act === 'back'
     // A page may write its address without being another page.
-    const page = (view: View) => view.url.split('#')[0]
-    const other = page(before) !== page(after) || act.act === 'open' || act.act === 'back'
+    const page = (view: View) => view.url.replace(/[?#].*/, '')
+    const kept = before.document === after.document
+    const other =
+      !kept || page(before) !== page(after) || act.act === 'open' || act.act === 'back'
     const [was, is] = [linesOf(before), linesOf(after)]
     // Its own field is told already.
     const own = act.act === 'type' ? this.#controls[act.ref - 1]?.said : undefined
@@ -752,12 +766,21 @@ export class Tab {
       // What went matters by itself; beside something new it is mostly what that replaced.
       fresh.length ? '' : tell('Gone from the page', gone),
     ].filter(Boolean)
+    if (kept) words.push(...this.#choicesTold(after.changes))
+    if (kept && this.#news.lookChanged) words.push('Its look changed.')
     if (left) return [`Now at ${after.url}, "${after.title}".`, ...words].join(' ')
-    if (this.#news.lookChanged) words.push('Its look changed.')
     if (act.act === 'type') return words.join(' ')
     if (fresh.length + passed.length + gone.length === 0)
       words.unshift('No words on the page changed.')
     return words.join(' ')
+  }
+
+  /** What was chosen and unchosen, those of the same words together. */
+  #choicesTold(changes: string[]): string[] {
+    const times = new Map<string, number>()
+    for (const one of changes) times.set(one, (times.get(one) ?? 0) + 1)
+    const told = [...times].map(([one, n]) => `${one}${n > 1 ? ` (${n} times)` : ''}.`)
+    return told.length > 6 ? [...told.slice(0, 6), `(${told.length - 6} more.)`] : told
   }
 
   /** Has what was pressed another look than it had? No, when it is gone: the words tell that. */
@@ -782,7 +805,7 @@ export class Tab {
     for (;;) {
       await Promise.race([done, sleep(WATCH_MS)])
       if (over) return
-      const view = await this.#look()
+      const view = await this.#look(true)
       if (view.signIn) continue
       const known = new Set(
         this.#news.passing.map((one) => `${one.url} ${one.line.text}`),
@@ -842,7 +865,9 @@ export class Tab {
         // Chrome may give the next page's elements the same numbers.
         this.#controls = []
         this.#asksFile = null
-        this.#drawn = { page: '', first: new Map() }
+        this.#choices = new Choices()
+        this.#touched = false
+        this.#document++
         return this.#recorder.committed(frame.loaderId)
       }
       case 'Page.javascriptDialogOpening':
