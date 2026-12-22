@@ -24,7 +24,7 @@
 - **Rounds alternate**: Luna, Sol, Sol, Luna, Luna, Sol. A gateway that slows in the afternoon then slows both.
 - Synthetic data only.
 - **A run in which Terra answered is void**, as any fallback is. And start 7100 with `MANIFEST_INTAKE_DAILY_KEYS=60`: a person may otherwise describe ten apps a day.
-- **Ask Rich before passing 5 USD in all.** Twelve apps on Sol are about 3. The gateway key's whole budget is 30 USD and expires 2027-01-01.
+- **15 USD in all is the hard stop** (Rich, 2026-12-22, raised from 5). Twelve apps on Sol are about 3. The gateway key's whole budget is 30 USD and expires 2027-01-01.
 - `.env` is not edited until Rich decides. Each round's model is given at the start alone: `bash /Users/rich/Developer/manifest/scripts/gateway-controls.sh start local MANIFEST_CAPABLE_MODEL=ubc-ai-gateway/<model> …`.
 
 ## The rule, fixed before the first app
@@ -55,7 +55,7 @@
 - [x] **Step 2: Starting on another model.** Done by `manifest-coord`, 2026-12-21: `start local` takes `MANIFEST_NAME=value` after the driver, over `.env` for that start alone. **For both models**: `MANIFEST_INTAKE_MODEL=ubc-luna` and `MANIFEST_GATEWAY_MODELS` as `.env` has it with
   `,ubc-luna=ubc-ai-gateway/gpt-6-luna@high` added, so Luna asks both models' questions.
 - [ ] **Step 3: One app on Sol**, `reflections`, `--label sol-trial`. Read from its trace: longest time to a first word, cost, whether every call was Sol's. **If the stall guard stopped it, stop and take the numbers to Rich**: the guard is raised for both models, or not at all.
-- [ ] **Step 4: Work out the bill**: 12 times that app, plus the checker. Tell Rich if the whole would pass 5 USD, or the colleague's month 8 USD.
+- [ ] **Step 4: Work out the bill**: 12 times that app, plus the checker. Tell Rich if the whole would pass 15 USD, or the colleague's month 8 USD.
 - [ ] **Step 5: Commit** the rule above unchanged, with the trial's numbers beside it. **From here the rule is not edited.**
 
 ### Task 2: Three rounds each

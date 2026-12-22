@@ -149,7 +149,7 @@ cd /Users/rich/Developer/manifest-app-live && (
 )
 ```
 
-Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave run 1 of each request running; for all four requests, start with 30 Docker networks or fewer), `--max-usd 5` (default 5), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
+Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave run 1 of each request running; for all four requests, start with 30 Docker networks or fewer), `--max-usd 15` (default 15; Rich, 2026-12-22), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
 
 It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (`--max-usd`, a budget, the day's limit, or an error). 130 means Ctrl-C.
 
@@ -167,7 +167,7 @@ It prints how many apps it will make, then lines such as `booking run 1: built i
 | One booking app (noted in the plan's ledger, not in `results/`) | `gpt-6.2-sol` | 172 s                    | about $0.23      |
 | One reflections app, not built                                  | `gpt-6.2-sol` | 94 s                     | $0.176           |
 
-So 12 apps on Sol are **estimated** at about $3 and one to two hours. No full run has been timed. Rich has approved **one** Sol baseline. Ask him before a second, or before passing 5 USD in all.
+So 12 apps on Sol are **estimated** at about $3 and one to two hours. No full run has been timed. Rich has approved **one** Sol baseline. Ask him before a second. **15 USD is the hard stop** (Rich, 2026-12-22, raised from 5), but the test instructor's 10 USD a month (section 4) stops a run first.
 
 ### Calibrate: can the checker be trusted?
 

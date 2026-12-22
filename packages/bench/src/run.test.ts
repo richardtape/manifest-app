@@ -676,7 +676,7 @@ describe('parseArgs', () => {
       runs: 3,
       keep: false,
       uncalibrated: false,
-      maxUsd: 5,
+      maxUsd: 15,
     })
     expect(
       parseArgs('--label a --expect-model m --max-usd 2.5'.split(' ')),

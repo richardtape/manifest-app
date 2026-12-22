@@ -2,7 +2,7 @@
  * THE COMMAND: makes each request's app, uses it, and records what happened.
  *
  *   node packages/bench/src/run.ts --label <name> --expect-model gpt-6.2-sol
- *        [--requests reflections,booking] [--runs 3] [--keep] [--max-usd 5]
+ *        [--requests reflections,booking] [--runs 3] [--keep] [--max-usd 15]
  *   node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 2]
  *   node packages/bench/src/run.ts report <results/*.json…>
  *
@@ -63,8 +63,8 @@ const BENCH = dirname(dirname(fileURLToPath(import.meta.url)))
 const DATA = join(BENCH, '../../.data/bench')
 /** A void app is made again twice. */
 const ATTEMPTS = 3
-/** What a run may spend unless told otherwise: Rich is asked before more. */
-const MAX_USD = 5
+/** What a run may spend unless told otherwise: the hard stop (Rich, 2026-12-22). */
+const MAX_USD = 15
 /** Rows of the build's own calls may start this long after it ends. */
 const AFTER_BUILD_MS = 20_000
 /** A page that does not answer is waited for no longer than this to be measured. */
@@ -73,7 +73,7 @@ const MEASURE_MS = 60_000
 // ---- the command line ----
 
 const RUN_FORM =
-  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--max-usd 5] [--uncalibrated]'
+  'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--max-usd 15] [--uncalibrated]'
 const CALIBRATE_FORM =
   'node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 1 to 4]'
 const REPORT_FORM = 'node packages/bench/src/run.ts report <results/*.json…>'
