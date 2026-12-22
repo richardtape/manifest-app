@@ -2,11 +2,12 @@ import { join } from 'node:path'
 import type { Schemas } from '@manifest/contract'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { TOPICS } from '../agents/asking.js'
 import { buildServer } from '../app.js'
 import { idleKeeper, type Keeper } from '../keeping/keeper.js'
 import type { Config } from '../config.js'
 import type { Model } from '../model/client.js'
-import { scripted } from '../model/scripted.js'
+import { scripted as fixed } from '../model/scripted.js'
 import { openStore, type Conversation, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createHub, type Hub } from './events.js'
@@ -30,17 +31,50 @@ const WORDS =
   "A page where students post a response to the week's reading. They shouldn't see anyone else's until they've posted their own. I want to be able to skim them all the night before the seminar. About 200 students."
 const Q1 = {
   id: 'q1',
+  topic: 'edges',
   ask: 'Can a student change a response after posting it?',
   choices: ['Yes', 'No'],
+  usual: 'they can, until the seminar',
 }
-const Q2 = { id: 'q2', ask: 'Should a TA see everything you see?', choices: null }
-const Q3 = { id: 'q3', ask: 'Does each week open on a set date?', choices: null }
+const Q2 = {
+  id: 'q2',
+  topic: 'sees',
+  ask: 'Should a TA see everything you see?',
+  choices: null,
+  usual: 'only you do',
+}
+const Q3 = {
+  id: 'q3',
+  topic: 'amounts',
+  ask: 'Does each week open on a set date?',
+  choices: null,
+  usual: 'every week is open',
+}
 const understood = (questions: object[]) => ({
+  topics: TOPICS.map((topic) => ({ topic, state: 'open' })),
   questions,
   restatement: "A page where your students post a response to the week's reading.",
   audience: { scale: 'class', burst: 'synchronised', from: 'About 200 students' },
   cannot: [],
 })
+/** Scripted, with a second reader that passes every question: `asking.test.ts` holds what it drops. */
+function scripted(answers: Record<string, unknown[]>) {
+  const model = fixed(answers)
+  const passing: Model = {
+    complete: (agent, schema, messages, check) =>
+      agent !== 'worth-asking'
+        ? model.complete(agent, schema, messages, check)
+        : Promise.resolve(
+            schema.parse({
+              verdicts: [...messages[1]!.content.matchAll(/^- (q\d+): /gm)].map((m) => ({
+                id: m[1],
+                verdict: 'ask',
+              })),
+            }),
+          ),
+  }
+  return { ...passing, calls: model.calls }
+}
 /** What the page is given: each name with the address WE made from it (F4 Task 4). */
 const NAMES = {
   names: [
@@ -190,7 +224,7 @@ describe('POST /api/conversations/:id/intake: round 1 (moment 3)', () => {
   })
 
   it('a model that answers badly twice: the step halted, a refusal with its reference, and nothing moved (Review Focus 2)', async () => {
-    const bad = understood([{ id: 'q1', ask: 'No', choices: null }])
+    const bad = understood([{ ...Q1, ask: 'No' }])
     const s = await setUp(scripted({ understanding: [bad, bad] }))
     const answer = await post(s, 'intake', {})
     expect(answer.status).toBe(202)

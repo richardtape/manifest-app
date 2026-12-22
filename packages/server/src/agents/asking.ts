@@ -1,0 +1,125 @@
+import { z } from 'zod/v4'
+import { ModelError, type Check, type Model } from '../model/client.js'
+
+/**
+ * HOW TO ASK WELL, IN ONE PLACE (asking better questions; Rich, 2026-12-21): the six things an app
+ * turns on, what is never asked, the ceilings our code holds, and the second reader that drops a
+ * poor question. Two answers to a good question would give two different apps, and we cannot tell
+ * which they want. It names no kind of app: what is asked about one is the model's to see.
+ */
+export const TOPICS = ['sees', 'does', 'edges', 'amounts', 'instructor', 'kept'] as const
+export type Topic = (typeof TOPICS)[number]
+
+/**
+ * RICH'S CEILINGS: questions a screen, rounds, and questions in all; `unread`, how many may be asked
+ * when the second reader cannot be; `again`, how many more each *That's not it* may lead to. Limits,
+ * never targets.
+ */
+export const MOST = { screen: 3, rounds: 6, questions: 15, unread: 8, again: 3 } as const
+
+/** For every prompt that may ask. Rich's words: true of the platform on 2026-12-22 (FE-20, FE-32). */
+export const WHAT_WE_KNOW =
+  "What we already know, so never ask it: the instructor is the person writing to you, and we know their CWL. Everyone signs in with CWL, and the app can show each person's name. Sign-in cannot be limited to one class. The app's name and address are chosen later. The app cannot send email, or reach Canvas or any other university system."
+
+/** A question's words, for telling one asked again: case, spacing and punctuation aside. */
+export const gist = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+const KNOWN = /\b(?:cwl|netid|slug|sign in|log in)\b/
+/** Somebody we do not know: how they sign in is a good question. */
+const SOMEBODY_ELSE = /\b(?:tas?|assistants?|colleagues?|co ?instructors?)\b/
+
+/** The plainest questions we know the answer to, by form alone: the second reader judges the rest. */
+export function alreadyKnown(ask: string): boolean {
+  const words = gist(ask)
+  return KNOWN.test(words) && !SOMEBODY_ELSE.test(words)
+}
+
+/** Why a question was not asked. `unread`: the second reader could not be, and enough were asked. */
+export type Why =
+  'said' | 'undoes' | 'known' | 'cannot' | 'does-not-matter' | 'repeated' | 'unread'
+export interface Dropped {
+  ask: string
+  why: Why
+}
+
+/** `usual`: what we go with if they leave it to us, as one short clause. */
+export interface Question {
+  id: string
+  topic: Topic
+  ask: string
+  choices: string[] | null
+  usual: string
+}
+
+const Verdicts = z.object({
+  verdicts: z.array(
+    z.object({
+      id: z.string(),
+      verdict: z.enum(['said', 'undoes', 'known', 'cannot', 'does-not-matter', 'ask']),
+    }),
+  ),
+})
+
+export const WORTH_ASKING_PROMPT = [
+  'A university instructor described an app. A colleague of yours wants to ask them these questions. Instructors are busy, and a careless question spoils the app. For each, answer one word. said: they already told us. undoes: one of its answers would go against what they told us. known: it is in what we already know. cannot: it offers something we cannot do. does-not-matter: whatever they answered, people could do the same things. ask: none of these.',
+  WHAT_WE_KNOW,
+].join('\n')
+
+/**
+ * THE SECOND READER: a separate call, since a model judges its own questions poorly. `theirs` is all
+ * they have told us; `asked`, how many questions they have been asked. When its answer cannot be had,
+ * the questions stand while fewer than `MOST.unread` were asked, and none does after.
+ */
+export async function worthAsking(
+  model: Model,
+  theirs: string,
+  questions: Question[],
+  asked: number,
+): Promise<{ ask: Question[]; dropped: Dropped[] }> {
+  if (questions.length === 0) return { ask: [], dropped: [] }
+  const everyOne: Check<z.infer<typeof Verdicts>> = ({ verdicts }) =>
+    questions.every(({ id }) => verdicts.filter((v) => v.id === id).length === 1)
+      ? null
+      : 'every question needs one word, by its id'
+  let read: z.infer<typeof Verdicts>
+  try {
+    read = await model.complete(
+      'worth-asking',
+      Verdicts,
+      [
+        { role: 'system', content: WORTH_ASKING_PROMPT },
+        {
+          role: 'user',
+          content: [
+            `What they told us:\n${theirs}`,
+            `The questions:\n${questions
+              .map(
+                ({ id, ask, choices }) =>
+                  `- ${id}: ${ask}${choices === null ? '' : ` (${choices.join(' / ')})`}`,
+              )
+              .join('\n')}`,
+          ].join('\n\n'),
+        },
+      ],
+      everyOne,
+    )
+  } catch (error) {
+    if (!(error instanceof ModelError)) throw error
+    return asked < MOST.unread
+      ? { ask: questions, dropped: [] }
+      : { ask: [], dropped: questions.map(({ ask }) => ({ ask, why: 'unread' })) }
+  }
+  const verdictOf = (id: string) => read.verdicts.find((v) => v.id === id)!.verdict
+  const ask: Question[] = []
+  const dropped: Dropped[] = []
+  for (const question of questions) {
+    const verdict = verdictOf(question.id)
+    if (verdict === 'ask') ask.push(question)
+    else dropped.push({ ask: question.ask, why: verdict })
+  }
+  return { ask, dropped }
+}

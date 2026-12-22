@@ -1,3 +1,4 @@
+import { TOPICS } from '../agents/asking.js'
 import { slugOf } from '../agents/naming.js'
 import { guards } from '../build/guards.js'
 import { answered, type Message, type Model } from './client.js'
@@ -12,14 +13,24 @@ import { answered, type Message, type Model } from './client.js'
 const QUESTIONS = [
   {
     id: 'q1',
+    topic: 'edges',
     ask: 'Can a student change a response after posting it?',
     choices: ['Yes', 'No'],
+    usual: 'students can change it until the deadline',
   },
-  { id: 'q2', ask: 'Should a TA see everything you see?', choices: ['Yes', 'No'] },
+  {
+    id: 'q2',
+    topic: 'sees',
+    ask: 'Should a TA see everything you see?',
+    choices: ['Yes', 'No'],
+    usual: 'only you see everything',
+  },
   {
     id: 'q3',
+    topic: 'amounts',
     ask: 'Does each week open on a set date, or all at once?',
     choices: ['On a set date', 'All at once'],
+    usual: 'every week is open from the start',
   },
 ]
 /** Names only, as the real model writes them: our code makes each address (F4 Task 4). */
@@ -41,6 +52,7 @@ function understanding(user: string): unknown {
   const about = /about \d+ students/i.exec(words)?.[0]
   const firstWords = words.split(/\s+/).slice(0, 4).join(' ')
   return {
+    topics: TOPICS.map((topic) => ({ topic, state: 'open' })),
     questions: user.includes('Their answers to our questions') ? [] : QUESTIONS,
     restatement:
       about === undefined
@@ -51,6 +63,16 @@ function understanding(user: string): unknown {
         : WALKTHROUGH_RESTATEMENT,
     audience: { scale: 'class', burst: 'synchronised', from: about ?? firstWords },
     cannot: [],
+  }
+}
+
+/** The second reader in mock mode: every question is worth asking. */
+function worthAsking(user: string): unknown {
+  return {
+    verdicts: [...user.matchAll(/^- (q\d+): /gm)].map((match) => ({
+      id: match[1],
+      verdict: 'ask',
+    })),
   }
 }
 
@@ -240,6 +262,7 @@ function explaining(): unknown {
 export function walkthroughModel(): Model {
   const answers: Record<string, (user: string) => unknown> = {
     understanding,
+    'worth-asking': worthAsking,
     naming,
     blueprint,
     plan,

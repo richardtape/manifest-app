@@ -149,12 +149,12 @@ export function registerIntake(
 
       if (body.kind === 'read') {
         run(conversation, 'understanding', async () => {
-          const understood = await understand(
-            intakeModel(conversation),
-            conversation.description,
-            {},
-            1,
-          )
+          const understood = await understand(intakeModel(conversation), {
+            description: conversation.description,
+            asked: [],
+            restatement: null,
+            wrong: [],
+          })
           say(conversation, 'we', { kind: 'understood', round: 1, understood })
           return understood.questions.length > 0 ? 'questions' : 'naming'
         })
@@ -185,12 +185,12 @@ export function registerIntake(
       }
       run(conversation, 'understanding', async () => {
         const all = { ...intake.answers, ...answered }
-        const understood = await understand(
-          intakeModel(conversation),
-          conversation.description,
-          all,
-          2,
-        )
+        const understood = await understand(intakeModel(conversation), {
+          description: conversation.description,
+          asked: Object.entries(all).map(([ask, answer]) => ({ ask, answer, usual: '' })),
+          restatement: intake.understood?.restatement ?? null,
+          wrong: [],
+        })
         say(conversation, 'we', { kind: 'understood', round: 2, understood })
         return understood.questions.length > 0 ? 'questions' : 'naming'
       })

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ModelError, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { askAgent } from '../runtime/agent.js'
+import { TOPICS } from './asking.js'
 import { chooseBlueprint } from './blueprint.js'
 import { writeChange } from './change.js'
 import { cwl } from './cwl.js'
@@ -21,17 +22,20 @@ const MODELS = 'zanzibar'
 const THEIRS = 'quokka'
 const theirs = `A page where ${THEIRS} students post`
 
+const question = (ask: string, choices: string[] | null = null, usual = MODELS) => ({
+  id: MODELS,
+  topic: 'edges',
+  ask,
+  choices,
+  usual,
+})
 const understood = (over: object) => ({
-  questions: [{ id: MODELS, ask: `Do ${MODELS} students post?`, choices: null }],
+  topics: TOPICS.map((topic) => ({ topic, state: 'open' })),
+  questions: [question(`Do ${MODELS} students post?`)],
   restatement: `A page for ${MODELS}`,
   audience: { scale: 'class', burst: 'steady', from: THEIRS },
   cannot: [],
   ...over,
-})
-const question = (ask: string, choices: string[] | null = null, id = MODELS) => ({
-  id,
-  ask,
-  choices,
 })
 const names = (...all: string[]) => ({ names: all.map((name) => ({ name })) })
 const plan = (over: object = {}) => ({
@@ -51,7 +55,13 @@ const staff = (content: string) => ({
 })
 
 type Ask = (model: Model) => Promise<unknown>
-const understanding: Ask = (model) => understand(model, theirs, {}, 1)
+const understanding: Ask = (model) =>
+  understand(model, {
+    description: theirs,
+    asked: [],
+    restatement: null,
+    wrong: [],
+  })
 const naming: Ask = (model) => suggestNames(model, theirs, [`${MODELS}-page`])
 const blueprint: Ask = (model) =>
   chooseBlueprint(model, theirs, [
@@ -119,6 +129,19 @@ describe('why an answer was refused holds no word of the answer’s, or of their
       'understanding',
       understanding,
       understood({ audience: { scale: MODELS, burst: 'steady', from: THEIRS } }),
+    ],
+    ['understanding', understanding, understood({ topics: [] })],
+    [
+      'understanding',
+      understanding,
+      understood({ questions: [question(`Do ${MODELS} post?`, null, `${MODELS}?`)] }),
+    ],
+    [
+      'understanding',
+      understanding,
+      understood({
+        questions: [question(`Do ${MODELS} post?`, null, MODELS.repeat(20))],
+      }),
     ],
     ['naming', naming, names('A', `${MODELS} b`, `${MODELS} c`)],
     ['naming', naming, names(`${MODELS}-a`, `${MODELS} b`, `${MODELS} c`)],

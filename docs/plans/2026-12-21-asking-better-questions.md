@@ -202,7 +202,7 @@ export function understand(model: Model, input: { description: string; asked: As
 
 - `worthAsking`'s prompt, exactly: *"A university instructor described an app. A colleague of yours wants to ask them these questions. Instructors are busy, and a careless question spoils the app. For each, answer one word. said: they already told us. undoes: one of its answers would go against what they told us. known: it is in what we already know. cannot: it offers something we cannot do. does-not-matter: whatever they answered, people could do the same things. ask: none of these."*, then `WHAT_WE_KNOW`. Every id must be answered. A `ModelError` returns the questions as they came while fewer than eight have been asked, and none after.
 - **`wrong`** is given after their answers as *"They read what we understood and said it is wrong, in these words. They are right: where these words differ from anything above, these win."* A topic they touched is `open` unless their words settle it.
-- [ ] **Step 1: Write the tests**, with the scripted model:
+- [x] **Step 1: Write the tests**, with the scripted model:
   - `alreadyKnown` is true for *"Which CWL account should have the instructor view?"* and *"What is this project's exact slug?"*, false for *"Should a TA sign in and see everything?"*
   - from three questions with verdicts `undoes`, `ask`, `cannot`, one is asked and two are in `dropped` with their reasons; when the reader fails twice, all three are asked with seven asked before, and none with eight;
   - fourteen already asked → at most one comes back; fifteen → `understand` is never called (Task 4 holds this), **except** with a new `wrong`, when up to three come back;
@@ -210,8 +210,8 @@ export function understand(model: Model, input: { description: string; asked: As
   - a question whose `gist` was asked before is dropped as `repeated`; one on a `usual` topic is dropped;
   - round 2's different `restatement` is ignored and round 1's returned;
   - each prompt says *we* and passes the machinery-words test.
-- [ ] **Step 2: Run** `pnpm test packages/server/src/agents` — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** — `feat(server): six things decide what we ask, and a second reader drops poor questions`
+- [x] **Step 2: Run** `pnpm test packages/server/src/agents` — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
+- [x] **Step 5: Commit** — `feat(server): six things decide what we ask, and a second reader drops poor questions`
 
 ### Task 3: The stories
 **Files:** Create `agents/stories.ts`, `agents/stories.test.ts`

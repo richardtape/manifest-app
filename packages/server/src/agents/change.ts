@@ -2,6 +2,7 @@ import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { guards } from '../build/guards.js'
 import { ModelError, type Check, type Message, type Model } from '../model/client.js'
+import { gist } from './asking.js'
 import {
   changedRows,
   checked,
@@ -73,13 +74,6 @@ export interface ChangeInput {
   previous?: Plan & { title: string }
   correction?: string
 }
-
-/** A question's words, for telling one asked again: case, spacing and punctuation aside. */
-const gist = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
 
 /** An address, not a title: words joined by hyphens with no space (Task 4's rule). */
 const ADDRESS_LIKE = /^\S+-\S+$/

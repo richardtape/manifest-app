@@ -2,6 +2,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
+import { TOPICS } from '../agents/asking.js'
 import { understand } from '../agents/understanding.js'
 import { suggestNames } from '../agents/naming.js'
 import { chooseBlueprint } from '../agents/blueprint.js'
@@ -41,6 +42,14 @@ interface Seen {
 }
 /** A JSON answer, or a model's answer streamed as the gateway's server-sent events (F5 Decision 14). */
 type Reply = { status: number; body?: unknown; stream?: string }
+
+/** The first reading of their words. */
+const reading = (description: string) => ({
+  description,
+  asked: [],
+  restatement: null,
+  wrong: [],
+})
 
 const closers: (() => Promise<unknown> | void)[] = []
 afterEach(async () => {
@@ -636,7 +645,7 @@ describe('each mode’s intake model', () => {
     const keys = createIntakeKeys()
     const model = intakeModelFor(config, keys)({ id: 'c-1' })
     const words = 'About 200 students post a response.'
-    expect(((await failure(understand(model, words, {}, 1))) as ModelError).code).toBe(
+    expect(((await failure(understand(model, reading(words)))) as ModelError).code).toBe(
       'INTAKE_KEY_MISSING',
     )
     keys.put('c-1', {
@@ -645,7 +654,7 @@ describe('each mode’s intake model', () => {
       model: 'default-chat',
       expiresAt: later,
     })
-    expect((await understand(model, words, {}, 1)).questions).toHaveLength(3)
+    expect((await understand(model, reading(words))).questions).toHaveLength(3)
     // The mock's own answer: a fixed example time, long past. Held to it, mock mode never works.
     keys.put('c-1', {
       key: 'sk-example-not-a-real-key',
@@ -653,7 +662,7 @@ describe('each mode’s intake model', () => {
       model: 'default-chat',
       expiresAt: '2026-09-28T02:10:00.000Z',
     })
-    expect((await understand(model, words, {}, 1)).questions).toHaveLength(3)
+    expect((await understand(model, reading(words))).questions).toHaveLength(3)
   })
 })
 
@@ -688,6 +697,7 @@ describe('POST /api/conversations/:id/intake-key: the handover', () => {
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
     }
     const understood = {
+      topics: TOPICS.map((topic) => ({ topic, state: 'usual' })),
       questions: [],
       restatement: 'A page where your students post.',
       audience: { scale: 'class', burst: 'steady', from: 'students' },
@@ -793,7 +803,7 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
   const model: Model = walkthroughModel()
 
   it('round 1 asks the walk-through’s three questions, guessed from "About 200 students"; round 2 asks none', async () => {
-    const first = await understand(model, WORDS, {}, 1)
+    const first = await understand(model, reading(WORDS))
     expect(first.questions.map((q) => q.ask)).toEqual([
       'Can a student change a response after posting it?',
       'Should a TA see everything you see?',
@@ -805,15 +815,20 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
       from: 'About 200 students',
     })
     expect(
-      (await understand(model, WORDS, { [first.questions[0]!.ask]: 'No' }, 2)).questions,
+      (
+        await understand(model, {
+          ...reading(WORDS),
+          asked: first.questions.map(({ ask, usual }) => ({ ask, answer: 'No', usual })),
+        })
+      ).questions,
     ).toEqual([])
   })
 
   it('passes the checks for words that are not the walk-through’s too', async () => {
     const other = 'A sign-up sheet for office hours.'
-    expect((await understand(model, other, {}, 1)).audience.from.length).toBeGreaterThan(
-      0,
-    )
+    expect(
+      (await understand(model, reading(other))).audience.from.length,
+    ).toBeGreaterThan(0)
   })
 
   it('names the walk-through’s three, and three others when those are taken', async () => {

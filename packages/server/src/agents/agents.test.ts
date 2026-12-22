@@ -4,6 +4,7 @@ import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { BLUEPRINT_PROMPT, chooseBlueprint } from './blueprint.js'
+import { TOPICS } from './asking.js'
 import { NAMING_PROMPT, suggestNames } from './naming.js'
 import { understand, UNDERSTANDING_PROMPT } from './understanding.js'
 
@@ -15,19 +16,35 @@ import { understand, UNDERSTANDING_PROMPT } from './understanding.js'
 const WORDS =
   "A page where students post a response to the week's reading. They shouldn't see anyone else's until they've posted their own. I want to be able to skim them all the night before the seminar. About 200 students."
 
+/** The first reading of their words: nothing asked yet. */
+const FIRST = { description: WORDS, asked: [], restatement: null, wrong: [] }
 const UNDERSTOOD = {
+  topics: TOPICS.map((topic) => ({ topic, state: 'open' as const })),
   questions: [
     {
       id: 'q1',
+      topic: 'edges' as const,
       ask: 'Can a student change a response after posting it?',
       choices: ['Yes', 'No'],
+      usual: 'they can, until the seminar',
     },
-    { id: 'q2', ask: 'Should a TA see everything you see?', choices: null },
+    {
+      id: 'q2',
+      topic: 'sees' as const,
+      ask: 'Should a TA see everything you see?',
+      choices: null,
+      usual: 'only you do',
+    },
   ],
   restatement:
     "A page where your students post a response to the week's reading, and see everyone else's once they have posted.",
   audience: { scale: 'class', burst: 'synchronised', from: 'About 200 students' },
   cannot: [],
+}
+
+/** The second reader, passing both questions. */
+const PASSED = {
+  verdicts: ['q1', 'q2'].map((id) => ({ id, verdict: 'ask' })),
 }
 
 async function refusedWith(promise: Promise<unknown>): Promise<string> {
@@ -41,8 +58,8 @@ async function refusedWith(promise: Promise<unknown>): Promise<string> {
 
 describe('understand (moment 3)', () => {
   it('sends its prompt and the person’s words, and answers the understanding', async () => {
-    const model = scripted({ understanding: [UNDERSTOOD] })
-    expect(await understand(model, WORDS, {}, 1)).toEqual(UNDERSTOOD)
+    const model = scripted({ understanding: [UNDERSTOOD], 'worth-asking': [PASSED] })
+    expect(await understand(model, FIRST)).toEqual({ ...UNDERSTOOD, dropped: [] })
     const messages = model.calls[0]!.messages
     expect(messages[0]).toEqual({ role: 'system', content: UNDERSTANDING_PROMPT })
     expect(messages[1]!.role).toBe('user')
@@ -56,58 +73,60 @@ describe('understand (moment 3)', () => {
       audience: { scale: 'class', burst: 'synchronised', from: 'about 40 of them' },
     }
     const model = scripted({ understanding: [guessed] })
-    const answer = await understand(
-      model,
-      WORDS,
-      { 'How many students will use it?': 'About 40 of them.' },
-      2,
-    )
+    const answer = await understand(model, {
+      ...FIRST,
+      asked: [
+        {
+          ask: 'How many students will use it?',
+          answer: 'About 40 of them.',
+          usual: 'one class',
+        },
+      ],
+    })
     expect(answer.audience.from).toBe('about 40 of them')
   })
 
   it('round 2 reads each question with its answer', async () => {
     const model = scripted({ understanding: [{ ...UNDERSTOOD, questions: [] }] })
-    await understand(
-      model,
-      WORDS,
-      { 'Can a student change a response after posting it?': 'No' },
-      2,
-    )
+    await understand(model, {
+      ...FIRST,
+      asked: [
+        {
+          ask: 'Can a student change a response after posting it?',
+          answer: 'No',
+          usual: 'yes',
+        },
+      ],
+    })
     const user = model.calls[0]!.messages[1]!.content
     expect(user).toContain('Can a student change a response after posting it?')
     expect(user).toMatch(/No/)
   })
 
-  it('round 2 never asks more than three: four is refused, retried once, then MODEL_ANSWER_INVALID', async () => {
+  it('no round asks more than three: four is refused, retried once, then MODEL_ANSWER_INVALID', async () => {
     const four = {
       ...UNDERSTOOD,
       questions: [1, 2, 3, 4].map((n) => ({
         id: `q${n}`,
+        topic: 'edges',
         ask: `Is question ${n} a question?`,
         choices: null,
+        usual: 'no',
       })),
     }
     const model = scripted({ understanding: [four, four] })
-    expect(await refusedWith(understand(model, WORDS, {}, 2))).toBe(
-      'MODEL_ANSWER_INVALID',
-    )
+    expect(await refusedWith(understand(model, FIRST))).toBe('MODEL_ANSWER_INVALID')
     expect(model.calls).toHaveLength(1)
-  })
-
-  it('there is no round 3: the round is 1 or 2, by type', () => {
-    const model = scripted({})
-    // @ts-expect-error a third round is not a thing the caller can ask for (moment 3)
-    void understand(model, WORDS, {}, 3).catch(() => undefined)
   })
 
   it.each([
     [
       'a question that is not a question ("No", as the 4B model wrote)',
-      { questions: [{ id: 'q1', ask: 'No', choices: null }] },
+      { questions: [{ ...UNDERSTOOD.questions[1], ask: 'No' }] },
     ],
     [
       'a question of one word ("Integration?")',
-      { questions: [{ id: 'q1', ask: 'Integration?', choices: null }] },
+      { questions: [{ ...UNDERSTOOD.questions[1], ask: 'Integration?' }] },
     ],
     [
       'two questions with one id',
@@ -116,17 +135,13 @@ describe('understand (moment 3)', () => {
     [
       'a choice of one',
       {
-        questions: [
-          { id: 'q1', ask: 'Can a student change it later?', choices: ['Yes'] },
-        ],
+        questions: [{ ...UNDERSTOOD.questions[0], choices: ['Yes'] }],
       },
     ],
     [
       'the same choice twice',
       {
-        questions: [
-          { id: 'q1', ask: 'Can a student change it later?', choices: ['Yes', 'Yes'] },
-        ],
+        questions: [{ ...UNDERSTOOD.questions[0], choices: ['Yes', 'Yes'] }],
       },
     ],
     [
@@ -166,8 +181,7 @@ describe('understand (moment 3)', () => {
       {
         questions: [
           {
-            id: 'q1',
-            ask: 'Which day does it open on?',
+            ...UNDERSTOOD.questions[0],
             choices: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
           },
         ],
@@ -176,9 +190,7 @@ describe('understand (moment 3)', () => {
   ])('%s is refused, retried once, then MODEL_ANSWER_INVALID', async (_, patch) => {
     const bad = { ...UNDERSTOOD, ...patch }
     const model = scripted({ understanding: [bad, bad] })
-    expect(await refusedWith(understand(model, WORDS, {}, 1))).toBe(
-      'MODEL_ANSWER_INVALID',
-    )
+    expect(await refusedWith(understand(model, FIRST))).toBe('MODEL_ANSWER_INVALID')
   })
 
   it.each([
@@ -188,22 +200,28 @@ describe('understand (moment 3)', () => {
     ['whole', 'About 200 students.'],
   ])('a guess from the person’s own words %s is theirs', async (_, from) => {
     const model = scripted({
-      understanding: [{ ...UNDERSTOOD, audience: { ...UNDERSTOOD.audience, from } }],
+      understanding: [
+        { ...UNDERSTOOD, questions: [], audience: { ...UNDERSTOOD.audience, from } },
+      ],
     })
-    expect((await understand(model, WORDS, {}, 1)).audience.from).toBe(from)
+    expect((await understand(model, FIRST)).audience.from).toBe(from)
   })
 
   it('a restatement that begins as our example does and says what they asked is theirs (m188)', async () => {
     const said =
       'A page where your students say, after each lecture, what confused them most.'
-    const model = scripted({ understanding: [{ ...UNDERSTOOD, restatement: said }] })
-    expect((await understand(model, WORDS, {}, 1)).restatement).toBe(said)
+    const model = scripted({
+      understanding: [{ ...UNDERSTOOD, questions: [], restatement: said }],
+    })
+    expect((await understand(model, FIRST)).restatement).toBe(said)
   })
 
   it('a restatement of theirs that trails off is still theirs: never refused for its ending alone (m188; the review’s I2, M6)', async () => {
     const said = "A page where your students post a response to the week's reading…"
-    const model = scripted({ understanding: [{ ...UNDERSTOOD, restatement: said }] })
-    expect((await understand(model, WORDS, {}, 1)).restatement).toBe(said)
+    const model = scripted({
+      understanding: [{ ...UNDERSTOOD, questions: [], restatement: said }],
+    })
+    expect((await understand(model, FIRST)).restatement).toBe(said)
     expect(model.calls).toHaveLength(1)
   })
 
@@ -215,10 +233,9 @@ describe('understand (moment 3)', () => {
   it('a bad first answer and a good second one is the good one', async () => {
     const model = scripted({
       understanding: [{ ...UNDERSTOOD, restatement: '' }, UNDERSTOOD],
+      'worth-asking': [PASSED],
     })
-    expect((await understand(model, WORDS, {}, 1)).restatement).toBe(
-      UNDERSTOOD.restatement,
-    )
+    expect((await understand(model, FIRST)).restatement).toBe(UNDERSTOOD.restatement)
   })
 })
 
