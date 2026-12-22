@@ -300,7 +300,14 @@ console.log(neverTried(readSuite("packages/bench"), (id) => REQUESTS[id]((name) 
 
 A break that was added counts here at once, before any calibration has tried it.
 
-### Calibration of 2026-12-22
+### The calibration that stands: 2026-12-22, 14:30
+
+Checker `qwen4-35b-a3b`, four good apps and twenty-five breaks, three runs each, three at once. **The bar was met: 87 of 87.** It followed the changes the
+first Sol baseline called for (dates given, a set-up an app may do without, a plainer question for the rebooked slot, an email enough to say who booked). It was run in
+two parts: 56 results at `8119da3`, and 31 after `9dc5b5b`, which changed only peer feedback's goals and how a delete is asked for. The first part's peer-feedback runs had one
+miss (`whose-draft-not-told`, run 2: `unclear`, out of turns), so all of peer feedback was run again. The median copy took 3 min 6 s on a busy laptop.
+
+### The one before it: 2026-12-22, 03:43
 
 Checker `qwen4-35b-a3b`, checks at `10133cc`, four good apps and twenty breaks, three runs each, three at once. **The bar was met: 72 of 72.**
 It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
