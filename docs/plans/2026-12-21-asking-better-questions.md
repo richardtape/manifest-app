@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, for `manifest-coord`. AWAITING RICH.** Task 1 checks every fact. Every sentence under *The words* is a proposal until he approves it.
+> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, for `manifest-coord`. ✅ APPROVED BY RICH the same evening**: the extra screen (*"yes"*), the words (*"yes"*), and in place of eight questions, *"I think we can ask more, as long as they're worthwhile questions. Let's say 15 max. But … if they say 'no this doesn't sound right' after we've asked them questions … we have another round of questions possible."* Both are worked in below. **Task 1 checks every fact.** The three sentences marked **NEW** came after his yes and are still his to approve.
 > **When it may land:** it changes the harness, so never between the app benchmark's baseline and the end of Luna against Sol. See *Where it goes*.
 
 **Goal:** Before anything is planned, we know what we are building: we ask only what changes it, over as many short rounds as that takes, then show the instructor what people will be able to do, line by line, to confirm or correct.
@@ -41,7 +41,10 @@ Three faults in our own code make it worse. **Choices are the only answers**: wi
 
 ### The seven answers
 **1. When to ask again, and when to stop.** We know what we are building when none of six things is still *open*: its answer would change what gets built, and there is no usual answer. The six: who **sees** what, and when; who may **do** what, and who puts things in; what happens at the **edges** (late, twice, full, cancelled, changed); **how many**, how long, how often; what the **instructor** needs to do the job; what is **kept**.
-The model reports each as *said*, *usual*, *open* or *none*; **our code** asks again only while one is open. **Ceilings: three questions a screen, four rounds, eight questions in all.** Eight is what a person can be asked today (six at intake, two on the plan). So this allows more rounds, not more questions. Every round has *"That's enough — use your best guess"*.
+The model reports each as *said*, *usual*, *open* or *none*; **our code** asks again only while one is open. **Ceilings: three questions a screen, six rounds, fifteen questions in all** (Rich). Today a person can be asked eight (six at intake, two on the plan). **Fifteen is a limit, never a target**: a clear request is still asked none, and after the
+eighth a question must earn its place, passing the second reader or not being asked. Every round has *"That's enough — use your best guess"*.
+**And when the list is wrong as a whole** (Rich): *"That's not it"*, on the list, asks what we got wrong in their own words. We then ask up to three more questions if that leaves something open, **even past fifteen**, and write the list again. They can say it again;
+each time is one more round. It replaces today's *"That's not it"*, which sends them back to the start with only their first words kept.
 
 **2. What makes a question worth asking.** Two answers would give two different apps, and we cannot tell which they want. Rich's coordinator suggested five things. Checked against the benchmark's four requests, *how many* was missing (15-minute slots, two reviewers, five questions), and *kept* decides none of the four, so it is nearly always *usual*.
 **Never ask**: what they said, or anything whose answer would undo it; what we know (who the instructor is, that people sign in with CWL, the address); what we cannot do; how it looks; anything technical. A second reader, a short separate model call, drops these: a model is a poor judge of the questions it has just written. That is our expectation, and Task 8 takes the reader out if it earns nothing. Code drops the plainest cases itself.
@@ -63,8 +66,8 @@ The model reports each as *said*, *usual*, *open* or *none*; **our code** asks a
 | | Today | After |
 |---|---|---|
 | Clear request | 3 screens: describe, name, plan. 0–2 questions, on the plan | **4 screens. 0 questions**, and about 100 words to read |
-| Usual app *(a target: Task 8 measures it)* | 4 screens, 1–3 questions | **6 screens** (two of questions), **3–5 questions**, none on the plan |
-| Most possible | 5 screens, 8 questions | 8 screens, **8 questions** |
+| Usual app *(a target: Task 8 measures it)* | 4 screens, 1–3 questions | **6 screens** (two of questions), **3–6 questions**, none on the plan |
+| Most possible | 5 screens, 8 questions | 10 screens, **15 questions**, and one more round of three for each *That's not it* |
 
 **It is more work before the build, for everybody: one more screen.** It pays for itself only if it saves a wrong build or a change afterwards.
 
@@ -89,6 +92,10 @@ Baseline → Luna against Sol → **this** → the agent tries its own app → s
 | Adding, under each heading | "Add something" · "What else should people be able to do?" |
 | The button | "Yes, that's it" |
 | Shown again after an edit | "We changed the marked lines to fit what you told us." *(mark: "Changed", as today)* |
+| The way back, on the list | "That's not it" *(as today)* |
+| What it opens **NEW** | "What did we get wrong?" · a box, "In your own words" · "Carry on" |
+| The questions it leads to, titled **NEW** | "Thank you. A few more questions, so we get it right this time." |
+| The list, written again after it **NEW** | "Here's what we think you need now" |
 | Its side card | "Nothing is built yet" *(as today)* · "Next, you choose its name. Then we write the plan from this list." |
 | On a plan, after a correction or for a change | "This also changes what you agreed" · "Taken out" |
 
@@ -110,10 +117,10 @@ What do you want to see first when you open it?     names, without posting.     
   Not sure? Leave it blank and we'll go with        A late reflection is still accepted, and marked
   this: this week's, newest first.                  late.   Our guess             [Change it] …
                                                   [Add something]  (under each heading)
-[Carry on]  That's enough — use your best guess   [Yes, that's it]          | Nothing is built yet …
+[Carry on]  That's enough — use your best guess   [Yes, that's it]  That's not it   | Nothing is built yet …
 
 NAME IT (changed): "What we understood" and "That's not it" leave this page when there are stories;
-"That's not it" moves under them. It opens at "What should we call it?"
+"That's not it" is on the list, and opens a box instead of starting again. It opens at "What should we call it?"
 THE PLAN (changed): no "things only you know" on a new app. After a correction, above the five parts:
   This also changes what you agreed
     Changed    A student can change a reflection until the seminar starts.
@@ -122,10 +129,10 @@ THE PLAN (changed): no "things only you know" on a new app. After a correction, 
 
 ## Global Constraints
 - **Nothing changes what a person said without their seeing it change.** Their typed words are stored and shown exactly.
-- Ceilings: 3 questions a screen, 4 rounds, 8 questions in all. The prompt asks for 4 to 10 lines of at most 25 words; the schema allows 3 to 10 of 500 characters, because a tight ceiling cuts a sentence as it is written (m189).
+- Ceilings: 3 questions a screen, 6 rounds, 15 questions in all; then 3 more for each *That's not it*. **After the eighth, a question the second reader has not passed is not asked.** The prompt asks for 4 to 10 lines of at most 25 words; the schema allows 3 to 10 of 500 characters, because a tight ceiling cuts a sentence as it is written (m189).
 - **A quotation is checked by code**: words said to be theirs must be in what they wrote (case, spaces and apostrophes aside). One that is not makes the line a guess. **It never refuses the answer**: a strict check here would stop intake.
-- Every model answer is structured output; no code reads intent from free text (`agents.md` rule 3). A second reader that fails leaves the questions standing.
-- The platform pays for everything up to *"Yes, that's it"*, on the intake key (0.25 USD, 30 minutes, ten a person a day). Nothing here raises those.
+- Every model answer is structured output; no code reads intent from free text (`agents.md` rule 3). A second reader that fails leaves the questions standing, up to the eighth.
+- The platform pays for everything up to *"Yes, that's it"*, on the intake key (0.25 USD, 30 minutes, ten a person a day). Nothing here raises those. **Six rounds may outlast thirty minutes**: a key that ends is renewed as today, and Task 1 checks that a long conversation does not use up a person's ten.
 - C3, five states, *we*. The word *story* never reaches a screen.
 - Before any Vitest run: `[ "$(cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window)" = FREE ]`. Before each commit: `pnpm test && pnpm lint && pnpm typecheck && pnpm format:check`. Stage by name; commit on `main`; nothing is pushed. Change nothing in `/Users/rich/Developer/manifest`.
 
@@ -168,7 +175,7 @@ packages/bench/src/{types,persona,run,report}.ts
 // asking.ts
 export const TOPICS = ['sees', 'does', 'edges', 'amounts', 'instructor', 'kept'] as const
 export type Topic = (typeof TOPICS)[number]
-export const MOST = { screen: 3, rounds: 4, questions: 8 } as const
+export const MOST = { screen: 3, rounds: 6, questions: 15, unread: 8, again: 3 } as const
 export const WHAT_WE_KNOW: string                       // for every prompt that may ask
 export const gist: (text: string) => string             // moved from change.ts
 export function alreadyKnown(ask: string): boolean      // the plainest cases, by form
@@ -180,10 +187,10 @@ export function worthAsking(model: Model, theirs: string, questions: Question[])
 export interface Asked { ask: string; answer: string | null; usual: string }  // null: left to us
 export type Understood = { topics: { topic: Topic; state: 'said' | 'usual' | 'open' | 'none' }[]
   questions: Question[]; dropped: { ask: string; why: Why }[]; restatement: string; audience: …; cannot: string[] }
-export function understand(model: Model, input: { description: string; asked: Asked[]; restatement: string | null }): Promise<Understood>
+export function understand(model: Model, input: { description: string; asked: Asked[]; restatement: string | null; wrong: string[] }): Promise<Understood>   // wrong: what they said we got wrong, in order
 ```
 
-- **Room** is `min(3, 8 - asked.length)`; extra questions are cut from the end. A question about a topic that is not `open` is dropped. **`restatement` is the first round's for good**: a later one is ignored.
+- **Room** is `min(3, 15 - asked.length)`, and 3 when the round follows *That's not it*; extra questions are cut from the end. A question about a topic that is not `open` is dropped. **`restatement` is the first round's for good**: a later one is ignored.
 - `alreadyKnown`: true for `CWL`, `NetID`, `slug`, *sign in* or *log in* as whole words, **unless** the question names a TA, an assistant, a colleague or a co-instructor (*"What are your TAs' CWL logins?"* is a good question).
 - `usual` is one short clause, at most 120 characters, never ending in a question mark.
 - `WHAT_WE_KNOW`, exactly: *"What we already know, so never ask it: the instructor is the person writing to you, and we know their CWL. Everyone signs in with CWL, and the app can show each person's name. Sign-in cannot be limited to one class. The app's name and address are chosen later. The app cannot send email, or reach Canvas or any other university system."*
@@ -192,11 +199,13 @@ export function understand(model: Model, input: { description: string; asked: As
 > Six things decide what we build: who sees what, and when; who may do what, and who puts things in; what happens at the edges, when something is late, done twice, full, cancelled or changed; how many, how long and how often; what the instructor needs to do their job; and what is kept. For each, say whether they told us (said), there is a usual answer nobody would mind (usual), it does not arise (none), or it is open: two answers would give two different apps, and you cannot tell which they want.
 > Ask only about what is open, the one that would change the app most first. Never ask something whose answer would undo what they said. Never ask how it looks, or anything technical. When most people would give one of a few answers, offer two to four choices that cover them, the opposite included; otherwise offer none. In "usual", say in a few words what we would do if they leave it to us.
 
-- `worthAsking`'s prompt, exactly: *"A university instructor described an app. A colleague of yours wants to ask them these questions. Instructors are busy, and a careless question spoils the app. For each, answer one word. said: they already told us. undoes: one of its answers would go against what they told us. known: it is in what we already know. cannot: it offers something we cannot do. does-not-matter: whatever they answered, people could do the same things. ask: none of these."*, then `WHAT_WE_KNOW`. Every id must be answered. A `ModelError` returns the questions as they came.
+- `worthAsking`'s prompt, exactly: *"A university instructor described an app. A colleague of yours wants to ask them these questions. Instructors are busy, and a careless question spoils the app. For each, answer one word. said: they already told us. undoes: one of its answers would go against what they told us. known: it is in what we already know. cannot: it offers something we cannot do. does-not-matter: whatever they answered, people could do the same things. ask: none of these."*, then `WHAT_WE_KNOW`. Every id must be answered. A `ModelError` returns the questions as they came while fewer than eight have been asked, and none after.
+- **`wrong`** is given after their answers as *"They read what we understood and said it is wrong, in these words. They are right: where these words differ from anything above, these win."* A topic they touched is `open` unless their words settle it.
 - [ ] **Step 1: Write the tests**, with the scripted model:
   - `alreadyKnown` is true for *"Which CWL account should have the instructor view?"* and *"What is this project's exact slug?"*, false for *"Should a TA sign in and see everything?"*
-  - from three questions with verdicts `undoes`, `ask`, `cannot`, one is asked and two are in `dropped` with their reasons; when the reader fails twice, all three are asked;
-  - seven already asked → at most one comes back; eight → `understand` is never called (Task 4 holds this);
+  - from three questions with verdicts `undoes`, `ask`, `cannot`, one is asked and two are in `dropped` with their reasons; when the reader fails twice, all three are asked with seven asked before, and none with eight;
+  - fourteen already asked → at most one comes back; fifteen → `understand` is never called (Task 4 holds this), **except** with a new `wrong`, when up to three come back;
+  - *"No, it's for my TAs, not my students"* in `wrong` reaches the prompt after the answers, and a question about who it is for may then be asked though `sees` was `said`;
   - a question whose `gist` was asked before is dropped as `repeated`; one on a `usual` topic is dropped;
   - round 2's different `restatement` is ignored and round 1's returned;
   - each prompt says *we* and passes the machinery-words test.
@@ -214,7 +223,7 @@ export const Story = z.object({
 })
 export interface Edits { changed: Record<string, string>; removed: string[]; added: { about: Story['about']; text: string }[] }
 export type StoryChange = { id: string | null; about: Story['about']; text: string | null }   // null id: new; null text: out
-export function writeStories(model: Model, input: { description: string; asked: Asked[]; cannot: string[] }): Promise<Story[]>
+export function writeStories(model: Model, input: { description: string; asked: Asked[]; cannot: string[]; wrong: string[]; kept: Story[] }): Promise<Story[]>
 export function applyEdits(stories: Story[], edits: Edits): { stories: Story[]; theirs: string[] }   // theirs: the ids they wrote
 export function applyChanges(stories: Story[], changes: StoryChange[]): { stories: Story[]; changed: string[]; removed: string[] }
 export function reviseStories(model: Model, input: { description: string; stories: Story[]; theirs: string[] }):
@@ -225,6 +234,7 @@ export function readStoriesMarkdown(markdown: string): Story[] | null
 
 - The model never writes an id: code numbers lines in order, and a new line takes the highest number plus one.
 - `applyEdits`: a changed or added line is theirs word for word, `from` its own text. `theirs` counts every line they have written in this conversation, not only this time's.
+- **Written again after *That's not it***: `kept` is every line they wrote themselves, which comes back word for word; the rest is written afresh. `from` may quote their `wrong` words, and `instead` what those words departed from.
 - `reviseStories` refuses, by `Check`, a change to an id in `theirs`. A line in `cannot` leaves the list and is said on the page.
 - The writing prompt, exactly:
 
@@ -246,18 +256,22 @@ export function readStoriesMarkdown(markdown: string): Story[] | null
 - `ConversationState` gains `'stories'`, between `questions` and `naming`. `StepKey` gains `'stories'`.
 - `Intake`: `round: number | null`; `asked: Asked[]`; `stories: { version: number; list: Story[]; changed: string[]; cannot: string[]; agreed: boolean } | null`. `answers` and `skipped` stay as they are.
 - `POST /api/conversations/:id/intake` also takes `{ enough: true, answers }`: *That's enough*, keeping what they had typed. `{ skip: true }` keeps today's meaning, *Name it yourself*: straight to `naming`, no list.
-- `POST /api/conversations/:id/stories { version, changed, removed, added }`, only in `stories`. All empty is yes. Refusals: `409 STORIES_CHANGED` for another version; `400 STORIES_INVALID` for an unknown id, over 500 characters, more than ten added, or nothing left.
-- `Said` gains `{ kind: 'stories'; version; stories; changed; cannot }` and `{ kind: 'stories-answer'; version; edits }`.
+- `POST /api/conversations/:id/stories { version, changed, removed, added }`, only in `stories`. All empty is yes.
+- `POST /api/conversations/:id/stories/wrong { version, words, changed, removed, added }`: *That's not it*. Their edits so far are kept. 1 to 2,000 characters, else `400 STORIES_INVALID`. It runs `understand`; questions left → `questions`, none → the list again. Refusals of both: `409 STORIES_CHANGED` for another version; `400 STORIES_INVALID` for an unknown id, over 500 characters, more than ten added, or nothing left.
+- `Said` gains `{ kind: 'stories'; version; stories; changed; cannot }`, `{ kind: 'stories-answer'; version; edits }` and `{ kind: 'stories-wrong'; version; words; edits }`.
 
 Decided:
-- **What comes next**, after round `n`'s answers: `n === 4`, eight asked, all left blank, or `enough` → stories. Otherwise `understand`; questions left → `questions`, none → stories.
+- **What comes next**, after round `n`'s answers: `n === 6`, fifteen asked, all left blank, or `enough` → stories. **After *That's not it*, one round at most, then stories**, whatever has been asked. Otherwise `understand`; questions left → `questions`, none → stories.
 - **What a job found is saved only when the whole job is done**: the understanding and the stories together. Saved apart, a failure between them would leave `questions` with no question open, and *Try again* would answer `400`.
 - **Edits**: `applyEdits`, saved, then `reviseStories`. No change and nothing in `cannot` → `naming`. Otherwise a new version, its marks, and the page again. Agreeing with no edits calls no model.
 - Naming and the blueprint are given the agreed lines, one a line; with none, the restatement, as today.
 - **The upgrade to the next store version** (11 is `problems.reason`, `b772752`) rebuilds `conversations` for the new state. Today's rebuild drops `waiting_since`, which was harmless before version 4 and is not now: copy it when the old table has it.
 - Mock mode: round 1 asks the walk-through's three; answered, round 2 asks one; then six fixed lines.
 - [ ] **Step 1: Write the tests:**
-  - four rounds of two questions → a fifth is never asked, and the state is `stories`; the ninth question is never asked;
+  - six rounds of two questions → a seventh is never asked, and the state is `stories`; the sixteenth question is never asked;
+  - **after fifteen, *That's not it* with words asks one round of up to three more**, then the list again as version 2; said again, one more; each time the model is given every `wrong` so far;
+  - *That's not it* keeps a line they had already changed, word for word, in the new version; with nothing left open, no question is asked and the list is written again;
+  - `understand` failing after *That's not it* leaves the list on screen with their words kept, and *Try again* works;
   - `enough` with one answer typed keeps it, and the blank ones reach `writeStories` as `answer: null` with their `usual`;
   - `writeStories` failing after round 2 leaves `questions` with round 2 still open; the same `answers` posted again reach `stories`, each question once in `asked`;
   - an edit that alters nothing else goes to `naming` in one call; one that alters S3 returns to `stories` with `changed: ['S3']`;
@@ -269,14 +283,15 @@ Decided:
 
 ### Task 5: The two screens
 **Files:** Create `screens/describe/{questions,stories}.tsx`; Modify `describe.tsx` (its `Questions` moves out), `name-it.tsx`, `ours/api.ts`, `words.ts`; Test `screens/describe/{intake,stories}.test.tsx`; Modify `scripts/check-describing.sh`
-**Interfaces — Consumes:** Task 4's `Intake` and routes. **Produces:** `ours.stories(id, body: { version: number } & Edits): Promise<void>`; `ours.intake` takes `{ enough: true, answers }`.
+**Interfaces — Consumes:** Task 4's `Intake` and routes. **Produces:** `ours.stories(id, body: { version: number } & Edits): Promise<void>`; `ours.storiesWrong(id, body: { version: number; words: string } & Edits): Promise<void>`; `ours.intake` takes `{ enough: true, answers }`.
 
 - **Choices**: *Something else* is appended by the page and opens a box labelled *In your own words*, focused. What is sent is what they typed. Chosen and left empty, it is blank.
 - *Not sure? …* sits under each question, tied to it by `aria-describedby`. It is absent for a question stored without `usual`.
 - **Edits stay on the page until *Yes, that's it***. *Change it* turns the line into a box holding its text; *Leave it out* strikes it through and offers *Put it back*. All real buttons; the line is part of each button's accessible name.
 - A list that comes back after an edit moves focus to its first marked line and is announced. `STORIES_CHANGED` shows the new list with their unsent edits kept where the ids still exist.
+- ***That's not it*** opens its box under the list, focused; *Carry on* is off until something is typed; *Put it back* and typed edits survive it. It is on every version of the list.
 - `cannot` is said above the list, in today's words (*"One thing we can't do yet: …"*).
-- [ ] **Step 1: Write the tests:** each sentence in *The words* appears where the table says; *Something else* sends the typed words, never *"Something else"*; blank sends nothing for that id; *That's enough* carries what was typed; no line left disables *Yes, that's it*; *You first said* shows only with `instead`; Name it opens at *What should we call it?* when there is a list, and as today when there is none; no screen says *story*, and `machineryIn` finds nothing; at 375 px nothing scrolls sideways.
+- [ ] **Step 1: Write the tests:** each sentence in *The words* appears where the table says; *Something else* sends the typed words, never *"Something else"*; blank sends nothing for that id; *That's enough* carries what was typed; no line left disables *Yes, that's it*; *That's not it* sends the words and the edits made so far, and empty words send nothing; *You first said* shows only with `instead`; Name it opens at *What should we call it?* when there is a list, and as today when there is none; no screen says *story*, and `machineryIn` finds nothing; at 375 px nothing scrolls sideways.
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `bash scripts/check-describing.sh` in mock mode, extended by one step that changes a line and agrees.
 - [ ] **Step 5: Commit** — `feat(web): a way to say something else, what a blank means, and the list to put right`
 
@@ -317,17 +332,17 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 `makeApp` gains `agreeStories(stories: Story[]): Promise<Edits>` (default: no edits) and `stopAt?: 'stories'`, which returns the intake and makes no project. The trial runs twelve descriptions through our real server to that point, three times each, and prints the questions, what was dropped and why, the list, seconds and cost.
 
 **The twelve are not the benchmark's four, nor worded like them**: a lab equipment log, field-trip sign-up, a vocabulary drill, a seminar's reading order, an anonymous question box, a group-project tracker; then *"something for my class"*, 600 words with one real request inside, one that contradicts itself, one asking for email and Canvas, one that needs nothing asked, and one in halting English.
-- [ ] **Step 1: Self-test** first: `stopAt` creates no project; edits are posted; a third round is answered. FAIL → implement → `ALL PASS`.
+- [ ] **Step 1: Self-test** first: `stopAt` creates no project; edits are posted; a fourth round is answered; *That's not it* with words is posted once and its round answered. FAIL → implement → `ALL PASS`.
 - [ ] **Step 2: Ask `manifest-coord` for the platform window**, then run it. An intake key is spent each time and a person has ten a day: ask for a test setting of `MANIFEST_INTAKE_DAILY_KEYS`, never a change to `.env`.
-- [ ] **Step 3: The bar**, over 36 runs: no question that undoes what they said, asks what we know, or offers what we cannot do; at most one run in twelve with a question that does not matter; median questions 4 or fewer; the clear request asks none; every list marks as a guess what nobody said; median wait from a press to the next screen under 15 seconds.
+- [ ] **Step 3: The bar**, over 36 runs: no question that undoes what they said, asks what we know, or offers what we cannot do; at most one run in twelve with a question that does not matter; median questions 6 or fewer, and **of the questions after the eighth, none that does not matter**; the clear request asks none; every list marks as a guess what nobody said; median wait from a press to the next screen under 15 seconds.
 - [ ] **Step 4: Read what was dropped.** If a good question was dropped in more than two runs, loosen the second reader. **If it dropped nothing in 36, take it out**: it is a call and a wait for nothing.
 - [ ] **Step 5: Change words, not code**, until the bar holds; at most three rounds of tuning, then take it to Rich. **He reads six of the lists.** Commit — `test(walk): twelve descriptions, and what we ask about each`
 
 ### Task 9: Did it make better apps? And close
 **Files:** Modify `packages/bench/src/{types,persona,run,report}.ts` and tests; `docs/{walkthrough,agents,ORIENTATION}.md`, `docs/plans/roadmap.md`
 
-- The stand-in instructor also reads the list, from its facts only: it changes a line a fact contradicts, adds a fact no line holds, and otherwise says yes. Never more than a person would: three edits at most.
-- `AppResult` gains `asking: { rounds: number; questions: number; planQuestions: number; buildQuestions: number; edits: number; seconds: number; usd: number; factsHeld: string[]; storiesFile: Story[] }`. **`factsHeld`**: the checker's model names, for each fact, the line that states it, read **before** the stand-in's edits; a line id that does not exist does not count. The baseline's twelve plans, saved in Task 1, are read the same way.
+- The stand-in instructor also reads the list, from its facts only: it changes a line a fact contradicts, adds a fact no line holds, says *That's not it* when three or more lines go against the facts, and otherwise says yes. Never more than a person would: three edits at most.
+- `AppResult` gains `asking: { rounds: number; questions: number; planQuestions: number; buildQuestions: number; edits: number; notIt: number; seconds: number; usd: number; factsHeld: string[]; storiesFile: Story[] }`. **`factsHeld`**: the checker's model names, for each fact, the line that states it, read **before** the stand-in's edits; a line id that does not exist does not count. The baseline's twelve plans, saved in Task 1, are read the same way.
 - The report shows it as its own section, never part of *Works*. The spec's rule stands: the request's checks decide, not our list.
 
 **Better means**, fixed now, over three runs of each request against a baseline on the same model:
@@ -337,7 +352,7 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 | Questions that undo or repeat | none in 12 apps | any |
 | Facts found | more than the baseline's plans held | no more |
 | *Works* and safety | no fall of two or more apps, no new safety failure | either |
-| The person's time | median 4 questions or fewer, never over 8 | more |
+| The person's time | median 6 questions or fewer, never over 15 before the list | more |
 
 *Works* alone cannot prove this: twelve apps show only a gap of about six. The person's time cannot be measured by a machine, so **Rich makes two apps of his own with a clock running**, and says whether the extra screen earned its place.
 - [ ] **Step 1: Tests**: a fact matched to a missing line does not count; the stand-in's fourth edit is dropped; runs without `asking` still open in the report. FAIL → implement → PASS. Commit — `feat(bench): what we asked, what it found, and what it cost the person`
