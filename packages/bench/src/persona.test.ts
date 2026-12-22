@@ -146,6 +146,30 @@ describe('persona', () => {
     expect(entry.required).toEqual(['because', 'answer', 'note'])
   })
 
+  // Seen live: asked for the instructor's email, the model wrote the string "null".
+  it.each(['null', ' Null ', null])(
+    'takes the word "%s" for no answer: "You decide." for free text, blank for a choice',
+    async (word) => {
+      const none = { answer: word, note: null }
+      const { gateway } = scripted({ a: none, c: none })
+      const p = make(gateway)
+      expect(await p.answer([free('a'), choice('c', 'Yes', 'No')])).toEqual({
+        a: 'You decide.',
+      })
+      expect(p.asked).toMatchObject([
+        { answer: 'You decide.', note: 'facts do not say' },
+        { answer: null, note: null },
+      ])
+    },
+  )
+
+  it('keeps "null" where it is one of the choices', async () => {
+    const { gateway } = scripted({ c: fine('null') })
+    expect(await make(gateway).answer([choice('c', 'null', 'zero')])).toEqual({
+      c: 'null',
+    })
+  })
+
   it('takes the choice given the second time', async () => {
     const { gateway } = scripted({ c: fine('Maybe') }, { c: fine('No') })
     expect(await make(gateway).answer([choice('c', 'Yes', 'No')])).toEqual({ c: 'No' })

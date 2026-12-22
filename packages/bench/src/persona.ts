@@ -63,11 +63,19 @@ interface Settled {
   because?: string
 }
 
+/** An answer as given, trimmed. The word "null" is no answer, unless it is a choice. */
+function said(question: Question, answer: string | null): string | null {
+  const words = answer?.trim() ?? null
+  return words?.toLowerCase() === 'null' && !question.choices?.includes(words)
+    ? null
+    : words
+}
+
 /** What an entry answers, or undefined when it is still wanting. */
 function settled(question: Question, entry: unknown): Settled | undefined {
   const parsed = ONE.safeParse(entry)
   if (!parsed.success) return undefined
-  const answer = parsed.data.answer?.trim() ?? null
+  const answer = said(question, parsed.data.answer)
   const note = NOTES.find((one): one is Note => one === parsed.data.note) ?? null
   const why = parsed.data.because ? { because: parsed.data.because } : {}
   if (question.choices?.length) {
@@ -86,7 +94,12 @@ function givenUp(question: Question, entries: unknown[]): Settled {
   const came = entries.some((entry) => ONE.safeParse(entry).data?.answer != null)
   if (question.choices?.length)
     return { answer: null, note: came ? 'no choice fits' : null }
-  return { answer: 'You decide.', note: null }
+  // It said there was nothing to say, rather than nothing at all.
+  const none = entries.some((entry) => {
+    const parsed = ONE.safeParse(entry)
+    return parsed.success && said(question, parsed.data.answer) === null
+  })
+  return { answer: 'You decide.', note: none ? 'facts do not say' : null }
 }
 
 export function persona(o: {

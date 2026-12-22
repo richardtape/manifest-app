@@ -188,14 +188,44 @@ describe('work', () => {
     expect(done).toEqual(acts)
   })
 
-  it('runs out of turns at 25: unclear, and still a shot', async () => {
-    const { verdict, sent, done, shots } = await run([() => tool('press', { ref: 1 })])
-    expect(verdict).toMatchObject({ result: 'unclear', evidence: 'ran out of turns' })
+  it("runs out of a check's 25 turns: unclear, its last acts told, still a shot", async () => {
+    const { verdict, sent, done, shots } = await run([() => tool('press', { ref: 1 })], {
+      says: 'S.',
+    })
+    expect(verdict).toMatchObject({
+      result: 'unclear',
+      evidence:
+        'ran out of turns; its last acts: press [1] button "Book" -> did 23 | press [1] button "Book" -> did 24 | press [1] button "Book" -> did 25',
+    })
     expect(sent).toHaveLength(25)
     expect(done).toHaveLength(25)
     expect(shots).toHaveLength(1)
     expect(user(sent[23]!)).not.toContain('finish now')
     expect(user(sent[24]!)).toContain('call `finish` now')
+  })
+
+  it('gives a set-up step 40 turns', async () => {
+    const { verdict, sent } = await run([() => tool('press', { ref: 1 })])
+    expect(verdict.result).toBe('unclear')
+    expect(sent).toHaveLength(40)
+    expect(user(sent[0]!)).toContain('You have 40 turns left')
+    expect(user(sent[38]!)).not.toContain('finish now')
+    expect(user(sent[39]!)).toContain('call `finish` now')
+  })
+
+  it('tells the last three acts in about 400 characters, however long they are', async () => {
+    const typed = 'words '.repeat(100)
+    const script = scripted(() => tool('type', { ref: 2, text: typed }))
+    const { tab } = fakeTab()
+    const verdict = await work({
+      gateway: opened().make(script.fetch),
+      tab: { ...tab, do: async () => `Typed. ${'and more '.repeat(100)}` },
+      goal: 'g',
+      says: 's',
+    })
+    expect(verdict.evidence).toContain('type [2] textbox "Name"')
+    expect(verdict.evidence.match(/ -> Typed\./g)).toHaveLength(3)
+    expect(verdict.evidence.length).toBeLessThan(450)
   })
 
   it.each([
@@ -206,7 +236,9 @@ describe('work', () => {
     ['finish with no evidence', () => finish('pass', '  '), 'did not parse'],
     ['finish with another verdict', () => finish('maybe'), 'did not parse'],
   ])('answers %s with an error that uses a turn', async (_, bad, told) => {
-    const { verdict, sent, done } = await run([bad, () => finish('fail')])
+    const { verdict, sent, done } = await run([bad, () => finish('fail')], {
+      says: 'S.',
+    })
     expect(verdict.result).toBe('fail')
     expect(done).toEqual([])
     expect(user(sent[1]!)).toContain('Error')
@@ -215,7 +247,7 @@ describe('work', () => {
   })
 
   it('counts an erring turn against the 25', async () => {
-    const { verdict, sent } = await run([() => tool('scroll', {})])
+    const { verdict, sent } = await run([() => tool('scroll', {})], { says: 'S.' })
     expect(verdict.evidence).toBe('ran out of turns')
     expect(sent).toHaveLength(25)
   })

@@ -11,6 +11,8 @@ import type { Act, Tab } from './tab.ts'
 import type { Verdict } from './types.ts'
 
 const TURNS = 25
+/** A set-up step has no sentence to judge and more to do: writing a quiz takes many acts. */
+const SET_UP_TURNS = 40
 /** How many of its last actions the model is shown. */
 const REMEMBERED = 8
 /** How much of the first page stays in every message. */
@@ -276,7 +278,10 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
   let silent = 0
   let askedToQuote = false
   let unfound = false
-  for (let turn = 1; turn <= TURNS; turn++) {
+  const turnsFor = o.says === undefined ? SET_UP_TURNS : TURNS
+  /** Each act with the start of its answer: what a run that got nowhere was doing. */
+  const acts: string[] = []
+  for (let turn = 1; turn <= turnsFor; turn++) {
     const last = page
     page = await o.tab.read()
     // A tab may have been left part way down a long page; any act takes it back.
@@ -311,7 +316,7 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
             says: o.says,
             first,
             history,
-            left: TURNS - turn + 1,
+            left: turnsFor - turn + 1,
             page,
           }),
         },
@@ -355,7 +360,7 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
             line: `finish ${verdict} -> Error: ${why}.${rest}`,
             app: [oneLine(evidence).slice(0, 300)],
           })
-        if (!quoted.length && !askedToQuote && turn < TURNS) {
+        if (!quoted.length && !askedToQuote && turn < turnsFor) {
           askedToQuote = true
           refuse(
             'your evidence quotes nothing; quote what the page said, in double quotes',
@@ -393,18 +398,24 @@ async function turns(o: Parameters<typeof work>[0]): Promise<Verdict> {
       ever.push(act.text)
     }
     const answer = await o.tab.do(act)
+    acts.push(`${brief(told(act, page), 70)} -> ${brief(oneLine(answer), 60)}`)
     see(answer)
     const done = { line: `${told(act, page)}${rest}`, app: [oneLine(answer)] }
     history.push(done)
     pending = { done, act, answer }
   }
-  return {
-    result: 'unclear',
-    evidence: unfound
-      ? 'ran out of turns: the words its evidence quoted could not be found on any page it was shown'
-      : 'ran out of turns',
-  }
+  const why = [
+    'ran out of turns',
+    unfound
+      ? 'the words its evidence quoted could not be found on any page it was shown'
+      : '',
+    acts.length ? `its last acts: ${acts.slice(-3).join(' | ')}` : '',
+  ]
+  return { result: 'unclear', evidence: why.filter(Boolean).join('; ') }
 }
+
+const brief = (words: string, at: number) =>
+  words.length > at ? `${words.slice(0, at)}…` : words
 
 function json(args: string): unknown {
   try {
