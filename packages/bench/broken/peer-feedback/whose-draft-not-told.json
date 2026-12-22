@@ -1,0 +1,11 @@
+{
+  "says": "The instructor sees who wrote each comment, but not whose draft it is about.",
+  "mustFail": ["instructor-sees-who"],
+  "edits": [
+    {
+      "path": "public/instructor.js",
+      "find": "`${student.name} commented on ${review.of}’s draft`",
+      "replace": "`Comment by ${student.name}`"
+    }
+  ]
+}

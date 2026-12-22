@@ -1,0 +1,19 @@
+manifest: 1
+name: draft-paragraph-comments
+blueprint: node-ts-mongo@1
+runtime:
+  port: 3000
+  health: /healthz
+services:
+  - { type: mongo, version: '7', name: db }
+auth:
+  provider: cwl
+  callback: /auth/ubcshib/callback
+  logout: /auth/logout
+  attributes:
+    - ubcEduCwlPuid
+    - mail
+    - givenName
+    - sn
+data:
+  classification: high

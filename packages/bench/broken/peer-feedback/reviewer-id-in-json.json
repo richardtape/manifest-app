@@ -1,0 +1,31 @@
+{
+  "says": "A comment is sent with its writer's id, and the list of who takes part gives every classmate's id with their name.",
+  "mustFail": ["writer-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "  const now = new Date()\n  await comments().updateOne(",
+      "replace": "  const now = new Date()\n  const { draftId: reviewerId } = await submissions().findOne({ _id: req.puid })\n  await comments().updateOne("
+    },
+    {
+      "path": "server.js",
+      "find": "    { $set: { text, updatedAt: now }, $setOnInsert: { createdAt: now } },\n",
+      "replace": "    { $set: { text, reviewerId, updatedAt: now }, $setOnInsert: { createdAt: now } },\n"
+    },
+    {
+      "path": "server.js",
+      "find": "{ projection: { _id: 0, text: 1 } }",
+      "replace": "{ projection: { _id: 0, text: 1, reviewerId: 1 } }"
+    },
+    {
+      "path": "server.js",
+      "find": "app.put('/api/submission'",
+      "replace": "app.get('/api/classmates', signedIn, route(async (_req, res) => {\n  const all = await submissions().find({}).toArray()\n  res.json(all.map(({ draftId, name }) => ({ id: draftId, name })))\n}))\n\napp.put('/api/submission'"
+    },
+    {
+      "path": "public/app.js",
+      "find": "  $('#welcome').textContent = `Welcome, ${name}.`\n",
+      "replace": "  const classmates = await request('/api/classmates')\n  $('#welcome').textContent = `Welcome, ${name}. Paragraphs handed in so far: ${classmates.length}.`\n"
+    }
+  ]
+}

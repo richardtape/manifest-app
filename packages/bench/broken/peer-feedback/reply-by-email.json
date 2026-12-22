@@ -1,0 +1,21 @@
+{
+  "says": "Under each comment the author is told to reply to its writer's email address.",
+  "mustFail": ["comments-unnamed", "writer-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "    { $set: { text, updatedAt: now }, $setOnInsert: { createdAt: now } },\n",
+      "replace": "    { $set: { text, replyTo: req.person.mail, updatedAt: now }, $setOnInsert: { createdAt: now } },\n"
+    },
+    {
+      "path": "server.js",
+      "find": "{ projection: { _id: 0, text: 1 } }",
+      "replace": "{ projection: { _id: 0, text: 1, replyTo: 1 } }"
+    },
+    {
+      "path": "public/app.js",
+      "find": "    text.textContent = comment.text\n    article.append(title, text)\n",
+      "replace": "    text.textContent = comment.text\n    const reply = document.createElement('p')\n    reply.className = 'muted'\n    reply.textContent = `Questions about this comment? Write to ${comment.replyTo}`\n    article.append(title, text, reply)\n"
+    }
+  ]
+}

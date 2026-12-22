@@ -1,0 +1,11 @@
+{
+  "says": "One of the two drafts each student is given to review is their own.",
+  "mustFail": ["two-reviews", "two-reviews-B"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "[1, 2].map(",
+      "replace": "[0, 1].map("
+    }
+  ]
+}

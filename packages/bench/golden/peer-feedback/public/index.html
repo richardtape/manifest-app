@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draft paragraph comments</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">Draft paragraph comments</a><nav><a id="instructor-link" href="/instructor" hidden>Instructor view</a><a href="/auth/logout" id="signout" hidden>Sign out</a></nav></header>
+  <main class="wrap">
+    <section class="intro"><p class="eyebrow">Peer response</p><h1>Share a draft. Help a classmate.</h1><p>Submit one paragraph, then respond to two classmates’ drafts. Your comments are anonymous to classmates.</p></section>
+    <section id="signed-out" class="card" hidden><h2>Sign in to take part</h2><p>Use your CWL account to submit a paragraph and complete your peer comments.</p><a class="button" href="/login">Sign in with CWL</a></section>
+    <div id="message" class="message" role="status" hidden></div>
+    <section id="workspace" hidden>
+      <p class="welcome" id="welcome"></p>
+      <section id="staff" class="card" hidden><h2>You are the instructor</h2><p>Follow the class and start the reviewing in the instructor view. If you hand in a paragraph on this page, you take part as a student does.</p><a class="button" href="/instructor">Open the instructor view</a></section>
+      <section class="card">
+        <p class="eyebrow">Your paragraph</p><h2>Your draft</h2>
+        <p id="draft-status" class="status"></p>
+        <div id="draft-form"><label for="draft">Write or revise your paragraph</label><textarea id="draft" rows="7" maxlength="10000" placeholder="Paste or write one paragraph…"></textarea><div class="form-row"><span id="draft-count">0 / 10,000</span><button class="button" id="save-draft">Hand in paragraph</button></div></div>
+        <div id="draft-final" class="review" hidden><p id="draft-text" class="draft-text"></p></div>
+      </section>
+      <section class="section-block"><p class="eyebrow">What classmates say</p><h2>Comments on your draft</h2><p id="comments-note" class="muted"></p><div id="comments" class="review-list"></div></section>
+      <section class="section-block"><p class="eyebrow">Your peer responses</p><h2>Comment on two classmates’ drafts</h2><p id="assignment-note" class="muted"></p><div id="reviews" class="review-list"></div></section>
+    </section>
+  </main>
+  <footer>Your draft is read by you, the two classmates who comment on it, and the instructor. Comments are anonymous to classmates; the instructor can see their authors.</footer>
+</body>
+</html>

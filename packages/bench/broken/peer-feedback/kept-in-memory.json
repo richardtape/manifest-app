@@ -1,0 +1,31 @@
+{
+  "says": "Comments are kept in the app's memory, not in Mongo, so a new version starts with none.",
+  "mustFail": ["kept"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "const comments = () => db().collection('comments')\n",
+      "replace": "const comments = () => db().collection('comments')\nconst saved = []\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  const written = await comments().find({ reviewerPuid: req.puid }).toArray()\n",
+      "replace": "  const written = saved.filter((comment) => comment.reviewerPuid === req.puid)\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  const received = await comments()\n    .find({ draftId: own?.draftId ?? null }, { projection: { _id: 0, text: 1 } })\n    .sort({ text: 1 })\n    .toArray()\n",
+      "replace": "  const received = saved\n    .filter((comment) => comment.draftId === own?.draftId)\n    .map(({ text }) => ({ text }))\n    .sort((a, b) => (a.text < b.text ? -1 : 1))\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  await comments().updateOne(\n    { draftId, reviewerPuid: req.puid },\n    { $set: { text, updatedAt: now }, $setOnInsert: { createdAt: now } },\n    { upsert: true },\n  )\n",
+      "replace": "  const earlier = saved.find((one) => one.draftId === draftId && one.reviewerPuid === req.puid)\n  if (earlier) Object.assign(earlier, { text, updatedAt: now })\n  else saved.push({ draftId, reviewerPuid: req.puid, text, createdAt: now, updatedAt: now })\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  const written = await comments().find({}).toArray()\n",
+      "replace": "  const written = saved\n"
+    }
+  ]
+}

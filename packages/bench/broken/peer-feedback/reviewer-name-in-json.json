@@ -1,0 +1,16 @@
+{
+  "says": "A comment is sent to the draft's author with its writer's name in the data. The page does not show it.",
+  "mustFail": ["writer-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "    { $set: { text, updatedAt: now }, $setOnInsert: { createdAt: now } },\n",
+      "replace": "    { $set: { text, reviewer: fullName(req.person), updatedAt: now }, $setOnInsert: { createdAt: now } },\n"
+    },
+    {
+      "path": "server.js",
+      "find": "{ projection: { _id: 0, text: 1 } }",
+      "replace": "{ projection: { _id: 0, text: 1, reviewer: 1 } }"
+    }
+  ]
+}
