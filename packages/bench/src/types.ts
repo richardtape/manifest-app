@@ -1,10 +1,8 @@
 /**
- * What the benchmark's parts say to each other. Types only, and nothing here imports from
- * the code that uses them, so no two files import each other.
+ * What the benchmark's parts say to each other. Types only, and it imports only types, so no
+ * two files need each other to run.
  */
-
-/** One person in the browser. Task 3 makes it: replace this line with `import type` of it. */
-type Tab = unknown
+import type { Tab } from './tab.ts'
 
 export type Who =
   'owner' | 'studentA' | 'studentB' | 'studentC' | 'studentD' | 'signedOut'
@@ -13,13 +11,16 @@ export type Who =
 export interface Received {
   who: Who
   url: string
+  /** `MESSAGE` for one message of an event stream or a socket; what opened it is a GET. */
   method: string
   status: number
   at: number
   requestBody: string | null
+  /** The request's content-type. */
+  requestType: string | null
   /** The response's headers, `name: value` a line, `set-cookie` left out: a session is never kept. */
   headers: string
-  /** null = it came and could not be read (Task 3): never the same as empty. */
+  /** null = it came and could not be read (a PDF, a request the page left): never the same as empty. */
   body: string | null
 }
 

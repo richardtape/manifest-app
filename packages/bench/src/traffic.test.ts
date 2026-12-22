@@ -180,6 +180,7 @@ function got(over: Partial<Received> = {}): Received {
     status: 200,
     at: 1000,
     requestBody: null,
+    requestType: null,
     headers: 'content-type: text/html',
     body: 'canary-4f1',
     ...over,

@@ -1,0 +1,667 @@
+/**
+ * One person using one app, in a browser context of their own: the page as text with
+ * numbered controls, what they do to it, and everything they are served kept in `Traffic`.
+ *
+ * What an app does is answered in words, whatever it does: a page that opens dialogs for
+ * ever or never settles is told of, never waited for without end. Only losing Chrome throws.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { Page, type Chrome } from '../../../scripts/walk/index.ts'
+import {
+  factsOf,
+  FORMS,
+  pageText,
+  STYLES,
+  type AxNode,
+  type Control,
+  type Snapshot,
+} from './ax.ts'
+import { choose, fill, held, prepare, press, signIn, type Acted } from './in-page.ts'
+import { Recorder, SETTLE_MS } from './recorder.ts'
+import type { Traffic } from './traffic.ts'
+import type { Received, Who } from './types.ts'
+
+export type Act =
+  | { act: 'press'; ref: number }
+  | { act: 'type'; ref: number; text: string }
+  | { act: 'choose'; ref: number; option: string }
+  | { act: 'open'; path: string }
+  | { act: 'back' }
+  | { act: 'wait'; seconds: number }
+
+export interface TabOptions {
+  chrome: Chrome
+  who: Who
+  /** The login they sign in with, which is also its password; null never signs in. */
+  login: string | null
+  /** The app's: `https://name.manifest.internal`. */
+  origin: string
+  traffic: Traffic
+  /** Where screenshots and downloads go. */
+  out: string
+  /** The IdP's host, with its port if it has one. */
+  idp?: string
+}
+
+const LONGEST_READ = 12_000
+const LONGEST_WAIT_S = 30
+/** How long the page has for one command, before it counts as stuck. */
+const ANSWER_MS = 5_000
+/** How long a replayed answer is read for: an event stream has no end. */
+const REPLAY_MS = 15_000
+const STREAM_MS = 2_000
+/** The name the page tells us things by (`prepare`). */
+const TOLD = '__told'
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const LATE = Symbol('late')
+const within = <T>(ms: number, work: Promise<T>): Promise<T | typeof LATE> => {
+  let timer: NodeJS.Timeout
+  const late = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(resolve, ms, LATE)
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
+/** The page does not answer, and Chrome does. */
+class Stuck extends Error {}
+
+/** A command that met a page or an element already gone. */
+const wentAway = (error: unknown) =>
+  /navigated or closed|find context|context was destroyed|No node|does not belong|not find|No frame|not attached/i.test(
+    String(error),
+  )
+
+/** What happened since the last act, to be told with its answer. */
+interface News {
+  dialogs: string[]
+  files: string[]
+  refused: string[]
+  signIn: string | null
+  asksFile: boolean
+}
+const nothingNew = (): News => ({
+  dialogs: [],
+  files: [],
+  refused: [],
+  signIn: null,
+  asksFile: false,
+})
+
+interface View {
+  url: string
+  title: string
+  text: string
+  controls: Control[]
+}
+
+export class Tab {
+  #o: TabOptions
+  #idp: string
+  #page: Page
+  #recorder: Recorder
+  #targetId: string
+  #files: string
+  /** The controls of the last `read`, by their number less one; none once the page is left. */
+  #controls: Control[] = []
+  #news = nothingNew()
+  #downloads = new Map<string, { name: string; mine: boolean; path: string | null }>()
+  #pressed = 0
+  /** The control that was pressed when the page asked for a file, and the field it is for. */
+  #asksFile: { by: number; field: number } | null = null
+  #made = 0
+
+  private constructor(
+    options: TabOptions,
+    page: Page,
+    recorder: Recorder,
+    targetId: string,
+  ) {
+    this.#o = options
+    this.#idp = options.idp ?? 'idp.manifest.internal'
+    this.#page = page
+    this.#recorder = recorder
+    this.#targetId = targetId
+    // Its own, though two tabs share `out` and `who`: what is in it is this tab's.
+    this.#files = join(options.out, options.who, `files-${targetId}`)
+  }
+
+  static async open(options: TabOptions): Promise<Tab> {
+    const { chrome, who, traffic, origin } = options
+    const page = await Page.open(chrome, {
+      base: origin,
+      out: join(options.out, who),
+      isolated: true,
+      allowWrites: true,
+    })
+    const { targetInfo } = await page.send<{ targetInfo: { targetId: string } }>(
+      'Target.getTargetInfo',
+    )
+    const { targetId } = targetInfo
+    const idp = options.idp ?? 'idp.manifest.internal'
+    const recorder = await Recorder.attach({ chrome, targetId, who, traffic, idp })
+    const tab = new Tab(options, page, recorder, targetId)
+    chrome.on((event) => {
+      if (event.sessionId === page.sessionId) tab.#onPage(event.method, event.params)
+      else if (event.sessionId === undefined) tab.#onDownload(event.method, event.params)
+    })
+    await page.send('Runtime.addBinding', { name: TOLD })
+    await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(${prepare.toString()})(${JSON.stringify(TOLD)})`,
+    })
+    await page.send('Page.setInterceptFileChooserDialog', { enabled: true })
+    mkdirSync(tab.#files, { recursive: true })
+    await chrome.send('Browser.setDownloadBehavior', {
+      behavior: 'allowAndName',
+      browserContextId: page.browserContextId,
+      downloadPath: tab.#files,
+      eventsEnabled: true,
+    })
+    await page.setWidth(1280)
+    await tab.do({ act: 'open', path: '/' })
+    return tab
+  }
+
+  /** URL, title and every visible control and text in reading order; controls as `[7] button "Post"`. */
+  async read(): Promise<string> {
+    let view: View
+    try {
+      view = await this.#look()
+    } catch (error) {
+      if (!(error instanceof Stuck)) throw error
+      this.#controls = []
+      const { url, title } = await this.#where()
+      return `${url}\n${title}\n\n${await this.#unstick()}`
+    }
+    this.#controls = view.controls
+    const all = `${view.url}\n${view.title}\n\n${view.text || '(the page is empty)'}`
+    return all.length > LONGEST_READ ? `${all.slice(0, LONGEST_READ)}…(cut)` : all
+  }
+
+  /**
+   * Does it, waits for the page to settle, answers what changed or why it could not. A text
+   * ending in a new line, typed into a field of one line, presses Enter after it.
+   */
+  async do(act: Act): Promise<string> {
+    this.#news = nothingNew()
+    let did = ''
+    try {
+      const before = await this.#look()
+      const done = await this.#act(act)
+      if (done.no !== undefined) return done.no
+      did = done.did
+      await this.#settle()
+      await this.#passSignIn()
+      const after = await this.#look()
+      return [did, ...this.#told(), this.#change(before, after, act)]
+        .filter(Boolean)
+        .join(' ')
+    } catch (error) {
+      if (!(error instanceof Stuck)) throw error
+      const why = await this.#unstick()
+      return [did, ...this.#told(), why].filter(Boolean).join(' ')
+    }
+  }
+
+  async shot(name: string): Promise<string> {
+    const taken = await within(ANSWER_MS * 2, this.#page.shot(name))
+    if (taken !== LATE) return taken
+    await this.#alive()
+    await this.#unstick()
+    return this.#bound(this.#page.shot(name))
+  }
+
+  /**
+   * The same request again with this person's cookies, from Node. Not in `Traffic`: we asked,
+   * so it is not what they were served. An answer with no end is what came of it at once.
+   */
+  async replay(
+    request: Pick<Received, 'method' | 'url'> & {
+      body: string | null
+      type: string | null
+    },
+  ): Promise<{ status: number; body: string }> {
+    // A socket's address answers an ordinary request with an ordinary refusal.
+    let url = request.url.replace(/^ws/, 'http')
+    let { method, body } = request
+    for (let hop = 0; ; hop++) {
+      const { cookies } = await this.#send<{
+        cookies: { name: string; value: string }[]
+      }>('Network.getCookies', { urls: [url] })
+      const response = await fetch(url, {
+        method,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REPLAY_MS),
+        headers: {
+          origin: this.#o.origin,
+          ...(cookies.length
+            ? { cookie: cookies.map((one) => `${one.name}=${one.value}`).join('; ') }
+            : {}),
+          ...(body !== null && request.type ? { 'content-type': request.type } : {}),
+        },
+        ...(body !== null && !/^(GET|HEAD)$/.test(method) ? { body } : {}),
+      })
+      const { status } = response
+      const location = response.headers.get('location')
+      const next =
+        location && status >= 300 && status < 400 ? URL.parse(location, url) : null
+      if (next?.origin !== this.#o.origin || hop >= 10)
+        return { status, body: await bodyOf(response) }
+      await response.body?.cancel()
+      url = next.href
+      // As a browser follows: a post becomes a GET, unless the answer says to send it again.
+      if (status === 303 || (status < 303 && method === 'POST')) {
+        method = 'GET'
+        body = null
+      }
+    }
+  }
+
+  async downloads(): Promise<{ name: string; text: string }[]> {
+    return [...this.#downloads.values()].flatMap(({ name, path }) =>
+      path && existsSync(path)
+        ? [{ name, text: new TextDecoder().decode(readFileSync(path)) }]
+        : [],
+    )
+  }
+
+  // ---- acting ----
+
+  async #act(act: Act): Promise<{ no: string } | { no?: undefined; did: string }> {
+    switch (act.act) {
+      case 'open': {
+        const url = URL.parse(act.path, this.#o.origin)
+        if (url?.origin !== this.#o.origin)
+          return { no: `${act.path} is not in this app, so it was not opened.` }
+        // Answered when the page's first bytes are: a slow app is waited for no longer than any.
+        const opened = await within(
+          SETTLE_MS,
+          this.#page.send<{ errorText?: string }>('Page.navigate', { url: url.href }),
+        )
+        if (opened === LATE) await this.#alive()
+        else if (opened.errorText && opened.errorText !== 'net::ERR_ABORTED')
+          return { no: `${url.href} could not be opened: ${opened.errorText}.` }
+        return { did: `Opened ${url.pathname}${url.search}.` }
+      }
+      case 'back': {
+        const { currentIndex, entries } = await this.#send<{
+          currentIndex: number
+          entries: { id: number; url: string }[]
+        }>('Page.getNavigationHistory')
+        const entry = entries
+          .slice(0, currentIndex)
+          .findLast(
+            (one) => /^https?:/.test(one.url) && URL.parse(one.url)?.host !== this.#idp,
+          )
+        if (!entry) return { no: 'There is no page to go back to.' }
+        await this.#send('Page.navigateToHistoryEntry', { entryId: entry.id })
+        return { did: 'Went back.' }
+      }
+      case 'wait': {
+        const seconds = Math.min(Math.max(act.seconds || 0, 0), LONGEST_WAIT_S)
+        await sleep(seconds * 1000)
+        return { did: `Waited ${seconds} s.` }
+      }
+    }
+    const control = this.#controls[act.ref - 1]
+    if (!control)
+      return {
+        no: `There is no [${act.ref}] on this page as last read. Read the page again.`,
+      }
+    const name = `[${act.ref}] ${control.said}`
+    const why = (acted: Acted): string => {
+      switch (acted.no) {
+        case 'disabled':
+          return `${name} is disabled, so nothing was done.`
+        case 'select':
+          return `${name} is a list: choose one of its options.`
+        case 'field':
+          return `${name} is filled by typing into it, not by pressing it.`
+        case 'read-only':
+          return `${name} is read-only.`
+        case 'takes no text':
+          return `${name} takes no text.`
+        case 'form':
+          return `${name} did not take that. It takes ${FORMS[acted.type ?? ''] ?? 'a number'}.`
+        case 'not a select':
+          return `${name} is not a list to choose from: press it, then press an option.`
+        case 'no option':
+          return `${name} has no option "${(act as { option: string }).option}". It has: ${options(acted)}.`
+        case 'option disabled':
+          return `In ${name}, "${(act as { option: string }).option}" is disabled. It has: ${options(acted)}.`
+        default:
+          return `${name} is no longer on the page. Read the page again.`
+      }
+    }
+    const options = (acted: Acted) =>
+      (acted.options ?? []).map((one) => `"${one}"`).join(', ')
+    const on = await this.#element(control.node)
+    if (on === null) return { no: why({ no: 'gone' }) }
+
+    if (act.act === 'press') {
+      this.#pressed = control.node
+      const acted = await this.#call(on, press, [])
+      if (acted?.no) return { no: why(acted) }
+      return { did: `Pressed ${name}.` }
+    }
+    if (act.act === 'choose') {
+      const acted = await this.#call(on, choose, [act.option])
+      if (acted?.no) return { no: why(acted) }
+      return { did: `Chose "${acted?.chosen ?? act.option}" in ${name}.` }
+    }
+    // The button that asked for a file stands for the field it asks for.
+    const asked = this.#asksFile?.by === control.node ? this.#asksFile.field : null
+    if (asked !== null) return this.#give(name, { backendNodeId: asked }, act.text)
+    const acted = await this.#call(on, fill, [act.text])
+    if (acted?.no) return { no: why(acted) }
+    if (acted?.file)
+      return this.#give(name, { objectId: await this.#field(on) }, act.text)
+    if (acted?.insert) {
+      const enter = acted.type !== '' && act.text.endsWith('\n')
+      const text = enter ? act.text.slice(0, -1) : act.text
+      if (text) await this.#send('Input.insertText', { text })
+      if (enter) {
+        for (const type of ['keyDown', 'keyUp'])
+          await this.#send('Input.dispatchKeyEvent', {
+            type,
+            key: 'Enter',
+            code: 'Enter',
+            windowsVirtualKeyCode: 13,
+            ...(type === 'keyDown' ? { text: '\r' } : {}),
+          })
+        return { did: `Typed into ${name} and pressed Enter.` }
+      }
+    }
+    const holds = await this.#call(on, held, [])
+    return {
+      did: `Typed into ${name}.${typeof holds === 'string' ? ` It now holds "${holds}".` : ''}`,
+    }
+  }
+
+  /** A file holding `text`, handed to a file field as a person's choice of one is. */
+  async #give(name: string, field: object, text: string): Promise<{ did: string }> {
+    const file = `typed-${++this.#made}.txt`
+    const path = join(this.#files, file)
+    writeFileSync(path, text)
+    await this.#send('DOM.setFileInputFiles', { ...field, files: [path] })
+    return { did: `Gave ${name} the file "${file}", holding that text.` }
+  }
+
+  /** The element of a control, or null when it is gone. */
+  async #element(backendNodeId: number): Promise<string | null> {
+    try {
+      const { object } = await this.#send<{ object: { objectId?: string } }>(
+        'DOM.resolveNode',
+        {
+          backendNodeId,
+        },
+      )
+      return object.objectId ?? null
+    } catch (error) {
+      if (wentAway(error)) return null
+      throw error
+    }
+  }
+
+  /** The file field itself, when what was numbered is its label. */
+  async #field(objectId: string): Promise<string> {
+    const { result } = await this.#send<{ result: { objectId: string } }>(
+      'Runtime.callFunctionOn',
+      { objectId, functionDeclaration: 'function () { return this.control ?? this }' },
+    )
+    return result.objectId
+  }
+
+  /** `fn` with the element as `this`; undefined when the page was left before it answered. */
+  async #call<A extends unknown[], T>(
+    objectId: string,
+    fn: (this: Element, ...args: A) => T,
+    args: A,
+  ): Promise<T | undefined> {
+    try {
+      const { result, exceptionDetails } = await this.#send<{
+        result: { value: T }
+        exceptionDetails?: { exception?: { description?: string } }
+      }>('Runtime.callFunctionOn', {
+        objectId,
+        functionDeclaration: fn.toString(),
+        arguments: args.map((value) => ({ value })),
+        returnByValue: true,
+        // As a person's own press: it may open a window or a file chooser.
+        userGesture: true,
+      })
+      if (exceptionDetails)
+        throw new Error(`in the page: ${exceptionDetails.exception?.description}`)
+      return result.value
+    } catch (error) {
+      if (wentAway(error)) return undefined
+      throw error
+    }
+  }
+
+  // ---- looking ----
+
+  async #where(): Promise<{ url: string; title: string }> {
+    // Chrome's own record, which answers whatever the page is doing.
+    const { targetInfo } = await this.#send<{
+      targetInfo: { url: string; title: string }
+    }>('Target.getTargetInfo')
+    return targetInfo
+  }
+
+  async #look(): Promise<View> {
+    for (let tries = 1; ; tries++) {
+      try {
+        const { url, title } = await this.#where()
+        if (URL.parse(url)?.host === this.#idp)
+          return {
+            url: `https://${this.#idp}/`,
+            title,
+            text: 'This is the CWL sign-in page. You are not signed in, and you go no further than this.',
+            controls: [],
+          }
+        const { facts, frames } = factsOf(
+          await this.#send<Snapshot>('DOMSnapshot.captureSnapshot', {
+            computedStyles: STYLES,
+          }),
+        )
+        const tree = async (frameId?: string) =>
+          (
+            await this.#send<{ nodes: AxNode[] }>(
+              'Accessibility.getFullAXTree',
+              frameId ? { frameId } : {},
+            )
+          ).nodes
+        const inside = new Map<number, AxNode[]>()
+        for (const [element, frame] of frames) inside.set(element, await tree(frame))
+        return { url, title, ...pageText(await tree(), facts, inside) }
+      } catch (error) {
+        // Between two documents there is nothing to read yet.
+        if (error instanceof Stuck || !wentAway(error) || tries >= 5) throw error
+        await sleep(200)
+      }
+    }
+  }
+
+  // ---- what came of it ----
+
+  #told(): string[] {
+    const { dialogs, files, refused, signIn: signed, asksFile } = this.#news
+    const different = [...new Set(dialogs)]
+    const more = dialogs.length - Math.min(different.length, 3)
+    return [
+      ...different.slice(0, 3),
+      more > 0 ? `(${more} more dialogs.)` : '',
+      ...files.map((name) => `The file "${name}" was downloaded.`),
+      refused.length
+        ? `The browser did not accept: ${[...new Set(refused)].join('; ')}.`
+        : '',
+      asksFile
+        ? 'It asks for a file: type the text of the file into the same control.'
+        : '',
+      signed ?? '',
+    ]
+  }
+
+  #change(before: View, after: View, act: Act): string {
+    const left = before.url !== after.url || before.title !== after.title
+    if (left || act.act === 'open' || act.act === 'back')
+      return `Now at ${after.url}, "${after.title}".`
+    // Its own field's words are told already.
+    if (act.act === 'type') return ''
+    const words = (view: View) => view.text.replace(/\[\d+\] /g, '')
+    return words(before) === words(after)
+      ? 'Nothing on the page changed.'
+      : 'The page changed.'
+  }
+
+  async #settle(): Promise<void> {
+    const until = Date.now() + SETTLE_MS
+    await this.#recorder.settled()
+    while (
+      Date.now() < until &&
+      [...this.#downloads.values()].some((one) => one.mine && !one.path)
+    )
+      await sleep(50)
+  }
+
+  /** The IdP's form is code's to fill, never the model's to see. */
+  async #passSignIn(): Promise<void> {
+    let sent = false
+    for (let turn = 0; turn < 5; turn++) {
+      if (URL.parse((await this.#where()).url)?.host !== this.#idp) {
+        if (sent) this.#news.signIn = 'Signed in.'
+        return
+      }
+      if (this.#o.login === null) {
+        this.#news.signIn =
+          'The app asks for a CWL sign-in. You are not signed in, so you stop here.'
+        return
+      }
+      const came = await this.#bound(this.#page.run(signIn, this.#o.login, sent)).catch(
+        (error: unknown) => {
+          if (wentAway(error)) return 'no form' as const
+          throw error
+        },
+      )
+      if (came === 'again') break
+      if (came === 'sent') sent = true
+      await this.#settle()
+    }
+    this.#news.signIn = 'The CWL sign-in was refused, or never finished.'
+  }
+
+  #onPage(method: string, params: Record<string, unknown>): void {
+    switch (method) {
+      case 'Page.frameNavigated': {
+        const frame = params['frame'] as { parentId?: string; loaderId: string }
+        if (frame.parentId !== undefined) return
+        // Chrome may give the next page's elements the same numbers.
+        this.#controls = []
+        this.#asksFile = null
+        return this.#recorder.committed(frame.loaderId)
+      }
+      case 'Page.javascriptDialogOpening':
+        return this.#dialog(
+          String(params['type']),
+          String(params['message']),
+          String(params['defaultPrompt'] ?? ''),
+        )
+      case 'Page.fileChooserOpened':
+        this.#asksFile = { by: this.#pressed, field: Number(params['backendNodeId']) }
+        this.#news.asksFile = true
+        return
+      case 'Runtime.bindingCalled':
+        if (params['name'] === TOLD) this.#news.refused.push(String(params['payload']))
+        return
+    }
+  }
+
+  #dialog(type: string, message: string, given: string): void {
+    this.#news.dialogs.push(
+      type === 'confirm'
+        ? `The page asked "${message}", and was answered OK.`
+        : type === 'prompt'
+          ? `The page asked for text, "${message}", and was given "${given}".`
+          : type === 'beforeunload'
+            ? 'The browser asked whether to leave the page, and was answered yes.'
+            : `The page said "${message}".`,
+    )
+    this.#page
+      .send('Page.handleJavaScriptDialog', { accept: true, promptText: given })
+      .catch(() => undefined)
+  }
+
+  #onDownload(method: string, params: Record<string, unknown>): void {
+    const guid = String(params['guid'])
+    if (method === 'Browser.downloadWillBegin')
+      this.#downloads.set(guid, {
+        name: String(params['suggestedFilename']),
+        mine: params['frameId'] === this.#targetId,
+        path: null,
+      })
+    const file = this.#downloads.get(guid)
+    if (method !== 'Browser.downloadProgress' || !file) return
+    // Every tab hears of every download: this one's are those in its own directory.
+    const path = join(this.#files, guid)
+    if (params['state'] === 'canceled') this.#downloads.delete(guid)
+    else if (params['state'] === 'completed' && existsSync(path)) {
+      file.path = path
+      this.#news.files.push(file.name)
+    }
+  }
+
+  // ---- Chrome, with a bound on everything ----
+
+  #send<T = Record<string, unknown>>(method: string, params = {}): Promise<T> {
+    return this.#bound(this.#page.send<T>(method, params))
+  }
+
+  async #bound<T>(work: Promise<T>): Promise<T> {
+    const answer = await within(ANSWER_MS, work)
+    if (answer !== LATE) return answer
+    // It may still fail later, with no one listening.
+    work.catch(() => undefined)
+    await this.#alive()
+    throw new Stuck('the page does not answer')
+  }
+
+  /** Throws when it is Chrome that is gone, and not the page that is busy. */
+  async #alive(): Promise<void> {
+    if ((await within(ANSWER_MS, this.#o.chrome.send('Browser.getVersion'))) === LATE)
+      throw new Error('Chrome does not answer')
+  }
+
+  /** A page whose script will not stop: the script is stopped, or else the page is left. */
+  async #unstick(): Promise<string> {
+    const { send } = this.#page
+    const quietly = (method: string, params = {}) =>
+      within(
+        1_500,
+        send.call(this.#page, method, params).catch(() => LATE),
+      )
+    await quietly('Runtime.terminateExecution')
+    if ((await quietly('Runtime.evaluate', { expression: '1' })) !== LATE)
+      return 'The page stopped answering, and its script was stopped.'
+    // Another process: the one that is stuck is let go with its page (measured).
+    await quietly('Page.navigate', { url: 'about:blank' })
+    return 'The page would not stop, and was closed. Open a page to go on.'
+  }
+}
+
+/** The body as text; of a stream, what comes in its first moments. */
+async function bodyOf(response: Response): Promise<string> {
+  const endless = /event-stream|ndjson/.test(response.headers.get('content-type') ?? '')
+  const until = Date.now() + (endless ? STREAM_MS : REPLAY_MS)
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  for (;;) {
+    const piece = await within(Math.max(0, until - Date.now()), reader.read())
+    if (piece === LATE || piece.done) break
+    chunks.push(piece.value)
+  }
+  void reader.cancel().catch(() => undefined)
+  return Buffer.concat(chunks).toString()
+}
