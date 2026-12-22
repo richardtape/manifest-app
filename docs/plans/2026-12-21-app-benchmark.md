@@ -16,7 +16,7 @@
 - **Local source driver only.** Refuse to run when the control plane is on GitHub: `POST http://127.0.0.1:7100/webhooks/github` with `{}` answers `404` on local, `401` on GitHub.
 - Runs are **one at a time**. Before anything else, refuse unless `/Users/rich/Developer/manifest/.superpowers/sdd/platform-window` reads `FREE`.
 - **A run in which any capable-model call fell back is void, not a low score**, and is repeated. So is a run the checker or the gateway failed.
-- **The checker's model is never the one being tested, and is pinned:** `qwen4-35b-a3b`; the alternative, if Task 7 rejects it, is `gpt-6.1-terra`. Both answered a tool call and read a screenshot on 2026-12-21.
+- **The checker's model is never the one being tested, and is pinned:** `qwen4-35b-a3b`; the alternatives, if Task 7 rejects it, each through the whole calibration *(changed 2026-12-21 with `manifest-coord`: Terra is now the builder's fallback)*, are `qwen3.8-27b` at UBC's gateway with its thinking left on, then `gpt-6.3-astra`, which needs Rich's word first (OpenAI's, like the models it would judge, and dearer). Never `ubc-llm-large` or `ubc-llm-small`: the same two Qwens under other names. The first two answered a tool call and read a screenshot on 2026-12-21.
 - Every *must* check passing is the headline score, **Works**. Safety failures are counted alone and never averaged away.
 - Three runs of each request for each setup. The report must carry this sentence: *"A gap of one or two apps is noise."*
 - Never print or store the gateway key, a cookie, a token or a password. The key is read from the environment as `UBC_AI_GATEWAY_API_KEY`.
@@ -116,7 +116,7 @@ export interface AppResult {
 }
 export interface RunFile {
   runId: string; startedAt: string
-  setup: { label: string; model: string; intakeModel: string; harness: string; blueprint: string; packSha: string; checker: string; checksSha: string }
+  setup: { label: string; model: string; intakeModel: string; harness: string; blueprint: string; packSha: string; checker: string; checkerAnsweredBy: string[]; checksSha: string }
   apps: AppResult[]
 }
 ```
@@ -279,14 +279,14 @@ Decided:
 **Interfaces — Produces:**
 ```ts
 export class CheckerDown extends Error {}
-export interface Gateway { chat(body: { messages: unknown[]; tools?: unknown[]; tool_choice?: 'required'; response_format?: unknown }): Promise<{ message: any; usd: number }>; spent(): number }
-export function gateway(o: { model: string; key: string; fetch?: typeof fetch }): Gateway
+export interface Gateway { chat(body: { messages: unknown[]; tools?: unknown[]; tool_choice?: 'required'; response_format?: unknown }): Promise<{ message: any; usd: number }>; spent(): number; answeredBy(): string[] }
+export function gateway(o: { model: string; key: string; timeoutMs?: number; fetch?: typeof fetch }): Gateway
 export function work(o: { gateway: Gateway; tab: Pick<Tab, 'read' | 'do' | 'shot'>; goal: string; says?: string }): Promise<Verdict & { shots: string[] }>
 export interface Asked { ask: string; choices: string[] | null; answer: string | null; note: 'facts do not say' | 'no choice fits' | null }   // in types.ts
 export function persona(o: { gateway: Gateway; words: string; facts: string[]; who: string }): { answer(questions: Question[]): Promise<Record<string, string>>; asked: Asked[] }
 ```
 
-- `gateway`: `https://ai-gateway.apps.ltic.ubc.ca/v1/chat/completions`, temperature 0, 60 s timeout, two retries on 429, 5xx and timeouts, then `CheckerDown`. Cost from the `x-litellm-response-cost` header, else 0. **A 4xx other than 429 is `CheckerDown` at once.** **So is an answer whose `x-litellm-attempted-fallbacks` is above 0** (added 2026-12-21: UBC's gateway has had a fallback from an on-premise Qwen to `gpt-6-luna`, the model being tested).
+- `gateway`: `https://ai-gateway.apps.ltic.ubc.ca/v1/chat/completions`, temperature 0, 60 s timeout (`timeoutMs`; 240 s for `qwen3.8-27b`, which thinks for a minute or more on a long prompt), two retries on 429, 5xx and timeouts, then `CheckerDown`. Cost from the `x-litellm-response-cost` header, else 0. **A 4xx other than 429 is `CheckerDown` at once.** **So is an answer whose `x-litellm-attempted-fallbacks` is above 0** (added 2026-12-21: UBC's gateway has had a fallback from an on-premise Qwen to `gpt-6-luna`, the model being tested). `answeredBy` lists the distinct models that really answered (`x-litellm-model-name`, else the body's `model`), and the run records them beside the name asked for.
 - `work`: at most 25 turns, one tool a turn: the seven `Act`s and `finish { verdict, evidence }`. Each turn the model sees the goal, `says`, its last eight actions with their answers, and the page now. Out of turns → `unclear`, evidence *"ran out of turns"*. A tool it does not have, or arguments that do not parse, is answered as an error and uses a turn.
 - The system prompt, exactly:
 
@@ -447,7 +447,7 @@ export function summarise(run: RunFile): Summary
   slug beside an offered name is an app no faculty member would get, and the lead's guess at it fails the build.
 - **An edited address** is never in the baseline. If it costs little, one run with a given slug is reported beside it.
 - **`looks`**: the owner's and studentA's main page at 1440 and 375, scored 1–5 against a rubric in the file: *5 reads as designed for this task, 3 is plain but clear, 1 is confusing or broken*. Advisory; never part of **Works**.
-- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice; an app whose `Made` says `ours` is `void`, and so is one that ended `unreachable:model`, `unreachable:platform` or `refused:MODEL_UNREACHABLE`: the gateway's or the platform's failure, not the app's (added 2026-12-21). `stalled:*` is the model's own and counts. **A build paused because both the model and its fallback failed is an outage: `void`** (added 2026-12-21; how it shows is read from the slower-model work once that lands).
+- **`works`**: `outcome === 'checked'` and every must check `pass`. `unclear` does not pass, and is listed separately for a person to read. `not-built` counts as an app that does not work; `void` is left out of every number and repeated, at most twice; an app whose `Made` says `ours` is `void`, and so is one that ended `unreachable:model`, `unreachable:platform` or `refused:MODEL_UNREACHABLE`: the gateway's or the platform's failure, not the app's (added 2026-12-21). `stalled:*` is the model's own and counts. **A build paused because both the model and its fallback failed is an outage: `void`** (added 2026-12-21). `makeApp` ends at once with `ours: true` on that state, never waiting for its retries; `manifest-coord` sends its exact shape before it merges.
 - **`run.ts`**:
 ```
 node packages/bench/src/run.ts --label <name> --expect-model gpt-6-luna [--requests a,b] [--runs 3] [--keep]
@@ -492,7 +492,7 @@ node packages/bench/src/run.ts report <results/*.json…>        (Task 8)
 - [ ] **Step 2: Make the golden apps and the breaks.** Commit — `feat(bench): four hand-checked apps and the ways to break them`
 - [ ] **Step 3: `run.ts calibrate`** deploys each golden app and each broken copy with `deployFiles`, three times each, and prints a table.
 - [ ] **Step 4: Run it. The bar:** every must check passes on every golden run, and every break fails its named check on every run. The read-then-write booking race may need its app slowed (a 200 ms wait inside the broken rule) to be caught every time.
-- [ ] **Step 5: If the bar is missed**, in this order: reword the step's goal; make the check an `assert`; switch the checker to `gpt-6.1-terra` and calibrate everything again. Record which, and why, in the README.
+- [ ] **Step 5: If the bar is missed**, in this order: reword the step's goal; make the check an `assert`; switch the checker to the next in Global Constraints' order and calibrate everything again. Record which, and why, in the README.
 - [ ] **Step 6: Commit** — `feat(bench): the checker passes the good apps and catches every break`
 
 ---
@@ -517,7 +517,7 @@ the answer and its note, "no choice fits" marked** (added 2026-12-21). Under the
 
 ## My calls, for you to overrule
 
-- **The checker is an on-premise Qwen**, from a different company than the models being tested, and free to call. Terra is the fallback.
+- **The checker is an on-premise Qwen**, from a different company than the models being tested, and free to call. What follows it is in Global Constraints.
 - **Two faculty test people play students C and D** in peer feedback, because the IdP has two students. An app that lets in only the `student` affiliation would fail them; the facts say *60 students*, not *students only*, so that would be the app's mistake.
 - **"A stranger" is someone not signed in.** Anyone with a CWL is a real UBC person, and none of the requests limits who may enter.
 - **Results are committed; screenshots are not.**
