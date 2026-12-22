@@ -601,7 +601,7 @@ export function pageText(
       const marks = (attributes['class'] ?? '').split(/\s+/).filter(Boolean)
       for (const [name, value] of Object.entries(attributes))
         if (
-          name === 'style' ||
+          (name === 'style' && value.trim()) ||
           (/^aria-(selected|checked|pressed|current)$/.test(name) && value !== 'false')
         )
           marks.push(`${name}=${quote(value.slice(0, 60))}`)

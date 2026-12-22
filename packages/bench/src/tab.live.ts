@@ -175,6 +175,21 @@ const PAGES: Record<string, string> = {
   '/days': `${CHOICES}<div>${['Mon', 'Tue'].map((day) => `<div class=s onclick="this.classList.toggle('sel')">${day}</div>`).join('')}</div>`,
   '/lone': `${CHOICES}<div><div class=s onclick="this.classList.toggle('sel')">Only slot</div></div>`,
   '/picks': `${CHOICES}<table>${['10:00', '10:15', '10:30'].map((at) => `<tr><td>${at}<td><button onclick="for (const x of document.querySelectorAll('button')) x.className = ''; this.className = 'sel'">Pick</button>`).join('')}</table>`,
+  // A quiz that shows at once what was right, with cards and with buttons.
+  '/feedback': `${CHOICES}<h1>Capital of France</h1><div>${['Rome', 'Paris', 'Oslo'].map((city) => `<div class=o style="cursor:pointer" onclick="this.classList.add('wrong'); document.querySelectorAll('.o')[1].classList.add('correct')">${city}</div>`).join('')}</div>`,
+  '/feedback-buttons': `<h1>Capital of France</h1><div>${['Rome', 'Paris', 'Oslo'].map((city) => `<button class=o onclick="for (const [i, x] of document.querySelectorAll('.o').entries()) if (i === 1 || x === this) x.classList.add(i === 1 ? 'correct' : 'wrong')">${city}</button>`).join('')}</div>`,
+  // Someone else takes 10:30, a while after a press.
+  '/taken': `${CHOICES}${slots("setTimeout(() => document.querySelectorAll('.s')[2].classList.add('taken'), 4000)")}`,
+  // One of two is chosen from the start, and a choice swaps two classes.
+  '/swap': `<div id=two><button class="px-2 bg-blue">Mon</button><button class="px-2 bg-white">Tue</button></div><script>
+      for (const one of two.children) one.onclick = () => {
+        for (const x of two.children) x.className = 'px-2 ' + (x === one ? 'bg-blue' : 'bg-white')
+      }
+    </script>`,
+  // A script that takes its own inline style off again leaves an empty one.
+  '/styled': `<div id=box>${['A', 'B'].map((one) => `<button onclick="for (const x of box.children) x.style.background = ''; this.style.background = 'gold'">Card ${one}</button>`).join('')}</div>`,
+  '/order': `<button onclick="list.append(...[...list.children].reverse())">Sort</button><button onclick="0">Idle</button>
+      <ul id=list><li>Ann 10<li>Bob 20<li>Cy 30</ul>`,
   '/fades': `${CHOICES}<div>${['Ann', 'Bo', 'Cy'].map((who) => `<div class=s onclick="this.classList.add('sel')">${who}</div>`).join('')}</div>
     <script>setTimeout(() => { for (const x of document.querySelectorAll('.s')) x.classList.add('shown') }, 1500)</script>`,
   '/leave': `<button>Here</button>
@@ -926,8 +941,23 @@ const groups: Record<string, () => Promise<void>> = {
       told: string[],
       marked: string[],
       not: string[] = [],
+    ) =>
+      shows(
+        name,
+        tab,
+        await tab.do({ act: 'press', ref: await ref(...press) }),
+        told,
+        marked,
+        not,
+      )
+    const shows = async (
+      name: string,
+      tab: Tab,
+      said: string,
+      told: string[],
+      marked: string[],
+      not: string[] = [],
     ) => {
-      const said = await tab.do({ act: 'press', ref: await ref(...press) })
       report.check(
         `${name}: told`,
         told.every((one) => said.includes(one)) && !not.some((one) => said.includes(one)),
@@ -1086,7 +1116,102 @@ const groups: Record<string, () => Promise<void>> = {
         )
         await chooses('and one of them then is', one, ['Bo'], [now('Bo')], [slot('Bo')])
       })(),
+      ...['clickable', 'button'].map(async (kind) => {
+        const card = kind === 'clickable'
+        const marked = (words: string, mark: string) =>
+          card
+            ? `clickable (looks different: ${mark}): ${words}`
+            : `button "${words}" (looks different: ${mark})`
+        await chooses(
+          `the right answer beside a wrong one, ${kind}`,
+          await person(card ? '/feedback' : '/feedback-buttons'),
+          ['Rome'],
+          [
+            `${kind} "Rome" now looks different: wrong`,
+            `${kind} "Paris" now looks different: correct`,
+          ],
+          [marked('Rome', 'wrong'), marked('Paris', 'correct')],
+          ['Oslo'],
+        )
+      }),
+      (async () => {
+        const one = await person('/taken')
+        await chooses(
+          'before one is taken',
+          one,
+          ['10:00'],
+          [now('10:00')],
+          [slot('10:00')],
+        )
+        await shows(
+          'one taken with no press',
+          one.tab,
+          await one.tab.do({ act: 'wait', seconds: 5 }),
+          [now('10:30', 'taken')],
+          [slot('10:00'), 'clickable (looks different: taken): 10:30'],
+          ['10:00'],
+        )
+      })(),
+      (async () => {
+        const one = await person('/styled')
+        const gold = (words: string) =>
+          `button "${words}" (looks different: style="background: gold;")`
+        await chooses(
+          'an inline style',
+          one,
+          ['Card A'],
+          ['"Card A" now'],
+          [gold('Card A')],
+        )
+        await chooses(
+          'and taken off again',
+          one,
+          ['Card B'],
+          ['"Card B" now looks different', '"Card A" no longer'],
+          [gold('Card B')],
+          ['style=""'],
+        )
+      })(),
+      (async () => {
+        const one = await person('/swap')
+        const blue = (words: string) => `button "${words}" (looks different: bg-blue)`
+        await chooses(
+          'two cards that swap',
+          one,
+          ['Tue'],
+          ['button "Tue" now looks different: bg-blue'],
+          [blue('Tue')],
+          ['bg-white'],
+        )
+        await chooses(
+          'and back',
+          one,
+          ['Mon'],
+          [
+            'button "Mon" now looks different: bg-blue',
+            'button "Tue" no longer: bg-blue',
+          ],
+          [blue('Mon')],
+          ['bg-white'],
+        )
+      })(),
     ])
+  },
+  async 'another order'() {
+    const { tab, ref } = await person('/order')
+    const said = await tab.do({ act: 'press', ref: await ref('"Sort"') })
+    report.check(
+      'lines in another order are told',
+      said.includes('The order changed.') && !said.includes('No words'),
+      said,
+    )
+    has('and read', await tab.read(), '- Cy 30\n- Bob 20\n- Ann 10')
+    const idle = await tab.do({ act: 'press', ref: await ref('"Idle"') })
+    report.check(
+      'and the same order is not',
+      idle.includes('No words on the page changed.') && !idle.includes('order'),
+      idle,
+    )
   },
   async 'windows and shared workers'() {
     const { tab, ref, traffic } = await person('/windows')

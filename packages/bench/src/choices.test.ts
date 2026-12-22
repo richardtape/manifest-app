@@ -91,4 +91,104 @@ describe('Choices', () => {
       choices.see(cards(1, ['A', 'in sel'], ['B', 'in sel']), true, 0).marks.size,
     ).toBe(2)
   })
+
+  /** The answer and the marks, after a first look and then presses, each `[by, look]`; 0 is no press. */
+  const pressing = (first: Drawn[], ...then: [by: number, look: Drawn[]][]) => {
+    const choices = new Choices()
+    choices.see(first, false, 0)
+    return then.map(([by, look]) => {
+      const { marks, changes } = choices.see(look, by !== 0, by)
+      return {
+        changes,
+        marked: look.flatMap(({ id, words }) =>
+          marks.has(id) ? [`${words}: ${marks.get(id)?.join(' ')}`] : [],
+        ),
+      }
+    })
+  }
+  const now = (words: string, mark: string) =>
+    `clickable "${words}" now looks different: ${mark}`
+  const gone = (words: string, mark: string) => `clickable "${words}" no longer: ${mark}`
+
+  it('tells the right answer shown beside the wrong one that was pressed', () => {
+    const shown = cards(1, ['Rome', 'o wrong'], ['Paris', 'o correct'], ['Oslo', 'o'])
+    const marked = ['Rome: wrong', 'Paris: correct']
+    expect(
+      pressing(
+        cards(1, ['Rome', 'o'], ['Paris', 'o'], ['Oslo', 'o']),
+        [1, shown],
+        [0, shown],
+      ),
+    ).toEqual([
+      { changes: [now('Rome', 'wrong'), now('Paris', 'correct')], marked },
+      { changes: [], marked },
+    ])
+  })
+
+  it('tells what another gains with no press, once a choice was made', () => {
+    const slots = (a: string, c: string) =>
+      cards(1, ['10:00', a], ['10:15', ''], ['10:30', c])
+    expect(
+      pressing(slots('', ''), [1, slots('sel', '')], [0, slots('sel', 'taken')])[1],
+    ).toEqual({
+      changes: [now('10:30', 'taken')],
+      marked: ['10:00: sel', '10:30: taken'],
+    })
+  })
+
+  it('tells who is next when the one pressed is done with', () => {
+    expect(
+      pressing(cards(1, ['One', 'active'], ['Two', 'todo']), [
+        1,
+        cards(1, ['One', 'done'], ['Two', 'active']),
+      ])[0]?.marked,
+    ).toEqual(['One: done', 'Two: active'])
+  })
+
+  it.each([
+    ['kept', 1, 1],
+    ['drawn anew', 10, 20],
+  ])(
+    'says nothing of the plain look coming back to one of two (%s)',
+    (_, second, third) => {
+      const a = (from: number) => cards(from, ['A', 'blue'], ['B', 'white'])
+      const b = (from: number) => cards(from, ['A', 'white'], ['B', 'blue'])
+      expect(
+        pressing(a(1), [2, b(second)], [0, b(second)], [second, a(third)], [0, a(third)]),
+      ).toEqual([
+        // What was pressed comes first.
+        { changes: [now('B', 'blue'), gone('A', 'blue')], marked: ['B: blue'] },
+        { changes: [], marked: ['B: blue'] },
+        { changes: [now('A', 'blue'), gone('B', 'blue')], marked: ['A: blue'] },
+        { changes: [], marked: ['A: blue'] },
+      ])
+    },
+  )
+
+  it('nor when both were chosen and are cleared from outside', () => {
+    expect(
+      pressing(
+        cards(1, ['A', 'blue'], ['B', 'white']),
+        [2, cards(1, ['A', 'blue'], ['B', 'blue'])],
+        [9, cards(1, ['A', 'white'], ['B', 'white'])],
+      )[1]?.marked,
+    ).toEqual([])
+  })
+
+  it('nor when most had it from the start and the choice is made from outside', () => {
+    expect(
+      pressing(cards(1, ['A', 'blue'], ['B', 'white'], ['C', 'white']), [
+        9,
+        cards(1, ['A', 'white'], ['B', 'blue'], ['C', 'white']),
+      ])[0]?.marked,
+    ).toEqual(['B: blue'])
+  })
+
+  it('tells what was pressed before the others', () => {
+    const { changes } = pressing(cards(1, ['A', ''], ['B', ''], ['C', '']), [
+      3,
+      cards(1, ['A', 'dim'], ['B', 'dim'], ['C', 'sel']),
+    ])[0] as { changes: string[] }
+    expect(changes).toEqual([now('C', 'sel'), now('A', 'dim'), now('B', 'dim')])
+  })
 })

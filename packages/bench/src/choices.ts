@@ -34,6 +34,9 @@ interface Known {
   seen: number
 }
 
+/** Each control seen in the look before, by its element's id now. */
+type Before = Map<number, Drawn & { gained: string[] }>
+
 const isStyle = (mark: string) => mark.startsWith('style=')
 /** What stays the same when a card's count or time changes. */
 const plainWords = (one: Drawn) => `${one.tag}|${one.words.replace(/\d+/g, '')}`
@@ -42,6 +45,8 @@ export class Choices {
   #known = new Map<number, Known>()
   /** What a press has been seen to add, or to take away: this is how the page shows a choice. */
   #learned = new Map<string, Set<string>>()
+  /** For each mark a pressed control gained, by its group: what it lost for it, the plain look. */
+  #instead = new Map<string, Set<string>>()
   #looks = 0
 
   /**
@@ -58,18 +63,25 @@ export class Choices {
     const groups = new Map<string, Known[]>()
     for (const { id, group } of all)
       groups.set(group, [...(groups.get(group) ?? []), this.#known.get(id) as Known])
-    if (pressed) for (const [group, ones] of groups) this.#learn(group, ones, before, by)
-    else for (const ones of groups.values()) this.#absorb(ones)
+    for (const [group, ones] of groups) {
+      // It may have been drawn anew by its own press.
+      const itself = ones.find((one) => before.get(one.now.id)?.id === by)
+      this.#restore(group, ones, before, pressed ? itself : undefined)
+      if (pressed) this.#learn(group, ones, before, itself)
+      else this.#absorb(ones)
+    }
 
     for (const one of this.#known.values())
       one.carried ??= one.now.marks.filter((mark) => this.#learned.has(mark))
 
     const marks = new Map<number, string[]>()
-    const changes: string[] = []
+    /** What was pressed comes first: an answer may have no room for them all. */
+    const changes: { mine: string[]; others: string[] } = { mine: [], others: [] }
     for (const [group, ones] of groups)
       for (const one of ones) {
         const { id, said, marks: now } = one.now
         const was = before.get(id)
+        const tell = was?.id === by ? changes.mine : changes.others
         const gained = this.#gained(one, group, ones)
         if (gained.length) marks.set(id, gained)
         const fresh = gained.filter((mark) => !was?.marks.includes(mark))
@@ -79,19 +91,19 @@ export class Choices {
             (was?.gained.includes(mark) || this.#learned.get(mark)?.has(group)),
         )
         if (fresh.length)
-          changes.push(`${said} now looks different: ${fresh.slice(0, 3).join(' ')}`)
-        if (lost.length) changes.push(`${said} no longer: ${lost.slice(0, 3).join(' ')}`)
+          tell.push(`${said} now looks different: ${fresh.slice(0, 3).join(' ')}`)
+        if (lost.length) tell.push(`${said} no longer: ${lost.slice(0, 3).join(' ')}`)
         one.gained = gained
       }
-    return { marks, changes }
+    return { marks, changes: [...changes.mine, ...changes.others] }
   }
 
   /** Finds each control among those known, by its element, or by its words if it was drawn anew. */
-  #match(all: Drawn[]): Map<number, { marks: string[]; gained: string[] }> {
+  #match(all: Drawn[]): Before {
     const look = ++this.#looks
-    const before = new Map<number, { marks: string[]; gained: string[] }>()
+    const before = new Map() as Before
     const keep = (known: Known, now: Drawn) => {
-      before.set(now.id, { marks: known.now.marks, gained: known.gained })
+      before.set(now.id, { ...known.now, gained: known.gained })
       this.#known.delete(known.now.id)
       this.#known.set(now.id, { ...known, now, seen: look })
     }
@@ -135,33 +147,63 @@ export class Choices {
   }
 
   /** What a press did to a group: by what it added, or if nothing was, by what it took away. */
-  #learn(
-    group: string,
-    ones: Known[],
-    before: Map<number, { marks: string[] }>,
-    by: number,
-  ): void {
+  #learn(group: string, ones: Known[], before: Before, itself?: Known): void {
     const plain = this.#plain(ones)
-    const added = (one: Known) => {
-      const was = before.get(one.now.id)?.marks
-      if (!was) return []
-      return one.now.marks.filter(
-        (mark) => !was.includes(mark) && !one.first.includes(mark) && !plain(mark, one),
+    const added = (one: Known) =>
+      this.#turned(one, before).got.filter(
+        (mark) => !one.first.includes(mark) && !plain(mark, one),
       )
-    }
-    const itself = ones.find((one) => one.now.id === by)
-    // What the pressed one gained is the choice; the others may have gained the plain look.
+    // What the pressed one gained is the choice; the others may show something else.
     let learned = itself ? added(itself) : []
+    // Chosen as we know a choice to be shown: what else changed says nothing of how it is.
+    if (
+      learned.length === 0 &&
+      itself &&
+      this.#turned(itself, before).got.some((mark) => this.#learned.get(mark)?.has(group))
+    )
+      return
     if (learned.length === 0) learned = ones.flatMap(added)
     if (learned.length === 0 && itself)
       learned = ones.flatMap((one) =>
-        (before.get(one.now.id)?.marks ?? []).filter(
-          (mark) => !one.now.marks.includes(mark) && !plain(mark, one),
-        ),
+        this.#turned(one, before).lost.filter((mark) => !plain(mark, one)),
       )
     for (const mark of learned)
       if (!isStyle(mark))
         this.#learned.set(mark, (this.#learned.get(mark) ?? new Set()).add(group))
+  }
+
+  /**
+   * One that loses a choice's mark and gains what that took the place of on another has its
+   * plain look back, which is no choice, though it was not first seen in it.
+   */
+  #restore(group: string, ones: Known[], before: Before, pressed?: Known): void {
+    if (pressed) {
+      const { got, lost } = this.#turned(pressed, before)
+      for (const mark of got) {
+        const key = `${group} ${mark}`
+        this.#instead.set(key, new Set([...(this.#instead.get(key) ?? []), ...lost]))
+      }
+    }
+    for (const one of ones) {
+      if (one === pressed) continue
+      const { got, lost } = this.#turned(one, before)
+      for (const mark of got)
+        if (
+          !one.first.includes(mark) &&
+          lost.some((choice) => this.#instead.get(`${group} ${choice}`)?.has(mark))
+        )
+          one.first = [...one.first, mark]
+    }
+  }
+
+  /** What one gained and lost since the look before. */
+  #turned(one: Known, before: Before): { got: string[]; lost: string[] } {
+    const now = one.now.marks
+    const was = before.get(one.now.id)?.marks ?? now
+    return {
+      got: now.filter((mark) => !was.includes(mark)),
+      lost: was.filter((mark) => !now.includes(mark)),
+    }
   }
 
   /** With no press, what a whole group gained is the page's doing (a fade-in). */
@@ -178,12 +220,9 @@ export class Choices {
   #gained(one: Known, group: string, ones: Known[]): string[] {
     const plain = this.#plain(ones)
     const here = (mark: string) => this.#learned.get(mark)?.has(group) ?? false
-    const learnedHere = [...this.#learned.values()].some((groups) => groups.has(group))
     return one.now.marks.filter((mark) => {
       if (here(mark) || one.carried?.includes(mark)) return true
-      if (one.first.includes(mark) || plain(mark, one)) return false
-      // Where we know how a choice is shown, another class is not one.
-      return isStyle(mark) || !learnedHere
+      return !one.first.includes(mark) && !plain(mark, one)
     })
   }
 

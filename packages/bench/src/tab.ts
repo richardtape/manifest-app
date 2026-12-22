@@ -749,6 +749,13 @@ export class Tab {
     const gone = other
       ? []
       : loudFirst(added(is, was)).filter((text) => !(own && text.includes(own)))
+    // The very same lines, one by one in other places.
+    const placed = (lines: Line[]) =>
+      lines.filter((line) => !(own && line.text.includes(own))).map((line) => line.text)
+    const moved =
+      !other &&
+      fresh.length + gone.length === 0 &&
+      placed(was).join('\n') !== placed(is).join('\n')
     let room = LONGEST_NEWS
     const tell = (what: string, lines: string[]) => {
       const told: string[] = []
@@ -766,11 +773,12 @@ export class Tab {
       // What went matters by itself; beside something new it is mostly what that replaced.
       fresh.length ? '' : tell('Gone from the page', gone),
     ].filter(Boolean)
+    if (moved) words.push('The order changed.')
     if (kept) words.push(...this.#choicesTold(after.changes))
     if (kept && this.#news.lookChanged) words.push('Its look changed.')
     if (left) return [`Now at ${after.url}, "${after.title}".`, ...words].join(' ')
     if (act.act === 'type') return words.join(' ')
-    if (fresh.length + passed.length + gone.length === 0)
+    if (!moved && fresh.length + passed.length + gone.length === 0)
       words.unshift('No words on the page changed.')
     return words.join(' ')
   }
