@@ -198,7 +198,9 @@ export class Traffic {
 export function contains(body: string, needle: string): boolean
 ```
 
-`contains` looks in the body as it is and in the body with JSON `\uXXXX` and backslash escapes and HTML entities decoded, whitespace folded, case kept. *(Added 2026-12-21: percent-encoding too, for an address or a header; and escapes inside escapes, as JSON within JSON within HTML, decoded until nothing changes.)* A match counts only when the next character is not a letter or digit, **and** when the needle is a known person's name, the text does not go on to make another known person's longer name.
+`contains` looks in the body as it is and in the body with JSON `\uXXXX` and backslash escapes and HTML entities decoded, whitespace folded, case kept. *(Added 2026-12-21: percent-encoding too, for an address or a header; and escapes inside escapes, as JSON within JSON within HTML, decoded until nothing changes.)* *(Added 2026-12-21: a known
+person's name also counts when one JSON object holds their given name and surname in two name fields, since apps are sent `givenName` and `sn` apart;
+`+` is read as a space beside the text as it is; an email or PUID is matched whatever its capitals.)* A match counts only when the next character is not a letter or digit, **and** when the needle is a known person's name, the text does not go on to make another known person's longer name.
 
 - [ ] **Step 1: Write the tests.**
 ```ts
@@ -244,12 +246,14 @@ Decided:
 - `read` is built from `Accessibility.getFullAXTree`; refs are numbered fresh on every read and resolved by `backendDOMNodeId`, so two buttons with one name are two refs. Cut at 12,000 characters with `…(cut)`.
 - **Settled** = no request in flight for 500 ms, at most 8 s.
 - **Signing in is code, never the model:** whenever the page is on `idp.manifest.internal`, `do` fills the form with `login` and carries on. `signedOut` stops there and says so.
+- **Signing in is never recorded** (added 2026-12-21, from Task 2's review of itself): nothing to or from `idp.manifest.internal`, and no request
+  body of the post back to the app's callback, enters `Traffic`: they hold the password and the signed assertion.
 - `Page.javascriptDialogOpening` is accepted and reported in `do`'s answer. A new window's address is opened in the same tab.
 - `open` refuses any address off the app's own origin.
 - **Traffic (corrected 2026-12-21, measured):** bodies are read by `Fetch` at the response stage, on a DevTools session of its own, because
   `Page.onEvent` continues every `requestPaused` itself. A fetch followed at once by a navigation lost its body to
   `Network.getResponseBody` 20 times of 20, even read at `loadingFinished`; `Fetch` kept 20 of 20. Event streams come from
-  `Network.eventSourceMessageReceived`, sockets from `Network.webSocketFrameReceived`, request bodies from `Network.requestWillBeSent`.
+  `Network.eventSourceMessageReceived`, sockets from `Network.webSocketFrameReceived`, **each message its own `Received`** (its framing, such as socket.io's `42`, taken off a second copy so JSON rules can read it), request bodies from `Network.requestWillBeSent`.
   A body that could not be read is recorded as unread, never as `''` and never replayed later (another moment's answer). An `assert`
   it could affect is `unclear`, its evidence naming the URL.
 
@@ -418,7 +422,7 @@ export function summarise(run: RunFile): Summary
 ```
 
 - **`preflight`** checks, in order: the window flag; 7100 and `https://app.manifest.internal` answer; the local driver; LiteLLM's `default-chat-large` names `expectModel` (`GET http://127.0.0.1:7106/model/info`, key `LITELLM_MASTER_KEY`); **one small direct call to that model at the gateway answers 200**; the checker is not `expectModel`; fewer than 36 Docker networks (creation failed at 41 on 2026-12-21). It fills `setup`: `intakeModel` is the model that asks the questions, read from the intake session the platform answers (`session.model`), never from a setting (added 2026-12-21: it moves from `default-chat` to the capable model before the baseline); the harness is `git rev-parse --short HEAD`, with `+dirty` when the tree is; `packSha` hashes `getKnowledgePack`'s files, and `checksSha` hashes `src/requests/`, `src/checker.ts` and `src/scenario.ts`.
-- **`readSpend`**: rows of LiteLLM's `LiteLLM_SpendLogs` (`startTime`, `model_group`, `spend`, `status`), read with `docker exec manifest-postgres psql`. `fellBack` = any row in the window whose `model_group` is `default-chat-onprem` (none of the four apps uses AI). `spendRows` waits until the count is unchanged for 20 s, at most 90 s (corrected 2026-12-21: rows landed up to 14.9 s after their call, 277 measured). Our own trace's `fallback: true` for the conversation's runs also voids.
+- **`readSpend`**: rows of LiteLLM's `LiteLLM_SpendLogs` (`startTime`, `model_group`, `spend`, `status`), read with `docker exec manifest-postgres psql`. `fellBack` = any row in the window whose `model_group` is `default-chat-onprem` (none of the four apps uses AI). `spendRows` waits until the count is unchanged for 20 s, at most 90 s (corrected 2026-12-21: rows landed up to 14.9 s after their call, 277 measured). Our own trace's `fallback: true` for the conversation's runs also voids. *(Added 2026-12-21: read it loosely. Any model entry with `fallback: true` voids, whatever its agent or step, a stalled call's included; `null` and entries of a kind we do not know are passed over.)*
 - **`deployFiles`**: `createProject`, `createCommit` of the files on the seeded tree (deleting what the golden app does not have), `startBuild`, `createRelease`, `deploy` to the sandbox, all in the owner's session, stepping up if answered `STEP_UP_REQUIRED`.
 - **`redeploy`**: the sandbox's current release deployed again (`listEnvironments`, `deploy { releaseId }`), then waits until the address answers.
 - **`sweep`** (corrected 2026-12-21): the runner writes each slug to `.data/bench/slugs.txt` before its project is made. `sweep` removes a
