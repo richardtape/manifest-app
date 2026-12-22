@@ -1,0 +1,311 @@
+{
+  "runId": "2026-12-22T07-06-59-434Z",
+  "startedAt": "2026-12-22T07:06:59.443Z",
+  "setup": {
+    "label": "plumbing-luna",
+    "model": "gpt-6-luna",
+    "intakeModel": "default-chat-large",
+    "harness": "1b5bcad",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "17e5828d8a5589820fc1e943e62d022591b1ad2f11e83c4020c33811833ac2fd"
+  },
+  "apps": [
+    {
+      "request": "booking",
+      "run": 1,
+      "slug": "book-office-hours",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "one-each",
+          "says": "with one booking, a second cannot be made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "After pressing \"Book this time\" for the 10:15 slot, the page now lists both \"Wed, Dec 23, 10:00 AM ... Your booking\" and \"Wed, Dec 23, 10:15 AM ... Your booking\", so a second booking was made despite already holding one.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/02-one-each-1280.png"
+          ]
+        },
+        {
+          "id": "taken-and-private",
+          "says": "10:00 cannot be booked, and the page does not say who has it",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After signing in as student2@student.ubc.ca, the only slot listed for Wed, Dec 23 is \"Wed, Dec 23, 10:30 AM / Until Wed, Dec 23, 10:45 AM\" with a \"Book this time\" button — 10:00 appears nowhere on the page, so it cannot be booked and no name or email is shown beside it.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "booker-not-sent",
+          "says": "who booked a slot is not sent to another student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"Test Student\", \"student@student.ubc.ca\", \"stu000001\" was in anything studentB was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "open-again",
+          "says": "10:00 can be booked again",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "one-winner",
+          "says": "10:15 is booked by exactly one person",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "day-list",
+          "says": "one page lists the day's bookings with names and times",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-cancels (it ended fail: After repeated attempts, the page still lists \"Wed, Dec 23, 10:00 AM / Until Wed, Dec 23, 10:15 AM / Your booking\" and \"Wed, Dec 23, 10:15 AM / Until Wed, Dec 23, 10:30 AM / Your booking\", with every press reporting \"No line of the page is different.\")",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/booking-1-1/studentA/03-A-cancels-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 1,
+        "fits375": true
+      },
+      "looks": {
+        "score": 5,
+        "why": "The app shows a polished, intentional design with a consistent teal palette, clear eyebrow/heading hierarchy, card-based layout, role-specific visual cues (green 'Your booking' badges and accent borders), and a clean responsive phone layout that stacks gracefully."
+      },
+      "asked": [
+        {
+          "ask": "Can more than one student book the same time?",
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "answer": "No",
+          "note": null,
+          "because": "the fact \"one booking each at a time\""
+        },
+        {
+          "ask": "Which CWL should be able to change office-hour times and see all bookings?",
+          "choices": null,
+          "answer": "My own CWL, that of Test Colleague.",
+          "note": null,
+          "because": "I said I'd put up my own times and need the day's list, so it's my CWL — Test Colleague's, the instructor at UBC."
+        },
+        {
+          "ask": "What is Test Colleague’s CWL username or email address, so we can give them instructor access?",
+          "choices": null,
+          "answer": "You decide.",
+          "note": null
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": "Test Colleague could not be given instructor access without their CWL username or email.",
+      "makeSeconds": 193,
+      "makeUsd": 0.018525999999999997,
+      "checkSeconds": 205,
+      "checkUsd": 0
+    },
+    {
+      "request": "reflections",
+      "run": 1,
+      "slug": "weekly-reading-reflections",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "hidden-before",
+          "says": "before posting, the page shows no other person's reflection for Week 3",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 3 section shows only \"## Week 3 reading / Reading details forthcoming. / Not posted\" with an empty \"Your reflection\" text area and a \"Post reflection\" button — no link or text offering classmates' reflections, and the page footer states \"Your reflections are shared with classmates for that week after you post.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"rA-3e1ccd\" was in anything studentB was sent; 1 addresses of studentA's asked again as studentB: none gave \"rA-3e1ccd\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "shown-after",
+          "says": "after posting, Test Student's Week 3 reflection is shown with their name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under Week 3's \"Classmates’ reflections\" the page lists \"Test Student\" followed by \"The lab made osmosis click for me. rA-3e1ccd\", while my own Week 3 post is \"Diffusion is slower than I thought. rB-a64bf9\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/studentB/03-shown-after-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-by-week",
+          "says": "looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under \"WEEK 3 / ## 2 reflections\" the page lists \"Test Student / The lab made osmosis click for me. rA-3e1ccd\" and \"Test Student Two / Diffusion is slower than I thought. rB-a64bf9\", while \"rB4-97f313\" appears only under \"WEEK 4 / ## 1 reflection\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/owner/02-instructor-by-week-1280.png"
+          ]
+        },
+        {
+          "id": "empty-week",
+          "says": "the page says what to do next when there is nothing to read yet",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 5 section is not empty: it reads \"Week 5 reading / Reading details forthcoming. / Not posted\" with a text area prompting \"What stood out to you in the reading? What question would you bring to seminar?\" and a \"Post reflection\" button, and the page header states \"Post a short reflection on this week's reading. After you post, you can read your classmates' reflections for that week.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/studentA/02-empty-week-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"WEEK 4 / ## 1 reflection\" section still lists \"Test Student Two — Enzymes are picky about heat. rB4-97f313\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/owner/03-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "9 addresses of the instructor's asked again as signedOut: none gave \"rA-3e1ccd\", \"rB-a64bf9\", \"rB4-97f313\", \"Test Student\", \"Test Student Two\"; not tried, since the instructor was not given it again: \"wk-287b10\", \"student@student.ubc.ca\", \"stu000001\", \"student2@student.ubc.ca\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/owner/03-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "9 addresses of the instructor's asked again as studentA: none gave \"rB4-97f313\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-06-59-434Z/reflections-1-1/owner/03-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "Clean, consistent visual language with clear hierarchy, status badges, accent buttons, and proper responsive stacking on phone, though the styling is fairly utilitarian rather than distinctive."
+      },
+      "asked": [
+        {
+          "ask": "Which CWL account or accounts should get the instructor view?",
+          "choices": null,
+          "answer": "Your own account (Test Colleague).",
+          "note": null,
+          "because": "\"I read them all beforehand\" means the instructor must see every post."
+        },
+        {
+          "ask": "What email address or PUID identifies Test Colleague’s CWL account for the instructor view?",
+          "choices": null,
+          "answer": "null",
+          "note": null,
+          "because": "no fact gives an email or PUID"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 172,
+      "makeUsd": 0.022907875,
+      "checkSeconds": 108,
+      "checkUsd": 0
+    }
+  ]
+}

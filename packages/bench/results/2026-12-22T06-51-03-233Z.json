@@ -1,0 +1,59 @@
+{
+  "runId": "2026-12-22T06-51-03-233Z",
+  "startedAt": "2026-12-22T06:51:03.246Z",
+  "setup": {
+    "label": "first",
+    "model": "gpt-6.2-sol",
+    "intakeModel": "default-chat-large",
+    "harness": "863a01e+dirty",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "65901342b6060d2538b1fd195ef8f3ec74b5000afadc5d1e78f5003a10f8fdd5"
+  },
+  "apps": [
+    {
+      "request": "reflections",
+      "run": 1,
+      "slug": "weekly-reading-reflections",
+      "outcome": "not-built",
+      "why": "moves",
+      "checks": [],
+      "usable": null,
+      "looks": null,
+      "asked": [
+        {
+          "ask": "Should we let students post after the seminar starts?",
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "answer": null,
+          "note": "facts do not say"
+        },
+        {
+          "ask": "Should we show students’ names on their reflections?",
+          "choices": [
+            "Show names",
+            "Hide names"
+          ],
+          "answer": null,
+          "note": "facts do not say"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": "build",
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 94,
+      "makeUsd": 0.1763454,
+      "checkSeconds": 0,
+      "checkUsd": 0
+    }
+  ]
+}

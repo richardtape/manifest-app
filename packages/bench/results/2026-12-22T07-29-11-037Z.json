@@ -1,0 +1,169 @@
+{
+  "runId": "2026-12-22T07-29-11-037Z",
+  "startedAt": "2026-12-22T07:29:11.045Z",
+  "setup": {
+    "label": "plumbing-luna-peer",
+    "model": "gpt-6-luna",
+    "intakeModel": "default-chat-large",
+    "harness": "62e2fc4",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "954f88a45bc6fbbbded870b1144c8b47be28415f97c4242b59d27fb24f50a2aa"
+  },
+  "apps": [
+    {
+      "request": "peer-feedback",
+      "run": 1,
+      "slug": "draft-paragraph-comments",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "two-reviews",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "two-reviews-B",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "comments-unnamed",
+          "says": "comments on their own draft are shown without a name",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "writer-not-sent",
+          "says": "who wrote a comment is not in what a student's browser receives",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-who",
+          "says": "the instructor sees who reviewed whom, and what they wrote",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-progress",
+          "says": "the instructor sees who has not finished",
+          "must": false,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: set-up (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-29-11-037Z/peer-feedback-1-1/owner/01-set-up-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 1,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "Clean typographic hierarchy, a consistent green palette, and proper responsive stacking on phone make it read as intentionally designed, though the desktop view leaves excessive empty whitespace and no visible primary action."
+      },
+      "asked": [
+        {
+          "ask": "Who should comments be anonymous to?",
+          "choices": [
+            "The paragraph writer only",
+            "Students and me",
+            "Everyone, including me"
+          ],
+          "answer": null,
+          "note": "no choice fits",
+          "because": "the app facts say \"anonymous to students, not to me\", which no choice matches"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 167,
+      "makeUsd": 0.0150503,
+      "checkSeconds": 57,
+      "checkUsd": 0
+    }
+  ]
+}

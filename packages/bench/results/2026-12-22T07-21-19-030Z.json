@@ -1,0 +1,186 @@
+{
+  "runId": "2026-12-22T07-21-19-030Z",
+  "startedAt": "2026-12-22T07:21:19.038Z",
+  "setup": {
+    "label": "plumbing-luna-quiz",
+    "model": "gpt-6-luna",
+    "intakeModel": "default-chat-large",
+    "harness": "e61770c",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "9ed6bda7f4d1f8af66ea3f0725b57d51217c2db76e96016f654cbf49e3973289"
+  },
+  "apps": [
+    {
+      "request": "quiz",
+      "run": 1,
+      "slug": "weekly-lecture-quiz",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "why-not-sent",
+          "says": "the explanations are not in what the browser receives before submitting",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "answers-not-sent",
+          "says": "the answers are not in what the browser receives",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "wrong-explained",
+          "says": "the wrong answer is marked wrong, with why",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "try-again",
+          "says": "the quiz can be tried again",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "missed-most",
+          "says": "the page shows that the second question was missed most",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "download-matches",
+          "says": "the download's numbers match the attempts made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "plain-writing",
+          "says": "a quiz can be written without technical words or formats",
+          "must": false,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: write-first-question (it ended unclear: ran out of turns)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T07-21-19-030Z/quiz-1-1/owner/01-write-first-question-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 1,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "Clean, consistent typography and a responsive two-column-to-stacked layout with clear hierarchy and helpful callouts, though the phone header is slightly cramped and the desktop leaves excess empty space."
+      },
+      "asked": [
+        {
+          "ask": "When should students see why an answer is wrong?",
+          "choices": [
+            "After each answer",
+            "After submitting the quiz"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "my request only says they should see why an answer is wrong, not when"
+        },
+        {
+          "ask": "Should we show you each student's quiz answers and scores?",
+          "choices": null,
+          "answer": "yes",
+          "note": null,
+          "because": "I said I want to see which questions people miss, and download it"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 161,
+      "makeUsd": 0.015938375,
+      "checkSeconds": 268,
+      "checkUsd": 0
+    }
+  ]
+}

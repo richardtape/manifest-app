@@ -541,4 +541,34 @@ the answer and its note, "no choice fits" marked** (added 2026-12-21). Under the
 
 ## What executing this plan found
 
-*(filled in as it runs)*
+*(2026-12-21 to 22, by the builder. `manifest-coord` ran out of context at about 23:50; what it would have been told is here.)*
+
+**The checker met its bar**, 2026-12-22 03:43: 72 of 72, `qwen4-35b-a3b`, checks at `10133cc` (`packages/bench/README.md` has the table). Its first
+full try, 01:55, did not: the misses were ours (README). No `says`, request or fact was changed. One assert was added under a sentence already
+approved: `not-sent-before-A`.
+
+**The first real apps, one of each, on `gpt-6-luna` (2 to 3 minutes and about 2¢ each):**
+
+| Request | Must and other checks | Why |
+|---|---|---|
+| reflections | 8 of 8 | |
+| booking | 2 of 10 | a student can hold two bookings; nothing cancels one. Neither rule was in the request, and our product never asked |
+| quiz | 0 of 11 | the "right answer" buttons are not grouped, so choice 1 is always right; saving says nothing |
+| peer-feedback | 0 of 10 | the page's scripts use `await` at the top level without `type="module"`: nothing runs, nobody can sign in |
+
+One of each is not a rate. Our product called all four finished.
+
+**On `gpt-6.2-sol`, reflections, 0 of 2 built.** After the sign-in specialist, the lead answers `done` with nothing committed. Cause (shown by replay, 6 of
+12 and 6 of 15 before, 0 of 7 and 0 of 7 after): `movesOf` (`packages/server/src/runtime/tool.ts`) puts each move's `kind` last, so the first field
+written picks the move, and only `done` starts with `line`. The second try then wrote one answer for 9 minutes, 51,107 tokens, 0.54 USD: our client
+sets no output limit, and deleting the project did not end the stream. **Both changes wait for Rich**, and the Sol baseline with them.
+
+**For the plans that follow:**
+- **B (the agent tries its own app):** opening the page once and reading the browser's errors would have caught peer-feedback; pressing each control once, the
+  quiz. `tab.ts`, `choices.ts` and `checker.ts` are usable as they are. What confused the model is what a page shows only by a class, brief messages, pages
+  from before a change, and being told to stop short of a press.
+- **C (skills):** candidates, each seen once: radios of one question share a name; a page script with top-level `await` is a module; say so after every save;
+  ask what the rules are (how many at once, can it be undone) before planning.
+- **D (Luna against Sol):** hold until the lead's fix lands. A void costs a remake. The plan's `run.ts join` does not exist, and its intake limit should be 120.
+- **E (a page to see it all):** the report says why the stand-in instructor answered as it did, and what each set-up step said.
+- **Platform:** UBC's gateway answers 503 from nginx, before LiteLLM, after about a dozen requests in quick succession; our product goes through the same door.

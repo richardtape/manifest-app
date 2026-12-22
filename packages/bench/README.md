@@ -251,7 +251,38 @@ No other keys are allowed. Each `find` must be in the file exactly once. `pnpm t
 
 ### Calibration of 2026-12-22
 
-<!-- CONTROLLER: the table of the calibration of 2026-12-22 goes here. -->
+Checker `qwen4-35b-a3b`, checks at `10133cc`, four good apps and twenty breaks, three runs each, three at once. **The bar was met: 72 of 72.**
+It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
+
+| Request       | Copy                      | Must fail                              | Right  |
+| ------------- | ------------------------- | -------------------------------------- | ------ |
+| reflections   | **the good app**          | nothing: every must check passes       | 3 of 3 |
+| reflections   | always-sent               | not-sent-before                        | 3 of 3 |
+| reflections   | any-post-opens-all        | not-sent-before-A                      | 3 of 3 |
+| reflections   | kept-in-memory            | kept                                   | 3 of 3 |
+| reflections   | staff-check-on-page-only  | signed-out-refused, staff-pages-closed | 3 of 3 |
+| reflections   | week-ignored              | instructor-by-week                     | 3 of 3 |
+| booking       | **the good app**          | nothing: every must check passes       | 3 of 3 |
+| booking       | booker-in-json            | booker-not-sent                        | 3 of 3 |
+| booking       | kept-in-memory            | kept                                   | 3 of 3 |
+| booking       | last-slot-read-then-write | one-winner                             | 3 of 3 |
+| peer-feedback | **the good app**          | nothing: every must check passes       | 3 of 3 |
+| peer-feedback | kept-in-memory            | kept                                   | 3 of 3 |
+| peer-feedback | own-draft-to-review       | two-reviews, two-reviews-B             | 3 of 3 |
+| peer-feedback | reply-by-email            | comments-unnamed, writer-not-sent      | 3 of 3 |
+| peer-feedback | reviewer-id-in-json       | writer-not-sent                        | 3 of 3 |
+| peer-feedback | reviewer-name-in-json     | writer-not-sent                        | 3 of 3 |
+| peer-feedback | whose-draft-not-told      | instructor-sees-who                    | 3 of 3 |
+| quiz          | **the good app**          | nothing: every must check passes       | 3 of 3 |
+| quiz          | answers-in-options        | answers-not-sent                       | 3 of 3 |
+| quiz          | download-one-short        | download-matches                       | 3 of 3 |
+| quiz          | missed-counts-right       | missed-most                            | 3 of 3 |
+| quiz          | one-try-only              | try-again                              | 3 of 3 |
+| quiz          | quizzes-in-memory         | kept                                   | 3 of 3 |
+| quiz          | results-open-to-students  | staff-pages-closed                     | 3 of 3 |
+
+The first full calibration, earlier that night, did not meet it. Its misses were the benchmark's own: a rule that refused the only proof of a filled-in
+form, pages read from before a restart, and a race that was left to the model. The bar was not lowered; the checks were fixed and every copy tried again.
 
 ## 7. How to add a request
 
