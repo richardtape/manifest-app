@@ -224,13 +224,13 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     })
   const state = (
     conversation: Partial<Conversation>,
-    plan: { version: number; plan: PlanView } | null = null,
+    plan: { version: number; plan: PlanView; smaller?: boolean } | null = null,
   ) =>
     say({
       kind: 'state',
       conversation: { ...CONVERSATION, ...conversation, byName: ME.displayName },
       intake: INTAKE,
-      plan,
+      plan: plan === null ? null : { smaller: false, ...plan },
       round: null,
       thread: [],
       piece: null,
@@ -292,6 +292,96 @@ const press = (button: HTMLElement) =>
 const referenceIn = (notice: HTMLElement) =>
   /quote ([0-9A-F]{4}-[0-9A-F]{4})\./.exec(notice.textContent ?? '')?.[1]
 const step = (text: string) => screen.getByText(text).closest('li')!.className
+
+/** The words Rich approved, 2026-12-21, whole. */
+const WRITING =
+  "Our usual model can't be reached just now, so a smaller one is writing this. It may take a few minutes."
+const WROTE =
+  "A smaller model wrote this plan, because our usual one couldn't be reached. Read it a little more closely than you would."
+const STOPPED =
+  "The smaller model we're using just now stopped before it finished. Nothing is lost. Try again now, or come back later: our usual one may be back."
+
+describe('a smaller model writing the plan (the slower model, Task 2)', () => {
+  const writing = (smaller: boolean): Progress => ({
+    kind: 'step',
+    step: 'writing',
+    state: 'now',
+    ...(smaller ? { smaller } : {}),
+  })
+  const none = () => {
+    for (const sentence of [WRITING, WROTE, STOPPED])
+      expect(screen.queryByText(sentence)).toBeNull()
+  }
+
+  it('the first sentence while it is written, the second once it is, and never on the usual model', async () => {
+    const s = stage()
+    await open(s)
+    s.state({ state: 'planning' })
+    s.say(writing(false))
+    none()
+    s.say(writing(true))
+    expect(screen.getByRole('status').textContent).toBe(WRITING)
+    expect(machineryIn(text())).toEqual([])
+    // Still at work: the step has not begun again.
+    expect(step(words.steps.writing)).toContain('mf-step--now')
+    s.say({ kind: 'step', step: 'writing', state: 'done' })
+    s.state({ state: 'plan-ready' }, { version: 1, plan: PLAN, smaller: true })
+    expect(screen.queryByText(WRITING)).toBeNull()
+    expect(screen.getByText(WROTE)).toBeTruthy()
+    expect(machineryIn(text())).toEqual([])
+    // Corrected by the usual one: gone, while it is written and after.
+    s.state({ state: 'planning' }, { version: 1, plan: PLAN, smaller: true })
+    s.say(writing(false))
+    none()
+    s.state({ state: 'plan-ready' }, { version: 2, plan: PLAN, smaller: false })
+    none()
+  })
+
+  it('after a reload the plan still says it, and to another member', async () => {
+    for (const personId of [ME.id, '99999999-9999-4999-8999-999999999999']) {
+      const s = stage()
+      await open(s)
+      s.state(
+        { state: 'plan-ready', personId },
+        { version: 1, plan: PLAN, smaller: true },
+      )
+      expect(screen.getByText(WROTE)).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it.each(['MODEL_STALLED', 'MODEL_TOO_LONG'])(
+    'stopped on it (%s): its own card, with Try again; on the usual model, today’s',
+    async (code) => {
+      const s = stage()
+      await open(s)
+      s.state({ state: 'planning' })
+      s.say({ kind: 'refusal', code, reference: '0000-0C01', smaller: true })
+      const card = screen.getByRole('alert')
+      expect(within(card).getByText(STOPPED)).toBeTruthy()
+      expect(machineryIn(text())).toEqual([])
+      await press(within(card).getByRole('button', { name: 'Try again' }))
+      expect(s.called('plan')).toEqual([['c-1']])
+      s.say({ kind: 'refusal', code, reference: '0000-0C02' })
+      none()
+      expect(screen.getByRole('alert')).toBeTruthy()
+    },
+  )
+
+  it('any other refusal keeps its own words', async () => {
+    const s = stage()
+    await open(s)
+    s.state({ state: 'planning' })
+    s.say({
+      kind: 'refusal',
+      code: 'MODEL_UNREACHABLE',
+      reference: '0000-0C01',
+      smaller: true,
+    })
+    none()
+    expect(screen.getByText(words.plan.couldntWrite)).toBeTruthy()
+  })
+})
 
 describe('from Make it to the plan (moment 4 → 5)', () => {
   it('once Making it’s replay is done, the plan is asked for, once', async () => {

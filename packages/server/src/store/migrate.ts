@@ -24,11 +24,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   name, is a new table, which `schema.sql` makes; filled here from the members kept now.
  * - 11: 6836-BFB8. `problems` gains `reason`, why a model's answer was refused, in our words; a
  *   problem kept before has none.
+ * - 12: the slower model. `plans` gains `written_by`, `smaller` when the smaller model wrote it; a plan
+ *   kept before says nothing.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 11
+export const VERSION = 12
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -80,6 +82,12 @@ export function migrate(db: DatabaseSync, schema: string): void {
     const columns = db.prepare('pragma table_info(problems)').all() as { name: string }[]
     if (!columns.some((column) => column.name === 'reason'))
       db.exec('alter table problems add column reason text')
+  }
+  if (version < 12) {
+    // A new file's plans already have it (schema.sql); version 11's do not.
+    const columns = db.prepare('pragma table_info(plans)').all() as { name: string }[]
+    if (!columns.some((column) => column.name === 'written_by'))
+      db.exec('alter table plans add column written_by text')
   }
   if (version < VERSION) db.exec(`pragma user_version = ${VERSION}`)
 }

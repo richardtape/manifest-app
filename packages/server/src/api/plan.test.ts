@@ -13,7 +13,7 @@ import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { openStore, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
-import { createHub, type Hub } from './events.js'
+import { createHub, stateFrame, type Hub } from './events.js'
 import type { Progress } from './progress.js'
 import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
 
@@ -349,6 +349,109 @@ function gatewayModel(calls: { fallback: boolean; answer: unknown }[]) {
 }
 const heardSetUp = (calls: { fallback: boolean; answer: unknown }[]) =>
   setUp(never(), {}, undefined, 'default-chat', gatewayModel(calls))
+
+describe('a plan a smaller model writes says so (the slower model, Task 2)', () => {
+  /** What any page that opens the conversation now is told first: whoever reads it, whenever. */
+  const opened = (s: Setup, id: string) => {
+    const frame = stateFrame(s.store, s.store.conversationById(id)!, s.hub.busy)
+    return frame.kind === 'state' ? frame.plan : undefined
+  }
+
+  it('while it is written, before a word of it has come, and to a page that opens meanwhile', async () => {
+    let finish!: (plan: unknown) => void
+    const writing = new Promise<unknown>((resolve) => (finish = resolve))
+    const s = await heardSetUp([{ fallback: true, answer: () => writing }])
+    const { id } = made(s)
+    const answered = post(s, id, 'plan')
+    const NOW = { kind: 'step', step: 'writing', state: 'now', smaller: true }
+    await vi.waitFor(() => expect(s.hub.working(id)).toEqual([NOW]))
+    finish(PLAN)
+    const { frames, state } = await answered
+    expect(frames).toContainEqual(NOW)
+    // Written: the step says nothing more, and the plan says it from here.
+    expect(s.hub.working(id)).toEqual([])
+    expect(frames).toContainEqual({ kind: 'step', step: 'writing', state: 'done' })
+    expect(state?.plan).toMatchObject({ version: 1, smaller: true })
+    // A reload, or another member: read from the store alone.
+    expect(opened(s, id)).toMatchObject({ version: 1, smaller: true })
+  })
+
+  it('the usual model: no frame and no plan says it; a correction it writes takes it away', async () => {
+    const s = await heardSetUp([
+      { fallback: true, answer: PLAN },
+      { fallback: false, answer: CORRECTED },
+    ])
+    const { id } = made(s)
+    await post(s, id, 'plan')
+    expect(opened(s, id)).toMatchObject({ version: 1, smaller: true })
+    const corrected = await post(s, id, 'plan/correction', {
+      correction: 'My TA should see everything too.',
+    })
+    expect(corrected.state?.plan).toMatchObject({ version: 2, smaller: false })
+    expect(corrected.frames.filter((f) => f.kind === 'step' && f.smaller)).toEqual([])
+    expect(opened(s, id)).toMatchObject({ version: 2, smaller: false })
+  })
+
+  it('answered twice, the smaller one refused and the usual one used: the plan is the usual one’s, and the step stops saying it', async () => {
+    const s = await setUp(never(), {}, undefined, 'default-chat', (heard) => ({
+      async complete(_agent, schema) {
+        heard.onHeaders?.({ fallback: true })
+        heard.onHeaders?.({ fallback: false })
+        return schema.parse(PLAN)
+      },
+    }))
+    const { id } = made(s)
+    const { frames, state } = await post(s, id, 'plan')
+    const writing = frames.filter((f) => f.kind === 'step' && f.step === 'writing')
+    expect(
+      writing.map((f) => f.kind === 'step' && [f.state, f.smaller === true]),
+    ).toEqual([
+      ['now', false],
+      ['now', true],
+      ['now', false],
+      ['done', false],
+    ])
+    expect(state?.plan).toMatchObject({ smaller: false })
+  })
+
+  it('stopped on it: the refusal says so; stopped with no headers, it does not', async () => {
+    const stall = (fallback: boolean | null) =>
+      new ModelError('MODEL_STALLED', null, RECEIVED, null, null, null, fallback)
+    const s = await heardSetUp([
+      { fallback: true, answer: stall(true) },
+      { fallback: false, answer: stall(false) },
+      { fallback: false, answer: stall(null) },
+    ])
+    const { id } = made(s)
+    expect((await post(s, id, 'plan')).refusal).toEqual({
+      kind: 'refusal',
+      code: 'MODEL_STALLED',
+      reference: expect.any(String),
+      smaller: true,
+    })
+    for (let i = 0; i < 2; i++)
+      expect((await post(s, id, 'plan')).refusal).toEqual({
+        kind: 'refusal',
+        code: 'MODEL_STALLED',
+        reference: expect.any(String),
+      })
+  })
+
+  it('an app planned on the on-campus model by choice is no fallback: never said', async () => {
+    const s = await setUp(
+      never(),
+      offering(['default-chat-onprem', 'default-embed']),
+      undefined,
+      'default-chat-large',
+      gatewayModel([{ fallback: false, answer: PLAN }]),
+    )
+    const { id } = made(s)
+    const { frames, state } = await post(s, id, 'plan')
+    expect(s.asked).toEqual(['default-chat-onprem'])
+    expect(state?.plan).toMatchObject({ smaller: false })
+    expect(JSON.stringify(frames)).not.toContain('"smaller":true')
+  })
+})
 
 describe('planning is traced under its conversation (the slower model, Task 1)', () => {
   it('a whole call, and a stalled one, each with whether the fallback answered', async () => {
@@ -1030,6 +1133,12 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     s.tokens.put(change.id, TOKEN)
     return s.store.setState(change.id, state)
   }
+
+  it('the slower model: a change’s plan says it too', async () => {
+    const s = await heardSetUp([{ fallback: true, answer: CHANGE }])
+    const { id } = changing(s)
+    expect((await post(s, id, 'plan')).state?.plan).toMatchObject({ smaller: true })
+  })
 
   async function planned(
     model = scripted({ change: [CHANGE] }),

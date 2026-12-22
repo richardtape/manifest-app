@@ -170,6 +170,7 @@ export function publishRefusal(
     allowance,
     requestId = null,
     reason = null,
+    smaller = false,
   }: {
     conversation: Conversation
     code: string
@@ -177,6 +178,7 @@ export function publishRefusal(
     allowance?: Allowance | undefined
     requestId?: string | null
     reason?: string | null
+    smaller?: boolean
   },
   write?: (line: string) => void,
 ): string {
@@ -198,6 +200,7 @@ export function publishRefusal(
     code,
     reference,
     ...(allowance === undefined ? {} : { allowance }),
+    ...(smaller ? { smaller } : {}),
   })
   return reference
 }

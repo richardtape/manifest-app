@@ -11,6 +11,9 @@ export type { AskedQuestion, Run, RunDetail, RunStatus } from './runs.js'
 
 export type Sender = 'person' | 'we'
 
+/** Which model wrote a plan, when it was not our usual one (the slower model). */
+export type PlanBy = 'smaller' | null
+
 /** What a person was shown a support reference for (Decision 11). */
 export interface Problem {
   reference: string
@@ -143,9 +146,11 @@ export interface Store extends KeepingStatements, MintedStatements, AssessmentSt
   /** `body` is our structured JSON. */
   addMessage(conversationId: string, from: Sender, body: unknown): void
   listMessages(conversationId: string): { from: Sender; body: unknown; at: string }[]
-  /** Answers the plan's version: 1, 2, 3… */
-  savePlan(conversationId: string, plan: unknown): number
-  latestPlan(conversationId: string): { version: number; plan: unknown } | undefined
+  /** Answers the plan's version: 1, 2, 3… `by`: `smaller` when the fallback wrote it. */
+  savePlan(conversationId: string, plan: unknown, by?: PlanBy): number
+  latestPlan(
+    conversationId: string,
+  ): { version: number; plan: unknown; by: PlanBy } | undefined
   /**
    * THE PLAN AGREED ON AN APP (F5 Task 9): the version the person's latest *Yes* named, on any of
    * their conversations on it (a first build's, or a change's since). Theirs alone. `before` (an

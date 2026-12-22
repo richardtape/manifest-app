@@ -42,11 +42,16 @@ export interface Work {
    * reference. Anything unexpected is ours, said as INTERNAL, with its stack to the output.
    * The conversation stays where it was, so the person can carry on. A round of work (F3)
    * passes no first step: its steps travel whole in its `RoundView`, never as step frames.
+   * `by` says whether the smaller model is doing the step now at work: its frame is said again, so
+   * a page open now, or opened meanwhile, reads it (the slower model).
    */
   run(
     conversation: Conversation,
     first: StepKey | null,
-    work: (next: (key: StepKey) => void) => Promise<ConversationState | undefined>,
+    work: (
+      next: (key: StepKey) => void,
+      by: (smaller: boolean) => void,
+    ) => Promise<ConversationState | undefined>,
   ): void
   moveTo(conversation: Conversation, state: ConversationState): Conversation
 }
@@ -69,8 +74,19 @@ export function createWork(
    * from inside itself (Decision 11), and its end must never free the round's claim. The hub
    * keeps them, so the line and the state frame see work in flight (F4).
    */
-  const step = (id: string, key: StepKey | null, state: 'now' | 'done' | 'halted') => {
-    if (key !== null) hub.publish(id, { kind: 'step', step: key, state })
+  const step = (
+    id: string,
+    key: StepKey | null,
+    state: 'now' | 'done' | 'halted',
+    smaller = false,
+  ) => {
+    if (key !== null)
+      hub.publish(id, {
+        kind: 'step',
+        step: key,
+        state,
+        ...(smaller ? { smaller } : {}),
+      })
   }
   const moveTo = (conversation: Conversation, state: ConversationState) => {
     const moved = store.setState(conversation.id, state)
@@ -95,13 +111,20 @@ export function createWork(
     run(conversation, first, work) {
       const claim = hub.claim(conversation.id)
       let current = first
+      let smallerNow = false
       step(conversation.id, current, 'now')
       const next = (key: StepKey) => {
         step(conversation.id, current, 'done')
         current = key
+        smallerNow = false
         step(conversation.id, current, 'now')
       }
-      void work(next)
+      const by = (smaller: boolean) => {
+        if (smaller === smallerNow) return
+        smallerNow = smaller
+        step(conversation.id, current, 'now', smaller)
+      }
+      void work(next, by)
         .then(
           (state) => {
             step(conversation.id, current, 'done')
@@ -125,6 +148,7 @@ export function createWork(
                   ? error.requestId
                   : null,
               reason: error instanceof ModelError ? error.reason : null,
+              smaller: error instanceof ModelError && error.fallback === true,
             })
           },
         )

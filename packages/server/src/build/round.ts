@@ -1724,10 +1724,11 @@ export function createRounds(deps: RoundDeps): Rounds & {
       if (error.code === 'MODEL_UNREACHABLE')
         return needs({ kind: 'unreachable', what: 'model' }, error.code, error.requestId)
       // Carry on re-asks, as from unreachable: a stall is never asked again by itself.
+      const smaller = error.fallback === true
       if (error.code === 'MODEL_STALLED')
-        return needs({ kind: 'stalled', why: 'quiet' }, error.code)
+        return needs({ kind: 'stalled', why: 'quiet', smaller }, error.code)
       if (error.code === 'MODEL_TOO_LONG')
-        return needs({ kind: 'stalled', why: 'ceiling' }, error.code)
+        return needs({ kind: 'stalled', why: 'ceiling', smaller }, error.code)
       return needs(
         { kind: 'refused', code: error.code },
         error.code,

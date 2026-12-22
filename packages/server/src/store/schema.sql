@@ -45,6 +45,7 @@ create table if not exists plans (
   version integer not null,
   body text not null,
   at text not null,
+  written_by text,                     -- 'smaller' when the smaller model wrote it, our usual one unreachable; else null
   primary key (conversation_id, version)
 );
 

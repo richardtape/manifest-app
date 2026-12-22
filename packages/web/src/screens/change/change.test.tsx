@@ -274,7 +274,7 @@ function stage(
       kind: 'state',
       conversation: { ...CONVERSATION, byName: ME.displayName, ...conversation },
       intake: INTAKE,
-      plan: extra.plan ?? null,
+      plan: extra.plan == null ? null : { ...extra.plan, smaller: false },
       round: null,
       thread: [],
       piece: extra.piece === undefined ? PIECE : extra.piece,

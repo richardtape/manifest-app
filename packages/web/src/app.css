@@ -463,6 +463,10 @@
   max-width: 760px;
 }
 
+.plan-wait__smaller {
+  margin-top: var(--space-5);
+}
+
 /* Moment 5: the plan, and the decision beside it (the prototype's Draft). */
 .plan {
   display: flex;

@@ -59,7 +59,15 @@ export function planRefused(
   allowance: Allowance | undefined,
   now: Date,
   timeZone: string | undefined,
+  /** The slower model: the smaller one was writing it when it stopped. */
+  smaller = false,
 ): Said {
+  if (smaller && (code === 'MODEL_STALLED' || code === 'MODEL_TOO_LONG'))
+    return {
+      words: words.stalled.smaller(words.describe.tryAgain),
+      tone: 'attention',
+      button: 'tryAgain',
+    }
   switch (code) {
     case 'MODEL_BUDGET_EXHAUSTED': {
       if (allowance === undefined) return COULDNT_WRITE
@@ -147,11 +155,12 @@ export function PlanScreen({
    * agreed for it, and only an owner's Stop.
    */
   theirs?: Theirs
-  plan: { version: number; plan: PlanView } | null
+  plan: { version: number; plan: PlanView; smaller: boolean } | null
   /** F4: the piece of work; a change's plan shows only what changes. */
   piece?: PieceView | null
   steps: Step[]
-  refusal: { code: string; reference: string; allowance?: Allowance } | undefined
+  refusal:
+    { code: string; reference: string; allowance?: Allowance; smaller?: true } | undefined
   expire: () => void
   now: () => Date
   timeZone: string | undefined
@@ -347,7 +356,13 @@ export function PlanScreen({
     const said =
       context === 'agree'
         ? COULDNT_SAVE
-        : planRefused(refusal.code, refusal.allowance, now(), timeZone)
+        : planRefused(
+            refusal.code,
+            refusal.allowance,
+            now(),
+            timeZone,
+            refusal.smaller === true,
+          )
     // On the stream, what failed is the state's own work: agreeing, or writing (which carries
     // on a correction our server already holds).
     setNotice({
@@ -406,12 +421,22 @@ export function PlanScreen({
         <h1 className="page-title">{name}</h1>
         <StartedBy theirs={theirs} />
         {noticeCard}
-        <LiveSteps
-          steps={(['reading', 'writing'] as const).map((key) => ({
-            text: words.steps[key],
-            state: stateOf(key),
-          }))}
-        />
+        <div>
+          <LiveSteps
+            steps={(['reading', 'writing'] as const).map((key) => ({
+              text: words.steps[key],
+              state: stateOf(key),
+            }))}
+          />
+          {/* Always there, so a screen reader says the sentence as it comes. */}
+          <div role="status">
+            {steps.some((s) => s.state === 'now' && s.smaller === true) ? (
+              <div className="plan-wait__smaller">
+                <p className="body-lead">{words.plan.smallerWriting}</p>
+              </div>
+            ) : null}
+          </div>
+        </div>
         {theirs !== null && theirs.mayStop && change ? (
           <div>
             <Button kind="secondary" onClick={leave}>
@@ -460,6 +485,7 @@ export function PlanScreen({
         <StartedBy theirs={theirs} />
         <h2 className="moment">{change ? words.change.planTitle : words.plan.title}</h2>
         {theirs === null ? <p className="body-lead">{words.plan.lead}</p> : null}
+        {plan.smaller ? <p className="body-lead">{words.plan.smallerWrote}</p> : null}
         {noticeCard}
         {rows}
         {/* Said only when something is left as agreed: never about nothing. */}

@@ -88,6 +88,9 @@ export const words = {
     quiet: 'Our model stopped answering before it finished. Nothing is lost.',
     ceiling:
       "Our model's answer went on far longer than any should, so we stopped it. Nothing is lost.",
+    /** Rich (2026-12-21): either, while the smaller model answers for our usual one; `press` is the card's own button. */
+    smaller: (press: string) =>
+      `The smaller model we're using just now stopped before it finished. Nothing is lost. ${press} now, or come back later: our usual one may be back.`,
   },
   signOut: {
     title: 'Sign out',
@@ -267,6 +270,11 @@ export const words = {
       whoGetsIn: 'Who gets in',
       ai: 'AI',
     },
+    /** Rich's (2026-12-21): our usual model unreachable, so a smaller one writes it; and has written it. */
+    smallerWriting:
+      "Our usual model can't be reached just now, so a smaller one is writing this. It may take a few minutes.",
+    smallerWrote:
+      "A smaller model wrote this plan, because our usual one couldn't be reached. Read it a little more closely than you would.",
     /** Rich's (2026-09-27): a row a correction changed. */
     changed: 'Changed',
     assumedTitle: 'Things we assumed',

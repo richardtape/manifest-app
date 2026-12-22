@@ -2563,6 +2563,33 @@ describe('the slower model: known at the headers', () => {
   })
 })
 
+describe('a round that stopped on the smaller model says so (the slower model, Task 2)', () => {
+  it.each([
+    ['MODEL_STALLED', true, 'quiet', true],
+    ['MODEL_TOO_LONG', true, 'ceiling', true],
+    ['MODEL_STALLED', false, 'quiet', false],
+    // No headers ever came: never guessed, though the round fell back before.
+    ['MODEL_STALLED', null, 'quiet', false],
+  ] as const)('%s, its headers saying %s', async (code, fallback, why, smaller) => {
+    const received = { chars: 12, firstWordMs: 5, ms: 90, longestQuietMs: 85 }
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('server.js'),
+          new ModelError(code, null, received, null, null, null, fallback),
+        ],
+      },
+      fallback: () => fallback !== false,
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'stalled', why, smaller })
+    // Two fallbacks in one round: said once.
+    expect(said(h, id).filter((m) => m.kind === 'fallback')).toHaveLength(
+      fallback === false ? 0 : 1,
+    )
+  })
+})
+
 describe('a stall (F5 Decision 14, Review Focus 2)', () => {
   const RECEIVED: Received = {
     chars: 2_354,
@@ -2586,7 +2613,7 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
         autoBuild: true,
       })
       await untilStatus(h, id, 'needs-you')
-      expect(viewOf(h, id)?.needs).toEqual({ kind: 'stalled', why })
+      expect(viewOf(h, id)?.needs).toEqual({ kind: 'stalled', why, smaller: false })
       expect(viewOf(h, id)?.reference).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
       expect(models(h, id).at(-1)).toEqual({
         kind: 'model',
@@ -2737,7 +2764,11 @@ describe('a stall (F5 Decision 14, Review Focus 2)', () => {
         }),
     })
     await untilStatus(h, id, 'needs-you')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'stalled', why: 'quiet' })
+    expect(viewOf(h, id)?.needs).toEqual({
+      kind: 'stalled',
+      why: 'quiet',
+      smaller: false,
+    })
     expect(JSON.stringify(dumpAll(h.file))).not.toContain(SENTINEL)
     expect(JSON.stringify(h.frames)).not.toContain(SENTINEL)
     // Two whole answers that were not moves (one asked twice), then one cut short.

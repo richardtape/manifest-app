@@ -86,11 +86,13 @@ export function intakeOf(store: Store, conversationId: string): Intake {
 export function planOf(
   store: Store,
   conversationId: string,
-): { version: number; plan: PlanView } | null {
+): { version: number; plan: PlanView; smaller: boolean } | null {
   const latest = store.latestPlan(conversationId)
   if (latest === undefined) return null
   const parsed = Plan.safeParse(latest.plan)
-  return parsed.success ? { version: latest.version, plan: parsed.data } : null
+  return parsed.success
+    ? { version: latest.version, plan: parsed.data, smaller: latest.by === 'smaller' }
+    : null
 }
 
 /** A correction not yet written into a plan: the last one, if it follows the latest plan. */

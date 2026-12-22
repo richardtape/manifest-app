@@ -666,7 +666,7 @@ const CARDS: [
   ],
   [
     'the model stopped answering (F5 Decision 14)',
-    { kind: 'stalled', why: 'quiet' },
+    { kind: 'stalled', why: 'quiet', smaller: false },
     'Our model stopped answering before it finished. Nothing is lost.',
     true,
     [
@@ -676,8 +676,28 @@ const CARDS: [
   ],
   [
     'the model went on too long (F5 Decision 14)',
-    { kind: 'stalled', why: 'ceiling' },
+    { kind: 'stalled', why: 'ceiling', smaller: false },
     "Our model's answer went on far longer than any should, so we stopped it. Nothing is lost.",
+    true,
+    [
+      [words.building.carryOn, 'build', ['c-1']],
+      [words.building.stopHere, 'stop', ['c-1']],
+    ],
+  ],
+  [
+    'the smaller model stopped (the slower model, quiet)',
+    { kind: 'stalled', why: 'quiet', smaller: true },
+    "The smaller model we're using just now stopped before it finished. Nothing is lost. Carry on now, or come back later: our usual one may be back.",
+    true,
+    [
+      [words.building.carryOn, 'build', ['c-1']],
+      [words.building.stopHere, 'stop', ['c-1']],
+    ],
+  ],
+  [
+    'the smaller model stopped (the slower model, ceiling)',
+    { kind: 'stalled', why: 'ceiling', smaller: true },
+    "The smaller model we're using just now stopped before it finished. Nothing is lost. Carry on now, or come back later: our usual one may be back.",
     true,
     [
       [words.building.carryOn, 'build', ['c-1']],
@@ -725,6 +745,26 @@ const CARDS: [
     ],
   ],
 ]
+
+describe('an app on the on-campus model by choice (the slower model, Review Focus 4)', () => {
+  it('says its own sentence, and never the fallback’s or the smaller model’s', async () => {
+    const s = stage()
+    await open(s)
+    s.state(
+      round({
+        status: 'needs-you',
+        needs: { kind: 'stalled', why: 'quiet', smaller: false },
+        reference: '0000-0C01',
+      }),
+      {},
+      [{ kind: 'campus', round: 1, at: '2026-09-28T16:00:00.000Z' }],
+    )
+    expect(screen.getByText(words.building.campus)).toBeTruthy()
+    expect(screen.getByText(words.stalled.quiet)).toBeTruthy()
+    expect(screen.queryByText(words.building.fallback)).toBeNull()
+    expect(screen.queryByText(/The smaller model we're using/)).toBeNull()
+  })
+})
 
 describe('what a round needs of them: one card each', () => {
   it.each(CARDS)(

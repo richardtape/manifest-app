@@ -192,6 +192,7 @@ export function registerPlan(
     conversation: Conversation,
     token: string,
     next: (key: StepKey) => void,
+    by: (smaller: boolean) => void,
   ) {
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
@@ -231,6 +232,9 @@ export function registerPlan(
         ? config.planModel
         : modelFor(session.models)
       if (model === undefined) throw new Refused('PLAN_MODEL_NONE')
+      // THE SLOWER MODEL: whether the fallback is answering, as each attempt's headers say. The last
+      // attempt's is the one whose plan is kept.
+      let smaller = false
       const planner = tracedModel(
         model,
         // Never a row for a conversation forgotten meanwhile (its app deleted: m144's rule).
@@ -239,7 +243,13 @@ export function registerPlan(
             trace.record(conversation.id, entry)
         },
         (heard) => planModel(session.key, model, heard),
+        ({ fallback }) => {
+          smaller = fallback
+          by(fallback)
+        },
       )
+      const keep = (plan: PlanView) =>
+        store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
       const knowledgePack = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
@@ -280,7 +290,7 @@ export function registerPlan(
         const now = store.getConversation(conversation.id, conversation.personId)
         if (now?.state !== 'planning') return undefined
         const { title, ...plan } = change
-        store.savePlan(conversation.id, plan)
+        keep(plan)
         store.setState(conversation.id, 'planning', { title })
         return 'plan-ready' as const
       }
@@ -298,7 +308,7 @@ export function registerPlan(
             : {}),
         }),
       )
-      store.savePlan(conversation.id, plan)
+      keep(plan)
       return 'plan-ready' as const
     } finally {
       await sessions.end(token, session.sessionId).catch(() => undefined)
@@ -328,7 +338,7 @@ export function registerPlan(
       const moved = work.moveTo(conversation, 'planning')
       const token = tokens.get(conversation.id)
       if (token !== undefined)
-        work.run(moved, 'reading', (next) => write(moved, token, next))
+        work.run(moved, 'reading', (next, by) => write(moved, token, next, by))
     },
   }
 
@@ -345,7 +355,7 @@ export function registerPlan(
       const token = tokenFor(conversation, reply)
       if (token === undefined) return reply
       const planning = work.moveTo(conversation, 'planning')
-      work.run(planning, 'reading', (next) => write(planning, token, next))
+      work.run(planning, 'reading', (next, by) => write(planning, token, next, by))
       return reply.code(202).send()
     },
   )
@@ -373,7 +383,7 @@ export function registerPlan(
         after: latest.version,
       })
       const planning = work.moveTo(conversation, 'planning')
-      work.run(planning, 'reading', (next) => write(planning, token, next))
+      work.run(planning, 'reading', (next, by) => write(planning, token, next, by))
       return reply.code(202).send()
     },
   )
