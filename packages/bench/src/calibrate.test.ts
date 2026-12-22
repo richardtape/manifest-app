@@ -55,6 +55,15 @@ describe('applyBreak', () => {
     expect(() => applyBreak({ 'a.js': 'a' }, edit('', 'x'))).toThrow(/a\.js.*empty/)
     expect(() => applyBreak({ 'a.js': 'a' }, edit('a', 'a'))).toThrow(/changes nothing/)
   })
+  test('refuses edits that cancel out, leaving the app as it was', () => {
+    const back = brk({
+      edits: [
+        { path: 'a.js', find: 'one', replace: 'two' },
+        { path: 'a.js', find: 'two', replace: 'one' },
+      ],
+    })
+    expect(() => applyBreak({ 'a.js': 'one' }, back)).toThrow(/as it was/)
+  })
   test('applies several edits to one file in order', () => {
     const two = brk({
       edits: [
@@ -415,9 +424,124 @@ describe('calibrate', () => {
       suite: { ...suite, broken: [{ request: 'quiz', name: 'leak', break: wrong }] },
     })
     await expect(calibrate(world.options)).rejects.toThrow(
-      /quiz\/leak.*hiden.*shows, hidden, nice/,
+      /quiz\/leak.*hiden.*shows, hidden$/,
     )
     expect(world.deploys()).toBe(0)
+  })
+
+  test('refuses a mustFail that is not a must check, naming those that are', async () => {
+    const soft = brk({ mustFail: ['nice'] })
+    const world = platform(undefined, {
+      suite: { ...suite, broken: [{ request: 'quiz', name: 'leak', break: soft }] },
+    })
+    await expect(calibrate(world.options)).rejects.toThrow(
+      /quiz\/leak.*no must check nice.*shows, hidden$/,
+    )
+    expect(world.deploys()).toBe(0)
+  })
+
+  test('refuses two checks with one id', async () => {
+    const twice = { ...request(), steps: [...request().steps, step('hidden')] }
+    const world = platform(undefined, { request: () => twice })
+    await expect(calibrate(world.options)).rejects.toThrow(/quiz.*two checks.*hidden/)
+    expect(world.deploys()).toBe(0)
+  })
+
+  test('a request with no break leaves the bar not met, and is named', async () => {
+    const { verdict, text } = await run(undefined, {
+      suite: { ...suite, broken: [] },
+    })
+    expect(verdict.met).toBe(false)
+    expect(text).toMatch(/quiz\s+good app.*3 of 3.*there is no break for it/)
+    expect(text).toMatch(/The bar is NOT met/)
+  })
+
+  test('breaks for only some of the requests leave the bar not met', async () => {
+    const both: Suite = {
+      ...suite,
+      golden: { ...suite.golden, booking: { 'server.js': 'SAFE' } },
+    }
+    const { verdict, text } = await run(undefined, {
+      suite: both,
+      requests: ['quiz', 'booking'],
+    })
+    expect(verdict.met).toBe(false)
+    expect(text).toMatch(/booking\s+good app.*there is no break for it/)
+    expect(text).not.toMatch(/quiz\s+good app.*there is no break/)
+  })
+
+  test('a request with no must check leaves the bar not met', async () => {
+    const soft = { ...request(), steps: [step('nice', false)] }
+    const { verdict, text } = await run(() => checks({ nice: 'pass' }), {
+      request: () => soft,
+      suite: { ...suite, broken: [] },
+    })
+    expect(verdict.met).toBe(false)
+    expect(text).toContain('it has no must check')
+  })
+
+  test('rows with no must check are never a bar met, breaks or not', async () => {
+    const { rows } = await run()
+    expect(table([{ ...rows[0]!, musts: [] }])).toMatch(
+      /it has no must check[\s\S]*The bar is NOT met/,
+    )
+  })
+
+  test.each([0, -1, 2.5, NaN])('refuses times %s', async (times) => {
+    const world = platform(undefined, { times })
+    await expect(calibrate(world.options)).rejects.toThrow(RangeError)
+    await expect(calibrate(world.options)).rejects.toThrow(/times/)
+    expect(world.deploys()).toBe(0)
+  })
+
+  test.each([1, 2])('%s run(s) a row is a trial, never a bar met', async (times) => {
+    const { verdict, text } = await run(undefined, { times })
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses).toEqual([])
+    expect(text).toContain('shorter trial')
+    expect(text).toMatch(/The bar is NOT met/)
+  })
+
+  test('more than three runs can meet the bar', async () => {
+    const { verdict, text } = await run(undefined, { times: 4 })
+    expect(verdict.met).toBe(true)
+    expect(text).not.toContain('shorter trial')
+  })
+
+  test.each(['the miss first', 'the miss last'])(
+    'of two earlier results for one copy the miss wins: %s',
+    async (order) => {
+      const { saved } = await run()
+      const pass = saved.find((one) => one.name === 'leak' && one.run === 1)!
+      const miss = { ...pass, checks: good }
+      const rest = saved.filter((one) => one !== pass)
+      const earlier =
+        order === 'the miss first' ? [miss, ...rest, pass] : [pass, ...rest, miss]
+      const again = await run(undefined, { earlier })
+      expect(again.deploys()).toBe(0)
+      expect(again.verdict.met).toBe(false)
+      expect(again.verdict.misses.map((one) => one.run)).toEqual([1])
+    },
+  )
+
+  test('a run over some of the requests says which the bar covers', async () => {
+    const { text } = await run()
+    expect(text).toContain(
+      'The bar covers only quiz. Not tried: reflections, booking, peer-feedback.',
+    )
+  })
+
+  test('a run over all four says nothing of the kind', async () => {
+    const all = ['reflections', 'booking', 'peer-feedback', 'quiz'] as const
+    const whole: Suite = {
+      golden: Object.fromEntries(all.map((id) => [id, { 'server.js': 'SAFE' }])),
+      broken: all.map((id) => ({ request: id, name: 'leak', break: brk() })),
+    }
+    const world = platform(undefined, { suite: whole })
+    delete world.options.requests
+    const { rows, verdict } = await calibrate(world.options)
+    expect(verdict.met).toBe(true)
+    expect(table(rows)).not.toContain('covers only')
   })
 
   test('refuses a break that does not apply, or has no golden app', async () => {

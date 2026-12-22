@@ -13,6 +13,7 @@ import type { CheckResult, Request } from './types.ts'
 type Id = Request['id']
 type Files = Record<string, string>
 const IDS: Id[] = ['reflections', 'booking', 'peer-feedback', 'quiz']
+/** The runs of each row, and the fewest the bar can be met on. */
 const TIMES = 3
 /** A void is repeated at most twice. */
 const ATTEMPTS = 3
@@ -54,6 +55,10 @@ export function applyBreak(files: Files, { edits }: Break): Files {
     const at = text.indexOf(find)
     copy[path] = text.slice(0, at) + replace + text.slice(at + find.length)
   }
+  if (Object.keys(copy).every((path) => copy[path] === files[path]))
+    throw new Error(
+      `the edits to ${[...new Set(edits.map((edit) => edit.path))].join(', ')} leave the app as it was`,
+    )
   return copy
 }
 
@@ -177,6 +182,8 @@ export interface Row {
   times: number
   /** A good app that is not there. */
   missing: boolean
+  /** A good app with no break: nothing shows that its checks can catch anything. */
+  unbroken: boolean
   runs: CopyResult[]
 }
 
@@ -232,6 +239,13 @@ function problemsOf(row: Row, result: CopyResult): string[] {
 const rightRuns = (row: Row) =>
   row.runs.filter((result) => problemsOf(row, result).length === 0).length
 
+const enough = (row: Row) =>
+  !row.missing &&
+  !row.unbroken &&
+  row.musts.length > 0 &&
+  row.times >= TIMES &&
+  rightRuns(row) === row.times
+
 function judged(rows: Row[]): Judged {
   const misses = rows.flatMap((row) =>
     row.runs.flatMap((result) => {
@@ -240,9 +254,7 @@ function judged(rows: Row[]): Judged {
       return problems.length ? [{ request, name, run, problems }] : []
     }),
   )
-  const met =
-    rows.length > 0 && rows.every((row) => !row.missing && rightRuns(row) === row.times)
-  return { met, misses }
+  return { met: rows.length > 0 && rows.every(enough), misses }
 }
 
 /** The rows, with no runs yet. Everything that can be wrong with the suite is thrown here. */
@@ -255,10 +267,19 @@ function planned<Target>(o: Calibrating<Target>, times: number) {
       .request(request)
       .steps.flatMap((step) => ('says' in step ? [step] : []))
     const ids = steps.map((step) => step.id)
+    const twice = ids.find((id, at) => ids.indexOf(id) !== at)
+    if (twice !== undefined) throw new Error(`${request}: two checks are named ${twice}`)
     const musts = steps.filter((step) => step.must).map((step) => step.id)
-    const row = { request, musts, times, runs: [] as CopyResult[] }
+    const row = { request, musts, times, unbroken: false, runs: [] as CopyResult[] }
     const good = {
-      row: { ...row, name: null, says: '', mustFail: [], missing: !golden },
+      row: {
+        ...row,
+        name: null,
+        says: '',
+        mustFail: [],
+        missing: !golden,
+        unbroken: breaks.length === 0,
+      },
       files: golden,
     }
     return [
@@ -266,10 +287,11 @@ function planned<Target>(o: Calibrating<Target>, times: number) {
       ...breaks.map(({ name, break: one }) => {
         const where = `${request}/${name}`
         if (!golden) throw new Error(`${where}: ${request} has no golden app to break`)
-        const unknown = one.mustFail.filter((id) => !ids.includes(id))
+        // Only a must check is known, from the good app's runs, to pass when nothing is broken.
+        const unknown = one.mustFail.filter((id) => !musts.includes(id))
         if (unknown.length)
           throw new Error(
-            `${where}: ${request} has no check ${unknown.join(', ')}. It has ${ids.join(', ')}`,
+            `${where}: ${request} has no must check ${unknown.join(', ')}. Its must checks are ${musts.join(', ')}`,
           )
         let files: Files
         try {
@@ -340,6 +362,8 @@ export async function calibrate<Target>(
   const { times = TIMES, atOnce = 1, earlier = [] } = o
   if (!Number.isInteger(atOnce) || atOnce < 1 || atOnce > MOST_AT_ONCE)
     throw new RangeError(`atOnce is a whole number from 1 to ${MOST_AT_ONCE}`)
+  if (!Number.isInteger(times) || times < 1)
+    throw new RangeError('times is a whole number, 1 or more')
   const plan = planned(o, times)
   const runs = Array.from({ length: times }, (_, at) => at + 1)
   const queue = runs.flatMap((run) =>
@@ -355,7 +379,7 @@ export async function calibrate<Target>(
     while (!stopped && next < queue.length) {
       const { row, files, copy, sha } = queue[next++]!
       // A miss stands: doing it again until it passes would be no bar at all.
-      let result = earlier.find(
+      const kept = earlier.filter(
         (one) =>
           one.outcome === 'judged' &&
           one.sha === sha &&
@@ -363,6 +387,7 @@ export async function calibrate<Target>(
           one.name === copy.name &&
           one.run === copy.run,
       )
+      let result = kept.find((one) => problemsOf(row, one).length > 0) ?? kept[0]
       try {
         if (!result) {
           result = await once(o, copy, files, sha)
@@ -409,7 +434,11 @@ export function table(rows: Row[]): string {
   const second = wide(cells.map((cell) => cell.name))
   const third = wide(cells.map((cell) => cell.must))
   const lines = cells.map(({ row, request, name, must }) => {
-    const came = row.missing ? 'there is none' : `${rightRuns(row)} of ${row.times}`
+    const came = [
+      row.missing ? 'there is none' : `${rightRuns(row)} of ${row.times}`,
+      ...(row.unbroken ? ['there is no break for it'] : []),
+      ...(row.name === null && !row.musts.length ? ['it has no must check'] : []),
+    ].join('; ')
     const also = [
       ...new Set(
         (row.name === null ? [] : row.runs).flatMap((result) =>
@@ -444,11 +473,24 @@ export function table(rows: Row[]): string {
       '',
       `Time of all copies added up: ${duration(seconds.reduce((a, b) => a + b, 0))}; median copy: ${duration(middle)}`,
     )
+  const tried = [...new Set(rows.map((row) => row.request))]
+  const untried = IDS.filter((id) => !tried.includes(id))
+  if (untried.length)
+    lines.push(
+      '',
+      `The bar covers only ${tried.join(', ') || 'nothing'}. Not tried: ${untried.join(', ')}.`,
+    )
+  const short = rows.find((row) => row.times < TIMES)
+  if (short)
+    lines.push(
+      '',
+      `This was a shorter trial, of ${short.times} a row: the bar needs at least ${TIMES} runs.`,
+    )
   lines.push(
     '',
     met
       ? 'The bar is met: every must check passed on every run of the good apps, and every break failed its named checks on every run.'
-      : 'The bar is NOT met: every run of every good app must pass every must check, and every break must fail its named checks on every run.',
+      : `The bar is NOT met. It needs, for each request, a good app with must checks and at least one break, and ${TIMES} or more runs of each: every good run passing every must check, and every break failing its named checks on every run.`,
   )
   return lines.join('\n')
 }
