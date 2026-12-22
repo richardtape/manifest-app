@@ -17,7 +17,7 @@ export type ModelCode =
   | 'MODEL_UNREACHABLE'
   /** No first word by its deadline, or quiet too long mid-answer (F5 Decision 14). */
   | 'MODEL_STALLED'
-  /** Words still arriving at the ceiling: longer than any answer should be (F5 Decision 14). */
+  /** Words still arriving at the ceiling, or cut at `maxTokens`: longer than any answer should be (F5 Decision 14). */
   | 'MODEL_TOO_LONG'
   | 'MODEL_KEY_REFUSED'
   /** No intake key handed over, or one lost to a restart (F2 Task 6). */
@@ -285,6 +285,13 @@ export const ROUND_DEADLINES: Deadlines = {
 }
 
 /**
+ * THE MOST A ROUND'S ANSWER MAY RUN TO, its reasoning included (Rich, 2026-12-22). The ceiling alone
+ * let one answer of `gpt-6.2-sol`'s run for 9 minutes: 51,107 tokens, 0.54 USD. The largest commit
+ * seen was 8,618, so this leaves room for nearly three of them, and stops near 0.25 USD.
+ */
+export const ROUND_MAX_TOKENS = 24_000
+
+/**
  * THE INTAKE'S AND THE PLAN'S (S1: M2): `default-chat`'s first word came at 3.5 s cold, 0.14 s warm.
  * W8: the plan is written on the capable model now, which may pause as a round's does: quiet as long
  * as the wait for the first word, so a silent death mid-answer is said 30 s later, while they wait.
@@ -320,6 +327,8 @@ export function openAiCompatible(
     fetch?: typeof fetch
     /** The intake's and the plan's, unless a round's are given. */
     deadlines?: Deadlines
+    /** The most tokens one answer may take. One cut there is `MODEL_TOO_LONG`, and never asked again. */
+    maxTokens?: number
     /**
      * Minors m60: aborted (a round's Stop ends its session), a request still streaming is cut, billed
      * for what streamed, as a stall is; one not yet sent is never sent.
@@ -334,6 +343,7 @@ export function openAiCompatible(
     // m37: the global at the moment it asks, never the one when the model was made.
     fetch: send = (input, init) => globalThis.fetch(input, init),
     deadlines = ASKING_DEADLINES,
+    maxTokens,
     onHeaders,
     onAnswer,
     onUnanswered,
@@ -352,6 +362,7 @@ export function openAiCompatible(
           },
           stream: true,
           stream_options: { include_usage: true },
+          ...(maxTokens === undefined ? {} : { max_completion_tokens: maxTokens }),
         })
       return answered(
         async (told) => {
@@ -435,6 +446,7 @@ export function openAiCompatible(
             let content = ''
             let named: string | null = null
             let usage: Answered['usage'] = null
+            let atLimit = false
             try {
               // No body at all is a body that ended before its end, at once (m32): never a
               // stream that waits out the first-word deadline.
@@ -465,10 +477,13 @@ export function openAiCompatible(
                 }
                 named ??= chunk.model
                 if (chunk.usage !== null) usage = chunk.usage
+                if (chunk.cut === true) atLimit = true
               }
             } catch (error) {
               throw failed(error, true)
             }
+            // Half an answer: asked again, it would run as long and be paid for twice.
+            if (atLimit && maxTokens !== undefined) throw cutShort('MODEL_TOO_LONG')
             onAnswer?.({
               model: named,
               fallback: fellBack,

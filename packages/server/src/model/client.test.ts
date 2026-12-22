@@ -173,6 +173,37 @@ describe('openAiCompatible: the request', () => {
     ])
   })
 
+  it('a use with a limit on its answers sends it, as `max_completion_tokens`', async () => {
+    const { baseUrl, seen } = await gateway([said(GOOD)])
+    await openAiCompatible({ baseUrl, key: KEY, model: 'm', maxTokens: 500 }).complete(
+      'a',
+      Guess,
+      MESSAGES,
+    )
+    expect(seen[0]!.body['max_completion_tokens']).toBe(500)
+  })
+
+  it('an answer cut at its limit is MODEL_TOO_LONG, what came counted, and never asked again', async () => {
+    const events = [
+      { choices: [{ index: 0, delta: { content: '{"restatement":' } }] },
+      { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] },
+      { choices: [], usage: { prompt_tokens: 9, completion_tokens: 500 } },
+    ]
+    const stream = `${events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')}data: [DONE]\n\n`
+    const { baseUrl, seen } = await gateway([{ status: 200, stream }])
+    const error = await codeOf(
+      openAiCompatible({ baseUrl, key: KEY, model: 'm', maxTokens: 500 }).complete(
+        'a',
+        Guess,
+        MESSAGES,
+      ),
+    )
+    expect(error.code).toBe('MODEL_TOO_LONG')
+    expect(error.fallback).toBe(false)
+    expect(error.received?.chars).toBe('{"restatement":'.length)
+    expect(seen).toHaveLength(1)
+  })
+
   it('a baseUrl with a trailing slash still reaches /chat/completions once', async () => {
     const { baseUrl, seen } = await gateway([said(GOOD)])
     await openAiCompatible({ baseUrl: `${baseUrl}/`, key: KEY, model: 'm' }).complete(

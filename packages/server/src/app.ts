@@ -25,6 +25,7 @@ import {
   ASKING_DEADLINES,
   openAiCompatible,
   ROUND_DEADLINES,
+  ROUND_MAX_TOKENS,
   type Answered,
   type Hearing,
   type Model,
@@ -365,6 +366,7 @@ export function roundModelFor(
       key: session.key,
       model: session.model,
       deadlines: ROUND_DEADLINES,
+      maxTokens: ROUND_MAX_TOKENS,
       onHeaders(began) {
         onModel(session.model, began.fallback)
         onHeaders(began)

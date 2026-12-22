@@ -17,6 +17,8 @@ export type Chunk = {
   thinking: boolean
   model: string | null
   usage: { in: number; out: number } | null
+  /** Said only by the chunk that ends an answer at its token limit (`finish_reason: "length"`). */
+  cut?: true
 }
 
 function chunkOf(data: string): Chunk {
@@ -31,6 +33,7 @@ function chunkOf(data: string): Chunk {
     model?: unknown
     choices?: {
       delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }
+      finish_reason?: unknown
     }[]
     usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } | null
   } | null
@@ -56,6 +59,7 @@ function chunkOf(data: string): Chunk {
       typeof input === 'number' && typeof output === 'number'
         ? { in: input, out: output }
         : null,
+    ...(body.choices?.[0]?.finish_reason === 'length' ? { cut: true as const } : {}),
   }
 }
 

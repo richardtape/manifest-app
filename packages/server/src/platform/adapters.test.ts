@@ -990,6 +990,23 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
     })
   })
 
+  it("a round's answers are limited to 24,000 tokens", async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string))
+      return Promise.reject(new Error('closed'))
+    })
+    await roundModelFor(config)(
+      { key: 'sk-test', baseUrl: config.modelGateway, model: 'default-chat-large' },
+      () => undefined,
+      new AbortController().signal,
+      () => undefined,
+    )
+      .complete('lead', z.object({ said: z.string() }), [])
+      .catch(() => undefined)
+    expect(sent).toEqual([expect.objectContaining({ max_completion_tokens: 24_000 })])
+  })
+
   it("A1: the plan is asked of the model chosen from the session's list, not Config's", async () => {
     const sent: { url: string; model: unknown; authorization: string | null }[] = []
     vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
