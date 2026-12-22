@@ -14,9 +14,10 @@
  *   node $W people                 instructor, colleague, student and operator sign in once (THE WALK
  *                                  TYPES THE LAPTOP IdP's TEST PASSWORDS, each the person's own name:
  *                                  Rich's word); operator's admin grant follows, never ours to run
- *   node $W make <slug> [words] [--resume]
+ *   node $W make [slug [words]] [--resume]
  *                                  instructor makes the app THROUGH OUR API, as the page drives it: the
- *                                  description, the questions answered, the name and blueprint, the
+ *                                  description, the questions answered, the name and blueprint (at
+ *                                  the offered name's own slug, or at <slug>: an edited address), the
  *                                  project (a REAL private GitHub repository nothing deletes), the plan
  *                                  agreed, the first round built by the real lead; then trying-out
  *                                  (A3: the new instance named by listEnvironments at once)
@@ -43,17 +44,30 @@
  * 7100*), its keeper emailing to Mailpit (7111/7112). Node 24 runs this file as it is.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { machineryIn } from '../../packages/web/src/screens/machinery.ts'
 import { launchChrome, Page, Report, signIn, type Person } from './index.ts'
+import {
+  agree,
+  field,
+  makeApp,
+  mint,
+  must as mustOf,
+  ok,
+  planOf,
+  planWords,
+  short,
+  sql,
+  stateOf,
+  until,
+  type Answer,
+} from './making.ts'
 
 const APP = process.env['APP'] ?? 'https://app.manifest.internal'
 const MAILPIT = process.env['MAILPIT'] ?? 'http://127.0.0.1:7112'
 const OUT = process.env['OUT'] ?? join(tmpdir(), 'clocks-7100')
 const STATE = join(OUT, 'state.json')
-const DB = '/Users/rich/Developer/manifest-app/packages/server/.data/app.sqlite'
 const WIDTHS = [1440, 375]
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 mkdirSync(OUT, { recursive: true })
@@ -61,7 +75,6 @@ mkdirSync(OUT, { recursive: true })
 const [step = 'help', ...args] = process.argv.slice(2)
 const report = new Report(OUT)
 const log = (line: string) => report.log(`${step}: ${line}`)
-const short = (body: unknown, n = 600) => JSON.stringify(body).slice(0, n)
 
 interface State {
   started?: string
@@ -81,7 +94,6 @@ function need<K extends keyof State>(key: K): NonNullable<State[K]> {
   return value as NonNullable<State[K]>
 }
 
-type Answer = Awaited<ReturnType<Person['call']>>
 const people = new Map<string, Person>()
 async function as(user: string): Promise<Person> {
   const known = people.get(user)
@@ -90,27 +102,7 @@ async function as(user: string): Promise<Person> {
   people.set(user, person)
   return person
 }
-/** A field of a body by its path, as text; `''` when absent. */
-function field(body: unknown, ...path: string[]): string {
-  let at: unknown = body
-  for (const key of path)
-    at =
-      at !== null && typeof at === 'object'
-        ? (at as Record<string, unknown>)[key]
-        : undefined
-  if (at === undefined || at === null) return ''
-  return typeof at === 'object'
-    ? JSON.stringify(at)
-    : String(at as string | number | boolean)
-}
-const ok = (answer: Answer) => answer.status >= 200 && answer.status < 300
-function must(what: string, answer: Answer): Answer {
-  log(
-    `${what}: ${answer.status} in ${answer.ms} ms${ok(answer) ? '' : ` ${short(answer.body)}`}`,
-  )
-  if (!ok(answer)) throw new Error(`${what}: ${answer.status} ${short(answer.body)}`)
-  return answer
-}
+const must = (what: string, answer: Answer) => mustOf(log, what, answer)
 
 /** A call that may ask the second sign-in: stepped up once (the IdP's own name typed), then again. */
 async function stepped(person: Person, call: () => Promise<Answer>, returnTo = '/') {
@@ -124,134 +116,6 @@ async function stepped(person: Person, call: () => Promise<Answer>, returnTo = '
     answer = await call()
   }
   return answer
-}
-
-// ---- our API, as the page drives it ----
-
-/** The conversation's whole state: the first frame of its stream, as the page reads it. */
-async function frame(person: Person, id: string): Promise<Record<string, unknown>> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8_000)
-  try {
-    const response = await fetch(`${APP}/api/conversations/${id}/events`, {
-      headers: { cookie: person.jar.header(`${APP}/api/`), accept: 'text/event-stream' },
-      signal: controller.signal,
-    })
-    const reader = response.body!.getReader()
-    let text = ''
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      text += new TextDecoder().decode(value)
-      // Only a whole line: a large state arrives in pieces (the walk's own first bug on 7100).
-      const data = /^data: (.*)\n/m.exec(text)
-      if (data) {
-        controller.abort()
-        return JSON.parse(data[1]!) as Record<string, unknown>
-      }
-    }
-  } catch {
-    // aborted, or between reads: the caller reads again
-  } finally {
-    clearTimeout(timer)
-  }
-  return {}
-}
-const stateOf = (f: Record<string, unknown>) => field(f, 'conversation', 'state')
-async function until(
-  person: Person,
-  id: string,
-  what: string,
-  test: (f: Record<string, unknown>) => boolean,
-  ms: number,
-  every = 3_000,
-): Promise<Record<string, unknown>> {
-  const end = Date.now() + ms
-  let last: Record<string, unknown> = {}
-  while (Date.now() < end) {
-    last = await frame(person, id)
-    if (test(last)) return last
-    const needs = field(last, 'round', 'needs')
-    if (needs !== '') {
-      log(
-        `${what}: the round needs them: ${needs} (reference ${field(last, 'round', 'reference')})`,
-      )
-      return last
-    }
-    await sleep(every)
-  }
-  throw new Error(
-    `never ${what} in ${ms / 1000} s; the state is ${stateOf(last)} ${short(last.round ?? {})}`,
-  )
-}
-
-/** A token the page mints for a conversation: its secret and its id. */
-async function mint(person: Person, projectId: string, name: string) {
-  const minted = must(
-    `mintToken "${name}"`,
-    await person.change('POST', `/v1/projects/${projectId}/tokens`, {
-      name: name.slice(0, 64),
-      capabilities: [
-        'project:read',
-        'source:write',
-        'secret:write',
-        'build:create',
-        'release:create',
-        'release:deploy',
-        'output:read',
-        'agent:session',
-      ],
-      expiresInDays: 7,
-    }),
-  )
-  return {
-    token: field(minted.body, 'secret'),
-    tokenId: field(minted.body, 'token', 'id'),
-  }
-}
-
-/** Our store, read behind our server's back (read-only), as the acceptance scripts read it. */
-function sql<T>(query: string, ...params: string[]): T[] {
-  const require = createRequire(import.meta.url)
-  const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite')
-  const db = new DatabaseSync(DB, { readOnly: true })
-  return db.prepare(query).all(...params) as T[]
-}
-
-/** The plan's words, every part, for C3 (m143: every part of a change's plan). */
-const planWords = (plan: Record<string, unknown>) =>
-  [
-    plan['studentsSee'],
-    plan['youSee'],
-    plan['itKeeps'],
-    plan['whoGetsIn'],
-    plan['ai'],
-    ...((plan['assumed'] as string[]) ?? []),
-    ...((plan['onlyYouKnow'] as { ask: string }[]) ?? []).map((q) => q.ask),
-  ]
-    .filter((x) => typeof x === 'string')
-    .join(' · ')
-
-/** The state frame's plan: `{ version, plan }`, null until one is written. */
-const planOf = (f: Record<string, unknown>) =>
-  ((f['plan'] as { plan?: Record<string, unknown> } | null)?.plan ?? {}) as Record<
-    string,
-    unknown
-  >
-
-/** Agree to the plan, each of its questions answered with what a person would say here. */
-async function agree(person: Person, id: string, f: Record<string, unknown>) {
-  const plan = planOf(f)
-  const answers: Record<string, string> = {}
-  for (const q of (plan['onlyYouKnow'] as { id: string; ask: string }[]) ?? [])
-    answers[q.id] = 'Whatever is usual for a class like mine: you decide.'
-  return must(
-    'Yes, make that',
-    await person.call('POST', `/api/conversations/${id}/plan/agree`, {
-      version: Number(field(f, 'plan', 'version') || 1),
-      answers,
-    }),
-  )
 }
 
 // ---- the steps ----
@@ -305,205 +169,55 @@ const WORDS =
   "A page where students post a short reflection on each week's reading, with their name, and see the others' only after posting their own. I read them all before the seminar. About 120 students."
 
 /**
- * MAKING IT, AS THE PAGE DRIVES IT, by the conversation's state, so a run that stops is resumed
- * (`--resume`: the conversation in state.json) and never begun again. Each state's press is the
- * page's: the questions answered (a choice's first, else "Not sure"), names asked, a blueprint, the
- * project made in their session (a REAL private repository), the plan asked and agreed, the first
- * round built by the real lead. A refusal on the stream is read from our problems by its reference,
- * and asked again as the page's [Try again] does (describe.tsx's redo), twice at most.
+ * MAKING IT, AS THE PAGE DRIVES IT (`making.ts`), in instructor's session, the questions answered
+ * as a person would here: a choice's first, else "Not sure"; on the plan and after it, "Whatever
+ * is usual". A run that stops is resumed (`--resume`: the conversation in state.json).
  */
-async function make(slug: string, words: string | undefined, resume: boolean) {
-  if (!/^[a-z][a-z0-9-]{2,40}$/.test(slug))
-    throw new Error(`a slug, please, not '${slug}'`)
+async function make(
+  slug: string | undefined,
+  words: string | undefined,
+  resume: boolean,
+) {
   const owner = await as('instructor')
-  let id = resume ? (state().making ?? '') : ''
-  if (id === '') {
-    if (existsSync(`/Users/rich/Developer/manifest/.manifest/repos/${slug}.git`))
-      throw new Error(
-        `a repository named ${slug} is left from a truncation: pick another slug`,
-      )
-    const free = await owner.call('GET', `/v1/slugs/${slug}`)
-    log(`checkSlug ${slug}: ${short(free.body)}`)
-    const started = must(
-      'describe it',
-      await owner.call('POST', '/api/conversations', { description: words ?? WORDS }),
-    )
-    id = field(started.body, 'id')
-    save({ started: new Date().toISOString(), making: id, slug })
-  } else log(`resuming ${id}`)
-  const problems = () =>
-    sql<{ reference: string; code: string; operation: string }>(
-      'select reference, code, operation from problems where conversation_id = ? order by at',
-      id,
-    )
-  /** A fresh intake key handed over, as the page does at the start and on a refusal it renews. */
-  let intakeId = ''
-  const handKey = async () => {
-    const intake = must(
-      'an intake session',
-      await owner.change('POST', '/v1/intake-sessions'),
-    )
-    intakeId = field(intake.body, 'session', 'id')
-    must(
-      'the intake key, handed over',
-      await owner.call('POST', `/api/conversations/${id}/intake-key`, {
-        key: field(intake.body, 'key'),
-        baseUrl: field(intake.body, 'baseUrl'),
-        model: field(intake.body, 'session', 'model'),
-        expiresAt: field(intake.body, 'session', 'expiresAt'),
-      }),
-    )
-  }
-  // The key only while the intake runs: past it, there is nothing to hand.
-  const first = stateOf(await frame(owner, id))
-  if (first === '' || ['describing', 'questions', 'naming'].includes(first))
-    await handKey()
-  let tries = 0
-  let last = ''
-  const deadline = Date.now() + 90 * 60_000
-  while (Date.now() < deadline) {
-    const f = await frame(owner, id)
-    const now = stateOf(f)
-    const names = field(f, 'intake', 'names')
-    const blueprint = field(f, 'intake', 'blueprint')
-    // W5B on 7100: a second round of questions is the same state with new questions (moment 3's
-    // round 2), so its round and the questions asked are part of the key (the review's M5: a
-    // round 2 asking the same words again), or round 2 is never answered.
-    const asked = (
-      JSON.parse(field(f, 'intake', 'understood', 'questions') || '[]') as {
-        ask: string
-      }[]
-    )
-      .map((q) => q.ask)
-      .join('|')
-    const key = `${now}|${names !== ''}|${blueprint !== ''}|${field(f, 'round', 'status')}|${field(f, 'intake', 'round')}|${asked}`
-    if (key === last) {
-      await sleep(now === 'building' || now === 'agreed' ? 10_000 : 3_000)
-      continue
-    }
-    last = key
-    const before = problems().length
-    if (now === '') {
-      await sleep(2_000)
-      last = ''
-      continue
-    }
-    log(`state ${key}`)
-    if (now === 'describing') {
-      must(
-        tries === 0 ? 'understood' : `[Try again] ${tries}`,
-        await owner.call('POST', `/api/conversations/${id}/intake`, {}),
-      )
-    } else if (now === 'questions') {
-      const questions = JSON.parse(
-        field(f, 'intake', 'understood', 'questions') || '[]',
-      ) as {
-        id: string
-        ask: string
-        choices: string[] | null
-      }[]
-      const answers: Record<string, string> = {}
-      for (const q of questions) answers[q.id] = q.choices?.[0] ?? 'Not sure: you decide.'
-      log(`questions: ${short(questions.map((q) => q.ask))}; answered ${short(answers)}`)
-      log(
-        `restated: ${field(f, 'intake', 'understood', 'restatement')}; audience ${field(f, 'intake', 'understood', 'audience')}; cannot ${field(f, 'intake', 'understood', 'cannot')}`,
-      )
-      must(
-        'the answers',
-        await owner.call('POST', `/api/conversations/${id}/intake`, { answers }),
-      )
-    } else if (now === 'naming' && names === '') {
-      must(
-        'names',
-        await owner.call('POST', `/api/conversations/${id}/names`, { taken: [] }),
-      )
-    } else if (now === 'naming' && blueprint === '') {
-      log(`names offered: ${names}`)
-      const blueprints = must('the blueprints', await owner.call('GET', '/v1/blueprints'))
-      must(
-        'a blueprint',
-        await owner.call('POST', `/api/conversations/${id}/blueprint`, {
-          blueprints: blueprints.body,
-        }),
-      )
-    } else if (now === 'naming') {
-      const offered = JSON.parse(names) as { name: string; slug: string }[]
-      const name = offered[0]?.name ?? 'Weekly reflections'
-      const audience = JSON.parse(
-        field(f, 'intake', 'understood', 'audience') || '{}',
-      ) as {
-        scale?: string
-        burst?: string
-      }
-      log(`the blueprint: ${blueprint}; ours: "${name}" at ${slug}`)
-      const created = must(
-        'createProject (their session, as the page)',
-        await owner.change('POST', '/v1/projects', {
-          slug,
-          name,
-          blueprint: field(f, 'intake', 'blueprint', 'blueprint') || 'node-ts-mongo@1',
-          audience: {
-            scale: audience.scale ?? 'class',
-            burst: audience.burst ?? 'steady',
-          },
-        }),
-      )
-      const projectId = field(created.body, 'id')
-      save({ projectId, name })
-      const { token, tokenId } = await mint(owner, projectId, 'Building — First build')
-      if (intakeId !== '') await owner.change('DELETE', `/v1/intake-sessions/${intakeId}`)
-      must(
-        'the project, handed over',
-        await owner.call('POST', `/api/conversations/${id}/project`, {
-          projectId,
-          token,
-          tokenId,
-        }),
-      )
-    } else if (now === 'making') {
-      must(
-        'the plan, asked',
-        await owner.call('POST', `/api/conversations/${id}/plan`, {}),
-      )
-    } else if (now === 'plan-ready') {
-      const plan = planOf(f)
-      log(`the plan: ${planWords(plan)}`)
+  const resumed = resume ? state().making : undefined
+  let planned = false
+  const made = await makeApp({
+    owner,
+    app: APP,
+    ...(slug === undefined ? {} : { slug }),
+    words: words ?? WORDS,
+    ...(resumed === undefined ? {} : { resume: resumed }),
+    answer: async (questions) =>
+      Object.fromEntries(
+        questions.map((q) => [
+          q.id,
+          q.choices?.[0] ??
+            (planned
+              ? 'Whatever is usual for a class like mine: you decide.'
+              : 'Not sure: you decide.'),
+        ]),
+      ),
+    log,
+    onConversation: (id) => save({ started: new Date().toISOString(), making: id }),
+    onSlug: (chosen) => save({ slug: chosen }),
+    onProject: (projectId, name) => save({ projectId, name }),
+    onPlan: (said) => {
+      planned = true
       report.check(
         'the plan says no machinery',
-        machineryIn(planWords(plan)).length === 0,
-        machineryIn(planWords(plan)).join(', '),
+        machineryIn(said).length === 0,
+        machineryIn(said).join(', '),
       )
-      await agree(owner, id, f)
-    } else if (now === 'built') {
-      log(
-        `the first round: built; ${field(f, 'round', 'status')}; the draft ${field(f, 'round', 'draft')}`,
-      )
-      const project = await owner.call('GET', `/v1/projects/${need('projectId')}`)
-      log(`the project: ${short(project.body, 900)}`)
-      return
-    } else if (field(f, 'round', 'needs') !== '') {
-      log(
-        `the round needs them: ${field(f, 'round', 'needs')} (reference ${field(f, 'round', 'reference')}); stopped here: resume after it is answered`,
-      )
-      return
-    }
-    // A refusal the step met: said by the page with its reference; asked again, as [Try again].
-    await sleep(4_000)
-    const refused = problems().slice(before)
-    if (refused.length > 0) {
-      log(`refused: ${short(refused)}; the page says it, with [Try again]`)
-      if (++tries > 2) throw new Error('refused three times')
-      if (now === 'describing' || now === 'questions' || now === 'naming') await handKey()
-      last = ''
-    }
-  }
-  throw new Error('not built in 90 minutes')
+    },
+  })
+  log(`made: ${short(made)}`)
+  report.check('the first round was built', made.built, made.built ? '' : made.why)
 }
 
 async function change(words: string, stopAtPlan: boolean) {
   const projectId = need('projectId')
   const owner = await as('instructor')
-  const { token, tokenId } = await mint(owner, projectId, `Changing — ${words}`)
+  const { token, tokenId } = await mint(owner, projectId, `Changing — ${words}`, log)
   const started = must(
     'the change, asked',
     await owner.call('POST', `/api/apps/${projectId}/conversations`, {
@@ -517,6 +231,8 @@ async function change(words: string, stopAtPlan: boolean) {
   let f = await until(
     owner,
     id,
+    APP,
+    log,
     'planned',
     (x) => ['plan-ready', 'waiting'].includes(stateOf(x)),
     15 * 60_000,
@@ -537,8 +253,29 @@ async function change(words: string, stopAtPlan: boolean) {
   )
   log(`planned: ${short(kept)}`)
   if (stopAtPlan || stateOf(f) !== 'plan-ready') return
-  await agree(owner, id, f)
-  f = await until(owner, id, 'built', (x) => stateOf(x) === 'built', 60 * 60_000, 10_000)
+  await agree(
+    owner,
+    id,
+    f,
+    async (questions) =>
+      Object.fromEntries(
+        questions.map((q) => [
+          q.id,
+          'Whatever is usual for a class like mine: you decide.',
+        ]),
+      ),
+    log,
+  )
+  f = await until(
+    owner,
+    id,
+    APP,
+    log,
+    'built',
+    (x) => stateOf(x) === 'built',
+    60 * 60_000,
+    10_000,
+  )
   log(
     `the change: ${stateOf(f)}, round ${field(f, 'round', 'status')}, needs ${field(f, 'round', 'needs') || 'nothing'}`,
   )
@@ -954,12 +691,10 @@ async function mail() {
 const steps: Record<string, () => Promise<void>> = {
   check,
   people: signEveryoneIn,
-  make: () =>
-    make(
-      args[0] ?? '',
-      args.slice(1).find((a) => !a.startsWith('--')),
-      args.includes('--resume'),
-    ),
+  make: () => {
+    const [slug, words] = args.filter((a) => !a.startsWith('--'))
+    return make(slug, words, args.includes('--resume'))
+  },
   change: () =>
     change(
       args.filter((a) => !a.startsWith('--')).join(' '),
