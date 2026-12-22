@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task (it is one instrument, run carefully: no subagents). Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, by `manifest-coord` with Rich. AWAITING RICH'S REVIEW.** It runs after the app benchmark's Task 8, on the checks Rich has corrected.
+> **⚠ WRITTEN SPECULATIVELY, 2026-12-21, by `manifest-coord` with Rich. ✅ APPROVED BY RICH the same evening (*"approved"*).** It runs after the app benchmark's Task 8, on the checks Rich has corrected.
 
 **Goal:** Decide, from the apps themselves, whether `gpt-6.2-sol` should replace `gpt-6-luna` as the model that plans and builds.
 
