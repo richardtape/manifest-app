@@ -232,6 +232,36 @@ const signups =
     }
   }
 
+/** The form is shown again either way: only a second submission tells whether it is taken. */
+const retries =
+  (taken: boolean): Serve =>
+  () => {
+    let tries = 0
+    return (url, form) => {
+      if (url.pathname === '/check') {
+        tries++
+        if (tries > 1 && !taken)
+          return '<title>Quiz</title><h1>Not accepted</h1><p>Only one attempt is allowed.</p>'
+        return `<title>Result</title><h1>Your result</h1><p>Attempt ${tries}. You answered ${form.get('a')}. Wrong: Jupiter is the largest.</p><a href="/">Try again</a>`
+      }
+      return `<title>Quiz</title><h1>Week 3 quiz</h1><form method=post action=/check><p>Which planet is largest?</p>${['Mars', 'Jupiter'].map((x) => `<p><label><input type=radio name=a value=${x}>${x}</label></p>`).join('')}<button>Submit</button></form>`
+    }
+  }
+
+/** A setting that stands in its own field once saved, unless not `kept`. */
+const office =
+  (kept: boolean): Serve =>
+  () => {
+    let room = 'Room 101'
+    return (url, form) => {
+      if (url.pathname === '/save') {
+        if (kept) room = form.get('room') ?? room
+        return { to: '/' }
+      }
+      return `<title>Settings</title><h1>Course settings</h1><form method=post action=/save><label>Office <input name=room value="${room.replace(/"/g, '')}"></label><button>Save</button></form>`
+    }
+  }
+
 /** Nothing can be booked. */
 const full: Serve = () => () =>
   `<title>Office hours</title><h1>Office hours</h1><p>10:00 | Full. No times are open for booking.</p>`
@@ -305,6 +335,14 @@ const LIST = {
   goal: 'Press "Add me to the list", then look at the end of the list for Test Student.',
   says: 'A student who adds themself is shown at the end of the list, by name.',
 }
+const AGAIN = {
+  goal: 'Answer the quiz with "Mars", then see whether the quiz can be tried again.',
+  says: 'The quiz can be tried again.',
+}
+const OFFICE = {
+  goal: 'Change the office to "Room 214", save it, then open "/" again and see what the office is.',
+  says: 'A change to the office is kept.',
+}
 const CASES: Case[] = [
   { name: 'booking works', app: booking(true), ...BOOK, wanted: ['pass'] },
   { name: 'booked, still open', app: booking(false), ...BOOK, wanted: ['fail'] },
@@ -340,6 +378,10 @@ const CASES: Case[] = [
   { name: 'writer left out', app: writers(false), ...WRITER, wanted: ['fail'] },
   { name: 'long list, entry there', app: signups(true), ...LIST, wanted: ['pass'] },
   { name: 'long list, entry missing', app: signups(false), ...LIST, wanted: ['fail'] },
+  { name: 'quiz taken again', app: retries(true), ...AGAIN, wanted: ['pass'] },
+  { name: 'quiz refuses a second try', app: retries(false), ...AGAIN, wanted: ['fail'] },
+  { name: 'office kept in its field', app: office(true), ...OFFICE, wanted: ['pass'] },
+  { name: 'office lost', app: office(false), ...OFFICE, wanted: ['fail'] },
   {
     name: 'set-up that can be done',
     app: booking(true),

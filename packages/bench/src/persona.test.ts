@@ -15,6 +15,7 @@ function scripted(...answers: unknown[]) {
       return { message: { content }, usd: 0 }
     },
     spent: () => 0,
+    refused: () => 0,
     answeredBy: () => [],
   }
   return { gateway, sent }

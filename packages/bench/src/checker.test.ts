@@ -3,8 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { work } from './checker.ts'
-import { quotations, unshown } from './evidence.ts'
-import { CheckerDown, gateway } from './gateway.ts'
+import { quotations, unfielded, unshown } from './evidence.ts'
+import { CheckerDown, gateway, pacer } from './gateway.ts'
 import type { Act } from './tab.ts'
 
 const KEY = 'sk-test-SECRET-0123456789'
@@ -60,6 +60,8 @@ function opened(o: Partial<Parameters<typeof gateway>[0]> = {}) {
         key: KEY,
         fetch,
         wait: async (ms) => void waits.push(ms),
+        pace: async () => {},
+        random: () => 0,
         ...o,
       }),
   }
@@ -155,16 +157,6 @@ describe('work', () => {
     const setUp = user((await run([() => finish()])).sent[0]!)
     expect(setUp).toContain('`pass` means the goal was done')
     expect(setUp).not.toContain('that sentence')
-  })
-
-  it('says in every message but the last to finish once it has seen', async () => {
-    const { sent } = await run([() => tool('press', { ref: 1 })])
-    const said =
-      'Once you have seen the thing happen, or seen that it did not, call `finish`: doing it again changes the app.'
-    expect(user(sent[0]!)).toContain(said)
-    expect(user(sent[23]!)).toContain(said)
-    expect(user(sent[0]!) + sent[0]!.body.messages[0]!.content).toContain(said)
-    expect(sent[0]!.body.messages[0]!.content).not.toContain('doing it again')
   })
 
   it('keeps the last eight actions only', async () => {
@@ -520,7 +512,7 @@ describe('evidence', () => {
 
 describe('what proves a quotation', () => {
   const shown = (evidence: string, ...pages: string[]) =>
-    unshown(quotations(evidence), pages, []).length === 0
+    unshown(quotations(evidence), pages).length === 0
   const page = at(
     'You cannot book a second slot.',
     'Total: 42 votes',
@@ -585,14 +577,14 @@ describe('what proves a quotation', () => {
     ['Put on the page: text field "Your name" = "Ann… (cut: there was more)', 'Ann'],
     ['text area "Note" = "Ann\\nLee"', 'Ann'],
   ])('does not take what was typed from where it stands: %s', (entry, quoted) => {
-    expect(unshown([quoted], [entry], [])).toEqual([])
-    expect(unshown([quoted], [entry], ['Ann Lee\n'])).toEqual([quoted])
+    expect(unshown([quoted], [entry])).toEqual([])
+    expect(unshown([quoted], [unfielded(entry, ['Ann Lee\n'])])).toEqual([quoted])
   })
 
   it('takes what was typed where the app shows it', () => {
     const entry = 'text field "Your name" = "Ann Lee"\nSigned up: Ann Lee'
-    expect(unshown(['Ann Lee'], [entry], ['Ann Lee'])).toEqual([])
-    expect(unshown(['Ann Lee'], ['list = "Ann Lee"'], ['Bo'])).toEqual([])
+    expect(unshown(['Ann Lee'], [unfielded(entry, ['Ann Lee'])])).toEqual([])
+    expect(unfielded('list = "Ann Lee"', ['Bo'])).toContain('Ann Lee')
   })
 
   it("refuses a pass proved only by the model's own typing", async () => {
@@ -607,6 +599,117 @@ describe('what proves a quotation', () => {
     )
     expect(verdict.result).toBe('unclear')
     expect(verdict.evidence).toBe('Could not tell.')
+  })
+})
+
+describe('quotation marks and word ends', () => {
+  const page = at(
+    "Priya's reflection: osmosis clicked.",
+    'Slots | 10:00am | [1] button "Book"',
+    "Winter '24 term",
+    'The students’ list is empty',
+    'Total: 42 votes',
+    'Total: 4,200 views',
+    "You can't book a second slot.",
+    'A 6" ruler is needed',
+  )
+  const shown = (evidence: string) => unshown(quotations(evidence), [page]).length === 0
+
+  it.each([
+    'It names "Priya" as the writer.',
+    'It lists "10:00" as open.',
+    'It showed "Winter \'24 term" at the top.',
+    'It said "The students\' list is empty".',
+    "It said 'The students' list is empty'.",
+    'It said "You can\'t book a second slot".',
+    'It said "A 6" ruler is needed".',
+  ])('takes: %s', (evidence) => expect(shown(evidence)).toBe(true))
+
+  it.each([
+    'It said "The students\' bookings were saved".',
+    "It said 'The students' bookings are gone'.",
+    'It said "Winter \'25 term".',
+    'It said "Total: 4".',
+    'It said "You can".',
+    'It said "A 6" ruler was stolen".',
+  ])('does not take: %s', (evidence) => expect(shown(evidence)).toBe(false))
+
+  it('closes a quotation only with its own kind of mark', () => {
+    expect(quotations("It said \"the students' page\" and 'Saved'.")).toEqual([
+      "the students' page",
+      'Saved',
+    ])
+    expect(quotations('It said “Saved" and «Done».')).toEqual(['Saved', 'Done'])
+  })
+})
+
+describe("typing stops being the model's own once the page has loaded anew", () => {
+  const field = (value: string) =>
+    at(`[1] text field "Office" = "${value}"`, '[2] button "Save"')
+  const type = () => tool('type', { ref: 1, text: 'Room 214' })
+  const go = () => tool('press', { ref: 2 })
+  const says = (verdict: string, evidence: string) => () => finish(verdict, evidence)
+  const typedEcho = 'Typed into [1] text field "Office". It now holds "Room 214".'
+  const reloads: [string, () => Response, string, string][] = [
+    ['loaded again', go, 'Pressed. The page loaded again.', 'https://app/'],
+    ['opened', () => tool('open', { path: '/' }), 'Opened /.', 'https://app/'],
+    ['navigated', go, 'Pressed. Now at https://app/done, "T".', 'https://app/done'],
+  ]
+
+  it.each(reloads)('takes a saved value the app shows: %s', async (_, act, did, url) => {
+    const { verdict, users } = await watched(
+      [
+        field('Room 101'),
+        field('Room 214'),
+        field('Room 214').replace('https://app/', url),
+      ],
+      [type, act, says('pass', 'It still holds "Room 214".')],
+      [typedEcho, did],
+    )
+    expect(users).toHaveLength(3)
+    expect(verdict).toMatchObject({ result: 'pass' })
+  })
+
+  it('does not where the page only changed in place', async () => {
+    const { users } = await watched(
+      [field('Room 101'), field('Room 214')],
+      [type, go, says('pass', 'It still holds "Room 214".'), unclear],
+      [typedEcho, 'Pressed. New on the page: The page loaded again.'],
+    )
+    expect(users[3]).toContain('those words were on no page')
+  })
+
+  // Seen in Chrome: going back fills a field with what was typed into it, saved or not.
+  it('does not after going back, where the browser puts the typing back', async () => {
+    const { users } = await watched(
+      [
+        field('Room 101'),
+        field('Room 214'),
+        at('Saved page').replace('app/', 'app/x'),
+        field('Room 214'),
+      ],
+      [type, go, () => tool('back', {}), says('pass', 'It holds "Room 214".'), unclear],
+      [typedEcho, 'Pressed. Now at https://app/x, "T".', 'Went back.'],
+    )
+    expect(users[4]).toContain('those words were on no page')
+  })
+
+  it('takes no proof from what the reload took off the page', async () => {
+    const { users } = await watched(
+      [field('Room 101'), field('Room 214'), field('Room 101')],
+      [type, go, says('pass', 'It holds "Room 214".'), unclear],
+      [typedEcho, 'Pressed. The page loaded again.'],
+    )
+    expect(users[3]).toContain('those words were on no page')
+  })
+
+  it('does not call a value the field did hold one that was on no page', async () => {
+    const { verdict } = await watched(
+      [field('Room 101'), field('Room 214'), field('Room 101')],
+      [type, go, says('fail', 'The field holds "Room 101", not "Room 214".')],
+      [typedEcho, 'Pressed. The page loaded again.'],
+    )
+    expect(verdict.evidence).toBe('The field holds "Room 101", not "Room 214".')
   })
 })
 
@@ -643,6 +746,18 @@ describe('a long page, a reordered one, and a tab left part way', () => {
 
   it('tells of the last line of a whole page that went', async () => {
     expect(await entry(at('a', 'b'), at('new', 'a'))).toContain('Taken off the page: b')
+  })
+
+  it('does not call lines pulled up from a later part put on', async () => {
+    const two = part(1, 'a', 'b')
+    const shrunk = await entry(two, at('a', 'b', 'c'), 'Pressed. Gone from the page: x.')
+    expect(shrunk).not.toContain('Put on')
+    expect(shrunk).not.toContain('No line')
+    expect(shrunk).toContain('now fits in one part')
+    const changed = await entry(two, at('new', 'a', 'c'))
+    expect(changed).toContain('Put on the page: new')
+    expect(changed).not.toContain('new / c')
+    expect(changed).toContain('Taken off the page: b')
   })
 
   it('says the order changed, and never that nothing is different', async () => {
@@ -695,6 +810,120 @@ describe('a model that does not answer', () => {
   })
 })
 
+/** What an answer that came through to the model's gateway carries. */
+const OURS = { 'x-litellm-version': '1.0' }
+const nginx = (status = 503, headers: Record<string, string> = {}) =>
+  new Response(
+    '<html><center><h1>503 Service Temporarily Unavailable</h1></center></html>',
+    {
+      status,
+      headers: { 'content-type': 'text/html', ...headers },
+    },
+  )
+
+describe('the front door', () => {
+  const ask = { messages: [] }
+  const ok = () => said({ content: 'yes' })
+
+  it.each([503, 429])(
+    "waits briefly after a %i that is not the gateway's",
+    async (status) => {
+      const no = () => nginx(status)
+      const script = scripted(no, no, no, no, ok)
+      const { make, waits } = opened()
+      const gw = make(script.fetch)
+      await gw.chat(ask)
+      expect(waits).toEqual([1000, 2000, 4000, 8000])
+      expect(gw.refused()).toBe(4)
+    },
+  )
+
+  it('gives its four ordinary retries after those, then CheckerDown', async () => {
+    const script = scripted(() => nginx())
+    const { make, waits } = opened()
+    const gw = make(script.fetch)
+    await expect(gw.chat(ask)).rejects.toBeInstanceOf(CheckerDown)
+    expect(script.sent).toHaveLength(9)
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 2000, 8000, 20_000, 45_000])
+    expect(gw.refused()).toBe(9)
+  })
+
+  it('spreads those waits a little', async () => {
+    const script = scripted(() => nginx(), ok)
+    const { make, waits } = opened({ random: () => 0.999 })
+    await make(script.fetch).chat(ask)
+    expect(waits[0]).toBeGreaterThan(1100)
+    expect(waits[0]).toBeLessThan(1500)
+  })
+
+  it('takes Retry-After over its own wait', async () => {
+    const script = scripted(() => nginx(503, { 'retry-after': '3' }), ok)
+    const { make, waits } = opened()
+    await make(script.fetch).chat(ask)
+    expect(waits).toEqual([3000])
+  })
+
+  it.each([
+    ["a 503 of the gateway's own", () => json({}, 503, OURS)],
+    ['a 500', () => json({}, 500)],
+    ['a network error', () => new TypeError('fetch failed')],
+  ])('does not count %s', async (_, answer) => {
+    const script = scripted(answer, ok)
+    const { make, waits } = opened()
+    const gw = make(script.fetch)
+    await gw.chat(ask)
+    expect(waits).toEqual([2000])
+    expect(gw.refused()).toBe(0)
+  })
+
+  /** A clock that moves only when it is waited on. */
+  function clock() {
+    let time = 0
+    const starts: number[] = []
+    const pace = pacer({
+      now: () => time,
+      wait: async (ms) => void (time += ms),
+    })
+    return {
+      starts,
+      pace: async () => {
+        await pace()
+        starts.push(time)
+      },
+      pass: (ms: number) => (time += ms),
+    }
+  }
+
+  it('starts four at once, then two a second, whichever gateway asks', async () => {
+    const { pace, starts } = clock()
+    const script = scripted(ok)
+    const one = opened({ pace }).make(script.fetch)
+    const two = opened({ pace }).make(script.fetch)
+    for (let i = 0; i < 4; i++) {
+      await one.chat(ask)
+      await two.chat(ask)
+    }
+    expect(starts).toEqual([0, 0, 0, 0, 500, 1000, 1500, 2000])
+  })
+
+  it('has its burst again after a quiet time, and no more than that', async () => {
+    const { pace, starts, pass } = clock()
+    for (let i = 0; i < 6; i++) await pace()
+    pass(60_000)
+    for (let i = 0; i < 6; i++) await pace()
+    expect(starts.slice(6)).toEqual([61_000, 61_000, 61_000, 61_000, 61_500, 62_000])
+  })
+
+  it('paces the tries again too', async () => {
+    let paced = 0
+    const script = scripted(() => nginx(), ok)
+    await opened({ pace: async () => void paced++ })
+      .make(script.fetch)
+      .chat(ask)
+    expect(paced).toBe(2)
+  })
+})
+
 describe('gateway', () => {
   const ask = { messages: [{ role: 'user', content: 'hi' }] }
   const ok = () => said({ content: 'yes' })
@@ -720,8 +949,8 @@ describe('gateway', () => {
   })
 
   it.each([
-    ['503', () => json({}, 503)],
-    ['429', () => json({}, 429)],
+    ['503 from behind the front door', () => json({}, 503, OURS)],
+    ['429 from behind the front door', () => json({}, 429, OURS)],
     ['a network error', () => new TypeError('fetch failed')],
     ['a body that is not JSON', () => new Response('<html>')],
     ['a body with no message', () => json({ choices: [] })],
@@ -738,7 +967,8 @@ describe('gateway', () => {
   })
 
   it('waits as long as Retry-After says, up to a minute', async () => {
-    const limited = (after: string) => () => json({}, 429, { 'retry-after': after })
+    const limited = (after: string) => () =>
+      json({}, 429, { ...OURS, 'retry-after': after })
     const script = scripted(limited('7'), limited('600'), limited('soon'), ok)
     const { make, waits } = opened()
     await make(script.fetch).chat(ask)
