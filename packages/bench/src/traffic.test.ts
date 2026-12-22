@@ -480,4 +480,46 @@ describe('a name in two fields, wherever an app puts its data', () => {
     expect(found(many((n) => `"first${n}":"Test","last${n}":"Student"`))).toBe(false)
     expect(found(many(() => '"firstName":"Test","lastName":"Other"'))).toBe(false)
   })
+
+  it('takes prefixed, plural and spaced keys', () => {
+    all([
+      '{"authorFirst":"Test","authorLast":"Student"}',
+      '{"First Name":"Test","Last Name":"Student"}',
+      '{"givenNames":"Test","surname":"Student"}',
+      '{"firstNames":"Test","lastNames":"Student"}',
+      '{"authorGivenName":"Test","authorSn":"Student"}',
+      '{"user_given_name":"Test","user_sn":"Student"}',
+      '{"author.givenName":"Test","author.sn":"Student"}',
+      '{"author-first":"Test","author-sn":"Student"}',
+    ])
+  })
+
+  it('does not take a key that only ends in the letters sn', () => {
+    none([
+      '{"givenName":"Test","isn":"Student"}',
+      '{"givenName":"Test","lessn":"Student"}',
+      '{"givenName":"Test","ISN":"Student"}',
+    ])
+  })
+
+  it('starts a new record where a field comes round again', () => {
+    none([
+      'firstName: Test\nlastName: Colleague\n\nfirstName: Ann\nlastName: Student\n',
+      '{"givenName":"Test","sn":"Colleague","givenName":"Ann","sn":"Student"}',
+      'lastName: Colleague\nfirstName: Test\nlastName: Student Two\nfirstName: Ann\n',
+    ])
+    all([
+      'firstName: Ann\nlastName: Lee\n\nfirstName: Test\nlastName: Student\n',
+      '{"givenName":"Test","preferredFirstName":"Tess","sn":"Student"}',
+      '{"givenName":"Test","bio":"first: be kind","sn":"Student","tags":[]}',
+    ])
+  })
+
+  it('gives up on a comment that never closes, and still reads one that does', () => {
+    all([`{givenName:'Test', a: ' /* ', /* } */ sn:'Student'}`])
+    const started = performance.now()
+    all([`{givenName:'Test', ${' /*'.repeat(70_000)} sn:'Student'}`])
+    // Measured, not a timeout: nothing interrupts a walk that is slow. It took 18 s.
+    expect(performance.now() - started).toBeLessThan(5000)
+  }, 60_000)
 })
