@@ -210,6 +210,10 @@ describe('POST /api/conversations/:id/intake: round 1 (moment 3)', () => {
       (refusal as { reference: string }).reference,
     )
     expect(dumpAll(s.file)['problems']).toContain(s.conversation.id)
+    // 6836-BFB8: which rule refused it, in the row alone; the frame above is as it was.
+    expect(JSON.parse(dumpAll(s.file)['problems']!)).toEqual([
+      expect.objectContaining({ reason: 'a question is not a question' }),
+    ])
   })
 
   it('with no intake model (the platform gives none) is a refusal, MODEL_NOT_AVAILABLE', async () => {

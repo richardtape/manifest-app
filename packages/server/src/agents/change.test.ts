@@ -274,6 +274,17 @@ describe('writeChange', () => {
     expect(model.calls).toHaveLength(1)
   })
 
+  it('a settled question asked again: its reason names the rule, never the question', async () => {
+    const answer = {
+      ...ANSWER,
+      onlyYouKnow: [{ id: 'a', ask: 'Should a TA see everything you see?' }],
+    }
+    const error = await writeChange(scripted({ change: [answer, answer] }), INPUT).catch(
+      (e: unknown) => e,
+    )
+    expect((error as ModelError).reason).toBe('a question already settled')
+  })
+
   /** m123's own, from the walk on 7100 (the laptop's plan model wrote it into a plan). */
   const MACHINERY_ASSUMED = {
     ...ANSWER,

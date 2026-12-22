@@ -100,6 +100,7 @@ describe("the server's own problem", () => {
         personId: ALICE.id,
         conversationId: 'c-1',
         platformRequestId: null,
+        reason: 'a question is not a question',
       },
       (line) => lines.push(line),
     )
@@ -111,6 +112,7 @@ describe("the server's own problem", () => {
         place: 'server',
         person_id: ALICE.id,
         conversation_id: 'c-1',
+        reason: 'a question is not a question',
       }),
     ])
     expect(lines).toHaveLength(1)
@@ -120,6 +122,7 @@ describe("the server's own problem", () => {
       reference,
       code: 'MODEL_ANSWER_INVALID',
       conversationId: 'c-1',
+      reason: 'a question is not a question',
     })
   })
 })
@@ -140,6 +143,7 @@ describe('POST /api/problems: what the browser met', () => {
         person_id: ALICE.id,
         conversation_id: null,
         platform_request_id: null,
+        reason: null,
       },
     ])
   })

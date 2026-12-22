@@ -25,6 +25,8 @@ export interface Problem {
   conversationId: string | null
   /** FE-30: null until the platform answers one. */
   platformRequestId: string | null
+  /** Why a model's answer was refused, twice (`ModelError.reason`): our words alone. */
+  reason: string | null
 }
 
 /**

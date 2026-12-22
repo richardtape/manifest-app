@@ -124,6 +124,7 @@ export function createWork(
                 error instanceof PlatformRefusal || error instanceof ModelError
                   ? error.requestId
                   : null,
+              reason: error instanceof ModelError ? error.reason : null,
             })
           },
         )

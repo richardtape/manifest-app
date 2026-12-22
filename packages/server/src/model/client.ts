@@ -5,8 +5,8 @@ import { chunksOf } from './stream.js'
  * THE MODEL, ASKED ONLY FOR STRUCTURED OUTPUT (F2 Decision 5). One zod schema is both the
  * request (`z.toJSONSchema`, sent as it is, `$schema` kept: F2 M3, and the platform's own
  * measurement in `releases/summary.ts`) and the check (`safeParse`). An answer that fails
- * either is retried once, then refused. No code anywhere reads intent out of the model's
- * free text (`agents.md` rule 3).
+ * either is asked for once more, told why (`answered`), then refused. No code anywhere reads intent
+ * out of the model's free text (`agents.md` rule 3).
  */
 export type Message = { role: 'system' | 'user' | 'assistant'; content: string }
 
@@ -66,13 +66,22 @@ export class ModelError extends Error {
     readonly requestId: string | null = null,
     /** m126: a start the platform refused for the month, with the limit it stated. */
     readonly limit: Limit | null = null,
+    /**
+     * WHY BOTH ANSWERS WERE REFUSED (6836-BFB8), kept with the problem it becomes: a `Check`'s
+     * sentence, or a field's path and zod's code. OUR words, never the model's or the person's.
+     */
+    readonly reason: string | null = null,
   ) {
     super(status === null ? code : `${code} (${status})`)
     this.name = 'ModelError'
   }
 }
 
-/** A rule the schema cannot state, run after parsing: a reason to refuse, or null. */
+/**
+ * A rule the schema cannot state, run after parsing: a reason to refuse, or null. The reason is
+ * told to the model and KEPT (the problem's row, its line, the trace), so it is a sentence of
+ * ours: never a word of the answer's, or of what the person wrote.
+ */
 export type Check<T> = (value: T) => string | null
 
 export interface Model {
@@ -88,35 +97,71 @@ function read<T>(
   raw: unknown,
   schema: z.ZodType<T>,
   check?: Check<T>,
-): { value: T } | undefined {
+): { value: T } | { refused: string } {
   let json = raw
   if (typeof raw === 'string') {
     try {
       json = JSON.parse(raw)
     } catch {
-      return undefined
+      return { refused: 'it was not JSON' }
     }
   }
   const parsed = schema.safeParse(json)
-  if (!parsed.success) return undefined
-  if (check !== undefined && check(parsed.data) !== null) return undefined
-  return { value: parsed.data }
+  if (!parsed.success) return { refused: misfit(schema, parsed.error.issues) }
+  const reason = check?.(parsed.data) ?? null
+  return reason === null ? { value: parsed.data } : { refused: reason }
+}
+
+/** The first few: a whole answer of the wrong shape has as many as it has fields. */
+const MOST_ISSUES = 5
+
+/**
+ * WHERE AN ANSWER BROKE ITS SCHEMA: each field's path and zod's code, never zod's message, which
+ * can quote the answer. A step of a path is the schema's own field name or a place in a list; any
+ * other (a record's key) is the model's own text, and is said as `*`.
+ */
+function misfit(schema: z.ZodType, issues: z.core.$ZodIssue[]): string {
+  const known = JSON.stringify(z.toJSONSchema(schema))
+  const step = (at: PropertyKey) =>
+    typeof at === 'number' || known.includes(`${JSON.stringify(String(at))}:`)
+      ? String(at)
+      : '*'
+  const parts = issues
+    .slice(0, MOST_ISSUES)
+    .map(
+      ({ path, code }) => `${path.map(step).join('.') || 'the whole answer'} (${code})`,
+    )
+  return `these parts do not fit the form: ${parts.join(', ')}`
 }
 
 /**
- * TWO ATTEMPTS AT A STRUCTURED ANSWER, and no more (Review Focus 2). `ask` answers the
- * model's raw text (or, scripted, a value); a refusal it throws is never retried.
+ * What the second attempt says after the same request. It never quotes the first answer: a lead's
+ * can hold whole files, and our sentence says what was wrong without it.
+ */
+const again = (refused: string): Message => ({
+  role: 'user',
+  content: `You have answered this once already, and we could not use that answer: ${refused}. Answer again, whole and in the same form, with that put right.`,
+})
+
+/**
+ * TWO ATTEMPTS AT A STRUCTURED ANSWER, and no more (Review Focus 2). `ask` is given what to say
+ * after the request (nothing, then why the first answer was refused), and answers the model's
+ * raw text (or, scripted, a value); a refusal it throws is never retried.
  */
 export async function answered<T>(
-  ask: () => Promise<unknown>,
+  ask: (told: Message[]) => Promise<unknown>,
   schema: z.ZodType<T>,
   check?: Check<T>,
 ): Promise<T> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const answer = read(await ask(), schema, check)
-    if (answer !== undefined) return answer.value
-  }
-  throw new ModelError('MODEL_ANSWER_INVALID')
+  const first = read(await ask([]), schema, check)
+  if ('value' in first) return first.value
+  const second = read(await ask([again(first.refused)]), schema, check)
+  if ('value' in second) return second.value
+  const reason =
+    first.refused === second.refused
+      ? first.refused
+      : `${first.refused}; then: ${second.refused}`
+  throw new ModelError('MODEL_ANSWER_INVALID', null, null, null, null, reason)
 }
 
 /**
@@ -243,18 +288,20 @@ export function openAiCompatible(options: {
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
   return {
     complete(agent, schema, messages, check) {
-      const body = JSON.stringify({
-        model,
-        messages,
-        response_format: {
-          type: 'json_schema',
-          json_schema: { name: agent, strict: true, schema: z.toJSONSchema(schema) },
-        },
-        stream: true,
-        stream_options: { include_usage: true },
-      })
+      const bodyOf = (told: Message[]) =>
+        JSON.stringify({
+          model,
+          messages: [...messages, ...told],
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name: agent, strict: true, schema: z.toJSONSchema(schema) },
+          },
+          stream: true,
+          stream_options: { include_usage: true },
+        })
       return answered(
-        async () => {
+        async (told) => {
+          const body = bodyOf(told)
           const started = Date.now()
           if (outside?.aborted === true) throw new ModelError('MODEL_UNREACHABLE')
           const cut = new AbortController()

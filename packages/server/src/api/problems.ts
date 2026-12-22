@@ -111,6 +111,8 @@ export function registerProblems(
         where: 'browser',
         personId: who.person?.id ?? null,
         conversationId: null,
+        // A model's answer is refused here, never in the browser.
+        reason: null,
       })
       return reply.code(204).send()
     },

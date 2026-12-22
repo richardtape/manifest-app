@@ -6,7 +6,7 @@ import { assessmentStatements } from './assessment.js'
 import { keepingStatements } from './keeping.js'
 import { migrate } from './migrate.js'
 import { mintedStatements } from './minted.js'
-import { runStatements } from './runs.js'
+import { CREDENTIAL, runStatements } from './runs.js'
 import type {
   Conversation,
   ConversationState,
@@ -383,11 +383,13 @@ export function openStore(file: string): Store {
     },
 
     recordProblem(problem: Problem) {
+      if (problem.reason !== null && CREDENTIAL.test(problem.reason))
+        throw new Error("a problem's reason may never carry a credential")
       const { changes } = db
         .prepare(
           `insert into problems
-           (reference, code, at, place, operation, status, person_id, conversation_id, platform_request_id)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (reference, code, at, place, operation, status, person_id, conversation_id, platform_request_id, reason)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          on conflict (reference) do nothing`,
         )
         .run(
@@ -400,6 +402,7 @@ export function openStore(file: string): Store {
           problem.personId,
           problem.conversationId,
           problem.platformRequestId,
+          problem.reason,
         )
       return changes === 1
     },

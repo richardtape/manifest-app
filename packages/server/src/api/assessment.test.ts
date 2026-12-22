@@ -606,6 +606,23 @@ describe('POST …/assessment/suggestions: on the person’s agent session (Deci
     expect(store.suggestedFor(PROJECT_ID, GENERATED)).toBe(false)
   })
 
+  it('an answer refused twice: why is kept in a problem of ours, and the page is told the code alone (6836-BFB8)', async () => {
+    const bad = { answers: [{ gap: 'zanzibar-9917', answer: null }] }
+    const { app, file } = setUp({ model: scripted({ privacy: [bad, bad] }) })
+    const response = await suggest(app, BODY)
+    expect(response.statusCode).toBe(502)
+    expect(response.json()).toEqual({ error: { code: 'MODEL_ANSWER_INVALID' } })
+    expect(JSON.parse(dumpAll(file)['problems']!)).toEqual([
+      expect.objectContaining({
+        code: 'MODEL_ANSWER_INVALID',
+        operation: 'privacy answers',
+        person_id: ALICE.id,
+        reason: 'these parts do not fit the form: answers.0.gap (invalid_type)',
+      }),
+    ])
+    expect(JSON.stringify(dumpAll(file))).not.toContain('zanzibar')
+  })
+
   it('the store failing as it keeps the suggestions: ours, said, and the session still ended', async () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     cleanups.push(() => said.mockRestore())

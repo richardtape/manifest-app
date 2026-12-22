@@ -845,6 +845,45 @@ describe('the five steps, each on its own signal (Decision 5)', () => {
     expect(leadPrompts(h)[1]).toMatch(/Your answer was not one of the moves/)
   })
 
+  /** Neither is a move: the first is no kind of ours, the second a line past its length. */
+  const NO_MOVE = { move: { kind: 'zanzibar-9917' } }
+  const LONG_LINE = done('zanzibar-9917 '.repeat(100))
+
+  it('why an answer was refused twice is in the trace, in our words alone; the next move is told once, as before', async () => {
+    const { h, id } = await startedRound({
+      script: { lead: [NO_MOVE, LONG_LINE, read('server.js'), commit(), done()] },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    const entries = h.store.listTrace(h.store.latestRun(id)!.id).map((t) => t.entry)
+    expect(entries.filter((e) => (e as { kind: string }).kind === 'answer')).toEqual([
+      {
+        kind: 'answer',
+        agent: 'lead',
+        refused:
+          'these parts do not fit the form: move.kind (invalid_union); then: these parts do not fit the form: move.line (too_big)',
+      },
+    ])
+    const told = leadPrompts(h)[1]!
+    expect(told.match(/Your answer was not one of the moves/g)).toHaveLength(1)
+    expect(told).not.toContain('You have answered this once already')
+    expect(JSON.stringify(dumpAll(h.file))).not.toContain('zanzibar')
+  })
+
+  it('answers refused to the move limit: the problem keeps why', async () => {
+    const { h, id } = await startedRound({
+      script: { lead: Array.from({ length: 80 }, () => NO_MOVE) },
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'moves' })
+    expect(JSON.parse(dumpAll(h.file)['problems']!)).toEqual([
+      expect.objectContaining({
+        code: 'ROUND_MOVES',
+        reason: 'these parts do not fit the form: move.kind (invalid_union)',
+      }),
+    ])
+  })
+
   it('a request the provider refused (FE-34, a 422) is the round’s refusal at once: one call, never re-asked to the move limit', async () => {
     const { h, id } = await startedRound({
       script: {

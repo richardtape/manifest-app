@@ -97,7 +97,8 @@ function checkedAgainst(settled: string[]): Check<z.infer<typeof ChangeAnswer>> 
     if (said !== null) return `the title: ${said}`
     for (const { ask } of answer.onlyYouKnow) {
       if (/[\r\n]/.test(ask)) return 'a question with an answer written into it'
-      if (asked.has(gist(ask))) return `a question already settled: ${ask}`
+      // Never which: the reason is kept, and the question is the model's words (or theirs).
+      if (asked.has(gist(ask))) return 'a question already settled'
     }
     return null
   }

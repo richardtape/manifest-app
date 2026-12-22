@@ -167,6 +167,8 @@ type Ending =
       code: string | null
       /** FE-30: the platform's id for the request it refused, kept beside the reference. */
       requestId: string | null
+      /** Why a model's answers were refused, when that is what ended it: kept beside it too. */
+      reason: string | null
     }
 type Outcome = Ending | { kind: 'next' }
 
@@ -176,11 +178,13 @@ const needs = (
   what: Needs,
   code: string | null = null,
   requestId: string | null = null,
+  reason: string | null = null,
 ): Ending => ({
   kind: 'needs',
   needs: what,
   code,
   requestId,
+  reason,
 })
 
 /** What the round holds in memory for one conversation: its key and token never leave here. */
@@ -468,7 +472,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
     return listed.some((instance) => instance.serving)
   }
 
-  function reference(live: Live, code: string, requestId: string | null = null): string {
+  function reference(
+    live: Live,
+    code: string,
+    requestId: string | null = null,
+    reason: string | null = null,
+  ): string {
     return problem(store, {
       code,
       operation: 'conversation round',
@@ -476,6 +485,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       personId: live.conversation.personId,
       conversationId: live.conversation.id,
       platformRequestId: requestId,
+      reason,
     })
   }
 
@@ -686,6 +696,10 @@ export function createRounds(deps: RoundDeps): Rounds & {
                     error.code === 'MODEL_UNREACHABLE')
                 )
                   stalled(live, error)
+                // Kept here for every agent: the lead, the specialist and the explaining agent
+                // carry on past it, so no problem would say why.
+                if (error instanceof ModelError && error.reason !== null)
+                  traced(live, { kind: 'answer', agent, refused: error.reason })
                 throw error
               })
           },
@@ -1191,7 +1205,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
             }
             save(live)
             if (live.run.moves >= MAX_MOVES)
-              return needs({ kind: 'moves' }, 'ROUND_MOVES')
+              return needs({ kind: 'moves' }, 'ROUND_MOVES', null, stop.error.reason)
             continue
           }
           throw stop.error
@@ -1722,7 +1736,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
         return needs({ kind: 'stalled', why: 'quiet' }, error.code)
       if (error.code === 'MODEL_TOO_LONG')
         return needs({ kind: 'stalled', why: 'ceiling' }, error.code)
-      return needs({ kind: 'refused', code: error.code }, error.code, error.requestId)
+      return needs(
+        { kind: 'refused', code: error.code },
+        error.code,
+        error.requestId,
+        error.reason,
+      )
     }
     if (error instanceof PlatformRefusal) {
       if (error.status === 401) return needs({ kind: 'token' })
@@ -1781,7 +1800,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.run.status = 'needs-you'
         d.needs = final.needs
         d.reference =
-          final.code === null ? null : reference(live, final.code, final.requestId)
+          final.code === null
+            ? null
+            : reference(live, final.code, final.requestId, final.reason)
         if (final.needs.kind === 'token') deps.tokens.drop(live.conversation.id)
         break
     }

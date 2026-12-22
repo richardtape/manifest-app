@@ -26,6 +26,8 @@ export type TraceEntry =
        */
       stalled?: 'quiet' | 'ceiling' | 'broken'
     }
+  /** Two answers our schema or a rule refused: why, in our words, never theirs (`ModelError.reason`). */
+  | { kind: 'answer'; agent: string; refused: string }
   | { kind: 'move'; move: string; verdict: 'ran' | 'guarded'; reason?: string }
   | {
       kind: 'platform'

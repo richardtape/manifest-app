@@ -253,7 +253,7 @@ describe('openAiCompatible: the answer', () => {
     expect(seen).toHaveLength(2)
   })
 
-  it('a check after parsing is retried once too, and its reason never reaches the error', async () => {
+  it('a check after parsing is retried once too, and its reason is kept on the error, never in its message', async () => {
     const { baseUrl, seen } = await gateway([said(GOOD)])
     const error = await codeOf(
       openAiCompatible({ baseUrl, key: KEY, model: 'm' }).complete(
@@ -264,6 +264,104 @@ describe('openAiCompatible: the answer', () => {
       ),
     )
     expect(error.code).toBe('MODEL_ANSWER_INVALID')
+    expect(error.reason).toBe('a blueprint it was not given')
+    expect(error.message).toBe('MODEL_ANSWER_INVALID')
+    expect(seen).toHaveLength(2)
+  })
+})
+
+/**
+ * WHY AN ANSWER WAS REFUSED (6836-BFB8: two whole answers refused by a rule of ours, and nothing
+ * said which): the second attempt is told, and the error keeps it, in our words alone.
+ */
+describe('openAiCompatible: why an answer was refused', () => {
+  const MARK = 'zanzibar-9917'
+  const messagesOf = (seen: Seen) => seen.body['messages'] as Message[]
+  const ask = (
+    baseUrl: string,
+    schema: z.ZodType<unknown> = Guess,
+    check?: () => string | null,
+  ) =>
+    openAiCompatible({ baseUrl, key: KEY, model: 'm' }).complete(
+      'a',
+      schema,
+      MESSAGES,
+      check,
+    )
+
+  it('the second attempt is the same request, and then what was wrong: never the answer itself, never the key', async () => {
+    const { baseUrl, seen } = await gateway([
+      said(JSON.stringify({ restatement: MARK, scale: 'class' })),
+      said(GOOD),
+    ])
+    let checked = 0
+    await ask(baseUrl, Guess, () =>
+      checked++ === 0 ? 'a question is not a question' : null,
+    )
+    expect(seen).toHaveLength(2)
+    expect(messagesOf(seen[0]!)).toEqual(MESSAGES)
+    expect(seen[1]!.body).toEqual({
+      ...seen[0]!.body,
+      messages: [
+        ...MESSAGES,
+        {
+          role: 'user',
+          content:
+            'You have answered this once already, and we could not use that answer: a question is not a question. Answer again, whole and in the same form, with that put right.',
+        },
+      ],
+    })
+    expect(JSON.stringify(seen[1]!.body)).not.toContain(MARK)
+    expect(JSON.stringify(seen[1]!.body)).not.toContain(KEY)
+  })
+
+  it.each([
+    ['not JSON', `Sure! ${MARK}`, 'it was not JSON'],
+    [
+      'the wrong shape: each field by its path and zod’s code',
+      JSON.stringify({ restatement: MARK.repeat(4), scale: MARK }),
+      'these parts do not fit the form: restatement (too_big), scale (invalid_value)',
+    ],
+    [
+      'not an object at all',
+      JSON.stringify(MARK),
+      'these parts do not fit the form: the whole answer (invalid_type)',
+    ],
+  ])('%s: told, and kept, with nothing of the answer', async (_, content, reason) => {
+    const { baseUrl, seen } = await gateway([said(content)])
+    const error = await codeOf(ask(baseUrl))
+    expect(error.reason).toBe(reason)
+    expect(messagesOf(seen[1]!).at(-1)!.content).toContain(`: ${reason}. `)
+    expect(JSON.stringify(seen[1]!.body)).not.toContain(MARK)
+    expect(JSON.stringify([error, error.message])).not.toContain(MARK)
+  })
+
+  it('a key the model made up is never in the path (a record’s)', async () => {
+    const { baseUrl } = await gateway([said(JSON.stringify({ rows: { [MARK]: 1 } }))])
+    const error = await codeOf(
+      ask(baseUrl, z.object({ rows: z.record(z.string(), z.string()) })),
+    )
+    expect(error.reason).toBe('these parts do not fit the form: rows.* (invalid_type)')
+  })
+
+  it('many fields wrong: the first five', async () => {
+    const { baseUrl } = await gateway([said(JSON.stringify(Array(9).fill(1)))])
+    const error = await codeOf(ask(baseUrl, z.array(z.string())))
+    expect(error.reason).toBe(
+      `these parts do not fit the form: ${[0, 1, 2, 3, 4].map((n) => `${n} (invalid_type)`).join(', ')}`,
+    )
+  })
+
+  it('refused twice for two reasons: both are kept, in order', async () => {
+    const { baseUrl } = await gateway([said('nope'), said(GOOD)])
+    const error = await codeOf(ask(baseUrl, Guess, () => 'an address twice'))
+    expect(error.reason).toBe('it was not JSON; then: an address twice')
+  })
+
+  it('the second attempt refused by the gateway: its own code, no reason, and no third', async () => {
+    const { baseUrl, seen } = await gateway([said('nope'), refused(500, 'internal')])
+    const error = await codeOf(ask(baseUrl))
+    expect([error.code, error.reason]).toEqual(['MODEL_UNREACHABLE', null])
     expect(seen).toHaveLength(2)
   })
 })

@@ -12,6 +12,7 @@ import type { Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
 import { guard } from './guard.js'
 import { tokenIdOf } from './minted.js'
+import { problem } from './problems.js'
 import type { AssessmentView, DraftView } from './progress.js'
 import { secretNames } from './token-names.js'
 
@@ -370,6 +371,18 @@ export function registerAssessment(
                 ...(error.requestId === null
                   ? {}
                   : { platformRequestId: error.requestId }),
+              })
+            // The reference is the page's own (its report's), so ours is a row beside it, found by
+            // the person and the moment: the page is told the code alone.
+            if (error.reason !== null)
+              problem(store, {
+                code: error.code,
+                operation: 'privacy answers',
+                status: null,
+                personId: who.person.id,
+                conversationId: null,
+                platformRequestId: null,
+                reason: error.reason,
               })
             return refuse(reply, 502, error.code, {
               ...(error.requestId === null ? {} : { platformRequestId: error.requestId }),

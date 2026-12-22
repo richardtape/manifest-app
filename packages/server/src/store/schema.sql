@@ -58,7 +58,8 @@ create table if not exists problems (
   status integer,
   person_id text,
   conversation_id text,
-  platform_request_id text             -- FE-30: null until the platform answers one
+  platform_request_id text,            -- FE-30: null until the platform answers one
+  reason text                          -- why a model's answer was refused, in our words; null otherwise
 );
 
 -- F3 Decision 10: a round's run, saved after every move, so it pauses and resumes. An agent session is

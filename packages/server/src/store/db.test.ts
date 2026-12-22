@@ -152,6 +152,7 @@ describe('problems (Decision 11)', () => {
     personId: ALICE.id,
     conversationId: null,
     platformRequestId: null,
+    reason: null,
   }
 
   it('records one, and ignores the same reference again', () => {
@@ -169,8 +170,31 @@ describe('problems (Decision 11)', () => {
         person_id: ALICE.id,
         conversation_id: null,
         platform_request_id: null,
+        reason: null,
       },
     ])
+  })
+
+  it('keeps why a model’s answer was refused, and refuses a reason shaped like a credential', () => {
+    const { store, file } = fresh()
+    const refused = {
+      ...PROBLEM,
+      code: 'MODEL_ANSWER_INVALID',
+      where: 'server' as const,
+      reason: 'a question is not a question',
+    }
+    expect(store.recordProblem(refused)).toBe(true)
+    expect(JSON.parse(dumpAll(file)['problems'] ?? '[]')).toEqual([
+      expect.objectContaining({
+        reference: '7F3A-9C21',
+        reason: 'a question is not a question',
+      }),
+    ])
+    for (const reason of ['mft_0123_abcd', 'key sk-abc123'])
+      expect(() =>
+        store.recordProblem({ ...refused, reference: '0000-0001', reason }),
+      ).toThrow(/credential/)
+    expect(dumpAll(file)['problems']).not.toMatch(/mft_|sk-a/)
   })
 })
 
@@ -988,12 +1012,15 @@ describe('the migration (F6 Decision 3: what the keeper keeps)', () => {
       'conversations',
       'messages',
       'plans',
-      'problems',
       'runs',
       'trace',
       'questions',
     ])
       expect(after[table]).toBe(before[table])
+    // Version 11's `reason`: a problem kept before has none.
+    expect(JSON.parse(after['problems']!)).toEqual([
+      { ...JSON.parse(before['problems']!)[0], reason: null },
+    ])
     expect(JSON.parse(after['persons']!)).toEqual([
       {
         ...JSON.parse(before['persons']!)[0],
@@ -1266,17 +1293,13 @@ describe('the migration (minors m97: someone taken off an app is still named in 
     return file
   }
 
-  it('is version 10', () => {
-    expect(VERSION).toBe(10)
-  })
-
-  it('opens a version 9 file at version 10: every row kept, and `member_names` made from the members kept', () => {
+  it('opens a version 9 file at the latest version: every row kept, and `member_names` made from the members kept', () => {
     const file = v9File()
     const before = dumpAll(file)
     expect(Object.keys(before)).not.toContain('member_names')
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(10)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
     expect(store.namesOn(PROJECT)).toEqual([
@@ -1286,5 +1309,54 @@ describe('the migration (minors m97: someone taken off an app is still named in 
     // Taken off since: still named.
     store.putMembers(PROJECT, [member('u-alice', 'Alice Owner')])
     expect(store.namesOn(PROJECT).map((one) => one.userId)).toEqual(['u-alice', 'u-bob'])
+  })
+})
+
+describe('the migration (6836-BFB8: why a model’s answer was refused, kept with its problem)', () => {
+  const PROBLEM = {
+    reference: '6836-BFB8',
+    code: 'MODEL_ANSWER_INVALID',
+    at: '2026-12-21T20:31:00.000Z',
+    where: 'server' as const,
+    operation: 'conversation understanding',
+    status: null,
+    personId: ALICE.id,
+    conversationId: 'c-1',
+    platformRequestId: null,
+    reason: null,
+  }
+  /** What version 10 left behind: `problems` without `reason`, a problem kept. */
+  function v10File(): string {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const store = openStore(file)
+    store.rememberPerson(ALICE)
+    store.recordProblem(PROBLEM)
+    store.close()
+    execOn(file, 'alter table problems drop column reason; pragma user_version = 10;')
+    return file
+  }
+  const problems = (file: string) =>
+    JSON.parse(dumpAll(file)['problems'] ?? '[]') as Record<string, unknown>[]
+
+  it('is version 11', () => {
+    expect(VERSION).toBe(11)
+  })
+
+  it('opens a version 10 file at version 11: every row kept, a problem kept before with no reason, and a new one with its own', () => {
+    const file = v10File()
+    const before = dumpAll(file)
+    const [kept] = problems(file)
+    expect(kept).not.toHaveProperty('reason')
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(11)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before))
+      if (table !== 'problems') expect(after[table]).toBe(before[table])
+    expect(problems(file)).toEqual([{ ...kept, reason: null }])
+    store.recordProblem({ ...PROBLEM, reference: '0000-0001', reason: 'no restatement' })
+    expect(problems(file)[1]).toMatchObject({ reason: 'no restatement' })
   })
 })
