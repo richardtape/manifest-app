@@ -111,6 +111,7 @@ export function registerPlan(
     authoring,
     instances,
     planModel,
+    fellBack,
     rounds,
     now = () => new Date(),
   }: {
@@ -125,6 +126,8 @@ export function registerPlan(
     instances: DraftOutput
     /** The plan's model, by name, on an agent session's key and our own gateway. */
     planModel: (key: string, model: string, heard?: Hearing) => Model
+    /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
+    fellBack: (model: string) => boolean
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -243,6 +246,11 @@ export function registerPlan(
           by(fallback)
         },
       )
+      /** Said at once when we know it already: this answer's own headers then keep it, or take it away. */
+      const begin = () => {
+        next('writing')
+        by(fellBack(model))
+      }
       const keep = (plan: PlanView) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
       const knowledgePack = await asked(conversation, () =>
@@ -264,7 +272,7 @@ export function registerPlan(
           piece.kind === 'change'
             ? await printedFor(conversation, token, project.id)
             : null
-        next('writing')
+        begin()
         const read = text === null ? null : readPlanMarkdown(text)
         const change = await spending(token, () =>
           writeChange(planner, {
@@ -289,7 +297,7 @@ export function registerPlan(
         store.setState(conversation.id, 'planning', { title })
         return 'plan-ready' as const
       }
-      next('writing')
+      begin()
       const plan = await spending(token, () =>
         writePlan(planner, {
           description: conversation.description,

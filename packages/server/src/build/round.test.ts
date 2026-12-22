@@ -251,6 +251,8 @@ interface Options {
   narrowed?: (n: number) => string[] | undefined
   /** The round's model itself, in place of the script: the real client over a fake gateway (F5 Task 2). */
   modelFor?: RoundDeps['modelFor']
+  /** Whether the last answer this server heard of a model fell back (the slower model). */
+  fellBack?: RoundDeps['fellBack']
 }
 
 function harness(options: Options, file?: string, store0?: Store) {
@@ -541,6 +543,7 @@ function harness(options: Options, file?: string, store0?: Store) {
     trace: storeTrace(store),
     now: () => new Date(),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
+    ...(options.fellBack === undefined ? {} : { fellBack: options.fellBack }),
     modelFor: (session, onAnswer, signal, onHeaders) => {
       models.push(session)
       return (
@@ -2524,6 +2527,67 @@ describe('the fallback (Rich: carry on, and say so; Decision 4)', () => {
       asked: 'default-chat-large',
       answered: 'ollama_chat/qwen3.5:4b',
     })
+  })
+})
+
+describe('the slower model: known before the round’s first answer', () => {
+  const lines = (h: H, id: string) => said(h, id).filter((m) => m.kind === 'fallback')
+
+  it('said as the round starts, and not again when its own answers fall back', async () => {
+    const thinking = held<unknown>()
+    const { h, id } = await startedRound({
+      // As measured: the fallback's headers come only with its first word.
+      script: {},
+      fellBack: (model) => model === 'default-chat-large',
+      modelFor: (_session, _onAnswer, _signal, onHeaders) => ({
+        async complete() {
+          await thinking.promise
+          onHeaders({ fallback: true })
+          return new Promise<never>(() => undefined)
+        },
+      }),
+    })
+    await until(
+      () => lines(h, id).length === 1,
+      () => said(h, id),
+    )
+    const last = h.frames.filter((f) => f.kind === 'state').at(-1)
+    expect(last?.kind === 'state' && last.thread.map((t) => t.kind)).toEqual(['fallback'])
+    thinking.resolve(undefined)
+    await until(
+      () => h.store.latestRun(id)?.detail?.fallbackSaid === true,
+      () => h.did,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(lines(h, id)).toHaveLength(1)
+  })
+
+  it('the usual model answering after all: what was said stays, once, and the lead is shown everything', async () => {
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      autoBuild: true,
+      fellBack: () => true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(lines(h, id)).toHaveLength(1)
+    expect(h.store.latestRun(id)?.detail?.smaller).toBe(false)
+  })
+
+  it('nothing known: nothing said; and an app on the on-campus model by choice asks of its own model alone', async () => {
+    const asked: string[] = []
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      autoBuild: true,
+      models: ['default-chat-onprem', 'default-embed'],
+      fellBack: (model) => {
+        asked.push(model)
+        return model === 'default-chat-large'
+      },
+    })
+    await untilStatus(h, id, 'done')
+    expect(asked).toEqual(['default-chat-onprem'])
+    expect(lines(h, id)).toEqual([])
+    expect(said(h, id).filter((m) => m.kind === 'campus')).toHaveLength(1)
   })
 })
 

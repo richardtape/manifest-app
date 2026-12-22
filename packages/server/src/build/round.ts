@@ -113,6 +113,8 @@ export interface RoundDeps {
     signal: AbortSignal,
     onHeaders: (heard: { fallback: boolean }) => void,
   ) => Model
+  /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
+  fellBack?: (model: string) => boolean
   projects: Projects
   trace: Trace
   now: () => Date
@@ -536,7 +538,13 @@ export function createRounds(deps: RoundDeps): Rounds & {
   function answering(live: Live, { fallback }: { fallback: boolean }) {
     const d = detail(live)
     d.smaller = fallback
-    if (!fallback || d.fallbackSaid) return
+    if (fallback) sayFallback(live)
+  }
+
+  /** Decision 4's one line, once a round. */
+  function sayFallback(live: Live) {
+    const d = detail(live)
+    if (d.fallbackSaid) return
     d.fallbackSaid = true
     say(live, 'we', { kind: 'fallback', round: live.run.round })
     save(live)
@@ -669,6 +677,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
           .some((m) => (m.body as { kind?: string }).kind === 'campus')
       )
         say(live, 'we', { kind: 'campus', round: live.run.round })
+      // The slower model: known already from someone's last answer, so said before this round's first,
+      // which is a minute away. Only when the lead is what comes next: a build asks no model.
+      if (live.run.step === 'pages' && deps.fellBack?.(name) === true) sayFallback(live)
       const cut = new AbortController()
       live.cut = cut
       const model = deps.modelFor(

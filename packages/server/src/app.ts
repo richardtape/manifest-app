@@ -102,6 +102,7 @@ export function buildServer(
     instances = platformInstances(config.platformOrigin),
     source = platformSource(config.platformOrigin),
     onModel = () => undefined,
+    fellBack = () => false,
     planModel = planModelFor(config, onModel),
     rounds: roundsOf,
     keeper = idleKeeper,
@@ -127,6 +128,8 @@ export function buildServer(
     source?: Source
     /** The slower model: told of each attempt a round's or a plan's model answers (`model-watch.ts`). */
     onModel?: OnModel
+    /** Whether the last answer our server heard of a model fell back, just now (`last-heard.ts`). */
+    fellBack?: (model: string) => boolean
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
     planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
@@ -194,6 +197,7 @@ export function buildServer(
         trace: storeTrace(store),
         now: () => new Date(),
         modelFor: roundModelFor(config, onModel),
+        fellBack,
         signIn: roundSignInFor(config),
       }))
   )({ store, hub, work, tokens })
@@ -208,6 +212,7 @@ export function buildServer(
     authoring,
     instances,
     planModel,
+    fellBack,
     rounds,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a

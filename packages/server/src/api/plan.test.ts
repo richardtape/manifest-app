@@ -5,6 +5,7 @@ import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import { readConfig, type Config } from '../config.js'
 import { ModelError, type Hearing, type Model } from '../model/client.js'
+import { createLastHeard } from '../model/last-heard.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -171,6 +172,8 @@ async function setUp(
   planModel = 'default-chat',
   /** A model that is heard, as the gateway's is: its headers, then its answer. */
   hearing?: (heard: Hearing) => Model,
+  /** What this server last heard, as `main.ts` gives it. */
+  fellBack?: (model: string) => boolean,
 ) {
   let where = file
   if (where === undefined) {
@@ -228,6 +231,7 @@ async function setUp(
       return hearing?.(heard) ?? model
     },
     rounds: () => rounds,
+    ...(fellBack === undefined ? {} : { fellBack }),
   })
   cleanups.push(
     () => app.close(),
@@ -435,6 +439,79 @@ describe('a plan a smaller model writes says so (the slower model, Task 2)', () 
         code: 'MODEL_STALLED',
         reference: expect.any(String),
       })
+  })
+
+  /** Two plans on one server that remembers, `minutes` apart; the second's words are held. */
+  async function second(
+    minutes: number,
+    calls: { first: boolean; then: boolean },
+    models = ['default-chat-large', 'default-embed'],
+  ) {
+    let at = Date.parse('2026-12-21T22:49:00.000Z')
+    const last = createLastHeard(() => at)
+    const asks = [calls.first, calls.then]
+    let begin!: () => void
+    const held = new Promise<void>((resolve) => (begin = resolve))
+    let n = 0
+    const s = await setUp(
+      never(),
+      offering(models),
+      undefined,
+      'default-chat-large',
+      (heard) => ({
+        async complete(_agent, schema) {
+          const call = n++
+          // The gateway's headers come only with its first word (measured: 44 to 54 s).
+          if (call === 1) await held
+          last.heard(s.asked.at(-1)!, asks[call]!)
+          heard.onHeaders?.({ fallback: asks[call]! })
+          return schema.parse(PLAN)
+        },
+      }),
+      last.fellBack,
+    )
+    await post(s, made(s).id, 'plan')
+    at += minutes * 60_000
+    const { id } = made(s)
+    const answered = post(s, id, 'plan')
+    await vi.waitFor(() => expect(n).toBe(2))
+    const meanwhile = s.hub.working(id)
+    begin()
+    return { meanwhile, after: await answered }
+  }
+  const SMALLER = { kind: 'step', step: 'writing', state: 'now', smaller: true }
+  const PLAIN = { kind: 'step', step: 'writing', state: 'now' }
+
+  it('the next plan begun is told at its start, before any answer, while the last one heard fell back', async () => {
+    const { meanwhile, after } = await second(9, { first: true, then: true })
+    expect(meanwhile).toEqual([SMALLER])
+    expect(after.state?.plan).toMatchObject({ smaller: true })
+    // Said once: the headers that agree say nothing more.
+    expect(after.frames.filter((f) => f.kind === 'step' && f.smaller)).toHaveLength(1)
+  })
+
+  it('and if the usual model answers after all, the step stops saying it, and the plan never does', async () => {
+    const { meanwhile, after } = await second(1, { first: true, then: false })
+    expect(meanwhile).toEqual([SMALLER])
+    expect(after.frames.filter((f) => f.kind === 'step').slice(-2)).toEqual([
+      PLAIN,
+      { kind: 'step', step: 'writing', state: 'done' },
+    ])
+    expect(after.state?.plan).toMatchObject({ smaller: false })
+  })
+
+  it.each([
+    ['one usual answer since', 1, { first: false, then: false }, undefined],
+    ['eleven minutes since', 11, { first: true, then: false }, undefined],
+    [
+      'an app on the on-campus model by choice',
+      1,
+      { first: true, then: false },
+      ['default-chat-onprem', 'default-embed'],
+    ],
+  ] as const)('%s: nothing said at the start', async (_, minutes, calls, models) => {
+    const { meanwhile } = await second(minutes, calls, models && [...models])
+    expect(meanwhile).toEqual([PLAIN])
   })
 
   it('an app planned on the on-campus model by choice is no fallback: never said', async () => {

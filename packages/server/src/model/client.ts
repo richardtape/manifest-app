@@ -216,9 +216,12 @@ export interface Hearing {
 /** THE SLOWER MODEL: told of each attempt our server hears answered, by the model it asked for. */
 export type OnModel = (asked: string, fallback: boolean) => void
 
+/** Our usual model, by the platform's name for it. */
+export const CAPABLE_MODEL = 'default-chat-large'
+
 /** Decision 4: the most capable model a session lists, or none. */
 export function modelFor(listed: string[]): string | undefined {
-  return ['default-chat-large', 'default-chat', 'default-chat-onprem'].find((name) =>
+  return [CAPABLE_MODEL, 'default-chat', 'default-chat-onprem'].find((name) =>
     listed.includes(name),
   )
 }

@@ -5,6 +5,8 @@ import { readConfig } from './config.js'
 import { createHub } from './api/events.js'
 import { createKeeper } from './keeping/keeper.js'
 import { createModelWatch } from './keeping/model-watch.js'
+import { createLastHeard } from './model/last-heard.js'
+import type { OnModel } from './model/client.js'
 import { probeAddress } from './keeping/probe.js'
 import { smtpMailer } from './keeping/mail.js'
 import { KEY_FILE, keyFrom } from './keeping/seal.js'
@@ -38,6 +40,12 @@ const modelWatch = createModelWatch({
   to: config.teamEmail,
   now: () => new Date(),
 })
+// And remembered for a few minutes, so the next person is told at the start and not a minute in.
+const lastHeard = createLastHeard()
+const onModel: OnModel = (asked, fallback) => {
+  lastHeard.heard(asked, fallback)
+  modelWatch.heard(asked, fallback)
+}
 // F6 D4: the keeper, in both modes, reading only with each app's watch token, and emailing through
 // nodemailer (D5) to Mailpit on the laptop in either mode.
 const keeper = createKeeper({
@@ -66,10 +74,11 @@ const app = buildServer(
     hub,
     intakeKeys,
     intakeModel: intakeModelFor(config, intakeKeys, {
-      onModel: modelWatch.heard,
+      onModel,
       record: conversationTrace(store),
     }),
-    onModel: modelWatch.heard,
+    onModel,
+    fellBack: lastHeard.fellBack,
     keeper,
   },
 )
