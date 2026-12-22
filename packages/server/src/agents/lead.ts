@@ -21,7 +21,7 @@ export interface LeadView {
   files: { path: string; content: string }[]
   /**
    * Everything the lead is sent, for the model it is sent to: CAPABLE_VIEW_CAP for the capable
-   * model, VIEW_CAP for any other (Rich, sitting 6), and after an answer the fallback gave.
+   * model, VIEW_CAP for any other (Rich, sitting 6).
    */
   cap: number
   step: BuildStep
@@ -116,7 +116,7 @@ export const VIEW_CAP = 48_000
  * THE CAPABLE MODEL'S CAP (Rich, F5 sitting 6): the real walk's first round read in a loop to the
  * move limit, its app's files (~65,000 characters) never fitting beside the plan and the pack at
  * once. ~32,000 tokens: F3 M1 measured the capable model answering 108,000 in 16 s. Its fallback,
- * when the provider fails, gets a cut prompt on the move it first answers, and VIEW_CAP after.
+ * when the provider fails, gets a cut prompt and may stop the round (Rich accepted).
  */
 export const CAPABLE_VIEW_CAP = 120_000
 /** A move's report, cut: the specialist's proposal must reach the lead whole enough to commit. */

@@ -531,13 +531,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
     }
   }
 
-  /**
-   * The gateway began to answer: which model it is, for the next move's cap (`view`), and Decision 4's
-   * one line, said before the first word, once a round.
-   */
+  /** The gateway began to answer: Decision 4's one line, said before the first word, once a round. */
   function answering(live: Live, { fallback }: { fallback: boolean }) {
-    const d = detail(live)
-    d.smaller = fallback
     if (fallback) sayFallback(live)
   }
 
@@ -1107,13 +1102,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       pack: live.pack ?? '',
       paths: live.paths,
       files: live.files,
-      // The capable model sees more at once (Rich, sitting 6); any other keeps Decision 3's cap, and
-      // so does the move after one the fallback answered. The move under way when it falls back was
-      // sent the larger view: known, and left.
-      cap:
-        live.run.model === 'default-chat-large' && d.smaller !== true
-          ? CAPABLE_VIEW_CAP
-          : VIEW_CAP,
+      // The capable model sees more at once (Rich, sitting 6); any other keeps Decision 3's cap.
+      cap: live.run.model === 'default-chat-large' ? CAPABLE_VIEW_CAP : VIEW_CAP,
       step: 'pages',
       tries: {
         build: live.run.tries['build'] ?? 0,
