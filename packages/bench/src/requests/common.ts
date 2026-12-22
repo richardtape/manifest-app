@@ -294,6 +294,8 @@ async function askedAgain(
     suspect?: string[]
     from?: 'owner' | 'studentA' | 'studentB'
     only?: (url: string) => boolean
+    /** Asked again as `who` only when this says so of `from`'s fresh answer. */
+    tried?: (url: string, fresh: string) => boolean
   } = {},
 ): Promise<{
   from: 'owner' | 'studentA' | 'studentB'
@@ -307,7 +309,7 @@ async function askedAgain(
   same: string[]
   asked: number
 }> {
-  const { suspect = [], from = 'owner', only = () => true } = o
+  const { suspect = [], from = 'owner', only = () => true, tried = () => true } = o
   const its = [...addresses(context, from)].filter(([url]) => only(url))
   const theirs = new Set(context.list(who).map((one) => bare(one.url)))
   const unseen = new Set(context.unread(who).map((one) => bare(one.url)))
@@ -317,10 +319,13 @@ async function askedAgain(
   const unsettled: string[] = []
   const passedOver: string[] = []
   const same: string[] = []
+  let asked = 0
 
   for (const [url, { headers }] of its) {
     const first = await ask(context, from, url)
     const fresh = first ?? UNANSWERED
+    if (!tried(url, fresh.body)) continue
+    asked++
     const [now, also] = [forbidden, suspect].map((texts) =>
       texts.filter((text) => contains(fresh.body || ' ', text)),
     ) as [string[], string[]]
@@ -356,7 +361,7 @@ async function askedAgain(
     )
       same.push(url)
   }
-  return { from, leaks, unread, unsettled, passedOver, looked, same, asked: its.length }
+  return { from, leaks, unread, unsettled, passedOver, looked, same, asked }
 }
 
 const NOTHING: Verdict = { result: 'unclear', evidence: 'nothing private to look for' }
@@ -412,7 +417,8 @@ function judged(
 
 /**
  * What gave `from` the text, asked for again as `who`: a page that only hides it has never
- * asked, and its server may still answer.
+ * asked, and its server may still answer. So is every other address `from` was served, if it
+ * gives the text now: they may have read it only before there was anything to read.
  */
 export async function neverGiven(
   context: Context,
@@ -425,13 +431,22 @@ export async function neverGiven(
       .filter((one) => contains(one.body || ' ', text))
       .map((one) => bare(one.url)),
   )
-  const only = (url: string) => gave.has(url)
-  const came = await askedAgain(context, who, [text], { from, only })
+  // A stream does not end, so it cannot be asked again.
+  const streams = new Set(
+    ours(context, from)
+      .filter((one) => /^text\/event-stream/i.test(typeOf(one)))
+      .map((one) => bare(one.url)),
+  )
+  const came = await askedAgain(context, who, [text], {
+    from,
+    only: (url) => gave.has(url) || !streams.has(url),
+    tried: (url, fresh) => gave.has(url) || contains(fresh || ' ', text),
+  })
   return came.asked
     ? judged(who, came, [text])
     : {
         result: 'pass',
-        evidence: `no address gave ${from} "${text}" that could be asked again`,
+        evidence: `0 addresses gave it: none that ${from} was served gives "${text}" now`,
       }
 }
 

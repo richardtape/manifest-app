@@ -179,6 +179,8 @@ export interface Row {
   mustFail: string[]
   /** The request's must checks. */
   musts: string[]
+  /** Those any of the request's breaks names: a good run is not excused one of them. */
+  named: string[]
   times: number
   /** A good app that is not there. */
   missing: boolean
@@ -221,9 +223,14 @@ function problemsOf(row: Row, result: CopyResult): string[] {
     if (!check) {
       const left = result.leftOut.find((one) => one.id === id)
       if (!left) return [`${id}: no result`]
-      // Excused in a good app. In a broken one it is what was to catch the break.
-      return broken
-        ? [`${id} was left out, so it was never put to the test: ${left.why}`]
+      // In a broken app it is what was to catch the break.
+      if (broken)
+        return [`${id} was left out, so it was never put to the test: ${left.why}`]
+      // A good app is excused it, unless some break is to be caught by it.
+      return row.named.includes(id)
+        ? [
+            `${id} was left out, and a break names it, so it was never seen to pass: ${left.why}`,
+          ]
         : []
     }
     const said = `${id} ${check.result}: ${check.evidence}`
@@ -236,6 +243,8 @@ function problemsOf(row: Row, result: CopyResult): string[] {
   const stillWorks = row.musts.some(
     (id) => !row.mustFail.includes(id) && found.get(id)?.result === 'pass',
   )
+  if (!broken && !stillWorks)
+    problems.push('no must check passed, so nothing was seen to work')
   if (broken && !stillWorks)
     problems.push(
       'no other must check passed, so this copy may be broken altogether: an error in the break, not a catch',
@@ -247,11 +256,7 @@ const rightRuns = (row: Row) =>
   row.runs.filter((result) => problemsOf(row, result).length === 0).length
 
 const enough = (row: Row) =>
-  !row.missing &&
-  !row.unbroken &&
-  row.musts.length > 0 &&
-  row.times >= TIMES &&
-  rightRuns(row) === row.times
+  !row.missing && !row.unbroken && row.times >= TIMES && rightRuns(row) === row.times
 
 function judged(rows: Row[]): Judged {
   const misses = rows.flatMap((row) =>
@@ -277,7 +282,15 @@ function planned<Target>(o: Calibrating<Target>, times: number) {
     const twice = ids.find((id, at) => ids.indexOf(id) !== at)
     if (twice !== undefined) throw new Error(`${request}: two checks are named ${twice}`)
     const musts = steps.filter((step) => step.must).map((step) => step.id)
-    const row = { request, musts, times, unbroken: false, runs: [] as CopyResult[] }
+    const named = [...new Set(breaks.flatMap((one) => one.break.mustFail))]
+    const row = {
+      request,
+      musts,
+      named,
+      times,
+      unbroken: false,
+      runs: [] as CopyResult[],
+    }
     const good = {
       row: {
         ...row,

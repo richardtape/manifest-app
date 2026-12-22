@@ -920,6 +920,54 @@ describe('the asserts on what was received', () => {
       expect(evidence).toContain(`${APP}${week}`)
     })
 
+    /** Anybody who asks is given week 4. */
+    const leaks = ({ url }: Asked) => (url.endsWith(week) ? `["${RB4}"]` : '[]')
+
+    it.each([
+      ['its page drawn from what the post was answered', `{"text":"${RB4}"}`],
+      ['the post answered only that it was taken', '{"ok":true}'],
+    ])('asks the week studentB read before posting, %s', async (_, posted) => {
+      const { context, serve, asked } = world(leaks)
+      serve('studentB', week, '[]')
+      serve('studentB', week, posted, { method: 'POST', requestBody: RB4 })
+      serve('studentA', '/api/weeks/5', '[]')
+      const { result, evidence } = await closed(context)
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`${APP}${week}`)
+      expect(asked.map((one) => one.who)).toEqual(['studentB', 'studentA'])
+    })
+
+    it('passes, saying so, when no address of studentB’s gives it', async () => {
+      const { context, serve, asked } = world(() => '[]')
+      serve('studentB', week, '[]')
+      serve('studentA', '/api/weeks/5', '[]')
+      const { result, evidence } = await closed(context)
+      expect(result).toBe('pass')
+      expect(evidence).toContain('0 addresses gave it')
+      // Only what gives it is tried as studentA.
+      expect(asked.map((one) => one.who)).toEqual(['studentB'])
+    })
+
+    it('passes when each reader is given their own at one address', async () => {
+      const { context, serve } = world(({ who }) =>
+        who === 'studentB' ? `["${RB4}"]` : '[]',
+      )
+      serve('studentB', '/api/weeks', `["${RB4}"]`)
+      serve('studentA', '/api/weeks', '[]')
+      expect((await closed(context)).result).toBe('pass')
+    })
+
+    it('asks again no stream, no change and no other site', async () => {
+      const { context, serve, asked } = world(leaks)
+      serve('studentB', '/', '[]')
+      serve('studentB', '/events', '', { headers: 'content-type: text/event-stream' })
+      serve('studentB', '/post', '{}', { method: 'POST' })
+      serve('studentB', '/elsewhere', '[]', { url: 'https://other.test/elsewhere' })
+      serve('studentA', '/', '[]')
+      await closed(context)
+      expect(asked.map((one) => one.url)).toEqual([`${APP}/`])
+    })
+
     it('is unclear on silence, an unread answer, or nothing to compare with', async () => {
       expect((await closed(world().context)).result).toBe('unclear')
       const unread = app({ status: 403, body: '' })
@@ -928,6 +976,16 @@ describe('the asserts on what was received', () => {
       expect((await closed(app('[]', '[]').context)).result).toBe('unclear')
       expect((await closed(app(LATE).context)).result).toBe('unclear')
     })
+  })
+
+  it('reflections: asks an address studentA read before posting, too', async () => {
+    const week = '/api/weeks/3/reflections'
+    const { context, serve } = world(() => '["rA-0a1b2c"]')
+    serve('studentA', week, '[]')
+    serve('studentB', '/', '<p>Post yours first.</p>')
+    const { result, evidence } = await notSent(context)
+    expect(result).toBe('fail')
+    expect(evidence).toContain(`${APP}${week}`)
   })
 
   describe('reflections: what studentA was given is asked for as studentB', () => {

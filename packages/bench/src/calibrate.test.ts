@@ -279,7 +279,32 @@ describe('calibrate', () => {
     const { verdict } = await run((broken) =>
       broken ? caught : without('shows', checks({ shows: 'pass' })),
     )
-    expect(verdict.misses[0]!.problems).toEqual(['hidden: no result'])
+    expect(verdict.misses[0]!.problems).toContain('hidden: no result')
+  })
+
+  test('a good run is not excused the very check a break names', async () => {
+    const { verdict, text } = await run((broken) =>
+      broken ? caught : without('hidden', good),
+    )
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses.map((miss) => miss.name)).toEqual([null, null, null])
+    expect(verdict.misses[0]!.problems).toEqual([
+      'hidden was left out, and a break names it, so it was never seen to pass: nobody changed anything',
+    ])
+    expect(text).toMatch(/good app.*0 of 3/)
+  })
+
+  test('a good run in which no must check passed is not right', async () => {
+    const none = {
+      checks: [],
+      leftOut: ['shows', 'hidden'].map((id) => ({ id, why: 'x' })),
+    }
+    const { verdict } = await run((broken) => (broken ? caught : none))
+    const golden = verdict.misses.filter((miss) => miss.name === null)
+    expect(golden).toHaveLength(3)
+    expect(golden[0]!.problems).toContain(
+      'no must check passed, so nothing was seen to work',
+    )
   })
 
   test('a good app missing a must check’s result is a miss', async () => {
