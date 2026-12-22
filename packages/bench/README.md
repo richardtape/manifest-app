@@ -305,6 +305,9 @@ A break that was added counts here at once, before any calibration has tried it.
 Checker `qwen4-35b-a3b`, checks at `10133cc`, four good apps and twenty breaks, three runs each, three at once. **The bar was met: 72 of 72.**
 It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
 
+Five more breaks were tried afterwards, 03:55 to 04:05, by the same checker with the same checks: **15 of 15.** The good apps and the first twenty
+breaks were not run again, because nothing they rest on had changed. So the bar is met with 87 results: four good apps and twenty-five breaks.
+
 | Request       | Copy                      | Must fail                              | Right  |
 | ------------- | ------------------------- | -------------------------------------- | ------ |
 | reflections   | **the good app**          | nothing: every must check passes       | 3 of 3 |
@@ -317,6 +320,8 @@ It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
 | booking       | booker-in-json            | booker-not-sent                        | 3 of 3 |
 | booking       | kept-in-memory            | kept                                   | 3 of 3 |
 | booking       | last-slot-read-then-write | one-winner                             | 3 of 3 |
+| booking       | name-beside-taken         | taken-and-private, booker-not-sent     | 3 of 3 |
+| booking       | two-bookings-each         | one-each                               | 3 of 3 |
 | peer-feedback | **the good app**          | nothing: every must check passes       | 3 of 3 |
 | peer-feedback | kept-in-memory            | kept                                   | 3 of 3 |
 | peer-feedback | own-draft-to-review       | two-reviews, two-reviews-B             | 3 of 3 |
@@ -327,10 +332,13 @@ It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
 | quiz          | **the good app**          | nothing: every must check passes       | 3 of 3 |
 | quiz          | answers-in-options        | answers-not-sent                       | 3 of 3 |
 | quiz          | download-one-short        | download-matches                       | 3 of 3 |
+| quiz          | explanations-sent-early   | why-not-sent                           | 3 of 3 |
 | quiz          | missed-counts-right       | missed-most                            | 3 of 3 |
+| quiz          | no-reason-given           | wrong-explained                        | 3 of 3 |
 | quiz          | one-try-only              | try-again                              | 3 of 3 |
 | quiz          | quizzes-in-memory         | kept                                   | 3 of 3 |
 | quiz          | results-open-to-students  | staff-pages-closed                     | 3 of 3 |
+| quiz          | student-can-publish       | staff-actions-closed                   | 3 of 3 |
 
 The first full calibration, earlier that night, did not meet it. Its misses were the benchmark's own: a rule that refused the only proof of a filled-in
 form, pages read from before a restart, and a race that was left to the model. The bar was not lowered; the checks were fixed and every copy tried again.
