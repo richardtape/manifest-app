@@ -28,6 +28,11 @@ const BODY_MS = 15_000
 /** Still this long means settled; and the longest a page is waited for. */
 const QUIET_MS = 500
 export const SETTLE_MS = 8_000
+/**
+ * The longest the next page itself is waited for: a form that asks a model first is slow, and
+ * a person sees the browser load. After this long most would have given up.
+ */
+export const PAGE_MS = 30_000
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -158,7 +163,11 @@ export class Recorder {
   /** What a change waits for before it is sent; and those that wait, to be told when given up. */
   #hold: Hold | null = null
   #held = new Map<string, AbortController>()
-  #heldUntil = 0
+  /** The next page, asked for and not yet come. */
+  #next: { id: string; since: number } | null = null
+  #busyUntil = 0
+  /** The longest a page took to come since whoever reads this set it to 0. */
+  waitedMs = 0
 
   private constructor(options: RecorderOptions) {
     this.#o = options
@@ -189,9 +198,25 @@ export class Recorder {
     return recorder
   }
 
-  /** When a change was last held back: now, if one is. */
-  get heldUntil(): number {
-    return this.#held.size ? Date.now() : this.#heldUntil
+  /** The next page has been waited for as long as any is. */
+  get overdue(): boolean {
+    return this.#next !== null && Date.now() - this.#next.since >= PAGE_MS
+  }
+
+  /** A change is held, or the next page is on its way and not overdue. */
+  get #busy(): boolean {
+    return this.#held.size > 0 || (this.#next !== null && !this.overdue)
+  }
+
+  /** When there was last such a reason for a page to stand still: now, if there is one. */
+  get busyUntil(): number {
+    return this.#busy ? Date.now() : this.#busyUntil
+  }
+
+  /** The next page is on its way no more: it is here, or it never will be. */
+  #over(): void {
+    if (this.#next) this.#busyUntil = Date.now()
+    this.#next = null
   }
 
   /** Each POST, PUT, PATCH or DELETE to `origin` waits for `hold`, all else goes at once. */
@@ -207,14 +232,14 @@ export class Recorder {
 
   /**
    * Waits until nothing has been on its way for 500 ms; false when it gave up after `ms`, the
-   * time a change was held not counted: whoever holds it lets it go.
+   * time a change was held or the next page was on its way not counted: each has its own bound.
    */
   async settled(ms = SETTLE_MS): Promise<boolean> {
     let from = Date.now()
     this.#moved = from
     while (Date.now() - from < ms) {
       await sleep(25)
-      if (this.#held.size) from = this.#moved = Date.now()
+      if (this.#busy) from = this.#moved = Date.now()
       const waiting = [...this.#inFlight.keys(), ...this.#reading.keys()].some(
         (id) => !this.#background.has(id),
       )
@@ -233,6 +258,8 @@ export class Recorder {
 
   /** The page is now this document: nothing asked for by the one before will be waited for. */
   committed(document: string): void {
+    if (this.#next) this.waitedMs = Math.max(this.waitedMs, Date.now() - this.#next.since)
+    this.#over()
     for (const waits of [this.#inFlight, this.#reading])
       for (const [id, of] of waits) if (of !== document) waits.delete(id)
     for (const open of this.#open.values()) this.#rest(open)
@@ -259,6 +286,9 @@ export class Recorder {
         const { url } = params['request'] as { url: string }
         if (!/^https?:/.test(url)) return
         this.#moved = Date.now()
+        // The tab's own page, not a frame's: its frame has the target's id. A redirect is no new one.
+        if (params['type'] === 'Document' && params['frameId'] === this.#o.targetId)
+          if (this.#next?.id !== id) this.#next = { id, since: Date.now() }
         if (params['type'] !== 'EventSource')
           this.#inFlight.set(id, String(params['loaderId'] ?? ''))
         return
@@ -293,6 +323,7 @@ export class Recorder {
       case 'Network.loadingFailed':
         this.#done(id)
         this.#held.get(id)?.abort()
+        if (this.#next?.id === id) this.#over()
         // The page has given up on it, or has it: whatever is still being read, nobody waits for.
         this.#reading.delete(id)
         if (open) {
@@ -422,7 +453,9 @@ export class Recorder {
       this.#held.set(networkId, gone)
       left = await this.#hold({ method, url, body: postData }, gone.signal)
       this.#held.delete(networkId)
-      this.#heldUntil = Date.now()
+      this.#busyUntil = Date.now()
+      // The app is asked only now.
+      if (this.#next?.id === networkId) this.#next.since = Date.now()
     }
     await send('Fetch.continueRequest', { requestId })
     left?.(performance.now())

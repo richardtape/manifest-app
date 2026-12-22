@@ -32,7 +32,7 @@ import {
   type Looks,
 } from './in-page.ts'
 import { Choices } from './choices.ts'
-import { Recorder, SETTLE_MS } from './recorder.ts'
+import { PAGE_MS, Recorder, SETTLE_MS } from './recorder.ts'
 import type { Hold } from './together.ts'
 import type { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
@@ -336,6 +336,7 @@ export class Tab {
     }
     this.#part = 0
     this.#news = nothingNew()
+    this.#recorder.waitedMs = 0
     let did = ''
     try {
       const before = await this.#look()
@@ -347,6 +348,7 @@ export class Tab {
       if (/^(press|type|choose)$/.test(act.act) && document === this.#document)
         this.#touched = true
       await this.#settle()
+      if (this.#recorder.overdue) throw new Stuck('the next page never came')
       if (done.look && (await this.#looksNew(done.look))) this.#news.lookChanged = true
       await this.#passSignIn()
       const after = await this.#look()
@@ -381,7 +383,7 @@ export class Tab {
     const taken = await within(ANSWER_MS * 2, this.#page.shot(name))
     if (taken !== LATE) return taken
     await this.#alive()
-    await this.#unstick()
+    if (Date.now() - this.#recorder.busyUntil >= ANSWER_MS) await this.#unstick()
     return this.#bound(this.#page.shot(name))
   }
 
@@ -745,7 +747,9 @@ export class Tab {
     const { dialogs, files, refused, signIn: signed, asksFile, windows } = this.#news
     const different = [...new Set(dialogs)]
     const more = dialogs.length - Math.min(different.length, 3)
+    const waited = this.#recorder.waitedMs
     return [
+      waited >= ANSWER_MS ? `The app took ${Math.round(waited / 1000)} s to answer.` : '',
       ...different.slice(0, 3),
       more > 0 ? `(${more} more dialogs.)` : '',
       ...windows.map((url) => `A new window opened at ${url}, and was closed.`),
@@ -1035,9 +1039,9 @@ export class Tab {
     for (;;) {
       const answer = await within(ANSWER_MS, work)
       if (answer !== LATE) return answer
-      // While a form is held Chrome tells nothing of the page it is sent from (measured), and a
-      // page may stand still for its answer: that is our doing, and no page that is stuck.
-      if (Date.now() - this.#recorder.heldUntil >= ANSWER_MS) break
+      // While the next page is on its way Chrome tells nothing of the one before (measured), and
+      // a page may stand still for a change that we hold: neither is a page that is stuck.
+      if (Date.now() - this.#recorder.busyUntil >= ANSWER_MS) break
     }
     // It may still fail later, with no one listening.
     work.catch(() => undefined)
@@ -1051,7 +1055,7 @@ export class Tab {
       throw new Error('Chrome does not answer')
   }
 
-  /** A page whose script will not stop: the script is stopped, or else the page is left. */
+  /** A page that never came is no longer waited for. A page whose script will not stop: the script is stopped, or else the page is left. */
   async #unstick(): Promise<string> {
     const { send } = this.#page
     const quietly = (method: string, params = {}) =>
@@ -1059,6 +1063,12 @@ export class Tab {
         1_500,
         send.call(this.#page, method, params).catch(() => LATE),
       )
+    if (this.#recorder.overdue) {
+      // As a person presses stop: the page from before can be used again.
+      await quietly('Page.stopLoading')
+      if ((await quietly('Runtime.evaluate', { expression: '1' })) !== LATE)
+        return `The app had not answered after ${PAGE_MS / 1000} s, and the page before is still there.`
+    }
     await quietly('Runtime.terminateExecution')
     if ((await quietly('Runtime.evaluate', { expression: '1' })) !== LATE)
       return 'The page stopped answering, and its script was stopped.'

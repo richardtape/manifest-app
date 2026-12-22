@@ -115,6 +115,8 @@ const PAGES: Record<string, string> = {
       <button onclick="const w = window.open(''); w.location = '/second'">Report</button>
       <p id=out></p>`,
   '/loop': `<h1>Loop</h1><button onclick="for (;;) alert('again and again')">Alerts</button>`,
+  '/slowform': `<h1>Ask</h1>${[7000, 12000].map((ms) => `<form method=post action="/after?${ms}"><button>Ask ${ms}</button></form>`).join('')}
+    <form method=post action=/never><button>Ask for ever</button></form><a href=/never>Read for ever</a>`,
   '/spin': `<h1>Spin</h1><button onclick="for (;;) {}">Spin</button>`,
   '/long': `<h1>Long</h1>${'<p>many words here</p>'.repeat(2000)}`,
   '/enter': `<form onsubmit="event.preventDefault(); out.textContent = 'sent ' + q.value">
@@ -277,6 +279,11 @@ function answer(
     })
   if (path === '/quick') return say('application/json', '{"it":"canary-quick"}')
   if (path === '/never') return
+  if (path === '/after')
+    return void setTimeout(
+      () => say('text/html', '<title>Told</title><h1>The answer</h1>'),
+      Number(url.split('?')[1]),
+    )
   if (path === '/half') {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.write('{"it":"canary-half"')
@@ -1575,6 +1582,51 @@ const groups: Record<string, () => Promise<void>> = {
       'Read the page again',
     )
     report.check('nor pressed', !(await tab.read()).includes('pressed'))
+  },
+  async 'a slow answer to a form'() {
+    const { tab, ref } = await person('/slowform')
+    for (const ms of [7000, 12_000]) {
+      await tab.do({ act: 'open', path: '/slowform' })
+      const said = await tab.do({ act: 'press', ref: await ref(`"Ask ${ms}"`) })
+      has(
+        `an answer after ${ms} ms is waited for`,
+        said,
+        '/after',
+        'The app took ',
+        ' s to answer.',
+      )
+      has('and read', await tab.read(), 'The answer')
+    }
+  },
+  async 'an answer that never comes'() {
+    await Promise.all(
+      ['"Ask for ever"', '"Read for ever"'].map(async (what) => {
+        const { tab, ref } = await person('/slowform')
+        const on = await ref(what)
+        const [said, ms] = await timed(tab.do({ act: 'press', ref: on }))
+        report.check(
+          `${what}: it is said in words`,
+          said.includes('had not answered after 30 s') && !said.includes('took'),
+          said,
+        )
+        report.check(`${what}: and not waited for without end`, ms < 45_000, `${ms} ms`)
+        has(`${what}: the page is still there`, await tab.read(), '# Ask')
+        has(
+          `${what}: and can be used`,
+          await tab.do({ act: 'press', ref: await ref('"Ask 7000"') }),
+          '/after',
+        )
+      }),
+    )
+  },
+  async 'a script that hangs is no slow answer'() {
+    const { tab, ref } = await person('/spin')
+    const [said, ms] = await timed(tab.do({ act: 'press', ref: await ref('"Spin"') }))
+    report.check(
+      'it is stopped or closed, and soon',
+      /script was stopped|was closed/.test(said) && ms < 20_000,
+      `${ms} ms: ${said}`,
+    )
   },
   async 'a page that will not stop'() {
     await Promise.all(
