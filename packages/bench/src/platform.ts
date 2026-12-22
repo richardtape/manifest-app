@@ -510,6 +510,32 @@ function named(files: Record<string, string>, slug: string): Record<string, stri
   return { ...files, 'manifest.yaml': manifest.replace(name, `name: ${slug}`) }
 }
 
+/** A project's code as it stands, by path: what `deployFiles` puts up again. */
+export async function projectFiles(
+  owner: Person,
+  projectId: string,
+  o: Waits = {},
+): Promise<Record<string, string>> {
+  const project = `/v1/projects/${projectId}`
+  const read = (what: string, path: string) =>
+    ask(owner, what, 'GET', `${project}/${path}`, undefined, o.sleep)
+  const tree = (await read('getTree', 'tree')) as {
+    commitSha: string
+    truncated: boolean
+    entries: { path: string; type: string }[]
+  }
+  if (tree.truncated) throw new Error('getTree: the tree was cut short')
+  const files: Record<string, string> = {}
+  for (const { path, type } of tree.entries) {
+    if (type !== 'file') continue
+    const query = new URLSearchParams({ path, ref: tree.commitSha })
+    const { content } = (await read('getFile', `file?${query}`)) as { content?: string }
+    if (typeof content !== 'string') throw new Error(`getFile: ${path} came without text`)
+    files[path] = content
+  }
+  return files
+}
+
 /** `files` as the whole of a new project's code, built, released and deployed to its sandbox. */
 export async function deployFiles(
   owner: Person,
@@ -706,6 +732,7 @@ export const DOES_NOT_DECIDE = [
   'score',
   'platform',
   'calibrate',
+  'recheck',
   'usable',
   'persona',
   'rests-on',
@@ -803,8 +830,8 @@ function serverCheckout(
 }
 
 /** A checkout's commit. As `git describe --dirty`: an untracked file does not make it dirty. */
-function commitOf(
-  run: (command: string, args: string[]) => string,
+export function commitOf(
+  run: (command: string, args: string[]) => string = commandOutput,
   dir: string[] = [],
 ): string {
   const commit = run('git', [...dir, 'rev-parse', '--short', 'HEAD']).trim()

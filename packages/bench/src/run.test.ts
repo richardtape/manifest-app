@@ -200,6 +200,7 @@ function harness(script: Script = {}) {
     redeploy: async () => {},
     usable: async () => ({ axeSerious: 1, fits375: true }),
     looks: async (_gateway, shots) => ({ score: 4, why: String(shots.length) }),
+    keepCode: async (name, projectId) => void did.push(`code ${name} ${projectId}`),
     remove: async (projectId) => {
       did.push(`delete ${projectId}`)
       if (script.removeFails) throw new Error('deleteProject p1: 500')
@@ -288,6 +289,14 @@ describe('runBench', () => {
     )
     expect(did.indexOf('project n p1')).toBeGreaterThan(did.indexOf('record n'))
     expect(did.indexOf('forget n')).toBeGreaterThan(did.indexOf('delete p1'))
+  })
+
+  it('keeps a made app’s code, by its attempt, before it is used and deleted', async () => {
+    const { go, did } = harness()
+    await go()
+    const kept = did.indexOf('code reflections-1-1 p1')
+    expect(kept).toBeGreaterThan(-1)
+    expect(kept).toBeLessThan(did.indexOf('checks'))
   })
 
   it('orders two runs of two requests request by request', async () => {
@@ -705,6 +714,17 @@ describe('parseArgs', () => {
     })
     for (const bad of ['calibrate --at-once 0', 'calibrate --at-once 5'])
       expect(() => parseArgs(bad.split(' '))).toThrow(/run\.ts calibrate/)
+  })
+
+  it('reads a recheck, and wants a results file', () => {
+    expect(parseArgs(['recheck', 'a.json', 'b.json', '--at-once', '3'])).toEqual({
+      command: 'recheck',
+      files: ['a.json', 'b.json'],
+      requests: ['reflections', 'booking', 'peer-feedback', 'quiz'],
+      atOnce: 3,
+      uncalibrated: false,
+    })
+    expect(() => parseArgs(['recheck'])).toThrow(/name the results files.*recheck/)
   })
 
   it('names the right form for each mistake', () => {

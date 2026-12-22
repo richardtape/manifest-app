@@ -4,6 +4,7 @@
  *   node packages/bench/src/run.ts --label <name> --expect-model gpt-6.2-sol
  *        [--requests reflections,booking] [--runs 3] [--keep] [--max-usd 15]
  *   node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 2]
+ *   node packages/bench/src/run.ts recheck <results/*.json…> [--at-once 3]
  *   node packages/bench/src/run.ts report <results/*.json…>
  *
  * A run wants UBC_AI_GATEWAY_API_KEY, LITELLM_MASTER_KEY and NODE_EXTRA_CA_CERTS. The flow
@@ -33,11 +34,13 @@ import {
   CHECKER,
   again,
   checksSha,
+  commitOf,
   deployFiles,
   forgetSlug,
   networksFree,
   platformUp,
   preflight,
+  projectFiles,
   readSpend,
   recordProject,
   recordedSlugs,
@@ -76,6 +79,8 @@ const RUN_FORM =
   'node packages/bench/src/run.ts --label <name> --expect-model <model> [--requests a,b] [--runs 3] [--keep] [--max-usd 15] [--uncalibrated]'
 const CALIBRATE_FORM =
   'node packages/bench/src/run.ts calibrate [--requests a,b] [--at-once 1 to 4]'
+const RECHECK_FORM =
+  'node packages/bench/src/run.ts recheck <results/*.json…> [--requests a,b] [--at-once 1 to 4] [--uncalibrated]'
 const REPORT_FORM = 'node packages/bench/src/run.ts report <results/*.json…>'
 
 export type Command =
@@ -93,6 +98,13 @@ export type Command =
     }
   | { command: 'report'; files: string[] }
   | { command: 'calibrate'; requests: Request['id'][]; atOnce: number }
+  | {
+      command: 'recheck'
+      files: string[]
+      requests: Request['id'][]
+      atOnce: number
+      uncalibrated: boolean
+    }
 
 export function parseArgs(argv: string[]): Command {
   if (argv[0] === 'report') {
@@ -100,25 +112,34 @@ export function parseArgs(argv: string[]): Command {
     return { command: 'report', files: argv.slice(1) }
   }
   const calibrating = argv[0] === 'calibrate'
+  const rechecking = argv[0] === 'recheck'
   const wrong = (why: string) =>
-    new Error(`${why}: ${calibrating ? CALIBRATE_FORM : RUN_FORM}`)
+    new Error(
+      `${why}: ${calibrating ? CALIBRATE_FORM : rechecking ? RECHECK_FORM : RUN_FORM}`,
+    )
   const text = { type: 'string' } as const
   let values: Record<string, string | boolean | undefined>
+  let files: string[] = []
   try {
-    values = parse({
-      args: calibrating ? argv.slice(1) : argv,
+    const read = parse({
+      args: calibrating || rechecking ? argv.slice(1) : argv,
+      allowPositionals: rechecking,
       options: calibrating
         ? { requests: text, 'at-once': text }
-        : {
-            label: text,
-            'expect-model': text,
-            requests: text,
-            runs: text,
-            keep: { type: 'boolean' },
-            'max-usd': text,
-            uncalibrated: { type: 'boolean' },
-          },
-    }).values
+        : rechecking
+          ? { requests: text, 'at-once': text, uncalibrated: { type: 'boolean' } }
+          : {
+              label: text,
+              'expect-model': text,
+              requests: text,
+              runs: text,
+              keep: { type: 'boolean' },
+              'max-usd': text,
+              uncalibrated: { type: 'boolean' },
+            },
+    })
+    values = read.values
+    files = read.positionals
   } catch (error) {
     throw wrong((error as Error).message)
   }
@@ -127,11 +148,14 @@ export function parseArgs(argv: string[]): Command {
   const unknown = requests.filter((id) => !IDS.includes(id))
   if (unknown.length)
     throw wrong(`no request "${unknown.join(', ')}" (there are ${IDS.join(', ')})`)
-  if (calibrating) {
+  if (calibrating || rechecking) {
     const atOnce = Number(values['at-once'] ?? 1)
     if (!Number.isInteger(atOnce) || atOnce < 1 || atOnce > 4)
       throw wrong('--at-once is a whole number from 1 to 4')
-    return { command: 'calibrate', requests, atOnce }
+    if (calibrating) return { command: 'calibrate', requests, atOnce }
+    if (!files.length) throw wrong('name the results files')
+    const uncalibrated = values['uncalibrated'] === true
+    return { command: 'recheck', files, requests, atOnce, uncalibrated }
   }
   const label = values['label'] as string | undefined
   const expectModel = values['expect-model'] as string | undefined
@@ -268,6 +292,8 @@ export interface Deps {
   redeploy(projectId: string): Promise<void>
   usable: typeof usable
   looks: typeof looks
+  /** Keeps a made app's code, for `recheck`: the project is deleted once it is checked. */
+  keepCode(name: string, projectId: string): Promise<void>
   remove(projectId: string): Promise<void>
   slugs: {
     record(slug: string): void
@@ -283,12 +309,12 @@ export interface Deps {
   stop: Stop
 }
 
-const took = (ms: number) => {
+export const took = (ms: number) => {
   const s = Math.round(ms / 1000)
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
 }
 
-const reason = (error: unknown) => {
+export const reason = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
   return safe(error instanceof CheckerDown ? `the checker: ${message}` : message).slice(
     0,
@@ -296,7 +322,7 @@ const reason = (error: unknown) => {
   )
 }
 
-function canaries(): (name: string) => string {
+export function canaries(): (name: string) => string {
   const made = new Map<string, string>()
   return (name) => {
     let canary = made.get(name)
@@ -314,8 +340,8 @@ const within = <T>(ms: number, work: Promise<T>): Promise<T> => {
 }
 
 /** The owner's and studentA's main pages: how usable, and how they look. Advisory. */
-async function mainPages(
-  deps: Deps,
+export async function mainPages(
+  deps: Pick<Deps, 'usable' | 'looks' | 'log'>,
   context: BenchContext,
   judge: Gateway,
 ): Promise<Pick<AppResult, 'usable' | 'looks'>> {
@@ -498,6 +524,12 @@ async function attempt(
       return
     }
 
+    try {
+      await stop.race(() => deps.keepCode(name, made.projectId))
+    } catch (error) {
+      if (error instanceof Interrupted) throw error
+      say(`its code was not kept: ${reason(error)}`)
+    }
     const checking = deps.now()
     const app = {
       request,
@@ -893,6 +925,11 @@ async function realDeps(
     redeploy: (projectId) => redeploy(owner, projectId),
     usable,
     looks,
+    async keepCode(name, projectId) {
+      const files = await projectFiles(owner, projectId)
+      mkdirSync(join(out, 'code'), { recursive: true })
+      writeFileSync(join(out, 'code', `${name}.json`), JSON.stringify(files))
+    },
     remove: (projectId) => removeProject(owner, projectId),
     slugs: { record: recordSlug, project: recordProject, forget: forgetSlug },
     write(run) {
@@ -916,7 +953,9 @@ async function realCalibration(
   keys: Keys,
   stop: Stop,
   onSigint: () => void,
-): Promise<CalibrateDeps> {
+  /** Where the pictures go. */
+  out = 'calibration',
+): Promise<CalibrateDeps & Deps> {
   // All but making an app is as a run has it.
   const run = await realDeps(
     {
@@ -929,7 +968,7 @@ async function realCalibration(
       maxUsd: MAX_USD,
       uncalibrated: false,
     },
-    'calibration',
+    out,
     keys,
     stop,
     onSigint,
@@ -987,6 +1026,36 @@ async function main(argv: string[]): Promise<number> {
   }
   // Sorts by time, and is a file's name.
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
+  if (command.command === 'recheck') {
+    const { runRecheck } = await import('./recheck.ts')
+    const run = await realCalibration(keys, stop, onSigint, runId)
+    const runs = command.files.map(
+      (file) => JSON.parse(readFileSync(file, 'utf8')) as RunFile,
+    )
+    try {
+      const { code } = await runRecheck(
+        { ...command, runId, runs },
+        {
+          ...run,
+          async ready() {
+            await run.ready()
+            return { harness: commitOf(), checker: CHECKER, checksSha: checksSha() }
+          },
+          code(id, name) {
+            const file = join(DATA, id, 'code', `${name}.json`)
+            return existsSync(file)
+              ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>)
+              : null
+          },
+        },
+      )
+      console.log(`results: ${join(BENCH, 'results', `${runId}.json`)}`)
+      return code
+    } catch (error) {
+      if (error instanceof Interrupted) return 130
+      throw error
+    }
+  }
   try {
     const deps = await realDeps(command, runId, keys, stop, onSigint)
     const { code } = await runBench({ ...command, runId }, deps)

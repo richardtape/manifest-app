@@ -408,15 +408,18 @@ const UNRELIABLE = 'These scores are not to be relied on yet.'
 function bar(run: RunFile, runs: RunFile[]): string {
   const { calibrated } = run.setup
   const name = runs.length > 1 ? `${esc(runName(run, runs))}: ` : ''
+  const again = run.setup.rechecked
+    ? ` These apps were made earlier, in ${esc(run.setup.rechecked.join(' and '))}, and their saved code was put up and checked again.`
+    : ''
   if (calibrated === 'met')
-    return `<p>${name}The checker met its bar for these checks.</p>`
+    return `<p>${name}The checker met its bar for these checks.${again}</p>`
   if (calibrated === undefined)
     return `<p>${name}Whether the checker had met its bar was not recorded.</p>`
   const what =
     calibrated === 'not met'
       ? 'did not meet its bar'
       : 'had not been tried against its bar'
-  return `<p class="warning">${name}<strong>Warning:</strong> The checker ${what} for these checks. ${UNRELIABLE}</p>`
+  return `<p class="warning">${name}<strong>Warning:</strong> The checker ${what} for these checks. ${UNRELIABLE}${again}</p>`
 }
 
 const ENDED: Record<NonNullable<RunFile['ended']>, string> = {
