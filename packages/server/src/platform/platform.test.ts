@@ -530,6 +530,22 @@ describe('releases: the sandbox, and only the sandbox (Global Constraints)', () 
     expect(String(sent.headers['idempotency-key'])).toMatch(/^.{8,}$/)
   })
 
+  it('FE-64: create sends no control character: two NULs of a model’s refused a whole build', async () => {
+    const fake = await fakePlatform(() => ok({ id: RELEASE }, 201))
+    const releases = platformReleases(fake.origin)
+    await releases.create(
+      TOKEN,
+      PROJECT,
+      BUILD,
+      'Two pages,\nwithout us saving\u0000\u0000',
+    )
+    await releases.create(TOKEN, PROJECT, BUILD, '\u0000')
+    expect(fake.seen.map((sent) => sent.body)).toEqual([
+      { buildId: BUILD, summary: 'Two pages, without us saving' },
+      { buildId: BUILD },
+    ])
+  })
+
   it('sandbox answers the sandbox, wherever the list puts it', async () => {
     const fake = await fakePlatform(() => ok(ENVIRONMENTS))
     expect(await platformReleases(fake.origin).sandbox(TOKEN, PROJECT)).toEqual({

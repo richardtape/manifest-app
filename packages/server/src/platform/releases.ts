@@ -35,7 +35,7 @@ export interface Sandbox {
 }
 
 export interface Releases {
-  /** A summary longer than the platform keeps (500) is cut. */
+  /** A summary longer than the platform keeps (500) is cut, and its control characters are left out. */
   create(
     token: string,
     projectId: string,
@@ -81,6 +81,18 @@ export async function sandboxOf(
   })
 }
 
+/**
+ * THE SUMMARY AS IT MAY BE SENT (FE-64): a model's words, which may hold what no text column takes
+ * (two NULs, 2026-12-22, and the release answered `500`). Nothing left is no summary.
+ */
+function told(summary: string): { summary?: string } {
+  const words = summary
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, 500)
+  return words === '' ? {} : { summary: words }
+}
+
 export function platformReleases(
   origin: string,
   deadlines: Deadlines = { callMs: PLATFORM_TIMEOUT_MS, deployMs: DEPLOY_TIMEOUT_MS },
@@ -96,7 +108,7 @@ export function platformReleases(
                 path: { projectId },
                 header: { 'Idempotency-Key': idempotencyKey() },
               },
-              body: { buildId, summary: summary.slice(0, 500) },
+              body: { buildId, ...told(summary) },
             },
           ),
           'createRelease',

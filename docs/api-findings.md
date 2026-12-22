@@ -2063,6 +2063,19 @@ reading contract 1.9.0's `InstanceSummary` and `Incident` and FE-62's ask.*
   required, the instance a replacement was started for (null for a deploy's); not on `Instance`. **Adopted the same day by
   `manifest-app-1100`** (`d688f1f`): m199 and m262 closed.
 
+### FE-64 — A release whose summary holds a NUL is an internal error, not a refusal that says so
+
+*Found 2026-12-22 by the first Sol baseline (its third quiz, reference `C98E-6106`, request `cc29a706-e8c6-455a-a4d5-179bdd2905d9`),
+from the control plane's log.*
+
+- **Screen and moment:** *Putting it on the draft address*, in a round of work. An app that had built was refused.
+- **What we call:** `createRelease` with a `summary`, the building agent's own account of what it made. This one ended in two `\u0000`.
+- **What is missing:** the contract does not say what a `summary` may hold. The insert into `releases` failed, and the answer was
+  `500 INTERNAL`. That Postgres takes no NUL in text is the likely cause; the log names the query, not the reason.
+- **Why it matters:** `INTERNAL` reads as the platform being broken, so our server ends the round, and nothing says a word of ours was at fault.
+- **Asked:** a control character in a text field is a `400` that names the field, or is left out. Additive.
+- **Ours was the fault, and is mended the same day:** `platform/releases.ts` sends no control character.
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
