@@ -14,6 +14,8 @@ const NOTHING_YET = {
   understood: null,
   answers: {},
   skipped: [],
+  asked: [],
+  stories: null,
   names: null,
   namesAsked: 0,
   blueprint: null,

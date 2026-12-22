@@ -1,7 +1,8 @@
 import type { Chosen } from '../agents/blueprint.js'
 import { Plan } from '../agents/plan.js'
 import type { Named } from '../agents/naming.js'
-import type { Understood } from '../agents/understanding.js'
+import { applyEdits, type Edits, type Story } from '../agents/stories.js'
+import type { Asked, Understood } from '../agents/understanding.js'
 import type { Sent } from '../platform/authoring.js'
 import type { Made } from '../platform/project.js'
 import type { Store } from '../store/db.js'
@@ -14,8 +15,29 @@ import type { Intake, PlanView } from './progress.js'
  */
 /** What we store, as each message's body. Never a model's free text: its parsed answers. */
 export type Said =
-  | { kind: 'understood'; round: 1 | 2; understood: Understood }
-  | { kind: 'answers'; round: 1 | 2; answers: Record<string, string>; skipped: string[] }
+  | { kind: 'understood'; round: number; understood: Understood }
+  /** `asked`: the round's questions, each with its answer or our guess; absent on one stored before it. */
+  | {
+      kind: 'answers'
+      round: number
+      answers: Record<string, string>
+      skipped: string[]
+      asked?: Asked[]
+    }
+  /** The list as we wrote it, or as their edits left it; `agreed` when their yes covers it already. */
+  | {
+      kind: 'stories'
+      version: number
+      stories: Story[]
+      changed: string[]
+      removed: string[]
+      cannot: string[]
+      agreed?: true
+    }
+  /** Yes to the list, with their edits: none is a plain yes. */
+  | { kind: 'stories-answer'; version: number; edits: Edits }
+  /** *That's not it*: what we got wrong, in their words, and their edits so far. */
+  | { kind: 'stories-wrong'; version: number; words: string; edits: Edits }
   | { kind: 'skip' }
   | { kind: 'names'; names: Named['names']; taken: string[] }
   | { kind: 'blueprint'; chosen: Chosen }
@@ -40,29 +62,111 @@ export const NOTHING_YET: Intake = {
   understood: null,
   answers: {},
   skipped: [],
+  asked: [],
+  stories: null,
   names: null,
   namesAsked: 0,
   blueprint: null,
   project: null,
 }
 
-/** The intake so far, folded from the conversation's messages, oldest first. */
-export function intakeOf(store: Store, conversationId: string): Intake {
+const noEdits = ({ changed, removed, added }: Edits) =>
+  Object.keys(changed).length === 0 && removed.length === 0 && added.length === 0
+
+/** WHAT THEY HAVE SAID OF THE LIST, for our server's own work with it. */
+export interface ListTalk {
+  /** Each *That's not it*, in order. */
+  wrong: string[]
+  /** Every line they wrote themselves, as they wrote it. */
+  kept: Story[]
+  /** The words of every line they took out. */
+  removed: string[]
+}
+
+/** Both folds at once, from the conversation's messages, oldest first. */
+function folded(
+  store: Store,
+  conversationId: string,
+): { intake: Intake; talk: ListTalk } {
   let intake = NOTHING_YET
+  // By the version it was said of: said again after a failure, it is one word of theirs, not two.
+  const wrong = new Map<number, string>()
+  const removed: string[] = []
+  /** Their edits to the list as it is now: a later version already holds them. */
+  let edits: Edits | null = null
+  const takenOut = () =>
+    (intake.stories?.list ?? [])
+      .filter((story) => edits?.removed.includes(story.id))
+      .map((story) => story.text)
   for (const { body } of store.listMessages(conversationId)) {
     const said = body as Said
     switch (said.kind) {
       case 'understood':
         intake = { ...intake, round: said.round, understood: said.understood }
         break
-      case 'answers':
+      case 'answers': {
+        const asked = said.asked ?? [
+          ...Object.entries(said.answers).map(([ask, answer]) => ({
+            ask,
+            answer,
+            usual: '',
+          })),
+          ...said.skipped.map((ask) => ({ ask, answer: null, usual: '' })),
+        ]
+        // A round posted again after a failure counts the same questions once each, as last sent.
         intake = {
           ...intake,
-          answers: { ...intake.answers, ...said.answers },
-          // A round posted again after a failure skips the same questions again: once each.
-          skipped: [...new Set([...intake.skipped, ...said.skipped])],
+          answers: Object.fromEntries(
+            Object.entries({ ...intake.answers, ...said.answers }).filter(
+              ([ask]) => !said.skipped.includes(ask),
+            ),
+          ),
+          skipped: [...new Set([...intake.skipped, ...said.skipped])].filter(
+            (ask) => !Object.hasOwn(said.answers, ask),
+          ),
+          asked: [
+            ...new Map(
+              [...intake.asked, ...asked].map((one) => [one.ask, one] as const),
+            ).values(),
+          ],
         }
         break
+      }
+      case 'stories':
+        removed.push(...takenOut())
+        edits = null
+        intake = {
+          ...intake,
+          stories: {
+            version: said.version,
+            list: said.stories,
+            changed: said.changed,
+            removed: said.removed,
+            cannot: said.cannot,
+            agreed: said.agreed === true,
+            again: wrong.size > 0,
+            sent: null,
+          },
+        }
+        break
+      case 'stories-answer':
+      case 'stories-wrong': {
+        if (intake.stories?.version !== said.version) break
+        const words = said.kind === 'stories-wrong' ? said.words : null
+        if (words === null) wrong.delete(said.version)
+        else wrong.set(said.version, words)
+        edits = said.edits
+        const yes = words === null && noEdits(said.edits)
+        intake = {
+          ...intake,
+          stories: {
+            ...intake.stories,
+            agreed: yes,
+            sent: yes ? null : { words, edits: said.edits },
+          },
+        }
+        break
+      }
       case 'names':
         intake = { ...intake, names: said.names, namesAsked: intake.namesAsked + 1 }
         break
@@ -76,8 +180,28 @@ export function intakeOf(store: Store, conversationId: string): Intake {
         break
     }
   }
-  return intake
+  const list = intake.stories?.list ?? []
+  const now = edits === null ? list : applyEdits(list, edits).stories
+  return {
+    intake,
+    talk: {
+      wrong: [...wrong.values()],
+      kept: now.filter((story) => story.from === story.text),
+      removed: [...removed, ...takenOut()],
+    },
+  }
 }
+
+/** The intake so far, folded from the conversation's messages, oldest first. */
+export const intakeOf = (store: Store, conversationId: string): Intake =>
+  folded(store, conversationId).intake
+
+export const listTalkOf = (store: Store, conversationId: string): ListTalk =>
+  folded(store, conversationId).talk
+
+/** The lines they agreed to, or null: the list is work of ours until they say yes to it. */
+export const agreedList = (intake: Intake): Story[] | null =>
+  intake.stories?.agreed === true ? intake.stories.list : null
 
 /**
  * THE LATEST PLAN, PARSED ON THE WAY OUT (F2 Task 2's ruling): a stored plan that no longer

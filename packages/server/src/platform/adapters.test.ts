@@ -8,6 +8,7 @@ import { suggestNames } from '../agents/naming.js'
 import { chooseBlueprint } from '../agents/blueprint.js'
 import { writeChange } from '../agents/change.js'
 import { planMarkdown, writePlan } from '../agents/plan.js'
+import { reviseStories, writeStories } from '../agents/stories.js'
 import { buildServer, planModelFor, roundModelFor } from '../app.js'
 import type { Config } from '../config.js'
 import { ModelError, type Model } from '../model/client.js'
@@ -703,13 +704,21 @@ describe('POST /api/conversations/:id/intake-key: the handover', () => {
       audience: { scale: 'class', burst: 'steady', from: 'students' },
       cannot: [],
     }
+    const list = {
+      stories: ['Post.', 'Read them.', 'Print them.'].map((text) => ({
+        about: 'students',
+        text,
+        from: null,
+        instead: null,
+      })),
+    }
     const app = buildServer(config, () => undefined, {
       store,
       hub,
       intakeKeys: keys,
       intakeModel: gatedIntakeModel(keys, (key) => {
         handed.push(key.key)
-        return scripted({ understanding: [understood] })
+        return scripted({ understanding: [understood], stories: [list] })
       }),
     })
     closers.push(
@@ -743,9 +752,9 @@ describe('POST /api/conversations/:id/intake-key: the handover', () => {
     await done
     expect(frames.at(-1)).toMatchObject({
       kind: 'state',
-      conversation: { state: 'naming' },
+      conversation: { state: 'stories' },
     })
-    expect(s.handed).toEqual(['sk-test-y'])
+    expect(s.handed).toEqual(['sk-test-y', 'sk-test-y'])
     expect(Object.values(dumpAll(s.file)).join('\n')).not.toMatch(/sk-/)
   })
 
@@ -802,7 +811,7 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
     "A page where students post a response to the week's reading. They shouldn't see anyone else's until they've posted their own. I want to be able to skim them all the night before the seminar. About 200 students."
   const model: Model = walkthroughModel()
 
-  it('round 1 asks the walk-through’s three questions, guessed from "About 200 students"; round 2 asks none', async () => {
+  it('round 1 asks the walk-through’s three questions, guessed from "About 200 students"; round 2 one more; then none', async () => {
     const first = await understand(model, reading(WORDS))
     expect(first.questions.map((q) => q.ask)).toEqual([
       'Can a student change a response after posting it?',
@@ -814,14 +823,42 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
       burst: 'synchronised',
       from: 'About 200 students',
     })
+    const answered = first.questions.map(({ ask, usual }) => ({
+      ask,
+      answer: 'No',
+      usual,
+    }))
+    const second = await understand(model, { ...reading(WORDS), asked: answered })
+    expect(second.questions).toHaveLength(1)
+    const { ask, usual } = second.questions[0]!
+    const third = {
+      ...reading(WORDS),
+      asked: [...answered, { ask, answer: null, usual }],
+    }
+    expect((await understand(model, third)).questions).toEqual([])
     expect(
-      (
-        await understand(model, {
-          ...reading(WORDS),
-          asked: first.questions.map(({ ask, usual }) => ({ ask, answer: 'No', usual })),
-        })
-      ).questions,
+      (await understand(model, { ...reading(WORDS), wrong: ['Not that.'] })).questions,
     ).toEqual([])
+  })
+
+  it('then six lines, four of theirs and two we guessed; an edit changes no other', async () => {
+    const stories = await writeStories(model, {
+      ...reading(WORDS),
+      cannot: [],
+      kept: [],
+      removed: [],
+    })
+    expect(stories.map((s) => s.from === null)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ])
+    expect(
+      await reviseStories(model, { description: WORDS, stories, theirs: [] }),
+    ).toEqual({ changes: [], cannot: [] })
   })
 
   it('passes the checks for words that are not the walk-through’s too', async () => {

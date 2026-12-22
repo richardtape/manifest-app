@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openStore, type Store } from './db.js'
@@ -1438,10 +1439,6 @@ describe('migrating a file from before the usual model was watched (version 13, 
 })
 
 describe('migrating a file from before an outage said since when the smaller model answered (version 14)', () => {
-  it('is version 14', () => {
-    expect(VERSION).toBe(14)
-  })
-
   it('opens a version 13 file: the outage kept, answered by the smaller one since it began (all that version knew)', () => {
     const { dir, remove } = scratchDir()
     cleanups.push(remove)
@@ -1456,7 +1453,7 @@ describe('migrating a file from before an outage said since when the smaller mod
     const before = dumpAll(file)
     const store = openStore(file)
     cleanups.push(() => store.close())
-    expect(pragmaOf(file, 'user_version')).toBe(14)
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
     for (const table of Object.keys(before))
       if (table !== 'model_outage') expect(after[table]).toBe(before[table])
@@ -1467,5 +1464,43 @@ describe('migrating a file from before an outage said since when the smaller mod
       emailedAt: 'e',
       sending: false,
     })
+  })
+})
+
+describe('the migration (version 15: the list to agree)', () => {
+  /** Version 14's file: today's tables, and a conversation that could not be at its list. */
+  function v14File(): string {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const now = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
+    const before = now.replace(" 'stories',", '')
+    expect(before).not.toBe(now)
+    execOn(
+      file,
+      `${before}
+       insert into persons (id, display_name, seen_at) values ('${ALICE.id}', 'Alice Instructor', '2026-12-22T00:00:00.000Z');
+       insert into conversations values ('c-1', '${ALICE.id}', 'p-1', 'Word count', 'waiting', 'the words',
+         '2026-12-22T00:00:00.000Z', '2026-12-22T01:00:00.000Z', '2026-12-22T00:30:00.000Z');
+       insert into messages values ('c-1', 1, 'person', '{"words":"the words"}', '2026-12-22T00:00:00.000Z');
+       pragma user_version = 14;`,
+    )
+    return file
+  }
+
+  it('is version 15', () => {
+    expect(VERSION).toBe(15)
+  })
+
+  it('a conversation may be at its list, and one waiting its turn keeps its place in the line', () => {
+    const file = v14File()
+    const before = dumpAll(file)
+    expect(before['conversations']).toContain('2026-12-22T00:30:00.000Z')
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
+    for (const table of ['conversations', 'messages', 'persons'])
+      expect(dumpAll(file)[table]).toBe(before[table])
+    expect(store.setState('c-1', 'stories').state).toBe('stories')
   })
 })

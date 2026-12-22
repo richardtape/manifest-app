@@ -268,7 +268,7 @@ Decided:
 - Naming and the blueprint are given the agreed lines, one a line; with none, the restatement, as today.
 - **The upgrade to the next store version** (11 is `problems.reason`, `b772752`) rebuilds `conversations` for the new state. Today's rebuild drops `waiting_since`, which was harmless before version 4 and is not now: copy it when the old table has it.
 - Mock mode: round 1 asks the walk-through's three; answered, round 2 asks one; then six fixed lines.
-- [ ] **Step 1: Write the tests:**
+- [x] **Step 1: Write the tests:**
   - six rounds of two questions → a seventh is never asked, and the state is `stories`; the sixteenth question is never asked;
   - **after fifteen, *That's not it* with words asks one round of up to three more**, then the list again as version 2; said again, one more; each time the model is given every `wrong` so far;
   - *That's not it* keeps a line they had already changed, word for word, in the new version; with nothing left open, no question is asked and the list is written again;
@@ -278,9 +278,9 @@ Decided:
   - an edit that alters nothing else goes to `naming` in one call; one that alters S3 returns to `stories` with `changed: ['S3']`;
   - agreeing to version 1 when 2 exists → `STORIES_CHANGED`, nothing saved;
   - a file of the version before with a `waiting` conversation keeps its `waiting_since`; a conversation stored at `naming` with an old `understood` still folds, `stories: null`, and names are suggested.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
-- [ ] **Step 5: Control:** copy `COLUMNS` alone again; the `waiting_since` test goes red; restore.
-- [ ] **Step 6: Commit** — `feat(server): as many rounds as it takes, to a ceiling, then the list to agree`
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS.
+- [x] **Step 5: Control:** copy `COLUMNS` alone again; the `waiting_since` test goes red; restore.
+- [x] **Step 6: Commit** — `feat(server): as many rounds as it takes, to a ceiling, then the list to agree`
 
 ### Task 5: The two screens
 **Files:** Create `screens/describe/{questions,stories}.tsx`; Modify `describe.tsx` (its `Questions` moves out), `name-it.tsx`, `ours/api.ts`, `words.ts`; Test `screens/describe/{intake,stories}.test.tsx`; Modify `scripts/check-describing.sh`

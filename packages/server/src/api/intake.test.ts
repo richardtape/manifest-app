@@ -75,6 +75,19 @@ function scripted(answers: Record<string, unknown[]>) {
   }
   return { ...passing, calls: model.calls }
 }
+/** A list as its model writes it: three lines, one of them our guess. */
+const LINES = [
+  { about: 'students', text: 'Post one response a week.', from: null, instead: null },
+  { about: 'you', text: 'Read them all on one page.', from: null, instead: null },
+  { about: 'edges', text: 'A late one is marked late.', from: null, instead: null },
+]
+const listed = (...texts: string[]) => ({
+  stories: [
+    ...LINES,
+    ...texts.map((text) => ({ about: 'edges', text, from: null, instead: null })),
+  ],
+})
+const NO_EDITS = { changed: {}, removed: [], added: [] }
 /** What the page is given: each name with the address WE made from it (F4 Task 4). */
 const NAMES = {
   names: [
@@ -146,7 +159,7 @@ type Setup = Awaited<ReturnType<typeof setUp>>
 /** POST a route, and wait for the stream's answer: the next state or refusal frame. */
 async function post(
   { app, hub, conversation }: Setup,
-  route: 'intake' | 'names' | 'blueprint',
+  route: 'intake' | 'names' | 'blueprint' | 'stories' | 'stories/wrong',
   body: unknown,
   headers: Record<string, string> = {},
 ) {
@@ -218,9 +231,28 @@ describe('POST /api/conversations/:id/intake: round 1 (moment 3)', () => {
     ])
   })
 
-  it('asking nothing goes straight to naming', async () => {
-    const s = await setUp(scripted({ understanding: [understood([])] }))
-    expect((await post(s, 'intake', {})).state?.conversation.state).toBe('naming')
+  it('asking nothing goes straight to the list: both steps, then what we understood, to agree', async () => {
+    const s = await setUp(
+      scripted({ understanding: [understood([])], stories: [listed()] }),
+    )
+    const answer = await post(s, 'intake', {})
+    expect(answer.frames.slice(0, 4)).toEqual([
+      { kind: 'step', step: 'understanding', state: 'now' },
+      { kind: 'step', step: 'understanding', state: 'done' },
+      { kind: 'step', step: 'stories', state: 'now' },
+      { kind: 'step', step: 'stories', state: 'done' },
+    ])
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.stories).toEqual({
+      version: 1,
+      list: LINES.map((line, n) => ({ id: `S${n + 1}`, ...line })),
+      changed: [],
+      removed: [],
+      cannot: [],
+      agreed: false,
+      again: false,
+      sent: null,
+    })
   })
 
   it('a model that answers badly twice: the step halted, a refusal with its reference, and nothing moved (Review Focus 2)', async () => {
@@ -316,16 +348,17 @@ describe('two presses at once (Review Focus 4’s kin)', () => {
   })
 })
 
-describe('the answers, and round 2', () => {
-  async function asked(model: ReturnType<typeof scripted>) {
+describe('the answers, and as many rounds as it takes, to a ceiling', () => {
+  const at = (n: number, id = 'q1') => ({
+    ...Q1,
+    id,
+    ask: `Does matter ${n} change what we build?`,
+  })
+
+  it('answers open round 2, which reads each question with its answer; a blank is left to us, with our guess', async () => {
+    const model = scripted({ understanding: [understood([Q1, Q2]), understood([Q3])] })
     const s = await setUp(model)
     await post(s, 'intake', {})
-    return s
-  }
-
-  it('answers open round 2, which reads each question with its answer', async () => {
-    const model = scripted({ understanding: [understood([Q1, Q2]), understood([Q3])] })
-    const s = await asked(model)
     const answer = await post(s, 'intake', { answers: { q1: 'No', q2: '' } })
     expect(answer.status).toBe(202)
     expect(model.calls[1]!.messages[1]!.content).toContain(`${Q1.ask} No`)
@@ -335,39 +368,167 @@ describe('the answers, and round 2', () => {
       understood: understood([Q3]),
       answers: { [Q1.ask]: 'No' },
       skipped: [Q2.ask],
+      asked: [
+        { ask: Q1.ask, answer: 'No', usual: Q1.usual },
+        { ask: Q2.ask, answer: null, usual: Q2.usual },
+      ],
     })
   })
 
-  it('round 2’s answers go to naming, and there is never a round 3', async () => {
-    const model = scripted({ understanding: [understood([Q1]), understood([Q3])] })
-    const s = await asked(model)
-    await post(s, 'intake', { answers: { q1: 'No' } })
-    const answer = await post(s, 'intake', { answers: { q3: 'Yes, every Monday' } })
-    expect(answer.state?.conversation.state).toBe('naming')
-    expect(model.calls).toHaveLength(2)
-    expect(answer.state?.intake.answers).toEqual({
-      [Q1.ask]: 'No',
-      [Q3.ask]: 'Yes, every Monday',
+  it('six rounds of two questions, and a seventh is never asked: the list', async () => {
+    const model = scripted({
+      understanding: [1, 2, 3, 4, 5, 6].map((n) =>
+        understood([at(2 * n - 1), at(2 * n, 'q2')]),
+      ),
+      stories: [listed()],
     })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
+    const states: (string | undefined)[] = []
+    for (let n = 1; n <= 6; n++)
+      states.push(
+        (await post(s, 'intake', { answers: { q1: 'Yes', q2: 'No' } })).state
+          ?.conversation.state,
+      )
+    expect(states).toEqual([...Array(5).fill('questions'), 'stories'])
+    expect(model.calls.filter((c) => c.agent === 'understanding')).toHaveLength(6)
+    expect(intakeOf(s.store, s.conversation.id).asked).toHaveLength(12)
   })
 
-  it('nothing answered in round 1 goes to naming, every question skipped, and asks nothing more', async () => {
-    const model = scripted({ understanding: [understood([Q1, Q2])] })
-    const s = await asked(model)
+  /** Five rounds of three: all fifteen asked, and answered. */
+  async function fifteen(more: Record<string, unknown[]>) {
+    const model = scripted({
+      ...more,
+      understanding: [
+        ...[0, 1, 2, 3, 4].map((n) =>
+          understood([at(3 * n + 1), at(3 * n + 2, 'q2'), at(3 * n + 3, 'q3')]),
+        ),
+        ...(more['understanding'] ?? []),
+      ],
+    })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
+    let last!: Awaited<ReturnType<typeof post>>
+    for (let n = 0; n < 5; n++)
+      last = await post(s, 'intake', { answers: { q1: 'Yes', q2: 'No', q3: 'Yes' } })
+    return { s, model, last }
+  }
+  const asksOf = (model: ReturnType<typeof scripted>) =>
+    model.calls.filter((c) => c.agent === 'understanding')
+
+  it('the sixteenth question is never asked', async () => {
+    const { model, last } = await fifteen({ stories: [listed()] })
+    expect(last.state?.conversation.state).toBe('stories')
+    expect(asksOf(model)).toHaveLength(5)
+  })
+
+  it('after fifteen, That’s not it asks one round of up to three more, then the list again; said again, one more, given every wrong so far', async () => {
+    const { s, model } = await fifteen({
+      stories: [listed(), listed('It is for TAs.'), listed('And for you.')],
+      understanding: [
+        understood([at(16), at(17, 'q2'), at(18, 'q3')]),
+        understood([at(19)]),
+      ],
+    })
+    const wrong = (version: number, words: string) =>
+      post(s, 'stories/wrong', { version, words, ...NO_EDITS })
+    const first = await wrong(1, 'It is for my TAs.')
+    expect(first.state?.conversation.state).toBe('questions')
+    expect(first.state?.intake.understood?.questions).toHaveLength(3)
+    const again = await post(s, 'intake', { answers: { q1: 'Yes' } })
+    expect(again.state?.conversation.state).toBe('stories')
+    expect(again.state?.intake.stories).toMatchObject({ version: 2, again: true })
+
+    expect((await wrong(2, 'And I grade them.')).state?.conversation.state).toBe(
+      'questions',
+    )
+    const user = asksOf(model).at(-1)!.messages[1]!.content
+    expect(user).toContain('It is for my TAs.')
+    expect(user).toContain('And I grade them.')
+    const third = await post(s, 'intake', { answers: { q1: 'No' } })
+    expect(third.state?.intake.stories?.version).toBe(3)
+    expect(asksOf(model)).toHaveLength(7)
+    expect(model.calls.at(-1)!.messages[1]!.content).toContain('It is for my TAs.')
+  })
+
+  it('nothing answered goes to the list, and asks nothing more', async () => {
+    const model = scripted({
+      understanding: [understood([Q1, Q2])],
+      stories: [listed()],
+    })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
     const answer = await post(s, 'intake', { answers: {} })
-    expect(answer.state?.conversation.state).toBe('naming')
+    expect(answer.state?.conversation.state).toBe('stories')
     expect(answer.state?.intake.skipped).toEqual([Q1.ask, Q2.ask])
-    expect(model.calls).toHaveLength(1)
+    expect(asksOf(model)).toHaveLength(1)
   })
 
-  it('"Skip these — use your best guess" goes to naming, every question skipped', async () => {
-    const s = await asked(scripted({ understanding: [understood([Q1, Q2])] }))
+  it('That’s enough keeps the answer they had typed; the blank reaches the list’s writer with our guess', async () => {
+    const model = scripted({
+      understanding: [understood([Q1, Q2])],
+      stories: [listed()],
+    })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
+    const answer = await post(s, 'intake', { enough: true, answers: { q1: 'No' } })
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.asked).toEqual([
+      { ask: Q1.ask, answer: 'No', usual: Q1.usual },
+      { ask: Q2.ask, answer: null, usual: Q2.usual },
+    ])
+    const user = model.calls.at(-1)!.messages[1]!.content
+    expect(user).toContain(`${Q1.ask} No`)
+    expect(user).toContain(`${Q2.ask} (left to us: ${Q2.usual})`)
+  })
+
+  it('the list failing after round 2 leaves round 2 open; the same answers again reach the list, each question once', async () => {
+    const s = await setUp(
+      scripted({
+        understanding: [
+          understood([Q1]),
+          understood([Q3]),
+          understood([]),
+          understood([]),
+        ],
+        stories: [{ stories: [] }, { stories: [] }, listed()],
+      }),
+    )
+    await post(s, 'intake', {})
+    await post(s, 'intake', { answers: { q1: 'No' } })
+    const failed = await post(s, 'intake', { answers: { q3: 'Mondays' } })
+    expect(failed.frames.at(-1)).toMatchObject({
+      kind: 'refusal',
+      code: 'MODEL_ANSWER_INVALID',
+    })
+    expect(failed.frames).toContainEqual({
+      kind: 'step',
+      step: 'stories',
+      state: 'halted',
+    })
+    expect(s.store.getConversation(s.conversation.id, ALICE.id)?.state).toBe('questions')
+    expect(intakeOf(s.store, s.conversation.id)).toMatchObject({
+      round: 2,
+      understood: { questions: [Q3] },
+    })
+    const answer = await post(s, 'intake', { answers: { q3: 'Mondays' } })
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.asked.map((a) => a.ask)).toEqual([Q1.ask, Q3.ask])
+  })
+
+  it('a skip ("name it yourself") goes to naming, every question skipped, with no list', async () => {
+    const model = scripted({ understanding: [understood([Q1, Q2])] })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
     const answer = await post(s, 'intake', { skip: true })
     expect(answer.state?.conversation.state).toBe('naming')
-    expect(answer.state?.intake.skipped).toEqual([Q1.ask, Q2.ask])
+    expect(answer.state?.intake).toMatchObject({
+      skipped: [Q1.ask, Q2.ask],
+      stories: null,
+    })
   })
 
-  it('skipping before anything is read ("name it yourself") goes to naming, with no understanding', async () => {
+  it('skipping before anything is read goes to naming, with no understanding', async () => {
     const model = scripted({})
     const s = await setUp(model)
     const answer = await post(s, 'intake', { skip: true })
@@ -382,8 +543,11 @@ describe('the answers, and round 2', () => {
     ['an answer that is not words', { answers: { q1: 7 } }],
     ['an answer over 500 characters', { answers: { q1: 'x'.repeat(501) } }],
     ['a key we do not know', { answers: { q1: 'No' }, round: 3 }],
+    ['enough, and no answers', { enough: true }],
+    ['enough that is not', { enough: false, answers: {} }],
   ])('%s is 400 INTAKE_INVALID', async (_, body) => {
-    const s = await asked(scripted({ understanding: [understood([Q1])] }))
+    const s = await setUp(scripted({ understanding: [understood([Q1])] }))
+    await post(s, 'intake', {})
     const answer = await post(s, 'intake', body)
     expect([answer.status, answer.body]).toEqual([
       400,
@@ -392,8 +556,8 @@ describe('the answers, and round 2', () => {
   })
 
   it('reading their words again once naming has begun is 409 CONVERSATION_STATE', async () => {
-    const s = await setUp(scripted({ understanding: [understood([])] }))
-    await post(s, 'intake', {})
+    const s = await setUp(scripted({}))
+    await post(s, 'intake', { skip: true })
     const again = await post(s, 'intake', {})
     expect([again.status, again.body]).toEqual([
       409,
@@ -402,15 +566,242 @@ describe('the answers, and round 2', () => {
   })
 })
 
+describe('the list, to agree or put right', () => {
+  async function atTheList(more: Record<string, unknown[]> = {}) {
+    const model = scripted({
+      ...more,
+      understanding: [understood([]), ...(more['understanding'] ?? [])],
+      stories: [listed(), ...(more['stories'] ?? [])],
+    })
+    const s = await setUp(model)
+    await post(s, 'intake', {})
+    return { s, model }
+  }
+  const revised = (over: object = {}) => ({ changes: [], cannot: [], ...over })
+  const S2 = 'Read them all, by  name?? '
+
+  it('yes, with no edits, asks no model and goes on to its name, from the lines agreed', async () => {
+    const { s, model } = await atTheList({ naming: [MODEL_NAMES] })
+    const asked = model.calls.length
+    const answer = await post(s, 'stories', { version: 1, ...NO_EDITS })
+    expect(answer.state?.conversation.state).toBe('naming')
+    expect(answer.state?.intake.stories).toMatchObject({ version: 1, agreed: true })
+    expect(model.calls).toHaveLength(asked)
+    await post(s, 'names', { taken: [] })
+    const user = model.calls.at(-1)!.messages[1]!.content
+    expect(user).toContain(`${LINES[0]!.text}\n${LINES[1]!.text}\n${LINES[2]!.text}`)
+    expect(user).not.toContain(understood([]).restatement)
+  })
+
+  it('an edit that alters nothing else goes on in one press, and is agreed as typed', async () => {
+    const { s } = await atTheList({ 'stories-revise': [revised()] })
+    const answer = await post(s, 'stories', {
+      version: 1,
+      ...NO_EDITS,
+      changed: { S2 },
+    })
+    expect(answer.frames[0]).toEqual({ kind: 'step', step: 'stories', state: 'now' })
+    expect(answer.state?.conversation.state).toBe('naming')
+    expect(answer.state?.intake.stories).toMatchObject({ version: 2, agreed: true })
+    expect(answer.state?.intake.stories?.list[1]!.text).toBe('Read them all, by  name??')
+  })
+
+  it('an edit that alters another line shows the list again, that line marked; what it took out is said', async () => {
+    const { s } = await atTheList({
+      'stories-revise': [
+        revised({
+          changes: [
+            { id: 'S3', about: 'edges', text: 'A late one is refused.' },
+            { id: 'S1', about: 'students', text: null },
+          ],
+        }),
+      ],
+    })
+    const answer = await post(s, 'stories', { version: 1, ...NO_EDITS, changed: { S2 } })
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.stories).toMatchObject({
+      version: 2,
+      changed: ['S3'],
+      removed: [LINES[0]!.text],
+      agreed: false,
+      again: false,
+      sent: null,
+    })
+  })
+
+  it('a line of theirs we cannot do leaves the list, and is said at once', async () => {
+    const { s } = await atTheList({
+      'stories-revise': [revised({ cannot: [{ id: 'S4', what: 'send you an email' }] })],
+    })
+    const answer = await post(s, 'stories', {
+      version: 1,
+      ...NO_EDITS,
+      added: [{ about: 'you', text: 'Email me when somebody posts' }],
+    })
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.stories?.cannot).toEqual(['send you an email'])
+    expect(answer.state?.intake.stories?.list.map((l) => l.id)).toEqual([
+      'S1',
+      'S2',
+      'S3',
+    ])
+  })
+
+  it('a failure while it is worked out leaves their list on screen with what they sent, and the same again works', async () => {
+    const bad = revised({ cannot: [{ id: 'S1', what: 'x' }] })
+    const { s } = await atTheList({ 'stories-revise': [bad, bad, revised()] })
+    const body = { version: 1, ...NO_EDITS, changed: { S2 } }
+    expect((await post(s, 'stories', body)).frames.at(-1)).toMatchObject({
+      kind: 'refusal',
+      code: 'MODEL_ANSWER_INVALID',
+    })
+    expect(intakeOf(s.store, s.conversation.id).stories).toMatchObject({
+      version: 1,
+      agreed: false,
+      sent: { words: null, edits: { ...NO_EDITS, changed: { S2 } } },
+    })
+    expect((await post(s, 'stories', body)).state?.conversation.state).toBe('naming')
+  })
+
+  it('That’s not it keeps a line they had changed, word for word, and never writes again one they took out; with nothing left open it asks nothing', async () => {
+    const { s, model } = await atTheList({
+      understanding: [understood([])],
+      stories: [{ stories: [LINES[2]] }],
+    })
+    const answer = await post(s, 'stories/wrong', {
+      version: 1,
+      words: 'It is for my TAs.',
+      ...NO_EDITS,
+      changed: { S2 },
+      removed: ['S1'],
+    })
+    expect(answer.state?.conversation.state).toBe('stories')
+    expect(answer.state?.intake.stories).toMatchObject({ version: 2, again: true })
+    expect(answer.state?.intake.stories?.list[0]).toMatchObject({
+      id: 'S2',
+      text: 'Read them all, by  name??',
+    })
+    expect(model.calls.at(-1)!.messages[1]!.content).toContain(
+      `never write one of them again.\n- ${LINES[0]!.text}`,
+    )
+  })
+
+  it('the reading failing after That’s not it leaves the list, their words kept, and the same again works', async () => {
+    const bad = understood([{ ...Q1, ask: 'No' }])
+    const { s, model } = await atTheList({
+      understanding: [bad, bad, understood([Q1])],
+    })
+    const body = { version: 1, words: 'It is for my TAs.', ...NO_EDITS }
+    expect((await post(s, 'stories/wrong', body)).frames.at(-1)).toMatchObject({
+      kind: 'refusal',
+    })
+    expect(s.store.getConversation(s.conversation.id, ALICE.id)?.state).toBe('stories')
+    expect(intakeOf(s.store, s.conversation.id).stories).toMatchObject({
+      version: 1,
+      sent: { words: 'It is for my TAs.' },
+    })
+    const answer = await post(s, 'stories/wrong', body)
+    expect(answer.state?.conversation.state).toBe('questions')
+    // Said once, though it was sent twice.
+    expect(
+      model.calls.at(-1)!.messages[1]!.content.split('It is for my TAs.'),
+    ).toHaveLength(2)
+  })
+
+  it('a list they never agreed is no list: name it yourself from there names it from what we understood', async () => {
+    const { s, model } = await atTheList({ naming: [MODEL_NAMES] })
+    const answer = await post(s, 'intake', { skip: true })
+    expect(answer.state?.conversation.state).toBe('naming')
+    expect(answer.state?.intake.stories?.agreed).toBe(false)
+    await post(s, 'names', { taken: [] })
+    expect(model.calls.at(-1)!.messages[1]!.content).toContain(understood([]).restatement)
+  })
+
+  it.each(['stories', 'stories/wrong'] as const)(
+    '%s to a list another window has moved on from is 409 STORIES_CHANGED, and nothing is saved',
+    async (route) => {
+      const { s } = await atTheList({
+        'stories-revise': [
+          revised({ changes: [{ id: 'S3', about: 'edges', text: 'A new one.' }] }),
+        ],
+      })
+      await post(s, 'stories', { version: 1, ...NO_EDITS, changed: { S2 } })
+      const before = dumpAll(s.file)['messages']
+      const answer = await post(s, route, {
+        version: 1,
+        ...NO_EDITS,
+        ...(route === 'stories' ? {} : { words: 'Not it.' }),
+      })
+      expect([answer.status, answer.body]).toEqual([
+        409,
+        { error: { code: 'STORIES_CHANGED' } },
+      ])
+      expect(dumpAll(s.file)['messages']).toBe(before)
+    },
+  )
+
+  const LONG = 'x'.repeat(501)
+  it.each([
+    ['a line that is not there', { changed: { S9: 'Read.' } }],
+    ['a line taken out that is not there', { removed: ['S9'] }],
+    ['a line changed and taken out', { changed: { S1: 'Read.' }, removed: ['S1'] }],
+    ['a line of nothing', { changed: { S1: '  ' } }],
+    ['over 500 characters', { changed: { S1: LONG } }],
+    ['an added line over 500', { added: [{ about: 'you', text: LONG }] }],
+    ['an added line under no heading', { added: [{ about: 'x', text: 'Read.' }] }],
+    ['eleven added', { added: Array(11).fill({ about: 'you', text: 'Read.' }) }],
+    ['nothing left', { removed: ['S1', 'S2', 'S3'] }],
+    ['no version', { version: undefined }],
+    ['a key we do not know', { also: true }],
+  ])('%s is 400 STORIES_INVALID', async (_, over) => {
+    const { s } = await atTheList()
+    const answer = await post(s, 'stories', { version: 1, ...NO_EDITS, ...over })
+    expect([answer.status, answer.body]).toEqual([
+      400,
+      { error: { code: 'STORIES_INVALID' } },
+    ])
+  })
+
+  it.each([
+    ['no words', { words: ' ' }],
+    ['over 2,000 characters', { words: 'x'.repeat(2001) }],
+  ])('That’s not it with %s is 400 STORIES_INVALID', async (_, over) => {
+    const { s } = await atTheList()
+    const answer = await post(s, 'stories/wrong', { version: 1, ...NO_EDITS, ...over })
+    expect(answer.status).toBe(400)
+  })
+
+  it('every line taken out, then That’s not it, is theirs to say: the list is written again', async () => {
+    const { s } = await atTheList({
+      understanding: [understood([])],
+      stories: [listed()],
+    })
+    const answer = await post(s, 'stories/wrong', {
+      version: 1,
+      words: 'None of this.',
+      ...NO_EDITS,
+      removed: ['S1', 'S2', 'S3'],
+    })
+    expect(answer.state?.intake.stories?.version).toBe(2)
+  })
+
+  it('before there is a list, both are 409 CONVERSATION_STATE', async () => {
+    const s = await setUp(scripted({}))
+    expect((await post(s, 'stories', { version: 1, ...NO_EDITS })).status).toBe(409)
+  })
+})
+
 describe('POST /api/conversations/:id/names (moment 4)', () => {
+  /** The list skipped: names come from the restatement, as they did before there was one. */
   async function naming(model: ReturnType<typeof scripted>) {
     const s = await setUp(model)
     await post(s, 'intake', {})
+    await post(s, 'intake', { skip: true })
     return s
   }
 
   it('suggests names from the restatement, naming the addresses the browser found taken (Review Focus 3)', async () => {
-    const model = scripted({ understanding: [understood([])], naming: [MODEL_NAMES] })
+    const model = scripted({ understanding: [understood([Q1])], naming: [MODEL_NAMES] })
     const s = await naming(model)
     const answer = await post(s, 'names', { taken: ['mock-app'] })
     expect(answer.status).toBe(202)
@@ -438,7 +829,7 @@ describe('POST /api/conversations/:id/names (moment 4)', () => {
       ],
     }
     const s = await naming(
-      scripted({ understanding: [understood([])], naming: [MODEL_NAMES, more] }),
+      scripted({ understanding: [understood([Q1])], naming: [MODEL_NAMES, more] }),
     )
     expect((await post(s, 'names', { taken: [] })).state?.intake.namesAsked).toBe(1)
     expect(
@@ -457,7 +848,7 @@ describe('POST /api/conversations/:id/names (moment 4)', () => {
     ['an address that is not one', { taken: ['Bad Name'] }],
     ['no taken', {}],
   ])('%s is 400 NAMES_INVALID', async (_, body) => {
-    const s = await naming(scripted({ understanding: [understood([])] }))
+    const s = await naming(scripted({ understanding: [understood([Q1])] }))
     const answer = await post(s, 'names', body)
     expect([answer.status, answer.body]).toEqual([
       400,
@@ -479,9 +870,10 @@ describe('POST /api/conversations/:id/blueprint (moment 4, D3)', () => {
       why: 'Students write, and you read.',
     }
     const s = await setUp(
-      scripted({ understanding: [understood([])], blueprint: [choice] }),
+      scripted({ understanding: [understood([Q1])], blueprint: [choice] }),
     )
     await post(s, 'intake', {})
+    await post(s, 'intake', { skip: true })
     const answer = await post(s, 'blueprint', { blueprints: BLUEPRINTS })
     expect(answer.status).toBe(202)
     expect(answer.frames[0]).toEqual({ kind: 'step', step: 'blueprint', state: 'now' })
@@ -491,9 +883,10 @@ describe('POST /api/conversations/:id/blueprint (moment 4, D3)', () => {
   it('a blueprint it was not given, twice, is a refusal: a model cannot invent one', async () => {
     const invented = { blueprint: 'python-flask@1', starter: null, why: 'x' }
     const s = await setUp(
-      scripted({ understanding: [understood([])], blueprint: [invented, invented] }),
+      scripted({ understanding: [understood([Q1])], blueprint: [invented, invented] }),
     )
     await post(s, 'intake', {})
+    await post(s, 'intake', { skip: true })
     const answer = await post(s, 'blueprint', { blueprints: BLUEPRINTS })
     expect(answer.frames.at(-1)).toMatchObject({
       kind: 'refusal',
@@ -506,8 +899,9 @@ describe('POST /api/conversations/:id/blueprint (moment 4, D3)', () => {
     ['a blueprint with no ref', { blueprints: [{ starters: [] }] }],
     ['not a list', { blueprints: 'node-ts-mongo@1' }],
   ])('%s is 400 BLUEPRINTS_INVALID', async (_, body) => {
-    const s = await setUp(scripted({ understanding: [understood([])] }))
+    const s = await setUp(scripted({ understanding: [understood([Q1])] }))
     await post(s, 'intake', {})
+    await post(s, 'intake', { skip: true })
     const answer = await post(s, 'blueprint', body)
     expect([answer.status, answer.body]).toEqual([
       400,
@@ -548,5 +942,36 @@ describe('the intake folded from what was said (the final review)', () => {
     expect(intakeOf(s.store, s.conversation.id).skipped).toEqual([
       'Should a TA see everything you see?',
     ])
+  })
+
+  it('a conversation begun before there was a list still folds: no list, its answers asked, and names suggested', async () => {
+    const s = await setUp(scripted({ naming: [MODEL_NAMES] }))
+    const old = {
+      questions: [{ id: 'q1', ask: Q1.ask, choices: Q1.choices }],
+      restatement: 'A page where your students post.',
+      audience: understood([]).audience,
+      cannot: [],
+    }
+    s.store.addMessage(s.conversation.id, 'we', {
+      kind: 'understood',
+      round: 1,
+      understood: old,
+    })
+    s.store.addMessage(s.conversation.id, 'person', {
+      kind: 'answers',
+      round: 1,
+      answers: { [Q1.ask]: 'No' },
+      skipped: [Q2.ask],
+    })
+    s.store.setState(s.conversation.id, 'naming')
+    const answer = await post(s, 'names', { taken: [] })
+    expect(answer.state?.intake).toMatchObject({
+      stories: null,
+      asked: [
+        { ask: Q1.ask, answer: 'No', usual: '' },
+        { ask: Q2.ask, answer: null, usual: '' },
+      ],
+      names: NAMES.names,
+    })
   })
 })

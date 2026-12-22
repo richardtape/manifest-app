@@ -30,11 +30,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   which `schema.sql` makes.
  * - 14: `model_outage` gains `smaller_since`, for a time when no model answers at all; an outage kept
  *   before had the smaller one answering from its start.
+ * - 15: asking better questions. `conversations` gains `stories`, the list to agree. Rebuilt again,
+ *   and now with a `waiting_since` to keep: one rebuild brings any older file up to it.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 14
+export const VERSION = 15
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -47,7 +49,7 @@ function conversationsColumns(schema: string): string {
   return found[1]
 }
 
-/** The columns every version has: a later one's (`waiting_since`) starts null. */
+/** The columns every version has. `waiting_since`, version 4's, is copied when the file has it. */
 const COLUMNS =
   'id, person_id, project_id, title, state, description, created_at, updated_at'
 
@@ -55,7 +57,7 @@ export function migrate(db: DatabaseSync, schema: string): void {
   const { user_version: version } = db.prepare('pragma user_version').get() as {
     user_version: number
   }
-  if (version < 4) rebuildConversations(db, schema)
+  if (version < 15) rebuildConversations(db, schema)
   if (version < 3) {
     // A new file's runs already have it (schema.sql); sitting 2's do not.
     const columns = db.prepare('pragma table_info(runs)').all() as { name: string }[]
@@ -111,12 +113,17 @@ function rebuildConversations(db: DatabaseSync, schema: string): void {
   // off, OUTSIDE the transaction, where the pragma is a no-op: `messages`, `plans` and `runs`
   // reference `conversations`, and name it, so they reach the new table once it is renamed.
   db.exec('pragma foreign_keys = off')
+  const had = db.prepare('pragma table_info(conversations)').all() as { name: string }[]
+  // Without its place, a change waiting its turn would be waiting for nothing, for good.
+  const columns = had.some((column) => column.name === 'waiting_since')
+    ? `${COLUMNS}, waiting_since`
+    : COLUMNS
   try {
     db.exec('begin')
     try {
       db.exec(`create table conversations_next (${conversationsColumns(schema)}\n)`)
       db.exec(
-        `insert into conversations_next (${COLUMNS}) select ${COLUMNS} from conversations`,
+        `insert into conversations_next (${columns}) select ${columns} from conversations`,
       )
       db.exec('drop table conversations')
       db.exec('alter table conversations_next rename to conversations')

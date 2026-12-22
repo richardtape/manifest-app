@@ -1,15 +1,25 @@
 import type { Schemas } from '@manifest/contract'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { chooseBlueprint } from '../agents/blueprint.js'
+import { MOST } from '../agents/asking.js'
 import { suggestNames } from '../agents/naming.js'
-import { understand } from '../agents/understanding.js'
+import {
+  ABOUT,
+  applyChanges,
+  applyEdits,
+  reviseStories,
+  writeStories,
+  type Edits,
+  type Story,
+} from '../agents/stories.js'
+import { understand, type Understood } from '../agents/understanding.js'
 import type { Config } from '../config.js'
 import type { Model } from '../model/client.js'
 import type { Conversation, ConversationState, Store } from '../store/db.js'
 import { intakeKeyFrom, type IntakeKeys } from '../platform/intake.js'
 import { guard } from './guard.js'
-import { LIMITS } from './progress.js'
-import { intakeOf, type Said } from './intake-state.js'
+import { LIMITS, type Intake, type StepKey } from './progress.js'
+import { agreedList, intakeOf, listTalkOf, type Said } from './intake-state.js'
 import type { Work } from './work.js'
 
 /**
@@ -18,6 +28,11 @@ import type { Work } from './work.js'
  * reaches the page on the conversation's stream (Decision 4): a step, then the whole state,
  * or a refusal with its support reference (Decision 11). One piece of work per conversation
  * at a time, and each route only in its state.
+ * **What decides whether to ask again is our code** (asking better questions): never past
+ * `MOST.rounds` or `MOST.questions`, never once they have had enough, and one round after each
+ * *That's not it*. Then the list, which they agree to or put right before anything has a name.
+ * **What a job found is saved only when the whole job is done**, so a failure part way leaves what
+ * they were answering on screen, and the same press works again.
  */
 
 const refuse = (reply: FastifyReply, status: number, code: string) =>
@@ -26,27 +41,80 @@ const refuse = (reply: FastifyReply, status: number, code: string) =>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** What the app is, for its name and its starting point: the lines they agreed to, one a line. */
+const aboutIt = (conversation: Conversation, intake: Intake) =>
+  agreedList(intake)
+    ?.map(({ text }) => text)
+    .join('\n') ??
+  intake.understood?.restatement ??
+  conversation.description
+
 const TAKEN = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 type IntakeBody =
   | { kind: 'read' }
   | { kind: 'skip' }
-  | { kind: 'answers'; answers: Record<string, string> }
+  /** `enough`: *That's enough*, with what they had typed. */
+  | { kind: 'answers'; answers: Record<string, string>; enough: boolean }
 
 function intakeBodyOf(body: unknown): IntakeBody | undefined {
   if (body === undefined || body === null) return { kind: 'read' }
   if (!isObject(body)) return undefined
   const keys = Object.keys(body)
   if (keys.length === 0) return { kind: 'read' }
-  if (keys.length !== 1) return undefined
-  if (keys[0] === 'skip') return body['skip'] === true ? { kind: 'skip' } : undefined
-  if (keys[0] !== 'answers' || !isObject(body['answers'])) return undefined
+  if (keys.length === 1 && body['skip'] === true) return { kind: 'skip' }
+  const enough = body['enough'] === true
+  if (keys.length !== (enough ? 2 : 1) || !isObject(body['answers'])) return undefined
   const answers: Record<string, string> = {}
   for (const [id, answer] of Object.entries(body['answers'])) {
     if (typeof answer !== 'string' || answer.length > LIMITS.sentence) return undefined
     answers[id] = answer
   }
-  return { kind: 'answers', answers }
+  return { kind: 'answers', answers, enough }
+}
+
+/** The most lines a person may add to a list at once. */
+const MOST_ADDED = 10
+const isLine = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value.length <= LIMITS.sentence
+
+/** `{ version, changed, removed, added }`, and `words` with *That's not it*; or undefined. */
+function editsOf(
+  body: unknown,
+  withWords: boolean,
+): { version: number; words: string; edits: Edits } | undefined {
+  if (!isObject(body) || Object.keys(body).length !== (withWords ? 5 : 4))
+    return undefined
+  const { version, changed, removed, added, words = '' } = body
+  if (typeof version !== 'number' || !Number.isInteger(version)) return undefined
+  if (typeof words !== 'string' || words.length > LIMITS.wrong) return undefined
+  if (withWords && words.trim() === '') return undefined
+  if (!isObject(changed) || !Object.values(changed).every(isLine)) return undefined
+  if (!Array.isArray(removed) || !removed.every((id) => typeof id === 'string'))
+    return undefined
+  if (!Array.isArray(added) || added.length > MOST_ADDED) return undefined
+  const lines: Edits['added'] = []
+  for (const line of added) {
+    if (!isObject(line) || Object.keys(line).length !== 2 || !isLine(line['text']))
+      return undefined
+    const about = ABOUT.find((one) => one === line['about'])
+    if (about === undefined) return undefined
+    lines.push({ about, text: line['text'] })
+  }
+  return {
+    version,
+    words: words.trim(),
+    edits: { changed: changed as Record<string, string>, removed, added: lines },
+  }
+}
+
+/** Every line an edit names is in the list, and is changed or taken out, never both. */
+function fits(list: Story[], { changed, removed }: Edits): boolean {
+  const ids = [...Object.keys(changed), ...removed]
+  return (
+    new Set(ids).size === ids.length &&
+    ids.every((id) => list.some((story) => story.id === id))
+  )
 }
 
 /** The blueprints the browser read, as much of each as the choice needs, or undefined. */
@@ -85,12 +153,63 @@ export function registerIntake(
   const { mine, moveTo } = work
   const run = (
     conversation: Conversation,
-    key: 'understanding' | 'naming' | 'blueprint',
-    job: () => Promise<ConversationState | undefined>,
+    key: 'understanding' | 'stories' | 'naming' | 'blueprint',
+    job: (next: (key: StepKey) => void) => Promise<ConversationState | undefined>,
   ) => work.run(conversation, key, job)
 
   const say = (conversation: Conversation, from: 'person' | 'we', said: Said) =>
     store.addMessage(conversation.id, from, said)
+
+  /** THE LIST, WRITTEN from all they have said; `found`, a reading not saved yet, is saved with it. */
+  async function writeList(conversation: Conversation, found: Understood | null) {
+    const intake = intakeOf(store, conversation.id)
+    const cannot = (found ?? intake.understood)?.cannot ?? []
+    const stories = await writeStories(intakeModel(conversation), {
+      description: conversation.description,
+      asked: intake.asked,
+      cannot,
+      ...listTalkOf(store, conversation.id),
+    })
+    if (found !== null) sayUnderstood(conversation, intake, found)
+    say(conversation, 'we', {
+      kind: 'stories',
+      version: (intake.stories?.version ?? 0) + 1,
+      stories,
+      changed: [],
+      removed: [],
+      cannot,
+    })
+    return 'stories' as const
+  }
+
+  const sayUnderstood = (
+    conversation: Conversation,
+    intake: Intake,
+    understood: Understood,
+  ) =>
+    say(conversation, 'we', {
+      kind: 'understood',
+      round: (intake.round ?? 0) + 1,
+      understood,
+    })
+
+  /** ANOTHER READING of all they have said: its questions, or, with nothing left open, the list. */
+  const readAgain = (conversation: Conversation) =>
+    run(conversation, 'understanding', async (next) => {
+      const intake = intakeOf(store, conversation.id)
+      const understood = await understand(intakeModel(conversation), {
+        description: conversation.description,
+        asked: intake.asked,
+        restatement: intake.understood?.restatement ?? null,
+        wrong: listTalkOf(store, conversation.id).wrong,
+      })
+      if (understood.questions.length > 0) {
+        sayUnderstood(conversation, intake, understood)
+        return 'questions'
+      }
+      next('stories')
+      return writeList(conversation, understood)
+    })
 
   const invalid = (code: string) => ({
     errorHandler: (_error: unknown, _request: unknown, reply: FastifyReply) =>
@@ -110,6 +229,7 @@ export function registerIntake(
       const conversation = mine(request, reply, who, [
         'describing',
         'questions',
+        'stories',
         'naming',
       ])
       if (conversation === undefined) return reply
@@ -120,7 +240,7 @@ export function registerIntake(
     },
   )
 
-  /** Round 1, round 2 with answers, or skipped: never a round 3 (moment 3). */
+  /** The first reading; a round's answers; or *Name it yourself*, straight to its name with no list. */
   app.post<{ Params: { id: string } }>(
     '/api/conversations/:id/intake',
     invalid('INTAKE_INVALID'),
@@ -134,12 +254,13 @@ export function registerIntake(
           ? ['describing']
           : body.kind === 'answers'
             ? ['questions']
-            : ['describing', 'questions']
+            : ['describing', 'questions', 'stories']
       const conversation = mine(request, reply, who, allowed)
       if (conversation === undefined) return reply
 
       const intake = intakeOf(store, conversation.id)
-      const open = intake.understood?.questions ?? []
+      const open =
+        conversation.state === 'questions' ? (intake.understood?.questions ?? []) : []
       if (
         body.kind === 'answers' &&
         !Object.keys(body.answers).every((id) => open.some((q) => q.id === id))
@@ -148,52 +269,118 @@ export function registerIntake(
       reply.code(202).send()
 
       if (body.kind === 'read') {
-        run(conversation, 'understanding', async () => {
-          const understood = await understand(intakeModel(conversation), {
-            description: conversation.description,
-            asked: [],
-            restatement: null,
-            wrong: [],
-          })
-          say(conversation, 'we', { kind: 'understood', round: 1, understood })
-          return understood.questions.length > 0 ? 'questions' : 'naming'
-        })
+        readAgain(conversation)
         return reply
       }
 
+      const asked = open.map(({ id, ask, usual }) => {
+        const answer = body.kind === 'answers' ? (body.answers[id]?.trim() ?? '') : ''
+        return { ask, answer: answer === '' ? null : answer, usual: usual ?? '' }
+      })
+      const answered = asked.flatMap(({ ask, answer }) =>
+        answer === null ? [] : [[ask, answer] as const],
+      )
       const round = intake.round ?? 1
-      const answered: Record<string, string> = {}
-      const skipped: string[] = []
-      for (const question of open) {
-        const answer =
-          body.kind === 'answers' ? body.answers[question.id]?.trim() : undefined
-        if (answer === undefined || answer === '') skipped.push(question.ask)
-        else answered[question.ask] = answer
-      }
       say(
         conversation,
         'person',
         open.length === 0
           ? { kind: 'skip' }
-          : { kind: 'answers', round, answers: answered, skipped },
+          : {
+              kind: 'answers',
+              round,
+              answers: Object.fromEntries(answered),
+              skipped: asked.flatMap(({ ask, answer }) => (answer === null ? [ask] : [])),
+              asked,
+            },
       )
-
-      // Round 2 only when round 1 had answers; after round 2, there is no round 3.
-      if (body.kind === 'skip' || round === 2 || Object.keys(answered).length === 0) {
+      if (body.kind === 'skip') {
         moveTo(conversation, 'naming')
         return reply
       }
-      run(conversation, 'understanding', async () => {
-        const all = { ...intake.answers, ...answered }
-        const understood = await understand(intakeModel(conversation), {
-          description: conversation.description,
-          asked: Object.entries(all).map(([ask, answer]) => ({ ask, answer, usual: '' })),
-          restatement: intake.understood?.restatement ?? null,
-          wrong: [],
+
+      const enough =
+        body.enough ||
+        answered.length === 0 ||
+        round >= MOST.rounds ||
+        intakeOf(store, conversation.id).asked.length >= MOST.questions ||
+        // After *That's not it*, one round at most.
+        intake.stories !== null
+      if (enough) run(conversation, 'stories', () => writeList(conversation, null))
+      else readAgain(conversation)
+      return reply
+    },
+  )
+
+  /** Yes to the list, with their edits; what one changes in the other lines is shown before the name. */
+  app.post<{ Params: { id: string } }>(
+    '/api/conversations/:id/stories',
+    invalid('STORIES_INVALID'),
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      const body = editsOf(request.body, false)
+      if (body === undefined) return refuse(reply, 400, 'STORIES_INVALID')
+      const conversation = mine(request, reply, who, ['stories'])
+      if (conversation === undefined) return reply
+      const stories = intakeOf(store, conversation.id).stories
+      if (stories?.version !== body.version) return refuse(reply, 409, 'STORIES_CHANGED')
+      const { version, edits } = body
+      const edited = applyEdits(stories.list, edits)
+      if (!fits(stories.list, edits) || edited.stories.length === 0)
+        return refuse(reply, 400, 'STORIES_INVALID')
+      reply.code(202).send()
+
+      if (JSON.stringify(edited.stories) === JSON.stringify(stories.list)) {
+        say(conversation, 'person', {
+          kind: 'stories-answer',
+          version,
+          edits: { changed: {}, removed: [], added: [] },
         })
-        say(conversation, 'we', { kind: 'understood', round: 2, understood })
-        return understood.questions.length > 0 ? 'questions' : 'naming'
+        moveTo(conversation, 'naming')
+        return reply
+      }
+      say(conversation, 'person', { kind: 'stories-answer', version, edits })
+      run(conversation, 'stories', async () => {
+        const { changes, cannot } = await reviseStories(intakeModel(conversation), {
+          description: conversation.description,
+          ...edited,
+        })
+        const after = applyChanges(edited.stories, changes)
+        const alone =
+          after.changed.length === 0 && after.removed.length === 0 && cannot.length === 0
+        say(conversation, 'we', {
+          kind: 'stories',
+          version: version + 1,
+          stories: after.stories.filter(({ id }) => !cannot.some((c) => c.id === id)),
+          changed: after.changed,
+          removed: after.removed,
+          cannot: [...new Set([...stories.cannot, ...cannot.map(({ what }) => what)])],
+          ...(alone ? { agreed: true } : {}),
+        })
+        return alone ? 'naming' : undefined
       })
+      return reply
+    },
+  )
+
+  /** *That's not it*: what we got wrong, in their words. A round of questions if it opens one, then the list. */
+  app.post<{ Params: { id: string } }>(
+    '/api/conversations/:id/stories/wrong',
+    invalid('STORIES_INVALID'),
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      const body = editsOf(request.body, true)
+      if (body === undefined) return refuse(reply, 400, 'STORIES_INVALID')
+      const conversation = mine(request, reply, who, ['stories'])
+      if (conversation === undefined) return reply
+      const stories = intakeOf(store, conversation.id).stories
+      if (stories?.version !== body.version) return refuse(reply, 409, 'STORIES_CHANGED')
+      if (!fits(stories.list, body.edits)) return refuse(reply, 400, 'STORIES_INVALID')
+      reply.code(202).send()
+      say(conversation, 'person', { kind: 'stories-wrong', ...body })
+      readAgain(conversation)
       return reply
     },
   )
@@ -222,7 +409,7 @@ export function registerIntake(
       reply.code(202).send()
 
       run(conversation, 'naming', async () => {
-        const about = intake.understood?.restatement ?? conversation.description
+        const about = aboutIt(conversation, intake)
         const { names } = await suggestNames(intakeModel(conversation), about, taken)
         say(conversation, 'we', { kind: 'names', names, taken })
         return undefined
@@ -246,7 +433,7 @@ export function registerIntake(
       reply.code(202).send()
 
       run(conversation, 'blueprint', async () => {
-        const about = intake.understood?.restatement ?? conversation.description
+        const about = aboutIt(conversation, intake)
         const chosen = await chooseBlueprint(intakeModel(conversation), about, blueprints)
         say(conversation, 'we', { kind: 'blueprint', chosen })
         return undefined

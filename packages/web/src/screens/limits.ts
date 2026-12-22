@@ -9,6 +9,8 @@ export const LIMITS = {
   description: 4000,
   /** An answer to a question, a correction, an answer to what only they know. */
   sentence: 500,
+  /** *That's not it*: what we got wrong, in their own words. */
+  wrong: 2000,
 } as const
 
 /** From here, a quiet count: near the limit, never before. */

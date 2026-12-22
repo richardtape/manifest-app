@@ -15,6 +15,8 @@ export const LIMITS = {
   description: 4000,
   /** An answer to a question, a correction, an answer to what only they know. */
   sentence: 500,
+  /** *That's not it*: what we got wrong, in their own words. */
+  wrong: 2000,
 } as const
 
 /**
@@ -31,6 +33,8 @@ export const WAITS_ON_OTHERS = {
 export type ConversationState =
   | 'describing'
   | 'questions'
+  /** What people will be able to do, a line each, to agree or put right before it has a name. */
+  | 'stories'
   | 'naming'
   | 'making'
   | 'planning'
@@ -127,6 +131,8 @@ export interface Question {
   id: string
   ask: string
   choices: string[] | null
+  /** What we go with if they leave it blank, a short clause. Absent on a question stored before it. */
+  usual?: string
 }
 
 /** What the understanding agent made of the person's words (moment 3). */
@@ -144,15 +150,53 @@ export interface Understood {
   cannot: string[]
 }
 
+/** One thing people will be able to do, as the instructor checks it. */
+export interface Story {
+  /** `S3`: ours, and never another line's of the same list. */
+  id: string
+  /** The heading it is under: their students, them, or when things don't go to plan. */
+  about: 'students' | 'you' | 'edges'
+  text: string
+  /** Their words it comes from; null: our guess. A line they wrote is its own. */
+  from: string | null
+  /** Their earlier words it departs from. */
+  instead: string | null
+}
+
+/** What the person does to the list before they agree to it. */
+export interface StoryEdits {
+  changed: Record<string, string>
+  removed: string[]
+  added: { about: Story['about']; text: string }[]
+}
+
 /** Moments 3 and 4 so far, as the page shows them. */
 export interface Intake {
   /** The round of the latest understanding; null before the first. */
-  round: 1 | 2 | null
+  round: number | null
   understood: Understood | null
-  /** Each question asked, and the person's answer, across both rounds. */
+  /** Each question asked, and the person's answer, across the rounds. */
   answers: Record<string, string>
   /** The questions skipped: they become "Things we assumed" (moment 5). */
   skipped: string[]
+  /** Every question put to them, in order. `answer` null: left to us, and we go with `usual`. */
+  asked: { ask: string; answer: string | null; usual: string }[]
+  /** What people will be able to do: null before it is written, and for work begun before it was. */
+  stories: {
+    version: number
+    list: Story[]
+    /** The lines we changed or added to fit an edit of theirs, by id. */
+    changed: string[]
+    /** The words of the lines we took out to fit one. */
+    removed: string[]
+    /** What they asked for that we cannot do, said above the list. */
+    cannot: string[]
+    agreed: boolean
+    /** Written again after *That's not it*. */
+    again: boolean
+    /** What they last sent about this list, while it is not yet answered: a failure loses nothing typed. */
+    sent: { words: string | null; edits: StoryEdits } | null
+  } | null
   names: { name: string; slug: string }[] | null
   /** Rounds of names asked for: at most two (Review Focus 3). */
   namesAsked: number
@@ -331,6 +375,8 @@ export type Said =
 
 export type StepKey =
   | 'understanding'
+  /** "Writing down what we understood": the list, and what an edit to it changes. */
+  | 'stories'
   | 'naming'
   | 'blueprint'
   /** Moment 5: "Reading how apps like this are built", then "Writing the plan". */

@@ -20,8 +20,8 @@ create table if not exists conversations (
   project_id text,                     -- null until moment 4 makes the project
   title text not null,
   state text not null check (state in (
-    'describing', 'questions', 'naming', 'making', 'planning', 'plan-ready', 'agreed', 'building', 'built',
-    'paused', 'failed', 'waiting', 'set-aside'
+    'describing', 'questions', 'stories', 'naming', 'making', 'planning', 'plan-ready', 'agreed', 'building',
+    'built', 'paused', 'failed', 'waiting', 'set-aside'
   )),
   description text not null,           -- the person's own words, verbatim
   created_at text not null,

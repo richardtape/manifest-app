@@ -6,7 +6,7 @@ import { answered, type Message, type Model } from './client.js'
 /**
  * MOCK MODE'S MODEL (F2 Decision 7): the mock has none, so every agent is answered
  * from the walk-through's example, through the same parse, checks and single retry as a real
- * answer. It reads only what a prompt must carry: whether answers came back (round 2), which
+ * answer. It reads only what a prompt must carry: whether answers came back (round 2, then the list), which
  * addresses are taken, and which blueprints were offered. A mock, and simpler than it looks:
  * every description gets the walk-through's questions and names.
  */
@@ -33,6 +33,29 @@ const QUESTIONS = [
     usual: 'every week is open from the start',
   },
 ]
+/** Round 2's one question, because of what they answered. */
+const ANOTHER = {
+  id: 'q4',
+  topic: 'edges',
+  ask: 'Is a late response still accepted?',
+  choices: ['Yes', 'No'],
+  usual: 'it is accepted, and marked late',
+}
+/** The list, whatever they said: the walk-through's example. Two lines are our guess. */
+const LINES = [
+  { about: 'students', text: "Post one response to each week's reading." },
+  {
+    about: 'students',
+    text: "Read everyone else's for a week, once they have posted their own.",
+  },
+  { about: 'you', text: "Read everyone's for a week on one page, sorted by name." },
+  { about: 'you', text: "See who hasn't posted yet." },
+  { about: 'edges', text: 'A late response is still accepted, and marked late.' },
+  {
+    about: 'edges',
+    text: "Someone who hasn't posted is told to post first, and sees nothing else.",
+  },
+]
 /** Names only, as the real model writes them: our code makes each address (F4 Task 4). */
 const NAMES = [
   { name: 'Reading responses' },
@@ -53,7 +76,13 @@ function understanding(user: string): unknown {
   const firstWords = words.split(/\s+/).slice(0, 4).join(' ')
   return {
     topics: TOPICS.map((topic) => ({ topic, state: 'open' })),
-    questions: user.includes('Their answers to our questions') ? [] : QUESTIONS,
+    questions: user.includes('They read what we understood and said it is wrong')
+      ? []
+      : !user.includes('Their answers to our questions')
+        ? QUESTIONS
+        : user.includes(ANOTHER.ask)
+          ? []
+          : [ANOTHER],
     restatement:
       about === undefined
         ? `An app for what you described: ${words.split(/(?<=[.!?])\s/)[0] ?? words}`.slice(
@@ -75,6 +104,22 @@ function worthAsking(user: string): unknown {
     })),
   }
 }
+
+/** The list: a line is theirs when their words, first or since, hold its quotation; else our guess. */
+function stories(user: string): unknown {
+  const words = user.replace(/^What they wrote:\n/, '').split('\n\n')[0] ?? ''
+  const theirs = words.split(/\s+/).slice(0, 4).join(' ')
+  return {
+    stories: LINES.map((line, n) => ({
+      ...line,
+      from: n < 4 ? theirs : null,
+      instead: null,
+    })),
+  }
+}
+
+/** An edit in mock mode changes nothing else, and asks for nothing we cannot do. */
+const revising = () => ({ changes: [], cannot: [] })
 
 function naming(user: string): unknown {
   const taken =
@@ -263,6 +308,8 @@ export function walkthroughModel(): Model {
   const answers: Record<string, (user: string) => unknown> = {
     understanding,
     'worth-asking': worthAsking,
+    stories,
+    'stories-revise': revising,
     naming,
     blueprint,
     plan,
