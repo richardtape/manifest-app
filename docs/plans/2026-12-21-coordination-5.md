@@ -64,3 +64,14 @@ NODE_EXTRA_CA_CERTS=/Users/rich/Developer/manifest/infra/ca/manifest-root.crt no
 
 Reading the four golden apps (Task 7, Step 2). Reading the first results (Task 8, Step 3). Spending past 5 USD or 3 hours. Changing what a request or a must check says.
 Ask him directly, one question at a time, and say if you are blocked on it.
+
+## Kept for plan B, the agent tries its own app
+
+*From the benchmark's builder, 2026-12-21, at its Task 3's close (`9784dff`). None of it had yet met the real IdP, a deployed app or real React.*
+- **How a page is told in text** (`packages/bench/src`): `tab.ts` reads the page with numbered controls, acts, and says what changed; `ax.ts` turns Chrome's accessibility tree into text; `choices.ts` says when a control gains or loses its own
+  class, style or `aria-*` (*"clickable "Paris" now looks different: correct."*), never by colour, and never for how it was drawn at load, its known blind spot; `in-page.ts` presses and types as a person does; `recorder.ts` keeps everything the
+  browser was served; `traffic.ts` answers *did this text reach this person's browser*, with no platform in it.
+- **What cost the rounds:** a choice shown by a hidden radio, or only by a class; brief alerts gone before the next read; typing without key events, so filters and counters did not run; a hover menu left open over the next button; a page longer than
+  the model is shown; response bodies lost at navigation.
+- **And from the questions plan:** the agreed list, `docs/stories.md`, is what the agent should walk. The questions plan lands first.
+- **And from the stand-in trials that evening:** UBC's hosted Qwen 27B with thinking off could not follow a multi-step job at all: forty questions, no file opened. Do not give this step to a model like it.
