@@ -7,6 +7,10 @@ import { PEOPLE } from './people.ts'
 import type { Hit, Received, Who } from './types.ts'
 
 const NAMES = Object.values(PEOPLE).map((person) => person.name)
+/** A person's identifiers, which an app may re-case and still have told. */
+const IDENTIFIERS = new Set(
+  Object.values(PEOPLE).flatMap((person) => [person.email, person.puid]),
+)
 
 /** How many layers of escaping are undone: JSON in JSON in an attribute is three. */
 const DEPTH = 5
@@ -66,8 +70,25 @@ function layers(text: string): string[] {
   return out
 }
 
+/**
+ * A `+` between two characters, as a query string or a form writes a space. One inside an
+ * address that still has its `@` is the address's own: a form would have written `%40`.
+ */
+const PLUS = /(?<=\S)\+(?![\p{L}\p{N}._+-]{0,64}@)(?=\S)/gu
+
 const fold = (text: string) => text.replace(/\s+/g, ' ')
-const views = (text: string) => layers(text).map(fold)
+
+/** Every way the text reads: each layer, and each layer again with `+` read as a space. */
+function views(text: string): string[] {
+  const direct = layers(text)
+  // Beside the layers and never instead of them: "C++" and "2+2" are still there.
+  const spaced = direct.flatMap((layer) => {
+    const read = layer.replace(PLUS, ' ')
+    return read === layer ? [] : layers(read)
+  })
+  return [...new Set([...direct, ...spaced].map(fold))]
+}
+
 const plain = (text: string) => fold(layers(text).at(-1) as string)
 
 const WORD_FIRST = /^[\p{L}\p{N}]/u
@@ -84,14 +105,17 @@ function stands(view: string, at: number, needle: string): boolean {
   if (EMAIL.test(needle) && (ADDRESS_BEFORE.test(before) || ADDRESS_AFTER.test(after)))
     return false
   if (!NAMES.includes(needle)) return true
+  // "Test%20Student+Two": no name has a `+`, so beside a name it is a space.
+  const left = before.replaceAll('+', ' ')
+  const right = after.replaceAll('+', ' ')
   return !NAMES.some((longer) => {
     const from = longer.indexOf(needle)
     if (longer === needle || from < 0) return false
     const rest = longer.slice(from + needle.length)
     return (
-      before.endsWith(longer.slice(0, from)) &&
-      after.startsWith(rest) &&
-      !WORD_FIRST.test(after.slice(rest.length))
+      left.endsWith(longer.slice(0, from)) &&
+      right.startsWith(rest) &&
+      !WORD_FIRST.test(right.slice(rest.length))
     )
   })
 }
@@ -103,10 +127,17 @@ function sought(needle: string): string {
   return folded
 }
 
+/** ASCII only, so that every position stays where it was. */
+const lower = (text: string) => text.replace(/[A-Z]+/g, (run) => run.toLowerCase())
+
 function find(seen: string[], needle: string): { view: string; at: number } | null {
-  for (const view of seen)
-    for (let at = view.indexOf(needle); at >= 0; at = view.indexOf(needle, at + 1))
+  const anyCase = IDENTIFIERS.has(lower(needle))
+  const wanted = anyCase ? lower(needle) : needle
+  for (const view of seen) {
+    const read = anyCase ? lower(view) : view
+    for (let at = read.indexOf(wanted); at >= 0; at = read.indexOf(wanted, at + 1))
       if (stands(view, at, needle)) return { view, at }
+  }
   return null
 }
 

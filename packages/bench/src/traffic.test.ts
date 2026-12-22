@@ -114,6 +114,47 @@ describe('contains', () => {
     expect(contains(body, 'canary-4f2')).toBe(false)
   })
 
+  it('reads + as a space in a query string or a form', () => {
+    for (const body of [
+      '<a href="/hello?name=Test+Student">',
+      'name=Test+Student&x=1',
+      // The whole address encoded once more, as a redirect carries it.
+      'next=%2Fx%3Fname%3DTest%2BStudent',
+    ])
+      expect(contains(body, 'Test Student'), body).toBe(true)
+    expect(contains('q=C%2B%2B+rocks', 'C++ rocks')).toBe(true)
+    expect(contains(`to=Hi+${A.replace('@', '%40')}`, A)).toBe(true)
+  })
+
+  it('still finds a real + as it is', () => {
+    expect(contains('I like C++ a lot', 'C++')).toBe(true)
+    expect(contains('<p>2+2 is 4</p>', '2+2')).toBe(true)
+    expect(contains('x canary+4f1 y', 'canary+4f1')).toBe(true)
+  })
+
+  it('knows the longer name when its spaces are written +', () => {
+    for (const body of [
+      'name=Test+Student+Two',
+      'name=Test%20Student+Two',
+      'Test Student+Two',
+    ])
+      expect(contains(body, 'Test Student'), body).toBe(false)
+    expect(contains('name=Test+Student+Two', 'Test Student Two')).toBe(true)
+  })
+
+  it('finds a known email or PUID in other capitals', () => {
+    expect(contains('<td>Student@Student.UBC.ca</td>', A)).toBe(true)
+    expect(contains('STUDENT%40STUDENT.UBC.CA', A)).toBe(true)
+    expect(contains('{"puid":"STU000001"}', 'stu000001')).toBe(true)
+    expect(contains(`MY${A.toUpperCase()}`, A)).toBe(false)
+    expect(contains('STU0000010', 'stu000001')).toBe(false)
+  })
+
+  it('keeps the case of everything else', () => {
+    expect(contains('CANARY-4F1', 'canary-4f1')).toBe(false)
+    expect(contains('Nobody@Example.com', 'nobody@example.com')).toBe(false)
+  })
+
   it('keeps case', () => {
     expect(contains('test student', 'Test Student')).toBe(false)
   })
@@ -222,6 +263,12 @@ describe('Traffic', () => {
     expect(hit).toMatchObject({ who: 'studentA', url: 'https://app.test/api', at: 1000 })
     expect(hit?.excerpt.length).toBeLessThanOrEqual(160)
     expect(hit?.excerpt).toContain('a a canary-4f1 b b')
+  })
+
+  it('gives the excerpt as it was written, when capitals were ignored', () => {
+    const traffic = new Traffic()
+    traffic.add(got({ body: '<td>Student@Student.UBC.ca</td>' }))
+    expect(traffic.hits('studentA', A)[0]?.excerpt).toContain('Student@Student.UBC.ca')
   })
 
   it('searches the headers, decoded', () => {
