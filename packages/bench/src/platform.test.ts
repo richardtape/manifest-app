@@ -4,6 +4,8 @@ import {
   deployFiles,
   preflight,
   readSpend,
+  recordProject,
+  recordSlug,
   redeploy,
   spendRows,
   sweep,
@@ -138,30 +140,29 @@ function person(route: (sent: Sent) => Reply | undefined, me = 'me-1') {
 }
 
 describe('sweep', () => {
+  const NOW = Date.parse('2026-12-21T12:00:00Z')
+  /** So many minutes before now. */
+  const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
+  const line = (slug: string, minutes: number, projectId: string | null = null) =>
+    `${JSON.stringify({ slug, at: ago(minutes), projectId })}\n`
   const project = (slug: string, over: object = {}) => ({
     id: `id-${slug}`,
     slug,
     owner: { id: 'me-1' },
     launchedAt: null,
+    createdAt: ago(59),
     ...over,
   })
-  const setup = (deleteStatus = 200) => {
-    let text = 'ours\ntheirs\nlaunched\nnever-made\n'
+  const setup = (lines: string[], projects: object[], deleteStatus = 200) => {
+    let text = lines.join('')
     const writes: { text: string; deletes: number }[] = []
-    const { owner, sent, steps } = person(({ method, path }) => {
-      if (method === 'GET' && path === '/v1/projects')
-        return {
-          body: [
-            project('ours'),
-            project('by-hand'),
-            project('theirs', { owner: { id: 'someone' } }),
-            project('launched', { launchedAt: '2026-12-01T00:00:00Z' }),
-          ],
-        }
+    const { owner, sent } = person(({ method, path }) => {
+      if (method === 'GET' && path === '/v1/projects') return { body: projects }
       if (method === 'DELETE') return { status: deleteStatus, body: {} }
       return undefined
     })
-    const deletes = () => sent.filter((one) => one.method === 'DELETE')
+    const deletes = () =>
+      sent.filter((one) => one.method === 'DELETE').map((one) => one.path)
     const file = {
       read: () => text,
       write: (next: string) => {
@@ -169,28 +170,104 @@ describe('sweep', () => {
         text = next
       },
     }
-    return { owner, deletes, file, writes, steps, text: () => text }
+    const swept = () => sweep(owner, { file, now: () => NOW })
+    return { owner, sent, deletes, file, writes, swept, text: () => text }
   }
 
-  it('removes only a project the file names, the owner owns, and that never launched', async () => {
-    const { owner, deletes, file, writes, text } = setup()
-    expect(await sweep(owner, { file })).toEqual(['ours'])
-    expect(deletes().map((one) => one.path)).toEqual(['/v1/projects/id-ours'])
-    expect(text()).toBe('theirs\nlaunched\nnever-made\n')
-    // The line went after the delete answered.
-    expect(writes).toEqual([{ text: text(), deletes: 1 }])
+  it('with an id, removes that project only, and only if ours and never launched', async () => {
+    const lines = [
+      line('ours', 60, 'id-ours'),
+      line('theirs', 60, 'id-theirs'),
+      line('launched', 60, 'id-launched'),
+      // Ours is gone, and another of that name has been made since.
+      line('retaken', 60, 'id-gone'),
+    ]
+    const { swept, deletes, writes, text } = setup(lines, [
+      project('ours'),
+      project('by-hand'),
+      project('theirs', { owner: { id: 'someone' } }),
+      project('launched', { launchedAt: ago(30) }),
+      project('retaken'),
+    ])
+    const said = await swept()
+    expect(deletes()).toEqual(['/v1/projects/id-ours'])
+    expect(text()).toBe(lines[1]! + lines[2]!)
+    expect(said).toContain('removed ours')
+    expect(said.find((one) => one.startsWith('left theirs'))).toMatch(/another/)
+    expect(said.find((one) => one.startsWith('left launched'))).toMatch(/launched/)
+    // Each line goes only after its delete has answered.
+    expect(writes[0]!.deletes).toBe(1)
+    expect(writes[0]!.text).not.toContain('id-ours')
+  })
+
+  it('without an id, removes only what was created within 10 minutes of the line', async () => {
+    const slugs = ['at-once', 'at-ten', 'before', 'after', 'theirs', 'launched']
+    const lines = slugs.map((slug) => line(slug, 60))
+    const { swept, deletes, text } = setup(lines, [
+      project('at-once', { createdAt: ago(60) }),
+      project('at-ten', { createdAt: ago(50) }),
+      project('before', { createdAt: ago(60.01) }),
+      project('after', { createdAt: ago(49.99) }),
+      project('theirs', { owner: { id: 'someone' } }),
+      project('launched', { launchedAt: ago(30) }),
+    ])
+    const said = await swept()
+    expect(deletes()).toEqual(['/v1/projects/id-at-once', '/v1/projects/id-at-ten'])
+    expect(text()).toBe(lines.slice(2).join(''))
+    for (const slug of slugs.slice(2))
+      expect(said.some((one) => one.startsWith(`left ${slug}: `))).toBe(true)
+  })
+
+  it('drops a line with no project once it is 10 minutes old, and keeps a newer one', async () => {
+    const lines = [line('old', 11), line('old-id', 11, 'id-x'), line('new', 9)]
+    const { swept, deletes, text } = setup(lines, [])
+    await swept()
+    expect(deletes()).toEqual([])
+    expect(text()).toBe(lines[2])
   })
 
   it('keeps the line when the delete is refused', async () => {
-    const { owner, file, text } = setup(500)
-    await expect(sweep(owner, { file })).rejects.toThrow('deleteProject id-ours: 500')
-    expect(text()).toContain('ours\n')
+    const { swept, text } = setup([line('ours', 60, 'id-ours')], [project('ours')], 500)
+    await expect(swept()).rejects.toThrow('deleteProject id-ours: 500')
+    expect(text()).toContain('id-ours')
+  })
+
+  it('stops at a damaged file, and deletes nothing', async () => {
+    for (const bad of [
+      'ours\n',
+      '{"slug":"ours"\n',
+      '{"slug":"ours","at":"yesterday","projectId":null}\n',
+      `{"slug":"ours","at":"${ago(1)}"}\n`,
+      'null\n',
+    ]) {
+      const { swept, sent, writes } = setup(
+        [line('ours', 60, 'id-ours'), bad],
+        [project('ours')],
+      )
+      await expect(swept()).rejects.toThrow(/slugs\.txt is damaged at line 2/)
+      expect(sent).toEqual([])
+      expect(writes).toEqual([])
+    }
   })
 
   it('refuses when it cannot tell who the owner is', async () => {
-    const { file } = setup()
+    const { file } = setup([line('ours', 60, 'id-ours')], [])
     const { owner } = person(() => ({ body: [project('ours', { owner: {} })] }), '')
     await expect(sweep(owner, { file })).rejects.toThrow(/who .* is/)
+  })
+
+  it('reads what recordSlug and recordProject write', async () => {
+    const { file, swept, deletes, text } = setup([], [project('ours')])
+    recordSlug('ours', file, () => NOW - 60 * 60_000)
+    recordProject('ours', 'id-ours', file)
+    expect(JSON.parse(text())).toEqual({
+      slug: 'ours',
+      at: ago(60),
+      projectId: 'id-ours',
+    })
+    await swept()
+    expect(deletes()).toEqual(['/v1/projects/id-ours'])
+    expect(text()).toBe('')
   })
 })
 
@@ -257,8 +334,10 @@ function platform(over: Platform = {}) {
     return undefined
   })
 }
-const FILES = { 'manifest.yaml': 'blueprint: node-ts-mongo@1\n', 'same.txt': 'same' }
-const quiet = { sleep: async () => {}, record: () => {} }
+const manifest = (name: string) =>
+  `blueprint: node-ts-mongo@1\nname: ${name}\nservices:\n  - name: db\n`
+const FILES = { 'manifest.yaml': manifest('golden'), 'same.txt': 'same' }
+const quiet = { sleep: async () => {}, record: () => {}, recordId: () => {} }
 
 describe('deployFiles', () => {
   it('records the slug before the project, commits, builds, releases and deploys', async () => {
@@ -270,9 +349,14 @@ describe('deployFiles', () => {
         expect(slug).toBe('office-hours')
         order.push(sent.length)
       },
+      recordId: (slug, projectId) => {
+        expect([slug, projectId]).toEqual(['office-hours', 'p1'])
+        order.push(sent.length)
+      },
     })
     expect(made).toEqual({ projectId: 'p1', address: 'https://x.sandbox' })
-    expect(order).toEqual([0])
+    // The slug before anything is asked, the id as soon as the project is.
+    expect(order).toEqual([0, 1])
     expect(sent.filter((one) => one.change).map((one) => [one.path, one.body])).toEqual([
       [
         '/v1/projects',
@@ -289,7 +373,7 @@ describe('deployFiles', () => {
           message: 'The benchmark files',
           changes: [
             { op: 'delete', path: 'src/seed.js' },
-            { op: 'write', path: 'manifest.yaml', content: FILES['manifest.yaml'] },
+            { op: 'write', path: 'manifest.yaml', content: manifest('office-hours') },
           ],
         },
       ],
@@ -297,6 +381,25 @@ describe('deployFiles', () => {
       ['/v1/projects/p1/releases', { buildId: 'b1' }],
       ['/v1/environments/e-sb/deploy', { releaseId: 'r1' }],
     ])
+  })
+
+  it('refuses files without exactly one top-level name, before anything is made', async () => {
+    for (const bad of [
+      {},
+      { 'manifest.yaml': 'blueprint: a@1\nservices:\n  - name: db\n' },
+      { 'manifest.yaml': 'name: a\nname: b\n' },
+    ]) {
+      const { owner, sent } = platform()
+      await expect(
+        deployFiles(owner, 'office-hours', bad as Record<string, string>, {
+          ...quiet,
+          record: () => {
+            throw new Error('recorded')
+          },
+        }),
+      ).rejects.toThrow('exactly one top-level `name:`')
+      expect(sent).toEqual([])
+    }
   })
 
   it('steps up once when asked, and calls again', async () => {

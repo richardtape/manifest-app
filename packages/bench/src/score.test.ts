@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarise, voidedMake, works } from './score.ts'
+import { countOf, counted, median, summarise, voidedMake, works } from './score.ts'
 import type { AppResult, CheckResult, RunFile } from './types.ts'
 
 const check = (over: Partial<CheckResult> = {}): CheckResult => ({
@@ -55,6 +55,10 @@ const run = (apps: AppResult[]): RunFile => ({
 describe('works', () => {
   it('is every must check passing', () => {
     expect(works(app())).toBe(true)
+  })
+  it('needs at least one must check, not only nothing that failed', () => {
+    expect(works(app({ checks: [] }))).toBe(false)
+    expect(works(app({ checks: [check({ must: false })] }))).toBe(false)
   })
   it('does not count an unclear must check as passing', () => {
     expect(works(app({ checks: [check(), check({ result: 'unclear' })] }))).toBe(false)
@@ -144,9 +148,24 @@ describe('summarise', () => {
       intake: { n: 1, of: 4 },
       plan: { n: 1, of: 4 },
       build: { n: 1, of: 4 },
+      notRecorded: { n: 0, of: 4 },
     })
     expect(summary.retried).toEqual({ n: 2, of: 4 })
     expect(summary.retries).toBe(3)
+  })
+
+  it('keeps a stage of its own for an app not built that says none', () => {
+    const not = app({ outcome: 'not-built', checks: [] })
+    const { notBuilt } = summarise(run([app(), not]))
+    expect(notBuilt.notRecorded).toEqual({ n: 1, of: 2 })
+    expect(Object.values(notBuilt).reduce((sum, one) => sum + one.n, 0)).toBe(1)
+  })
+
+  it('lends its counting to the report', () => {
+    const apps = [app(), app({ outcome: 'void' })]
+    expect(counted(apps)).toHaveLength(1)
+    expect(countOf(counted(apps), works)).toEqual({ n: 1, of: 1 })
+    expect(median([3, 1, 2, 4])).toBe(2.5)
   })
 
   it('takes the median cost and time of the apps that were made', () => {

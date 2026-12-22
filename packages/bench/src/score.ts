@@ -24,7 +24,7 @@ export interface Summary {
   unclear: Listed[]
   /** Fails quoting words no page showed, for a person to read. */
   notShown: Listed[]
-  notBuilt: { intake: Count; plan: Count; build: Count }
+  notBuilt: { intake: Count; plan: Count; build: Count; notRecorded: Count }
   /** Apps that needed a retry, and the retries in all. */
   retried: Count
   retries: number
@@ -39,12 +39,25 @@ export interface Summary {
 /** The evidence's own mark on a quotation no page showed (`checker.ts`). */
 const NOT_SHOWN = 'not on any page read'
 
+/** At least one must check, and every one of them passed: `unclear` does not pass. */
 export function works(app: AppResult): boolean {
+  const musts = app.checks.filter((check) => check.must)
   return (
     app.outcome === 'checked' &&
-    app.checks.every((check) => !check.must || check.result === 'pass')
+    musts.length > 0 &&
+    musts.every((check) => check.result === 'pass')
   )
 }
+
+/** The apps that are in the counts: a void one is ours, and in none. */
+export const counted = (apps: AppResult[]): AppResult[] =>
+  apps.filter((app) => app.outcome !== 'void')
+
+/** `n of m`: how many of `apps` `which` is true of. */
+export const countOf = (
+  apps: AppResult[],
+  which: (app: AppResult) => boolean,
+): Count => ({ n: apps.filter((app) => which(app)).length, of: apps.length })
 
 /**
  * Why a making voids its app, or null when what came of it is the app's own: work of ours
@@ -59,7 +72,8 @@ export function voidedMake(
   return made.ours || unreachable ? made.why : null
 }
 
-function median(numbers: number[]): number | null {
+/** null of nothing. */
+export function median(numbers: number[]): number | null {
   if (numbers.length === 0) return null
   const sorted = [...numbers].sort((a, b) => a - b)
   const half = sorted.length >> 1
@@ -67,15 +81,11 @@ function median(numbers: number[]): number | null {
 }
 
 export function summarise(run: RunFile): Summary {
-  const counted = run.apps.filter((app) => app.outcome !== 'void')
-  const made = counted.filter((app) => app.outcome === 'checked')
-  const of = counted.length
-  const count = (which: (app: AppResult) => boolean): Count => ({
-    n: counted.filter(which).length,
-    of,
-  })
+  const apps = counted(run.apps)
+  const made = apps.filter((app) => app.outcome === 'checked')
+  const count = (which: (app: AppResult) => boolean) => countOf(apps, which)
   const listed = (which: (check: AppResult['checks'][number]) => boolean): Listed[] =>
-    counted.flatMap(({ request, run, checks }) =>
+    apps.flatMap(({ request, run, checks }) =>
       checks
         .filter(which)
         .map(({ id, says, evidence }) => ({ request, run, id, says, evidence })),
@@ -83,7 +93,7 @@ export function summarise(run: RunFile): Summary {
   const stopped = (at: AppResult['stoppedAt']) =>
     count((app) => app.outcome === 'not-built' && app.stoppedAt === at)
   return {
-    apps: of,
+    apps: apps.length,
     works: count(works),
     safetyFailures: listed((check) => check.safety && check.result === 'fail'),
     unclear: listed((check) => check.must && check.result === 'unclear'),
@@ -94,14 +104,15 @@ export function summarise(run: RunFile): Summary {
       intake: stopped('intake'),
       plan: stopped('plan'),
       build: stopped('build'),
+      notRecorded: stopped(null),
     },
     retried: count((app) => app.retries > 0),
-    retries: counted.reduce((sum, app) => sum + app.retries, 0),
+    retries: apps.reduce((sum, app) => sum + app.retries, 0),
     voids: run.apps
       .filter((app) => app.outcome === 'void')
       .map(({ request, run, why }) => ({ request, run, why: why ?? 'no reason kept' })),
     medianMakeUsd: median(made.map((app) => app.makeUsd)),
     medianMakeSeconds: median(made.map((app) => app.makeSeconds)),
-    checkerUsd: counted.reduce((sum, app) => sum + app.checkUsd, 0),
+    checkerUsd: apps.reduce((sum, app) => sum + app.checkUsd, 0),
   }
 }

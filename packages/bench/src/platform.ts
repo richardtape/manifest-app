@@ -163,34 +163,93 @@ const slugFile: SlugFile = {
     renameSync(`${SLUGS}.new`, SLUGS)
   },
 }
-const slugsIn = (file: SlugFile) => file.read().split('\n').filter(Boolean)
 
-/** Before its project is made. */
-export function recordSlug(slug: string, file: SlugFile = slugFile): void {
-  const slugs = slugsIn(file)
-  if (!slugs.includes(slug)) file.write([...slugs, slug, ''].join('\n'))
+/** One line of the file: a project a run set out to make. */
+interface Line {
+  slug: string
+  /** When the line was written, before the project was asked for. */
+  at: string
+  projectId: string | null
+}
+/**
+ * How long after its line a project with no id kept may have been created and be ours; and how
+ * old a line with no project is when it is dropped.
+ */
+const SOON_MS = 10 * 60_000
+
+/** Every line, or an error: a file half understood is not one to delete by. */
+function linesIn(file: SlugFile): Line[] {
+  return file
+    .read()
+    .split('\n')
+    .flatMap((text, at) => {
+      if (!text.trim()) return []
+      let one: Partial<Line> | null = null
+      try {
+        one = JSON.parse(text) as Partial<Line> | null
+      } catch {
+        // Told below.
+      }
+      if (
+        typeof one?.slug !== 'string' ||
+        !one.slug ||
+        Number.isNaN(Date.parse(String(one.at))) ||
+        !(one.projectId === null || typeof one.projectId === 'string')
+      )
+        throw new Error(
+          `.data/bench/slugs.txt is damaged at line ${at + 1}: put it right by hand, and run again`,
+        )
+      return [one as Line]
+    })
+}
+const writeLines = (file: SlugFile, lines: Line[]) =>
+  file.write(lines.map((line) => `${JSON.stringify(line)}\n`).join(''))
+
+/** Before its project is made: `makeApp`'s `onSlug`. */
+export function recordSlug(
+  slug: string,
+  file: SlugFile = slugFile,
+  now: () => number = Date.now,
+): void {
+  const others = linesIn(file).filter((line) => line.slug !== slug)
+  writeLines(file, [
+    ...others,
+    { slug, at: new Date(now()).toISOString(), projectId: null },
+  ])
+}
+/** As soon as its project exists: what `makeApp`'s `onProject` calls, with the slug it was given. */
+export function recordProject(
+  slug: string,
+  projectId: string,
+  file: SlugFile = slugFile,
+): void {
+  const lines = linesIn(file)
+  const line = lines.find((one) => one.slug === slug)
+  if (line) line.projectId = projectId
+  else lines.push({ slug, at: new Date().toISOString(), projectId })
+  writeLines(file, lines)
 }
 /** Once its project is deleted. */
 export function forgetSlug(slug: string, file: SlugFile = slugFile): void {
-  file.write(
-    slugsIn(file)
-      .filter((one) => one !== slug)
-      .map((one) => `${one}\n`)
-      .join(''),
+  writeLines(
+    file,
+    linesIn(file).filter((line) => line.slug !== slug),
   )
 }
 
 /**
- * Removes what runs left behind: a project whose slug our file names, that `owner` owns,
- * and that has never launched. Answers the slugs removed.
+ * Removes what runs left behind, and nothing else. A line with a project id is that project and
+ * no other; one without (stopped before it was known) is a project of its slug created within
+ * 10 minutes of the line. Either way only `owner`'s, and never a launched one. Answers a line
+ * for each thing removed or left.
  */
 export async function sweep(
   owner: Person,
-  o: { file?: SlugFile } = {},
+  o: { file?: SlugFile; now?: () => number } = {},
 ): Promise<string[]> {
-  const file = o.file ?? slugFile
-  const named = slugsIn(file)
-  if (named.length === 0) return []
+  const { file = slugFile, now = Date.now } = o
+  const lines = linesIn(file)
+  if (lines.length === 0) return []
   const me = field(owner.me, 'id')
   if (me === '') throw new Error(`sweep: the platform did not say who ${owner.user} is`)
   const answer = must(owner, 'listProjects', await owner.call('GET', '/v1/projects'))
@@ -198,18 +257,38 @@ export async function sweep(
     id: string
     slug: string
     owner: { id: string }
+    createdAt: string
     launchedAt: string | null
   }[]
-  const removed: string[] = []
-  for (const project of projects) {
-    if (!named.includes(project.slug)) continue
-    if (project.owner.id !== me) continue
-    if (project.launchedAt !== null) continue
+  const said: string[] = []
+  for (const { slug, at, projectId } of lines) {
+    const written = Date.parse(at)
+    const project = projects.find((one) =>
+      projectId === null ? one.slug === slug : one.id === projectId,
+    )
+    if (!project) {
+      // A newer line's project may be on its way.
+      if (now() - written > SOON_MS) forgetSlug(slug, file)
+      continue
+    }
+    const after = Date.parse(project.createdAt) - written
+    const left =
+      project.owner.id !== me
+        ? "it is another person's"
+        : project.launchedAt !== null
+          ? 'it has launched'
+          : projectId === null && !(after >= 0 && after <= SOON_MS)
+            ? 'it was not created within 10 minutes of our writing its slug, so it may not be ours'
+            : null
+    if (left) {
+      said.push(`left ${slug}: ${left}`)
+      continue
+    }
     await removeProject(owner, project.id)
-    forgetSlug(project.slug, file)
-    removed.push(project.slug)
+    forgetSlug(slug, file)
+    said.push(`removed ${slug}`)
   }
-  return removed
+  return said
 }
 
 // ---- files deployed as an app ----
@@ -295,14 +374,32 @@ export interface Waits {
   now?: () => number
 }
 
+/** The platform refuses a manifest whose `name` is not the slug, so that one line is ours. */
+function named(files: Record<string, string>, slug: string): Record<string, string> {
+  const manifest = files['manifest.yaml'] ?? ''
+  const name = /^name:[^\r\n]*/gm
+  if (manifest.match(name)?.length !== 1)
+    throw new Error('manifest.yaml needs exactly one top-level `name:`')
+  return { ...files, 'manifest.yaml': manifest.replace(name, `name: ${slug}`) }
+}
+
 /** `files` as the whole of a new project's code, built, released and deployed to its sandbox. */
 export async function deployFiles(
   owner: Person,
   slug: string,
   files: Record<string, string>,
-  o: Waits & { record?: (slug: string) => void } = {},
+  o: Waits & {
+    record?: (slug: string) => void
+    recordId?: (slug: string, projectId: string) => void
+  } = {},
 ): Promise<{ projectId: string; address: string }> {
-  const { sleep = sleepFor, now = Date.now, record = recordSlug } = o
+  const {
+    sleep = sleepFor,
+    now = Date.now,
+    record = recordSlug,
+    recordId = recordProject,
+  } = o
+  files = named(files, slug)
   const blueprint =
     /^blueprint:\s*["']?([\w@.-]+)/m.exec(files['manifest.yaml'] ?? '')?.[1] ??
     (await listedBlueprint(owner))
@@ -313,6 +410,7 @@ export async function deployFiles(
     audience: { scale: 'class', burst: 'steady' },
   })
   const projectId = field(created, 'id')
+  recordId(slug, projectId)
   const project = `/v1/projects/${projectId}`
   const tree = (await ask(owner, 'getTree', 'GET', `${project}/tree`)) as {
     commitSha: string
