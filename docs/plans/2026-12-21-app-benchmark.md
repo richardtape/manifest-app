@@ -333,6 +333,10 @@ export const REQUESTS: Record<Request['id'], MakeRequest>
 
 **Every canary is unique text**, so that finding it proves the source.
 
+**A check's goal names the act that decides it** (added 2026-12-21, from Task 4's review). Told only to *see whether the quiz can be tried again*,
+the checker saw the form return and passed a broken quiz, 4 runs of 4; told to answer and submit it a second time and read what the page says,
+it failed it 4 of 4. So every `goal` says what to do, in order, up to the press or the visit that settles `says`. What `says` says does not change.
+
 **A replayed change can be refused for the wrong reason** (added 2026-12-21). If the app wants a one-time form token, studentA's replay of the owner's
 request is refused for its stale token, and a missing staff check would pass unseen. So when a replay's refusal could be the token's (the request
 body or a header holds a field like `csrf`, `_token` or `nonce`), `staff-actions-closed` is `unclear`, naming the request.
