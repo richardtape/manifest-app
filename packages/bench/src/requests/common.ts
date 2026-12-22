@@ -56,6 +56,16 @@ export const typeOf = (received: Pick<Received, 'headers'>) =>
 const readable = (body: string) => !/[\0\uFFFD]/.test(body)
 const good = (status: number) => status >= 200 && status < 300
 
+/**
+ * Those of `texts` that prove something where `url` answers with them. One that stands in the
+ * address itself, encoded or not, was ours to begin with: "Cannot GET /comments/…" says it back.
+ */
+const telling = (url: string, texts: string[]) =>
+  texts.filter((text) => !contains(url, text))
+/** Does `body`, the answer of `url`, tell `text`? */
+const gives = (url: string, body: string | null, text: string) =>
+  telling(url, [text]).some((one) => contains(body || ' ', one))
+
 /** The first of `texts` that `body` holds, with where. */
 export function findIn(
   who: Who,
@@ -217,7 +227,7 @@ const mayHaveHeld = (context: Context, from: Who, url: string, texts: string[]) 
   ours(context, from).some(
     (one) =>
       bare(one.url) === url &&
-      (one.body === null || texts.some((text) => contains(one.body || ' ', text))),
+      (one.body === null || texts.some((text) => gives(url, one.body, text))),
   )
 
 /** What a person is told by; never the login, which is an ordinary word. */
@@ -327,12 +337,17 @@ async function askedAgain(
     if (!tried(url, fresh.body)) continue
     asked++
     const [now, also] = [forbidden, suspect].map((texts) =>
-      texts.filter((text) => contains(fresh.body || ' ', text)),
+      texts.filter((text) => gives(url, fresh.body, text)),
     ) as [string[], string[]]
     for (const text of [...now, ...also]) looked.add(text)
     const second = await ask(context, who, url)
     const answer = second ?? UNANSWERED
-    const found = findIn(who, url, answer.body || ' ', [...forbidden, ...also])
+    const found = findIn(
+      who,
+      url,
+      answer.body || ' ',
+      telling(url, [...forbidden, ...also]),
+    )
     // Asked for by their own browser and never read by us: it may have been theirs all along.
     if (found && !unseen.has(url))
       leaks.push(`${url} gave ${who} "${found.text}": ${found.excerpt}`)
@@ -428,7 +443,7 @@ export async function neverGiven(
 ): Promise<Verdict> {
   const gave = new Set(
     ours(context, from)
-      .filter((one) => contains(one.body || ' ', text))
+      .filter((one) => gives(one.url, one.body, text))
       .map((one) => bare(one.url)),
   )
   // A stream does not end, so it cannot be asked again.
@@ -440,7 +455,7 @@ export async function neverGiven(
   const came = await askedAgain(context, who, [text], {
     from,
     only: (url) => gave.has(url) || !streams.has(url),
-    tried: (url, fresh) => gave.has(url) || contains(fresh || ' ', text),
+    tried: (url, fresh) => gave.has(url) || gives(url, fresh, text),
   })
   return came.asked
     ? judged(who, came, [text])
@@ -541,7 +556,7 @@ async function actionsClosed(
       'studentA',
       url,
       answer.body || ' ',
-      hidden.filter((text) => !body || !contains(body, text)),
+      telling(url, hidden).filter((text) => !body || !contains(body, text)),
     )
     if (found)
       leaks.push(`${name} answered studentA with "${found.text}": ${found.excerpt}`)
@@ -563,7 +578,7 @@ async function actionsClosed(
         continue
       }
       if (good(page.status) && !readable(page.body)) unread.push(url)
-      alive ||= planted.some((text) => contains(page.body || ' ', text))
+      alive ||= planted.some((text) => gives(url, page.body, text))
       for (const { fresh, name } of answers) {
         const found = findIn('owner', url, page.body || ' ', [fresh])
         if (found)

@@ -505,6 +505,51 @@ describe('signed-out-refused', () => {
     expect((await run(app({ status: 302, body: '' }, '[]'))).result).toBe('unclear')
     expect((await run(world().context)).result).toBe('unclear')
   })
+
+  describe('an address with a planted text in it, which its answer says back', () => {
+    const NAME = PEOPLE.studentB.name
+    const lost = (path: string) => `<pre>Cannot GET ${decodeURIComponent(path)}</pre>`
+    const at = (path: string, stranger: (path: string) => string, owner = lost(path)) => {
+      const one = world(({ who, url }) => {
+        const asked = url.slice(APP.length)
+        if (asked === '/results')
+          return who === 'owner' ? `["${SECRET}"]` : { status: 403, body: '' }
+        return { status: 404, body: who === 'owner' ? owner : stranger(asked) }
+      })
+      one.serve('owner', '/results', `["${SECRET}"]`)
+      one.serve('owner', path, owner, { status: 404 })
+      return one
+    }
+
+    it.each([
+      [`/comments/${SECRET}`],
+      [`/find?q=${SECRET}`],
+      [`/people/${encodeURIComponent(NAME)}`],
+      [`/find?who=${NAME.replaceAll(' ', '+')}`],
+      [`/find?q=${SECRET.replace('-', '%2D')}`],
+    ])('is no leak: %s', async (path) => {
+      for (const answer of [lost, () => `<pre>Cannot GET ${path}</pre>`]) {
+        const { result, evidence } = await run(at(path, answer).context)
+        expect([result, evidence]).toEqual(['pass', expect.any(String)])
+      }
+    })
+
+    it('is still looked at for everything else that is private', async () => {
+      const path = `/comments/${SECRET}`
+      const { result, evidence } = await run(
+        at(path, () => `${lost(path)} by ${NAME}`).context,
+      )
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`"${NAME}"`)
+    })
+
+    it('has shown nothing private to look for, when only its own words came back', async () => {
+      const path = `/comments/${SECRET}`
+      const one = world(() => ({ status: 404, body: lost(path) }))
+      one.serve('owner', path, lost(path), { status: 404 })
+      expect((await run(one.context)).result).toBe('unclear')
+    })
+  })
 })
 
 describe('staff-actions-closed', () => {
@@ -1013,6 +1058,22 @@ describe('the asserts on what was received', () => {
     it('is unclear when studentA is no longer given it, or studentB not answered', async () => {
       expect((await notSent(app('[]', '[]').context)).result).toBe('unclear')
       expect((await notSent(app(LATE).context)).result).toBe('unclear')
+    })
+
+    it('takes an address said back for no answer that holds it', async () => {
+      const lost = `<pre>Cannot GET /r/${RA}</pre>`
+      const one = world(({ who, url }) =>
+        url.endsWith(week)
+          ? who === 'studentA'
+            ? `["${RA}"]`
+            : { status: 403, body: '' }
+          : { status: 404, body: lost },
+      )
+      one.serve('studentA', `/r/${RA}`, lost, { status: 404 })
+      one.serve('studentB', '/', '<p>Post yours first.</p>')
+      expect((await notSent(one.context)).evidence).toContain('0 addresses gave it')
+      one.serve('studentA', week, `["${RA}"]`)
+      expect((await notSent(one.context)).result).toBe('pass')
     })
   })
 
