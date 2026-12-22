@@ -240,7 +240,7 @@ Screenshots and each app's log are in `.data/bench/<runId>/`. Git ignores them; 
 
 **A run checks that the bar was met.** Before anything else it judges `packages/bench/results/calibration.jsonl` for this checker, these checks and the requests asked for, and deploys nothing. If the bar was met it says `the checker met the bar for these checks on <date>`. If it was not met, or never tried, the run refuses and gives the `calibrate` command; `--uncalibrated` makes it go on. The results file records which: `setup.calibrated` is `met`, `not met` or `not tried`. A score from a run that was not `met` should not be trusted.
 
-**When results stop counting.** Each result is tied to the checker's name, the good app's or broken copy's files, and `checksSha`: a fingerprint of `src/requests/` and the source files that decide a verdict (the list is `DECIDES` in `src/platform.ts`). Change any of those and the copies it touches are run again. Changing anything in `src/requests/` or a deciding file means all of them.
+**When results stop counting.** Each result is tied to the checker's name, the good app's or broken copy's files, and a fingerprint of what decides **that request's** verdicts: its own file in `src/requests/`, the helpers beside it, and the source files in `DECIDES` (`src/platform.ts`). Change `peer-feedback.ts` and only peer feedback is tried again; change a helper or a deciding file and all of them are. A results file still records one `checksSha` for all four, so runs made before and after any such change cannot be set side by side: `recheck` the older one's apps. (Until 2026-12-22 14:00 one fingerprint covered all four. The 56 results of that day whose own files had not changed were carried over, compared file by file with the commit they ran on; each says so in `restamped`.)
 
 **Reading a miss.** Each is listed under `request name, run n`.
 
@@ -300,7 +300,14 @@ console.log(neverTried(readSuite("packages/bench"), (id) => REQUESTS[id]((name) 
 
 A break that was added counts here at once, before any calibration has tried it.
 
-### Calibration of 2026-12-22
+### The calibration that stands: 2026-12-22, 14:30
+
+Checker `qwen4-35b-a3b`, four good apps and twenty-five breaks, three runs each, three at once. **The bar was met: 87 of 87.** It followed the changes the
+first Sol baseline called for (dates given, a set-up an app may do without, a plainer question for the rebooked slot, an email enough to say who booked). It was run in
+two parts: 56 results at `8119da3`, and 31 after `9dc5b5b`, which changed only peer feedback's goals and how a delete is asked for. The first part's peer-feedback runs had one
+miss (`whose-draft-not-told`, run 2: `unclear`, out of turns), so all of peer feedback was run again. The median copy took 3 min 6 s on a busy laptop.
+
+### The one before it: 2026-12-22, 03:43
 
 Checker `qwen4-35b-a3b`, checks at `10133cc`, four good apps and twenty breaks, three runs each, three at once. **The bar was met: 72 of 72.**
 It took 48 min 36 s by the clock; the median copy took 1 min 59 s.
@@ -394,6 +401,30 @@ What the numbers leave out or blur:
 - Open on 2026-12-22: `gpt-6.2-sol` sometimes says it is done with nothing built. That is a fault in our product, not in the benchmark, and shows as not built (`moves`).
 
 ## The first baseline
+
+**2026-12-22, `gpt-6.2-sol`, our server at `b04f97c`: _Works_ 6 of 12.** Results: `results/2026-12-22T22-01-35-371Z.json`, by `recheck`, the checker at its bar.
+
+| Request       | Run 1        | Run 2     | Run 3     |
+| ------------- | ------------ | --------- | --------- |
+| reflections   | **works** \* | **works** | 0 of 10   |
+| booking       | **works**    | 9 of 10   | 8 of 10   |
+| peer-feedback | **works**    | **works** | **works** |
+| quiz          | 9 of 11      | 4 of 11   | 8 of 11   |
+
+**\* Read this number with its replacement.** The first reflections app made crashed on the instructor's page, and its code was lost, so it could not be checked again. The one here was
+made later the same day (`b85b024`; the product differs only by FE-64's fix). It took a failed app's place, so the fair count of what Sol made is **6 of 13**.
+
+What was wrong with those that do not work:
+
+- **A page that crashes:** reflections 3 (`next is not a function` on every week's page), and the reflections app that was replaced.
+- **A need nobody asked about:** all three quizzes keep no answers, so nothing shows which questions people miss; bookings 2 and 3 let a student hold two.
+
+No app was seen to show something private to the wrong person. Two apps (booking 3, quiz 3) are `unclear` on "a student cannot do what only the instructor may": see _Known limits_. A quiz's
+count of checks passed moves between checks of the same app (quiz 2: 6, 7 and 4), because one set-up stops those after it; whether it works did not.
+
+Cost and time: 0.24 to 0.40 USD an app and 3.83 USD for the thirteen in this file (one void); 3 min 6 s to 4 min 38 s to make one.
+
+### How the same apps scored that morning
 
 **2026-12-22, `gpt-6.2-sol`, our server at `b04f97c`: 12 of 12 built, _Works_ 1 of 12. PROVISIONAL: the checker was wrong on several apps.**
 Results: `results/2026-12-22T16-48-52-668Z.json`. It took about 1 h 32 min and 3.83 USD, one void app included.

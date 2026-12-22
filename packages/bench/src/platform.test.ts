@@ -558,6 +558,28 @@ describe('a call the network dropped', () => {
     expect(calls).toBe(1)
   })
 
+  it('asks again while the platform says it has not finished, and then gives up', async () => {
+    const half = {
+      status: 500,
+      body: { error: { code: 'PROJECT_TEARDOWN_INCOMPLETE' } },
+    }
+    let calls = 0
+    const keys = new Set<string | undefined>()
+    const { owner } = person(() => (++calls < 3 ? half : { status: 200, body: {} }))
+    const { call } = owner
+    owner.call = async (method, path, body, headers) => {
+      keys.add(headers?.['idempotency-key'])
+      return call(method, path, body, headers)
+    }
+    await removeProject(owner, 'p1', o)
+    expect(calls).toBe(3)
+    // The same key would only be told the same answer.
+    expect(keys.size).toBe(3)
+    await expect(removeProject(person(() => half).owner, 'p1', o)).rejects.toThrow(
+      'PROJECT_TEARDOWN_INCOMPLETE',
+    )
+  })
+
   it('takes a 404 on the second try to mean the project is deleted', async () => {
     const gone = () => ({ status: 404, body: { error: { code: 'NOT_FOUND' } } })
     const { owner } = person(gone)
@@ -929,5 +951,20 @@ describe('checksSha', () => {
       expect(sha(name), name).not.toBe(before)
     expect(sha('requests.test.ts')).toBe(before)
     expect(sha('run.ts')).toBe(before)
+  })
+
+  it('for one request leaves out the other requests’ own files, and nothing else', () => {
+    const files = ['booking.ts', 'common.ts', 'download.ts', 'quiz.ts', 'reflections.ts']
+    const sha = (changed: string) =>
+      checksSha(
+        (path) => (path.endsWith(`/${changed}`) ? 'changed' : 'as it was'),
+        () => files,
+        'quiz',
+      )
+    const before = sha('nothing')
+    for (const name of ['quiz.ts', 'common.ts', 'download.ts', 'checker.ts'])
+      expect(sha(name), name).not.toBe(before)
+    for (const name of ['booking.ts', 'reflections.ts'])
+      expect(sha(name), name).toBe(before)
   })
 })

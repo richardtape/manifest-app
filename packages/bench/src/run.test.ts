@@ -713,7 +713,7 @@ describe('savedCalibration', () => {
       suite,
       requests: ['quiz'],
       request: () => request(() => ''),
-      stamp,
+      stamp: () => stamp,
       deploy: async (files) => files['x.js']!,
       check: async (target) => ({
         checks: ['a', 'b'].map((id) => ({
@@ -736,7 +736,7 @@ describe('savedCalibration', () => {
     savedCalibration(['quiz'], {
       requests,
       suite,
-      stamp: o.stamp ?? 'q s',
+      stamp: () => o.stamp ?? 'q s',
       earlier,
       savedAt: o.savedAt ?? null,
     })
@@ -941,7 +941,8 @@ describe('runCalibration', () => {
     const saved: CopyResult[] = [...(o.saved ?? [])]
     const stop = createStop()
     const deps: CalibrateDeps = {
-      ready: async () => 'stamp',
+      ready: async () => {},
+      stamp: () => 'stamp',
       sweep: async () => ['removed old-one'],
       suite: () => ({
         golden: { reflections: { 'manifest.yaml': 'name: a' } },

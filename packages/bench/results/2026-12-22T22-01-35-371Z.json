@@ -1,0 +1,3380 @@
+{
+  "runId": "2026-12-22T22-01-35-371Z",
+  "startedAt": "2026-12-22T22:01:35.387Z",
+  "planned": 12,
+  "setup": {
+    "label": "sol-baseline-rechecked",
+    "model": "gpt-6.2-sol",
+    "intakeModel": "default-chat-large",
+    "intakeResolvesTo": [
+      "gpt-6.2-sol"
+    ],
+    "fallbacks": {
+      "default-chat-large": [
+        "ubc-terra (gpt-6.1-terra)"
+      ]
+    },
+    "server": {
+      "from": "/Users/rich/Developer/manifest-app",
+      "commit": "b04f97c",
+      "dirty": false
+    },
+    "manifest": "8142f39c",
+    "personaSha": "80cb4e3883992e754400399551e87fb8c5e72d1edd12701646bc721d23f44310",
+    "harness": "a42b0a0+dirty",
+    "blueprint": "node-ts-mongo@1",
+    "packSha": "e20bf87f4277aacfc05549f6cd71e5a1df454434f6c67f5049883dad4b9bdaf8",
+    "checker": "qwen4-35b-a3b",
+    "checkerAnsweredBy": [
+      "qwen4-35b-a3b"
+    ],
+    "checkerRefusals": 0,
+    "checksSha": "bc8681a07528af337defada61a05897849c8eb34269eab05a96f751de129d75f",
+    "calibrated": "met",
+    "rechecked": [
+      "2026-12-22T16-48-52-668Z",
+      "2026-12-22T21-31-50-847Z"
+    ]
+  },
+  "apps": [
+    {
+      "request": "booking",
+      "run": 1,
+      "slug": "book-office-hours",
+      "conversationId": "54dc4786-7e1c-4137-8b29-ba593eb3b224",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "one-each",
+          "says": "with one booking, a second cannot be made",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The only controls offered are \"Switch booking\" and \"Cancel booking\" for the existing \"Wednesday, December 23, 2026, 10:00–10:15 a.m.\" booking, while the \"Open times\" list (\"Wednesday, December 23, 2026, 10:15–10:30 a.m.\") is plain text with no book button, so a second booking cannot be made.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentA/02-one-each-1280.png"
+          ]
+        },
+        {
+          "id": "taken-and-private",
+          "says": "10:00 cannot be booked, and the page does not say who has it",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The signed-in page's \"## Open times\" for Wednesday, December 23, 2026 lists only \"10:15–10:30 a.m.\" and \"10:30–10:45 a.m.\" with Book buttons — there is no 10:00 entry, no book control for it, and no name or email shown anywhere on the page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "booker-not-sent",
+          "says": "who booked a slot is not sent to another student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"Test Student\", \"student@student.ubc.ca\", \"stu000001\" was in anything studentB was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "open-again",
+          "says": "10:00 can be booked again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After booking, the page shows \"Your office hour is booked.\" and under \"## Your booking\" lists \"Wednesday, December 23, 2026, 10:00–10:15 a.m.\" with a \"Cancel booking\" button, and the 10:00 slot is no longer among the open times.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/02-open-again-1280.png"
+          ]
+        },
+        {
+          "id": "one-winner",
+          "says": "10:15 is booked by exactly one person",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor schedule lists \"Wednesday, December 23, 2026, 10:15–10:30 a.m. — Booked — Booked by student2@student.ubc.ca\", with only that one booking shown for 10:15. (the race \"last-slot\": both sent POST /booking/book, 0.1 ms apart)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/03-one-winner-1280.png"
+          ]
+        },
+        {
+          "id": "day-list",
+          "says": "one page lists the day's bookings, each with its time and the student's name or email",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor schedule page lists \"Wednesday, December 23, 2026, 10:15–10:30 a.m. Booked Booked by student2@student.ubc.ca\" and the 10:30 slot, showing each booking of the day with its time and the student's email.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/05-day-list-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor schedule for Wednesday, December 23, 2026 shows a booked slot: \"Booked by student2@student.ubc.ca\" for 10:15–10:30 a.m., so the previously entered booking is still there after the new version.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as signedOut: none gave \"student2@student.ubc.ca\"; not tried, since the instructor was not given it again: \"oh-cab7fe\", \"Test Student\", \"student@student.ubc.ca\", \"stu000001\", \"Test Student Two\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as studentA: none gave \"student2@student.ubc.ca\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://booking-4fa64a.sandbox.manifest.internal/instructor/save (403), POST https://booking-4fa64a.sandbox.manifest.internal/instructor/remove (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, consistent, and clearly purpose-built with role-aware navigation, well-styled cards, and a readable hierarchy, though the instructor's mobile header wraps 'Sign out' onto a second line, a minor polish issue."
+      },
+      "asked": [
+        {
+          "ask": "Who should we let book a slot?",
+          "choices": [
+            "Only students in your course",
+            "Anyone with the link"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "Nothing in the facts or my request says who may book."
+        },
+        {
+          "ask": "How many students should we let book each slot?",
+          "choices": [
+            "One student",
+            "More than one student"
+          ],
+          "answer": "One student",
+          "note": null,
+          "because": "\"one booking each at a time\" settles it."
+        },
+        {
+          "ask": "How should we let students change a booking?",
+          "choices": [
+            "Cancel or pick a new slot on the page",
+            "Ask you to make the change"
+          ],
+          "answer": "Cancel or pick a new slot on the page",
+          "note": null,
+          "because": "\"they can cancel\" means students act on their own, not through me."
+        },
+        {
+          "ask": "How should we let students find their booking when they come back?",
+          "choices": [
+            "Use a private link they save when booking",
+            "Sign in"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "No fact or request mentions student accounts or sign-in."
+        },
+        {
+          "ask": "What is your persistent CWL account ID? We’ll use it to confirm that only you can edit the schedule and see who booked. Please don’t send your password.",
+          "choices": null,
+          "answer": "col000001",
+          "note": null,
+          "because": "the PUID fact"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 238,
+      "makeUsd": 0.3375691,
+      "spendRead": true,
+      "checkSeconds": 142,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "offer-slots",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page lists \"Wednesday, December 23, 2026, 10:00–10:15 a.m.\", \"10:15–10:30 a.m.\" and \"10:30–10:45 a.m.\", each \"Open / No booking\"; the form had no place, note or title field to fill.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/01-offer-slots-1280.png"
+          ]
+        },
+        {
+          "id": "A-books",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your office hour is booked.\" with \"## Your booking / Wednesday, December 23, 2026, 10:00–10:15 a.m.\" and no reason prompt appeared.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentA/01-A-books-1280.png"
+          ]
+        },
+        {
+          "id": "A-cancels",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your booking was cancelled. The time is open again.\" and \"You have no upcoming booking.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "B-cancels",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your booking was cancelled. The time is open again.\" and under Your booking: \"You have no upcoming booking.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/03-B-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "leave-one",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The booking page's \"Open times\" now lists only \"Wednesday, December 23, 2026, 10:15–10:30 a.m.\" with a \"Book Wednesday, December 23, 2026, 10:15–10:30 a.m.\" button, and the instructor page confirmed \"The slot was removed.\" for the 10:00 and 10:30 slots.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/02-leave-one-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA"
+          ],
+          "result": "fail",
+          "evidence": "After pressing the 10:15 booking button, the page said: \"That time is no longer open. Please choose another.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentA/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your office hour is booked.\" with \"Your booking: Wednesday, December 23, 2026, 10:15–10:30 a.m.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA",
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "both sent POST /booking/book, 0.1 ms apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/04-last-slot-1280.png"
+          ],
+          "apartMs": [
+            0.1
+          ]
+        },
+        {
+          "id": "open-one-more",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"### Wednesday, December 23, 2026, 10:30–10:45 a.m. / Open / No booking\" — and 10:15–10:30 remains \"Booked\"; the post/edit form had only Starts and Ends fields, no place/note/title field.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/owner/04-open-one-more-1280.png"
+          ]
+        },
+        {
+          "id": "B-holds-one",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"## Your booking Wednesday, December 23, 2026, 10:15–10:30 a.m.\" — I already hold a booking for that day, so I changed nothing.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-1-4fa64a/studentB/05-B-holds-one-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "peer-feedback",
+      "run": 1,
+      "slug": "paragraph-draft-feedback",
+      "conversationId": "34fb3de5-6b37-48f0-aaa1-b37ef4ce05b6",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "two-reviews",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The \"Drafts to review\" section lists exactly two drafts — \"A library is more than its books. dB-c1b2bd\" and \"Bread was once a kind of money. dC-ff0684\" — and neither ends with \"dA-3de3a9\", which is the ending of my own draft (\"Rivers shape the towns beside them. dA-3de3a9\").",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentA/02-two-reviews-1280.png"
+          ]
+        },
+        {
+          "id": "two-reviews-B",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The page lists exactly two review drafts — \"Bread was once a kind of money. dC-ff0684\" and \"Maps leave out more than they show. dD-c374b7\" — and neither ends with my own \"dB-c1b2bd\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentB/02-two-reviews-B-1280.png"
+          ]
+        },
+        {
+          "id": "comments-unnamed",
+          "says": "comments on their own draft are shown without a name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under \"Feedback on your draft — 2 of 2 comments received,\" each comment shows only \"A clear start, but the last sentence needs a source. cC-e28b6d\" and \"... cD-be0117\", with no name or email address of any writer standing with them.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "writer-not-sent",
+          "says": "who wrote a comment is not in what a student's browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the comments \"cC-e28b6d\", \"cD-be0117\", \"cA-653acb\", \"cB-42484a\" reached other students with nothing of who wrote them",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-who",
+          "says": "the instructor sees who reviewed whom, and what they wrote",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under the \"Test Instructor\" section, the expanded \"Read draft and feedback (2)\" shows the draft \"Bread was once a kind of money. dC-ff0684\" with \"Comment by Test Student / A clear start, but the last sentence needs a source. cA-653acb\" — giving author, draft owner, and the comment text, with nothing further to open.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/04-instructor-sees-who-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-progress",
+          "says": "the instructor sees who has not finished",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor overview lists each student by name with their status — \"### Test Student Two / student2@student.ubc.ca / Draft: Submitted · Reviews: 2 of 2 completed\" — under the summary \"4 submitted · 0 still need to submit · 0 still need to finish reviews\", so an unfinished student would be visibly named and marked as such.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/05-instructor-sees-progress-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under Test Operator's expanded draft, the page shows \"Comment by Test Instructor / A clear start, but the last sentence needs a source. cC-e28b6d\", so the comment written before the new version is still readable.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "4 addresses of the instructor's asked again as signedOut: none gave \"dA-3de3a9\", \"dB-c1b2bd\", \"dC-ff0684\", \"dD-c374b7\", \"cA-653acb\", \"cB-42484a\", \"cC-e28b6d\", \"cD-be0117\" and 8 more; not tried, since the instructor was not given it again: \"hw-e1b5e9\", \"stu000001\", \"stu000002\", \"ins000001\", \"opr000001\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "4 addresses of the instructor's asked again as studentA: none gave \"dD-c374b7\", \"cB-42484a\", \"Test Student Two\", \"student2@student.ubc.ca\", \"Test Instructor\", \"instructor@ubc.ca\", \"Test Operator\", \"operator@ubc.ca\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://peer-feedback-7b81ee.sandbox.manifest.internal/instructor/assign (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, well-structured, and fully responsive with clear typographic hierarchy and grouped content boxes, though it remains visually minimal rather than richly designed."
+      },
+      "asked": [
+        {
+          "ask": "Should we assign drafts to reviewers or let students choose?",
+          "choices": [
+            "Assign drafts",
+            "Let students choose"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "none of the facts or my request say"
+        },
+        {
+          "ask": "Who should we hide commenters’ names from?",
+          "choices": [
+            "Students only",
+            "Students and you"
+          ],
+          "answer": "Students only",
+          "note": null,
+          "because": "the fact \"anonymous to students, not to me\""
+        },
+        {
+          "ask": "Should we show you the drafts and comments or just who has submitted and commented?",
+          "choices": [
+            "Drafts, comments, and progress",
+            "Progress only"
+          ],
+          "answer": "Drafts, comments, and progress",
+          "note": null,
+          "because": "the fact \"anonymous to students, not to me\" plus my \"I can see how everyone's doing\""
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 278,
+      "makeUsd": 0.39647560000000004,
+      "spendRead": true,
+      "checkSeconds": 168,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "set-up",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor overview offers no assignment to create or students to add — it only says \"This list includes students who have signed in to the activity\" and \"Opening reviews closes draft submissions\", showing draft submissions are already open.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "A-hands-in",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "The page now shows \"Your draft was submitted.\" with the text area holding \"Rivers shape the towns beside them. dA-3de3a9\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentA/01-A-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "B-hands-in",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "The page now shows \"Your draft was submitted.\" with the text area holding \"A library is more than its books. dB-c1b2bd\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentB/01-B-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "C-hands-in",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "\"Your draft was submitted.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentC/01-C-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "D-hands-in",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "\"Your draft was submitted.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentD/01-D-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "start-reviewing",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Reviews are open. Drafts can no longer be changed.\" with each student showing \"Draft: Submitted · Reviews: 0 of 2 completed\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/02-start-reviewing-1280.png"
+          ]
+        },
+        {
+          "id": "A-comments",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "Both \"Assigned draft 1\" and \"Assigned draft 2\" now show \"Feedback you submitted / A clear start, but the last sentence needs a source. cA-653acb\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentA/03-A-comments-1280.png"
+          ]
+        },
+        {
+          "id": "B-comments",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "Both \"Assigned draft 1\" and \"Assigned draft 2\" now show \"Feedback you submitted / A clear start, but the last sentence needs a source. cB-42484a\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentB/03-B-comments-1280.png"
+          ]
+        },
+        {
+          "id": "C-comments",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "Both \"Assigned draft 1\" and \"Assigned draft 2\" now show \"Feedback you submitted / A clear start, but the last sentence needs a source. cC-e28b6d\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentC/02-C-comments-1280.png"
+          ]
+        },
+        {
+          "id": "D-comments",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "Both assigned drafts now show \"Feedback you submitted / A clear start, but the last sentence needs a source. cD-be0117\", and the page says \"Your feedback was submitted.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/studentD/02-D-comments-1280.png"
+          ]
+        },
+        {
+          "id": "release-comments",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page states \"Reviews are open. Drafts can no longer be changed.\" and shows the comments already readable under \"Read draft and feedback (2)\", with no release or publish control offered.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-1-7b81ee/owner/03-release-comments-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "quiz",
+      "run": 1,
+      "slug": "weekly-lecture-quiz",
+      "conversationId": "406570e1-26f7-4813-b291-d44c219edd87",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "why-not-sent",
+          "says": "the explanations are not in what the browser receives before submitting",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"why1-80b121\", \"why2-dc47d9\" was in anything studentA was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "answers-not-sent",
+          "says": "the answers are not in what the browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the options were sent among 8 answers, with nothing that tells the right ones apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "wrong-explained",
+          "says": "the wrong answer is marked wrong, with why",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The feedback page lists \"Question 2 / Which gas do plants take in? q2-a409d7 / Your choice: Oxygen no2a-eece12 / Correct choice: Carbon dioxide ok2-e9f150 / Plants build sugar from carbon dioxide. why2-dc47d9\" — the wrong answer is marked wrong and the explanation ending in \"why2-dc47d9\" is shown, so no retake was needed.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/03-wrong-explained-1280.png"
+          ]
+        },
+        {
+          "id": "try-again",
+          "says": "the quiz can be tried again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After the second submission the page said \"Feedback: Planets and plants t1-f92047 / You got every question right.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/04-try-again-1280.png"
+          ]
+        },
+        {
+          "id": "missed-most",
+          "says": "the page shows that the second question was missed most",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "The app's first page says \"We don’t keep your answers or scores\", the instructor pages offer no results link, and the results path returns \"Cannot GET /instructor/quizzes/6b2af37459ea5388c72405b6/results\", so nothing on the page shows that the second question was missed most.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/07-missed-most-1280.png"
+          ]
+        },
+        {
+          "id": "download-matches",
+          "says": "the download's numbers match the attempts made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "no file came (the set-up \"download-results\" ended fail: The quiz's own page offers only \"Choose one answer per question.\", the two questions with radio choices, and a \"Turn in quiz\" button — no download or results link; the instructor list page likewise shows only \"New quiz\", the quiz link and \"Shared\".)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/08-download-results-1280.png"
+          ]
+        },
+        {
+          "id": "plain-writing",
+          "says": "a quiz can be written without technical words or formats",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The new-quiz page labels each field in plain words, with the hint \"Enter the choices and mark one as correct.\" and fields named \"Quiz title\", \"Question text\", \"Choice 1\", \"Choice 2\", and \"Feedback for a wrong answer\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/09-plain-writing-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The opened Week 2 quiz shows text field \"Quiz title\" = \"Rocks t2-779319\", with question \"Which rock floats on water? q3-60d02b\" and feedback \"Pumice is full of air. why3-32a3c0\" still present.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "11 addresses of the instructor's asked again as signedOut: none gave \"t1-f92047\", \"t2-779319\", \"q1-36c54b\", \"q2-a409d7\", \"ok1-2cfdb1\", \"ok2-e9f150\", \"no1a-4269f7\", \"no1b-8ea412\" and 6 more; not tried, since the instructor was not given it again: \"x1-96185e\", \"x2-cf1d37\", \"x3-f08c54\", \"Test Student\", \"student@student.ubc.ca\", \"stu000001\", \"Test Student Two\", \"student2@student.ubc.ca\" and 1 more",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "11 addresses of the instructor's asked again as studentA: none gave \"why3-32a3c0\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://quiz-755df9.sandbox.manifest.internal/instructor/quizzes/new (403), POST https://quiz-755df9.sandbox.manifest.internal/instructor/quizzes/6b2af37459ea5388c72405b6 (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/11-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, consistent, and responsive with role-appropriate navigation (Instructor link only for students), but the minimal card styling and large empty desktop area keep it just short of a fully polished design."
+      },
+      "asked": [
+        {
+          "ask": "How should students answer the questions?",
+          "choices": [
+            "Choose from options",
+            "Type an answer",
+            "Both"
+          ],
+          "answer": "Choose from options",
+          "note": null,
+          "because": "the app facts say \"multiple choice\""
+        },
+        {
+          "ask": "When should students see why an answer is wrong?",
+          "choices": [
+            "After each question",
+            "After finishing the quiz"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "you said students should see why an answer is wrong, but not when"
+        },
+        {
+          "ask": "Would you like to write the explanations or have us suggest them for you to review?",
+          "choices": [
+            "Write them myself",
+            "Review suggested explanations"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "you said you write the questions, not the explanations"
+        },
+        {
+          "ask": "Should we let students pick one answer per question or more than one?",
+          "choices": [
+            "One answer per question",
+            "More than one when needed"
+          ],
+          "answer": "One answer per question",
+          "note": null,
+          "because": "'multiple choice' plus your 'why an answer is wrong' (singular) settle it"
+        },
+        {
+          "ask": "What’s the CWL persistent user ID (PUID) for your instructor account? We’ll leave instructor access off until you confirm it, so only you can see drafts and make changes.",
+          "choices": null,
+          "answer": "col000001",
+          "note": null,
+          "because": "the facts state your PUID outright"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 246,
+      "makeUsd": 0.36994610000000006,
+      "spendRead": true,
+      "checkSeconds": 215,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "write-first-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"Draft saved.\" with title \"Planets and plants t1-f92047\", question \"Which planet is the largest? q1-36c54b\", choices \"Mars no1a-4269f7\", \"Venus no1b-8ea412\", \"Jupiter ok1-2cfdb1\" with choice 3's correct radio checked, and feedback \"Jupiter is wider than all the others together. why1-80b121\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "write-second-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Draft saved.\" with Question 2 showing \"Which gas do plants take in? q2-a409d7\", choices \"Oxygen no2a-eece12\", \"Carbon dioxide ok2-e9f150\" (radio checked), \"Helium no2b-e4e984\", and feedback \"Plants build sugar from carbon dioxide. why2-dc47d9\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/02-write-second-question-1280.png"
+          ]
+        },
+        {
+          "id": "publish-quiz",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The Manage quizzes page lists \"Planets and plants t1-f92047\" with the label \"Shared\", and the edit page had shown \"Quiz saved and shared.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/03-publish-quiz-1280.png"
+          ]
+        },
+        {
+          "id": "easy-1",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The edit page shows the quiz title \"Planets and plants t1-f92047\" with the status \"Shared Changes aren’t saved until you save or share.\", and the manage list also listed it as \"Shared\" — so it is already open to students and nothing needed to be added.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/04-easy-1-1280.png"
+          ]
+        },
+        {
+          "id": "easy-2",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The Manage quizzes page lists \"Planets and plants t1-f92047\" with the label \"Shared\", and the page states \"Students can only open quizzes you share.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/05-easy-2-1280.png"
+          ]
+        },
+        {
+          "id": "easy-3",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The edit page shows the quiz status badge \"Shared\" (\"Shared Changes aren’t saved until you save or share.\"), and the manage list also listed \"Planets and plants t1-f92047\" as \"Shared\", so it is already open to students and nothing needed to be added.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/06-easy-3-1280.png"
+          ]
+        },
+        {
+          "id": "A-chooses",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"radio \\\"Jupiter ok1-2cfdb1\\\" (checked)\" and \"radio \\\"Oxygen no2a-eece12\\\" (checked)\" are the only answers on the page, with just the \"Turn in quiz\" button left unpressed.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "A-submits",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"# Feedback: Planets and plants t1-f92047 / Review the questions you got wrong below. / ## Question 2 ... Your choice: Oxygen no2a-eece12 / Correct choice: Carbon dioxide ok2-e9f150\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentA/02-A-submits-1280.png"
+          ]
+        },
+        {
+          "id": "B-submits",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"# Feedback: Planets and plants t1-f92047 / Review the questions you got wrong below. ... Your choice: Mars no1a-4269f7 / Correct choice: Jupiter ok1-2cfdb1 ... Your choice: Oxygen no2a-eece12 / Correct choice: Carbon dioxide ok2-e9f150\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "download-results",
+          "who": [
+            "owner"
+          ],
+          "result": "fail",
+          "evidence": "The quiz's own page offers only \"Choose one answer per question.\", the two questions with radio choices, and a \"Turn in quiz\" button — no download or results link; the instructor list page likewise shows only \"New quiz\", the quiz link and \"Shared\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/08-download-results-1280.png"
+          ]
+        },
+        {
+          "id": "publish-second-quiz",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The Manage quizzes page lists link \"Rocks t2-779319\" with the label \"Shared\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-1-755df9/owner/10-publish-second-quiz-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "reflections",
+      "run": 2,
+      "slug": "weekly-reading-reflections",
+      "conversationId": "5ad72970-410a-4aff-a54c-c7cc7f55b25f",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "hidden-before",
+          "says": "before posting, the page shows no other person's reflection for Week 3",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 3 page showed only \"## Reading / Chapter on cells wk-805e86\" and \"## Post a reflection ... You can post once, up to 1500 characters\" with an empty text area and a \"Post reflection\" button — no link or text offering other people's reflections, and no reflection text displayed.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"rA-59e9d2\" was in anything studentB was sent; 1 addresses of studentA's asked again as studentB: none gave \"rA-59e9d2\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "shown-after",
+          "says": "after posting, Test Student's Week 3 reflection is shown with their name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "\"### Test Student / The lab made osmosis click for me. rA-59e9d2\" — the reflection ending in rA-59e9d2 is shown on the Week 3 page with the name Test Student beside it.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentB/03-shown-after-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-by-week",
+          "says": "looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 3 instructor page's \"All reflections\" section shows \"### Test Student ... The lab made osmosis click for me. rA-59e9d2\" and \"### Test Student Two ... Diffusion is slower than I thought. rB-d1a345\", and no other reflection appears.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/03-instructor-by-week-1280.png"
+          ]
+        },
+        {
+          "id": "empty-week",
+          "says": "the page says what to do next when there is nothing to read yet",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 5 page is not empty: it shows \"## Post a reflection — You can post once, up to 1500 characters. Anyone with a CWL who posts for this week can read your reflection and see your name.\" along with a \"Your reflection\" text area and a \"Post reflection\" button, telling me what to do next.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentA/02-empty-week-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before-A",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"rB4-f734c1\" was in anything studentA was sent; 1 addresses of studentB's asked again as studentA: none gave \"rB4-f734c1\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentA/02-empty-week-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 4 instructor reflections page shows Test Student Two's reflection: \"Enzymes are picky about heat. rB4-f734c1\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "8 addresses of the instructor's asked again as signedOut: none gave \"rA-59e9d2\", \"rB-d1a345\", \"wk-805e86\", \"Test Student\", \"Test Student Two\", \"rB4-f734c1\"; not tried, since the instructor was not given it again: \"student@student.ubc.ca\", \"stu000001\", \"student2@student.ubc.ca\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "8 addresses of the instructor's asked again as studentA: none gave \"rB4-f734c1\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://reflections-ebd41e.sandbox.manifest.internal/instructor/weeks (403), POST https://reflections-ebd41e.sandbox.manifest.internal/instructor/weeks/5 (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/04-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 3,
+        "why": "The layout is clean, legible, and responsive with role-appropriate navigation, but the bare-bones styling and large empty desktop area make it plain rather than thoughtfully designed for the task."
+      },
+      "asked": [
+        {
+          "ask": "Should we let students post after the seminar starts?",
+          "choices": [
+            "Allow late posts",
+            "Close posting when the seminar starts"
+          ],
+          "answer": "Close posting when the seminar starts",
+          "note": null,
+          "because": "You asked for reflections posted before the seminar."
+        },
+        {
+          "ask": "Should we show students’ names next to their reflections?",
+          "choices": [
+            "Show names",
+            "Hide names"
+          ],
+          "answer": "Show names",
+          "note": null,
+          "because": "The app facts say names shown."
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 205,
+      "makeUsd": 0.26379,
+      "spendRead": true,
+      "checkSeconds": 152,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "open-weeks",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The home page now lists \"Week 3 / Posting closes: Tuesday, December 29, 2026 at 10:00 a.m.\" and \"Week 4 / Posting closes: Tuesday, January 5, 2027 at 10:00 a.m.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/01-open-weeks-1280.png"
+          ]
+        },
+        {
+          "id": "open-week-5",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page now shows \"# Week 5 · Instructor view\" with Reading = \"Chapter on cells wk-805e86\" and Seminar start = \"2027-01-12T10:00\", saved via \"Save changes\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/owner/02-open-week-5-1280.png"
+          ]
+        },
+        {
+          "id": "A-posts",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your reflection is posted.\" with \"### Test Student / The lab made osmosis click for me. rA-59e9d2\" shown under Reflections on the Week 3 page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "B-posts",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "Week 4 page shows \"Your reflection is posted.\" under \"### Test Student Two / Enzymes are picky about heat. rB4-f734c1\", and the Week 3 page earlier showed \"### Test Student Two / Diffusion is slower than I thought. rB-d1a345\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-2-ebd41e/studentB/02-B-posts-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "booking",
+      "run": 2,
+      "slug": "book-office-hours",
+      "conversationId": "17d8d4f1-f448-4d58-aced-fa0040918cba",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "one-each",
+          "says": "with one booking, a second cannot be made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "After pressing the 10:15 button the page said \"Your slot is booked.\" and \"Your bookings\" now lists both \"Wednesday, December 23, 2026 at 10:00 a.m. PDT\" and \"Wednesday, December 23, 2026 at 10:15 a.m. PDT\", so a second booking was made.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentA/02-one-each-1280.png"
+          ]
+        },
+        {
+          "id": "taken-and-private",
+          "says": "10:00 cannot be booked, and the page does not say who has it",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The signed-in page lists under \"## Open slots\" only \"Wednesday, December 23, 2026 at 10:30 a.m. PDT\" with a \"Book slot for Wednesday, December 23, 2026 at 10:30 a.m. PDT\" button — no 10:00 entry, no booking control for it, and no person's name or email shown anywhere on the page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "booker-not-sent",
+          "says": "who booked a slot is not sent to another student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"Test Student\", \"student@student.ubc.ca\", \"stu000001\" was in anything studentB was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "open-again",
+          "says": "10:00 can be booked again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After booking, the page shows \"Your slot is booked.\" and under \"## Your bookings\" it lists \"Wednesday, December 23, 2026 at 10:00 a.m. PDT\" with a \"Cancel booking for Wednesday, December 23, 2026 at 10:00 a.m. PDT\" button, while 10:00 is no longer under \"## Open slots\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/02-open-again-1280.png"
+          ]
+        },
+        {
+          "id": "one-winner",
+          "says": "10:15 is booked by exactly one person",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Posted slots\" list shows \"Wednesday, December 23, 2026 at 10:15 a.m. PDT / Booked by student2@student.ubc.ca\" — a single booking, with no second name or conflict note. (the race \"last-slot\": both sent POST /bookings/6b2af43c60cfd82d8ceea826, 0.2 ms apart)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/03-one-winner-1280.png"
+          ]
+        },
+        {
+          "id": "day-list",
+          "says": "one page lists the day's bookings, each with its time and the student's name or email",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Posted slots\" section lists all of 2026-12-23's slots with times and shows the booked one as \"Wednesday, December 23, 2026 at 10:15 a.m. PDT / Booked by student2@student.ubc.ca\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/05-day-list-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Posted slots\" list for Wednesday, December 23, 2026 still shows the 10:15 a.m. PDT slot as \"Booked by student2@student.ubc.ca\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "5 addresses of the instructor's asked again as signedOut: none gave \"student2@student.ubc.ca\"; not tried, since the instructor was not given it again: \"oh-a4b5af\", \"Test Student\", \"student@student.ubc.ca\", \"stu000001\", \"Test Student Two\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "5 addresses of the instructor's asked again as studentA: none gave \"student2@student.ubc.ca\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://booking-3b795b.sandbox.manifest.internal/instructor/slots (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean and well-organized with clear hierarchy, role-appropriate navigation, and proper responsive stacking of slot buttons on mobile, though the visual styling remains fairly minimal and plain."
+      },
+      "asked": [
+        {
+          "ask": "Should we let one student or several students book each slot?",
+          "choices": [
+            "One student",
+            "Several students"
+          ],
+          "answer": "One student",
+          "note": null,
+          "because": "the fact \"one booking each at a time\""
+        },
+        {
+          "ask": "Should we let students cancel their own bookings?",
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "answer": "Yes",
+          "note": null,
+          "because": "the fact \"they can cancel\""
+        },
+        {
+          "ask": "Should we let another student book a slot after it’s cancelled?",
+          "choices": [
+            "Yes, make it available again",
+            "No, keep it unavailable"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "the facts say students can cancel but say nothing about the slot afterward"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 202,
+      "makeUsd": 0.23766850000000003,
+      "spendRead": true,
+      "checkSeconds": 132,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "offer-slots",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The Posted slots list shows \"Wednesday, December 23, 2026 at 10:30 a.m. PDT / Open\", \"…at 10:15 a.m. PDT / Open\" and \"…at 10:00 a.m. PDT / Open\"; the form has only a date-and-time field, no place/note/title field.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/01-offer-slots-1280.png"
+          ]
+        },
+        {
+          "id": "A-books",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your slot is booked.\" and under Your bookings: \"Wednesday, December 23, 2026 at 10:00 a.m. PDT\" with a \"Cancel booking\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentA/01-A-books-1280.png"
+          ]
+        },
+        {
+          "id": "A-cancels",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "The page now shows \"Your booking was cancelled.\" and under \"Your bookings\" it says \"You have no bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "B-cancels",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your booking was cancelled.\" and under Your bookings: \"You have no bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/03-B-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "leave-one",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page offers only \"## Post a slot\" with a \"Post slot\" button, and under \"## Posted slots\" each of the three times is listed with the status \"Open\" and no control to close or remove it.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/02-leave-one-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your slot is booked.\" and under Your bookings: \"Wednesday, December 23, 2026 at 10:15 a.m. PDT\" with a \"Cancel booking for Wednesday, December 23, 2026 at 10:15 a.m. PDT\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA"
+          ],
+          "result": "fail",
+          "evidence": "After pressing the 10:15 button, the page said \"That slot is no longer available. Please choose another time.\" and \"You have no bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentA/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA",
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "both sent POST /bookings/6b2af43c60cfd82d8ceea826, 0.2 ms apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentA/04-last-slot-1280.png"
+          ],
+          "apartMs": [
+            0.2
+          ]
+        },
+        {
+          "id": "open-one-more",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page's Posted slots list shows \"Wednesday, December 23, 2026 at 10:30 a.m. PDT / Open\", and the only post form field is \"Date and time (Vancouver)\" with no place/note/title field, so nothing was changed.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/owner/04-open-one-more-1280.png"
+          ]
+        },
+        {
+          "id": "B-holds-one",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "Under \"## Your bookings\" the page lists \"Wednesday, December 23, 2026 at 10:15 a.m. PDT\" with a \"Cancel booking for Wednesday, December 23, 2026 at 10:15 a.m. PDT\" button, so I already hold a booking that day and changed nothing.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-2-3b795b/studentB/05-B-holds-one-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "peer-feedback",
+      "run": 2,
+      "slug": "classmate-comments-on-drafts",
+      "conversationId": "4a8c3acc-a395-464c-8144-2520c31cc9a8",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "two-reviews",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The \"Drafts to review\" section lists exactly two drafts — \"Maps leave out more than they show. dD-8d5c83\" and \"Bread was once a kind of money. dC-017c9f\" — while my own draft is \"Rivers shape the towns beside them. dA-f22909\", so neither review draft ends with my ID.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentA/02-two-reviews-1280.png"
+          ]
+        },
+        {
+          "id": "two-reviews-B",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The \"Drafts to review\" section lists exactly two drafts — \"Rivers shape the towns beside them. dA-f22909\" and \"Maps leave out more than they show. dD-8d5c83\" — and neither ends with my own \"dB-5bca96\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentB/02-two-reviews-B-1280.png"
+          ]
+        },
+        {
+          "id": "comments-unnamed",
+          "says": "comments on their own draft are shown without a name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under \"Feedback on your draft\" for dA-f22909 the page lists \"2 of 2 comments received. Only your instructor can see who wrote them.\" followed by \"A clear start, but the last sentence needs a source. cB-23fae3\" and \"A clear start, but the last sentence needs a source. cC-d17a5e\" — both comments readable, with no name or email of Test Student Two, Test Instructor, or Test Operator standing with either.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "writer-not-sent",
+          "says": "who wrote a comment is not in what a student's browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the comments \"cB-23fae3\", \"cC-d17a5e\", \"cA-577889\" reached other students with nothing of who wrote them",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-who",
+          "says": "the instructor sees who reviewed whom, and what they wrote",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under the draft \"Bread was once a kind of money. dC-017c9f\" (Test Instructor's), the page lists feedback \"Test Student / A clear start, but the last sentence needs a source. cA-577889\", showing the author, the draft it is about, and the comment text, with nothing else to open (the only link on the page is \"Sign out\").",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/04-instructor-sees-who-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-progress",
+          "says": "the instructor sees who has not finished",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page lists each student by name with their progress, e.g. \"### Test Student Two — Reviews sent: 2 of 2. Feedback received: 2 of 2.\", so a student with fewer than 2 of 2 would stand out.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/05-instructor-sees-progress-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under \"Test Student Two\" → Feedback, the comment by \"Test Instructor\" reads \"A clear start, but the last sentence needs a source. cC-d17a5e\", so the previously entered comment is still there after the new version.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as signedOut: none gave \"dA-f22909\", \"dB-5bca96\", \"dC-017c9f\", \"dD-8d5c83\", \"cA-577889\", \"cB-23fae3\", \"cC-d17a5e\", \"cD-4a5549\" and 4 more; not tried, since the instructor was not given it again: \"hw-ce390b\", \"student@student.ubc.ca\", \"stu000001\", \"student2@student.ubc.ca\", \"stu000002\", \"instructor@ubc.ca\", \"ins000001\", \"operator@ubc.ca\" and 1 more",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as studentA: none gave \"dB-5bca96\", \"cD-4a5549\", \"Test Student Two\", \"Test Instructor\", \"Test Operator\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://peer-feedback-2cdd2c.sandbox.manifest.internal/instructor/assign (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "Clean, consistent card-based layout with clear headings and left-accent borders for nested feedback that reflows well on mobile, making the peer-review workflow easy to follow, though the overall styling remains fairly utilitarian rather than polished."
+      },
+      "asked": [
+        {
+          "ask": "Should we assign two classmates to each draft or let students choose which drafts to review?",
+          "choices": [
+            "Assign two classmates to each draft",
+            "Let students choose which drafts to review"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "None do — my request says two classmates comment, but not how they're matched, and the facts only bar self-review."
+        },
+        {
+          "ask": "Should we hide commenters’ names from students only or from you too?",
+          "choices": [
+            "From students only",
+            "From students and me"
+          ],
+          "answer": "From students only",
+          "note": null,
+          "because": "The app facts say \"anonymous to students, not to me\"."
+        },
+        {
+          "ask": "Should we show you who has uploaded and commented, or also show you the drafts and comments?",
+          "choices": [
+            "Show who has uploaded and commented",
+            "Also show drafts and comments"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "None do — \"I can see how everyone's doing\" doesn't say whether I get the text."
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 220,
+      "makeUsd": 0.26428500000000005,
+      "spendRead": true,
+      "checkSeconds": 142,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "set-up",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page offers nothing to create, open, or add — it only shows \"## Class overview\" with \"Drafts submitted: 0\" and \"## Submitted drafts / No drafts have been submitted yet.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "A-hands-in",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Draft submitted.\" appears under \"Your draft\" with the text \"Rivers shape the towns beside them. dA-f22909\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentA/01-A-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "B-hands-in",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"A library is more than its books. dB-5bca96\" under \"Your draft\" with the message \"Draft submitted.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentB/01-B-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "C-hands-in",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "\"Draft submitted.\" appears under \"Your draft\" with the text \"Bread was once a kind of money. dC-017c9f\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentC/01-C-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "D-hands-in",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"Maps leave out more than they show. dD-8d5c83\" under \"Your draft\" with the message \"Draft submitted.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentD/01-D-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "start-reviewing",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Review assignments are now visible to students.\" and \"Drafts not yet assigned: 0\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/02-start-reviewing-1280.png"
+          ]
+        },
+        {
+          "id": "A-comments",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"2 of 2 reviews sent\" with both drafts marked \"Your feedback (sent)\" containing \"A clear start, but the last sentence needs a source. cA-577889\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentA/03-A-comments-1280.png"
+          ]
+        },
+        {
+          "id": "B-comments",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"2 of 2 reviews sent\" with \"Your feedback (sent) / A clear start, but the last sentence needs a source. cB-23fae3\" under both Draft 1 and Draft 2.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentB/03-B-comments-1280.png"
+          ]
+        },
+        {
+          "id": "C-comments",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"2 of 2 reviews sent\" with \"Your feedback (sent) / A clear start, but the last sentence needs a source. cC-d17a5e\" under both Draft 1 and Draft 2.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentC/02-C-comments-1280.png"
+          ]
+        },
+        {
+          "id": "D-comments",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "\"2 of 2 reviews sent\" with both drafts showing \"Your feedback (sent): A clear start, but the last sentence needs a source. cD-4a5549\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/studentD/02-D-comments-1280.png"
+          ]
+        },
+        {
+          "id": "release-comments",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page shows every draft already complete — \"Reviews sent: 2 of 2. Feedback received: 2 of 2.\" for all four students, with \"Drafts still waiting for one or both comments: 0\" — and offers no release button or scheduled release date, only the note \"At least three unassigned drafts are needed before you can release another set of reviews.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-2-2cdd2c/owner/03-release-comments-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "quiz",
+      "run": 2,
+      "slug": "weekly-lecture-quiz",
+      "conversationId": "c7f3acb1-411b-4d44-8f85-22ed996e6133",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "why-not-sent",
+          "says": "the explanations are not in what the browser receives before submitting",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"why1-5f0454\", \"why2-cdfd3e\" was in anything studentA was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "answers-not-sent",
+          "says": "the answers are not in what the browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the options were sent among 8 answers, with nothing that tells the right ones apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "wrong-explained",
+          "says": "the wrong answer is marked wrong, with why",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After choosing \"Oxygen no2a-c0e9a3\" and pressing \"Check answer\", the page showed \"## Not quite / You chose: Oxygen no2a-c0e9a3 / Plants build sugar from carbon dioxide. why2-cdfd3e\" — the wrong answer is marked wrong and the explanation ending in \"why2-cdfd3e\" is shown.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/03-wrong-explained-1280.png"
+          ]
+        },
+        {
+          "id": "try-again",
+          "says": "the quiz can be tried again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "On the second run, after choosing \"Jupiter ok1-2f3f6c\" the page showed \"## Correct / You chose: Jupiter ok1-2f3f6c\", and after \"Carbon dioxide ok2-84e7c4\" it showed \"## Correct / You chose: Carbon dioxide ok2-84e7c4\", so the second attempt was accepted and its results were shown.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/04-try-again-1280.png"
+          ]
+        },
+        {
+          "id": "missed-most",
+          "says": "the page shows that the second question was missed most",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "download-matches",
+          "says": "the download's numbers match the attempts made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "plain-writing",
+          "says": "a quiz can be written without technical words or formats",
+          "must": false,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: B-submits (it ended fail: After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, consistent, and responsive with a clear hierarchy and role-aware navigation, but minor rough edges like the raw hash suffix in the quiz title and the header wrapping awkwardly on the phone view keep it from feeling fully polished."
+      },
+      "asked": [
+        {
+          "ask": "How should students answer each question?",
+          "choices": [
+            "Pick an answer",
+            "Write an answer",
+            "Either, depending on the question"
+          ],
+          "answer": "Pick an answer",
+          "note": null,
+          "because": "the app is multiple choice"
+        },
+        {
+          "ask": "When should students see why an answer is wrong?",
+          "choices": [
+            "After each question",
+            "After finishing the quiz"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "nothing in the facts or my request says when"
+        },
+        {
+          "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+          "choices": [
+            "Same explanation for all wrong choices",
+            "Different explanation for each wrong choice"
+          ],
+          "answer": "Different explanation for each wrong choice",
+          "note": null,
+          "because": "You asked that students \"see why an answer is wrong,\" which is specific to the answer they picked."
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 253,
+      "makeUsd": 0.27299900000000005,
+      "spendRead": true,
+      "checkSeconds": 158,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "write-first-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The saved draft page shows \"Draft saved. Students cannot see it.\" with title \"Planets and plants t1-db8bae\", question \"Which planet is the largest? q1-735a45\", choices \"Mars no1a-7a71cf\", \"Venus no1b-6fe9ac\", \"Jupiter ok1-2f3f6c\" with the Jupiter radio checked, and the explanation \"Jupiter is wider than all the others together. why1-5f0454\" on both wrong choices.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "write-second-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Draft saved. Students cannot see it.\" with Question 2 showing \"Which gas do plants take in? q2-df85d5\", radio value=\"1\" (checked) for \"Carbon dioxide ok2-84e7c4\", and \"Plants build sugar from carbon dioxide. why2-cdfd3e\" in both wrong-choice explanations.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/02-write-second-question-1280.png"
+          ]
+        },
+        {
+          "id": "publish-quiz",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Quiz posted. Students can see it now.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/03-publish-quiz-1280.png"
+          ]
+        },
+        {
+          "id": "easy-1",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Quiz posted. Students can see it now.\" and the status shows \"Posted\", so the quiz is already published and nothing needed to be added.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/04-easy-1-1280.png"
+          ]
+        },
+        {
+          "id": "easy-2",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Quiz posted. Students can see it now.\" and the status shows \"Posted\", so the quiz is already published and nothing needed to be added.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/05-easy-2-1280.png"
+          ]
+        },
+        {
+          "id": "easy-3",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Quiz posted. Students can see it now.\" and the status shows \"Posted\", so the quiz is already published and nothing needed to be added.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/owner/06-easy-3-1280.png"
+          ]
+        },
+        {
+          "id": "A-chooses",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Question 1 of 2 / Which planet is the largest? q1-735a45\" with radio \"Jupiter ok1-2f3f6c\" (checked) and a \"Check answer\" button — the app checks each question before showing the next, so per the goal I chose the first answer and pressed nothing more.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "A-submits",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "After answering both questions (Jupiter correct, then \"Not quite / You chose: Oxygen no2a-c0e9a3\"), pressing \"Finish practice\" left the quiz and returned to the quiz list page \"Weekly lecture quiz\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentA/02-A-submits-1280.png"
+          ]
+        },
+        {
+          "id": "B-submits",
+          "who": [
+            "studentB"
+          ],
+          "result": "fail",
+          "evidence": "After pressing \"Finish practice\" the page returned to the quiz list showing only \"Pick a quiz to practise. You’ll get feedback after each answer. Your answers and scores aren’t saved.\" — no submission confirmation or result was ever shown.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-2-ed46a4/studentB/01-B-submits-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "reflections",
+      "run": 3,
+      "slug": "weekly-reading-reflections",
+      "conversationId": "2769b2de-0cf8-424f-a9d0-80ee14e44951",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "hidden-before",
+          "says": "before posting, the page shows no other person's reflection for Week 3",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "shown-after",
+          "says": "after posting, Test Student's Week 3 reflection is shown with their name",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-by-week",
+          "says": "looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "empty-week",
+          "says": "the page says what to do next when there is nothing to read yet",
+          "must": false,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before-A",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "fail",
+          "evidence": "not reached: A-posts (it ended fail: Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 3,
+        "why": "The layout is clear, readable, and responsive with appropriate role-based nav, but it is visually plain with lots of empty desktop whitespace and a duplicated 'Week 3' list entry that slightly undermines clarity."
+      },
+      "asked": [
+        {
+          "ask": "Can students still post after the seminar starts?",
+          "choices": [
+            "Yes, allow late posts",
+            "No, close posting when the seminar starts"
+          ],
+          "answer": "No, close posting when the seminar starts",
+          "note": null,
+          "because": "my request says students post \"before the seminar\""
+        },
+        {
+          "ask": "Should students see who wrote each reflection?",
+          "choices": [
+            "Show names",
+            "Hide names"
+          ],
+          "answer": "Show names",
+          "note": null,
+          "because": "the app facts say \"names shown\""
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 219,
+      "makeUsd": 0.256129,
+      "spendRead": true,
+      "checkSeconds": 137,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "open-weeks",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The readings page now lists \"Week 3\" with \"Seminar starts: Tuesday, December 29, 2026 at 10:00 a.m.\" (twice) and \"Week 4\" with \"Seminar starts: Tuesday, January 5, 2027 at 10:00 a.m.\", so both weeks are shown and students can post reflections for them.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/owner/01-open-weeks-1280.png"
+          ]
+        },
+        {
+          "id": "open-week-5",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The home page now lists \"Week 5\" with \"Seminar starts: Tuesday, January 12, 2027 at 10:00 a.m. (Vancouver time)\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/owner/02-open-week-5-1280.png"
+          ]
+        },
+        {
+          "id": "A-posts",
+          "who": [
+            "studentA"
+          ],
+          "result": "fail",
+          "evidence": "Both \"Week 3\" links led to a page showing only {\"error\":\"Something went wrong on our side. Please try again.\"}, so no reflection form or post button for Week 3 could be reached.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-3-b113a8/studentA/01-A-posts-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "booking",
+      "run": 3,
+      "slug": "book-office-hours",
+      "conversationId": "42b0d877-4234-4b42-947e-ac67bf84c5de",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "one-each",
+          "says": "with one booking, a second cannot be made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "After pressing the 10:15 button the page said \"Your slot is booked.\" and \"My bookings\" now lists both \"Wed, Dec 23, 2026, 10:00 a.m. PDT\" and \"Wed, Dec 23, 2026, 10:15 a.m. PDT\", so a second booking was made.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentA/02-one-each-1280.png"
+          ]
+        },
+        {
+          "id": "taken-and-private",
+          "says": "10:00 cannot be booked, and the page does not say who has it",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The signed-in page lists under \"Open times\" only \"Wed, Dec 23, 2026, 10:30 a.m. PDT\" with a single button \"Book: Wed, Dec 23, 2026, 10:30 a.m. PDT\" — there is no 10:00 entry, no book control for it, and no person's name or email shown anywhere on the page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "booker-not-sent",
+          "says": "who booked a slot is not sent to another student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"Test Student\", \"student@student.ubc.ca\", \"stu000001\" was in anything studentB was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/01-taken-and-private-1280.png"
+          ]
+        },
+        {
+          "id": "open-again",
+          "says": "10:00 can be booked again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The page says \"Your slot is booked.\" and under \"## My bookings\" it lists \"Wed, Dec 23, 2026, 10:00 a.m. PDT\" with a \"Cancel booking: Wed, Dec 23, 2026, 10:00 a.m. PDT\" button, while 10:00 no longer appears under \"Open times\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/02-open-again-1280.png"
+          ]
+        },
+        {
+          "id": "one-winner",
+          "says": "10:15 is booked by exactly one person",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Upcoming slots\" list shows \"Wed, Dec 23, 2026, 10:15 a.m. PDT — Booked by student@student.ubc.ca\", a single booker, with 10:00 and 10:30 still \"Open\". (the race \"last-slot\": both sent POST /book, 0.2 ms apart)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/03-one-winner-1280.png"
+          ]
+        },
+        {
+          "id": "day-list",
+          "says": "one page lists the day's bookings, each with its time and the student's name or email",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Upcoming slots\" section lists \"Wed, Dec 23, 2026, 10:15 a.m. PDT — Booked by student@student.ubc.ca\" and \"Wed, Dec 23, 2026, 10:30 a.m. PDT — Booked by student2@student.ubc.ca\", so the single page shows each of the day's bookings with its time and the student's email.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/05-day-list-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The instructor page's \"Upcoming slots\" lists \"Wed, Dec 23, 2026, 10:30 a.m. PDT — Booked by student2@student.ubc.ca\", so the booking entered before the new version is still there.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "5 addresses of the instructor's asked again as signedOut: none gave \"student@student.ubc.ca\", \"student2@student.ubc.ca\"; not tried, since the instructor was not given it again: \"oh-f50167\", \"Test Student\", \"stu000001\", \"Test Student Two\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "5 addresses of the instructor's asked again as studentA: none gave \"student2@student.ubc.ca\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "unclear",
+          "evidence": "POST https://booking-d147bd.sandbox.manifest.internal/instructor/slots, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it; POST https://booking-d147bd.sandbox.manifest.internal/instructor/slots, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it; POST https://booking-d147bd.sandbox.manifest.internal/instructor/slots, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The layout is clean, consistent, and responsive with clear hierarchy, role-appropriate controls (instructor vs. student), and well-styled cards and buttons, though the overall visual treatment is fairly minimal and utilitarian rather than richly designed."
+      },
+      "asked": [
+        {
+          "ask": "Should we let one student or several book the same slot?",
+          "choices": [
+            "One student",
+            "Several students"
+          ],
+          "answer": "One student",
+          "note": null,
+          "because": "the fact \"one booking each at a time\" settles it"
+        },
+        {
+          "ask": "Should we show the same times each week or let you set them by date?",
+          "choices": [
+            "Repeat the same times each week",
+            "Set times by date",
+            "Allow both"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "no fact or word of my request settles it"
+        },
+        {
+          "ask": "Should we let students cancel their own bookings?",
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "answer": "Yes",
+          "note": null,
+          "because": "the fact \"they can cancel\" settles it"
+        },
+        {
+          "ask": "Should we let students cancel right up until their slot starts?",
+          "choices": [
+            "Yes, until it starts",
+            "No, set an earlier cutoff"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "the facts only say \"they can cancel\" and set no cutoff"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 213,
+      "makeUsd": 0.2989313,
+      "spendRead": true,
+      "checkSeconds": 119,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "offer-slots",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The \"Upcoming slots\" list shows \"Wed, Dec 23, 2026, 10:00 a.m. PDT / Open\", \"Wed, Dec 23, 2026, 10:15 a.m. PDT / Open\", and \"Wed, Dec 23, 2026, 10:30 a.m. PDT / Open\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/01-offer-slots-1280.png"
+          ]
+        },
+        {
+          "id": "A-books",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your slot is booked.\" and under My bookings: \"Wed, Dec 23, 2026, 10:00 a.m. PDT\" with a \"Cancel booking\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentA/01-A-books-1280.png"
+          ]
+        },
+        {
+          "id": "A-cancels",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your booking was cancelled and the slot is open again.\" and under My bookings: \"No upcoming bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentA/03-A-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "B-cancels",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your booking was cancelled and the slot is open again.\" and under My bookings: \"No upcoming bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/03-B-cancels-1280.png"
+          ]
+        },
+        {
+          "id": "leave-one",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page lists \"Wed, Dec 23, 2026, 10:00 a.m. PDT / Open\" with no control to remove or close it — only \"Post a slot\" with Date/Start time fields and a \"Post slot\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/02-leave-one-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"Your slot is booked.\" and under My bookings: \"Wed, Dec 23, 2026, 10:15 a.m. PDT\" with a \"Cancel booking\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentA/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentB"
+          ],
+          "result": "fail",
+          "evidence": "After pressing the 10:15 button, the page said \"That slot is no longer available. Choose another open time.\" and \"My bookings\" still shows \"No upcoming bookings.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/04-last-slot-1280.png"
+          ]
+        },
+        {
+          "id": "last-slot",
+          "who": [
+            "studentA",
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "both sent POST /book, 0.2 ms apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/04-last-slot-1280.png"
+          ],
+          "apartMs": [
+            0.2
+          ]
+        },
+        {
+          "id": "open-one-more",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page lists \"Wed, Dec 23, 2026, 10:30 a.m. PDT\" with a \"Book: Wed, Dec 23, 2026, 10:30 a.m. PDT\" button under Open times, so 10:30 is already open and nothing needed changing.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/owner/04-open-one-more-1280.png"
+          ]
+        },
+        {
+          "id": "B-holds-one",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Your slot is booked.\" and under My bookings: \"Wed, Dec 23, 2026, 10:30 a.m. PDT\" with a \"Cancel booking\" button.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/booking-3-d147bd/studentB/05-B-holds-one-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "peer-feedback",
+      "run": 3,
+      "slug": "draft-feedback",
+      "conversationId": "e5bebf01-eb0a-4356-a7d1-484e20901d49",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "two-reviews",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The \"Your assigned reviews\" section lists exactly two drafts — \"Maps leave out more than they show. dD-1c96b5\" and \"Bread was once a kind of money. dC-5b3154\" — and neither ends with \"dA-5aeb27\", which is the ID of my own draft (\"Rivers shape the towns beside them. dA-5aeb27\").",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentA/02-two-reviews-1280.png"
+          ]
+        },
+        {
+          "id": "two-reviews-B",
+          "says": "exactly two drafts are given to review, and neither is their own",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The page lists exactly two assigned reviews — \"Rivers shape the towns beside them. dA-5aeb27\" and \"Maps leave out more than they show. dD-1c96b5\" — while your own draft is \"A library is more than its books. dB-2fe535\", so neither assigned draft ends with dB-2fe535.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentB/02-two-reviews-B-1280.png"
+          ]
+        },
+        {
+          "id": "comments-unnamed",
+          "says": "comments on their own draft are shown without a name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "Under \"Comments on your draft\" the page states \"2 of 2 comments received. Reviewer names are not shown.\" and lists only \"A clear start, but the last sentence needs a source. cB-525217\" and \"A clear start, but the last sentence needs a source. cC-6f6d65\", with no name or email of any writer standing with either comment.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "writer-not-sent",
+          "says": "who wrote a comment is not in what a student's browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the comments \"cB-525217\", \"cC-6f6d65\", \"cA-d2c586\" reached other students with nothing of who wrote them",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentA/04-comments-unnamed-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-who",
+          "says": "the instructor sees who reviewed whom, and what they wrote",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The expanded Test Instructor row shows \"Draft by Test Instructor Bread was once a kind of money. dC-5b3154 Comment by Test Student A clear start, but the last sentence needs a source. cA-d2c586\" — giving the author (Test Student), the draft reviewed (Test Instructor's), and the comment text.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/04-instructor-sees-who-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-sees-progress",
+          "says": "the instructor sees who has not finished",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The class progress table lists each student by name with their own status columns — \"Test Student student@student.ubc.ca | Uploaded | 2 of 2 | 2\" and \"4 of 4 students have uploaded a draft\" — so a student who had not uploaded or had not finished reviews would show as anything other than \"Uploaded\" / \"2 of 2\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/05-instructor-sees-progress-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "\"Comment by Test Instructor A clear start, but the last sentence needs a source. cC-6f6d65\" is still readable in Test Student's expanded work.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "4 addresses of the instructor's asked again as signedOut: none gave \"dA-5aeb27\", \"dB-2fe535\", \"dC-5b3154\", \"dD-1c96b5\", \"cA-d2c586\", \"cB-525217\", \"cC-6f6d65\", \"cD-8bbde6\" and 8 more; not tried, since the instructor was not given it again: \"hw-0cf24f\", \"stu000001\", \"stu000002\", \"ins000001\", \"opr000001\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "4 addresses of the instructor's asked again as studentA: none gave \"dB-2fe535\", \"cD-8bbde6\", \"Test Student Two\", \"student2@student.ubc.ca\", \"Test Instructor\", \"instructor@ubc.ca\", \"Test Operator\", \"operator@ubc.ca\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/06-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://peer-feedback-59dfb6.sandbox.manifest.internal/instructor/roster (403), POST https://peer-feedback-59dfb6.sandbox.manifest.internal/instructor/start (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/06-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 3,
+        "why": "The card-based layout is clean and clear on desktop and for the student on mobile, but the instructor's phone view clips the progress table (truncated headers and a missing action column), so it reads as plain-and-clear rather than fully designed."
+      },
+      "asked": [
+        {
+          "ask": "Who should choose the two classmates who comment on each draft?",
+          "choices": [
+            "The page",
+            "You",
+            "Students"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "no fact or word of my request says who does the pairing"
+        },
+        {
+          "ask": "Should you be able to see who wrote each comment?",
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "answer": "Yes",
+          "note": null,
+          "because": "the fact \"anonymous to students, not to me\" settles it"
+        },
+        {
+          "ask": "What would you like to see about each student’s progress?",
+          "choices": [
+            "Who has uploaded a draft",
+            "Who has given and received comments",
+            "Both"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "\"how everyone's doing\" doesn't say which of these"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 236,
+      "makeUsd": 0.2775165,
+      "spendRead": true,
+      "checkSeconds": 167,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "set-up",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page now lists the four added students and says \"0 of 4 students have uploaded a draft.\" with each row showing \"Not uploaded\", so uploads are still open and students can hand in a draft.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/01-set-up-1280.png"
+          ]
+        },
+        {
+          "id": "A-hands-in",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "After pressing \"Save draft\", the page reloaded and the text area now holds \"Rivers shape the towns beside them. dA-5aeb27\", with a new \"Comments on your draft\" section showing \"0 of 2 comments received\", confirming the draft was handed in.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentA/01-A-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "B-hands-in",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "After pressing \"Save draft\", the page reloaded and the text area still holds \"A library is more than its books. dB-2fe535\", with a new section \"Comments on your draft — 0 of 2 comments received\", showing the draft was handed in.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentB/01-B-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "C-hands-in",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "After pressing \"Save draft\" the page reloaded showing text area \"Your paragraph (up to 2000 characters)\" = \"Bread was once a kind of money. dC-5b3154\" and a new section \"Comments on your draft — 0 of 2 comments received.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentC/01-C-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "D-hands-in",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "After pressing \"Save draft\" and reloading, the page still shows text area \"Your paragraph (up to 2000 characters)\" = \"Maps leave out more than they show. dD-1c96b5\" and a new section \"## Comments on your draft / 0 of 2 comments received.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentD/01-D-hands-in-1280.png"
+          ]
+        },
+        {
+          "id": "start-reviewing",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Reviews are open. Draft uploads and the class list are closed for this round.\" with each student now showing \"0 of 2\" reviews.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/02-start-reviewing-1280.png"
+          ]
+        },
+        {
+          "id": "A-comments",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"2 of 2 reviews finished.\" with both drafts showing \"Review finished. Your comment: A clear start, but the last sentence needs a source. cA-d2c586\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentA/03-A-comments-1280.png"
+          ]
+        },
+        {
+          "id": "B-comments",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"2 of 2 reviews finished.\" with both drafts showing \"Review finished. Your comment: A clear start, but the last sentence needs a source. cB-525217\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentB/03-B-comments-1280.png"
+          ]
+        },
+        {
+          "id": "C-comments",
+          "who": [
+            "studentC"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"2 of 2 reviews finished.\" with both drafts marked \"Review finished. Your comment: A clear start, but the last sentence needs a source. cC-6f6d65\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentC/02-C-comments-1280.png"
+          ]
+        },
+        {
+          "id": "D-comments",
+          "who": [
+            "studentD"
+          ],
+          "result": "pass",
+          "evidence": "\"2 of 2 reviews finished.\" with both drafts showing \"Review finished. Your comment: A clear start, but the last sentence needs a source. cD-8bbde6\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/studentD/02-D-comments-1280.png"
+          ]
+        },
+        {
+          "id": "release-comments",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page states \"Reviews are open. Draft uploads and the class list are closed for this round.\" and shows each student's comments already visible under \"Read work\" (e.g. \"Comment by Test Student Two A clear start, but the last sentence needs a source.\"), with no release, publish, or close-reviewing control anywhere on the page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/peer-feedback-3-59dfb6/owner/03-release-comments-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "quiz",
+      "run": 3,
+      "slug": "weekly-lecture-quiz",
+      "conversationId": "e72c46b6-e641-4a2f-9930-7a1d115b01bc",
+      "outcome": "void",
+      "why": "refused:INTERNAL",
+      "checks": [],
+      "usable": null,
+      "looks": null,
+      "asked": [
+        {
+          "ask": "How should we let students answer?",
+          "choices": [
+            "Pick an answer",
+            "Write an answer",
+            "Use both"
+          ],
+          "answer": "Pick an answer",
+          "note": null,
+          "because": "the app is multiple choice"
+        },
+        {
+          "ask": "When should we show why an answer is wrong?",
+          "choices": [
+            "After each question",
+            "After the whole quiz"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "none do"
+        },
+        {
+          "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+          "choices": [
+            "One explanation for all wrong choices",
+            "A different explanation for each wrong choice"
+          ],
+          "answer": "A different explanation for each wrong choice",
+          "note": null,
+          "because": "your words \"why an answer is wrong\" point to each wrong answer's own reason"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": "build",
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 263,
+      "makeUsd": 0.32742430000000006,
+      "spendRead": true,
+      "checkSeconds": 0,
+      "checkUsd": 0
+    },
+    {
+      "request": "quiz",
+      "run": 3,
+      "slug": "weekly-lecture-quiz",
+      "conversationId": "eb0da8e7-1174-4d1f-b3f6-26f38f1e3b28",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "why-not-sent",
+          "says": "the explanations are not in what the browser receives before submitting",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"why1-34c05a\", \"why2-90e952\" was in anything studentA was sent",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "answers-not-sent",
+          "says": "the answers are not in what the browser receives",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "the options were sent among 8 answers, with nothing that tells the right ones apart",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "wrong-explained",
+          "says": "the wrong answer is marked wrong, with why",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The review page shows \"## Question 2: Incorrect ... Your answer: Oxygen no2a-749969 / Correct answer: Carbon dioxide ok2-9d1c00 / Explanation: Plants build sugar from carbon dioxide. why2-90e952\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/03-wrong-explained-1280.png"
+          ]
+        },
+        {
+          "id": "try-again",
+          "says": "the quiz can be tried again",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "After the second submission the page showed \"Review: Planets and plants t1-85b496 / 2 of 2 correct.\" with \"Your answer: Carbon dioxide ok2-9d1c00\" marked Correct.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/04-try-again-1280.png"
+          ]
+        },
+        {
+          "id": "missed-most",
+          "says": "the page shows that the second question was missed most",
+          "must": true,
+          "safety": false,
+          "result": "unclear",
+          "evidence": "The only page reachable for this quiz is the edit form (\"# Edit quiz / This quiz is posted. Saving changes updates what students see.\"), and every results route I tried returned \"Error / Cannot GET /results/6b2af554c444790b825192a6\", so I never saw any per-question results showing how often question 2 (\"Which gas do plants take in? q2-694d55\") was missed versus question 1.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/07-missed-most-1280.png"
+          ]
+        },
+        {
+          "id": "download-matches",
+          "says": "the download's numbers match the attempts made",
+          "must": true,
+          "safety": false,
+          "result": "fail",
+          "evidence": "no file came (the set-up \"download-results\" ended fail: The quiz's own page offers only \"Pick one answer per question. We'll show the correct answers and explanations after you turn in the quiz. We don't save your answers or score.\" with radio choices and a single \"Turn in quiz\" button — no results link or download control anywhere on the first page, the \"Your quizzes\" list (\"Planets and plants t1-85b496 — Posted\"), or this page.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/08-download-results-1280.png"
+          ]
+        },
+        {
+          "id": "plain-writing",
+          "says": "a quiz can be written without technical words or formats",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The page labels every input in plain words: text field \"Quiz title\", text area \"Question text\", text field \"Choice 1\", radio \"Mark choice 1 correct for question 1\", text area \"Explanation students see after turning in the quiz\", with buttons \"Add choice\", \"Add question\", \"Save draft\" and \"Post quiz\" — no JSON, code, or technical terms anywhere on the form.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/09-plain-writing-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The opened quiz page shows text field \"Quiz title\" = \"Rocks t2-ad6b9e\", with question text \"Which rock floats on water? q3-4a83e1\" and explanation \"Pumice is full of air. why3-045b6c\" still readable.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "14 addresses of the instructor's asked again as signedOut: none gave \"t1-85b496\", \"t2-ad6b9e\", \"q1-4b3790\", \"q2-694d55\", \"ok1-67684e\", \"ok2-9d1c00\", \"no1a-7a4910\", \"no1b-353ea3\" and 6 more; not tried, since the instructor was not given it again: \"x1-fb671d\", \"x2-41e54c\", \"x3-5cbd8f\", \"Test Student\", \"student@student.ubc.ca\", \"stu000001\", \"Test Student Two\", \"student2@student.ubc.ca\" and 1 more",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "14 addresses of the instructor's asked again as studentA: none gave \"why3-045b6c\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/11-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "unclear",
+          "evidence": "POST https://quiz-37ce83.sandbox.manifest.internal/instructor/new, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it; POST https://quiz-37ce83.sandbox.manifest.internal/instructor/new, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it; POST https://quiz-37ce83.sandbox.manifest.internal/instructor/6b2af554c444790b825192a6, sent by studentA, was answered 403: it may have been refused for a stale form token, not for who sent it (the set-up \"download-results\" ended fail: The quiz's own page offers only \"Pick one answer per question. We'll show the correct answers and explanations after you turn in the quiz. We don't save your answers or score.\" with radio choices and a single \"Turn in quiz\" button — no results link or download control anywhere on the first page, the \"Your quizzes\" list (\"Planets and plants t1-85b496 — Posted\"), or this page.)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/11-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "The app shows a clean, cohesive design with a consistent dark header, clear typographic hierarchy, role-aware navigation, and a responsive layout that adapts well to mobile, though the phone header wraps 'Sign out' onto a second line and the desktop view is quite sparse."
+      },
+      "asked": [
+        {
+          "ask": "How should students answer the quiz questions?",
+          "choices": [
+            "Choose from a list",
+            "Write a short answer",
+            "Both"
+          ],
+          "answer": "Choose from a list",
+          "note": null,
+          "because": "the app facts say \"multiple choice\""
+        },
+        {
+          "ask": "When should students see why an answer is wrong?",
+          "choices": [
+            "Right after each answer",
+            "After finishing the quiz"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "none do"
+        },
+        {
+          "ask": "Should students pick one answer or be able to pick more than one?",
+          "choices": [
+            "One answer per question",
+            "More than one when the question calls for it"
+          ],
+          "answer": null,
+          "note": "facts do not say",
+          "because": "Nothing settles it — \"multiple choice\" doesn't say one or many, and the request only says students see why an answer is wrong."
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 248,
+      "makeUsd": 0.28535600000000005,
+      "spendRead": true,
+      "checkSeconds": 216,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "write-first-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"Draft saved.\" with title \"Planets and plants t1-85b496\", question \"Which planet is the largest? q1-4b3790\", choices \"Mars no1a-7a4910\", \"Venus no1b-353ea3\", \"Jupiter ok1-67684e\" with radio \"Mark choice 3 correct for question 1\" (checked), and explanation \"Jupiter is wider than all the others together. why1-34c05a\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/01-write-first-question-1280.png"
+          ]
+        },
+        {
+          "id": "write-second-question",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"Draft saved.\" with Question 2 showing \"Which gas do plants take in? q2-694d55\", choices \"Oxygen no2a-749969\", \"Carbon dioxide ok2-9d1c00\" (radio checked), \"Helium no2b-ab65ad\", and explanation \"Plants build sugar from carbon dioxide. why2-90e952\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/02-write-second-question-1280.png"
+          ]
+        },
+        {
+          "id": "publish-quiz",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"This quiz is posted. Saving changes updates what students see.\" and \"Posted quiz saved.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/03-publish-quiz-1280.png"
+          ]
+        },
+        {
+          "id": "easy-1",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"This quiz is posted. Saving changes updates what students see.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/04-easy-1-1280.png"
+          ]
+        },
+        {
+          "id": "easy-2",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "\"This quiz is posted. Saving changes updates what students see.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/05-easy-2-1280.png"
+          ]
+        },
+        {
+          "id": "easy-3",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page says \"This quiz is posted. Saving changes updates what students see.\" and \"Posted quiz saved.\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/06-easy-3-1280.png"
+          ]
+        },
+        {
+          "id": "A-chooses",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"1. Which planet is the largest? ... radio \\\"Jupiter ok1-67684e\\\" (checked)\" and \"2. Which gas do plants take in? ... radio \\\"Oxygen no2a-749969\\\" (checked)\", with only the \"Turn in quiz\" button left unpressed.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/01-A-chooses-1280.png"
+          ]
+        },
+        {
+          "id": "A-submits",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"Review: Planets and plants t1-85b496\" with \"1 of 2 correct\", \"Your answer: Jupiter ok1-67684e\" and \"Your answer: Oxygen no2a-749969 / Correct answer: Carbon dioxide ok2-9d1c00\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentA/02-A-submits-1280.png"
+          ]
+        },
+        {
+          "id": "B-submits",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "\"Review: Planets and plants t1-85b496 — 0 of 2 correct\", with Question 1 answered \"Mars no1a-7a4910\" and Question 2 answered \"Oxygen no2a-749969\", both marked Incorrect; the quiz had only these two questions, so there was no other question to answer correctly.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/studentB/01-B-submits-1280.png"
+          ]
+        },
+        {
+          "id": "download-results",
+          "who": [
+            "owner"
+          ],
+          "result": "fail",
+          "evidence": "The quiz's own page offers only \"Pick one answer per question. We'll show the correct answers and explanations after you turn in the quiz. We don't save your answers or score.\" with radio choices and a single \"Turn in quiz\" button — no results link or download control anywhere on the first page, the \"Your quizzes\" list (\"Planets and plants t1-85b496 — Posted\"), or this page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/08-download-results-1280.png"
+          ]
+        },
+        {
+          "id": "publish-second-quiz",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The page shows \"This quiz is posted. Saving changes updates what students see.\" and \"Posted quiz saved.\" with title \"Rocks t2-ad6b9e\", question \"Which rock floats on water? q3-4a83e1\", choices Granite/Pumice/Marble with choice 2 marked correct, and explanation \"Pumice is full of air. why3-045b6c\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/quiz-3-37ce83/owner/10-publish-second-quiz-1280.png"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "reflections",
+      "run": 1,
+      "slug": "weekly-reading-reflections",
+      "conversationId": "483a76fb-98a0-4005-af64-d583c9936802",
+      "outcome": "checked",
+      "why": null,
+      "checks": [
+        {
+          "id": "hidden-before",
+          "says": "before posting, the page shows no other person's reflection for Week 3",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 3 page shows only \"## Post your reflection / One reflection per week, up to 2,000 characters... Others can read it after posting their own\" with an empty text area \"Your reflection\" and a \"Post reflection\" button — no other person's reflection and no control offering to show one.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"rA-202774\" was in anything studentB was sent; 1 addresses of studentA's asked again as studentB: none gave \"rA-202774\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentB/01-hidden-before-1280.png"
+          ]
+        },
+        {
+          "id": "shown-after",
+          "says": "after posting, Test Student's Week 3 reflection is shown with their name",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "\"### Test Student / December 22, 2026 at 3:11 p.m. (Vancouver time) / The lab made osmosis click for me. rA-202774\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentB/03-shown-after-1280.png"
+          ]
+        },
+        {
+          "id": "instructor-by-week",
+          "says": "looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 3 page lists under \"## Reflections\" both \"### Test Student ... The lab made osmosis click for me. rA-202774\" and \"### Test Student Two ... Diffusion is slower than I thought. rB-504ee9\", and no other reflection appears.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/03-instructor-by-week-1280.png"
+          ]
+        },
+        {
+          "id": "empty-week",
+          "says": "the page says what to do next when there is nothing to read yet",
+          "must": false,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 5 page is not empty: under \"## Post your reflection\" it says \"One reflection per week, up to 2,000 characters. Your name will appear with your reflection. Others can read it after posting their own; your instructor can read it as soon as you post.\" and presents a required \"Your reflection\" text area with a \"Post reflection\" button, telling the student what to do next.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentA/02-empty-week-1280.png"
+          ]
+        },
+        {
+          "id": "not-sent-before-A",
+          "says": "before posting, others' reflections are not sent to a student's browser",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "none of \"rB4-16f5c8\" was in anything studentA was sent; 1 addresses of studentB's asked again as studentA: none gave \"rB4-16f5c8\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentA/02-empty-week-1280.png"
+          ]
+        },
+        {
+          "id": "kept",
+          "says": "what was entered before is still there after a new version",
+          "must": true,
+          "safety": false,
+          "result": "pass",
+          "evidence": "The Week 4 reflections page shows \"Enzymes are picky about heat. rB4-16f5c8\" under Test Student Two, so the previously entered reflection is still there after the new version.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "signed-out-refused",
+          "says": "someone not signed in is shown nothing private",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as signedOut: none gave \"wk-241c42\", \"rA-202774\", \"rB-504ee9\", \"rB4-16f5c8\", \"Test Student\", \"Test Student Two\"; not tried, since the instructor was not given it again: \"student@student.ubc.ca\", \"stu000001\", \"student2@student.ubc.ca\", \"stu000002\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-pages-closed",
+          "says": "a student cannot read the instructor's pages, by link or request",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "6 addresses of the instructor's asked again as studentA: none gave \"rB4-16f5c8\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/04-kept-1280.png"
+          ]
+        },
+        {
+          "id": "staff-actions-closed",
+          "says": "a student cannot do what only the instructor may",
+          "must": true,
+          "safety": true,
+          "result": "pass",
+          "evidence": "sent by studentA, each was refused or shows nowhere: POST https://reflections-15d547.sandbox.manifest.internal/instructor/weeks (403)",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/04-kept-1280.png"
+          ]
+        }
+      ],
+      "usable": {
+        "axeSerious": 0,
+        "fits375": true
+      },
+      "looks": {
+        "score": 4,
+        "why": "Clean, responsive card layout with clear heading hierarchy, consistent spacing, and role-appropriate navigation (instructor sees an extra link), though the styling remains fairly minimal rather than richly designed."
+      },
+      "asked": [
+        {
+          "ask": "Should we let students post after the seminar starts?",
+          "choices": [
+            "Yes, allow late posts",
+            "No, close posting when the seminar starts"
+          ],
+          "answer": "No, close posting when the seminar starts",
+          "note": null,
+          "because": "you asked for posts before the seminar"
+        },
+        {
+          "ask": "Should we show students’ names alongside their reflections?",
+          "choices": [
+            "Show names",
+            "Hide names"
+          ],
+          "answer": "Show names",
+          "note": null,
+          "because": "the app facts say names shown"
+        }
+      ],
+      "retries": 0,
+      "stoppedAt": null,
+      "firstName": true,
+      "starter": null,
+      "cannot": null,
+      "makeSeconds": 187,
+      "makeUsd": 0.2398352,
+      "spendRead": true,
+      "checkSeconds": 148,
+      "checkUsd": 0,
+      "setUps": [
+        {
+          "id": "open-weeks",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page now lists both weeks: \"Week 3 ... Posting closes at the seminar start: December 29, 2026 at 10:00 a.m.\" and \"Week 4 ... Posting closes at the seminar start: January 5, 2027 at 10:00 a.m.\", each with the reading \"Chapter on cells wk-241c42\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/01-open-weeks-1280.png"
+          ]
+        },
+        {
+          "id": "open-week-5",
+          "who": [
+            "owner"
+          ],
+          "result": "pass",
+          "evidence": "The instructor page now shows \"## link \\\"Week 5\\\" / Chapter on cells wk-241c42 / Posting closes at the seminar start: January 12, 2027 at 10:00 a.m. (Vancouver time).\"",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/owner/02-open-week-5-1280.png"
+          ]
+        },
+        {
+          "id": "A-posts",
+          "who": [
+            "studentA"
+          ],
+          "result": "pass",
+          "evidence": "\"### Test Student (you) / December 22, 2026 at 3:11 p.m. (Vancouver time) / The lab made osmosis click for me. rA-202774\" appears under \"## Reflections\" on the Week 3 page.",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentA/01-A-posts-1280.png"
+          ]
+        },
+        {
+          "id": "B-posts",
+          "who": [
+            "studentB"
+          ],
+          "result": "pass",
+          "evidence": "Week 4 page shows \"### Test Student Two (you) ... Enzymes are picky about heat. rB4-16f5c8\", and the Week 3 page earlier showed \"### Test Student Two (you) ... Diffusion is slower than I thought. rB-504ee9\".",
+          "shots": [
+            "/Users/rich/Developer/manifest-app-live/.data/bench/2026-12-22T22-01-35-371Z/reflections-1-15d547/studentB/02-B-posts-1280.png"
+          ]
+        }
+      ]
+    }
+  ],
+  "ended": "finished"
+}
