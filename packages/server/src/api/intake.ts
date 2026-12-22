@@ -55,7 +55,7 @@ type IntakeBody =
   | { kind: 'read' }
   | { kind: 'skip' }
   /** `enough`: *That's enough*, with what they had typed. */
-  | { kind: 'answers'; answers: Record<string, string>; enough: boolean }
+  | { kind: 'answers'; round: number; answers: Record<string, string>; enough: boolean }
 
 function intakeBodyOf(body: unknown): IntakeBody | undefined {
   if (body === undefined || body === null) return { kind: 'read' }
@@ -64,13 +64,15 @@ function intakeBodyOf(body: unknown): IntakeBody | undefined {
   if (keys.length === 0) return { kind: 'read' }
   if (keys.length === 1 && body['skip'] === true) return { kind: 'skip' }
   const enough = body['enough'] === true
-  if (keys.length !== (enough ? 2 : 1) || !isObject(body['answers'])) return undefined
+  const round = body['round']
+  if (keys.length !== (enough ? 3 : 2) || !isObject(body['answers'])) return undefined
+  if (typeof round !== 'number' || !Number.isInteger(round)) return undefined
   const answers: Record<string, string> = {}
   for (const [id, answer] of Object.entries(body['answers'])) {
     if (typeof answer !== 'string' || answer.length > LIMITS.sentence) return undefined
     answers[id] = answer
   }
-  return { kind: 'answers', answers, enough }
+  return { kind: 'answers', round, answers, enough }
 }
 
 /** The most lines a person may add to a list at once. */
@@ -178,6 +180,7 @@ export function registerIntake(
       changed: [],
       removed: [],
       cannot,
+      couldNot: [],
     })
     return 'stories' as const
   }
@@ -197,11 +200,13 @@ export function registerIntake(
   const readAgain = (conversation: Conversation) =>
     run(conversation, 'understanding', async (next) => {
       const intake = intakeOf(store, conversation.id)
+      const talk = listTalkOf(store, conversation.id)
       const understood = await understand(intakeModel(conversation), {
         description: conversation.description,
         asked: intake.asked,
         restatement: intake.understood?.restatement ?? null,
-        wrong: listTalkOf(store, conversation.id).wrong,
+        wrong: talk.wrong,
+        list: talk.list,
       })
       if (understood.questions.length > 0) {
         sayUnderstood(conversation, intake, understood)
@@ -261,6 +266,9 @@ export function registerIntake(
       const intake = intakeOf(store, conversation.id)
       const open =
         conversation.state === 'questions' ? (intake.understood?.questions ?? []) : []
+      // A question's id is its round's alone: a late press must never answer the next round's.
+      if (body.kind === 'answers' && body.round !== intake.round)
+        return refuse(reply, 409, 'QUESTIONS_CHANGED')
       if (
         body.kind === 'answers' &&
         !Object.keys(body.answers).every((id) => open.some((q) => q.id === id))
@@ -274,8 +282,12 @@ export function registerIntake(
       }
 
       const asked = open.map(({ id, ask, usual }) => {
-        const answer = body.kind === 'answers' ? (body.answers[id]?.trim() ?? '') : ''
-        return { ask, answer: answer === '' ? null : answer, usual: usual ?? '' }
+        // A skip answers nothing, so it takes nothing back: a reading may have failed since they answered.
+        const answer =
+          body.kind === 'answers'
+            ? body.answers[id]?.trim()
+            : intake.asked.find((one) => one.ask === ask)?.answer
+        return { ask, answer: answer ? answer : null, usual: usual ?? '' }
       })
       const answered = asked.flatMap(({ ask, answer }) =>
         answer === null ? [] : [[ask, answer] as const],
@@ -347,15 +359,17 @@ export function registerIntake(
           ...edited,
         })
         const after = applyChanges(edited.stories, changes)
+        const beyond = (id: string) => cannot.some((one) => one.id === id)
         const alone =
           after.changed.length === 0 && after.removed.length === 0 && cannot.length === 0
         say(conversation, 'we', {
           kind: 'stories',
           version: version + 1,
-          stories: after.stories.filter(({ id }) => !cannot.some((c) => c.id === id)),
+          stories: after.stories.filter(({ id }) => !beyond(id)),
           changed: after.changed,
           removed: after.removed,
           cannot: [...new Set([...stories.cannot, ...cannot.map(({ what }) => what)])],
+          couldNot: after.stories.filter(({ id }) => beyond(id)).map(({ text }) => text),
           ...(alone ? { agreed: true } : {}),
         })
         return alone ? 'naming' : undefined

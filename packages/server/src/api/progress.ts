@@ -191,6 +191,8 @@ export interface Intake {
     removed: string[]
     /** What they asked for that we cannot do, said above the list. */
     cannot: string[]
+    /** Their own lines that asked for it, taken out: shown beside it, in their words. */
+    couldNot: string[]
     agreed: boolean
     /** Written again after *That's not it*. */
     again: boolean
@@ -225,6 +227,8 @@ export interface PlanView {
   stories?: Story[] | null | undefined
   /** The lines this correction, or this change, alters: by id, and the words of those it takes out. */
   storyMarks?: { changed: string[]; removed: string[] } | undefined
+  /** Our server's own: which docs/stories.md a change was planned from. */
+  storiesFrom?: string | undefined
 }
 
 /** Whose allowance is used up, and when it resets (Rich): null before a first session. */

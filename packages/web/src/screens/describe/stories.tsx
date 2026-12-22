@@ -120,6 +120,12 @@ export function Stories({
   }
   const latest = useRef(send)
   latest.current = send
+  // A version's own press alone; after a reload, the one that was sent and never answered.
+  useEffect(() => {
+    const kind = stories.sent?.words == null ? 'yes' : 'wrong'
+    again.current = stories.sent === null ? null : () => latest.current(kind)
+    // As the list moves on, never at a frame of the same one.
+  }, [version])
   const press = (kind: 'yes' | 'wrong') => {
     again.current = () => latest.current(kind)
     send(kind)
@@ -239,6 +245,7 @@ export function Stories({
     )
   }
 
+  const takenOut = [...stories.couldNot, ...stories.removed]
   const fitted = stories.changed.length > 0 || stories.removed.length > 0
   return (
     <div className="describe" ref={page}>
@@ -266,9 +273,9 @@ export function Stories({
             </Card>
           </div>
         ) : null}
-        {stories.removed.length === 0 ? null : (
+        {takenOut.length === 0 ? null : (
           <ul className="stories__list">
-            {stories.removed.map((text) => (
+            {takenOut.map((text) => (
               <li key={text} className="stories__line">
                 <s className="stories__text">{text}</s>
                 {mark(words.stories.takenOut)}

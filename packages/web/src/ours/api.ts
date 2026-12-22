@@ -205,9 +205,10 @@ const at = (id: string, route = '') =>
 
 export type IntakeBody =
   | Record<string, never>
-  | { answers: Record<string, string> }
+  /** `round`: the one on screen, so a late press never answers the next round's questions. */
+  | { round: number; answers: Record<string, string> }
   /** *That's enough*, with what they had typed. */
-  | { enough: true; answers: Record<string, string> }
+  | { round: number; enough: true; answers: Record<string, string> }
   | { skip: true }
 
 /** The conversation and its intake (moments 3 and 4): each answers when our server has taken it. */

@@ -158,7 +158,7 @@ type Setup = Awaited<ReturnType<typeof setUp>>
 
 /** POST a route, and wait for the stream's answer: the next state or refusal frame. */
 async function post(
-  { app, hub, conversation }: Setup,
+  { app, hub, store, conversation }: Setup,
   route: 'intake' | 'names' | 'blueprint' | 'stories' | 'stories/wrong',
   body: unknown,
   headers: Record<string, string> = {},
@@ -170,6 +170,12 @@ async function post(
     frames.push(frame)
     if (frame.kind === 'state' || frame.kind === 'refusal') settled()
   })
+  // As the page sends it: the round on screen, unless a test says another.
+  const answering = route === 'intake' && typeof body === 'object' && 'answers' in body!
+  const sent =
+    answering && !('round' in body)
+      ? { round: intakeOf(store, conversation.id).round, ...body }
+      : body
   const response = await app.inject({
     method: 'POST',
     url: `/api/conversations/${conversation.id}/${route}`,
@@ -179,7 +185,7 @@ async function post(
       'content-type': 'application/json',
       ...headers,
     },
-    payload: JSON.stringify(body),
+    payload: JSON.stringify(sent),
   })
   if (response.statusCode === 202)
     await Promise.race([
@@ -249,6 +255,7 @@ describe('POST /api/conversations/:id/intake: round 1 (moment 3)', () => {
       changed: [],
       removed: [],
       cannot: [],
+      couldNot: [],
       agreed: false,
       again: false,
       sent: null,
@@ -528,6 +535,40 @@ describe('the answers, and as many rounds as it takes, to a ceiling', () => {
     })
   })
 
+  it('a skip after a reading that failed keeps the answers they had given: only the blank is left to us', async () => {
+    const bad = understood([{ ...Q1, ask: 'No' }])
+    const s = await setUp(scripted({ understanding: [understood([Q1, Q2]), bad, bad] }))
+    await post(s, 'intake', {})
+    await post(s, 'intake', { answers: { q1: 'No, never' } })
+    await post(s, 'intake', { skip: true })
+    expect(intakeOf(s.store, s.conversation.id)).toMatchObject({
+      answers: { [Q1.ask]: 'No, never' },
+      skipped: [Q2.ask],
+      asked: [
+        { ask: Q1.ask, answer: 'No, never', usual: Q1.usual },
+        { ask: Q2.ask, answer: null, usual: Q2.usual },
+      ],
+    })
+  })
+
+  it('answers to a round that is over are 409 QUESTIONS_CHANGED, never taken for the next one’s', async () => {
+    const s = await setUp(
+      scripted({ understanding: [understood([Q1]), understood([{ ...Q3, id: 'q1' }])] }),
+    )
+    await post(s, 'intake', {})
+    await post(s, 'intake', { answers: { q1: 'No' } })
+    const before = dumpAll(s.file)['messages']
+    const late = await post(s, 'intake', {
+      round: 1,
+      answers: { q1: 'Yes, until Friday' },
+    })
+    expect([late.status, late.body]).toEqual([
+      409,
+      { error: { code: 'QUESTIONS_CHANGED' } },
+    ])
+    expect(dumpAll(s.file)['messages']).toBe(before)
+  })
+
   it('skipping before anything is read goes to naming, with no understanding', async () => {
     const model = scripted({})
     const s = await setUp(model)
@@ -542,7 +583,9 @@ describe('the answers, and as many rounds as it takes, to a ceiling', () => {
     ['answers and a skip together', { answers: { q1: 'No' }, skip: true }],
     ['an answer that is not words', { answers: { q1: 7 } }],
     ['an answer over 500 characters', { answers: { q1: 'x'.repeat(501) } }],
-    ['a key we do not know', { answers: { q1: 'No' }, round: 3 }],
+    ['a key we do not know', { answers: { q1: 'No' }, also: 3 }],
+    ['no round', { answers: { q1: 'No' }, round: undefined }],
+    ['a round that is no number', { answers: { q1: 'No' }, round: '1' }],
     ['enough, and no answers', { enough: true }],
     ['enough that is not', { enough: false, answers: {} }],
   ])('%s is 400 INTAKE_INVALID', async (_, body) => {
@@ -626,6 +669,59 @@ describe('the list, to agree or put right', () => {
       agreed: false,
       again: false,
       sent: null,
+    })
+  })
+
+  it('That’s not it gives both models the list it is about, as they had left it; a line written again as it was keeps its number and where it came from', async () => {
+    const { s, model } = await atTheList({
+      understanding: [understood([Q1])],
+      stories: [
+        {
+          stories: [
+            { ...LINES[0]!, from: 'post a response' },
+            { ...LINES[2]!, text: 'A late one is refused.' },
+            LINES[1],
+          ],
+        },
+      ],
+    })
+    const asked = model.calls.length
+    await post(s, 'stories/wrong', {
+      version: 1,
+      ...NO_EDITS,
+      removed: ['S2'],
+      words: 'The last line is backwards, the rest is right.',
+    })
+    const answer = await post(s, 'intake', { answers: { q1: 'No' } })
+    const [reading, writing] = model.calls.slice(asked).map((c) => c.messages[1]!.content)
+    for (const user of [reading!, writing!]) {
+      expect(user).toContain(LINES[0]!.text)
+      expect(user.indexOf(LINES[2]!.text)).toBeLessThan(user.indexOf('is backwards'))
+    }
+    // What they took out is not in the list they left.
+    expect(reading).not.toContain(LINES[1]!.text)
+    expect(answer.state?.intake.stories?.list).toEqual([
+      { id: 'S1', ...LINES[0] },
+      { id: 'S4', ...LINES[1] },
+      { id: 'S5', ...LINES[2], text: 'A late one is refused.' },
+    ])
+  })
+
+  it('a line only partly beyond us is shown as taken out, in their words, beside what we cannot do', async () => {
+    const { s } = await atTheList({
+      'stories-revise': [revised({ cannot: [{ id: 'S2', what: 'send an email' }] })],
+    })
+    const mine = 'Read them all on one page, and be emailed when one is late.'
+    const answer = await post(s, 'stories', {
+      version: 1,
+      ...NO_EDITS,
+      changed: { S2: mine },
+    })
+    expect(answer.state?.intake.stories).toMatchObject({
+      cannot: ['send an email'],
+      couldNot: [mine],
+      changed: [],
+      removed: [],
     })
   })
 
@@ -915,6 +1011,14 @@ describe('who, and from where', () => {
     const model = scripted({})
     const s = await setUp(model)
     expect((await post(s, 'intake', {}, { cookie: AS_BOB })).status).toBe(404)
+    s.store.setState(s.conversation.id, 'stories')
+    const edits = { version: 1, ...NO_EDITS }
+    for (const [route, body] of [
+      ['stories', edits],
+      ['stories/wrong', { ...edits, words: 'Not it.' }],
+    ] as const)
+      expect((await post(s, route, body, { cookie: AS_BOB })).status, route).toBe(404)
+    s.store.setState(s.conversation.id, 'describing')
     expect(
       (await post(s, 'intake', {}, { origin: 'https://evil.staging.manifest.internal' }))
         .status,

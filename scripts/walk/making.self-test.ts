@@ -364,6 +364,8 @@ async function pretend(script: Script) {
       case 'POST /api/conversations/c1/intake':
         if (script.broken === 'intake') return json(500, { error: { code: 'INTERNAL' } })
         if (script.lost) return json(202, {})
+        if (state === 'questions' && body?.['round'] !== intake['round'])
+          return json(409, { error: { code: 'QUESTIONS_CHANGED' } })
         if (refusing(state)) return json(202, {})
         if (state === 'describing') {
           state = 'questions'
@@ -584,7 +586,7 @@ same('answer is asked the intake, the plan, then the round, once each', built.as
 same(
   'the intake posts what answer returned, after [Try again]',
   built.bodies('/api/conversations/c1/intake'),
-  [{}, {}, { answers: { q1: 'My q1', q2: 'My q2' } }],
+  [{}, {}, { round: 1, answers: { q1: 'My q1', q2: 'My q2' } }],
 )
 same(
   'a refusal hands the intake key again',
@@ -696,7 +698,7 @@ const four = await run({ starter: null, ending: 'built', rounds: 4 })
 same(
   'a fourth round is answered',
   [four.bodies('/api/conversations/c1/intake').at(-1), counts(four).rounds],
-  [{ answers: { q1: 'My q1' } }, 4],
+  [{ round: 4, answers: { q1: 'My q1' } }, 4],
 )
 same(
   'each reading is kept, with what it dropped and why',
@@ -723,7 +725,7 @@ same(
   ],
   [
     [{ version: 1, words: 'It is for my TAs.', ...NO_EDITS }],
-    { answers: { q1: 'My q1' } },
+    { round: 2, answers: { q1: 'My q1' } },
     [{ version: 2, ...NO_EDITS }],
     [1, 2, 3],
   ],
@@ -924,7 +926,7 @@ const outcome = (r: Awaited<ReturnType<typeof run>>) =>
   'error' in r.made ? r.made.error : r.made.built ? 'built' : r.made.why
 const retried = (r: Awaited<ReturnType<typeof run>>) =>
   'error' in r.made ? r.made.error : r.made.retries
-const AGAIN = { answers: { q1: 'My q1', q2: 'My q2' } }
+const AGAIN = { round: 1, answers: { q1: 'My q1', q2: 'My q2' } }
 
 // Walk 4 on 7100: round 2 refused after the first look.
 const late = await run({

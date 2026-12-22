@@ -50,6 +50,7 @@ const input = (over: object = {}) => ({
   wrong: [],
   kept: [],
   removed: [],
+  list: [],
   ...over,
 })
 const refused = async (promise: Promise<unknown>) => {
@@ -174,6 +175,28 @@ describe('writeStories', () => {
       { id: 'S3', ...WRITTEN[1], about: 'you', from: null, instead: null },
     ])
     expect(model.calls[0]!.messages[1]!.content).toContain(kept.text)
+  })
+
+  it('is given the list they were reading, to keep what their words do not touch; a line kept is the same line, and a new one takes a new number', async () => {
+    const list = [
+      story(1, 'students', 'Post one entry a week.', 'write a reflection each week'),
+      story(2, 'you', 'Read some.'),
+      story(3, 'edges', 'Late is late.', 'Late is late.'),
+    ]
+    const model = scripted({ stories: [{ stories: [WRITTEN[1], WRITTEN[0]] }] })
+    const stories = await writeStories(
+      model,
+      input({ wrong: ['I read them all.'], list, kept: [list[2]] }),
+    )
+    expect(stories.map((s) => [s.id, s.text])).toEqual([
+      ['S1', WRITTEN[0]!.text],
+      ['S4', WRITTEN[1]!.text],
+      ['S3', 'Late is late.'],
+    ])
+    const user = model.calls[0]!.messages[1]!.content
+    expect(user).toMatch(
+      /The lines they were reading[^\n]*word for word[^\n]*\n- \(students\) Post one entry a week\.\n- \(you\) Read some\.\n/,
+    )
   })
 
   it('two lines are too few, and eleven too many', async () => {
@@ -371,6 +394,13 @@ describe('docs/stories.md', () => {
     const typed = storiesMarkdown('X', [story(1, 'you', 'Read\n## them', 'x')])
     expect(typed).toContain('- S1. Read ## them\n')
     expect(readStoriesMarkdown(typed)).not.toBeNull()
+  })
+
+  it('line and paragraph separators pasted in are line breaks: the file still reads back', () => {
+    const typed = 'Post one.\u2028Then read.\u2029\u2029Then rest.'
+    const file = storiesMarkdown('X\u2028Y', [story(1, 'you', typed, typed)])
+    expect(file).toContain('- S1. Post one. Then read. Then rest.\n')
+    expect(readStoriesMarkdown(file)).not.toBeNull()
   })
 
   it.each([

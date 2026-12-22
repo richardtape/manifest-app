@@ -1223,6 +1223,30 @@ describe('the plan of an app whose list they agreed to', () => {
     expect(files[1]!.content).toContain(`- S2. ${text}\n`)
   })
 
+  it('a list they gave up on is still their words: what they typed, left out and said was wrong reach the plan', async () => {
+    const model = scripted({ plan: [PLAN] })
+    const s = await setUp(model)
+    const conversation = agreedList(s, false)
+    s.store.addMessage(conversation.id, 'person', {
+      kind: 'stories-wrong',
+      version: 1,
+      words: 'It is for two sections.',
+      edits: {
+        changed: { S1: 'Post one, and my TA marks it.' },
+        removed: ['S2'],
+        added: [],
+      },
+    })
+    await post(s, conversation.id, 'plan')
+    const user = model.calls[0]!.messages[1]!.content
+    for (const words of [
+      'It is for two sections.',
+      'Post one, and my TA marks it.',
+      LIST[1]!.text,
+    ])
+      expect(user).toContain(words)
+  })
+
   it('a list they never agreed to is not one: the plan is written as before, and its file is not made', async () => {
     const s = await setUp()
     const conversation = agreedList(s, false)
@@ -1940,6 +1964,17 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
         listFile: () => Promise.resolve(file),
       })
       file = `${FILE}Ours now.\n`
+      await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
+      expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md'])
+    })
+
+    it('a word changed by hand inside a line, since it was planned, is theirs: left as they made it', async () => {
+      let file = FILE
+      const { s, change } = await planned(scripted({ change: [LISTED] }), {
+        listFile: () => Promise.resolve(file),
+      })
+      // It still reads back: only the file it was planned from says it changed.
+      file = FILE.replace('Post one response', 'Post two responses')
       await post(s, change.id, 'plan/agree', { version: 1, answers: {} })
       expect(filesOf(s).map((f) => f.path)).toEqual(['docs/plan.md'])
     })

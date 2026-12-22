@@ -9,6 +9,7 @@ import {
   WORTH_ASKING_PROMPT,
   type Question,
 } from './asking.js'
+import type { Story } from './stories.js'
 import { understand, UNDERSTANDING_PROMPT, type Asked } from './understanding.js'
 
 /**
@@ -50,11 +51,19 @@ const asked = (n: number): Asked[] =>
   }))
 const input = (
   over: Partial<{
+    list: Story[]
     asked: Asked[]
     restatement: string | null
     wrong: string[]
   }> = {},
-) => ({ description: WORDS, asked: [], restatement: null, wrong: [], ...over })
+) => ({
+  description: WORDS,
+  asked: [],
+  restatement: null,
+  wrong: [],
+  list: [],
+  ...over,
+})
 
 describe('alreadyKnown: the plainest cases, by form', () => {
   it.each([
@@ -105,12 +114,17 @@ describe('worthAsking: the second reader', () => {
     expect((await worthAsking(model, WORDS, three, 0)).ask).toEqual(three)
   })
 
-  it('when it fails twice, all are asked with seven asked before, and none with eight', async () => {
+  it('when it cannot be had, none is asked unread past the eighth: one with seven asked before, none with eight', async () => {
     const failing = () => scripted({ 'worth-asking': [fine('a'), fine('a')] })
-    expect((await worthAsking(failing(), WORDS, three, 7)).ask).toEqual(three)
+    const unread = ({ ask }: Question) => ({ ask, why: 'unread', by: 'us' })
+    expect((await worthAsking(failing(), WORDS, three, 5)).ask).toEqual(three)
+    expect(await worthAsking(failing(), WORDS, three, 7)).toEqual({
+      ask: [three[0]],
+      dropped: three.slice(1).map(unread),
+    })
     expect(await worthAsking(failing(), WORDS, three, 8)).toEqual({
       ask: [],
-      dropped: three.map(({ ask }) => ({ ask, why: 'unread', by: 'us' })),
+      dropped: three.map(unread),
     })
   })
 

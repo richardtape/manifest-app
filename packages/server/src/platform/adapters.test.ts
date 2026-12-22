@@ -50,6 +50,7 @@ const reading = (description: string) => ({
   asked: [],
   restatement: null,
   wrong: [],
+  list: [],
 })
 
 const closers: (() => Promise<unknown> | void)[] = []

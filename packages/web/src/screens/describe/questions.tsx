@@ -1,6 +1,6 @@
 import type { Intake, Question } from '@manifest-app/server/progress'
 import { Button, Choice, FormField, StateChip } from '@manifest-app/ui'
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { words } from '../../words.js'
 import { countProp, LIMITS, tooLong } from '../limits.js'
 
@@ -62,6 +62,12 @@ export function Questions({
   }
   const latest = useRef(send)
   latest.current = send
+  // A round's own press alone; after a reload, the one that was sent and never answered.
+  useEffect(() => {
+    const sent = questions.some(({ ask }) => given.some((one) => one.ask === ask))
+    again.current = sent ? () => latest.current(false) : null
+    // Once a round: this screen is drawn anew for the next.
+  }, [])
   const press = (enough: boolean) => {
     again.current = () => latest.current(enough)
     send(enough)

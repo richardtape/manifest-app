@@ -694,7 +694,10 @@ export async function makeApp(
       must(
         log,
         'the answers',
-        await owner.call('POST', `/api/conversations/${id}/intake`, { answers }),
+        await owner.call('POST', `/api/conversations/${id}/intake`, {
+          round: Number(field(f, 'intake', 'round')),
+          answers,
+        }),
       )
     } else if (now === 'stories') {
       const { version, list, cannot } = (

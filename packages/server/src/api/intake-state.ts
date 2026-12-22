@@ -32,6 +32,8 @@ export type Said =
       changed: string[]
       removed: string[]
       cannot: string[]
+      /** Their lines that ask for it, which left the list: their words, to be shown. */
+      couldNot: string[]
       agreed?: true
     }
   /** Yes to the list, with their edits: none is a plain yes. */
@@ -81,6 +83,8 @@ export interface ListTalk {
   kept: Story[]
   /** The words of every line they took out. */
   removed: string[]
+  /** The list they are reading, with their edits to it; empty before there is one. */
+  list: Story[]
 }
 
 /** Both folds at once, from the conversation's messages, oldest first. */
@@ -143,6 +147,7 @@ function folded(
             changed: said.changed,
             removed: said.removed,
             cannot: said.cannot,
+            couldNot: said.couldNot,
             agreed: said.agreed === true,
             again: wrong.size > 0,
             sent: null,
@@ -188,6 +193,7 @@ function folded(
       wrong: [...wrong.values()],
       kept: now.filter((story) => story.from === story.text),
       removed: [...removed, ...takenOut()],
+      list: now,
     },
   }
 }

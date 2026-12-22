@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import type { Check, Message, Model } from '../model/client.js'
 import { WHAT_WE_KNOW } from './asking.js'
-import { askedLine, bare, plain, type Asked } from './understanding.js'
+import { askedLine, bare, listLines, plain, type Asked } from './understanding.js'
 
 /**
  * WHAT PEOPLE WILL BE ABLE TO DO, A LINE EACH (asking better questions; Rich, 2026-12-21): the list
@@ -98,7 +98,9 @@ export const storyLine = ({ id, about, text }: Story) => `- ${id} (${about}): ${
 
 /**
  * THE LIST, WRITTEN: the first time, and again after *That's not it*, when `kept` (every line they
- * wrote themselves) comes back word for word, and `removed` (lines they took out) never does. A
+ * wrote themselves) comes back word for word, and `removed` (lines they took out) never does. `list`
+ * is the one they were reading, as they had left it: a line of it written again as it was is the same
+ * line, its number and where it came from kept, and no number of it is ever another line's. A
  * quotation that is not theirs makes the line a guess; it never refuses the answer.
  */
 export async function writeStories(
@@ -110,9 +112,11 @@ export async function writeStories(
     wrong: string[]
     kept: Story[]
     removed: string[]
+    list: Story[]
   },
 ): Promise<Story[]> {
-  const { description, asked, cannot, wrong, kept, removed } = input
+  const { description, asked, cannot, wrong, kept, removed, list } = input
+  const others = list.filter(({ id }) => !kept.some((line) => line.id === id))
   const listed = (title: string, lines: string[]) =>
     lines.length === 0 ? [] : [`${title}\n${lines.join('\n')}`]
   const messages: Message[] = [
@@ -125,6 +129,10 @@ export async function writeStories(
         ...listed(
           'What they asked for that we cannot do, so no line says it:',
           cannot.map((thing) => `- ${thing}`),
+        ),
+        ...listed(
+          'The lines they were reading when they said what comes next. Write again, word for word, every one of these that their words do not touch.',
+          others.length === 0 ? [] : [listLines(others)],
         ),
         ...listed(
           'They read an earlier list and said it is wrong, in these words. They are right: where these words differ from anything above, these win.',
@@ -152,14 +160,21 @@ export async function writeStories(
   const theirs = [description, ...answers, ...wrong].join('\n')
   // What a line departs from is what they first wrote; put right since, an answer of theirs too.
   const earlier = [description, ...(wrong.length > 0 ? answers : [])].join('\n')
-  const next = after(kept)
-  const written = inOrder(stories).map((line, n): Story => ({
-    id: `S${next + n}`,
-    about: line.about,
-    text: line.text.trim(),
-    from: quoted(line.from, theirs),
-    instead: quoted(line.instead, earlier),
-  }))
+  let next = after([...kept, ...list])
+  const again = new Map(others.map((line) => [line.text, line]))
+  const written = inOrder(stories).map((line): Story => {
+    const text = line.text.trim()
+    const before = again.get(text)
+    // Once: the same words written twice are two lines.
+    if (before !== undefined && again.delete(text)) return before
+    return {
+      id: `S${next++}`,
+      about: line.about,
+      text,
+      from: quoted(line.from, theirs),
+      instead: quoted(line.instead, earlier),
+    }
+  })
   return inOrder([...kept, ...written])
 }
 
@@ -287,8 +302,11 @@ const LEAD =
   'Each line is something a person can do or see, and can be checked. Where a later change in docs/plan.md says otherwise, the later words win.'
 const GUESS = ' (our guess)'
 
-/** One line of the file, whatever was typed: a line break alone is taken out of their words. */
-const oneLine = (text: string) => text.trim().replace(/\s*[\r\n]+\s*/g, ' ')
+/**
+ * One line of the file, whatever was typed: line breaks alone are taken out of their words, with the
+ * separators a pasted document can hold (U+2028 and U+2029).
+ */
+const oneLine = (text: string) => text.trim().replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ')
 /** Words of theirs that end as our mark does are never read back as it. */
 const marked = (text: string) => text.replace(/\\*\(our guess\)$/, (end) => `\\${end}`)
 const unmarked = (text: string) => text.replace(/\\(\\*\(our guess\))$/, '$1')

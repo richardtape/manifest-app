@@ -100,8 +100,19 @@ export function Describing({
   const listed = view.intake?.stories ?? null
   const here = `${state ?? 'describing'}:${view.intake?.round ?? ''}:${listed?.version ?? ''}`
   const pressed = pressedAt === here
-  const press = () => setPressedAt(here)
-  const unpress = () => setPressedAt(undefined)
+  /**
+   * A press of THIS window's, not yet answered. Every window hears the refusal of another's: only the
+   * one that pressed may press again by itself, or a second window would say yes for them.
+   */
+  const awaited = useRef(false)
+  const press = () => {
+    awaited.current = true
+    setPressedAt(here)
+  }
+  const unpress = () => {
+    awaited.current = false
+    setPressedAt(undefined)
+  }
   const [text, setText] = useState('')
   const [notice, setNotice] = useState<Notice>()
   const renewed = useRef(false)
@@ -109,16 +120,24 @@ export function Describing({
   const handed = useRef(false)
   /** "Name it yourself": no names are asked for after that. */
   const selfNamed = useRef(false)
-  /** The press made last on a round or on the list, made again with what the page holds now. */
+  /**
+   * The press made last on the round or the list on screen, made again with what the page holds now;
+   * null when there is none. Theirs to set (`questions.tsx`, `stories.tsx`), and to clear as it moves on.
+   */
   const again = useRef<(() => void) | null>(null)
   const lastTaken = useRef<string[]>([])
   const blueprints = useRef<Schemas['BlueprintList'] | undefined>(undefined)
   /** Where the conversation is now, for work that finishes after a render has passed. */
   const stateNow = useRef(state)
   stateNow.current = state
-  /** Once there is a list, going on without it is theirs to choose: never done for them. */
-  const hasList = useRef(false)
-  hasList.current = listed !== null && !listed.agreed
+  /** Once they have answered or have a list, going on without it is theirs to choose: never done for them. */
+  const begun = useRef(false)
+  begun.current = state === 'questions' || (listed !== null && !listed.agreed)
+  // The screen moved on: what was pressed on the last one is over, and what was said of it.
+  useEffect(() => {
+    awaited.current = false
+    setNotice((said) => (said?.then === 'choose' ? undefined : said))
+  }, [here])
   /** No such conversation, or another person's (the final review): said, never a blank page. */
   const [missing, setMissing] = useState(false)
 
@@ -208,7 +227,7 @@ export function Describing({
       timeZone,
       refusal.kind === 'refused' ? refusal.limit?.resetsAt : undefined,
     )
-    const then = hasList.current ? 'choose' : said.then
+    const then = begun.current ? 'choose' : said.then
     show({ ...said, then }, { ...report, operation })
     return then
   }
@@ -310,12 +329,14 @@ export function Describing({
       !['describing', 'questions', 'stories', 'naming'].includes(at)
     )
       return
+    const mine = awaited.current
     unpress()
     // The blueprint, which the person never sees, renews nothing: Make it falls back to the
     // list's first. Renewing for it could meet a limit, and say so, for nothing (the final
     // review).
     if (halted === 'blueprint') return
-    if (RENEWABLE.has(refusal.code) && !renewed.current) {
+    const shared = at === 'questions' || at === 'stories'
+    if (RENEWABLE.has(refusal.code) && !renewed.current && (mine || !shared)) {
       renewed.current = true
       void handOver(id).then((ok) => ok && redo(halted))
       return
@@ -324,11 +345,10 @@ export function Describing({
       setNotice({
         words: words.describe.waitingOnAdmin,
         reference: refusal.reference,
-        then: hasList.current ? 'choose' : 'naming',
+        then: begun.current ? 'choose' : 'naming',
       })
-      if (hasList.current) return
-      const state = view.conversation?.state
-      if (state === 'describing' || state === 'questions')
+      if (begun.current) return
+      if (view.conversation?.state === 'describing')
         void post(id, () => ours.intake(id, { skip: true }), 'intake')
       return
     }
@@ -377,7 +397,11 @@ export function Describing({
                 onClick={() => {
                   setNotice(undefined)
                   if (id === undefined) void carryOn()
-                  else if (!handed.current) void read(id)
+                  else if (state === 'questions' || state === 'stories') {
+                    // Asked for by them: a key that has ended may be renewed for it.
+                    renewed.current = false
+                    again.current?.()
+                  } else if (!handed.current) void read(id)
                   else redo(halted)
                 }}
               >
@@ -444,11 +468,15 @@ export function Describing({
           if (id === undefined) return
           setNotice(undefined)
           press()
-          void post(
-            id,
-            () => ours.intake(id, enough ? { enough, answers } : { answers }),
-            'intake',
-          )
+          const round = intake.round ?? 1
+          ours
+            .intake(id, enough ? { round, enough, answers } : { round, answers })
+            .catch((error: unknown) => {
+              // Another window answered it: the next round is on its way, and nothing failed.
+              if (error instanceof OurRefusal && error.code === 'QUESTIONS_CHANGED')
+                return unpress()
+              failed(error, 'intake')
+            })
         }}
       />
     )

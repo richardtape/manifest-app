@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
@@ -18,6 +19,7 @@ import { guard } from './guard.js'
 import {
   agreedList,
   intakeOf,
+  listTalkOf,
   pendingCorrection,
   planOf,
   type Said,
@@ -216,7 +218,10 @@ export function registerPlan(
     const text = await asked(conversation, () =>
       authoring.readStories(token, projectId, commitSha),
     )
-    return text === null ? null : readStoriesMarkdown(text)
+    const stories = text === null ? null : readStoriesMarkdown(text)
+    return stories === null
+      ? null
+      : { stories, hash: createHash('sha256').update(text!).digest('hex') }
   }
 
   /** What the page is told of a plan being written; `answering`, that a model began to answer. */
@@ -450,7 +455,7 @@ export function registerPlan(
             settled: settledOf(read),
             asked: piece.asked,
             knowledge: knowledgePack,
-            stories: list,
+            stories: list?.stories ?? null,
             since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
             ...(printed === null ? {} : { printed }),
             // m167: [Take it out]'s change names its attribute, for the planner to know, never to write.
@@ -464,11 +469,13 @@ export function registerPlan(
         const now = store.getConversation(conversation.id, conversation.personId)
         if (now?.state !== 'planning') return undefined
         const { title, ...plan } = change
-        keep(plan)
+        keep(list === null ? plan : { ...plan, storiesFrom: list.hash })
         store.setState(conversation.id, 'planning', { title })
         return 'plan-ready' as const
       }
       begin()
+      const agreed = agreedList(intake)
+      const talk = listTalkOf(store, conversation.id)
       const plan = await spending(token, () =>
         writePlan(planner, {
           description: conversation.description,
@@ -477,7 +484,16 @@ export function registerPlan(
           skipped: intake.skipped,
           knowledgePack,
           tree: paths,
-          stories: agreedList(intake),
+          stories: agreed,
+          ...(agreed !== null
+            ? {}
+            : {
+                said: {
+                  lines: talk.kept.map(({ text }) => text),
+                  removed: talk.removed,
+                  wrong: talk.wrong,
+                },
+              }),
           ...(previous !== null && correction !== undefined
             ? { previous: previous.plan, correction }
             : {}),
@@ -601,12 +617,12 @@ export function registerPlan(
             { at: dayOf(now()), words: piece.asked.join(' ') },
           )
           message = `The change we agreed: ${conversation.title}`
-          // Edited by hand since it was planned: left as they made it.
-          if (
-            stories !== null &&
-            (await listAt(conversation, token, project.id, commitSha, paths)) === null
-          )
-            stories = null
+          // Not the file it was planned from: edited by hand since, and left as they made it.
+          const file =
+            stories === null
+              ? null
+              : await listAt(conversation, token, project.id, commitSha, paths)
+          if (file === null || file.hash !== latest.plan.storiesFrom) stories = null
         }
         const committed = await asked(conversation, () =>
           authoring.commitPlan(

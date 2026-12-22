@@ -62,6 +62,7 @@ const understanding: Ask = (model) =>
     asked: [],
     restatement: null,
     wrong: [],
+    list: [],
   })
 const naming: Ask = (model) => suggestNames(model, theirs, [`${MODELS}-page`])
 const blueprint: Ask = (model) =>
@@ -97,6 +98,7 @@ const listing: Ask = (model) =>
     wrong: [],
     kept: [],
     removed: [],
+    list: [],
   })
 const revising: Ask = (model) =>
   reviseStories(model, {

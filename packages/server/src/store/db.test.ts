@@ -1503,4 +1503,38 @@ describe('the migration (version 15: the list to agree)', () => {
       expect(dumpAll(file)[table]).toBe(before[table])
     expect(store.setState('c-1', 'stories').state).toBe('stories')
   })
+
+  it('a conversation in any state of version 14 is as it was, each with its messages', () => {
+    const file = v14File()
+    const states =
+      'describing questions naming making planning plan-ready agreed building built paused failed set-aside'
+    execOn(
+      file,
+      states
+        .split(' ')
+        .map(
+          (state) =>
+            `insert into conversations values ('${state}', '${ALICE.id}', 'p-1', 'T', '${state}', 'd', 't', 't', null);
+             insert into messages values ('${state}', 1, 'we', '{}', 't');`,
+        )
+        .join('\n'),
+    )
+    const before = dumpAll(file)
+    openStore(file).close()
+    const after = dumpAll(file)
+    for (const table of ['conversations', 'messages'])
+      expect(after[table]).toBe(before[table])
+  })
+
+  it('an upgrade that would break a reference is undone whole: the file is as it was', () => {
+    const file = v14File()
+    execOn(
+      file,
+      `pragma foreign_keys = off; insert into messages values ('nobody', 1, 'we', '{}', 't');`,
+    )
+    const before = dumpAll(file)
+    expect(() => openStore(file)).toThrow('broke a reference')
+    expect(dumpAll(file)).toEqual(before)
+    expect(pragmaOf(file, 'user_version')).toBe(14)
+  })
 })

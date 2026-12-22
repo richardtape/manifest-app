@@ -387,7 +387,7 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 
 **Before this is merged, or before anything is measured with it:**
 1. The Sol baseline is read, and its understanding saved (Task 1 Step 5): the new flow does not store what the old one did.
-2. **Task 8 Step 1.** `scripts/walk/making.ts`, which the benchmark makes its apps with, does not know the state `stories`. It would wait there until it gives up.
+2. *(Done since: `scripts/walk/making.ts`, which the benchmark makes its apps with, reads the list.)*
 3. The store goes to version 15 the first time a merged server opens it. A copy of `app.sqlite` first: an older server cannot read a conversation at its list.
 
 **For Rich, words he has not seen:**
@@ -398,17 +398,27 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 
 **Where the plan was departed from, and why:**
 - `worthAsking` is also given how many were asked (its own rule needs it), and a question dropped because the reader could not be had is recorded as `unread`.
-- With seven asked and no second reader, all three questions are asked, as the test the plan names says. So up to ten can be asked unread, not eight.
 - A guess over 120 characters is refused with the reason, not cut by the schema (m189).
 - `writeStories` is also given the lines they took out, or one could come back after *That's not it*. `applyChanges` is given whose words asked, or a line their correction asked for would be saved as *our guess*.
 - `Intake.stories` also holds `removed`, `again` and `sent`: lines we took out, that it was written again, and what they sent and we have not answered, so a failure or a reload loses nothing typed.
+- **The plan contradicts itself on questions nobody has read.** Task 2's test asks all three after seven; the Global Constraint says none unread after the eighth. The constraint won (`manifest-coord`, after the review): one more is asked after seven, none after eight, and the rest are kept as `unread`.
 - *That's not it* is taken with every line left out. The plan refuses it, but someone who struck them all is just who should be asked what we got wrong.
 - Once there is a list, a day's limit or an administrator's wait **offers** *Name it yourself* and never does it for them, as it does before one. Taken, the list is not agreed, and the plan is written as today's is.
 - Unsent edits outlive another window's change only where the line still says the same, not by its number alone: a list written again uses the numbers for other lines.
 - A plan's `stories` and `storyMarks` are optional, not defaulted, so a plan with no list is as it was. With a list, the plan's model is not shown *What we understood*, which may be what they said was wrong.
 - The file is read again when a change is agreed, and left alone if it was edited by hand since.
 - An address typed in a line, or in *That's not it*, counts as their words for who may be staff.
-- One character changed **inside** a line of `docs/stories.md` still reads back, as it does in `docs/plan.md`; only what breaks its form is null.
 - Task 7's tests were written with its code, not before. Two of its rules were broken on purpose to see their tests go red (the file read again at the agreement, and a fix that never alters the list).
+
+### 2026-12-22, a fresh reviewer read `994a821`: ten findings, all put right
+- **A gap in the plan's own signatures:** `understand` and `writeStories` were not given the list that *That's not it* is about, so *"the last line is backwards"* meant nothing to either. Both now are, as the person had left it, and the writer is told to write again, word for word, every line their words do not touch. Such a line keeps its number and where it came from.
+- A skip took back answers already given to a round whose reading had failed. It keeps them, and once a round is on screen a day's limit offers *Name it yourself* and never does it for them.
+- A second window, hearing the refusal of another's press, repeated its own last one: it could say yes for them. A press is repeated by itself only while its window waits on it.
+- Someone who gave up on the list lost all they had said on it. The lines they typed, what they left out and what they said was wrong now reach the plan, as their words. The list is still not one they agreed to.
+- A line only partly beyond us vanished whole. It is shown beside *"One thing we can't do yet"*, marked *Taken out*, in their words (`couldNot`).
+- Answers name their round, and are refused `409 QUESTIONS_CHANGED` for another: a question's id is only its round's. Nothing is said: the next round is on screen.
+- A word changed by hand **inside** a line of `docs/stories.md` still reads back, so a later change wrote over it. A change now keeps the hash of the file it was planned from, and leaves any other alone. (The file read back is not refused for it: before a change is planned, the words changed by hand are the list as it stands.)
+- *Try again* after a reload failed with a `409` and spent a key. It makes the press that was sent.
+- A separator pasted from a document (U+2028, U+2029) made the list unreadable. It is a line break.
 
 **No gap in the platform's API was met**, so `api-findings.md` has nothing new.

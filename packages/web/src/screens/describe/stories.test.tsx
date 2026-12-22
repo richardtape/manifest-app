@@ -188,6 +188,7 @@ describe('the list', () => {
     changed: [],
     removed: [],
     cannot: [],
+    couldNot: [],
     agreed: false,
     again: false,
     sent: null,
@@ -376,6 +377,16 @@ describe('the list', () => {
     expect(screen.getByRole('status').textContent).toContain(
       "One thing we can't do yet: send you an email. Everything else, we can.",
     )
+  })
+
+  it('their own line that asked for it is beside it, taken out, in their words; nothing else is said to have changed', () => {
+    const mine = 'Read them all on one page, and be emailed when one is late.'
+    show({ version: 2, cannot: ['send an email'], couldNot: [mine] })
+    expect(within(item(mine)).getByText('Taken out')).toBeTruthy()
+    expect(screen.getByText(mine).tagName).toBe('S')
+    expect(
+      screen.queryByText('We changed the marked lines to fit what you told us.'),
+    ).toBeNull()
   })
 
   it('written again after "That’s not it", it says so', () => {

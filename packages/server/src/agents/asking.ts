@@ -74,7 +74,7 @@ export const WORTH_ASKING_PROMPT = [
 /**
  * THE SECOND READER: a separate call, since a model judges its own questions poorly. `theirs` is all
  * they have told us; `asked`, how many questions they have been asked. When its answer cannot be had,
- * the questions stand while fewer than `MOST.unread` were asked, and none does after.
+ * the first of the questions stand, up to the `MOST.unread`th they are asked, and none after it.
  */
 export async function worthAsking(
   model: Model,
@@ -111,12 +111,11 @@ export async function worthAsking(
     )
   } catch (error) {
     if (!(error instanceof ModelError)) throw error
-    return asked < MOST.unread
-      ? { ask: questions, dropped: [] }
-      : {
-          ask: [],
-          dropped: questions.map(({ ask }) => ({ ask, why: 'unread', by: 'us' })),
-        }
+    const room = Math.max(0, MOST.unread - asked)
+    return {
+      ask: questions.slice(0, room),
+      dropped: questions.slice(room).map(({ ask }) => ({ ask, why: 'unread', by: 'us' })),
+    }
   }
   const verdictOf = (id: string) => read.verdicts.find((v) => v.id === id)!.verdict
   const ask: Question[] = []

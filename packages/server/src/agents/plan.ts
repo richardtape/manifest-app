@@ -49,6 +49,8 @@ export const Plan = PlanAnswer.extend({
   changed: z.array(z.enum(ROWS)),
   stories: z.array(Story).nullable().optional(),
   storyMarks: StoryMarks.optional(),
+  /** A change's: which docs/stories.md it was planned from, by its hash. Our server's to read. */
+  storiesFrom: z.string().optional(),
 })
 export type Plan = z.infer<typeof Plan>
 
@@ -139,12 +141,19 @@ export interface PlanInput {
   tree: string[]
   /** What we agreed the app does, a line each; null when there is no list. */
   stories: Story[] | null
+  /**
+   * Their own words on a list they went on without: the lines they typed, those they took out, and
+   * what they said we got wrong. Never that list itself, which they did not agree to.
+   */
+  said?: { lines: string[]; removed: string[]; wrong: string[] }
   correction?: string
   previous?: Plan
 }
 
 export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   const answered = Object.entries(input.answers)
+  const theirs = (title: string, lines: string[] = []) =>
+    lines.length === 0 ? '' : `${title}\n${lines.map((words) => `- ${words}`).join('\n')}`
   // A correction works on the list as the plan it corrects left it.
   const list = input.previous?.stories ?? input.stories
   const parts = [
@@ -159,6 +168,12 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     input.skipped.length === 0 || list !== null
       ? ''
       : `The questions they skipped (assume an answer for each):\n${input.skipped.map((ask) => `- ${ask}`).join('\n')}`,
+    theirs('What they wrote themselves that the app does:', input.said?.lines),
+    theirs('What they said to leave out:', input.said?.removed),
+    theirs(
+      'They read what we understood and said it is wrong, in these words. They are right: where these words differ from anything above, these win.',
+      input.said?.wrong,
+    ),
     `How apps like this are built:\n${input.knowledgePack}`,
     `The files it starts with:\n${input.tree.join('\n')}`,
   ]
@@ -166,6 +181,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   if (correction !== undefined) {
     // Which rows and lines changed last time is ours, not the model's to repeat; the list is above.
     const ours = [
+      'storiesFrom',
       'changed',
       'stories',
       'storyMarks',

@@ -134,6 +134,10 @@ export const askedLine = ({ ask, answer, usual }: Asked) =>
     ? `- ${ask} ${answer}`
     : `- ${ask} (left to us${usual === '' ? '' : `: ${usual}`})`
 
+/** A list with no numbers: what a model says of it is never by one. */
+export const listLines = (list: { about: string; text: string }[]) =>
+  list.map(({ about, text }) => `- (${about}) ${text}`).join('\n')
+
 /**
  * ONE READING OF ALL THEY HAVE SAID, as many times as our server asks for one (`api/intake.ts` holds
  * the rounds). The model proposes; our code drops what was asked before, what we know, and what is
@@ -149,14 +153,19 @@ export async function understand(
     asked: Asked[]
     restatement: string | null
     wrong: string[]
+    /** The list they were reading when they said so, as they had left it. */
+    list: { about: string; text: string }[]
   },
 ): Promise<Understood> {
-  const { description, asked, wrong } = input
+  const { description, asked, wrong, list } = input
   const told = [
     `What they wrote:\n${description}`,
     ...(asked.length === 0
       ? []
       : [`Their answers to our questions:\n${asked.map(askedLine).join('\n')}`]),
+    ...(wrong.length === 0 || list.length === 0
+      ? []
+      : [`What we understood, line by line, as they read it:\n${listLines(list)}`]),
     ...(wrong.length === 0
       ? []
       : [

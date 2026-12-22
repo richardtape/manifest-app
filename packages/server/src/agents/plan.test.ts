@@ -274,6 +274,28 @@ describe('writePlan with no list (named by hand, or begun before there was one)'
     expect(PLAN_PROMPT).toContain(WHAT_WE_KNOW)
   })
 
+  it('has their words on a list they gave up on: the lines they typed, what they left out, and what we got wrong', async () => {
+    const model = scripted({ plan: [WALKTHROUGH] })
+    const plan = await writePlan(model, {
+      ...INPUT,
+      said: {
+        lines: ['My TA marks them.'],
+        removed: ['A leaderboard.'],
+        wrong: ['It is for two sections.'],
+      },
+    })
+    const user = model.calls[0]!.messages[1]!.content
+    for (const words of [
+      'My TA marks them.',
+      'A leaderboard.',
+      'It is for two sections.',
+    ])
+      expect(user).toContain(words)
+    // Never the list they did not agree to.
+    expect(plan).not.toHaveProperty('stories')
+    expect(model.calls[0]!.messages[0]!.content).toBe(PLAN_PROMPT)
+  })
+
   it('a plan stored before there was a list still parses', () => {
     expect(Plan.parse({ ...WALKTHROUGH, changed: ['ai'] })).toEqual({
       ...WALKTHROUGH,

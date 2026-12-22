@@ -17,7 +17,7 @@ const WORDS =
   "A page where students post a response to the week's reading. They shouldn't see anyone else's until they've posted their own. I want to be able to skim them all the night before the seminar. About 200 students."
 
 /** The first reading of their words: nothing asked yet. */
-const FIRST = { description: WORDS, asked: [], restatement: null, wrong: [] }
+const FIRST = { description: WORDS, asked: [], restatement: null, wrong: [], list: [] }
 const UNDERSTOOD = {
   topics: TOPICS.map((topic) => ({ topic, state: 'open' as const })),
   questions: [

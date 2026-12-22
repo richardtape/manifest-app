@@ -116,7 +116,7 @@ agreed() {
   call POST "/api/conversations/$ID/intake-key" "$(cat "$WORK/key")"
   call POST "/api/conversations/$ID/intake" '{}'
   until_state "$ID" '.conversation.state == "questions"' || return 1
-  call POST "/api/conversations/$ID/intake" '{"enough":true,"answers":{"q1":"No"}}'
+  call POST "/api/conversations/$ID/intake" '{"round":1,"enough":true,"answers":{"q1":"No"}}'
   until_state "$ID" '.conversation.state == "stories"' || return 1
   call POST "/api/conversations/$ID/stories" '{"version":1,"changed":{},"removed":[],"added":[]}'
   until_state "$ID" '.conversation.state == "naming"' || return 1

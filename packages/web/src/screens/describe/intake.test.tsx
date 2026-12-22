@@ -502,7 +502,7 @@ describe('the follow-up questions (moment 3)', () => {
     })
     expect(s.called('intake').at(-1)).toEqual([
       'c-1',
-      { answers: { q1: 'No', q2: 'Only the TA' } },
+      { round: 1, answers: { q1: 'No', q2: 'Only the TA' } },
     ])
     expect(screen.getByText(words.steps.understanding)).toBeTruthy()
 
@@ -526,7 +526,10 @@ describe('the follow-up questions (moment 3)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: words.describe.enough }))
     })
-    expect(s.called('intake').at(-1)).toEqual(['c-1', { enough: true, answers: {} }])
+    expect(s.called('intake').at(-1)).toEqual([
+      'c-1',
+      { round: 2, enough: true, answers: {} },
+    ])
     expect(machineryIn(text())).toEqual([])
   })
 })
@@ -544,6 +547,7 @@ describe('the list, before its name', () => {
     changed: [],
     removed: [],
     cannot: [],
+    couldNot: [],
     agreed: false,
     again: false,
     sent: null,
@@ -626,6 +630,128 @@ describe('the list, before its name', () => {
     expect(within(notice).getByText(referenceLine('0000-00E2'))).toBeTruthy()
     await pressed(words.describe.tryAgain)
     expect(s.called('stories')).toHaveLength(2)
+  })
+
+  it('another window’s press meets an ended key: this window, whose own was answered, says nothing for them', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    s.say({ kind: 'step', step: 'stories', state: 'now' })
+    s.say({ kind: 'step', step: 'stories', state: 'done' })
+    s.state(
+      { state: 'stories' },
+      { round: 1, understood: UNDERSTOOD, stories: { ...LISTED, version: 2 } },
+    )
+    const keys = s.called('handIntakeKey').length
+    s.say({ kind: 'step', step: 'understanding', state: 'now' })
+    s.say({ kind: 'step', step: 'understanding', state: 'halted' })
+    s.say({ kind: 'refusal', code: 'INTAKE_KEY_EXPIRED', reference: '0000-00E4' })
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+    expect(s.called('stories')).toHaveLength(1)
+    expect(s.called('handIntakeKey')).toHaveLength(keys)
+    // And Try again, pressed here, has nothing of this window's to make again.
+    await pressed(words.describe.tryAgain)
+    expect(s.called('stories')).toHaveLength(1)
+    expect(s.called('storiesWrong')).toEqual([])
+  })
+
+  it('nor when its own press failed first, on the same list', async () => {
+    const s = stage()
+    await listed(s)
+    await pressed(words.stories.yes)
+    failing(s, 'MODEL_UNREACHABLE', '0000-00E5')
+    failing(s, 'INTAKE_KEY_EXPIRED', '0000-00E6')
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+    expect(s.called('stories')).toHaveLength(1)
+  })
+
+  it('a notice about a list that has moved on goes with it', async () => {
+    const s = stage()
+    await listed(s)
+    failing(s, 'MODEL_UNREACHABLE', '0000-00E7')
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    s.state(
+      { state: 'stories' },
+      { round: 1, understood: UNDERSTOOD, stories: { ...LISTED, version: 2 } },
+    )
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('after a reload, Try again makes the press that was sent, and no key is spent for it', async () => {
+    window.history.pushState({}, '', '/new/c-1')
+    const s = stage()
+    render(<App platform={s.platform} ours={s.ours} />)
+    await waitFor(() => expect(s.sources).toHaveLength(1))
+    s.state(
+      { state: 'stories' },
+      {
+        round: 1,
+        understood: UNDERSTOOD,
+        stories: { ...LISTED, sent: { words: 'For my TAs.', edits: NONE } },
+      },
+    )
+    failing(s, 'MODEL_STALLED', '0000-00E8')
+    await screen.findByRole('alert')
+    await pressed(words.describe.tryAgain)
+    expect(s.called('storiesWrong')).toEqual([
+      ['c-1', { version: 1, words: 'For my TAs.', ...NONE }],
+    ])
+    expect(s.called('intake')).toEqual([])
+    expect(s.called('startIntakeSession')).toEqual([])
+  })
+
+  it('and for a round of questions, the answers that were sent', async () => {
+    window.history.pushState({}, '', '/new/c-1')
+    const s = stage()
+    render(<App platform={s.platform} ours={s.ours} />)
+    await waitFor(() => expect(s.sources).toHaveLength(1))
+    s.state(
+      { state: 'questions' },
+      {
+        round: 1,
+        understood: UNDERSTOOD,
+        asked: [{ ask: Q[0]!.ask, answer: 'No', usual: '' }],
+      },
+    )
+    failing(s, 'MODEL_STALLED', '0000-00E9')
+    await screen.findByRole('alert')
+    await pressed(words.describe.tryAgain)
+    expect(s.called('intake')).toEqual([['c-1', { round: 1, answers: { q1: 'No' } }]])
+    expect(s.called('startIntakeSession')).toEqual([])
+  })
+
+  it('the day’s limit met once they have answered offers a name of their own, and never skips for them', async () => {
+    const limit = refused(409, 'INTAKE_DAILY_LIMIT_REACHED')
+    let starts = 0
+    const s = stage({
+      start: () => (++starts === 1 ? Promise.resolve(STARTED) : Promise.reject(limit)),
+    })
+    await describeAndCarryOn(s)
+    s.state({ state: 'questions' }, { round: 1, understood: UNDERSTOOD })
+    fireEvent.change(screen.getByLabelText(Q[1]!.ask), { target: { value: 'Sam' } })
+    await pressed(words.describe.carryOn)
+    failing(s, 'INTAKE_KEY_EXPIRED', '0000-00EA')
+    const notice = await screen.findByRole('alert')
+    expect(notice.textContent).toMatch(/as many new apps today as one person can/)
+    expect(s.called('intake').filter((c) => 'skip' in (c[1] as object))).toEqual([])
+    expect((screen.getByLabelText(Q[1]!.ask) as HTMLInputElement).value).toBe('Sam')
+    expect(
+      within(notice).getByRole('button', { name: words.describe.nameItYourself }),
+    ).toBeTruthy()
+  })
+
+  it('answers that came too late for their round are no failure: the next round is on screen', async () => {
+    const s = stage()
+    s.ours.intake = (_id, body) =>
+      'round' in body
+        ? Promise.reject(new OurRefusal('QUESTIONS_CHANGED', 409))
+        : Promise.resolve()
+    await describeAndCarryOn(s)
+    s.state({ state: 'questions' }, { round: 1, understood: UNDERSTOOD })
+    await pressed(words.describe.carryOn)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reports).toEqual([])
+    expect(screen.getByRole('button', { name: words.describe.carryOn })).toBeTruthy()
   })
 
   it('a limit met at the list says so and offers a name of their own, and never throws the list away by itself', async () => {
@@ -1760,6 +1886,10 @@ describe('the final review’s findings on moments 3 and 4', () => {
     s.say({ kind: 'step', step: 'understanding', state: 'now' })
     s.say({ kind: 'step', step: 'understanding', state: 'done' })
     s.state({ state: 'questions' }, { round: 1, understood: UNDERSTOOD })
+    // Their own press: only then is a key renewed for it (another window's is another's).
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: words.describe.carryOn }))
+    })
     s.say({ kind: 'step', step: 'understanding', state: 'halted' })
     s.say({ kind: 'refusal', code: 'INTAKE_KEY_EXPIRED', reference: '0000-00D4' })
     await waitFor(() => expect(s.called('handIntakeKey')).toHaveLength(3))
