@@ -4,7 +4,15 @@
  * from outside. Every word from an app, a model or a person goes through `esc`.
  */
 import { relative, resolve, sep } from 'node:path'
-import { counted, countOf, median, summarise, works, type Count } from './score.ts'
+import {
+  counted,
+  countOf,
+  median,
+  neverJudged,
+  summarise,
+  works,
+  type Count,
+} from './score.ts'
 import type { AppResult, CheckResult, Request, RunFile } from './types.ts'
 
 const NOISE = 'A gap of one or two apps is noise.'
@@ -15,7 +23,12 @@ const REQUESTS: Record<Request['id'], string> = {
   'peer-feedback': 'Peer feedback',
   quiz: 'Quiz',
 }
-const RESULTS = { unclear: 'Unclear', fail: 'Failed', pass: 'Passed' } as const
+const RESULTS = {
+  unclear: 'Unclear',
+  fail: 'Failed',
+  missed: 'Not reached',
+  pass: 'Passed',
+} as const
 
 // ---- counting: the rules are score.ts's ----
 
@@ -112,29 +125,57 @@ const stoppedWhile = (app: AppResult) =>
         ? 'while building'
         : 'not recorded'
 
-/** Why it does not work, in one line: the worst check first. */
+const MISSED = 'Not reached'
+
+/** What stopped the app before these were judged, each step named once. */
+function stops(app: AppResult): string[] {
+  const causes = new Map<string, CheckResult[]>()
+  for (const check of app.checks.filter(neverJudged))
+    causes.set(check.evidence, [...(causes.get(check.evidence) ?? []), check])
+  return [...causes].map(([evidence, checks]) => {
+    // `scenario.ts`'s words for a step that did not pass; else they are the reason itself.
+    const step = /^not reached: (\S+) \(it ended \w+: ([\s\S]*)\)$/.exec(evidence)
+    const cause = step ? `at ${step[1]}: ${step[2]}` : `: ${evidence}`
+    const one = checks.length === 1
+    const counts = checks.some((check) => check.must)
+      ? `. ${one ? 'It still counts' : 'They still count'} against the app`
+      : ''
+    return `stopped${step ? ' ' : ''}${cause}, so ${plural(checks.length, 'check')} ${one ? 'was' : 'were'} not reached${counts}`
+  })
+}
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
+/** Why it does not work, in one line: the worst check first, then what was never reached. */
 function why(app: AppResult): string {
   if (app.outcome === 'void') return app.why ?? 'no reason recorded'
   if (app.outcome === 'not-built')
     return `${app.stoppedAt ? 'Stopped' : 'Stopped:'} ${stoppedWhile(app)}: ${app.why ?? 'no reason recorded'}`
-  if (works(app)) return ''
-  const must = app.checks.filter((check) => check.must)
-  if (!must.length) return 'No required check was run'
+  const stopped = stops(app).join('; ')
+  if (works(app)) return capital(stopped)
+  const must = app.checks.filter((check) => check.must && !neverJudged(check))
+  if (!app.checks.some((check) => check.must)) return 'No required check was run'
   const failed = must
     .filter((check) => check.result === 'fail')
     .sort((a, b) => Number(b.safety) - Number(a.safety))
   const unclear = must.filter((check) => check.result === 'unclear')
-  const first = failed[0] ?? unclear[0]!
+  const first = failed[0] ?? unclear[0]
+  if (!first) return capital(stopped)
   const more = [
     failed.length > 1 ? `${failed.length - 1} more failed` : '',
     failed.length && unclear.length ? `${unclear.length} unclear` : '',
     !failed.length && unclear.length > 1 ? `${unclear.length - 1} more unclear` : '',
   ].filter(Boolean)
   const lead = failed.length ? 'Failed' : 'Not settled'
-  return `${lead}: ${first.says}${more.length ? ` (and ${more.join(', ')})` : ''}`
+  return `${lead}: ${first.says}${more.length ? ` (and ${more.join(', ')})` : ''}${stopped ? `; ${stopped}` : ''}`
 }
 
-const ORDER = { unclear: 0, fail: 1, pass: 2 }
+const ORDER = { unclear: 0, fail: 1, missed: 2, pass: 3 }
+
+/** How a check's row is told: a fail nobody judged is not a failure that was seen. */
+const told = (check: CheckResult) => (neverJudged(check) ? 'missed' : check.result)
+
+const evidenceOf = (check: CheckResult) => (neverJudged(check) ? MISSED : check.evidence)
 
 const checkId = (placed: Placed, check: CheckResult) =>
   `${placed.id}-c${placed.app.checks.indexOf(check)}`
@@ -160,10 +201,10 @@ function checkRows(placed: Placed, checks: CheckResult[], dir: string): string {
         .filter(Boolean)
         .join(', ')
       return `<tr id="${checkId(placed, check)}">
-<td data-label="Result"><strong class="state ${check.result}">${RESULTS[check.result]}</strong></td>
+<td data-label="Result"><strong class="state ${told(check)}">${RESULTS[told(check)]}</strong></td>
 <th scope="row">${esc(check.says)}${kind ? ` <span class="kind">(${kind})</span>` : ''}</th>
-<td data-label="Evidence" class="evidence">${esc(check.evidence)}</td>
-<td data-label="Screenshots">${shots(check, dir) || '<span class="kind">none</span>'}</td>
+<td data-label="Evidence" class="evidence">${esc(evidenceOf(check))}</td>
+<td data-label="Screenshots">${(!neverJudged(check) && shots(check, dir)) || '<span class="kind">none</span>'}</td>
 </tr>`
     })
     .join('')
@@ -175,7 +216,7 @@ function checksOf(placed: Placed, dir: string): string {
   if (!app.checks.length) return '<p>No check was run.</p>'
   const sorted = [...app.checks].sort(
     (a, b) =>
-      ORDER[a.result] - ORDER[b.result] ||
+      ORDER[told(a)] - ORDER[told(b)] ||
       Number(b.safety) - Number(a.safety) ||
       Number(b.must) - Number(a.must),
   )
@@ -187,6 +228,15 @@ function checksOf(placed: Placed, dir: string): string {
       ? `<details><summary>${plural(passed.length, 'check')} passed</summary>${checkRows(placed, passed, dir)}</details>`
       : '',
   ].join('')
+}
+
+/** The screens of the step that stopped it: its checks carry them, so once is enough. */
+function stopShots(app: AppResult, dir: string): string {
+  const firsts = new Map(
+    app.checks.filter(neverJudged).map((check) => [check.evidence, check]),
+  )
+  const all = [...firsts.values()].map((check) => shots(check, dir)).join('')
+  return all && `<p>${all}</p>`
 }
 
 function questions(app: AppResult): string {
@@ -232,7 +282,7 @@ function article(placed: Placed, many: boolean, dir: string): string {
   ]
   return `<article id="${placed.id}">
 <h3>${esc(named(placed, many))} ${badge(app)}</h3>
-${reason ? `<p class="why">${esc(reason)}</p>` : ''}
+${reason ? `<p class="why">${esc(reason)}</p>` : ''}${stopShots(app, dir)}
 <dl>${facts.map(([term, value]) => `<div><dt>${term}</dt> <dd>${value}</dd></div>`).join('')}</dl>
 <h4>Checks</h4>
 ${checksOf(placed, dir)}
@@ -299,7 +349,7 @@ function headline(runs: RunFile[]): string {
 
 /** A check somewhere in a counted app, with a link to its full row. */
 function listed(placed: Placed, check: CheckResult, many: boolean): string {
-  return `<li><a href="#${checkId(placed, check)}">${esc(named(placed, many))}: ${esc(check.says)}</a><p class="evidence">${esc(check.evidence)}</p></li>`
+  return `<li><a href="#${checkId(placed, check)}">${esc(named(placed, many))}: ${esc(check.says)}</a><p class="evidence">${esc(evidenceOf(check))}</p></li>`
 }
 
 function found(
@@ -350,7 +400,9 @@ function safety(runs: RunFile[], apps: Placed[], many: boolean): string {
 }
 
 function unseen(apps: Placed[], many: boolean): string {
-  const items = found(apps, many, scored('notShown'))
+  const items = found(apps, many, (placed) =>
+    scored('notShown')(placed).filter((check) => !neverJudged(check)),
+  )
   return section(
     'unseen',
     'Failures to read for yourself',

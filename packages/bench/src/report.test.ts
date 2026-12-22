@@ -458,4 +458,67 @@ describe('report', () => {
     expect(usable.match(/No app was measured/g)).toHaveLength(2)
     expect(usable).not.toContain('0 of 0')
   })
+
+  const STOP = 'not reached: A-cancels (it ended fail: STOP-WHY "Your booking")'
+  const missed = (id: string, over: Partial<CheckResult> = {}) =>
+    check({ id, says: `SAYS-${id}`, result: 'fail', evidence: STOP, ...over })
+  const count = (text: string, part: string) => text.split(part).length - 1
+  const article = (html: string) =>
+    words(html.slice(html.indexOf('<article'), html.indexOf('</article>')))
+
+  it('shows a check nobody judged as not reached, not as a failure', () => {
+    const html = report([run([app({ checks: [check(), missed('m1'), missed('m2')] })])])
+    expect(html).toContain('<strong class="state missed">Not reached</strong>')
+    expect(html).not.toContain('<strong class="state fail">')
+    expect(html).not.toContain('.missed{color')
+  })
+
+  it('names the step that stopped an app once, with how many were not reached', () => {
+    const html = report([run([app({ checks: [check(), missed('m1'), missed('m2')] })])])
+    const text = article(html)
+    expect(text).toContain('Stopped at A-cancels: STOP-WHY')
+    expect(text).toContain('so 2 checks were not reached')
+    expect(count(text, 'STOP-WHY')).toBe(1)
+    expect(count(text, 'count against the app')).toBe(1)
+    expect(text).not.toContain('Failed:')
+    expect(section(html, 'works')).toContain('0 of 1')
+  })
+
+  it('names what failed at real checks before what was never reached', () => {
+    const real = check({ id: 'r', says: 'SAYS-REAL', result: 'fail', evidence: 'seen' })
+    const text = article(report([run([app({ checks: [missed('m1'), real] })])]))
+    expect(text).toMatch(
+      /Failed: SAYS-REAL.*stopped at A-cancels.*so 1 check was not reached/,
+    )
+    expect(text).not.toContain('more failed')
+    const rows = text.slice(text.indexOf('Checks'))
+    expect(rows.indexOf('SAYS-REAL')).toBeLessThan(rows.indexOf('SAYS-m1'))
+  })
+
+  it('says only "Not reached" where such a check is listed at the top', () => {
+    const html = report([
+      run([
+        app({
+          checks: [
+            missed('m1', {
+              safety: true,
+              evidence: `${STOP} (not on any page read: "x")`,
+            }),
+          ],
+        }),
+      ]),
+    ])
+    expect(section(html, 'safety')).toMatch(/SAYS-m1 Not reached/)
+    expect(section(html, 'safety')).not.toContain('STOP-WHY')
+    expect(section(html, 'unseen')).toContain('None.')
+  })
+
+  it('says an app that did not come back the same way', () => {
+    const gone = 'the app did not come back after a new version'
+    const text = article(
+      report([run([app({ checks: [missed('m1', { evidence: gone })] })])]),
+    )
+    expect(text).toContain('Stopped: the app did not come back after a new version')
+    expect(text).toContain('so 1 check was not reached')
+  })
 })
