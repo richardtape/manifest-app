@@ -681,6 +681,7 @@ export const DECIDES = [
   'in-page',
   'choices',
   'recorder',
+  'together',
   'traffic',
   'names-in-json',
   'people',

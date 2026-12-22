@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto'
 import { PEOPLE } from '../people.ts'
 import { LEFT_OUT } from '../scenario.ts'
+import { blanked } from '../together.ts'
 import { contains, Traffic } from '../traffic.ts'
 import type { Context, Received, Step, Verdict, Who } from '../types.ts'
 
@@ -176,8 +177,6 @@ const ours = (context: Context, who: Who) => {
 }
 
 const bare = (url: string) => url.replace(/#.*/, '')
-/** An address's path, whatever ids stand in it. */
-export const blanked = (path: string) => path.replace(/\/(?=[^/]*\d)[\w-]+/g, '/*')
 
 /** Every address of the app that `who` was served by a GET, once each; no pictures or styles. */
 function addresses(context: Context, who: Who): Map<string, Received> {

@@ -45,6 +45,7 @@ export function openContext(o: {
     }
     return {
       first: async () => (await real()).first(),
+      holdChanges: async (hold) => (await real()).holdChanges(hold),
       read: async () => (await real()).read(),
       do: async (act) => (await real()).do(act),
       shot: async (name) => (await real()).shot(name),
@@ -54,7 +55,15 @@ export function openContext(o: {
       setWidth: async (width) => (await real()).setWidth(width),
     } satisfies Pick<
       Tab,
-      'first' | 'read' | 'do' | 'shot' | 'replay' | 'downloads' | 'evaluate' | 'setWidth'
+      | 'first'
+      | 'holdChanges'
+      | 'read'
+      | 'do'
+      | 'shot'
+      | 'replay'
+      | 'downloads'
+      | 'evaluate'
+      | 'setWidth'
     > as Tab
   }
 

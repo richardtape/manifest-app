@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { launchChrome, Report } from '../../../scripts/walk/index.ts'
 import { Tab } from './tab.ts'
+import { Together } from './together.ts'
 import { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
 
@@ -417,9 +418,18 @@ async function person(
   path = '/',
   who: Who = 'studentA',
   login: string | null = null,
+  at = origin,
 ): Promise<Person> {
   const traffic = new Traffic()
-  const tab = await Tab.open({ chrome, who, login, origin, traffic, out, idp: idpHost })
+  const tab = await Tab.open({
+    chrome,
+    who,
+    login,
+    origin: at,
+    traffic,
+    out,
+    idp: idpHost,
+  })
   if (path !== '/') await tab.do({ act: 'open', path })
   return {
     tab,
@@ -447,6 +457,107 @@ const has = (name: string, text: string | null | undefined, ...wanted: string[])
     wanted.every((one) => text?.includes(one)),
     JSON.stringify(text ?? null).slice(0, 300),
   )
+
+// ---- a booking app, for races ----
+
+/** Ways a page may ask for the one slot, 10:15. Each says `Yours` or `Taken` when it is answered. */
+const RACES: Record<string, string> = {
+  'one press': `<button onclick="book()">Book 10:15</button>`,
+  'a two-step confirm': `<button onclick="ask('/api/hold').then(() => { sure.hidden = false })">Book 10:15</button>
+    <p id=sure hidden>Sure? <button onclick="book()">Confirm</button></p>`,
+  'a form post': `<form method=post action=/book><input type=hidden name=at value=10:15><button>Book 10:15</button></form>`,
+  'a page that redraws itself': `<div id=list></div><script>
+      const draw = async () => { await fetch('/api/slots'); list.innerHTML = '<button onclick="book()">Book 10:15</button>' }
+      draw(); setInterval(draw, 700)</script>`,
+}
+
+/** One slot. Whether it is free is looked up, and written a moment later; `unique` settles it. */
+async function slotServer(shape: string, unique: boolean) {
+  const booked: string[] = []
+  const arrived: number[] = []
+  let polls = 0
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const server = http.createServer((request, response) => {
+    const who = cookie(request, 'who') ?? 'nobody'
+    const html = (body: string) =>
+      response.setHeader('content-type', 'text/html').end(
+        `<title>Slots</title><h1>Slots</h1>${body}<p id=said></p><script>
+          const ask = (path) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"at":"10:15"}' }).then((one) => one.text())
+          const book = async () => { said.textContent = await ask('/api/book') }</script>`,
+      )
+    const take = async () => {
+      arrived.push(performance.now())
+      const free = booked.length === 0
+      await pause(30)
+      if (!free || (unique && booked.length)) return 'Taken'
+      booked.push(who)
+      return 'Yours'
+    }
+    if (request.url === '/api/slots') {
+      polls++
+      return void response.end('[]')
+    }
+    if (request.url === '/api/hold') return void response.end('ok')
+    if (request.url === '/api/book') return void take().then((said) => response.end(said))
+    if (request.method === 'POST') return void take().then((said) => html(said))
+    if (who === 'nobody') response.setHeader('set-cookie', `who=${Math.random()}; Path=/`)
+    html(RACES[shape]!)
+  })
+  const at = `http://127.0.0.1:${await listen(server)}`
+  return { server, at, booked, arrived, polls: () => polls }
+}
+
+/** Drawn anew between the look and the press, the button is another: looked at again. */
+async function pressed(tab: Tab, what: string): Promise<string> {
+  for (;;) {
+    const button = new RegExp(`\\[(\\d+)\\] button "${what}`).exec(await tab.read())
+    const answer = await tab.do({ act: 'press', ref: Number(button![1]) })
+    if (!answer.includes('no longer on the page')) return answer
+  }
+}
+
+/** Two people press until the page answers them, the second a good while after the first. */
+async function raceOf(shape: string, unique: boolean, times: number) {
+  const slot = await slotServer(shape, unique)
+  const open = (who: Who) =>
+    Tab.open({
+      chrome,
+      who,
+      login: null,
+      origin: slot.at,
+      traffic: new Traffic(),
+      out,
+    })
+  const tabs = [await open('studentA'), await open('studentB')] as const
+  const twice: boolean[] = []
+  const said: string[] = []
+  const words: string[] = []
+  const gaps: { ours: number[]; theirs: number }[] = []
+  for (let turn = 0; turn < times; turn++) {
+    slot.booked.length = slot.arrived.length = 0
+    await Promise.all(tabs.map((tab) => tab.first()))
+    const together = new Together(['studentA', 'studentB'])
+    const side = async (at: 0 | 1) => {
+      const tab = tabs[at]
+      await tab.holdChanges(together.hold(at))
+      if (at) await new Promise((resolve) => setTimeout(resolve, 1500 + 300 * (turn % 3)))
+      for (const what of shape.includes('two-step') ? ['Book', 'Confirm'] : ['Book']) {
+        said.push(await pressed(tab, what))
+        words.push(await tab.read())
+      }
+      together.done(at)
+    }
+    await Promise.all([side(0), side(1)])
+    together.over()
+    await Promise.all(tabs.map((tab) => tab.holdChanges(null)))
+    const { ran, said: how, apartMs } = together.outcome()
+    if (!ran) said.push(`NOT RUN: ${how}`)
+    twice.push(slot.booked.length === 2)
+    gaps.push({ ours: apartMs, theirs: Math.abs(slot.arrived[0]! - slot.arrived[1]!) })
+  }
+  slot.server.close()
+  return { twice, said, words, gaps }
+}
 
 const groups: Record<string, () => Promise<void>> = {
   async 'the first page'() {
@@ -973,6 +1084,83 @@ const groups: Record<string, () => Promise<void>> = {
     server.close()
     has('an app that is gone is told of', await tab.first(), 'could not be opened')
     report.check('and shows nothing', !(await tab.read()).includes('back again'))
+  },
+  async races() {
+    const all = Object.keys(RACES).flatMap((shape) =>
+      [false, true].map((unique) => ({ shape, unique })),
+    )
+    await Promise.all(
+      all.map(async ({ shape, unique }) => {
+        const { twice, said, words, gaps } = await raceOf(shape, unique, 10)
+        const most = (all: number[]) => Math.max(...all).toFixed(1)
+        const both = twice.filter(Boolean).length
+        report.check(
+          `${shape}, ${unique ? 'a rule that settles it' : 'read, then written'}: booked twice ${both} of 10`,
+          both === (unique ? 0 : 10) &&
+            said.every((one) => one.startsWith('Pressed ')) &&
+            words.filter((one) => /Yours/.test(one)).length === (unique ? 10 : 20),
+          `left at most ${most(gaps.flatMap((one) => one.ours))} ms apart, arrived ${most(gaps.map((one) => one.theirs))} ms; ${said.find((one) => !one.startsWith('Pressed ')) ?? words.find((one) => !/Yours|Taken/.test(one)) ?? said.at(-1)}`,
+        )
+      }),
+    )
+  },
+  async 'a change that waits'() {
+    const slot = await slotServer('a page that redraws itself', true)
+    const { tab } = await person('/', 'studentA', null, slot.at)
+    const together = new Together(['studentA', 'studentB'])
+    await tab.holdChanges(together.hold(0))
+    const book = () => pressed(tab, 'Book')
+    const from = Date.now()
+    const before = slot.polls()
+    setTimeout(() => together.done(1), 11_000)
+    has('one who waits is answered when it has gone', await book(), 'Yours')
+    report.check(
+      'and not before, though a page settles in 8 s',
+      Date.now() - from > 11_000,
+    )
+    report.check(
+      "the page's own reads go on meanwhile",
+      slot.polls() - before > 8,
+      `${slot.polls() - before} reads`,
+    )
+    const { ran, said } = together.outcome()
+    report.check('one alone is no race', !ran && said.includes('alone'), said)
+    // While a form is on its way, Chrome tells nothing of the page it is sent from.
+    const form = await slotServer('a form post', true)
+    const sender = await person('/', 'studentB', null, form.at)
+    const third = new Together(['studentB', 'studentA'])
+    await sender.tab.holdChanges(third.hold(0))
+    setTimeout(() => third.done(1), 12_000)
+    await pressed(sender.tab, 'Book')
+    has('a form that waits long is sent all the same', await sender.tab.read(), 'Yours')
+    form.server.close()
+    // It gives up after a second, as a page may; nobody else has come yet.
+    slot.booked.length = 0
+    const second = new Together(['studentA', 'studentB'])
+    await tab.holdChanges(second.hold(0))
+    await tab.evaluate(`{ const real = fetch
+      window.fetch = (path, o) => real(path, o?.method ? { ...o, signal: AbortSignal.timeout(1000) } : o)
+      addEventListener('unhandledrejection', () => { said.textContent = 'It took too long' }) }`)
+    has('a change the page gave up is waited for no longer', await book(), 'too long')
+    second.over()
+    report.check(
+      'and is not sent, nor counted',
+      slot.booked.length === 0 && second.outcome().said.startsWith('neither'),
+      second.outcome().said,
+    )
+    await tab.holdChanges(null)
+    has('with nothing held it goes at once', await book(), 'Yours')
+    slot.server.close()
+  },
+  async 'a sign-in while changes are held'() {
+    const { tab } = await person('/', 'studentA', 'student')
+    const held: string[] = []
+    await tab.holdChanges(async ({ url }) => {
+      held.push(url)
+      return () => undefined
+    })
+    has('goes through', await tab.do({ act: 'open', path: '/staff' }), 'Signed in')
+    report.check('and is not held', held.length === 0, held.join(', '))
   },
   async 'what hovering opened'() {
     const { tab, ref } = await person('/hover')

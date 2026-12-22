@@ -33,6 +33,7 @@ import {
 } from './in-page.ts'
 import { Choices } from './choices.ts'
 import { Recorder, SETTLE_MS } from './recorder.ts'
+import type { Hold } from './together.ts'
 import type { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
 
@@ -357,6 +358,14 @@ export class Tab {
       const why = await this.#unstick()
       return [did, ...this.#told(), why].filter(Boolean).join(' ')
     }
+  }
+
+  /**
+   * From now on each change the page asks the app for waits for `hold` before it is sent, and
+   * whoever made it waits with it: `do` answers once it has gone and been answered. Null: no more.
+   */
+  holdChanges(hold: Hold | null): Promise<void> {
+    return this.#recorder.holdChanges(hold, this.#o.origin)
   }
 
   /** An expression run in the page, its value returned. */
@@ -1023,8 +1032,13 @@ export class Tab {
   }
 
   async #bound<T>(work: Promise<T>): Promise<T> {
-    const answer = await within(ANSWER_MS, work)
-    if (answer !== LATE) return answer
+    for (;;) {
+      const answer = await within(ANSWER_MS, work)
+      if (answer !== LATE) return answer
+      // While a form is held Chrome tells nothing of the page it is sent from (measured), and a
+      // page may stand still for its answer: that is our doing, and no page that is stuck.
+      if (Date.now() - this.#recorder.heldUntil >= ANSWER_MS) break
+    }
     // It may still fail later, with no one listening.
     work.catch(() => undefined)
     await this.#alive()

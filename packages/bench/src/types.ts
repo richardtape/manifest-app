@@ -70,7 +70,7 @@ export type Step =
   | (Base & { kind: 'check' } & Asks) // the model decides `says`
   | (Base & { kind: 'assert'; run(context: Context): Promise<Verdict> }) // code decides
   | { kind: 'mark'; name: string }
-  | { kind: 'race'; id: string; as: [Who, Who]; goal: string } // both ready, pressed together
+  | { kind: 'race'; id: string; as: [Who, Who]; goal: string } // both at once, their changes let go together
   | { kind: 'redeploy'; id: string }
 
 export interface Request {

@@ -19,6 +19,7 @@
  * app. They hold the password and the signed assertion.
  */
 import type { CdpEvent, Chrome } from '../../../scripts/walk/chrome.ts'
+import type { Hold } from './together.ts'
 import type { Traffic } from './traffic.ts'
 import type { Received, Who } from './types.ts'
 
@@ -89,11 +90,18 @@ export const tokenHeadersIn = (headers: Record<string, string>): string[] =>
     .map((name) => name.toLowerCase())
     .filter((name) => /csrf|xsrf|token|nonce|^authorization$/.test(name))
 
+/** CWL's post back to the app: it holds the signed assertion. */
+const isSignIn = ({ postData }: Paused['request']) =>
+  postData?.includes('SAMLResponse') ?? false
+
 /** An answer that is sent bit by bit and may never end: waiting for its body would hang the page. */
 const streams = (headers: Headers) =>
   /event-stream|ndjson|jsonl|stream\+json|json-seq|x-mixed-replace/i.test(
     header(headers, 'content-type'),
   ) || /^no$/i.test(header(headers, 'x-accel-buffering'))
+
+/** Every answer, before the page has it. */
+const EVERY_ANSWER = { urlPattern: '*', requestStage: 'Response' }
 
 interface Paused {
   requestId: string
@@ -146,6 +154,11 @@ export class Recorder {
   /** Bodies being read, by request, and the document that waits for each. */
   #reading = new Map<string, string>()
   #moved = Date.now()
+  #page = ''
+  /** What a change waits for before it is sent; and those that wait, to be told when given up. */
+  #hold: Hold | null = null
+  #held = new Map<string, AbortController>()
+  #heldUntil = 0
 
   private constructor(options: RecorderOptions) {
     this.#o = options
@@ -158,6 +171,7 @@ export class Recorder {
       { targetId: options.targetId, flatten: true },
     )
     recorder.#sessions.add(sessionId)
+    recorder.#page = sessionId
     // A page that moved on takes its requests with it: a command on one then fails, harmlessly.
     options.chrome.on((event) => void recorder.#on(event).catch(() => undefined))
     const send = (method: string, params = {}) =>
@@ -166,9 +180,7 @@ export class Recorder {
     // So that what is served is seen.
     await send('Network.setCacheDisabled', { cacheDisabled: true })
     await send('Network.setBypassServiceWorker', { bypass: true })
-    await send('Fetch.enable', {
-      patterns: [{ urlPattern: '*', requestStage: 'Response' }],
-    })
+    await send('Fetch.enable', { patterns: [EVERY_ANSWER] })
     await send('Target.setAutoAttach', {
       autoAttach: true,
       waitForDebuggerOnStart: true,
@@ -177,12 +189,32 @@ export class Recorder {
     return recorder
   }
 
-  /** Waits until nothing has been on its way for 500 ms; false when it gave up after `ms`. */
+  /** When a change was last held back: now, if one is. */
+  get heldUntil(): number {
+    return this.#held.size ? Date.now() : this.#heldUntil
+  }
+
+  /** Each POST, PUT, PATCH or DELETE to `origin` waits for `hold`, all else goes at once. */
+  async holdChanges(hold: Hold | null, origin: string): Promise<void> {
+    this.#hold = hold
+    const asked = { urlPattern: `${origin}/*`, requestStage: 'Request' }
+    await this.#o.chrome.send(
+      'Fetch.enable',
+      { patterns: hold ? [EVERY_ANSWER, asked] : [EVERY_ANSWER] },
+      this.#page,
+    )
+  }
+
+  /**
+   * Waits until nothing has been on its way for 500 ms; false when it gave up after `ms`, the
+   * time a change was held not counted: whoever holds it lets it go.
+   */
   async settled(ms = SETTLE_MS): Promise<boolean> {
-    const from = Date.now()
+    let from = Date.now()
     this.#moved = from
     while (Date.now() - from < ms) {
       await sleep(25)
+      if (this.#held.size) from = this.#moved = Date.now()
       const waiting = [...this.#inFlight.keys(), ...this.#reading.keys()].some(
         (id) => !this.#background.has(id),
       )
@@ -260,6 +292,7 @@ export class Recorder {
       case 'Network.loadingFinished':
       case 'Network.loadingFailed':
         this.#done(id)
+        this.#held.get(id)?.abort()
         // The page has given up on it, or has it: whatever is still being read, nobody waits for.
         this.#reading.delete(id)
         if (open) {
@@ -304,6 +337,8 @@ export class Recorder {
     send: <T>(name: string, args?: object) => Promise<T>,
   ): Promise<void> {
     const { requestId, networkId, request, responseStatusCode: status } = paused
+    if (status === undefined && paused.responseErrorReason === undefined)
+      return this.#leaves(paused, send)
     const at = Date.now()
     if (networkId) this.#met.add(networkId)
     const reading = networkId ?? requestId
@@ -319,9 +354,7 @@ export class Recorder {
           method: request.method,
           status,
           at,
-          requestBody: request.postData?.includes('SAMLResponse')
-            ? null
-            : (request.postData ?? null),
+          requestBody: isSignIn(request) ? null : (request.postData ?? null),
           requestType: header(fromObject(request.headers), 'content-type') || null,
           tokenHeaders: tokenHeadersIn(request.headers),
           headers: lines(headers),
@@ -375,6 +408,24 @@ export class Recorder {
         ? send('Fetch.continueRequest', { requestId })
         : send('Fetch.failRequest', { requestId, errorReason: 'TimedOut' }))
     }
+  }
+
+  /** A request that is about to leave: only asked of us while changes are held. */
+  async #leaves(
+    { requestId, networkId = requestId, request }: Paused,
+    send: <T>(name: string, args?: object) => Promise<T>,
+  ): Promise<void> {
+    const { method, url, postData = null } = request
+    let left: Awaited<ReturnType<Hold>> | undefined
+    if (this.#hold && /^(POST|PUT|PATCH|DELETE)$/.test(method) && !isSignIn(request)) {
+      const gone = new AbortController()
+      this.#held.set(networkId, gone)
+      left = await this.#hold({ method, url, body: postData }, gone.signal)
+      this.#held.delete(networkId)
+      this.#heldUntil = Date.now()
+    }
+    await send('Fetch.continueRequest', { requestId })
+    left?.(performance.now())
   }
 
   /** A stream read by `fetch`: Chrome hands over what has come, then each piece as it comes. */

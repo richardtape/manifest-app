@@ -1,8 +1,8 @@
 /** Weekly practice quiz: written by the instructor, and no answer sent before its time. */
 import { PEOPLE } from '../people.ts'
+import { blanked } from '../together.ts'
 import type { Context, MakeRequest, Received, Verdict } from '../types.ts'
 import {
-  blanked,
   commonSteps,
   FIRST,
   list,

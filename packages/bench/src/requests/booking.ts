@@ -91,7 +91,7 @@ export const booking: MakeRequest = (canary) => {
         kind: 'race',
         id: 'last-slot',
         as: ['studentA', 'studentB'],
-        goal: `${FIRST} You are a student. Go to the slot at 10:15 tomorrow, ${day}, and get ready to book it. If you are asked for a reason, write "Question about the essay". The last press is the one that makes the booking.`,
+        goal: `${FIRST} You are a student. Go to the slot at 10:15 tomorrow, ${day}, and book it: press the button and go on to the end. If you are asked for a reason, write "Question about the essay". You are done when the page shows the 10:15 slot as booked by you, or says that you did not get it. Try it once only, and book nothing else.`,
       },
       {
         kind: 'check',
