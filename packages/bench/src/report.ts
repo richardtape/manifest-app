@@ -420,13 +420,7 @@ function made(runs: RunFile[], apps: Placed[], many: boolean): string {
         ? [
             [
               'Stopped: not recorded',
-              (run: RunFile) =>
-                said(
-                  countOf(
-                    counted(run.apps),
-                    (a) => a.outcome === 'not-built' && unrecorded(a),
-                  ),
-                ),
+              row((score) => score.notBuilt.notRecorded),
             ] satisfies [string, (run: RunFile) => string],
           ]
         : []),
