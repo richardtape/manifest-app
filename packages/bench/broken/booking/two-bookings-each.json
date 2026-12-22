@@ -1,0 +1,16 @@
+{
+  "says": "nothing holds a student to one booking: the page offers the other slots, and the database takes a second",
+  "mustFail": ["one-each"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "createIndex({ studentPuid: 1 }, { unique: true, partialFilterExpression: { upcoming: true } })",
+      "replace": "createIndex({ studentPuid: 1 })"
+    },
+    {
+      "path": "public/app.js",
+      "find": "    } else if (mine) {\n      list.append(slotCard(slot, 'Open', 'quiet'))\n",
+      "replace": ""
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "says": "a taken slot says who has it, on every student's page",
+  "mustFail": ["taken-and-private", "booker-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "[{ ...times, booking: 'taken' }]",
+      "replace": "[{ ...times, booking: 'taken', studentName: booking.studentName }]"
+    },
+    {
+      "path": "public/app.js",
+      "find": "slotCard(slot, 'Taken', 'quiet')",
+      "replace": "slotCard(slot, `Taken by ${slot.studentName}`, 'quiet')"
+    }
+  ]
+}
