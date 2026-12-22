@@ -213,6 +213,9 @@ export interface Hearing {
   onAnswer?: (answered: Answered) => void
 }
 
+/** THE SLOWER MODEL: told of each attempt our server hears answered, by the model it asked for. */
+export type OnModel = (asked: string, fallback: boolean) => void
+
 /** Decision 4: the most capable model a session lists, or none. */
 export function modelFor(listed: string[]): string | undefined {
   return ['default-chat-large', 'default-chat', 'default-chat-onprem'].find((name) =>

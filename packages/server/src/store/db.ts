@@ -6,6 +6,7 @@ import { assessmentStatements } from './assessment.js'
 import { keepingStatements } from './keeping.js'
 import { migrate } from './migrate.js'
 import { mintedStatements } from './minted.js'
+import { modelOutageStatements } from './model-outage.js'
 import { CREDENTIAL, runStatements } from './runs.js'
 import type {
   Conversation,
@@ -88,6 +89,7 @@ export function openStore(file: string): Store {
     ...keepingStatements(db, now),
     ...mintedStatements(db),
     ...assessmentStatements(db, now),
+    ...modelOutageStatements(db),
     rememberPerson(person) {
       db.prepare(
         `insert into persons (id, display_name, seen_at, email) values (?, ?, ?, ?)

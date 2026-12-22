@@ -28,6 +28,7 @@ import {
   type Answered,
   type Hearing,
   type Model,
+  type OnModel,
 } from './model/client.js'
 import { platformSignIn, type SignIn } from './platform/sign-in.js'
 import { walkthroughModel } from './model/walkthrough.js'
@@ -100,7 +101,8 @@ export function buildServer(
     authoring = platformAuthoring(config.platformOrigin),
     instances = platformInstances(config.platformOrigin),
     source = platformSource(config.platformOrigin),
-    planModel = planModelFor(config),
+    onModel = () => undefined,
+    planModel = planModelFor(config, onModel),
     rounds: roundsOf,
     keeper = idleKeeper,
   }: {
@@ -123,6 +125,8 @@ export function buildServer(
     instances?: DraftOutput
     /** F5b Task 5: the app's files, for Privacy answers, with its own token. */
     source?: Source
+    /** The slower model: told of each attempt a round's or a plan's model answers (`model-watch.ts`). */
+    onModel?: OnModel
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
     planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
@@ -189,7 +193,7 @@ export function buildServer(
         stream: platformStream(config.platformOrigin),
         trace: storeTrace(store),
         now: () => new Date(),
-        modelFor: roundModelFor(config),
+        modelFor: roundModelFor(config, onModel),
         signIn: roundSignInFor(config),
       }))
   )({ store, hub, work, tokens })
@@ -204,7 +208,6 @@ export function buildServer(
     authoring,
     instances,
     planModel,
-    trace: storeTrace(store),
     rounds,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
@@ -318,7 +321,10 @@ export function buildServer(
  * is not ours), hearing each answer. Against the mock, which has no model, the walk-through's
  * answers, heard as answered by what was asked.
  */
-export function roundModelFor(config: Config): RoundDeps['modelFor'] {
+export function roundModelFor(
+  config: Config,
+  onModel: OnModel = () => undefined,
+): RoundDeps['modelFor'] {
   const trimmed = (url: string) => url.replace(/\/+$/, '')
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
@@ -349,7 +355,10 @@ export function roundModelFor(config: Config): RoundDeps['modelFor'] {
       key: session.key,
       model: session.model,
       deadlines: ROUND_DEADLINES,
-      onHeaders,
+      onHeaders(began) {
+        onModel(session.model, began.fallback)
+        onHeaders(began)
+      },
       onAnswer,
       // Minors m60: Stop cuts an answer still streaming.
       signal,
@@ -373,6 +382,7 @@ export function roundSignInFor(config: Config): SignIn {
  */
 export function planModelFor(
   config: Config,
+  onModel: OnModel = () => undefined,
 ): (key: string, model: string, heard?: Hearing) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
@@ -381,6 +391,10 @@ export function planModelFor(
   return (key, model, heard = {}) =>
     openAiCompatible({
       ...heard,
+      onHeaders(began) {
+        onModel(model, began.fallback)
+        heard.onHeaders?.(began)
+      },
       baseUrl: config.modelGateway,
       key,
       model,

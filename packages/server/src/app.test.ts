@@ -131,6 +131,13 @@ describe('readConfig', () => {
       mailFrom: 'Manifest <noreply@example.test>',
     })
   })
+  it('emails the Manifest team only when told where (the slower model, Task 4)', () => {
+    expect(readConfig({})).not.toHaveProperty('teamEmail')
+    expect(readConfig({ MANIFEST_APP_TEAM_EMAIL: ' ' })).not.toHaveProperty('teamEmail')
+    expect(
+      readConfig({ MANIFEST_APP_TEAM_EMAIL: 'manifest-team@example.test' }).teamEmail,
+    ).toBe('manifest-team@example.test')
+  })
   it('writes plans on the model it is told, the capable model unless told otherwise (Task 9; W8: Rich, e2377ab)', () => {
     expect(readConfig({ MANIFEST_APP_PLAN_MODEL: 'capable-chat' }).planModel).toBe(
       'capable-chat',

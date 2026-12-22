@@ -9,7 +9,7 @@ import type { Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
-import { tracedModel, type Trace } from '../runtime/trace.js'
+import { conversationTrace, tracedModel } from '../runtime/trace.js'
 import type { Conversation, Store } from '../store/db.js'
 import { guard } from './guard.js'
 import { intakeOf, pendingCorrection, planOf, type Said } from './intake-state.js'
@@ -111,7 +111,6 @@ export function registerPlan(
     authoring,
     instances,
     planModel,
-    trace,
     rounds,
     now = () => new Date(),
   }: {
@@ -126,8 +125,6 @@ export function registerPlan(
     instances: DraftOutput
     /** The plan's model, by name, on an agent session's key and our own gateway. */
     planModel: (key: string, model: string, heard?: Hearing) => Model
-    /** The slower model: the planner's calls, kept under their conversation's id (it has no run). */
-    trace: Trace
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -135,6 +132,8 @@ export function registerPlan(
   },
 ): Planning {
   const check = guard(config)
+  // The slower model: the planner's calls, kept under their conversation (it has no run).
+  const trace = conversationTrace(store)
   const say = (conversation: Conversation, from: 'person' | 'we', said: Said) =>
     store.addMessage(conversation.id, from, said)
 
@@ -237,11 +236,7 @@ export function registerPlan(
       let smaller = false
       const planner = tracedModel(
         model,
-        // Never a row for a conversation forgotten meanwhile (its app deleted: m144's rule).
-        (entry) => {
-          if (store.conversationById(conversation.id) !== undefined)
-            trace.record(conversation.id, entry)
-        },
+        (entry) => trace(conversation.id, entry),
         (heard) => planModel(session.key, model, heard),
         ({ fallback }) => {
           smaller = fallback

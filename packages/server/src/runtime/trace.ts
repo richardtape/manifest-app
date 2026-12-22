@@ -139,3 +139,16 @@ export function tracedModel(
     },
   }
 }
+
+/**
+ * The trace of the work that has no run, by its conversation's id: never a row for a conversation
+ * forgotten meanwhile (its app deleted: m144's rule).
+ */
+export function conversationTrace(
+  store: Pick<Store, 'conversationById' | 'recordTrace'>,
+): (conversationId: string, entry: TraceEntry) => void {
+  return (conversationId, entry) => {
+    if (store.conversationById(conversationId) !== undefined)
+      store.recordTrace(conversationId, entry)
+  }
+}

@@ -221,3 +221,14 @@ create table if not exists assessment_answers (
   updated_at text not null,
   primary key (project_id, generated_at, key)
 );
+
+-- THE SLOWER MODEL (version 13): our usual model not answering, while it lasts, so a restart emails the
+-- Manifest team no second time (keeping/model-watch.ts). One row at most: a model's name and times, never an
+-- app's, a person's, or the team's address.
+create table if not exists model_outage (
+  id integer primary key check (id = 1),
+  model text not null,
+  since text not null,
+  emailed_at text,                     -- claimed before it is sent; null: not yet, or it never went
+  sending integer not null check (sending in (0, 1))
+);

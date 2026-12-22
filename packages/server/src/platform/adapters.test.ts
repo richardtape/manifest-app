@@ -1024,12 +1024,14 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
       ),
     )
     const heard: string[] = []
+    const onModel = (asked: string, fallback: boolean) =>
+      heard.push(`watch ${asked} ${fallback}`)
     const ask = (model: Model) =>
       model.complete('a', z.object({ said: z.string() }), [
         { role: 'user', content: 'write it' },
       ])
     await ask(
-      roundModelFor(config)(
+      roundModelFor(config, onModel)(
         { key: 'sk-test', baseUrl: config.modelGateway, model: 'default-chat-large' },
         () => heard.push('round answer'),
         new AbortController().signal,
@@ -1037,12 +1039,58 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
       ),
     )
     await ask(
-      planModelFor(config)('sk-test', 'default-chat-large', {
+      planModelFor(config, onModel)('sk-test', 'default-chat-large', {
         onHeaders: ({ fallback }) => heard.push(`plan ${fallback}`),
         onAnswer: () => heard.push('plan answer'),
       }),
     )
-    expect(heard).toEqual(['round true', 'round answer', 'plan true', 'plan answer'])
+    // The privacy answers' model: heard by the watch, whoever else listens.
+    await ask(planModelFor(config, onModel)('sk-test', 'default-chat'))
+    expect(heard).toEqual([
+      'watch default-chat-large true',
+      'round true',
+      'round answer',
+      'watch default-chat-large true',
+      'plan true',
+      'plan answer',
+      'watch default-chat true',
+    ])
+  })
+
+  it('the slower model: the opening questions’ calls are heard by the watch, and traced under their conversation', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: '{"said":"yes"}' } }] })}\n\ndata: [DONE]\n\n`,
+          { headers: { 'x-litellm-attempted-fallbacks': '1' } },
+        ),
+      ),
+    )
+    const keys = createIntakeKeys()
+    keys.put('c-1', {
+      key: 'sk-test-intake',
+      baseUrl: config.modelGateway,
+      model: 'default-chat-large',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    const heard: unknown[] = []
+    await intakeModelFor(config, keys, {
+      onModel: (asked, fallback) => heard.push([asked, fallback]),
+      record: (conversationId, entry) => heard.push([conversationId, entry]),
+    })({ id: 'c-1' }).complete('understanding', z.object({ said: z.string() }), [])
+    expect(heard).toEqual([
+      ['default-chat-large', true],
+      [
+        'c-1',
+        expect.objectContaining({
+          kind: 'model',
+          agent: 'understanding',
+          asked: 'default-chat-large',
+          fallback: true,
+        }),
+      ],
+    ])
+    expect(JSON.stringify(heard)).not.toContain('sk-test-intake')
   })
 
   it("the intake's model waits 60 s for a first word", async () => {

@@ -4,8 +4,10 @@ import {
   ModelError,
   openAiCompatible,
   type Model,
+  type OnModel,
 } from '../model/client.js'
 import { walkthroughModel } from '../model/walkthrough.js'
+import { tracedModel, type TraceEntry } from '../runtime/trace.js'
 import type { Conversation } from '../store/db.js'
 
 /**
@@ -66,7 +68,7 @@ export function createIntakeKeys(): IntakeKeys {
  */
 export function gatedIntakeModel(
   keys: IntakeKeys,
-  make: (key: IntakeKey) => Model,
+  make: (key: IntakeKey, conversationId: string) => Model,
   /** False in mock mode, whose keys carry the document's example time, long past (FE-27). */
   honourExpiry = true,
 ): (conversation: Pick<Conversation, 'id'>) => Model {
@@ -78,7 +80,7 @@ export function gatedIntakeModel(
         keys.drop(conversation.id)
         return Promise.reject(new ModelError('INTAKE_KEY_EXPIRED'))
       }
-      return make(key).complete(agent, schema, messages, check)
+      return make(key, conversation.id).complete(agent, schema, messages, check)
     },
   })
 }
@@ -87,21 +89,37 @@ export function gatedIntakeModel(
  * EACH MODE'S INTAKE MODEL. Through the edge, the platform's gateway with the handed key.
  * Against the mock, which has no model, the walk-through's answers: but still only with a
  * key handed over, so mock mode exercises the whole handover (Decision 7).
+ * THE SLOWER MODEL: a fallback here is counted (`onModel`) and traced (`record`), and says nothing to
+ * the person: Rich's words are the plan's and the building's.
  */
 export function intakeModelFor(
   config: Config,
   keys: IntakeKeys,
+  {
+    onModel = () => undefined,
+    record = () => undefined,
+  }: {
+    onModel?: OnModel
+    record?: (conversationId: string, entry: TraceEntry) => void
+  } = {},
 ): (conversation: Pick<Conversation, 'id'>) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
     return gatedIntakeModel(keys, () => walkthrough, false)
   }
-  return gatedIntakeModel(keys, (key) =>
-    openAiCompatible({
-      baseUrl: config.modelGateway,
-      key: key.key,
-      model: key.model,
-      deadlines: ASKING_DEADLINES,
-    }),
+  return gatedIntakeModel(keys, (key, conversationId) =>
+    tracedModel(
+      key.model,
+      (entry) => record(conversationId, entry),
+      (heard) =>
+        openAiCompatible({
+          ...heard,
+          baseUrl: config.modelGateway,
+          key: key.key,
+          model: key.model,
+          deadlines: ASKING_DEADLINES,
+        }),
+      ({ fallback }) => onModel(key.model, fallback),
+    ),
   )
 }

@@ -1380,10 +1380,6 @@ describe('migrating a file from before a plan said which model wrote it (version
   const plans = (file: string) =>
     JSON.parse(dumpAll(file)['plans'] ?? '[]') as Record<string, unknown>[]
 
-  it('is version 12', () => {
-    expect(VERSION).toBe(12)
-  })
-
   it('opens a version 11 file: every row kept, a plan kept before said of no smaller model, and a new one with its own', () => {
     const { file, id } = v11File()
     const before = dumpAll(file)
@@ -1405,5 +1401,36 @@ describe('migrating a file from before a plan said which model wrote it (version
     })
     store.savePlan(id, { draft: 3 })
     expect(store.latestPlan(id)).toMatchObject({ version: 3, by: null })
+  })
+})
+
+describe('migrating a file from before the usual model was watched (version 13, the slower model)', () => {
+  it('is version 13', () => {
+    expect(VERSION).toBe(13)
+  })
+
+  it('opens a version 12 file: every row kept, the new table made and empty, and one outage kept at a time', () => {
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    const first = openStore(file)
+    first.rememberPerson(ALICE)
+    first.savePlan(first.createConversation(ALICE.id, 'A page').id, { draft: 1 })
+    first.close()
+    execOn(file, 'drop table model_outage; pragma user_version = 12;')
+    const before = dumpAll(file)
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(13)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
+    expect(after['model_outage']).toBe('[]')
+    expect(store.modelOutage()).toBeUndefined()
+    const outage = { model: 'm', since: 's', emailedAt: null, sending: false }
+    store.keepModelOutage(outage)
+    store.keepModelOutage({ ...outage, emailedAt: 'e', sending: true })
+    expect(store.modelOutage()).toEqual({ ...outage, emailedAt: 'e', sending: true })
+    store.endModelOutage()
+    expect(store.modelOutage()).toBeUndefined()
   })
 })

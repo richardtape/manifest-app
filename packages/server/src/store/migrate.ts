@@ -26,11 +26,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   problem kept before has none.
  * - 12: the slower model. `plans` gains `written_by`, `smaller` when the smaller model wrote it; a plan
  *   kept before says nothing.
+ * - 13: the slower model. `model_outage`, our usual model not answering while it lasts, is a new table,
+ *   which `schema.sql` makes.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 12
+export const VERSION = 13
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can

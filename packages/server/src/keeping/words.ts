@@ -136,6 +136,12 @@ export function asksWords(asks: Asks, app: string): { act: string; line: string 
 }
 
 export const mailWords = {
+  /** To the Manifest team (Rich, 2026-12-21, word for word); `since` as the approved words write it, the clock alone. */
+  smallerModel: {
+    subject: 'Manifest is running on its smaller model',
+    body: (since: string) =>
+      `Since ${clockOf(since)}, calls to our usual model have been answered by the smaller one. People can still make apps, more slowly and less well. \`make doctor\` says why. We'll write again tomorrow if it is still so.`,
+  },
   lastLine: {
     owner: (app: string) => `You're getting this because you own ${app} on Manifest.`,
     asked: (app: string) => `You're getting this because you asked us to work on ${app}.`,
