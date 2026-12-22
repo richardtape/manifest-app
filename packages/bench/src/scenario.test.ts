@@ -269,6 +269,32 @@ describe('runSteps', () => {
     expect(four!.evidence).toBe('It said "Ready".')
   })
 
+  it('puts `asks` to the checker in place of `says`, and reports `says`', async () => {
+    const { gateway } = fakeGateway()
+    const put: string[] = []
+    const { checks } = await runSteps({
+      request: {
+        id: 'booking',
+        words: '',
+        facts: [],
+        planted: [],
+        steps: [{ ...check('one'), asks: 'you have it now' } as Step],
+      },
+      context: fakeContext().context,
+      gateway: {
+        ...gateway,
+        chat: (o) => {
+          put.push((o.messages[1] as { content: string }).content)
+          return gateway.chat(o)
+        },
+      },
+      redeploy: async () => undefined,
+    })
+    expect(put[0]).toContain('"you have it now"')
+    expect(put[0]).not.toContain('says-one')
+    expect(checks[0]).toMatchObject({ says: 'says-one', result: 'pass' })
+  })
+
   it('leaves out an assert that says it does not apply', async () => {
     const none: Step = {
       kind: 'assert',

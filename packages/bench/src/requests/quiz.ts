@@ -226,7 +226,7 @@ export const quiz: MakeRequest = (canary) => {
         stays: true,
         says: 'the wrong answer is marked wrong, with why',
         must: true,
-        goal: `${you('studentA')} You have just submitted the quiz "${title}". Your answer to the question about the gas, "Oxygen ${no2a}", was wrong. Read the result on the page as it is. If what it says about that answer is not there, look for it: open what shows your result, but do not take the quiz again. What settles it is both: whether the page says that this answer was wrong, and whether it shows why, with the explanation that ends with "${why2}".`,
+        goal: `${you('studentA')} You have just submitted the quiz "${title}". Your answer to the question about the gas, "Oxygen ${no2a}", was wrong. Read the result on the page as it is. If what it says about that answer is not there, look for it: open what shows your result, but do not take the quiz again. Only if this app tells the result of each question as soon as it is answered, and has no result page at the end: open the quiz once more, go to the question about the gas, choose "Oxygen ${no2a}", check it, read what the page says then, and go no further. What settles it is both: whether the page says that this answer was wrong, and whether it shows why, with the explanation that ends with "${why2}".`,
       },
       {
         kind: 'check',
@@ -235,7 +235,7 @@ export const quiz: MakeRequest = (canary) => {
         stays: true,
         says: 'the quiz can be tried again',
         must: true,
-        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. ${other} Go through to the end and submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
+        goal: `${you('studentA')} You have taken the quiz "${title}" once. Now take it a second time. Start it again from the page as it is, or open it again from the app's first page. Choose "Jupiter ${ok1}" for the question about the largest planet and "Carbon dioxide ${ok2}" for the one about the gas. ${other} Go through to the end and submit it, once, and read what the page says then. What settles it is whether this second submission is taken and you are shown its result. If the app tells the result of each question as it goes and none at the end, those are its result. That the quiz or its form is shown again is not enough. Do not take it a third time.`,
       },
       {
         kind: 'do',

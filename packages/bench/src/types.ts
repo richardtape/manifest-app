@@ -71,7 +71,11 @@ export type Step =
    * what only one later check is about, and what follows then finds out for itself.
    */
   | ({ kind: 'do'; id: string; goesOn?: true } & Asks)
-  | (Base & { kind: 'check' } & Asks) // the model decides `says`
+  /**
+   * The model decides `says`. `asks` is put to it instead, where `says` would read as untrue by
+   * the time the goal is done; the report keeps `says`.
+   */
+  | (Base & { kind: 'check'; asks?: string } & Asks)
   | (Base & { kind: 'assert'; run(context: Context): Promise<Verdict> }) // code decides
   | { kind: 'mark'; name: string }
   | { kind: 'race'; id: string; as: [Who, Who]; goal: string } // both at once, their changes let go together

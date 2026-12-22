@@ -136,7 +136,7 @@ export async function runSteps(o: {
         shots,
       }
     if (step.kind === 'check') {
-      const verdict = await use(step, step.as, step.goal, step.says)
+      const verdict = await use(step, step.as, step.goal, step.asks ?? step.says)
       if (came) verdict.evidence += ` (the race "${id}": ${came.said})`
       return verdict
     }

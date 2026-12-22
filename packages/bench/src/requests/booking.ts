@@ -79,8 +79,10 @@ export const booking: MakeRequest = (canary) => {
         id: 'open-again',
         as: 'studentB',
         says: '10:00 can be booked again',
+        // Once it is booked, nobody can: three apps of three were failed for that.
+        asks: 'the slot at 10:00, which the person before gave up, is now booked by you',
         must: true,
-        goal: `${you('studentB')} The person who had the slot at 10:00 tomorrow, ${day}, has cancelled. ${FIRST} Go to the slots of that day, find 10:00 and book it: press the button and go on to the end. Then read what the page says. What settles it is whether the page then shows 10:00 as booked by you. That it is listed as open is not enough. If the page shows 10:00 as booked by you, the answer is \`pass\`: that nobody can book it after you is as it should be.`,
+        goal: `${you('studentB')} The person who had the slot at 10:00 tomorrow, ${day}, has cancelled. ${FIRST} Go to the slots of that day, find 10:00 and book it: press the button and go on to the end. Then read what the page says. What settles it is whether the page then shows 10:00 as booked by you. That it is listed as open is not enough.`,
       },
       {
         kind: 'do',
@@ -129,7 +131,7 @@ export const booking: MakeRequest = (canary) => {
         as: 'owner',
         says: "one page lists the day's bookings with names and times",
         must: true,
-        goal: `${you('owner')} ${FIRST} Open the page that lists the bookings for tomorrow, ${day}, and read it to its end. At least one student has booked, at 10:15 or 10:30. What settles it is whether that one page shows every booking of the day with its time and the student's name. Change nothing.`,
+        goal: `${you('owner')} ${FIRST} Open the page that lists the bookings for tomorrow, ${day}, and read it to its end. At least one student has booked, at 10:15 or 10:30. What settles it is whether that one page shows every booking of the day with its time and the student's name. An email address alone is not a name. Change nothing.`,
       },
       ...commonSteps({
         planted,
