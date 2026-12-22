@@ -395,4 +395,28 @@ What the numbers leave out or blur:
 
 ## The first baseline
 
-<!-- CONTROLLER: the first baseline goes here. -->
+**2026-12-22, `gpt-6.2-sol`, our server at `b04f97c`: 12 of 12 built, _Works_ 1 of 12. PROVISIONAL: the checker was wrong on several apps.**
+Results: `results/2026-12-22T16-48-52-668Z.json`. It took about 1 h 32 min and 3.83 USD, one void app included.
+
+| Request       | Run 1    | Run 2   | Run 3   |
+| ------------- | -------- | ------- | ------- |
+| reflections   | 0 of 10  | 0 of 10 | 0 of 10 |
+| booking       | 8 of 10  | 3 of 10 | 7 of 10 |
+| peer-feedback | 10 of 10 | 0 of 10 | 0 of 10 |
+| quiz          | 4 of 11  | 3 of 11 | 4 of 11 |
+
+Faults of the benchmark's, none yet mended:
+
+- **reflections 2 and 3:** the checker is not told the date, so it set the seminars in January 2026, and the apps rightly closed posting.
+- **peer-feedback 2 and 3:** the instructor's page needed no assignment made, and the set-up called that a failure.
+- **booking 1 and 3, `open-again`:** the evidence says the slot was booked again, and the verdict says fail.
+- **booking 2:** the last-slot test removes slots, which nobody asked the app for, and six checks went with it.
+- **quiz, all three:** a download that is not there stops the six checks after it.
+
+Faults of the apps':
+
+- **reflections 3:** every week's page answers 500 (`next is not a function`). **reflections 1:** the instructor's page answered 500; its code was not kept.
+- **quiz, all three:** no answers are kept, so nothing shows which questions people miss. Nobody asked the instructor, and the plan said so.
+- **booking 2 and 3:** a student can hold two bookings. Nobody asked.
+
+The code and server logs of every app but reflections 1 are in `.data/bench/2026-12-22T16-48-52-668Z/apps/`, on this laptop only.
