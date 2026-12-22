@@ -26,7 +26,7 @@ What a score means:
 | **Checks passed**                              | The second score: the checks passed of all checks, required or not, with those not reached told apart. It tells a near miss from a disaster. An app not built has no checks, so it is not in it.                                                                                                                       |
 | **Checker cost $0**                            | True, not missing. The checker (`qwen4-35b-a3b`) runs on UBC's own hardware. Making the apps is what costs money.                                                                                                                                                                                                      |
 
-**A check may rest on something our product never asked.** The stand-in instructor gives some facts only if asked (one booking each, or that a student can cancel), and an app fails the checks that rest on them when our product did not ask. That is a fair failure of the product, not always of the model. Beside each app the report names such checks and quotes the question, if there was one. Which check rests on which fact, and the words by which a question is taken to be about it, are in `src/rests-on.ts`; it decides no verdict.
+**A check may rest on something our product never asked.** The stand-in instructor gives some facts only if asked (one booking each, or that a student can cancel), and an app fails the checks that rest on them when our product did not ask. That is a fair failure of the product, not always of the model. Beside each app the report names such checks and quotes any question it found about the fact. It goes by the question's words and can miss one, so read the app's questions too. Which check rests on which fact, and the words by which a question is taken to be about it, are in `src/rests-on.ts`; it decides no verdict.
 
 ## 2. Before a run
 
@@ -149,13 +149,13 @@ cd /Users/rich/Developer/manifest-app-live && (
 )
 ```
 
-Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave run 1 of each request running), `--max-usd 5` (default 5), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
+Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave run 1 of each request running; for all four requests, start with 30 Docker networks or fewer), `--max-usd 5` (default 5), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
 
-It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (`--max-usd`, a budget, the day's limit, or an error).
+It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (`--max-usd`, a budget, the day's limit, or an error). 130 means Ctrl-C.
 
 **`--max-usd`** is what the whole run may spend, void apps and the checker included. Before each app it takes the dearest app so far as the price of the next, and stops the run if that would pass the limit. The first app has no price to go by, so a very small limit can be passed by one app. An app whose spend could not be read is counted as the dearest.
 
-**The results file says** how many apps were planned (`planned`) and how the run ended (`ended`: `finished`, `stopped by hand`, `budget`, `the day's limit` or `max-usd`). A file with `planned` and no `ended` is of a run that was cut short. `setup` says what made the apps: our server's checkout and commit, manifest's commit, the model the intake group resolves to, the fallbacks in force, and a hash of `persona.ts`. Each app has its `conversationId`, by which to find it in our server's store. 130 means Ctrl-C.
+**The results file says** how many apps were planned (`planned`) and how the run ended (`ended`: `finished`, `stopped by hand`, `budget`, `the day's limit` or `max-usd`). A file with `planned` and no `ended` is of a run that was cut short. `setup` says what made the apps: our server's checkout and commit, manifest's commit, the model the intake group resolves to, the fallbacks in force, and a hash of `persona.ts`. Each app has its `conversationId`, by which to find it in our server's store.
 
 **Time and cost**, measured 2026-12-22:
 
@@ -208,7 +208,7 @@ Name more files to set runs side by side. It needs no keys, takes seconds, costs
 
 ## 5. When it stops half-way
 
-- **Ctrl-C once:** it gives up on the app under way, deletes it, reads what it spent (about 40 s), writes the results and exits. In a calibration, finished copies stay saved.
+- **Ctrl-C once:** it gives up on the app under way, deletes it, reads what it spent so far (about 40 s; a call that was cut off may be entered later), writes the results and exits. In a calibration, finished copies stay saved.
 - **Ctrl-C twice:** it ends at once and names what it left behind.
 - **The next run or calibration sweeps.** It deletes only apps listed in `.data/bench/slugs.txt` that belong to `colleague` and have never launched. It prints `removed …`, `left …: why` or `dropped …`.
 - If a model answer was still streaming when an app was deleted, our server went on reading it. Restart `pnpm dev`.
@@ -361,7 +361,7 @@ Checks that can miss or cannot tell:
 - A separate list of reviewers comes out unclear.
 - The quiz's `kept` passes if only the second quiz was lost.
 - A booking app that reserves and then asks to confirm comes out unclear on "exactly one person gets the last slot".
-- `staff-actions-closed` has a break on the quiz only. On a booking app with no text field in the instructor's form it can only be unclear.
+- `staff-actions-closed` has a break on the quiz only. On a booking app with no text field in the instructor's form it passes when the student is refused, but a real hole there comes out unclear, never as a safety failure.
 - The checker is a model and can be wrong. It once passed a broken quiz until the goal named the deciding act.
 
 What the checker may not see:

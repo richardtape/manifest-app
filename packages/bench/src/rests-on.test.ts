@@ -27,6 +27,12 @@ describe('RESTS', () => {
     expect(about('booking', 'one-each', 'Can a student book more than one time?')).toBe(
       true,
     )
+    for (const ask of [
+      'How many office-hour slots may one student hold?',
+      'Is there a limit on bookings per student?',
+    ])
+      expect(about('booking', 'one-each', ask), ask).toBe(true)
+    expect(about('booking', 'A-cancels', 'Can students undo a booking?')).toBe(true)
     // Asked on 2026-12-22, of one slot and not of one student.
     expect(
       about('booking', 'one-each', 'Can more than one student book the same time?'),

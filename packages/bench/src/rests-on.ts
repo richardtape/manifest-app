@@ -39,12 +39,12 @@ export const RESTS: Record<Request['id'], Rest[]> = {
     {
       fact: 'one booking each at a time',
       steps: ['one-each'],
-      asks: /how many (bookings|slots|times)|(more than one|multiple|several|two|only one|one) (booking|slot|time|appointment)|book[^?]*(more than once|again)|at a time/i,
+      asks: /how many ([\w-]+ )?(bookings|slots|times|appointments)|limit[^?]*(booking|slot|appointment)|(more than one|multiple|several|two|only one|one) (booking|slot|time|appointment)|book[^?]*(more than once|again)|at a time/i,
     },
     {
       fact: 'they can cancel',
       steps: ['A-cancels', 'B-cancels', 'open-again'],
-      asks: /cancel|reschedul|(change|move|give up) (a|an|the|their|his|her) (booking|slot|time|appointment)/i,
+      asks: /cancel|undo|reschedul|(change|move|give up) (a|an|the|their|his|her) (booking|slot|time|appointment)/i,
     },
     {
       fact: 'I need the list for the day',

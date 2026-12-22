@@ -562,8 +562,9 @@ async function attempt(
     say(`left ${result.slug} for the next run's sweep, if its project was made`)
   }
 
-  // A void app spent money too. After its removal, which ends what may still be answering it,
-  // and also after Ctrl-C.
+  // A void app spent money too, and one stopped by Ctrl-C. Our server may go on reading an
+  // answer that was streaming when the app was removed, and its row can come minutes later: what
+  // is read here is then too little, so the report says "at least" of a run stopped by hand.
   if (!result.spendRead) {
     say('reading what it spent, which takes about 40 s')
     try {

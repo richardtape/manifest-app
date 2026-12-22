@@ -756,6 +756,15 @@ describe('report', () => {
     )
   })
 
+  it('says "at least" of a run stopped by hand: a call cut off may be entered late', () => {
+    const one = { ...run([app()]), planned: 3, ended: 'stopped by hand' as const }
+    expect(section(report([one]), 'cost')).toContain(
+      'The whole run at least $0.20: a call cut off by Ctrl-C may be entered later',
+    )
+    const done = { ...one, ended: 'finished' as const }
+    expect(section(report([done]), 'cost')).toContain('The whole run $0.20')
+  })
+
   it('scores the checks passed of all, and each check by run', () => {
     const checks = (second: Partial<CheckResult>) => [
       check({ id: 'one', says: 'SAYS-ONE' }),
@@ -792,7 +801,7 @@ describe('report', () => {
     const detail = (over: Partial<AppResult>) => article(report([run([app(over)])]))
     const unasked = detail({ checks: [one] })
     expect(unasked).toMatch(
-      /SAYS-ONE-EACH.*rests on “one booking each at a time”.*did not ask about it/,
+      /SAYS-ONE-EACH.*rests on “one booking each at a time”.*We found no question about it; see the questions below/,
     )
     const asked = detail({
       checks: [one],
@@ -801,7 +810,7 @@ describe('report', () => {
     expect(asked).toContain(
       'It asked “How many bookings may a student hold?”, and was told “One”',
     )
-    expect(asked).not.toContain('did not ask about it')
+    expect(asked).not.toContain('We found no question')
     // A set-up that stopped the app may rest on one too.
     expect(detail({ checks: [check({ result: 'fail', evidence: CANCEL })] })).toMatch(
       /A-cancels.*rests on “they can cancel”/,
@@ -813,6 +822,7 @@ describe('report', () => {
     expect(section(report([run([app()])]), 'works')).toContain(
       'Some required checks rest on a fact the instructor gives only if asked',
     )
+    expect(section(report([run([app()])]), 'works')).not.toContain('whether it did')
   })
 
   it('shows which product made the apps, and "not recorded" for an older file', () => {

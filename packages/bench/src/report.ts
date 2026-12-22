@@ -334,7 +334,7 @@ function restsOf(app: AppResult): string {
               `It asked “${ask}”, and was ${answer === null ? 'given no answer' : `told “${answer}”`}.`,
           )
           .join(' ')
-      : 'The product did not ask about it.'
+      : 'We found no question about it; see the questions below.'
     const what = `${failed.join(' and ')} ${failed.length > 1 ? 'rest' : 'rests'} on “${fact}”`
     return [`<li>${esc(capital(what))}. ${esc(came)}</li>`]
   })
@@ -479,7 +479,7 @@ function headline(runs: RunFile[], apps: Placed[], many: boolean): string {
           ),
       ],
       [STUCK, (run) => said(countOf(counted(run.apps), (app) => stuckAt(app) !== null))],
-    ])}<p class="noise">${NOISE}</p>${runs.map((run) => extent(run, runs) + bar(run, runs)).join('')}<p>An app works when every required check passed. Some required checks rest on a fact the instructor gives only if asked (one booking each, or that a student can cancel), so an app can fail them because our product never asked: each app below says which, and whether it did.</p>${stuck.length ? `<h3>${STUCK}</h3><p>These do not count as working. The app may be at fault, or the checker.</p><ul>${stuck.join('')}</ul>` : ''}`,
+    ])}<p class="noise">${NOISE}</p>${runs.map((run) => extent(run, runs) + bar(run, runs)).join('')}<p>An app works when every required check passed. Some required checks rest on a fact the instructor gives only if asked (one booking each, or that a student can cancel), so an app can fail them because our product never asked. Each app below names such checks, and any question we found about the fact: we go by its words, so read the questions too.</p>${stuck.length ? `<h3>${STUCK}</h3><p>These do not count as working. The app may be at fault, or the checker.</p><ul>${stuck.join('')}</ul>` : ''}`,
   )
 }
 
@@ -706,9 +706,13 @@ function medianOf(
 /** Void and not-built apps too. */
 function whole(run: RunFile): string {
   const { usd, unread } = spent(run.apps)
-  return unread
-    ? `at least ${dollars(usd)}: what ${plural(unread, 'app')} spent was not read`
-    : dollars(usd)
+  const missing = [
+    unread ? `what ${plural(unread, 'app')} spent was not read` : '',
+    run.ended === 'stopped by hand'
+      ? 'a call cut off by Ctrl-C may be entered later'
+      : '',
+  ].filter(Boolean)
+  return missing.length ? `at least ${dollars(usd)}: ${missing.join('; ')}` : dollars(usd)
 }
 
 function cost(runs: RunFile[]): string {
