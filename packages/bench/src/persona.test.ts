@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { CheckerDown, type Gateway } from './gateway.ts'
+import { persona } from './persona.ts'
+
+type Body = Parameters<Gateway['chat']>[0]
+/** A gateway whose answers are given in turn, the last one again. */
+function scripted(...answers: unknown[]) {
+  const sent: Body[] = []
+  const gateway: Gateway = {
+    chat: async (body) => {
+      sent.push(body)
+      const next = answers[Math.min(sent.length, answers.length) - 1]
+      if (next instanceof Error) throw next
+      const content = typeof next === 'string' ? next : JSON.stringify({ answers: next })
+      return { message: { content }, usd: 0 }
+    },
+    spent: () => 0,
+    answeredBy: () => [],
+  }
+  return { gateway, sent }
+}
+const WHO = 'You are Test Colleague, CWL login colleague. You are its only instructor.'
+const make = (gateway: Gateway) =>
+  persona({
+    gateway,
+    words: 'I want to put up my times.',
+    facts: ['15-minute slots.', 'They can cancel.'],
+    who: WHO,
+  })
+const free = (id: string, ask = `${id}?`) => ({ id, ask, choices: null })
+const choice = (id: string, ...choices: string[]) => ({ id, ask: `${id}?`, choices })
+const user = (body: Body) => (body.messages[1] as { content: string }).content
+const fine = (answer: string) => ({ answer, note: null })
+const unsaid = { answer: 'You decide.', note: 'facts do not say' }
+
+describe('persona', () => {
+  it('asks with the exact prompt, the person, the words, the facts and the questions', async () => {
+    const { gateway, sent } = scripted({ length: fine('15 minutes.') })
+    const answers = await make(gateway).answer([free('length', 'How long is a slot?')])
+    expect(answers).toEqual({ length: '15 minutes.' })
+    expect((sent[0]!.messages[0] as { content: string }).content).toBe(
+      'You are a university instructor who asked for a web app. Answer each question in one short plain sentence, using only who you are and the facts below. When the facts do not say, answer exactly "You decide." with the note "facts do not say". When a question offers choices, answer with one of them, word for word, only if it agrees with the facts and with what you asked for. If none does, answer null with the note "no choice fits". If the facts do not say which, answer null with the note "facts do not say".',
+    )
+    for (const part of [
+      `Facts about you:\n${WHO}`,
+      'Facts about the app you asked for:\n- ',
+      'I want to put up my times.',
+      '15-minute slots.',
+      'They can cancel.',
+      'How long is a slot?',
+      '"length"',
+    ])
+      expect(user(sent[0]!)).toContain(part)
+    expect(sent[0]!.response_format).toMatchObject({
+      type: 'json_schema',
+      json_schema: {
+        strict: true,
+        schema: {
+          properties: { answers: { required: ['length'], additionalProperties: false } },
+        },
+      },
+    })
+  })
+
+  it('keeps every question in order with its note, across calls', async () => {
+    const { gateway } = scripted(
+      { a: unsaid, b: { answer: null, note: 'no choice fits' } },
+      { c: fine(' Yes ') },
+    )
+    const p = make(gateway)
+    expect(await p.answer([free('a'), choice('b', 'x', 'y')])).toEqual({
+      a: 'You decide.',
+    })
+    expect(await p.answer([choice('c', 'No', 'Yes')])).toEqual({ c: 'Yes' })
+    expect(p.asked).toEqual([
+      { ask: 'a?', choices: null, answer: 'You decide.', note: 'facts do not say' },
+      { ask: 'b?', choices: ['x', 'y'], answer: null, note: 'no choice fits' },
+      { ask: 'c?', choices: ['No', 'Yes'], answer: 'Yes', note: null },
+    ])
+  })
+
+  it.each(['yes', 'Yes.', 'Yes, please', 'You decide.'])(
+    'asks once more about the choice "%s" answers, then leaves it blank',
+    async (wrong) => {
+      const { gateway, sent } = scripted(
+        { c: fine(wrong), a: fine('Ann.') },
+        { c: fine(wrong) },
+      )
+      const p = make(gateway)
+      expect(await p.answer([choice('c', 'Yes', 'No'), free('a')])).toEqual({ a: 'Ann.' })
+      expect(sent).toHaveLength(2)
+      expect(user(sent[1]!)).toContain('"c"')
+      expect(user(sent[1]!)).not.toContain('"a"')
+      expect(p.asked[0]).toMatchObject({ answer: null, note: 'no choice fits' })
+    },
+  )
+
+  it.each(['no choice fits', 'facts do not say'])(
+    'leaves blank a choice that comes with the note "%s"',
+    async (note) => {
+      const { gateway, sent } = scripted({ c: { answer: 'Yes', note } })
+      const p = make(gateway)
+      expect(await p.answer([choice('c', 'Yes', 'No')])).toEqual({})
+      expect(sent).toHaveLength(1)
+      expect(p.asked[0]).toMatchObject({ answer: null, note })
+    },
+  )
+
+  it('keeps "facts do not say" for "You decide." only', async () => {
+    const { gateway } = scripted({
+      a: { answer: '15 minutes.', note: 'facts do not say' },
+      b: unsaid,
+    })
+    const p = make(gateway)
+    await p.answer([free('a'), free('b')])
+    expect(p.asked.map((one) => one.note)).toEqual([null, 'facts do not say'])
+  })
+
+  it('takes the choice given the second time', async () => {
+    const { gateway } = scripted({ c: fine('Maybe') }, { c: fine('No') })
+    expect(await make(gateway).answer([choice('c', 'Yes', 'No')])).toEqual({ c: 'No' })
+  })
+
+  it('takes a null for a choice at once, with the note it came with', async () => {
+    const { gateway, sent } = scripted({ c: { answer: null, note: 'facts do not say' } })
+    const p = make(gateway)
+    expect(await p.answer([choice('c', 'Yes', 'No')])).toEqual({})
+    expect(sent).toHaveLength(1)
+    expect(p.asked[0]).toMatchObject({ answer: null, note: 'facts do not say' })
+  })
+
+  it('asks once more for a missing id, then "You decide.", or blank for a choice', async () => {
+    const { gateway, sent } = scripted({ a: fine('Ann.') }, {})
+    const p = make(gateway)
+    expect(await p.answer([free('a'), free('b'), choice('c', 'x')])).toEqual({
+      a: 'Ann.',
+      b: 'You decide.',
+    })
+    expect(sent).toHaveLength(2)
+    expect(sent[1]!.response_format).toMatchObject({
+      json_schema: { schema: { properties: { answers: { required: ['b', 'c'] } } } },
+    })
+    expect(p.asked.map((one) => one.answer)).toEqual(['Ann.', 'You decide.', null])
+  })
+
+  it('asks again for an entry that is not the shape', async () => {
+    const { gateway } = scripted({ a: 'Ann.', b: fine('Bo.') }, { a: fine('Ann.') })
+    expect(await make(gateway).answer([free('a'), free('b')])).toEqual({
+      a: 'Ann.',
+      b: 'Bo.',
+    })
+  })
+
+  it('is down when it can be read neither time, and passes a down gateway on', async () => {
+    const unread = scripted('I would say yes.')
+    await expect(make(unread.gateway).answer([free('a')])).rejects.toBeInstanceOf(
+      CheckerDown,
+    )
+    expect(unread.sent).toHaveLength(2)
+    const down = scripted(new CheckerDown('gone'))
+    await expect(make(down.gateway).answer([free('a')])).rejects.toThrow('gone')
+  })
+
+  it('asks nothing when there is nothing to ask', async () => {
+    const { gateway, sent } = scripted({})
+    expect(await make(gateway).answer([])).toEqual({})
+    expect(sent).toEqual([])
+  })
+})
