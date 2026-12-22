@@ -5,7 +5,7 @@
  * No error made here holds a key or a cookie.
  */
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -16,7 +16,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { field, removeProject, sql } from '../../../scripts/walk/making.ts'
+import { field, sql } from '../../../scripts/walk/making.ts'
 import { signIn, type Answer, type Person } from '../../../scripts/walk/sign-in.ts'
 import {
   DeployFailed,
@@ -53,6 +53,83 @@ export function safe(text: string, secrets: (string | undefined)[] = []): string
     .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [secret]')
     .replace(/sk-[\w-]{6,}/g, '[secret]')
     .replace(/(manifest_(?:session|login)=)[^\s;"']+/g, '$1[secret]')
+}
+
+// ---- a call the network dropped ----
+
+/**
+ * The control plane is reached through the edge, and every route the platform changes, one for
+ * each deploy and delete, reloads the edge's whole configuration, which now and then resets a
+ * connection (the platform's own tests allow one request in 300 for each change).
+ */
+const TRIES = 3
+
+/** What `fetch` throws when a connection goes, before an answer or while it is read. */
+const dropped = (error: unknown): error is TypeError =>
+  error instanceof TypeError && /^(?:fetch failed|terminated)$/.test(error.message)
+
+/**
+ * `send`, and twice more after a short wait while the connection is dropped. Only for what may
+ * be sent twice: a read, a sign-in, or a change under one `Idempotency-Key`.
+ */
+export async function again<T>(
+  what: string,
+  send: () => Promise<T>,
+  sleep: (ms: number) => Promise<void> = sleepFor,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await send()
+    } catch (error) {
+      if (!dropped(error)) throw error
+      if (attempt === TRIES) {
+        const code = (error.cause as { code?: string } | undefined)?.code
+        throw new Error(
+          `${what}: ${error.message} (${code ?? 'no cause code'}), ${TRIES} times`,
+          { cause: error },
+        )
+      }
+      await sleep(1_000 * attempt)
+    }
+  }
+}
+
+/** One call in the owner's session. A change keeps its key however often it is sent. */
+function send(
+  owner: Person,
+  method: string,
+  path: string,
+  body?: unknown,
+  sleep?: (ms: number) => Promise<void>,
+): Promise<Answer> {
+  const headers = method === 'GET' ? undefined : { 'idempotency-key': randomUUID() }
+  return again(`${method} ${path}`, () => owner.call(method, path, body, headers), sleep)
+}
+
+/** Deletes a project that never launched: the platform asks the second sign-in first. */
+export async function removeProject(
+  owner: Person,
+  projectId: string,
+  o: Waits = {},
+): Promise<void> {
+  await again('the second sign-in', () => owner.stepUp('/'), o.sleep)
+  const path = `/v1/projects/${projectId}`
+  const headers = { 'idempotency-key': randomUUID() }
+  let tries = 0
+  const answer = await again(
+    `DELETE ${path}`,
+    () => {
+      tries++
+      return owner.call('DELETE', path, undefined, headers)
+    },
+    o.sleep,
+  )
+  // Gone on a second try: the first one's answer was what got lost.
+  if (answer.status === 404 && tries > 1) return
+  if (answer.status < 200 || answer.status >= 300)
+    throw new Error(
+      `deleteProject ${projectId}: ${answer.status} ${told(owner, JSON.stringify(answer.body)).slice(0, 600)}`,
+    )
 }
 
 // ---- what the gateway spent, and whether it fell back ----
@@ -278,7 +355,7 @@ export async function sweep(
   if (lines.length === 0) return []
   const me = field(owner.me, 'id')
   if (me === '') throw new Error(`sweep: the platform did not say who ${owner.user} is`)
-  const answer = must(owner, 'listProjects', await owner.call('GET', '/v1/projects'))
+  const answer = must(owner, 'listProjects', await send(owner, 'GET', '/v1/projects'))
   const projects = answer.body as {
     id: string
     slug: string
@@ -346,12 +423,12 @@ async function ask(
   method: string,
   path: string,
   body?: unknown,
+  sleep?: (ms: number) => Promise<void>,
 ): Promise<unknown> {
-  const call = () =>
-    method === 'GET' ? owner.call(method, path) : owner.change(method, path, body)
+  const call = () => send(owner, method, path, body, sleep)
   let answer = await call()
   if (field(answer.body, 'error', 'code') === 'STEP_UP_REQUIRED') {
-    await owner.stepUp('/')
+    await again('the second sign-in', () => owner.stepUp('/'), sleep)
     answer = await call()
   }
   return must(owner, what, answer).body
@@ -363,12 +440,18 @@ interface Environment {
   url: string
   instance: { releaseId: string } | null
 }
-async function sandbox(owner: Person, projectId: string): Promise<Environment> {
+async function sandbox(
+  owner: Person,
+  projectId: string,
+  sleep?: (ms: number) => Promise<void>,
+): Promise<Environment> {
   const all = (await ask(
     owner,
     'listEnvironments',
     'GET',
     `/v1/projects/${projectId}/environments`,
+    undefined,
+    sleep,
   )) as Environment[]
   const one = all.find((environment) => environment.kind === 'sandbox')
   if (!one) throw new Error(`project ${projectId} has no sandbox`)
@@ -376,13 +459,19 @@ async function sandbox(owner: Person, projectId: string): Promise<Environment> {
 }
 
 /** A deploy that fails answers 200, with the instance saying so. */
-async function deploy(owner: Person, environmentId: string, releaseId: string) {
+async function deploy(
+  owner: Person,
+  environmentId: string,
+  releaseId: string,
+  sleep?: (ms: number) => Promise<void>,
+) {
   const instance = await ask(
     owner,
     'deploy',
     'POST',
     `/v1/environments/${environmentId}/deploy`,
     { releaseId },
+    sleep,
   )
   if (!startFailed(instance)) return
   const incidents = await ask(
@@ -390,6 +479,8 @@ async function deploy(owner: Person, environmentId: string, releaseId: string) {
     'listIncidents',
     'GET',
     `/v1/environments/${environmentId}/incidents`,
+    undefined,
+    sleep,
   )
   const why = ['exitReason', 'failedCheck']
     .map((key) => field(incidents, 'incidents', '0', key))
@@ -426,11 +517,13 @@ export async function deployFiles(
     recordId = recordProject,
   } = o
   files = named(files, slug)
+  const call = (what: string, method: string, path: string, data?: unknown) =>
+    ask(owner, what, method, path, data, sleep)
   const blueprint =
     /^blueprint:\s*["']?([\w@.-]+)/m.exec(files['manifest.yaml'] ?? '')?.[1] ??
-    (await listedBlueprint(owner))
+    (await listedBlueprint(owner, sleep))
   record(slug)
-  const created = await ask(owner, 'createProject', 'POST', '/v1/projects', {
+  const created = await call('createProject', 'POST', '/v1/projects', {
     slug,
     blueprint,
     audience: { scale: 'class', burst: 'steady' },
@@ -439,7 +532,7 @@ export async function deployFiles(
   if (!projectId) throw new Error('createProject answered without an id')
   recordId(slug, projectId)
   const project = `/v1/projects/${projectId}`
-  const tree = (await ask(owner, 'getTree', 'GET', `${project}/tree`)) as {
+  const tree = (await call('getTree', 'GET', `${project}/tree`)) as {
     commitSha: string
     truncated: boolean
     entries: { path: string; type: string }[]
@@ -456,7 +549,7 @@ export async function deployFiles(
   for (const [path, content] of Object.entries(files)) {
     if (seeded.has(path)) {
       const query = new URLSearchParams({ path, ref: tree.commitSha })
-      const held = await owner.call('GET', `${project}/file?${query}`)
+      const held = await send(owner, 'GET', `${project}/file?${query}`, undefined, sleep)
       if (held.status === 200 && (held.body as { content?: string }).content === content)
         continue
     }
@@ -467,37 +560,41 @@ export async function deployFiles(
   let commitSha = tree.commitSha
   // The platform refuses an empty commit.
   if (changes.length > 0) {
-    const commit = await ask(owner, 'createCommit', 'POST', `${project}/commits`, {
+    const commit = await call('createCommit', 'POST', `${project}/commits`, {
       baseCommit: tree.commitSha,
       message: 'The benchmark files',
       changes,
     })
     commitSha = field(commit, 'commitSha')
   }
-  const started = await ask(owner, 'startBuild', 'POST', `${project}/builds`, {
+  const started = await call('startBuild', 'POST', `${project}/builds`, {
     commitSha,
   })
   const buildId = field(started, 'id')
   const deadline = now() + 20 * 60_000
   for (;;) {
-    const build = await ask(owner, 'getBuild', 'GET', `/v1/builds/${buildId}`)
+    const build = await call('getBuild', 'GET', `/v1/builds/${buildId}`)
     const status = field(build, 'status')
     if (status === 'succeeded') break
     if (status === 'failed')
-      throw new Error(`the build failed: ${told(owner, field(build, 'error'))}`)
+      throw new DeployFailed(`the build failed: ${told(owner, field(build, 'error'))}`)
     if (now() > deadline) throw new Error(`the build ${buildId} did not end in 20 min`)
     await sleep(3_000)
   }
-  const release = await ask(owner, 'createRelease', 'POST', `${project}/releases`, {
+  const release = await call('createRelease', 'POST', `${project}/releases`, {
     buildId,
   })
-  const environment = await sandbox(owner, projectId)
-  await deploy(owner, environment.id, field(release, 'id'))
+  const environment = await sandbox(owner, projectId, sleep)
+  await deploy(owner, environment.id, field(release, 'id'), sleep)
   return { projectId, address: environment.url.replace(/\/$/, '') }
 }
 
-async function listedBlueprint(owner: Person): Promise<string> {
-  const list = (await ask(owner, 'listBlueprints', 'GET', '/v1/blueprints')) as {
+async function listedBlueprint(
+  owner: Person,
+  sleep?: (ms: number) => Promise<void>,
+): Promise<string> {
+  const path = '/v1/blueprints'
+  const list = (await ask(owner, 'listBlueprints', 'GET', path, undefined, sleep)) as {
     ref: string
     provides: { authProviders: string[] }
   }[]

@@ -13,6 +13,7 @@ import {
   type CopyResult,
   type Suite,
 } from './calibrate.ts'
+import { DeployFailed } from './redeploy.ts'
 import type { CheckResult, Request } from './types.ts'
 
 const brk = (over: Partial<Break> = {}): Break => ({
@@ -372,7 +373,8 @@ describe('calibrate', () => {
     const { rows, verdict } = await calibrate({
       ...world.options,
       async deploy(files, copy) {
-        if (files['server.js'] === 'LEAK') throw new Error('the deploy failed: exited 1')
+        if (files['server.js'] === 'LEAK')
+          throw new DeployFailed('the deploy failed: exited 1')
         return deploy(files, copy)
       },
     })
@@ -381,6 +383,53 @@ describe('calibrate', () => {
     expect(table(rows)).toMatch(/leak\s.*0 of 3/)
     expect(table(rows)).toContain('an error in the break')
     expect(table(rows)).toContain('exited 1')
+  })
+
+  /** `platform`'s deploy, failing for the network's reasons the first `times`. */
+  const flaky = (times: number) => {
+    const world = platform()
+    const { deploy } = world.options
+    let failed = 0
+    world.options.deploy = async (files, copy) => {
+      if (failed++ < times) throw new Error('POST /v1/projects: fetch failed')
+      return deploy(files, copy)
+    }
+    return world
+  }
+
+  test('a deploy the network dropped is a void, and repeated', async () => {
+    const world = flaky(2)
+    const { verdict } = await calibrate(world.options)
+    expect(verdict.met).toBe(true)
+    expect(world.saved[0]!.voids).toEqual([
+      'POST /v1/projects: fetch failed',
+      'POST /v1/projects: fetch failed',
+    ])
+    expect(world.saved[0]!.outcome).toBe('judged')
+  })
+
+  test('a deploy that keeps failing so is not settled, never not deployed', async () => {
+    const world = flaky(99)
+    const { verdict, rows } = await calibrate(world.options)
+    expect(verdict.met).toBe(false)
+    expect(world.saved.map((one) => one.outcome)).toEqual(Array(6).fill('not-settled'))
+    expect(table(rows)).not.toContain('could not be deployed')
+  })
+
+  test('a run that stopped early is said once, not once a check', async () => {
+    const stopped = checks({ shows: 'fail', hidden: 'fail' })
+    for (const one of stopped)
+      one.evidence = 'not reached: setup (it ended unclear: ran out of turns)'
+    const { text, verdict } = await run(() => stopped, { times: 1 })
+    expect(text).toContain(
+      'stopped at setup: it ended unclear: ran out of turns; 2 checks not reached',
+    )
+    expect(text).toContain(
+      'stopped at setup: it ended unclear: ran out of turns; 1 check not reached',
+    )
+    expect(text.match(/ran out of turns/g)).toHaveLength(2)
+    // The verdict keeps each.
+    expect(verdict.misses[0]!.problems).toHaveLength(3)
   })
 
   test('a void is repeated, and what then settles counts', async () => {

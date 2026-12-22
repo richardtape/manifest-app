@@ -21,7 +21,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs as parse } from 'node:util'
-import { makeApp, removeProject, type Made } from '../../../scripts/walk/making.ts'
+import { makeApp, type Made } from '../../../scripts/walk/making.ts'
 import { launchChrome, signIn, type Person } from '../../../scripts/walk/index.ts'
 import { calibrate, readSuite, table, type CopyResult, type Suite } from './calibrate.ts'
 import { openContext, type BenchContext } from './context.ts'
@@ -30,6 +30,7 @@ import { PEOPLE } from './people.ts'
 import { persona } from './persona.ts'
 import {
   CHECKER,
+  again,
   checksSha,
   deployFiles,
   forgetSlug,
@@ -41,6 +42,7 @@ import {
   recordedSlugs,
   recordSlug,
   redeploy,
+  removeProject,
   safe,
   spendRows,
   sweep,
@@ -683,7 +685,8 @@ async function realDeps(
   const results = join(BENCH, 'results')
   // Signed in afresh for each app: a run outlasts a session.
   let owner: Person
-  const signedIn = async () => (owner = await signIn({ app: EDGE, user: 'colleague' }))
+  const signedIn = async () =>
+    (owner = await again('signing in', () => signIn({ app: EDGE, user: 'colleague' })))
   const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
   return {
     preflight: (apps) =>
@@ -743,7 +746,8 @@ async function realCalibration(
   )
   const file = join(BENCH, 'results', 'calibration.jsonl')
   // Signed in afresh each time: a check outlasts a session, and copies may run together.
-  const signedIn = () => signIn({ app: EDGE, user: 'colleague' })
+  const signedIn = () =>
+    again('signing in', () => signIn({ app: EDGE, user: 'colleague' }))
   return {
     ...run,
     async ready() {

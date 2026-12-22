@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { DeployFailed } from './redeploy.ts'
 import { AppGone } from './scenario.ts'
 import type { Person } from '../../../scripts/walk/sign-in.ts'
 import {
@@ -13,6 +14,7 @@ import {
   recordProject,
   recordSlug,
   redeploy,
+  removeProject,
   spendRows,
   sweep,
   traceFellBack,
@@ -134,6 +136,8 @@ interface Sent {
   path: string
   body: unknown
   change: boolean
+  /** The `Idempotency-Key`, of a change. */
+  key?: string | undefined
 }
 type Reply = { status?: number; body: unknown }
 
@@ -141,8 +145,9 @@ type Reply = { status?: number; body: unknown }
 function person(route: (sent: Sent) => Reply | undefined, me = 'me-1') {
   const sent: Sent[] = []
   let steps = 0
-  const call = async (method: string, path: string, body: unknown, change: boolean) => {
-    const one = { method, path, body, change }
+  const call = async (method: string, path: string, body: unknown, key?: string) => {
+    const change = method !== 'GET'
+    const one = { method, path, body, change, key }
     sent.push(one)
     const reply = route(one) ?? { status: 404, body: { error: { code: 'NOT_FOUND' } } }
     return { status: reply.status ?? 200, body: reply.body, ms: 1, headers: {} }
@@ -151,8 +156,9 @@ function person(route: (sent: Sent) => Reply | undefined, me = 'me-1') {
     user: 'colleague',
     me: { id: me },
     jar: { cookies: () => [{ value: 'c00kie-secret' }] },
-    call: (m: string, p: string, b?: unknown) => call(m, p, b, false),
-    change: (m: string, p: string, b?: unknown) => call(m, p, b, true),
+    call: (m: string, p: string, b?: unknown, h?: Record<string, string>) =>
+      call(m, p, b, h?.['idempotency-key']),
+    change: (m: string, p: string, b?: unknown) => call(m, p, b, crypto.randomUUID()),
     stepUp: async () => {
       steps++
       return { status: 302, location: '/' }
@@ -471,6 +477,110 @@ describe('deployFiles', () => {
     await expect(deployFiles(owner, 'office-hours', FILES, quiet)).rejects.toThrow(
       'GET /health: 502',
     )
+  })
+})
+
+// ---- a call the network dropped ----
+
+/** What Node's fetch throws when the connection goes. */
+const reset = () =>
+  new TypeError('fetch failed', {
+    cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
+  })
+
+/** `platform`, but the first `times` calls of `what` are dropped; what was sent is kept. */
+function dropping(what: string, times: number, over: Platform = {}) {
+  const made = platform(over)
+  const tried: (string | undefined)[] = []
+  const { call } = made.owner
+  made.owner.call = async (method, path, body, headers) => {
+    if (`${method} ${path}`.startsWith(what)) {
+      tried.push(headers?.['idempotency-key'])
+      if (tried.length <= times) throw reset()
+    }
+    return call(method, path, body, headers)
+  }
+  return { ...made, tried }
+}
+
+describe('a call the network dropped', () => {
+  const waits: number[] = []
+  const o = { ...quiet, sleep: async (ms: number) => void waits.push(ms) }
+
+  it('sends a change again with the same key, after a wait', async () => {
+    waits.length = 0
+    const { owner, tried } = dropping('POST /v1/projects', 2)
+    await deployFiles(owner, 'office-hours', FILES, o)
+    const first = tried.slice(0, 3)
+    expect(first[0]).toMatch(/.{8}/)
+    expect(new Set(first).size).toBe(1)
+    expect(waits.slice(0, 2).every((ms) => ms > 0)).toBe(true)
+  })
+
+  it('asks again for what it was reading', async () => {
+    for (const what of [
+      'GET /v1/projects/p1/tree',
+      'GET /v1/projects/p1/file?',
+      'GET /v1/builds/b1',
+    ]) {
+      const { owner, tried } = dropping(what, 1)
+      await deployFiles(owner, 'office-hours', FILES, o)
+      expect(tried.length, what).toBeGreaterThan(1)
+    }
+  })
+
+  it('gives up after three, and names the cause', async () => {
+    const { owner, tried } = dropping('GET /v1/projects/p1/tree', 9)
+    const error = await deployFiles(owner, 'office-hours', FILES, o).catch((one) => one)
+    expect(tried).toHaveLength(3)
+    expect(String(error)).toContain('GET /v1/projects/p1/tree: fetch failed')
+    expect(String(error)).toContain('UND_ERR_SOCKET')
+    expect(error).not.toBeInstanceOf(DeployFailed)
+  })
+
+  it('throws anything else at once', async () => {
+    const { owner } = platform()
+    let calls = 0
+    owner.call = async () => {
+      calls++
+      throw new Error('a certificate Node does not trust')
+    }
+    await expect(removeProject(owner, 'p1', o)).rejects.toThrow('certificate')
+    expect(calls).toBe(1)
+  })
+
+  it('takes a 404 on the second try to mean the project is deleted', async () => {
+    const gone = () => ({ status: 404, body: { error: { code: 'NOT_FOUND' } } })
+    const { owner } = person(gone)
+    const { call } = owner
+    const keys: (string | undefined)[] = []
+    owner.call = async (method, path, body, headers) => {
+      keys.push(headers?.['idempotency-key'])
+      if (keys.length === 1) throw reset()
+      return call(method, path, body, headers)
+    }
+    await removeProject(owner, 'p1', o)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+    // At once, it is a delete that failed.
+    await expect(removeProject(person(gone).owner, 'p1', o)).rejects.toThrow(
+      'deleteProject p1: 404',
+    )
+  })
+
+  it('says a failed build or start as the app’s own, and a refusal as not', async () => {
+    for (const over of [
+      { build: { status: 'failed', error: 'x' } },
+      { instance: { state: 'failed' } },
+    ]) {
+      const { owner } = platform(over)
+      await expect(deployFiles(owner, 'office-hours', FILES, o)).rejects.toBeInstanceOf(
+        DeployFailed,
+      )
+    }
+    const { owner } = person(() => ({ status: 503, body: {} }))
+    const error = await deployFiles(owner, 'office-hours', FILES, o).catch((one) => one)
+    expect(error).not.toBeInstanceOf(DeployFailed)
   })
 })
 

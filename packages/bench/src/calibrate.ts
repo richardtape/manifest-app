@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { DeployFailed } from './redeploy.ts'
+import { NOT_REACHED } from './scenario.ts'
 import { median, neverJudged } from './score.ts'
 import type { CheckResult, LeftOut, Request } from './types.ts'
 
@@ -154,7 +156,10 @@ export interface Calibrating<Target> {
   request(id: Id): Request
   /** What else a result depends on: the checker's model and the checks. */
   stamp: string
-  /** Throws when the app could not be deployed or never started, leaving nothing up. */
+  /**
+   * Leaves nothing up when it throws. `DeployFailed` says the platform found that the build or
+   * the start failed; anything else is ours, and a void.
+   */
   deploy(files: Files, copy: Copy): Promise<Target>
   /** A void, or a throw, is ours and says nothing about the app. */
   check(
@@ -353,7 +358,9 @@ async function once<Target>(
     try {
       target = await o.deploy({ ...files }, copy)
     } catch (error) {
-      return done('not-deployed', messageOf(error))
+      if (error instanceof DeployFailed) return done('not-deployed', error.message)
+      voids.push(messageOf(error))
+      continue
     }
     let came: Awaited<ReturnType<Calibrating<Target>['check']>>
     try {
@@ -442,6 +449,26 @@ const duration = (seconds: number) => {
 const nameOf = ({ request, name }: { request: Id; name: string | null }) =>
   `${request} ${name ?? 'good app'}`
 
+/** A run that stopped early fails every check after with one long reason: said once. */
+function told(problems: string[]): string[] {
+  const stopped = new Map<string, number>()
+  const rest = problems.filter((problem) => {
+    const at = problem.indexOf(NOT_REACHED)
+    if (at < 0) return true
+    const why = problem.slice(at + NOT_REACHED.length).trim()
+    stopped.set(why, (stopped.get(why) ?? 0) + 1)
+    return false
+  })
+  return [
+    ...[...stopped].map(([why, n]) => {
+      const [, step, how] = /^(\S+) \((.*)\)$/s.exec(why) ?? []
+      const at = step ? `stopped at ${step}: ${how}` : `stopped: ${why}`
+      return `${at}; ${n} ${n === 1 ? 'check' : 'checks'} not reached`
+    }),
+    ...rest,
+  ]
+}
+
 /** Plain text for a terminal. */
 export function table(rows: Row[]): string {
   const wide = (words: string[]) => Math.max(0, ...words.map((word) => word.length))
@@ -489,7 +516,7 @@ export function table(rows: Row[]): string {
     for (const miss of misses)
       lines.push(
         `  ${nameOf(miss)}, run ${miss.run}`,
-        ...miss.problems.map((problem) => `    ${problem.replace(/\s+/g, ' ')}`),
+        ...told(miss.problems).map((problem) => `    ${problem.replace(/\s+/g, ' ')}`),
       )
   }
   const results = rows.flatMap((row) => row.runs)

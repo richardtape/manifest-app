@@ -1,3 +1,4 @@
+import { DeployFailed } from './redeploy.ts'
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import type { Made } from '../../../scripts/walk/making.ts'
@@ -547,7 +548,7 @@ describe('runCalibration', () => {
         did.push('deploy')
         expect(slug).toMatch(/^cal-reflections-[0-9a-f]{6}$/)
         recordId(slug, 'p1')
-        if (o.fails) throw new Error('the build failed: npm ci')
+        if (o.fails) throw new DeployFailed('the build failed: npm ci')
         if (o.hang) {
           stop.signal()
           return new Promise(() => {})
