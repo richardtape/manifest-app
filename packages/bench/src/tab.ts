@@ -722,8 +722,12 @@ export class Tab {
     // A page may write its address without being another page.
     const page = (view: View) => view.url.replace(/[?#].*/, '')
     const kept = before.document === after.document
+    // A form that posts and comes back: another document, and to a person the same page.
+    const reloaded =
+      !kept && before.url === after.url && act.act !== 'open' && act.act !== 'back'
     const other =
-      !kept || page(before) !== page(after) || act.act === 'open' || act.act === 'back'
+      !reloaded &&
+      (!kept || page(before) !== page(after) || act.act === 'open' || act.act === 'back')
     const [was, is] = [linesOf(before), linesOf(after)]
     // Its own field is told already.
     const own = act.act === 'type' ? this.#controls[act.ref - 1]?.said : undefined
@@ -768,6 +772,7 @@ export class Tab {
       return `${what}: ${told.join(' / ')}${told.length < lines.length ? ' / …' : ''}.`
     }
     const words = [
+      reloaded ? 'The page loaded again.' : '',
       tell('New on the page', fresh),
       tell('Shown for a moment', passed),
       // What went matters by itself; beside something new it is mostly what that replaced.

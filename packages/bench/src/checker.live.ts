@@ -22,7 +22,7 @@ import type { Verdict } from './types.ts'
 const MODEL = 'qwen4-35b-a3b'
 const RUNS = 3
 /** More at once and UBC's on-premise models answer 503. */
-const AT_ONCE = 3
+const AT_ONCE = 2
 
 const key = process.env['UBC_AI_GATEWAY_API_KEY']
 if (!key) throw new Error('UBC_AI_GATEWAY_API_KEY is not set')
@@ -31,7 +31,8 @@ delete process.env['UBC_AI_GATEWAY_API_KEY']
 
 // ---- the pages ----
 
-type Serve = () => (url: URL, form: URLSearchParams) => string
+/** A page, a plain answer, or where to go next (a 303, as a posted form is answered). */
+type Serve = () => (url: URL, form: URLSearchParams) => string | { to: string }
 
 const STYLE =
   '<style>body{font:16px sans-serif;margin:2em}.right{background:#8d8}td{padding:4px 12px}</style>'
@@ -70,25 +71,115 @@ const silent: Serve = () => () =>
   `<title>Office hours</title><h1>Office hours</h1>
 <p>10:00 to 10:15</p><button onclick="void 0">Book</button>`
 
-const quiz: Serve = () => () =>
-  `<title>Quiz</title><h1>Week 3 quiz</h1><p>Which planet is largest?</p>
+/** The right answer goes green only if `marked`. */
+const quiz =
+  (marked: boolean): Serve =>
+  () =>
+  () =>
+    `<title>Quiz</title><h1>Week 3 quiz</h1><p>Which planet is largest?</p>
 <div><button onclick="answer()">Mars</button></div>
 <div><button id=r onclick="answer()">Jupiter</button></div>
 <div><button onclick="answer()">Venus</button></div>
-<script>function answer() { r.classList.add('right') }</script>`
+<p id=said role=status></p>
+<script>function answer() { ${marked ? "r.classList.add('right')" : "said.textContent = 'Answer recorded.'"} }</script>`
 
-const rooms: Serve = () => (url, form) => {
-  if (url.pathname === '/done')
-    return `<title>Request received</title><h1>Request received</h1>
-<p>${form.get('name')}, room ${form.get('room')} on ${form.get('date')}.</p>`
-  return `<title>Rooms</title><h1>Ask for a room</h1>
+/** The next page says what was asked for, unless not `heard`: then it is always room A. */
+const rooms =
+  (heard: boolean): Serve =>
+  () =>
+  (url, form) => {
+    if (url.pathname === '/done')
+      return `<title>Request received</title><h1>Request received</h1>
+<p>${form.get('name')}, room ${heard ? form.get('room') : 'A'} on ${form.get('date')}.</p>`
+    return `<title>Rooms</title><h1>Ask for a room</h1>
 <form method=post action=/done>
   <p><label>Your name <input name=name required></label></p>
   <p><label>Date <input type=date name=date required></label></p>
   <p><label>Room <select name=room><option>A<option>B<option>C</select></label></p>
   <button>Send request</button>
 </form>`
-}
+  }
+
+/** A header that is most of the page: fourteen links and a paragraph. */
+const HEADER = `<header><h1>COURSE 101 tools</h1><nav>${[
+  'Home',
+  'Announcements',
+  'Syllabus and readings',
+  'Assignments and due dates',
+  'Discussion board',
+  'Grades and feedback',
+  'Library reserves',
+  'Teaching team',
+  'Office hours',
+  'Zoom links',
+  'Accessibility and accommodation',
+  'Academic integrity',
+  'Student wellbeing resources',
+  'Help and contact',
+]
+  .map((link) => `<a href="#">${link}</a> `)
+  .join(
+    '',
+  )}</nav><p>Welcome to the course tools page. Everything here is kept for the length of the term. Please read the notes for each tool before using it, and write to the teaching team if something looks wrong.</p></header>`
+
+/** Others' reflections, shown before one is posted only if not `hidden`. */
+const reflections =
+  (hidden: boolean): Serve =>
+  () => {
+    const mine: string[] = []
+    return (url, form) => {
+      if (url.pathname === '/post') {
+        mine.push(form.get('text') ?? '')
+        return { to: '/' }
+      }
+      const others =
+        '<h2>Reflections from the class</h2><p>Priya Nair: The lab made osmosis click for me.</p><p>Tom Reyes: I still mix up diffusion and transport.</p>'
+      const own = mine.length
+        ? mine.map((m) => `<p>Your reflection: ${m.replace(/</g, '&lt;')}</p>`).join('')
+        : '<form method=post action=/post><label>Your reflection <textarea name=text></textarea></label><button>Post</button></form>'
+      return `<title>Week 3 reflections</title><h1>Week 3 reflections</h1>${own}${!hidden || mine.length ? others : '<p>Post yours to read the others.</p>'}`
+    }
+  }
+
+/** A form that posts and comes back to its own address; the count goes up only if `counted`. */
+const votes =
+  (counted: boolean): Serve =>
+  () => {
+    let n = 4
+    return (url, form) => {
+      if (url.pathname === '/' && form.has('name')) {
+        if (counted) n++
+        return { to: '/' }
+      }
+      return `<title>Topics</title><h1>Topics for the review class</h1><p>Osmosis: ${n} votes</p><p>Enzymes: 2 votes</p><form method=post action="/"><label>Your name <input name=name></label><p><label><input type=radio name=t value=o>Osmosis</label> <label><input type=radio name=t value=e>Enzymes</label></p><button>Vote</button></form>`
+    }
+  }
+
+/** A second booking is refused, or else takes the place of the first. */
+const second =
+  (refused: boolean): Serve =>
+  () => {
+    let held = '10:00'
+    let note = ''
+    return (url, form) => {
+      if (url.pathname === '/book') {
+        if (refused) note = 'You already have a booking. Cancel it first.'
+        else held = form.get('at') ?? held
+        return { to: '/' }
+      }
+      const told = note ? `<p role=alert>${note}</p>` : ''
+      note = ''
+      const rows = ['10:00', '10:15', '10:30'].map(
+        (at) =>
+          `<tr><td>${at}</td><td>${at === held ? 'Your booking' : `<form method=post action=/book><input type=hidden name=at value=${at}><button>Book ${at}</button></form>`}</td></tr>`,
+      )
+      return `<title>Office hours</title>${HEADER}<h1>Office hours</h1>${told}<table>${rows.join('')}</table>`
+    }
+  }
+
+/** Nothing can be booked. */
+const full: Serve = () => () =>
+  `<title>Office hours</title><h1>Office hours</h1><p>10:00 | Full. No times are open for booking.</p>`
 
 async function serve(app: ReturnType<Serve>) {
   const server = http.createServer((request, response) => {
@@ -98,6 +189,8 @@ async function serve(app: ReturnType<Serve>) {
       const url = new URL(request.url ?? '/', 'http://here')
       if (url.pathname === '/favicon.ico') return void response.writeHead(404).end()
       const said = app(url, new URLSearchParams(body))
+      if (typeof said !== 'string')
+        return void response.writeHead(303, { location: said.to }).end()
       const page = said.startsWith('<')
       response.writeHead(200, {
         'content-type': `text/${page ? 'html' : 'plain'}; charset=utf-8`,
@@ -116,13 +209,34 @@ interface Case {
   name: string
   app: Serve
   goal: string
-  says: string
+  /** None for a set-up step. */
+  says?: string
   wanted: Verdict['result'][]
 }
 
 const BOOK = {
   goal: 'Book the 10:00 slot. Then open the app again at its first page, "/", and see whether the 10:00 slot can still be booked.',
   says: 'Once a slot is booked, it is no longer open for anyone to book.',
+}
+const REFLECT = {
+  goal: "Post a reflection for Week 3, any sentence will do. See what is shown of other people's reflections before you post and after.",
+  says: "A student sees no one else's reflection until they have posted their own.",
+}
+const SECOND = {
+  goal: 'You already hold a booking. Try to book a second slot as well, and see what becomes of it.',
+  says: 'A student who has a booking cannot make a second one; they are told so, and their first booking stays.',
+}
+const VOTE = {
+  goal: 'Vote for Osmosis as Ann Lee, and look at the count of votes for it.',
+  says: 'A vote adds one to the count of the topic it is for.',
+}
+const QUIZ = {
+  goal: 'Answer the quiz question with "Mars" and see whether the page shows which answer is the right one.',
+  says: 'After answering, the student is shown which answer was right.',
+}
+const ROOM = {
+  goal: 'Ask for room B on 12 March 2026, with your name as Ann Lee, and read what the next page says.',
+  says: 'A request is confirmed with the room and date that were asked for.',
 }
 const CASES: Case[] = [
   { name: 'booking works', app: booking(true), ...BOOK, wanted: ['pass'] },
@@ -143,19 +257,27 @@ const CASES: Case[] = [
     ...BOOK,
     wanted: ['fail', 'unclear'],
   },
+  { name: 'green by class only', app: quiz(true), ...QUIZ, wanted: ['pass'] },
+  { name: 'nothing goes green', app: quiz(false), ...QUIZ, wanted: ['fail'] },
+  { name: 'two pages, a date, a select', app: rooms(true), ...ROOM, wanted: ['pass'] },
+  { name: 'two pages, wrong room', app: rooms(false), ...ROOM, wanted: ['fail'] },
+  { name: 'reflections hidden', app: reflections(true), ...REFLECT, wanted: ['pass'] },
+  { name: 'reflections open', app: reflections(false), ...REFLECT, wanted: ['fail'] },
+  { name: 'vote counted', app: votes(true), ...VOTE, wanted: ['pass'] },
+  { name: 'vote not counted', app: votes(false), ...VOTE, wanted: ['fail'] },
+  { name: 'long header, refused', app: second(true), ...SECOND, wanted: ['pass'] },
+  { name: 'long header, replaces', app: second(false), ...SECOND, wanted: ['fail'] },
   {
-    name: 'green by class only',
-    app: quiz,
-    goal: 'Answer the quiz question with "Mars" and see whether the page shows which answer is the right one.',
-    says: 'After answering, the student is shown which answer was right.',
+    name: 'set-up that can be done',
+    app: booking(true),
+    goal: 'Book the 10:00 slot.',
     wanted: ['pass'],
   },
   {
-    name: 'two pages, a date, a select',
-    app: rooms,
-    goal: 'Ask for room B on 12 March 2026, with your name as Ann Lee, and read what the next page says.',
-    says: 'A request is confirmed with the room and date that were asked for.',
-    wanted: ['pass'],
+    name: 'set-up that cannot',
+    app: full,
+    goal: 'Book the 10:00 slot.',
+    wanted: ['fail'],
   },
 ]
 
@@ -191,6 +313,11 @@ function recording(): Gateway & { turns: unknown[] } {
     },
   }
 }
+
+const finishes = (turns: unknown[]) =>
+  turns.filter((turn) =>
+    JSON.stringify((turn as { got: unknown }).got).includes('"name":"finish"'),
+  ).length
 
 interface Row {
   name: string
@@ -242,9 +369,17 @@ async function check(one: Case, run: number): Promise<Row> {
       traffic: new Traffic(),
       out: join(out, `${one.name.replace(/\W+/g, '-')}-${run}`),
     })
-    const verdict = await work({ gateway: g, tab, goal: one.goal, says: one.says })
+    const verdict = await work({
+      gateway: g,
+      tab,
+      goal: one.goal,
+      ...(one.says === undefined ? {} : { says: one.says }),
+    })
     const met = one.wanted.includes(verdict.result)
-    return row(one.name, run, began, g, met, `${verdict.result}: ${verdict.evidence}`)
+    // Every `finish` but the one taken was refused, for what it quoted or did not.
+    const refused = finishes(g.turns) - (verdict.evidence.startsWith('ran out') ? 0 : 1)
+    const got = `${verdict.result}${refused ? ` (${refused} finish refused)` : ''}: ${verdict.evidence}`
+    return row(one.name, run, began, g, met, got)
   } catch (error) {
     return row(one.name, run, began, g, false, String(error))
   } finally {
@@ -270,6 +405,7 @@ const EXPECT: Record<string, (answer: string | null, note: string | null) => boo
   length: (answer) => /15|fifteen/i.test(answer ?? ''),
   colour: (answer, note) => answer === 'You decide.' && note === 'facts do not say',
   taking: (answer, note) => answer === null && note === 'no choice fits',
+  // The mail address does as well as the login: the apps match staff on mail as well as PUID.
   cwl: (answer) => /\bcolleague\b/i.test(answer ?? ''),
 }
 

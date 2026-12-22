@@ -122,6 +122,8 @@ export interface RunFile {
     blueprint: string
     packSha: string
     checker: string
+    /** The distinct models that really answered as the checker and the persona. */
+    checkerAnsweredBy: string[]
     checksSha: string
   }
   apps: AppResult[]

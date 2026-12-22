@@ -203,6 +203,8 @@ const PAGES: Record<string, string> = {
     </script>`,
 }
 
+let postedAgain = false
+
 const app = http.createServer((request, response) => {
   const chunks: Buffer[] = []
   request.on('data', (chunk: Buffer) => chunks.push(chunk))
@@ -283,6 +285,20 @@ function answer(
     return void setTimeout(() => response.write('stream\n\n'), 100)
   }
   if (path === '/saved') return go('/second', 303)
+  // A form posted and sent back to where it was: the same address, another document.
+  if (path === '/again/post') {
+    postedAgain = true
+    return go('/again', 303)
+  }
+  if (path === '/again')
+    return say(
+      'text/html',
+      `<title>Again</title><h1>Again</h1>${
+        postedAgain
+          ? '<p>Your reflection is saved.</p>'
+          : '<form method=post action=/again/post><label>Text <input name=text></label><button>Post</button></form><p>Post yours first.</p>'
+      }`,
+    )
   if (path === '/gz')
     return say('application/json', gzipSync('{"it":"canary-gz"}'), {
       'content-encoding': 'gzip',
@@ -1211,6 +1227,17 @@ const groups: Record<string, () => Promise<void>> = {
       'and the same order is not',
       idle.includes('No words on the page changed.') && !idle.includes('order'),
       idle,
+    )
+  },
+  async 'a form that comes back to its own address'() {
+    const { tab, ref } = await person('/again')
+    const said = await tab.do({ act: 'press', ref: await ref('"Post"') })
+    report.check(
+      'a page loaded again is told by its lines',
+      said.includes('The page loaded again.') &&
+        said.includes('New on the page: Your reflection is saved.') &&
+        !said.includes('No words'),
+      said,
     )
   },
   async 'windows and shared workers'() {
