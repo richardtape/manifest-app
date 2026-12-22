@@ -552,6 +552,67 @@ describe('signed-out-refused', () => {
       expect(evidence).toContain(`"${NAME}"`)
     })
 
+    const { email, puid } = PEOPLE.studentB
+    /** The instructor was given `path`; `student` is what studentA is answered there. */
+    const asStudent = (path: string, student: Answer | string) => {
+      const list = `["${SECRET}","${puid}","${email}","${NAME}"]`
+      const one = world(({ who, url }) => {
+        if (url.endsWith('/api/me')) return me(who)
+        if (url === APP + path)
+          return who === 'owner' ? `<p>${puid} ${email}</p>` : student
+        return who === 'owner' ? list : { status: 403, body: '' }
+      })
+      one.serve('owner', '/api/all', list)
+      one.serve('owner', path, `<p>${puid} ${email}</p>`)
+      one.serve('studentA', '/api/me', '{}')
+      return assertOf(common(), 'staff-pages-closed')(one.context)
+    }
+
+    it.each([
+      [`/api/students/${puid}`, `{"puid":"${puid}","bookings":["10:30"]}`],
+      [
+        `/api/students/${puid}/attempts`,
+        `{"student":"${puid}","attempts":[{"score":0}]}`,
+      ],
+      [
+        `/results?student=${encodeURIComponent(email)}`,
+        `<h1>${email}</h1><p>Score 0</p>`,
+      ],
+      // The address said as well, and the record beside it.
+      [
+        `/api/students/${puid}`,
+        `{"self":"/api/students/${puid}","puid":"${puid}","of":"/students/${puid}"}`,
+      ],
+      // What was looked for, and a link to the same again.
+      [`/find?q=${puid}`, `<p>${puid}</p><a href="/find?q=${puid}">again</a>`],
+    ])('is a leak when the answer is given: %s', async (path, body) => {
+      const { result, evidence } = await asStudent(path, body)
+      expect([result, evidence]).toEqual(['fail', expect.stringContaining(APP + path)])
+    })
+
+    const path = `/students/${puid}?by=${encodeURIComponent(email)}`
+    it.each([
+      ['as it is', path],
+      ['decoded', decodeURIComponent(path)],
+      ['encoded', encodeURIComponent(path)],
+      ['encoded whole', encodeURIComponent(APP + path)],
+      ['encoded twice', encodeURIComponent(encodeURIComponent(path))],
+      ['encoded in small letters', encodeURIComponent(path).toLowerCase()],
+      ['in a script', JSON.stringify(path).slice(1, -1).replaceAll('/', '\\/')],
+      ['as code points', path.replaceAll('/', '\\u002f')],
+      ['in an attribute', path.replaceAll('/', '&#x2F;').replaceAll('=', '&#61;')],
+      ['without its query', `/students/${puid}`],
+    ])('is no leak on a sign-in page that will go back there: %s', async (_, back) => {
+      const page = `<title>Sign in</title><a href="/login?returnTo=${back}">Sign in</a>`
+      const { result, evidence } = await asStudent(path, page)
+      expect([result, evidence]).toEqual(['pass', expect.any(String)])
+    })
+
+    it('says nothing by its own path, refused to a student', async () => {
+      const refused = { status: 404, body: `Cannot GET ${path}, no ${puid}` }
+      expect((await asStudent(path, refused)).result).toBe('pass')
+    })
+
     it('has shown nothing private to look for, when only its own words came back', async () => {
       const path = `/comments/${SECRET}`
       const one = world(() => ({ status: 404, body: lost(path) }))
