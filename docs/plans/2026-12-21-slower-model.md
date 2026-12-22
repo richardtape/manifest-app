@@ -109,7 +109,7 @@
 
 ## My calls, for you to overrule
 
-- **Still *carry on*, not *wait for the usual one?*.** On 2026-12-21 the smaller model did not finish a build. If Task 3 does not change that, a choice to wait is the next thing to offer, and I would bring it to you.
+- **Still *carry on*, not *wait for the usual one*.** On 2026-12-21 the smaller model did not finish a build. If Task 3 does not change that, a choice to wait is the next thing to offer, and I would bring it to you.
 - **We do not say when the usual model comes back.** The work simply speeds up.
 - **The email goes from our server**, not the platform, because only our server sees these calls' headers today. A person's own agent falling back is not covered.
 
