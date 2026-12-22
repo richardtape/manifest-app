@@ -383,6 +383,95 @@ describe('a smaller model writing the plan (the slower model, Task 2)', () => {
   })
 })
 
+/** Rich's, 2026-12-21, whole. */
+const PAUSED =
+  "Our models can't be reached just now, so we've paused. Nothing is lost, and we'll carry on when they're back."
+
+describe('neither model can be reached while the plan is written (Rich, 2026-12-21)', () => {
+  const waits: Progress = {
+    kind: 'step',
+    step: 'writing',
+    state: 'waiting',
+    reference: '0000-0C01',
+  }
+  const noCarryOn = () =>
+    expect(screen.queryByRole('button', { name: words.describe.carryOn })).toBeNull()
+
+  it('his sentence, a wait and not a problem, its reference, and nothing to press; gone once a model writes', async () => {
+    const s = stage()
+    await open(s)
+    s.state({ state: 'planning' })
+    s.say(waits)
+    const card = screen.getByText(PAUSED).closest('.mf-card') as HTMLElement
+    expect(card.className).toContain('waiting')
+    expect(referenceIn(card)).toBe('0000-0C01')
+    expect(screen.queryAllByRole('button', { name: /Carry on|Try again|Stop/ })).toEqual(
+      [],
+    )
+    expect(step(words.steps.writing)).toContain('mf-step--next')
+    expect(machineryIn(text())).toEqual([])
+    s.say({ kind: 'step', step: 'writing', state: 'now' })
+    expect(screen.queryByText(PAUSED)).toBeNull()
+    expect(step(words.steps.writing)).toContain('mf-step--now')
+  })
+
+  it('our server restarted, on a page that saw the wait: it carries on by itself, once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const s = stage()
+      render(
+        <App
+          platform={s.platform}
+          ours={s.ours}
+          timeZone="America/Vancouver"
+          now={() => new Date()}
+        />,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      s.state({ state: 'planning' })
+      s.say(waits)
+      const again = () =>
+        act(() => {
+          const source = s.sources.at(-1)!
+          source.readyState = 0
+          source.onerror?.(new Event('error'))
+        })
+      // Only the connection: the server still waits, and says so at once.
+      again()
+      s.state({ state: 'planning' })
+      await act(() => vi.advanceTimersByTimeAsync(500))
+      s.say(waits)
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(s.called('plan')).toEqual([])
+      // A restart: it waits no more.
+      again()
+      s.state({ state: 'planning' })
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(s.called('plan')).toEqual([['c-1']])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a page opened after a restart presses nothing: Carry on is theirs', async () => {
+    const s = stage()
+    await open(s)
+    s.state({ state: 'planning' })
+    await new Promise((resolve) => setTimeout(resolve, 2_500))
+    expect(s.called('plan')).toEqual([])
+    expect(screen.getByRole('button', { name: words.describe.carryOn })).toBeTruthy()
+  })
+
+  it('another member reads the wait, with nothing to press', async () => {
+    const s = stage()
+    await open(s)
+    s.state({ state: 'planning', personId: '99999999-9999-4999-8999-999999999999' })
+    s.say(waits)
+    expect(screen.getByText(PAUSED)).toBeTruthy()
+    noCarryOn()
+  })
+})
+
 describe('from Make it to the plan (moment 4 → 5)', () => {
   it('once Making it’s replay is done, the plan is asked for, once', async () => {
     const s = stage()

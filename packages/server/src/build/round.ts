@@ -12,6 +12,7 @@ import { unionOf } from '../api/sensitive.js'
 import type { BuildStep, ConversationState, Needs } from '../api/progress.js'
 import { heardIn, NO_DETAIL, type RoundSaid } from '../api/round-state.js'
 import { Refused, type Work } from '../api/work.js'
+import { AGAIN_MS, AWAY_MS, waitFor as againIn } from '../model/again.js'
 import {
   ModelError,
   modelFor as mostCapable,
@@ -157,9 +158,6 @@ const COST_EVERY_MS = 5_000
  */
 /** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
 const SETTLE_MS = 60_000
-/** NEITHER MODEL ANSWERS: tried again after 1, 2 and 5 minutes, then every 10, for a day. */
-export const AGAIN_MS = [1, 2, 5, 10].map((minutes) => minutes * 60_000)
-export const AWAY_MS = 24 * 60 * 60_000
 /** A session with less than this left is not one to start a try on. */
 const SESSION_LEFT_MS = 15 * 60_000
 export const WAITS: NonNullable<RoundDeps['waits']> = {
@@ -1828,8 +1826,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     const d = detail(live)
     const now = deps.now()
     const wait = d.away ?? { since: now.toISOString(), tries: 0 }
-    const resumes =
-      now.getTime() - Date.parse(wait.since) < (waits.awayMs ?? AWAY_MS)
+    const resumes = now.getTime() - Date.parse(wait.since) < (waits.awayMs ?? AWAY_MS)
     d.needs = {
       kind: 'unreachable',
       what: 'model',
@@ -1846,7 +1843,6 @@ export function createRounds(deps: RoundDeps): Rounds & {
    * holds its app all the while, as any round that waits does, so nothing in the line is jumped.
    */
   function tryLater(live: Live) {
-    const every = waits.againMs ?? AGAIN_MS
     const tries = detail(live).away?.tries ?? 1
     live.again = setTimeout(
       () => {
@@ -1861,7 +1857,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
           console.error(error)
         }
       },
-      every[Math.min(tries, every.length) - 1],
+      againIn(tries, waits.againMs),
     )
     live.again.unref()
   }

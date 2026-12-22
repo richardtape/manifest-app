@@ -13,8 +13,16 @@ import type {
 import { useEffect, useState } from 'react'
 import { conversationEvents, type StreamSource } from './api.js'
 
-/** `smaller`: the fallback is doing it, our usual model unreachable. */
-export type Step = { step: StepKey; state: 'now' | 'done' | 'halted'; smaller?: true }
+/**
+ * `smaller`: the fallback is doing it, our usual model unreachable. `waiting`: neither can be reached, and
+ * our server tries again by itself; its problem's `reference`.
+ */
+export type Step = {
+  step: StepKey
+  state: 'now' | 'done' | 'halted' | 'waiting'
+  smaller?: true
+  reference?: string
+}
 
 export interface ConversationView {
   /** `byName`: its person's name (F6b D3), for whoever reads it. */
@@ -62,6 +70,7 @@ function apply(view: ConversationView, frame: Progress): ConversationView {
         step: frame.step,
         state: frame.state,
         ...(frame.smaller === undefined ? {} : { smaller: frame.smaller }),
+        ...(frame.reference === undefined ? {} : { reference: frame.reference }),
       }
       const at = view.steps.findIndex((s) => s.step === frame.step)
       return {

@@ -279,6 +279,24 @@ export function PlanScreen({
     whenFree()
   }, [whenFree, stepsKey])
 
+  /**
+   * NEITHER MODEL REACHED (Rich, 2026-12-21): our server tries again by itself, in memory. Restarted, it
+   * holds no token and waits no more; a page that saw the wait keeps the promise, asking once itself (a
+   * token renewed without a word). After a moment, so a connection reopened on a server still waiting,
+   * which says so at once, asks nothing. A page opened later offers Carry on.
+   */
+  const waits = steps.find((s) => s.state === 'waiting')
+  const sawWait = useRef(false)
+  useEffect(() => {
+    if (waits !== undefined) sawWait.current = theirs === null
+    else if (steps.length > 0 || state !== 'planning') sawWait.current = false
+    if (waits !== undefined || !sawWait.current) return
+    const timer = setTimeout(() => {
+      if (sawWait.current) writeIt()
+    }, 2_000)
+    return () => clearTimeout(timer)
+  }, [stepsKey, state])
+
   /** A press: sent to our server, which answers on the stream. */
   const send = async (
     operation: string,
@@ -313,7 +331,10 @@ export function PlanScreen({
     }
   }
 
-  const writeIt = () => void send('plan', () => ours.plan(id), 'write')
+  const writeIt = () => {
+    sawWait.current = false
+    void send('plan', () => ours.plan(id), 'write')
+  }
   /**
    * Their answers to what THIS plan asks, and nothing else: a correction can change the
    * questions, and our server refuses an answer to one it never asked (the final review).
@@ -414,8 +435,11 @@ export function PlanScreen({
 
   if (state === 'planning' || plan === null) {
     const writing = pressed || working('reading') || working('writing')
-    const stateOf = (key: StepKey) =>
-      steps.find((s) => s.step === key)?.state ?? ('next' as const)
+    // A step that waits is still: nothing of ours is moving.
+    const stateOf = (key: StepKey) => {
+      const at = steps.find((s) => s.step === key)?.state
+      return at === undefined || at === 'waiting' ? ('next' as const) : at
+    }
     return (
       <div className="plan-wait">
         <h1 className="page-title">{name}</h1>
@@ -431,20 +455,31 @@ export function PlanScreen({
           {/* Always there, so a screen reader says the sentence as it comes. */}
           <div role="status">
             {steps.some((s) => s.state === 'now' && s.smaller === true) ? (
-              <div className="plan-wait__smaller">
+              <div className="plan-wait__said">
                 <p className="body-lead">{words.plan.smallerWriting}</p>
               </div>
             ) : null}
+            {waits === undefined ? null : (
+              <div className="plan-wait__said">
+                <Card tone="waiting">
+                  <p className="body-lead">{words.paused}</p>
+                  {waits.reference === undefined ? null : (
+                    <SupportReference reference={waits.reference} />
+                  )}
+                </Card>
+              </div>
+            )}
           </div>
         </div>
-        {theirs !== null && theirs.mayStop && change ? (
+        {/* Their own change, while it waits, is theirs to stop too; the first plan has nothing to go back to. */}
+        {change && (theirs === null ? waits !== undefined : theirs.mayStop) ? (
           <div>
             <Button kind="secondary" onClick={leave}>
               {words.building.stop}
             </Button>
           </div>
         ) : null}
-        {theirs === null && !writing && notice === undefined ? (
+        {theirs === null && !writing && waits === undefined && notice === undefined ? (
           <div>
             <Button kind="primary" onClick={writeIt}>
               {words.describe.carryOn}

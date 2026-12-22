@@ -68,7 +68,7 @@ export interface KeeperDeps {
    * Whether a page holds a conversation's stream, and whether work holds it (Decision 14); and its
    * frames, for a waiting conversation's line when production's registration moves (minors m191).
    */
-  hub: Pick<Hub, 'watched' | 'busy' | 'publish'>
+  hub: Pick<Hub, 'watched' | 'busy' | 'doing' | 'publish'>
   /** A retry's wait (`deliver`'s); setTimeout's by default. */
   wait?: (ms: number) => Promise<void>
   /** Task 6: one look at a students' address (`probeAddress`, through the edge). */
@@ -535,7 +535,7 @@ export function createKeeper({
       chipOf(
         conversation,
         run,
-        hub.busy(conversation.id),
+        hub.doing(conversation.id),
         changeOn(conversation.projectId),
       ),
     )
@@ -616,7 +616,7 @@ export function createKeeper({
     const run = store.latestRun(conversation.id)
     if (current === undefined || run?.id !== runId) return
     if (
-      chipOf(current, run, hub.busy(current.id), changeOn(current.projectId)) !==
+      chipOf(current, run, hub.doing(current.id), changeOn(current.projectId)) !==
       'attention'
     )
       return
@@ -1106,7 +1106,7 @@ export function createKeeper({
       const change = changeOn(conversation.projectId)
       if (
         removed ||
-        chipOf(conversation, run, hub.busy(conversation.id), change) === 'attention'
+        chipOf(conversation, run, hub.doing(conversation.id), change) === 'attention'
       )
         hold(conversation, run.id)
     },

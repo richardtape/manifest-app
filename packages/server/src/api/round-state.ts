@@ -97,7 +97,11 @@ function stateOf(run: Run, key: BuildStep): RoundView['steps'][number]['state'] 
   if (run.status === 'stopped') return 'next'
   // Waiting for our models, which we try again ourselves: still, and nothing is stuck.
   const needs = run.detail?.needs
-  if (run.status === 'needs-you' && needs?.kind === 'unreachable' && needs.resumes === true)
+  if (
+    run.status === 'needs-you' &&
+    needs?.kind === 'unreachable' &&
+    needs.resumes === true
+  )
     return 'next'
   return run.status === 'working' || run.status === 'paused' ? 'now' : 'halted'
 }

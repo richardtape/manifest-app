@@ -3,6 +3,7 @@ import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/ch
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
+import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -11,11 +12,13 @@ import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
 import type { Conversation, Store } from '../store/db.js'
+import type { Hub } from './events.js'
 import { guard } from './guard.js'
 import { intakeOf, pendingCorrection, planOf, type Said } from './intake-state.js'
 import { pieceOf } from './piece-state.js'
 import { LIMITS, type PlanView, type StepKey } from './progress.js'
-import { Refused, type Work } from './work.js'
+import { problem } from './problems.js'
+import { Paused, Refused, type Work } from './work.js'
 
 /**
  * F4: WHAT THE LINE'S `begin` CALLS FOR A CHANGE (Decision 5), and what `/plan` runs on a press:
@@ -104,6 +107,7 @@ export function registerPlan(
   {
     config,
     store,
+    hub,
     work,
     tokens,
     sessions,
@@ -114,9 +118,11 @@ export function registerPlan(
     fellBack,
     rounds,
     now = () => new Date(),
+    again = { againMs: AGAIN_MS, awayMs: AWAY_MS },
   }: {
     config: Config
     store: Store
+    hub: Pick<Hub, 'busy'>
     work: Work
     tokens: ConversationTokens
     sessions: AgentSessions
@@ -132,6 +138,8 @@ export function registerPlan(
     rounds: Rounds
     /** The day a change is dated by, in docs/plan.md's Changes. */
     now?: () => Date
+    /** How long before each try of our own while no model answers, and how long we go on (`again.ts`). */
+    again?: { againMs: readonly number[]; awayMs: number }
   },
 ): Planning {
   const check = guard(config)
@@ -189,12 +197,144 @@ export function registerPlan(
     }
   }
 
+  /** What the page is told of a plan being written; `answering`, that a model began to answer. */
+  type Steps = {
+    next: (key: StepKey) => void
+    by: (smaller: boolean) => void
+    answering: () => void
+  }
+
+  /** The plans waiting for our models, each with its next try: in memory, as our tokens are. */
+  type Wait = {
+    since: number
+    tries: number
+    /** The step that waits: the one to stop, if a try ends before it reaches it. */
+    step: StepKey
+    reference: string
+    timer: ReturnType<typeof setTimeout> | undefined
+  }
+  const waits = new Map<string, Wait>()
+  const forget = (id: string) => {
+    clearTimeout(waits.get(id)?.timer)
+    waits.delete(id)
+  }
+
+  /**
+   * NEITHER MODEL CAN BE REACHED, SO THE PLAN WAITS AND CARRIES ON BY ITSELF (Rich, 2026-12-21), as a
+   * round does. A try is the plan itself, asked again; it says nothing until a model answers. At a try,
+   * the platform away, or silence, is the same wait. Anything else, or a day of it, is said as ever.
+   */
+  async function writing(
+    conversation: Conversation,
+    token: string | undefined,
+    steps: Omit<Steps, 'answering'>,
+    trying: boolean,
+  ) {
+    const { id } = conversation
+    let quiet = trying
+    let key: StepKey = 'reading'
+    const answering = () => {
+      if (!quiet) return
+      quiet = false
+      steps.next('reading')
+      if (key !== 'reading') steps.next(key)
+    }
+    try {
+      if (token === undefined) throw new Refused('TOKEN_MISSING')
+      const state = await write(conversation, token, {
+        next(at) {
+          key = at
+          if (!quiet) steps.next(at)
+        },
+        by(smaller) {
+          if (!quiet) steps.by(smaller)
+        },
+        answering,
+      })
+      forget(id)
+      return state
+    } catch (error) {
+      const away =
+        (error instanceof ModelError &&
+          (error.code === 'MODEL_UNREACHABLE' ||
+            (quiet && error.code === 'MODEL_STALLED'))) ||
+        (quiet &&
+          error instanceof PlatformRefusal &&
+          error.code === 'PLATFORM_UNAVAILABLE')
+      const at = now().getTime()
+      const waited = waits.get(id)
+      const over = waited !== undefined && at - waited.since >= again.awayMs
+      // Set aside, or its app deleted, while we asked: nothing waits.
+      const planning = store.conversationById(id)?.state === 'planning'
+      if (!away || over || !planning) {
+        forget(id)
+        if (!planning) return undefined
+        // The step that waited is the one that stops: said, so the page never shows it waiting on.
+        if (quiet && waited !== undefined) key = waited.step
+        answering()
+        throw error
+      }
+      const wait: Wait = waited ?? {
+        since: at,
+        tries: 0,
+        step: key,
+        reference: problem(store, {
+          code: error.code,
+          operation: `conversation ${key}`,
+          status: null,
+          personId: conversation.personId,
+          conversationId: id,
+          platformRequestId: error.requestId,
+          reason: null,
+        }),
+        timer: undefined,
+      }
+      wait.tries += 1
+      if (!quiet) wait.step = key
+      waits.set(id, wait)
+      later(id, wait)
+      throw new Paused(wait.reference)
+    }
+  }
+
+  function later(id: string, wait: Wait) {
+    clearTimeout(wait.timer)
+    wait.timer = setTimeout(
+      () => {
+        try {
+          if (waits.get(id) !== wait) return
+          const conversation = store.conversationById(id)
+          if (conversation?.state !== 'planning') return forget(id)
+          if (hub.busy(id)) return later(id, wait)
+          work.run(conversation, null, (next, by) =>
+            writing(conversation, tokens.get(id), { next, by }, true),
+          )
+        } catch (error) {
+          // Never lost without a word: they were told we would carry on.
+          console.error(error)
+        }
+      },
+      waitFor(wait.tries, again.againMs),
+    )
+    wait.timer.unref()
+  }
+  app.addHook('onClose', async () => {
+    for (const id of [...waits.keys()]) forget(id)
+  })
+
+  /** The plan, asked for: by a press, or by the line. A wait under way is over: this is its next try. */
+  const ask = (conversation: Conversation, token: string) => {
+    forget(conversation.id)
+    work.run(conversation, 'reading', (next, by) =>
+      writing(conversation, token, { next, by }, false),
+    )
+  }
+
   /** THE PLAN STEP: read how it is built, then write the plan, on a session of its own. */
   async function write(
     conversation: Conversation,
     token: string,
-    next: (key: StepKey) => void,
-    by: (smaller: boolean) => void,
+    { next, by, answering }: Steps,
   ) {
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
@@ -243,6 +383,7 @@ export function registerPlan(
         (heard) => planModel(session.key, model, heard),
         ({ fallback }) => {
           smaller = fallback
+          answering()
           by(fallback)
         },
       )
@@ -340,8 +481,7 @@ export function registerPlan(
     begin(conversation) {
       const moved = work.moveTo(conversation, 'planning')
       const token = tokens.get(conversation.id)
-      if (token !== undefined)
-        work.run(moved, 'reading', (next, by) => write(moved, token, next, by))
+      if (token !== undefined) ask(moved, token)
     },
   }
 
@@ -358,7 +498,7 @@ export function registerPlan(
       const token = tokenFor(conversation, reply)
       if (token === undefined) return reply
       const planning = work.moveTo(conversation, 'planning')
-      work.run(planning, 'reading', (next, by) => write(planning, token, next, by))
+      ask(planning, token)
       return reply.code(202).send()
     },
   )
@@ -386,7 +526,7 @@ export function registerPlan(
         after: latest.version,
       })
       const planning = work.moveTo(conversation, 'planning')
-      work.run(planning, 'reading', (next, by) => write(planning, token, next, by))
+      ask(planning, token)
       return reply.code(202).send()
     },
   )

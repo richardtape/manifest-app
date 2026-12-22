@@ -16,6 +16,8 @@ import { openStore, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createHub, stateFrame, type Hub } from './events.js'
 import type { Progress } from './progress.js'
+import { chipOf } from './apps.js'
+import { lineOf } from './line-state.js'
 import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
 
 /**
@@ -174,6 +176,8 @@ async function setUp(
   hearing?: (heard: Hearing) => Model,
   /** What this server last heard, as `main.ts` gives it. */
   fellBack?: (model: string) => boolean,
+  /** How long before each try of our own, and how long we go on. */
+  again?: { againMs: number[]; awayMs: number },
 ) {
   let where = file
   if (where === undefined) {
@@ -232,6 +236,7 @@ async function setUp(
     },
     rounds: () => rounds,
     ...(fellBack === undefined ? {} : { fellBack }),
+    ...(again === undefined ? {} : { again }),
   })
   cleanups.push(
     () => app.close(),
@@ -1215,6 +1220,225 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     const s = await heardSetUp([{ fallback: true, answer: CHANGE }])
     const { id } = changing(s)
     expect((await post(s, id, 'plan')).state?.plan).toMatchObject({ smaller: true })
+  })
+
+  describe('neither model can be reached: a plan waits, and carries on by itself (Rich, 2026-12-21)', () => {
+    const DOWN = new ModelError('MODEL_UNREACHABLE', 401)
+    /** Each call's answer in turn: an Error is thrown, with no headers when it has none to give. */
+    function answering(answers: unknown[]) {
+      const calls: string[] = []
+      const model = (heard: Hearing): Model => ({
+        async complete(agent, schema) {
+          const next = answers[calls.length]
+          calls.push(agent)
+          const answer = await (typeof next === 'function'
+            ? (next as () => Promise<unknown>)()
+            : next)
+          if (!(answer instanceof ModelError) || answer.fallback !== null)
+            heard.onHeaders?.({ fallback: false })
+          if (answer instanceof Error) throw answer
+          return schema.parse(answer)
+        },
+      })
+      return { calls, model }
+    }
+    const waitingOn = (
+      model: (heard: Hearing) => Model,
+      again: { againMs: number[]; awayMs: number },
+      options: Parameters<typeof fakes>[0] = {},
+    ) => setUp(never(), options, undefined, 'default-chat', model, undefined, again)
+    /** A press whose answer may be a wait: the frames it brought, as they come. */
+    function begin(s: Setup, id: string, route = 'plan', body: unknown = {}) {
+      const frames: Progress[] = []
+      s.hub.subscribe(id, (frame) => frames.push(frame))
+      const response = s.app.inject({
+        method: 'POST',
+        url: `/api/conversations/${id}/${route}`,
+        headers: { cookie: AS_ALICE, origin: ORIGIN, 'content-type': 'application/json' },
+        payload: JSON.stringify(body),
+      })
+      return { frames, response }
+    }
+    const waits = (s: Setup, id: string) =>
+      vi.waitFor(() => {
+        expect(s.hub.busy(id)).toBe(false)
+        expect(s.hub.doing(id)).toBe('waiting')
+      }, 5_000)
+    const stateOf = (s: Setup, id: string) => s.store.conversationById(id)?.state
+    const written = (s: Setup, id: string) =>
+      vi.waitFor(() => expect(stateOf(s, id)).toBe('plan-ready'))
+    const problems = (s: Setup) =>
+      JSON.parse(dumpAll(s.file)['problems']!) as { code: string; reference: string }[]
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+    it('says it waits, to a page that opens meanwhile too; then writes the plan with no press, and no refusal', async () => {
+      const { calls, model } = answering([DOWN, DOWN, DOWN, PLAN])
+      const s = await waitingOn(model, { againMs: [200, 5], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      const { reference } = problems(s)[0]!
+      expect(s.hub.working(id)).toEqual([
+        { kind: 'step', step: 'writing', state: 'waiting', reference },
+      ])
+      await written(s, id)
+      expect(calls).toHaveLength(4)
+      expect(frames.filter((f) => f.kind === 'refusal')).toEqual([])
+      expect(problems(s).map((p) => p.code)).toEqual(['MODEL_UNREACHABLE'])
+      // Nothing said of a try until a model answered it.
+      expect(
+        frames.flatMap((f) => (f.kind === 'step' ? [`${f.step} ${f.state}`] : [])),
+      ).toEqual([
+        'reading now',
+        'reading done',
+        'writing now',
+        'writing waiting',
+        'reading now',
+        'reading done',
+        'writing now',
+        'writing done',
+      ])
+      expect(s.hub.working(id)).toEqual([])
+      // Each try ends the session it began.
+      expect(s.named('end')).toHaveLength(4)
+    })
+
+    it('a change waiting: on the model, on nobody, never the person; and its app is still held', async () => {
+      const { model } = answering([DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 60_000 })
+      const change = changing(s)
+      begin(s, change.id)
+      await waits(s, change.id)
+      const now = s.store.conversationById(change.id)!
+      expect(chipOf(now, undefined, s.hub.doing(change.id))).toBe('waiting')
+      const behind = s.store.createChange(ALICE.id, PROJECT.id, 'Another', 'Another.')
+      expect(lineOf(s.store, behind, s.hub.doing)).toMatchObject({
+        place: 1,
+        holder: { id: change.id, waitingForYou: false },
+      })
+      const listed = await s.app.inject({
+        method: 'GET',
+        url: `/api/apps/${PROJECT.id}/conversations`,
+        headers: { cookie: AS_ALICE },
+      })
+      expect(listed.json()).toContainEqual(
+        expect.objectContaining({ id: change.id, chip: 'waiting', waitsOn: 'model' }),
+      )
+    })
+
+    it('Stop on a waiting change: set aside, its app freed, and nothing tried again', async () => {
+      const { calls, model } = answering([DOWN, CHANGE])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = changing(s)
+      begin(s, id)
+      await waits(s, id)
+      expect((await begin(s, id, 'stop').response).statusCode).toBe(202)
+      expect(stateOf(s, id)).toBe('set-aside')
+      expect(s.hub.working(id)).toEqual([])
+      await pause()
+      expect([calls.length, stateOf(s, id)]).toEqual([1, 'set-aside'])
+    })
+
+    it('asked again by hand while it waits: once, never by both', async () => {
+      let finish!: (plan: unknown) => void
+      const writing = new Promise<unknown>((resolve) => (finish = resolve))
+      const { calls, model } = answering([DOWN, () => writing, PLAN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = made(s)
+      begin(s, id)
+      await waits(s, id)
+      expect((await begin(s, id).response).statusCode).toBe(202)
+      await pause()
+      expect(calls).toHaveLength(2)
+      finish(PLAN)
+      await written(s, id)
+      await pause()
+      expect([calls.length, s.store.latestPlan(id)?.version]).toEqual([2, 1])
+    })
+
+    it('asked again by hand begins a day of its own', async () => {
+      const { calls, model } = answering([DOWN, DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 100 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      begin(s, id)
+      await vi.waitFor(() => expect(calls).toHaveLength(2))
+      await waits(s, id)
+      expect(frames.filter((f) => f.kind === 'refusal')).toEqual([])
+    })
+
+    it('after a day of trying: today’s refusal, and theirs to carry on', async () => {
+      const { calls, model } = answering([DOWN, DOWN, DOWN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 20 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() =>
+        expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+          code: 'MODEL_UNREACHABLE',
+        }),
+      )
+      expect(s.hub.working(id)).toEqual([])
+      await pause()
+      expect(calls).toHaveLength(2)
+    })
+
+    it('the platform away, or silence, at a try: still waiting; a refusal that is theirs is said as ever', async () => {
+      let budgets = 0
+      const { calls, model } = answering([
+        DOWN,
+        new ModelError('MODEL_STALLED', null, null),
+        new ModelError('MODEL_NOT_AVAILABLE', 400),
+      ])
+      const s = await waitingOn(
+        model,
+        { againMs: [5], awayMs: 60_000 },
+        {
+          budget: () => {
+            if (++budgets === 2)
+              return Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', null))
+            return Promise.resolve({ monthlyUsd: 10, remainingUsd: 9, resetsAt: null })
+          },
+        },
+      )
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await vi.waitFor(() =>
+        expect(frames.filter((f) => f.kind === 'refusal')).toHaveLength(1),
+      )
+      expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+        code: 'MODEL_NOT_AVAILABLE',
+      })
+      expect([budgets, calls.length]).toEqual([4, 3])
+      expect(s.hub.working(id)).toEqual([])
+    })
+
+    it('our token gone by the next try: said, so the page hands another over; never a wait nobody ends', async () => {
+      const { calls, model } = answering([DOWN, PLAN])
+      const s = await waitingOn(model, { againMs: [200], awayMs: 60_000 })
+      const { id } = made(s)
+      const { frames } = begin(s, id)
+      await waits(s, id)
+      s.tokens.drop(id)
+      await vi.waitFor(() =>
+        expect(frames.find((f) => f.kind === 'refusal')).toMatchObject({
+          code: 'TOKEN_MISSING',
+        }),
+      )
+      expect([calls.length, s.hub.working(id)]).toEqual([1, []])
+    })
+
+    it('our server restarted: it says nothing of a wait, so the page’s Carry on is there', async () => {
+      const { model } = answering([DOWN])
+      const s = await waitingOn(model, { againMs: [60_000], awayMs: 60_000 })
+      const { id } = made(s)
+      begin(s, id)
+      await waits(s, id)
+      const after = await setUp(never(), {}, s.file)
+      expect([after.hub.working(id), after.hub.doing(id)]).toEqual([[], false])
+      expect(stateOf(after, id)).toBe('planning')
+    })
   })
 
   async function planned(

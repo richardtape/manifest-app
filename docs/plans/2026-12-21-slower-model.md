@@ -134,3 +134,20 @@
 - **An on-campus app's answers never end an outage**: each model is watched by the name asked for.
 - **The email's time is a clock alone**, as approved. In the second day's email, *Since 3:49pm* is a time on the day before.
 - **Two migrations**: 12, `plans.written_by`; 13, `model_outage`.
+
+**2026-12-21, later: Rich set the capable model to `gpt-6.2-sol`, with one fallback, `gpt-6.1-terra`.**
+
+- **Task 3 is taken out.** The fallback now reads as much as the usual model, so a smaller view after it would only cost it
+  the app's files. `VIEW_CAP` stays for an app on the on-campus model.
+- **When neither answers, we pause and carry on by ourselves**, in his words: *"Our models can't be reached just now, so we've
+  paused. Nothing is lost, and we'll carry on when they're back."* A round and the plan each try again after 1, 2 and 5
+  minutes, then every 10, for a day (`model/again.ts`); then today's words and Carry on. A try is the work itself, and says
+  nothing until a model answers. There is no Carry on while it waits: a press that failed would seem to do nothing.
+- **What our server gets when both fail** is the first provider's own failure, passed on by LiteLLM. A provider's expired
+  credential is a 401, which we read as our session key's; it is told apart by the error's `type`, never its message. So are
+  a 403, a 404 and a 408.
+- **A restart forgets the wait**, since our tokens are in memory. A page that saw it hands a token over and carries on with
+  no press; one opened later shows Carry on, and no promise.
+- **The first plan has no Stop while it waits**, as it has none today: it has nothing to go back to. A change has.
+- **The team's email is never sent for this case**: it says a smaller model is answering. The operator's line is written. Its
+  words are Rich's to give. Version 14: `model_outage.smaller_since`.

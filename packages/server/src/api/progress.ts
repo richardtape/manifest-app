@@ -365,7 +365,13 @@ export type Progress =
   | {
       kind: 'step'
       step: StepKey
-      state: 'now' | 'done' | 'halted'
+      /**
+       * `waiting` (Rich, 2026-12-21): the plan's step, neither model reached. We try again by ourselves:
+       * nobody is needed. Forgotten by a restart, as a step at work is.
+       */
+      state: 'now' | 'done' | 'halted' | 'waiting'
+      /** A waiting step's problem, for the person to quote (Decision 11). */
+      reference?: string
       /** The plan's `writing`, while the fallback writes it: said again, `now`, as we hear it. */
       smaller?: true
     }

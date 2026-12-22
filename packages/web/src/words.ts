@@ -92,6 +92,12 @@ export const words = {
     smaller: (press: string) =>
       `The smaller model we're using just now stopped before it finished. Nothing is lost. ${press} now, or come back later: our usual one may be back.`,
   },
+  /**
+   * Rich (2026-12-21), word for word: a round of work's and the plan's, while neither of our models can be
+   * reached. Its last clause is kept by our server, which tries again by itself; never said otherwise.
+   */
+  paused:
+    "Our models can't be reached just now, so we've paused. Nothing is lost, and we'll carry on when they're back.",
   signOut: {
     title: 'Sign out',
     button: 'Sign out',

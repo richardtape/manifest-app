@@ -168,7 +168,8 @@ function scriptedModel(script: Script, fallback: (agent: string, n: number) => b
           const scriptedAnswer = (script[agent] ?? [])[index]
           // The gateway's headers come before the first word, as they do from LiteLLM.
           // Nobody answering, or silence from the start, has none (`ModelError.fallback` null).
-          const none = scriptedAnswer instanceof ModelError && scriptedAnswer.fallback === null
+          const none =
+            scriptedAnswer instanceof ModelError && scriptedAnswer.fallback === null
           if (!none) onHeaders({ fallback: fallback(agent, index) })
           if (scriptedAnswer === undefined) return new Promise(() => undefined)
           // A function is an answer the test holds until it says.
@@ -3098,12 +3099,7 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
     let trees = 0
     const { h, id } = await startedRound({
       script: {
-        lead: [
-          down(),
-          new ModelError('MODEL_STALLED', null, null),
-          commit(),
-          done(),
-        ],
+        lead: [down(), new ModelError('MODEL_STALLED', null, null), commit(), done()],
       },
       fallback: () => false,
       autoBuild: true,

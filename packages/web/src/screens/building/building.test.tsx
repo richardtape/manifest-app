@@ -665,6 +665,13 @@ const CARDS: [
     ],
   ],
   [
+    'neither model reached, and we carry on by ourselves (Rich, 2026-12-21): only Stop here',
+    { kind: 'unreachable', what: 'model', resumes: true },
+    "Our models can't be reached just now, so we've paused. Nothing is lost, and we'll carry on when they're back.",
+    true,
+    [[words.building.stopHere, 'stop', ['c-1']]],
+  ],
+  [
     'the model stopped answering (F5 Decision 14)',
     { kind: 'stalled', why: 'quiet', smaller: false },
     'Our model stopped answering before it finished. Nothing is lost.',
@@ -763,6 +770,27 @@ describe('an app on the on-campus model by choice (the slower model, Review Focu
     expect(screen.getByText(words.stalled.quiet)).toBeTruthy()
     expect(screen.queryByText(words.building.fallback)).toBeNull()
     expect(screen.queryByText(/The smaller model we're using/)).toBeNull()
+  })
+})
+
+describe('neither model reached (Rich, 2026-12-21)', () => {
+  it('is a wait on the model, with no Carry on; and an open page carries on by itself after our server restarts', async () => {
+    const s = stage()
+    await open(s)
+    s.state(
+      round({
+        status: 'needs-you',
+        needs: { kind: 'unreachable', what: 'model', resumes: true },
+        reference: '0000-0C01',
+      }),
+    )
+    expect(screen.getByText(words.building.chip.waitingOn.model)).toBeTruthy()
+    noButton(words.building.carryOn)
+    expect(machineryIn(document.body.textContent ?? '')).toEqual([])
+    // What our server says after a restart: it holds no token (`interruptedOnBoot`).
+    s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
+    await waitFor(() => expect(s.called('build')).toEqual([['c-1']]))
+    expect(s.called('mintToken')).toHaveLength(1)
   })
 })
 

@@ -210,6 +210,7 @@ function setUp(
     hub: {
       watched: (id, personId) => pages.has(`${id} ${personId}`),
       busy: (id) => working.has(id),
+      doing: (id) => working.has(id),
       publish: (id, frame) => void published.push({ id, frame }),
     },
     wait: async () => undefined,

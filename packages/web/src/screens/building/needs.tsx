@@ -368,6 +368,13 @@ function needCard(
         </NeedsCard>
       )
     case 'unreachable':
+      // Rich, 2026-12-21: our server tries again by itself, so there is nothing to carry on; only Stop.
+      if (needs.resumes === true)
+        return (
+          <NeedsCard tone="waiting" said={words.paused} reference={reference}>
+            {stopHere(presses)}
+          </NeedsCard>
+        )
       return (
         <NeedsCard
           tone="waiting"

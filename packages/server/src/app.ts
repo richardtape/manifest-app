@@ -103,6 +103,7 @@ export function buildServer(
     source = platformSource(config.platformOrigin),
     onModel = () => undefined,
     fellBack = () => false,
+    again,
     planModel = planModelFor(config, onModel),
     rounds: roundsOf,
     keeper = idleKeeper,
@@ -130,6 +131,8 @@ export function buildServer(
     onModel?: OnModel
     /** Whether the last answer our server heard of a model fell back, just now (`last-heard.ts`). */
     fellBack?: (model: string) => boolean
+    /** How long before each try of the plan's own while no model answers, and how long it goes on. */
+    again?: { againMs: readonly number[]; awayMs: number }
     /** The plan's model, by name, on an agent session's key (Task 9; A1: the name chosen). */
     planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
@@ -205,6 +208,8 @@ export function buildServer(
   const planning = registerPlan(app, {
     config,
     store,
+    hub,
+    ...(again === undefined ? {} : { again }),
     work,
     tokens,
     sessions,

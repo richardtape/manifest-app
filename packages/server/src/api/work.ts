@@ -21,6 +21,17 @@ export class Refused extends Error {
 }
 
 /**
+ * THE STEP WAITS, AND WHAT RAN IT TRIES AGAIN ITSELF (the plan's, `api/plan.ts`): no refusal, and
+ * nothing to press. `reference` is the problem's, already recorded.
+ */
+export class Paused extends Error {
+  constructor(readonly reference: string) {
+    super('PAUSED')
+    this.name = 'Paused'
+  }
+}
+
+/**
  * ONE PIECE OF WORK PER CONVERSATION, IN THE BACKGROUND (F2 Tasks 5 and 9), shared by every
  * route that works on one, so no two run at once.
  */
@@ -41,7 +52,8 @@ export interface Work {
    * state to move to, or none; a refusal halts the step it met, and is published with its
    * reference. Anything unexpected is ours, said as INTERNAL, with its stack to the output.
    * The conversation stays where it was, so the person can carry on. A round of work (F3)
-   * passes no first step: its steps travel whole in its `RoundView`, never as step frames.
+   * passes no first step: its steps travel whole in its `RoundView`, never as step frames. A step
+   * that throws `Paused` waits, with no refusal.
    * `by` says whether the smaller model is doing the step now at work: its frame is said again, so
    * a page open now, or opened meanwhile, reads it (the slower model).
    */
@@ -77,8 +89,9 @@ export function createWork(
   const step = (
     id: string,
     key: StepKey | null,
-    state: 'now' | 'done' | 'halted',
+    state: 'now' | 'done' | 'halted' | 'waiting',
     smaller = false,
+    reference?: string,
   ) => {
     if (key !== null)
       hub.publish(id, {
@@ -86,6 +99,7 @@ export function createWork(
         step: key,
         state,
         ...(smaller ? { smaller } : {}),
+        ...(reference === undefined ? {} : { reference }),
       })
   }
   const moveTo = (conversation: Conversation, state: ConversationState) => {
@@ -132,6 +146,11 @@ export function createWork(
             else moveTo(conversation, state)
           },
           (error: unknown) => {
+            if (error instanceof Paused) {
+              step(conversation.id, current, 'waiting', false, error.reference)
+              publishState(hub, store, now(conversation))
+              return
+            }
             step(conversation.id, current, 'halted')
             const known =
               error instanceof ModelError ||
