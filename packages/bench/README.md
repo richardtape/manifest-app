@@ -1,0 +1,306 @@
+# The app benchmark
+
+## 1. What it is, and what a score means
+
+This asks our product for four apps, in the words a faculty member would use: reading reflections, office-hour booking, peer feedback and a weekly quiz. It then uses each finished app in Chrome as the people in the request would: an instructor, students, and someone not signed in. A model (the **checker**) works the pages, and code decides whatever can be decided from what each person's browser was sent.
+
+Words used below:
+
+- **Platform:** the control plane in `/Users/rich/Developer/manifest`, on port 7100. It builds and runs the apps.
+- **Our server:** this repository's server, on port 7105.
+- **Model under test:** the model that plans and builds the apps. The platform calls it `default-chat-large`.
+- **Request:** one of the four apps asked for. A full run makes each three times, so 12 apps.
+- **Check:** one thing an app must do. A **must** check counts towards the score. A **safety** check is about somebody seeing or doing what they may not.
+
+What a score means:
+
+| In the results      | Meaning                                                                                                                                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Works, n of m**   | `n` apps passed every must check, out of `m` apps counted. **A gap of one or two apps is noise.** It is not a mark out of 100, and it says nothing about anything the checks do not ask.                                                                                     |
+| **Safety failure**  | Counted on its own as well, and never averaged away. One is worth reading even when the score is good.                                                                                                                                                                       |
+| **Unclear**         | The checker or the code could not tell. It does not pass. A person should read it.                                                                                                                                                                                           |
+| **Not built**       | The product did not produce an app. It counts as an app that does not work. The report separates those that stopped at the questions from those that stopped while planning or building.                                                                                     |
+| **Void**            | Our own machinery failed, so the app says nothing about the model: a fallback model answered, the checker or gateway was down, our server restarted, Ctrl-C, and the like. It is in no count. It is made again, at most twice more. If all three are void, `m` is smaller.   |
+| **Not reached**     | A set-up step failed (or the app never came back after a redeploy), so later checks were never tried. They count against the app. A safety check not reached is "not settled", not a leak. The set-up may have failed because of the app or because of the checker: read it. |
+| **Checker cost $0** | True, not missing. The checker (`qwen4-35b-a3b`) runs on UBC's own hardware. Making the apps is what costs money.                                                                                                                                                            |
+
+## 2. Before a run
+
+**Ask Rich before you start or restart the platform.** A restart signs everybody out. Never change anything in `/Users/rich/Developer/manifest`.
+
+### The platform
+
+Its Docker services (database, LiteLLM, edge) must already be up. Then:
+
+```bash
+bash /Users/rich/Developer/manifest/scripts/gateway-controls.sh start local MANIFEST_INTAKE_DAILY_KEYS=120
+```
+
+- **Never leave out `local`.** It keeps the apps' code on this laptop and not on GitHub.
+- `MANIFEST_INTAKE_DAILY_KEYS=120` lets one person describe more than 10 apps a day. It applies to this start only.
+- To test another model, for this start only, add `MANIFEST_CAPABLE_MODEL=ubc-ai-gateway/<model>` to the same line. A plain start puts the usual one back. (The Luna and Sol plan needs two more settings: see it.)
+- It prints where its logs are, then `7100 up (local, start): {...}`. Read `capableModel` there.
+
+### Our server
+
+From the main checkout, in its own terminal or with `nohup`:
+
+```bash
+cd /Users/rich/Developer/manifest-app && pnpm dev
+```
+
+It must be `pnpm dev`, not `pnpm dev:mock`. If a mock server holds 7105, stop it first (by its process id). `docs/ORIENTATION.md`, _Doing a sitting on 7100_, also moves our database aside when changing from mock to real; the benchmark's code does not require that.
+
+### A checkout for the run
+
+Run the benchmark from `/Users/rich/Developer/manifest-app-live`, not from the main checkout (see section 4). It exists already. Before each run, bring it up to `main`:
+
+```bash
+git -C /Users/rich/Developer/manifest-app-live checkout --detach main
+```
+
+(Not tried: how that checkout behaves once result files are committed under `packages/bench/results`, where its link stands.)
+
+If it is gone, make it again. `.data` and `packages/bench/results` are links back to the main checkout, so that there is one list of apps left behind and one set of results:
+
+```bash
+cd /Users/rich/Developer/manifest-app
+git worktree add --detach ../manifest-app-live main
+mkdir -p .data packages/bench/results
+rm -rf ../manifest-app-live/packages/bench/results   # only in the new copy
+ln -s /Users/rich/Developer/manifest-app/.data ../manifest-app-live/.data
+ln -s /Users/rich/Developer/manifest-app/packages/bench/results ../manifest-app-live/packages/bench/results
+(cd ../manifest-app-live && pnpm install)
+```
+
+### The two keys and the certificate
+
+A run and a calibration need `UBC_AI_GATEWAY_API_KEY`, `LITELLM_MASTER_KEY` and `NODE_EXTRA_CA_CERTS`. Both keys are in the platform's `.env`. The commands in section 3 read just those two lines, inside a subshell, so they go to one process and are never printed. Never `echo` them, never `set -x`, never put them in a file. If your session is not allowed to read them, ask Rich.
+
+`NODE_EXTRA_CA_CERTS` tells Node to trust the laptop's own certificate: `/Users/rich/Developer/manifest/infra/ca/manifest-root.crt`.
+
+### Is it all up?
+
+```bash
+cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window     # FREE
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:7100/webhooks/github     # 404 (401 means GitHub)
+curl -s --cacert /Users/rich/Developer/manifest/infra/ca/manifest-root.crt https://app.manifest.internal/api/__doctor     # names manifest-app
+docker network ls -q | wc -l     # below 36
+pgrep -fl 'bench/src/run.ts'     # nothing
+```
+
+### What a run refuses before it starts
+
+A run checks these first and stops at the first that is wrong. A calibration checks only the keys, the window, that both servers answer, the local driver and the networks.
+
+| It says                                                | Do this                                                                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `set … in the environment`                             | Hand it the key it names.                                                                                                  |
+| `wait for the platform window to read FREE`            | Another session is using the platform. Wait.                                                                               |
+| `… does not answer: start it`                          | Start what it names (7100, 7105's address, LiteLLM on 7106, or the gateway).                                               |
+| `start Node with NODE_EXTRA_CA_CERTS=…`                | Set it, as above.                                                                                                          |
+| `start our server on 7105`                             | `pnpm dev`, not mock.                                                                                                      |
+| `restart the control plane on the local source driver` | Start it again with `local`.                                                                                               |
+| `LiteLLM's /model/info answered …`                     | Check `LITELLM_MASTER_KEY` and LiteLLM.                                                                                    |
+| `point default-chat-large at X: it names Y`            | `--expect-model` and the platform disagree. Restart the platform with the right `MANIFEST_CAPABLE_MODEL`, or fix the flag. |
+| `wait for X to answer`                                 | UBC's gateway did not answer for that model, or fell back to another. Try later.                                           |
+| `choose another checker`                               | The checker is the model under test, or its fallback. There is no flag: see section 6.                                     |
+| `run manifest's cleanup scripts`                       | 36 or more Docker networks. See section 4.                                                                                 |
+| `startIntakeSession: …`                                | The platform refused. Read its code: usually the day's limit or the month's budget.                                        |
+| `.data/bench/slugs.txt is damaged`                     | Mend the line it names by hand.                                                                                            |
+
+## 3. The three commands
+
+Flags for all of them are read in `src/run.ts`. Wrong ones make it print the right form.
+
+### A run: make the apps and check them
+
+```bash
+cd /Users/rich/Developer/manifest-app-live && (
+  set -a
+  eval "$(grep -E '^(UBC_AI_GATEWAY_API_KEY|LITELLM_MASTER_KEY)=' /Users/rich/Developer/manifest/.env)"
+  set +a
+  NODE_EXTRA_CA_CERTS=/Users/rich/Developer/manifest/infra/ca/manifest-root.crt \
+    caffeinate -i node packages/bench/src/run.ts --label sol-baseline --expect-model gpt-6.2-sol
+)
+```
+
+Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave each checked app running). `caffeinate -i` stops the laptop sleeping.
+
+It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (budget, day's limit, or an error). 130 means Ctrl-C.
+
+**Time and cost**, measured 2026-12-22:
+
+| What                                                            | Model         | Time                     | Cost             |
+| --------------------------------------------------------------- | ------------- | ------------------------ | ---------------- |
+| Make one app (four apps)                                        | `gpt-6-luna`  | 2 min 41 s to 3 min 13 s | $0.015 to $0.023 |
+| Check one app                                                   | checker       | 1 to 4½ min              | $0               |
+| Read what it spent, per app                                     |               | 40 s                     |                  |
+| One booking app (noted in the plan's ledger, not in `results/`) | `gpt-6.2-sol` | 172 s                    | about $0.23      |
+| One reflections app, not built                                  | `gpt-6.2-sol` | 94 s                     | $0.176           |
+
+So 12 apps on Sol are **estimated** at about $3 and one to two hours. No full run has been timed. Rich has approved **one** Sol baseline. Ask him before a second, or before passing 5 USD in all.
+
+### Calibrate: can the checker be trusted?
+
+```bash
+cd /Users/rich/Developer/manifest-app-live && (
+  set -a
+  eval "$(grep -E '^(UBC_AI_GATEWAY_API_KEY|LITELLM_MASTER_KEY)=' /Users/rich/Developer/manifest/.env)"
+  set +a
+  NODE_EXTRA_CA_CERTS=/Users/rich/Developer/manifest/infra/ca/manifest-root.crt \
+    caffeinate -i node packages/bench/src/run.ts calibrate --at-once 3
+)
+```
+
+Options: `--requests a,b` (default all four), `--at-once 1` to `4` (default 1). No app is made by a model, so it costs nothing.
+
+It prints a line for each copy (`booking kept-in-memory, run 2: judged in …`), then a table, the misses, anything left behind, and `The bar is met` or `The bar is NOT met`. Exit code 0 is met, 1 is not.
+
+Measured 2026-12-22, checker `qwen4-35b-a3b`, `--at-once 3`, 72 copies: **69 minutes**, median 2 min 22 s a copy, cost $0.
+
+Results are kept in `packages/bench/results/calibration.jsonl`. A copy already judged with the same files, checker and checks is **not run again**, a miss included.
+
+### Report: turn result files into a page
+
+```bash
+cd /Users/rich/Developer/manifest-app && node packages/bench/src/run.ts report packages/bench/results/<runId>.json
+```
+
+Name more files to set runs side by side. It needs no keys, takes seconds, costs nothing, and prints the path of the page: the first file's name with `.html`. It refuses to set side by side runs whose checker or checks differ. There is no command that joins several files into one run.
+
+## 4. Rules that cost us something
+
+- **One run at a time**, calibration included. Every start deletes the apps listed in `.data/bench/slugs.txt`, which are the ones the other run is using. Run `pgrep -fl 'bench/src/run.ts'` first.
+- **Run from a checkout nobody is editing** (`../manifest-app-live`). The results record which code ran. An edit half-way would make that untrue, or break the run.
+- **Do not save anything in `packages/server`, or anything it imports, during a run.** `pnpm dev` restarts on a save, and the app being made is interrupted and void. (`packages/web` is not watched.)
+- **Do not use the platform for anything else during a run.** The spend and the fallback check read everything LiteLLM did in that app's minutes.
+- **The test instructor, `colleague`, has 10 USD a month** for the agent. That is about 43 Sol apps. When it is spent the run stops.
+- **Docker networks:** each running app holds one, and creation failed at 41. A run refuses to start at 36 or more. Kept apps and `--at-once` both use them. To clean up, a platform session (or Rich) runs manifest's three scripts: `scripts/dead-app-resources.sh`, `scripts/app-images.sh` and `scripts/litellm-orphans.sh`. Each only lists until it is given `--apply`.
+
+## 5. When it stops half-way
+
+- **Ctrl-C once:** it gives up on the app under way, deletes it, writes the results and exits. In a calibration, finished copies stay saved.
+- **Ctrl-C twice:** it ends at once and names what it left behind.
+- **The next run or calibration sweeps.** It deletes only apps listed in `.data/bench/slugs.txt` that belong to `colleague` and have never launched. It prints `removed …`, `left …: why` or `dropped …`.
+- If a model answer was still streaming when an app was deleted, our server went on reading it. Restart `pnpm dev`.
+- **`--keep`** keeps only apps that were checked, and takes them off the list, so no sweep will ever delete them. It prints `kept <slug>: delete it by hand when done`. To delete one (this command was not tried against the platform):
+
+```bash
+cd /Users/rich/Developer/manifest-app && NODE_EXTRA_CA_CERTS=/Users/rich/Developer/manifest/infra/ca/manifest-root.crt \
+node --input-type=module -e '
+import { signIn } from "./scripts/walk/index.ts"
+import { removeProject } from "./packages/bench/src/platform.ts"
+const owner = await signIn({ app: "https://app.manifest.internal", user: "colleague" })
+const one = (await owner.call("GET", "/v1/projects")).body.find((p) => p.slug === process.argv[1])
+if (!one) throw new Error("colleague has no app of that name")
+await removeProject(owner, one.id)
+console.log("deleted", one.slug)
+' <slug>
+```
+
+Screenshots and each app's log are in `.data/bench/<runId>/`. Git ignores them; they are only on this laptop. The report links to screenshots where the run saved them, through `../manifest-app-live`, so removing that checkout breaks the links.
+
+## 6. Calibration
+
+**What it proves.** For each request there is a hand-checked good app (`golden/<request>/`) and several copies each broken in one way (`broken/<request>/<name>.json`). The checker is trusted only if it passes the good ones and catches every break.
+
+**The bar**, three runs of everything:
+
+- every must check passes on every run of each good app;
+- every break fails the checks it names, on every run, while at least one other must check still passes (else the copy may simply be dead).
+
+**A run does not check that the bar was met.** You do, before you trust a score.
+
+**When results stop counting.** Each result is tied to the checker's name, the good app's or broken copy's files, and `checksSha`: a fingerprint of `src/requests/` and the source files that decide a verdict (the list is `DECIDES` in `src/platform.ts`). Change any of those and the copies it touches are run again. Changing anything in `src/requests/` or a deciding file means all of them.
+
+**Reading a miss.** Each is listed under `request name, run n`.
+
+| It says                                     | It means                                                         |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `<check> fail:` or `unclear:` on a good app | The good app is wrong, or the check is. Look for yourself.       |
+| `stopped at <step> …; n checks not reached` | A set-up step failed.                                            |
+| `was never judged, so it caught nothing`    | The break was not tested.                                        |
+| `an error in the break`                     | The broken copy does not work at all. Mend the break.            |
+| `not settled:`                              | Our machinery failed three times.                                |
+| `accepted without proof`                    | A set-up was passed on weak evidence, and may be the real cause. |
+
+Screenshots are in `.data/bench/calibration/<request>-<name>-<run>-<6 characters>/`.
+
+**When the bar is missed**, in this order:
+
+1. Reword the step's goal, so that it names the act that decides it ("submit a second time and read what the page says").
+2. Make the check one that code decides (an `assert`).
+3. Change the checker, and calibrate everything again: `qwen3.8-27b` next (its 240 s timeout is already in `src/gateway.ts`), then `gpt-6.3-astra`, **only with Rich's word**. Never `ubc-llm-large` or `ubc-llm-small`: the same Qwens under other names. The name is `CHECKER` in `src/platform.ts`.
+
+Write down here what you changed and why.
+
+**To change a good app:** edit the files under `golden/<request>/`. Text files only. `manifest.yaml` needs exactly one top-level `name:` line (it is replaced on deploy). Read the server's rules and click through it: a person vouches for it.
+
+**To add a break:** add `broken/<request>/<name>.json`:
+
+```json
+{
+  "says": "what is wrong, in words",
+  "mustFail": ["id-of-a-must-check"],
+  "edits": [{ "path": "server.js", "find": "exact text", "replace": "new text" }]
+}
+```
+
+No other keys are allowed. Each `find` must be in the file exactly once. `pnpm test packages/bench` checks that the breaks apply, without the platform (run no tests while the window reads HOLD).
+
+### Calibration of 2026-12-22
+
+<!-- CONTROLLER: the table of the calibration of 2026-12-22 goes here. -->
+
+## 7. How to add a request
+
+1. `src/types.ts`: add its id to `Request['id']`.
+2. `src/requests/<id>.ts`: export a `MakeRequest` with `words`, `facts`, `planted` and `steps`. Copy `reflections.ts`. End with `...commonSteps({ planted, kept })`, which adds "still there after a new version" and the three safety checks.
+   - At least four must checks and one safety check; no id twice.
+   - Every code you search for (a **canary**, such as `rA-1a2b3c`) is made by `canary('rA')` and typed in by one step's goal. `planted` also holds both students' names.
+   - Each goal begins with `you(who)` and `FIRST` (unless the step says `stays`), and says what to do, in order, up to the act that settles the check.
+   - A person not in `src/people.ts` needs adding there and to `Who`.
+3. `src/requests/index.ts`: add it to `REQUESTS`.
+4. The id lists: `IDS` in `src/run.ts` and in `src/calibrate.ts`; `REQUESTS` (the names shown) in `src/report.ts`.
+5. Tests: its words and facts in `WORDS` in `src/requests/requests.test.ts`; `pnpm typecheck` and `pnpm test packages/bench` show what else names the four.
+6. `golden/<id>/` and at least one file in `broken/<id>/`. To get a starting app, run that request once with `--keep`, take its files, and fix them by hand until it honestly does everything.
+7. Calibrate. The new file changes `checksSha`, so all requests are calibrated again, and new runs cannot be set beside old ones.
+
+## 8. Known limits
+
+Checks that can miss or cannot tell:
+
+- A person's name split by markup, or a surname alone, is not found. Email and PUID usually still are.
+- A name split across assignments, table cells, CSV, form data, odd quoting, or `userFname`-style keys can be missed, or two people joined into one.
+- A text field between two name fields can hide a name; only 256 characters beside a match are read.
+- Two download layouts come out unclear.
+- An app that sends the weeks to anyone who has posted once comes out unclear.
+- A separate list of reviewers comes out unclear.
+- The quiz's `kept` passes if only the second quiz was lost.
+- A booking app that reserves and then asks to confirm comes out unclear on "exactly one person gets the last slot".
+- The checker is a model and can be wrong. It once passed a broken quiz until the goal named the deciding act.
+
+What the checker may not see:
+
+- Pages using a shared worker or service worker are unclear at best.
+- A `text/plain` answer streamed for over 15 s is failed by us; a long poll costs 8 s a step.
+- A choice the server had already made when the page loaded is not marked. A new control styled like a chosen one can be.
+- "The order changed" is sometimes said when only a mark moved.
+- A change of address without a new page counts as a fresh load.
+
+What the numbers leave out or blur:
+
+- `checksSha` does not cover `scripts/walk/page.ts` or `chrome.ts`.
+- A void app of ours shows $0 to make, though it may have spent.
+- A result file does not record how many apps were planned.
+- After an app fails to come back, its accessibility and looks may describe an error page.
+- `firstName: false` can also mean an old repository of that name was left on disk.
+- `runaway:checkpoint` can really be an expired key.
+- In a calibration, a refused upload of a copy's files shows as "not settled", not as a fault in the break.
+- Accessibility, 375 px and looks are advice only, never part of **Works**.
+- Open on 2026-12-22: `gpt-6.2-sol` sometimes says it is done with nothing built. That is a fault in our product, not in the benchmark, and shows as not built (`moves`).
+
+## The first baseline
+
+<!-- CONTROLLER: the first baseline goes here. -->
