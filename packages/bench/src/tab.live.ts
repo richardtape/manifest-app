@@ -23,6 +23,11 @@ const slots = (more = '', inside = '') =>
 const CHOICES =
   '<style>.s{cursor:pointer;display:block} .sel,.on{background:gold}</style>'
 
+/** Everything a page may hold that would be listed, its words told by `where`. */
+const listable = (where: string) =>
+  `${['date', 'time', 'datetime-local', 'text', 'file', 'checkbox', 'radio'].map((type) => `<label>${where} ${type} <input type=${type} name=${where}></label><input type=${type} id=${where}-${type} style="display:none"><label for=${where}-${type}>${where} for ${type}</label>`).join('')}
+    <div style="cursor:pointer" onclick="0">${where} card</div><button>${where} button</button>`
+
 const PAGES: Record<string, string> = {
   '/': `<title>Office hours</title><h1>Office hours</h1>
     <table>
@@ -187,6 +192,19 @@ const PAGES: Record<string, string> = {
       }
     </script>`,
   // A script that takes its own inline style off again leaves an empty one.
+  '/unseen': `<style>.off{display:none} .clear{opacity:0;position:absolute}</style><h1>Seen</h1>
+      <section hidden>${listable('attribute')}</section>
+      <div class=off><section>${listable('ancestor')}</section></div>
+      <section style="visibility:hidden">${listable('visibility')}</section>
+      <details><summary>Closed</summary>${listable('details')}</details>
+      <iframe hidden srcdoc="<p>frame words</p><button>frame button</button>"></iframe>
+      <iframe style="visibility:hidden" srcdoc="<p>frame words</p><button>frame button</button>"></iframe>
+      <label><input type=checkbox hidden> Wrapped</label>
+      <input type=radio name=r id=r1 class=off><label for=r1>Beside</label>
+      <label><input type=checkbox class=clear> Clear</label>
+      <label style="display:contents"><input type=radio hidden> <b>Boxless</b></label>
+      <label for=day hidden>Hidden words</label><input type=checkbox id=day hidden><label for=day>Second label</label>
+      <section style="visibility:hidden"><label style="visibility:visible"><input type=checkbox hidden> Shown again</label></section>`,
   '/styled': `<div id=box>${['A', 'B'].map((one) => `<button onclick="for (const x of box.children) x.style.background = ''; this.style.background = 'gold'">Card ${one}</button>`).join('')}</div>`,
   '/order': `<button onclick="list.append(...[...list.children].reverse())">Sort</button><button onclick="0">Idle</button>
       <ul id=list><li>Ann 10<li>Bob 20<li>Cy 30</ul>`,
@@ -1212,6 +1230,29 @@ const groups: Record<string, () => Promise<void>> = {
         )
       })(),
     ])
+  },
+  async 'what a person cannot see'() {
+    const { tab } = await person('/unseen')
+    const page = await tab.read()
+    const listed = page
+      .split('\n')
+      .slice(3)
+      .map((line) => line.replace(/\[\d+\] /g, ''))
+    report.check(
+      'is not listed, and a visible label of a hidden field is',
+      JSON.stringify(listed) ===
+        JSON.stringify([
+          '# Seen',
+          'expander "Closed" (collapsed)',
+          'checkbox "Wrapped" (not checked)',
+          'radio "Beside" (not checked)',
+          'checkbox "Clear" (not checked)',
+          'radio "Boxless" (not checked)',
+          'checkbox "Second label" (not checked)',
+          'checkbox "Shown again" (not checked)',
+        ]),
+      page,
+    )
   },
   async 'another order'() {
     const { tab, ref } = await person('/order')

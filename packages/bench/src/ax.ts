@@ -35,13 +35,15 @@ export interface Snapshot {
     layout: { nodeIndex: number[]; styles: number[][] }
   }[]
 }
-export const STYLES = ['display', 'cursor']
+export const STYLES = ['display', 'cursor', 'visibility']
 
 /** What the DOM knows of one element. */
 export interface Fact {
   tag: string
   attributes: Record<string, string>
   display: string
+  /** It, or something in it, is drawn: not `hidden`, nor in anything that is. */
+  visible: boolean
   /** Pressable by its looks (the hand begins here) or by a listener of its own. */
   clickable: 'looks' | 'listens' | null
   /** For a label: the field it is for. */
@@ -74,6 +76,12 @@ export function factsOf(snapshot: Snapshot): {
     const styles = new Map(layout.nodeIndex.map((node, at) => [node, layout.styles[at]]))
     const cursor = (node: number) => text(styles.get(node)?.[1])
     const listens = new Set(nodes.isClickable.index)
+    // What is not displayed has no layout. A part may be seen in a box that is not.
+    const visible = new Set<number>()
+    for (const [node, its] of styles)
+      if (text(its?.[2]) === 'visible')
+        for (let at = node; at >= 0 && !visible.has(at); at = nodes.parentIndex[at] ?? -1)
+          visible.add(at)
     const tags = nodes.nodeName.map((name) => text(name).toUpperCase())
     const attributes = nodes.attributes.map((pairs) => {
       const found: Record<string, string> = {}
@@ -124,6 +132,7 @@ export function factsOf(snapshot: Snapshot): {
         tag,
         attributes: own,
         display: text(styles.get(at)?.[0]),
+        visible: visible.has(at),
         clickable:
           cursor(at) === 'pointer' && cursor(parent) !== 'pointer'
             ? 'looks'
@@ -280,15 +289,15 @@ export function pageText(
     node.children.some((child) => wanted(child) || holds(child, wanted))
   /**
    * A label whose field the page hides, drawing the choice itself: to a person it IS the
-   * field. Only the first label of a field is.
+   * field. Only the first label of a field that can be seen is.
    */
   const hidden = new Map<number, { fact: Fact; kind: string }>()
   const stoodFor = new Set<number>()
   every(root, (node) => {
     const field = node.fact?.tag === 'LABEL' ? node.fact.labels : null
     const id = node.ax.backendDOMNodeId
-    if (field === null || id === undefined || listed.has(field) || stoodFor.has(field))
-      return
+    if (field === null || id === undefined || !node.fact?.visible) return
+    if (listed.has(field) || stoodFor.has(field)) return
     const fact = facts.get(field)
     const type = fact?.attributes['type']?.toLowerCase() ?? ''
     if (!fact || !/^(checkbox|radio|file)$/.test(type)) return
@@ -298,7 +307,7 @@ export function pageText(
   /** Something to press that is no control by its role. */
   const pressable = (node: Node): boolean => {
     const { fact } = node
-    if (!fact || node.ax.backendDOMNodeId === undefined) return false
+    if (!fact?.visible || node.ax.backendDOMNodeId === undefined) return false
     // A label presses its field, which is listed itself unless the page hides it.
     if (fact.tag === 'LABEL')
       return (

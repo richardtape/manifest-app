@@ -32,6 +32,7 @@ function read(...parts: Part[]) {
       tag: 'DIV',
       attributes: {},
       display: 'block',
+      visible: true,
       clickable: null,
       labels: null,
       checked: false,
@@ -44,6 +45,11 @@ function read(...parts: Part[]) {
   }
   add({ role: 'RootWebArea', in: parts })
   return pageText(nodes, facts)
+}
+const HIDDEN_BOX: Partial<Fact> = {
+  tag: 'INPUT',
+  attributes: { type: 'checkbox' },
+  visible: false,
 }
 const text = (name: string): Part => ({ role: 'StaticText', name })
 const button = (name: string, is = {}): Part => ({
@@ -144,6 +150,21 @@ describe('pageText', () => {
       ).text
     expect(label(4)).toBe('[1] checkbox "Dark" (not checked)')
     expect(label(99)).toContain('[1] clickable')
+  })
+
+  it('lists nothing that cannot be seen, and a hidden field by its first label that can', () => {
+    const label = (words: string, visible: boolean): Part => ({
+      role: visible ? 'LabelText' : '',
+      fact: { tag: 'LABEL', labels: 5, clickable: 'looks', visible },
+      in: visible ? [text(words)] : [],
+    })
+    const page = read(
+      { role: '', fact: { clickable: 'listens', visible: false } },
+      label('Hidden', false),
+      { role: 'none', in: [{ role: '', fact: HIDDEN_BOX }] },
+      label('Late', true),
+    )
+    expect(page.text).toBe('[1] checkbox "Late" (not checked)')
   })
 
   it('tells alerts and dialogs from the rest', () => {
