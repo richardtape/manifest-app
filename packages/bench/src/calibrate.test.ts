@@ -1,0 +1,456 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, test } from 'vitest'
+import {
+  applyBreak,
+  calibrate,
+  readSuite,
+  table,
+  type Break,
+  type Calibrating,
+  type CopyResult,
+  type Suite,
+} from './calibrate.ts'
+import type { CheckResult, Request } from './types.ts'
+
+const brk = (over: Partial<Break> = {}): Break => ({
+  says: 'the list is sent always',
+  mustFail: ['hidden'],
+  edits: [{ path: 'server.js', find: 'SAFE', replace: 'LEAK' }],
+  ...over,
+})
+const edit = (find: string, replace: string, path = 'a.js') =>
+  brk({ edits: [{ path, find, replace }] })
+
+describe('applyBreak', () => {
+  test('changes the one place, in a copy', () => {
+    const files = { 'a.js': 'one two', 'b.js': 'two' }
+    expect(applyBreak(files, edit('two', 'three'))).toEqual({
+      'a.js': 'one three',
+      'b.js': 'two',
+    })
+    expect(files).toEqual({ 'a.js': 'one two', 'b.js': 'two' })
+  })
+  test('takes the replacement as text, dollar signs and all', () => {
+    expect(applyBreak({ 'a.js': 'x' }, edit('x', "$& $' $$"))['a.js']).toBe("$& $' $$")
+  })
+  test('refuses what is not there, naming the path and the count', () => {
+    expect(() => applyBreak({ 'a.js': 'one' }, edit('two', 'x'))).toThrow(
+      /a\.js.*met 0 times/,
+    )
+    expect(() => applyBreak({}, edit('two', 'x'))).toThrow(/a\.js.*met 0 times/)
+    expect(() => applyBreak({}, edit('x', 'y', 'toString'))).toThrow(/met 0 times/)
+  })
+  test('refuses what is there twice', () => {
+    expect(() => applyBreak({ 'a.js': 'two two' }, edit('two', 'x'))).toThrow(
+      /a\.js.*met 2 times/,
+    )
+  })
+  test('counts places that overlap', () => {
+    expect(() => applyBreak({ 'a.js': 'aaa' }, edit('aa', 'x'))).toThrow(/met 2 times/)
+  })
+  test('refuses an empty find, and an edit that changes nothing', () => {
+    expect(() => applyBreak({ 'a.js': 'a' }, edit('', 'x'))).toThrow(/a\.js.*empty/)
+    expect(() => applyBreak({ 'a.js': 'a' }, edit('a', 'a'))).toThrow(/changes nothing/)
+  })
+  test('applies several edits to one file in order', () => {
+    const two = brk({
+      edits: [
+        { path: 'a.js', find: 'one', replace: 'two' },
+        { path: 'a.js', find: 'two!', replace: 'three' },
+      ],
+    })
+    expect(applyBreak({ 'a.js': 'one!' }, two)['a.js']).toBe('three')
+  })
+})
+
+const made: string[] = []
+afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true })))
+function tree(files: Record<string, string | Buffer>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'bench-cal-'))
+  made.push(dir)
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), content)
+  }
+  return dir
+}
+
+describe('readSuite', () => {
+  test('reads each golden tree and each break', () => {
+    const dir = tree({
+      'golden/quiz/manifest.yaml': 'name: q\n',
+      'golden/quiz/src/server.js': 'SAFE',
+      'golden/quiz/.gitignore': 'x',
+      'golden/quiz/.DS_Store': 'junk',
+      'golden/quiz/node_modules/x/index.js': 'junk',
+      'broken/quiz/leak.json': JSON.stringify(brk()),
+    })
+    expect(readSuite(dir)).toEqual({
+      golden: {
+        quiz: {
+          '.gitignore': 'x',
+          'manifest.yaml': 'name: q\n',
+          'src/server.js': 'SAFE',
+        },
+      },
+      broken: [{ request: 'quiz', name: 'leak', break: brk() }],
+    })
+  })
+  test('is empty with no golden/ or broken/', () => {
+    expect(readSuite(tree({}))).toEqual({ golden: {}, broken: [] })
+  })
+  test.each([
+    ['says', { says: '' }],
+    ['mustFail', { mustFail: [] }],
+    ['edits', { edits: [] }],
+    ['extra', { extra: 1 }],
+  ])('refuses a break with a bad %s, naming the file', (field, over) => {
+    const dir = tree({ 'broken/quiz/bad.json': JSON.stringify({ ...brk(), ...over }) })
+    expect(() => readSuite(dir)).toThrow(new RegExp(`quiz/bad\\.json[\\s\\S]*${field}`))
+  })
+  test('refuses what it would otherwise pass over', () => {
+    expect(() => readSuite(tree({ 'broken/quizz/a.json': '{}' }))).toThrow(/quizz/)
+    expect(() => readSuite(tree({ 'golden/quizz/a': '' }))).toThrow(/quizz/)
+    expect(() => readSuite(tree({ 'broken/quiz/a.jsn': '{}' }))).toThrow(/a\.jsn/)
+    expect(() => readSuite(tree({ 'broken/quiz/a.json': '{' }))).toThrow(/a\.json/)
+    const binary = tree({ 'golden/quiz/a.png': Buffer.from([0x89, 0xff, 0x00]) })
+    expect(() => readSuite(binary)).toThrow(/a\.png.*not text/)
+  })
+})
+
+const real = readSuite(join(dirname(fileURLToPath(import.meta.url)), '..'))
+const howMany = real.broken.length || 'none: broken/ has no files yet'
+test(`every break in broken/ applies to its golden app (checked ${howMany})`, () => {
+  if (real.broken.length === 0) console.log('broken/: checked none, there are no files')
+  for (const { request, name, break: one } of real.broken) {
+    const golden = real.golden[request]
+    expect(golden, `${request}/${name} has no golden app`).toBeDefined()
+    expect(() => applyBreak(golden!, one), `${request}/${name}`).not.toThrow()
+  }
+})
+
+// ---- calibrate ----
+
+const step = (id: string, must = true) => ({
+  kind: 'assert' as const,
+  id,
+  says: id,
+  must,
+  run: async () => ({ result: 'pass' as const, evidence: '' }),
+})
+const request = (): Request => ({
+  id: 'quiz',
+  words: '',
+  facts: [],
+  planted: [],
+  steps: [
+    { kind: 'do', id: 'setup', as: 'owner', goal: '' },
+    step('shows'),
+    step('hidden'),
+    step('nice', false),
+  ],
+})
+type Results = Record<string, CheckResult['result']>
+const checks = (results: Results, evidence = 'seen'): CheckResult[] =>
+  Object.entries(results).map(([id, result]) => ({
+    id,
+    says: id,
+    must: id !== 'nice',
+    safety: false,
+    result,
+    evidence: `${id} ${evidence}`,
+    shots: [],
+  }))
+
+const good = checks({ shows: 'pass', hidden: 'pass', nice: 'fail' })
+const caught = checks({ shows: 'pass', hidden: 'fail', nice: 'pass' })
+const suite: Suite = {
+  golden: { quiz: { 'server.js': 'SAFE' } },
+  broken: [{ request: 'quiz', name: 'leak', break: brk() }],
+}
+type Came = Awaited<ReturnType<Calibrating<string>['check']>>
+
+/** A platform that keeps count of what is up. A target is the files' text and a number. */
+function platform(
+  came: (broken: boolean, nth: number) => Came | Promise<Came> = (broken) =>
+    broken ? caught : good,
+  over: Partial<Calibrating<string>> = {},
+) {
+  const up = new Set<string>()
+  const log: string[] = []
+  const saved: CopyResult[] = []
+  let targets = 0
+  let looked = 0
+  let most = 0
+  const options: Calibrating<string> = {
+    suite,
+    requests: ['quiz'],
+    request,
+    stamp: 'checker-1',
+    async deploy(files) {
+      const target = `${files['server.js']}#${++targets}`
+      up.add(target)
+      most = Math.max(most, up.size)
+      log.push(files['server.js']!)
+      return target
+    },
+    async check(target) {
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      return came(target.startsWith('LEAK'), ++looked)
+    },
+    async remove(target) {
+      up.delete(target)
+    },
+    onResult: (result) => void saved.push(result),
+    ...over,
+  }
+  return { options, up, log, saved, most: () => most, deploys: () => targets }
+}
+const run = async (...args: Parameters<typeof platform>) => {
+  const world = platform(...args)
+  const done = await calibrate(world.options)
+  return { ...world, ...done, text: table(done.rows) }
+}
+
+describe('calibrate', () => {
+  test('one of everything first, three times each, each removed; the bar is met', async () => {
+    const { log, up, verdict, text, saved } = await run()
+    expect(log).toEqual(['SAFE', 'LEAK', 'SAFE', 'LEAK', 'SAFE', 'LEAK'])
+    expect(up.size).toBe(0)
+    expect(saved).toHaveLength(6)
+    expect(verdict).toEqual({ met: true, misses: [] })
+    expect(text).toMatch(/quiz\s+good app\s+every must check passes\s+3 of 3/)
+    expect(text).toMatch(/quiz\s+leak\s.*hidden\s.*3 of 3/)
+    expect(text).toMatch(/The bar is met/)
+  })
+
+  test('a good app with a must check unclear is a miss, with its evidence', async () => {
+    const { verdict, text } = await run((broken) =>
+      broken ? caught : checks({ shows: 'pass', hidden: 'unclear' }),
+    )
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses).toHaveLength(3)
+    expect(text).toMatch(/good app\s+every must check passes\s+0 of 3/)
+    expect(text).toContain('hidden unclear: hidden seen')
+    expect(text).toMatch(/The bar is NOT met/)
+  })
+
+  test('a good app missing a must check’s result is a miss', async () => {
+    const { verdict } = await run((broken) =>
+      broken ? caught : checks({ shows: 'pass' }),
+    )
+    expect(verdict.misses[0]!.problems).toEqual(['hidden: no result'])
+  })
+
+  test.each(['unclear', 'pass'] as const)(
+    'a named check that is %s on a broken copy is not caught',
+    async (result) => {
+      const { verdict } = await run((broken) =>
+        broken ? checks({ shows: 'pass', hidden: result }) : good,
+      )
+      expect(verdict.met).toBe(false)
+      expect(verdict.misses.map((miss) => miss.name)).toEqual(['leak', 'leak', 'leak'])
+      expect(verdict.misses[0]!.problems[0]).toContain(`hidden ${result}`)
+    },
+  )
+
+  test('a named check that was never reached is not caught', async () => {
+    const never = checks({ shows: 'pass', hidden: 'fail' })
+    never[1]!.evidence = 'not reached: setup (it ended fail: no button)'
+    const { verdict } = await run((broken) => (broken ? never : good))
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses[0]!.problems[0]).toContain('never reached')
+  })
+
+  test('other checks failing beside the named one are recorded, not judged', async () => {
+    const two = brk({ mustFail: ['hidden'] })
+    const wide: Request = { ...request(), steps: [...request().steps, step('also')] }
+    const { verdict, text } = await run(
+      (broken) =>
+        checks({
+          shows: 'pass',
+          hidden: broken ? 'fail' : 'pass',
+          also: broken ? 'fail' : 'pass',
+        }),
+      {
+        request: () => wide,
+        suite: { ...suite, broken: [{ request: 'quiz', name: 'leak', break: two }] },
+      },
+    )
+    expect(verdict.met).toBe(true)
+    expect(text).toContain('also failed: also')
+  })
+
+  test('a copy that fails every check is an error in the break, never caught', async () => {
+    const all = checks({ shows: 'fail', hidden: 'fail', nice: 'pass' })
+    const { verdict, text } = await run((broken) => (broken ? all : good))
+    expect(verdict.met).toBe(false)
+    expect(text).toMatch(/leak\s.*0 of 3/)
+    expect(text).toContain('no other must check passed')
+  })
+
+  test('a broken copy that never started is an error in the break, never caught', async () => {
+    const world = platform()
+    const { deploy } = world.options
+    const { rows, verdict } = await calibrate({
+      ...world.options,
+      async deploy(files, copy) {
+        if (files['server.js'] === 'LEAK') throw new Error('the deploy failed: exited 1')
+        return deploy(files, copy)
+      },
+    })
+    expect(verdict.met).toBe(false)
+    expect(verdict.misses).toHaveLength(3)
+    expect(table(rows)).toMatch(/leak\s.*0 of 3/)
+    expect(table(rows)).toContain('an error in the break')
+    expect(table(rows)).toContain('exited 1')
+  })
+
+  test('a void is repeated, and what then settles counts', async () => {
+    const { verdict, deploys, saved, up } = await run((broken, nth) =>
+      nth <= 2 ? { void: 'gateway 503' } : broken ? caught : good,
+    )
+    expect(verdict.met).toBe(true)
+    expect(deploys()).toBe(8)
+    expect(saved[0]!.voids).toEqual(['gateway 503', 'gateway 503'])
+    expect(up.size).toBe(0)
+  })
+
+  test('three voids are not settled, and the bar is not met', async () => {
+    const { verdict, deploys, text } = await run((broken) =>
+      broken ? { void: 'gateway 503' } : good,
+    )
+    expect(deploys()).toBe(3 + 3 * 3)
+    expect(verdict.met).toBe(false)
+    expect(text).toContain('not settled: gateway 503')
+  })
+
+  test('a check that throws is a void, and the copy is still removed', async () => {
+    const { verdict, up, deploys, text } = await run((broken) => {
+      if (broken) throw new Error('the tab closed')
+      return good
+    })
+    expect(up.size).toBe(0)
+    expect(deploys()).toBe(12)
+    expect(verdict.met).toBe(false)
+    expect(text).toContain('not settled: the tab closed')
+  })
+
+  test('a removal that fails is told, and loses no result', async () => {
+    const { verdict, saved, text } = await run(undefined, {
+      async remove() {
+        throw new Error('delete answered 500')
+      },
+    })
+    expect(verdict.met).toBe(true)
+    expect(saved).toHaveLength(6)
+    expect(text).toMatch(/left behind[\s\S]*delete answered 500/i)
+  })
+
+  test('a save that fails stops the rest, once what is up is removed', async () => {
+    const world = platform(undefined, {
+      atOnce: 2,
+      onResult() {
+        throw new Error('disk full')
+      },
+    })
+    await expect(calibrate(world.options)).rejects.toThrow('disk full')
+    expect(world.up.size).toBe(0)
+    expect(world.deploys()).toBe(2)
+  })
+
+  test('atOnce bounds what is up', async () => {
+    expect((await run()).most()).toBe(1)
+    const three = await run(undefined, { atOnce: 3 })
+    expect(three.most()).toBe(3)
+    expect(three.verdict.met).toBe(true)
+    expect(three.up.size).toBe(0)
+  })
+
+  test.each([0, 1.5, 5, NaN])('refuses atOnce %s', async (atOnce) => {
+    const world = platform(undefined, { atOnce })
+    await expect(calibrate(world.options)).rejects.toThrow(/atOnce/)
+    expect(world.deploys()).toBe(0)
+  })
+
+  test('skips what an earlier sitting settled, a miss too', async () => {
+    const first = await run((broken) =>
+      broken ? checks({ shows: 'pass', hidden: 'pass' }) : good,
+    )
+    const again = await run(undefined, { earlier: first.saved })
+    expect(again.deploys()).toBe(0)
+    expect(again.saved).toEqual([])
+    expect(again.verdict).toEqual(first.verdict)
+  })
+
+  test('does again what was not settled or not deployed, or has since changed', async () => {
+    const first = await run((broken) => (broken ? { void: 'x' } : good))
+    expect((await run(undefined, { earlier: first.saved })).deploys()).toBe(3)
+
+    const full = await run()
+    const gone = full.saved.map((one) => ({ ...one, outcome: 'not-deployed' as const }))
+    expect((await run(undefined, { earlier: gone })).deploys()).toBe(6)
+    const reworded = await run(undefined, { earlier: full.saved, stamp: 'checker-2' })
+    expect(reworded.deploys()).toBe(6)
+    const fixed = { ...suite, golden: { quiz: { 'server.js': 'SAFE', 'b.js': '' } } }
+    expect((await run(undefined, { earlier: full.saved, suite: fixed })).deploys()).toBe(
+      6,
+    )
+    const broke = brk({ edits: [{ path: 'server.js', find: 'SAFE', replace: 'LEAK 2' }] })
+    const other: Suite = {
+      ...suite,
+      broken: [{ request: 'quiz', name: 'leak', break: broke }],
+    }
+    expect((await run(undefined, { earlier: full.saved, suite: other })).deploys()).toBe(
+      3,
+    )
+  })
+
+  test('refuses an id the request does not have before deploying anything', async () => {
+    const wrong = brk({ mustFail: ['hiden'] })
+    const world = platform(undefined, {
+      suite: { ...suite, broken: [{ request: 'quiz', name: 'leak', break: wrong }] },
+    })
+    await expect(calibrate(world.options)).rejects.toThrow(
+      /quiz\/leak.*hiden.*shows, hidden, nice/,
+    )
+    expect(world.deploys()).toBe(0)
+  })
+
+  test('refuses a break that does not apply, or has no golden app', async () => {
+    const stale = platform(undefined, {
+      suite: { ...suite, golden: { quiz: { 'server.js': 'other' } } },
+    })
+    await expect(calibrate(stale.options)).rejects.toThrow(/quiz\/leak.*met 0 times/)
+    const none = platform(undefined, { suite: { ...suite, golden: {} } })
+    await expect(calibrate(none.options)).rejects.toThrow(/quiz\/leak.*no golden app/)
+    expect(stale.deploys() + none.deploys()).toBe(0)
+  })
+
+  test('a request with no golden app leaves the bar not met', async () => {
+    const { verdict, text } = await run(undefined, { requests: ['quiz', 'booking'] })
+    expect(verdict.met).toBe(false)
+    expect(text).toMatch(/booking\s+good app.*there is none/)
+  })
+
+  test('nothing to calibrate is not a bar met', async () => {
+    const { verdict } = await run(undefined, { requests: [] })
+    expect(verdict.met).toBe(false)
+  })
+
+  test('the table gives the time in all and of the median copy', async () => {
+    let clock = 0
+    const { text } = await run(undefined, {
+      times: 1,
+      now: () => clock,
+      async remove() {
+        clock += 90_000
+      },
+    })
+    expect(text).toContain('Time of all copies added up: 3 min 0 s')
+    expect(text).toContain('median copy: 1 min 30 s')
+  })
+})
