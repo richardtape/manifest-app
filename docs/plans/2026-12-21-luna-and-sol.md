@@ -4,7 +4,10 @@
 
 > **⚠ WRITTEN SPECULATIVELY, 2026-12-21, by `manifest-coord` with Rich. ✅ APPROVED BY RICH the same evening (*"approved"*).** It runs after the app benchmark's Task 8, on the checks Rich has corrected.
 
-**Goal:** Decide, from the apps themselves, whether `gpt-6.2-sol` should replace `gpt-6-luna` as the model that plans and builds.
+> **SINCE IT WAS WRITTEN (Rich, the same evening):** *"I think sol-level models will be the norm, with perhaps a fallback to terra."* `gpt-6.2-sol` is now the usual model, `gpt-6.1-terra` its fallback, both at `high`, and the benchmark's baseline is
+> Sol's. So the question turned round: **is Sol worth about twelve times Luna's price?** The rule below was changed to match, before any app was made. One booking app each that evening: Sol 23 cents, Luna under 2, Terra 14.
+
+**Goal:** Decide, from the apps themselves, whether `gpt-6.2-sol` earns its price over `gpt-6-luna` as the model that plans and builds.
 
 **Architecture:** The benchmark as it stands, run for each model in turn, a round of all four requests at a time, with the rule for deciding written before the first app is made. Then Rich reads pairs of apps without knowing which model made which.
 
@@ -19,9 +22,10 @@
   (seen 2026-12-21: `MODEL_ANSWER_INVALID`). In the *baseline* it counts as not built, because a faculty member would meet it; here it would only add noise. Report how many.
 - Everything else is the same for both: harness commit, blueprint, checker, `checksSha`, and any skills switched **off**. If one changes part-way, start again.
 - **Rounds alternate**: Luna, Sol, Sol, Luna, Luna, Sol. A gateway that slows in the afternoon then slows both.
-- Synthetic data only, so nothing here needs `gpt-6.2-sol`'s data level settled. **Using it for real apps does** (Task 4).
-- **Ask Rich before passing 5 USD in all.** The gateway key's whole budget is 30 USD and expires 2027-01-01.
-- `.env` is not edited until Rich decides.
+- Synthetic data only.
+- **A run in which Terra answered is void**, as any fallback is. And start 7100 with `MANIFEST_INTAKE_DAILY_KEYS=60`: a person may otherwise describe ten apps a day.
+- **Ask Rich before passing 5 USD in all.** Twelve apps on Sol are about 3. The gateway key's whole budget is 30 USD and expires 2027-01-01.
+- `.env` is not edited until Rich decides. Each round's model is given at the start alone: `bash /Users/rich/Developer/manifest/scripts/gateway-controls.sh start local MANIFEST_CAPABLE_MODEL=ubc-ai-gateway/<model> …`.
 
 ## The rule, fixed before the first app
 
@@ -29,10 +33,10 @@
 
 | After three rounds each | Then |
 |---|---|
-| Sol ahead by six or more | Sol, if Rich accepts its cost |
-| Within two of each other | Luna: the same work, about a twentieth of the price |
-| Sol ahead by three to five | Three more rounds each, if Rich agrees to the cost, then: eight or more is Sol, anything less is Luna |
-| Luna ahead by three or more | Luna |
+| Sol ahead by six or more | Sol stays |
+| Within two of each other | Luna is recommended: the same work, about a twelfth of the price |
+| Sol ahead by three to five | Three more rounds each, if Rich agrees to the cost, then: eight or more and Sol stays, anything less and Luna is recommended |
+| Luna ahead by three or more | Luna is recommended |
 
 **A safety failure outranks the count.** If one model has a safety failure on two or more apps and the other on none, it is not chosen, whatever its score.
 
@@ -48,7 +52,8 @@
 ### Task 1: Ready, and the price known
 
 - [ ] **Step 1: Check the instrument.** The benchmark's Task 7 bar is met at this commit and Rich has read a baseline. If not, stop.
-- [ ] **Step 2: Ask `manifest-coord`** to let `gateway-controls.sh start local` take `NAME=VALUE` after the driver, applied over `.env` as its controls already do, and to print the capable model it started with. (In manifest, so not yours.) Its test: `start local MANIFEST_CAPABLE_MODEL=ubc-ai-gateway/gpt-6.2-sol`, then LiteLLM's `default-chat-large` names it, and a plain `start local` puts `.env`'s back.
+- [x] **Step 2: Starting on another model.** Done by `manifest-coord`, 2026-12-21: `start local` takes `MANIFEST_NAME=value` after the driver, over `.env` for that start alone. **For both models**: `MANIFEST_INTAKE_MODEL=ubc-luna` and `MANIFEST_GATEWAY_MODELS` as `.env` has it with
+  `,ubc-luna=ubc-ai-gateway/gpt-6-luna@high` added, so Luna asks both models' questions.
 - [ ] **Step 3: One app on Sol**, `reflections`, `--label sol-trial`. Read from its trace: longest time to a first word, cost, whether every call was Sol's. **If the stall guard stopped it, stop and take the numbers to Rich**: the guard is raised for both models, or not at all.
 - [ ] **Step 4: Work out the bill**: 12 times that app, plus the checker. Tell Rich if the whole would pass 5 USD, or the colleague's month 8 USD.
 - [ ] **Step 5: Commit** the rule above unchanged, with the trial's numbers beside it. **From here the rule is not edited.**
@@ -70,7 +75,7 @@
 
 - [ ] **Step 1: The report**: *Works* for each, safety first, then requests, cost and time for each app, Rich's four choices, what each model got wrong that the other did not (for plans B and C), and what the rule says. Two sentences on what this cannot show.
 - [ ] **Step 2: Rich decides.** The rule advises; he may weigh his reading over it, and the record says if he did.
-- [ ] **Step 3: If Sol: before it is set**, ask the gateway's operators whether `gpt-6.2-sol` runs under the same OpenAI organisation, with nothing kept, as the models approved to `high`. Its credential is not `gpt-6.1-sol`'s, whose key had expired. **Until they say yes, set `MANIFEST_CAPABLE_MODEL_CLASSIFICATION=medium` with it, or keep Luna.** Say too what 10 USD a month then buys a faculty member, from the measured cost.
+- [ ] **Step 3: Say what each choice means for a faculty member**, from the measured cost: how many apps, and how many changes, 10 USD a month buys. *(Both models' data level is settled: Rich approved Sol and Terra to `high`, never `very-high`, 2026-12-21; Luna is at `high` already.)*
 - [ ] **Step 4: Rich's `.env` line** is changed by `manifest-coord` at his word, `make doctor` reads it answering, and one app is made with it.
 - [ ] **Step 5: Close out**: this file, the roadmap, manifest's decisions record. Commit.
 
@@ -78,7 +83,7 @@
 
 ## My calls, for you to overrule
 
-- **Two models only.** `gpt-6.1-terra` and `gpt-6.3-astra` are on the key too; a third adds a third again to the cost. If Sol wins on quality and loses on price, Terra is the next question.
+- **Two models only.** `gpt-6.1-terra` and `gpt-6.3-astra` are on the key too; a third adds a third again to the cost. If Sol wins on quality and loses on price, Terra is the next question: it is already the fallback.
 - **Not tried: Sol to plan and Luna to build.** It could be the best of both, and it needs a setting we do not have. Worth asking only if they differ.
 - **Skills are off for both**, so this measures the models. Which one gains more from them is a later run.
 
