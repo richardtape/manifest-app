@@ -6,8 +6,8 @@ export type { Sent } from './source.js'
 
 /**
  * THE AUTHORING API, with the conversation's token (F2 Decision 9). The plan's first commit
- * is small and deliberate: `docs/plan.md`, and nothing else. It proves F3's path on a
- * harmless file.
+ * is small and deliberate: `docs/plan.md`, and `docs/stories.md` when they agreed a list, in one
+ * commit, so neither is ever in the app without the other. It proves F3's path on harmless files.
  */
 export interface Authoring {
   tree(token: string, projectId: string): Promise<{ commitSha: string; paths: string[] }>
@@ -19,14 +19,17 @@ export interface Authoring {
     token: string,
     projectId: string,
     baseCommit: string,
-    markdown: string,
+    files: { path: string; content: string }[],
     message?: string,
   ): Promise<{ commitSha: string; sent: Sent[] }>
   /** F4 Task 7: docs/plan.md at `ref`, as text; null when it cannot be read there. */
   readPlan(token: string, projectId: string, ref: string): Promise<string | null>
+  /** docs/stories.md at `ref`, as `readPlan` reads the plan: null for an app that has none. */
+  readStories(token: string, projectId: string, ref: string): Promise<string | null>
 }
 
-const PLAN = 'docs/plan.md'
+export const PLAN_FILE = 'docs/plan.md'
+export const STORIES_FILE = 'docs/stories.md'
 const MESSAGE = 'The plan we agreed'
 
 export function platformAuthoring(origin: string): Authoring {
@@ -53,12 +56,12 @@ export function platformAuthoring(origin: string): Authoring {
   }
 
   const source = platformSource(origin)
-  /** A dry run, then the commit (F3 Task 4's `source.commit`): one change, `docs/plan.md`. */
+  /** A dry run, then the commit (F3 Task 4's `source.commit`): one change a file. */
   const attempt = async (
     token: string,
     projectId: string,
     baseCommit: string,
-    markdown: string,
+    files: { path: string; content: string }[],
     message: string,
     sent: Sent[],
   ) => {
@@ -68,20 +71,25 @@ export function platformAuthoring(origin: string): Authoring {
       {
         baseCommit,
         message,
-        changes: [{ op: 'write', path: PLAN, content: markdown }],
+        changes: files.map((file) => ({ op: 'write', ...file })),
       },
       sent,
     )
     return { commitSha }
   }
 
+  const text = async (token: string, projectId: string, path: string, ref: string) => {
+    const read = await source.file(token, projectId, path, ref)
+    return 'content' in read ? read.content : null
+  }
+
   return {
     tree,
-    async commitPlan(token, projectId, baseCommit, markdown, message = MESSAGE) {
+    async commitPlan(token, projectId, baseCommit, files, message = MESSAGE) {
       const sent: Sent[] = []
       try {
         return {
-          ...(await attempt(token, projectId, baseCommit, markdown, message, sent)),
+          ...(await attempt(token, projectId, baseCommit, files, message, sent)),
           sent,
         }
       } catch (error) {
@@ -92,16 +100,14 @@ export function platformAuthoring(origin: string): Authoring {
       const { commitSha } = await tree(token, projectId)
       try {
         return {
-          ...(await attempt(token, projectId, commitSha, markdown, message, sent)),
+          ...(await attempt(token, projectId, commitSha, files, message, sent)),
           sent,
         }
       } catch (error) {
         throw refusalFrom(error)
       }
     },
-    async readPlan(token, projectId, ref) {
-      const read = await source.file(token, projectId, PLAN, ref)
-      return 'content' in read ? read.content : null
-    },
+    readPlan: (token, projectId, ref) => text(token, projectId, PLAN_FILE, ref),
+    readStories: (token, projectId, ref) => text(token, projectId, STORIES_FILE, ref),
   }
 }

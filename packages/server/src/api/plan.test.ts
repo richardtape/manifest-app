@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
+import { storiesMarkdown, type Story } from '../agents/stories.js'
 import type { Rounds } from '../build/round.js'
 import { readConfig, type Config } from '../config.js'
 import {
@@ -87,6 +88,8 @@ function fakes(
     commit?: () => Promise<Awaited<ReturnType<Authoring['commitPlan']>>>
     /** docs/plan.md as the tree holds it (F4 Task 7): F2's, agreed, by default. */
     planFile?: () => Promise<string | null>
+    /** docs/stories.md as the tree holds it; none, by default: an app from before there was a list. */
+    listFile?: () => Promise<string | null>
     /** A1: what the draft printed last; nothing read, by default. */
     printed?: () => Promise<Awaited<ReturnType<DraftOutput['sandboxOutput']>>>
   } = {},
@@ -146,8 +149,15 @@ function fakes(
       calls.push(['readPlan', token, projectId, ref])
       return options.planFile?.() ?? Promise.resolve(AGREED_FILE)
     },
-    commitPlan: (token, projectId, baseCommit, markdown, message) => {
-      calls.push(['commitPlan', token, projectId, baseCommit, markdown, message])
+    readStories: (token, projectId, ref) => {
+      calls.push(['readStories', token, projectId, ref])
+      return options.listFile?.() ?? Promise.resolve(null)
+    },
+    // The plan's text, as every test here reads it; every file sent beside it, by its path.
+    commitPlan: (token, projectId, baseCommit, files, message) => {
+      const [plan] = files
+      calls.push(['commitPlan', token, projectId, baseCommit, plan?.content, message])
+      calls.push(['committed', files])
       return (
         options.commit?.() ??
         Promise.resolve({
@@ -1135,6 +1145,85 @@ describe('the plan corrected, and agreed', () => {
       answers: { late: 'Closed.' },
     })
     expect(Object.values(dumpAll(s.file)).join('\n')).not.toMatch(/mft_|sk-/)
+  })
+})
+
+describe('the plan of an app whose list they agreed to', () => {
+  const LIST = [
+    ['students', 'Post one response a week.'],
+    ['edges', 'Nobody can change a response once it is posted.'],
+  ].map(([about, text], n) => ({
+    id: `S${n + 1}`,
+    about: about as Story['about'],
+    text: text!,
+    from: n === 0 ? 'post a response' : null,
+    instead: null,
+  }))
+  const { onlyYouKnow: _, ...FIVE } = PLAN
+  const listed = (over: object = {}) => ({ storyChanges: [], ...FIVE, ...over })
+
+  function agreedList(s: Setup, agreed = true) {
+    const conversation = made(s)
+    s.store.addMessage(conversation.id, 'we', {
+      kind: 'stories',
+      version: 1,
+      stories: LIST,
+      changed: [],
+      removed: [],
+      cannot: [],
+      ...(agreed ? { agreed: true } : {}),
+    })
+    return conversation
+  }
+
+  it('is written from it, and Yes sends the plan and the list as one commit', async () => {
+    const s = await setUp(scripted({ plan: [listed()] }))
+    const conversation = agreedList(s)
+    const ready = await post(s, conversation.id, 'plan')
+    expect(ready.state?.plan?.plan).toMatchObject({ stories: LIST, onlyYouKnow: [] })
+    await post(s, conversation.id, 'plan/agree', { version: 1, answers: {} })
+    expect(s.named('committed')).toEqual([
+      [
+        [
+          {
+            path: 'docs/plan.md',
+            content: planMarkdown(
+              PROJECT.name,
+              { ...PLAN, onlyYouKnow: [], changed: [] },
+              {},
+            ),
+          },
+          { path: 'docs/stories.md', content: storiesMarkdown(PROJECT.name, LIST) },
+        ],
+      ],
+    ])
+  })
+
+  it('a line a correction changed is what is committed', async () => {
+    const text = 'A student can change a response until the seminar starts.'
+    const s = await setUp(
+      scripted({
+        plan: [listed(), listed({ storyChanges: [{ id: 'S2', about: 'edges', text }] })],
+      }),
+    )
+    const conversation = agreedList(s)
+    await post(s, conversation.id, 'plan')
+    const ready = await post(s, conversation.id, 'plan/correction', {
+      correction: 'let them edit it',
+    })
+    expect(ready.state?.plan?.plan.storyMarks).toEqual({ changed: ['S2'], removed: [] })
+    await post(s, conversation.id, 'plan/agree', { version: 2, answers: {} })
+    const files = s.named('committed')[0]![0] as { content: string }[]
+    expect(files[1]!.content).toContain(`- S2. ${text}\n`)
+  })
+
+  it('a list they never agreed to is not one: the plan is written as before, and its file is not made', async () => {
+    const s = await setUp()
+    const conversation = agreedList(s, false)
+    const ready = await post(s, conversation.id, 'plan')
+    expect(ready.state?.plan?.plan.onlyYouKnow).toEqual(PLAN.onlyYouKnow)
+    await post(s, conversation.id, 'plan/agree', { version: 1, answers: {} })
+    expect(s.named('committed')[0]![0]).toHaveLength(1)
   })
 })
 

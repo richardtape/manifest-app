@@ -329,6 +329,8 @@ export const words = {
       "A smaller model wrote this plan, because our usual one couldn't be reached. Read it a little more closely than you would.",
     /** Rich's (2026-09-27): a row a correction changed. */
     changed: 'Changed',
+    /** Rich's (2026-12-21): the lines of the agreed list that a correction or a change alters. */
+    alsoChanges: 'This also changes what you agreed',
     assumedTitle: 'Things we assumed',
     /** The walk-through's "Two things only you know"; the one-question form Rich's (2026-09-27). */
     onlyYouKnow: (count: number) =>

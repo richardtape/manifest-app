@@ -1,5 +1,14 @@
 import { z } from 'zod/v4'
 import type { Check, Message, Model } from '../model/client.js'
+import { alreadyKnown, WHAT_WE_KNOW } from './asking.js'
+import {
+  applyChanges,
+  changesRefused,
+  Story,
+  StoryChange,
+  storyLine,
+  StoryMarks,
+} from './stories.js'
 
 /**
  * THE PLAN AGENT (walk-through moment 5; F2 Task 9): what we would build, as a description
@@ -25,8 +34,22 @@ export const PlanAnswer = z.object({
     .max(2),
 })
 
-/** The plan as it is kept and shown: with the rows a correction changed, which the screen marks. */
-export const Plan = PlanAnswer.extend({ changed: z.array(z.enum(ROWS)) })
+/** What it is asked for when they have agreed a list: its changes first, and nothing to ask. */
+const FromListAnswer = z.object({
+  storyChanges: z.array(StoryChange).max(20),
+  ...PlanAnswer.omit({ onlyYouKnow: true }).shape,
+})
+
+/**
+ * The plan as it is kept and shown: with the rows a correction changed, which the screen marks; and
+ * the list it keeps to, with the lines it altered. A plan with no list, or kept from before there
+ * was one, has neither.
+ */
+export const Plan = PlanAnswer.extend({
+  changed: z.array(z.enum(ROWS)),
+  stories: z.array(Story).nullable().optional(),
+  storyMarks: StoryMarks.optional(),
+})
 export type Plan = z.infer<typeof Plan>
 
 /**
@@ -36,16 +59,34 @@ export type Plan = z.infer<typeof Plan>
 export const HONEST_WHO_GETS_IN =
   "Anyone with a CWL can sign in. We can't limit it to your class yet."
 
-export const PLAN_PROMPT = [
+const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
   'Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
-  'In "assumed", say at most three things we assumed, one short line each, including an answer for each question they skipped.',
-  'In "onlyYouKnow", ask at most two questions only the instructor can answer, each one short sentence ending in a question mark. Ask nothing we could decide ourselves.',
+]
+const PLAN_KEEPS = [
+  WHAT_WE_KNOW,
   'You are also given the guide to how apps like this are built, and the files it starts with. They are for you to know what we build on: never name a file, a tool or any code.',
   'When they correct the plan, change only what their correction asks for, and keep every other part word for word.',
   'Never use technical words: say what people see and do.',
+]
+
+/** With no list: they named it themselves, or began before there was one. */
+export const PLAN_PROMPT = [
+  ...PLAN_IS,
+  'In "assumed", say at most three things we assumed, one short line each, including an answer for each question they skipped.',
+  'In "onlyYouKnow", ask at most two questions only the instructor can answer, each one short sentence ending in a question mark. Ask nothing we could decide ourselves.',
+  ...PLAN_KEEPS,
+].join('\n')
+
+/** From the list they agreed to, line by line: it holds the plan, and nothing is left to ask. */
+export const PLAN_FROM_LIST_PROMPT = [
+  ...PLAN_IS,
+  'You are given what we agreed the app does, line by line. Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
+  'In "assumed", say at most three things we assumed that no line says, one short line each.',
+  'In "storyChanges", answer nothing, unless they correct the plan. Then give each line their correction alters, by its id with its new words, or null words to take it out, and each line it adds, with a null id; leave every other line alone. Never write a line\'s id anywhere else.',
+  ...PLAN_KEEPS,
 ].join('\n')
 
 /** A sign-in promised to one class, course or section: FE-20 says we cannot give it. */
@@ -71,11 +112,15 @@ export function changedRows(
 }
 
 /** Rules about form, never meaning (agents.md rule 3): a question is a question, a row has words. */
-export const checked: Check<z.infer<typeof PlanAnswer>> = (plan) => {
+export const checked: Check<
+  Omit<z.infer<typeof PlanAnswer>, 'onlyYouKnow'> & {
+    onlyYouKnow?: z.infer<typeof PlanAnswer>['onlyYouKnow']
+  }
+> = ({ onlyYouKnow = [], ...plan }) => {
   for (const key of ROWS) if (plainly(plan[key]) === '') return `an empty row: ${key}`
-  const ids = new Set(plan.onlyYouKnow.map((q) => q.id))
-  if (ids.size !== plan.onlyYouKnow.length) return 'two questions share an id'
-  for (const { ask } of plan.onlyYouKnow)
+  const ids = new Set(onlyYouKnow.map((q) => q.id))
+  if (ids.size !== onlyYouKnow.length) return 'two questions share an id'
+  for (const { ask } of onlyYouKnow)
     if (!ask.trim().endsWith('?') || ask.trim().split(/\s+/).length < 3)
       return 'a question is not a question'
   return null
@@ -92,43 +137,74 @@ export interface PlanInput {
   knowledgePack: string
   /** The paths the app starts with. */
   tree: string[]
+  /** What we agreed the app does, a line each; null when there is no list. */
+  stories: Story[] | null
   correction?: string
   previous?: Plan
 }
 
 export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   const answered = Object.entries(input.answers)
+  // A correction works on the list as the plan it corrects left it.
+  const list = input.previous?.stories ?? input.stories
   const parts = [
     `What they wrote:\n${input.description}`,
-    `What we understood: ${input.restatement}`,
+    list === null
+      ? `What we understood: ${input.restatement}`
+      : `What we agreed the app does, line by line:\n${list.map(storyLine).join('\n')}`,
     answered.length === 0
       ? 'They answered none of our questions.'
       : `Their answers to our questions:\n${answered.map(([ask, answer]) => `- ${ask} ${answer}`).join('\n')}`,
-    input.skipped.length === 0
+    // With a list, each question they left to us is a line of it already.
+    input.skipped.length === 0 || list !== null
       ? ''
       : `The questions they skipped (assume an answer for each):\n${input.skipped.map((ask) => `- ${ask}`).join('\n')}`,
     `How apps like this are built:\n${input.knowledgePack}`,
     `The files it starts with:\n${input.tree.join('\n')}`,
   ]
-  if (input.previous !== undefined && input.correction !== undefined) {
-    // Which rows changed last time is ours, not the model's to repeat.
+  const correction = input.previous === undefined ? undefined : input.correction
+  if (correction !== undefined) {
+    // Which rows and lines changed last time is ours, not the model's to repeat; the list is above.
+    const ours = [
+      'changed',
+      'stories',
+      'storyMarks',
+      ...(list === null ? [] : ['onlyYouKnow']),
+    ]
     const previous = JSON.stringify(
       input.previous,
-      (key, value: unknown) => (key === 'changed' ? undefined : value),
+      (key, value: unknown) => (ours.includes(key) ? undefined : value),
       2,
     )
-    parts.push(`The plan so far:\n${previous}`, `Their correction: ${input.correction}`)
+    parts.push(`The plan so far:\n${previous}`, `Their correction: ${correction}`)
   }
   const messages: Message[] = [
-    { role: 'system', content: PLAN_PROMPT },
+    { role: 'system', content: list === null ? PLAN_PROMPT : PLAN_FROM_LIST_PROMPT },
     { role: 'user', content: parts.filter((part) => part !== '').join('\n\n') },
   ]
-  const answer = await model.complete('plan', PlanAnswer, messages, checked)
-  const plan = { ...answer, whoGetsIn: honestWhoGetsIn(answer.whoGetsIn) }
-  // The rows marked are the rows whose words changed: a mark is a promise to the person.
-  const previous = input.previous
-  const changed = previous === undefined ? [] : changedRows(plan, previous)
-  return { ...plan, changed }
+  /** The rows marked are the rows whose words changed: a mark is a promise to the person. */
+  const kept = <T extends Record<Row, string>>(answer: T) => {
+    const plan = { ...answer, whoGetsIn: honestWhoGetsIn(answer.whoGetsIn) }
+    const previous = input.previous
+    return { ...plan, changed: previous === undefined ? [] : changedRows(plan, previous) }
+  }
+  if (list === null) {
+    const answer = await model.complete('plan', PlanAnswer, messages, checked)
+    const onlyYouKnow = answer.onlyYouKnow.filter(({ ask }) => !alreadyKnown(ask))
+    return kept({ ...answer, onlyYouKnow })
+  }
+  const { storyChanges, ...answer } = await model.complete(
+    'plan',
+    FromListAnswer,
+    messages,
+    (plan) =>
+      checked(plan) ??
+      (correction === undefined && plan.storyChanges.length > 0
+        ? 'a change to the lines they agreed to, which nobody asked for'
+        : changesRefused(list, plan.storyChanges)),
+  )
+  const { stories, ...storyMarks } = applyChanges(list, storyChanges, correction)
+  return { ...kept({ ...answer, onlyYouKnow: [] }), stories, storyMarks }
 }
 
 /** docs/plan.md's headings: ours, as the plan screen's are. */

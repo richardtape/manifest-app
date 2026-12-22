@@ -554,6 +554,17 @@ describe('ask_person', () => {
     ).toBeNull()
   })
 
+  it('is guarded: never what we know already, unless it is for a value only they hold', () => {
+    const { context } = roundContext()
+    const ask = 'Which CWL account should see everything?'
+    expect(guardOf('ask_person', { ask, default: null, secret: null }, context)).toMatch(
+      /we already know that/,
+    )
+    expect(
+      guardOf('ask_person', { ask, default: null, secret: 'ACCOUNT_KEY' }, context),
+    ).toBeNull()
+  })
+
   it('is guarded: the question and its default are words the person reads', () => {
     const { context } = roundContext()
     expect(
@@ -644,6 +655,7 @@ describe("the lead's view (Decision 3)", () => {
   const view = (files: { path: string; content: string }[]): LeadView => ({
     slug: 'reading-responses',
     plan: '# Reading responses\n\n## Who gets in\nAnyone with a CWL.\n',
+    stories: null,
     pack: `# node-ts-mongo@1 — knowledge pack\n${'The stack is fixed. '.repeat(575)}`,
     paths: ['server.js', 'routes/a.js', 'routes/b.js', 'routes/c.js'],
     files,
@@ -660,6 +672,33 @@ describe("the lead's view (Decision 3)", () => {
     asked: [],
     change: null,
     fix: null,
+  })
+
+  it('holds what it must do, a line each, straight after the plan; without a list, nothing is said of one', () => {
+    const sent = (input: LeadView) => lead.brief(input).map((m) => m.content)[0]!
+    const list = '# X: what we agreed it does\n\n- S1. Post one response a week.\n'
+    expect(sent({ ...view([]), stories: list })).toContain(
+      [
+        'Anyone with a CWL.\n',
+        "What it must do, a line each (docs/stories.md). Before you answer done, check that the code does each one. Where the person's later words differ, the later words win.",
+        list,
+      ].join('\n'),
+    )
+    expect(sent(view([]))).not.toContain('docs/stories.md')
+  })
+
+  it('gives up a file, and never the list, when room is short', () => {
+    const line = '- S1. Post one response a week.'
+    const stories = Array(60).fill(line).join('\n')
+    const user = lead
+      .brief({
+        ...view([{ path: 'routes/a.js', content: 'x'.repeat(33_000) }]),
+        stories,
+      })
+      .map((m) => m.content)
+      .join('')
+    expect(user).toContain(stories)
+    expect(user).toContain('not shown for want of room: routes/a.js.')
   })
 
   it("is told the app's fixed name, which manifest.yaml must keep", () => {
@@ -1268,6 +1307,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       view: (state) => ({
         slug: 'reading-responses',
         plan: '# Reading responses\n',
+        stories: null,
         pack: '# pack\n',
         paths: r.context.paths(),
         files: r.kept,
@@ -1320,6 +1360,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       view: (state) => ({
         slug: 'reading-responses',
         plan: '# Reading responses\n',
+        stories: null,
         pack: '# pack\n',
         paths: r.context.paths(),
         files: kept,

@@ -58,6 +58,37 @@ describe("commit: the app's own files, and only those", () => {
   })
 })
 
+describe('commit: what we agreed with them is never the lead’s to change', () => {
+  it.each([
+    ['written', write('docs/stories.md', '# Ours')],
+    ['deleted', { op: 'delete', path: 'docs/stories.md' } as const],
+  ])('docs/stories.md %s is sent back', (_, change) => {
+    expect(guard([write('routes/posts.js'), change])).toBe(
+      'docs/stories.md is what we agreed with them: build to it, never change it',
+    )
+  })
+})
+
+describe('question: never one we know the answer to', () => {
+  const REASON = 'we already know that, or it is ours to decide: go on without asking'
+
+  it('whose CWL, or the address, is sent back', () => {
+    for (const ask of [
+      'Which CWL account should have the instructor view?',
+      "What is this project's exact slug?",
+    ])
+      expect(guards().question(ask, null)).toBe(REASON)
+  })
+
+  it('a good question is not, nor one for a value only they hold', () => {
+    expect(guards().question('Who is your TA, and how do they log in?', null)).toBeNull()
+    expect(guards().question('Is a late post still a post?', null)).toBeNull()
+    expect(
+      guards().question('What is the key for the CWL directory?', 'DIRECTORY_KEY'),
+    ).toBeNull()
+  })
+})
+
 describe('commit: the blueprint owns the build (the knowledge pack, D13)', () => {
   it.each(['Dockerfile', 'docker/Dockerfile', '.npmrc', 'config/.npmrc'])(
     '%s is refused',

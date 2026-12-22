@@ -159,11 +159,22 @@ const PLAN = {
   ],
 }
 
-/** The plan; corrected, "What you see" changes, whatever the correction said. A mock. */
+/** The plan; corrected, "What you see" changes, and its line of the list, whatever the correction said. A mock. */
 function plan(user: string): unknown {
-  return user.includes('Their correction:')
-    ? { ...PLAN, youSee: `${PLAN.youSee} We changed this as you asked.` }
-    : PLAN
+  if (!user.includes('Their correction:')) return { ...PLAN, storyChanges: [] }
+  return {
+    ...PLAN,
+    youSee: `${PLAN.youSee} We changed this as you asked.`,
+    storyChanges: user.includes('- S3 (you)')
+      ? [
+          {
+            id: 'S3',
+            about: 'you',
+            text: "Read everyone's for a week on one page, as you asked.",
+          },
+        ]
+      : [],
+  }
 }
 
 /**

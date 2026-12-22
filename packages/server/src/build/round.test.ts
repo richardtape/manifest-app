@@ -3820,6 +3820,50 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     expect(await firstPrompt(before)).toContain(TREE_PLAN)
   })
 
+  it('reads the list they agreed to from the tree, and gives it to the lead after the plan', async () => {
+    const list =
+      '# Reading responses: what we agreed it does\n\n- S1. Post once a week.\n'
+    const { h } = started({
+      script: STRAIGHT,
+      files: { 'docs/plan.md': TREE_PLAN, 'docs/stories.md': list },
+    })
+    const prompt = await firstPrompt(h)
+    expect(prompt.indexOf(list)).toBeGreaterThan(prompt.indexOf(TREE_PLAN))
+    expect(prompt).toContain('check that the code does each one')
+  })
+
+  it('someone they named only in a line of the list, or in what they said was wrong, may be staff: those are their words', async () => {
+    const line = 'My TA (sam@ubc.ca) sees them all.'
+    const staff = write(
+      'config/staff.json',
+      JSON.stringify({ puids: ['ins000001'], emails: ['sam@ubc.ca', 'lee@ubc.ca'] }),
+    )
+    const edits = { changed: {}, removed: [], added: [] }
+    const { h, id } = started(
+      { script: { lead: [read('server.js'), commit([staff]), done()] }, autoBuild: true },
+      (h) => {
+        const conversation = agreed(h)
+        h.store.addMessage(conversation.id, 'we', {
+          kind: 'stories',
+          version: 1,
+          stories: [{ id: 'S1', about: 'you', text: line, from: line, instead: null }],
+          changed: [],
+          removed: [],
+          cannot: [],
+        })
+        h.store.addMessage(conversation.id, 'person', {
+          kind: 'stories-wrong',
+          version: 1,
+          words: 'And lee@ubc.ca marks them.',
+          edits,
+        })
+        return conversation
+      },
+    )
+    await untilStatus(h, id, 'done')
+    expect(h.commits.flatMap((c) => c.changes)).toContainEqual(staff)
+  })
+
   it("a docs/plan.md it cannot read falls back to the store's plan", async () => {
     const { h } = started({ script: STRAIGHT })
     expect(await firstPrompt(h)).toContain(TREE_PLAN)

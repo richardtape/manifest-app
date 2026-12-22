@@ -621,6 +621,48 @@ describe('the plan (moment 5)', () => {
     ])
   })
 
+  it('a plan from the list asks nothing, and shows its lines only when a correction changed one', async () => {
+    const s = stage()
+    const stories = [
+      ['S1', 'Post one response a week.'],
+      ['S2', 'A student can change a response until the seminar starts.'],
+    ].map(([id, text]) => ({
+      id: id!,
+      about: 'students' as const,
+      text: text!,
+      from: text!,
+      instead: null,
+    }))
+    const plan = { ...PLAN, onlyYouKnow: [], stories }
+    await planReady(s, { ...plan, storyMarks: { changed: [], removed: [] } })
+    expect(screen.queryByText('This also changes what you agreed')).toBeNull()
+    s.state(
+      { state: 'plan-ready' },
+      {
+        version: 2,
+        plan: {
+          ...plan,
+          storyMarks: { changed: ['S2'], removed: ['A late response is accepted.'] },
+        },
+      },
+    )
+    const said = screen
+      .getByRole('heading', { name: 'This also changes what you agreed' })
+      .closest('section')!
+    expect(
+      [...said.querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ')),
+    ).toEqual([
+      'Changed A student can change a response until the seminar starts.',
+      'Taken out A late response is accepted.',
+    ])
+    // Above the five parts, which it is about.
+    expect(
+      said.compareDocumentPosition(document.querySelector('.plan__rows')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(machineryIn(text())).toEqual([])
+  })
+
   it('a correction past 500 characters: said, and it waits to be sent (deferred Minor, Rich: say the limits)', async () => {
     const s = stage()
     await planReady(s)

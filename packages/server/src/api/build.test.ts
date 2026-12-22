@@ -137,6 +137,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
       return { commitSha: 'c'.repeat(40), sent: [] }
     },
     readPlan: async () => null,
+    readStories: async () => null,
   }
   const stream: ProjectStream = {
     watch: () => ({ ready: Promise.resolve(), close: () => undefined }),

@@ -312,9 +312,9 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - *Yes, build that* commits `docs/plan.md` and `docs/stories.md` together, from the version agreed.
 - **The lead** gets the file straight after the plan, under *"What it must do, a line each (docs/stories.md). Before you answer done, check that the code does each one. Where the person's later words differ, the later words win."* `guards.ts` refuses its write or delete of `docs/stories.md`: *"docs/stories.md is what we agreed with them: build to it, never change it"*.
 - `ask_person`'s guard refuses a question `alreadyKnown` finds, unless it is for a secret: *"we already know that, or it is ours to decide: go on without asking"*.
-- [ ] **Step 1: Write the tests:** a plan with a list has no questions, whatever the model sent; `storyChanges` on a first writing is refused; the correction *"let them edit it"* changes one line, marks it, and the page shows it under *This also changes what you agreed*; agreeing sends one commit with both paths; a plan stored without the new fields still parses; the lead's view holds the list and gives up a file, never the list, when room is short; each guard by its own words.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `check-describing.sh` and `check-building.sh` in mock mode.
-- [ ] **Step 5: Commit** — `feat(server): the plan, the app and its builder all work from the agreed list`
+- [x] **Step 1: Write the tests:** a plan with a list has no questions, whatever the model sent; `storyChanges` on a first writing is refused; the correction *"let them edit it"* changes one line, marks it, and the page shows it under *This also changes what you agreed*; agreeing sends one commit with both paths; a plan stored without the new fields still parses; the lead's view holds the list and gives up a file, never the list, when room is short; each guard by its own words.
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement. Step 4: Run** — PASS, and `check-describing.sh` and `check-building.sh` in mock mode.
+- [x] **Step 5: Commit** — `feat(server): the plan, the app and its builder all work from the agreed list`
 
 ### Task 7: A change to an app that has one
 **Files:** Modify `agents/change.ts`, `api/plan.ts`, `build/round.ts`, `screens/plan/plan.tsx`; Tests `agents/change.test.ts`, `api/plan.test.ts`, `screens/change/change.test.tsx`

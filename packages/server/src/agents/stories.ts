@@ -36,6 +36,12 @@ export interface Edits {
   added: { about: Story['about']; text: string }[]
 }
 
+/** What a change altered of the list: the lines, by id, and the words of those taken out. */
+export const StoryMarks = z.object({
+  changed: z.array(z.string()),
+  removed: z.array(z.string()),
+})
+
 /** `id` null: a new line. `text` null: the line taken out. */
 export const StoryChange = z.object({
   id: z.string().nullable(),
@@ -87,7 +93,7 @@ function quoted(words: string | null, theirs: string): string | null {
     : null
 }
 
-/** `S3 (…): text`, as every prompt here is given the list. */
+/** `S3 (…): text`, as the plan's prompt and a change's are given the list. */
 export const storyLine = ({ id, about, text }: Story) => `- ${id} (${about}): ${text}`
 
 /**
@@ -195,6 +201,9 @@ export function changesRefused(stories: Story[], changes: StoryChange[]): string
     return 'a new line with no words'
   if (changes.some(({ text }) => text !== null && text.trim() === ''))
     return 'a blank line'
+  const out = changes.filter(({ id, text }) => id !== null && text === null).length
+  if (out === stories.length && !changes.some(({ id }) => id === null))
+    return 'every line taken out'
   return null
 }
 

@@ -14,6 +14,8 @@ export interface LeadView {
   slug: string
   /** docs/plan.md, as committed. */
   plan: string
+  /** docs/stories.md, as committed: what the app must do, a line each; null for an app with none. */
+  stories: string | null
   /** The blueprint's knowledge pack, whole. */
   pack: string
   paths: string[]
@@ -358,6 +360,12 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
   const head = [
     'The plan we agreed (docs/plan.md, committed):',
     view.plan,
+    ...(view.stories === null
+      ? []
+      : [
+          "What it must do, a line each (docs/stories.md). Before you answer done, check that the code does each one. Where the person's later words differ, the later words win.",
+          view.stories,
+        ]),
     '',
     'How an app on this blueprint is written (its knowledge pack):',
     view.pack,

@@ -1,12 +1,13 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
 import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
+import { storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
-import type { Authoring } from '../platform/authoring.js'
+import { PLAN_FILE, STORIES_FILE, type Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
@@ -14,7 +15,13 @@ import { conversationTrace, tracedModel } from '../runtime/trace.js'
 import type { Conversation, Store } from '../store/db.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
-import { intakeOf, pendingCorrection, planOf, type Said } from './intake-state.js'
+import {
+  agreedList,
+  intakeOf,
+  pendingCorrection,
+  planOf,
+  type Said,
+} from './intake-state.js'
 import { pieceOf } from './piece-state.js'
 import { LIMITS, type PlanView, type StepKey } from './progress.js'
 import { problem } from './problems.js'
@@ -448,6 +455,7 @@ export function registerPlan(
           skipped: intake.skipped,
           knowledgePack,
           tree: paths,
+          stories: agreedList(intake),
           ...(previous !== null && correction !== undefined
             ? { previous: previous.plan, correction }
             : {}),
@@ -532,7 +540,7 @@ export function registerPlan(
     },
   )
 
-  /** Yes, build that: docs/plan.md, with their answers, committed into the app (D6). */
+  /** Yes, build that: docs/plan.md, with their answers, and the list it keeps to, in one commit (D6). */
   app.post<{ Params: { id: string } }>(
     '/api/conversations/:id/plan/agree',
     { errorHandler: (_error, _request, reply) => refuse(reply, 400, 'AGREE_INVALID') },
@@ -557,6 +565,7 @@ export function registerPlan(
         )
         let markdown = planMarkdown(project.name, latest.plan, answers)
         let message: string | undefined
+        const stories = latest.plan.stories
         if (piece.kind !== 'first') {
           // F4 Decision 7: the agreement as it now stands, and its Changes, before the round.
           const text = await asked(conversation, () =>
@@ -572,7 +581,23 @@ export function registerPlan(
           message = `The change we agreed: ${conversation.title}`
         }
         const committed = await asked(conversation, () =>
-          authoring.commitPlan(token, project.id, commitSha, markdown, message),
+          authoring.commitPlan(
+            token,
+            project.id,
+            commitSha,
+            [
+              { path: PLAN_FILE, content: markdown },
+              ...(stories == null
+                ? []
+                : [
+                    {
+                      path: STORIES_FILE,
+                      content: storiesMarkdown(project.name, stories),
+                    },
+                  ]),
+            ],
+            message,
+          ),
         )
         say(conversation, 'person', {
           kind: 'agreed',

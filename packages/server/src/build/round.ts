@@ -5,7 +5,7 @@ import { CAPABLE_VIEW_CAP, lead, VIEW_CAP, type LeadView } from '../agents/lead.
 import { dayOf } from '../agents/change.js'
 import { HEADINGS, planMarkdown, readPlanMarkdown, type Plan } from '../agents/plan.js'
 import { publishRefusal, publishState, type Hub } from '../api/events.js'
-import { intakeOf, planOf } from '../api/intake-state.js'
+import { intakeOf, listTalkOf, planOf } from '../api/intake-state.js'
 import { pieceOf } from '../api/piece-state.js'
 import { problem } from '../api/problems.js'
 import { unionOf } from '../api/sensitive.js'
@@ -20,6 +20,7 @@ import {
   type Model,
 } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
+import { PLAN_FILE, STORIES_FILE } from '../platform/authoring.js'
 import type { Builds } from '../platform/builds.js'
 import type { Details } from '../platform/details.js'
 import type { Instances } from '../platform/instances.js'
@@ -178,7 +179,6 @@ const CONFLICT =
   'Someone else changed the app while we worked, and nothing of that commit was written. The files are as they are now: read what you need, and commit again on them.'
 const STEP_WORDS = { build: 'Building it', draft: 'Putting it on the draft address' }
 /** The agreement, as the app holds it (D6). */
-const PLAN_FILE = 'docs/plan.md'
 
 type Ending =
   | { kind: 'done' }
@@ -251,6 +251,8 @@ interface Live {
   /** Every path of the specialist's last proposal is committed, or was already so. */
   settled: boolean
   plan: string
+  /** docs/stories.md, as the tree holds it: null for an app that has none. */
+  stories: string | null
   pack: string | null
   sandbox: Sandbox | null
   /** The agent whose answer the gateway is sending: the trace's. */
@@ -794,6 +796,11 @@ export function createRounds(deps: RoundDeps): Rounds & {
         : latest === null
           ? ''
           : planMarkdown(project.name, latest.plan as Plan, agreedAnswers(live))
+    // Asked for only when the tree has it: an app from before there was a list costs no read more.
+    const list = live.paths.includes(STORIES_FILE)
+      ? await source.file(live.token, live.projectId, STORIES_FILE, live.base)
+      : null
+    live.stories = list !== null && 'content' in list ? list.content : null
     await pieceFor(live, latest?.plan as Plan | undefined)
     if (live.sandbox === null)
       live.sandbox = await releases.sandbox(live.token, live.projectId)
@@ -927,11 +934,14 @@ export function createRounds(deps: RoundDeps): Rounds & {
     return answers
   }
 
-  /** Decision 13: whose emails may be staff. Their description, answers, messages. */
+  /** Decision 13: whose emails may be staff. Their description, answers, lines of the list, messages. */
   function theirWords(live: Live): string[] {
+    const { wrong, kept } = listTalkOf(store, live.conversation.id)
     const words = [
       current(live).description,
       ...Object.values(intakeOf(store, live.conversation.id).answers),
+      ...wrong,
+      ...kept.map(({ text }) => text),
     ]
     for (const { from, body } of store.listMessages(live.conversation.id)) {
       if (from !== 'person') continue
@@ -1160,6 +1170,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     return {
       slug: live.slug,
       plan: live.plan,
+      stories: live.stories,
       pack: live.pack ?? '',
       paths: live.paths,
       files: live.files,
@@ -2029,6 +2040,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       proposal: null,
       settled: false,
       plan: '',
+      stories: null,
       pack: null,
       sandbox: null,
       agent: 'lead',

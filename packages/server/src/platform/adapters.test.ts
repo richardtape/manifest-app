@@ -371,7 +371,7 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       TOKEN,
       PROJECT,
       'a'.repeat(40),
-      '# Reading responses\n',
+      [{ path: 'docs/plan.md', content: '# Reading responses\n' }],
     )
     expect(answer.commitSha).toBe('c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00')
     const [dry, real] = commits(fake.seen) as [Seen, Seen]
@@ -394,12 +394,9 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       if (count === 1) return refusal(409, 'SOURCE_CONFLICT')
       return COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true)
     })
-    await platformAuthoring(fake.origin).commitPlan(
-      TOKEN,
-      PROJECT,
-      'a'.repeat(40),
-      '# plan\n',
-    )
+    await platformAuthoring(fake.origin).commitPlan(TOKEN, PROJECT, 'a'.repeat(40), [
+      { path: 'docs/plan.md', content: '# plan\n' },
+    ])
     const bases = commits(fake.seen).map(
       (s) => (s.body as { baseCommit: string }).baseCommit,
     )
@@ -416,27 +413,49 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       TOKEN,
       PROJECT,
       'a'.repeat(40),
-      '# plan\n',
+      [{ path: 'docs/plan.md', content: '# plan\n' }],
     )
     expect(answer.sent).toEqual(received(fake.seen))
     expect(answer.sent.map((s) => s.dryRun)).toEqual([true, true, false])
+  })
+
+  it('the plan and the list go in one commit; the list is read at the commit it is given', async () => {
+    const files = [
+      { path: 'docs/plan.md', content: '# plan\n' },
+      { path: 'docs/stories.md', content: '# list\n' },
+    ]
+    const fake = await fakePlatform((seen) =>
+      COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true),
+    )
+    const authoring = platformAuthoring(fake.origin)
+    await authoring.commitPlan(TOKEN, PROJECT, 'a'.repeat(40), files)
+    expect(received(fake.seen).map((r) => r.paths)).toEqual([
+      ['docs/plan.md', 'docs/stories.md'],
+      ['docs/plan.md', 'docs/stories.md'],
+    ])
+    const reading = await fakePlatform(() => refusal(404, 'SOURCE_PATH_NOT_FOUND'))
+    expect(
+      await platformAuthoring(reading.origin).readStories(TOKEN, PROJECT, 'b'.repeat(40)),
+    ).toBeNull()
+    const asked = new URL(reading.seen[0]!.url!, 'http://x')
+    expect(Object.fromEntries(asked.searchParams)).toEqual({
+      path: 'docs/stories.md',
+      ref: 'b'.repeat(40),
+    })
   })
 
   it("the first plan's commit says 'The plan we agreed'; a change's says what it was given (F4 M7)", async () => {
     const fake = await fakePlatform((seen) =>
       COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true),
     )
+    await platformAuthoring(fake.origin).commitPlan(TOKEN, PROJECT, 'a'.repeat(40), [
+      { path: 'docs/plan.md', content: '# plan\n' },
+    ])
     await platformAuthoring(fake.origin).commitPlan(
       TOKEN,
       PROJECT,
       'a'.repeat(40),
-      '# plan\n',
-    )
-    await platformAuthoring(fake.origin).commitPlan(
-      TOKEN,
-      PROJECT,
-      'a'.repeat(40),
-      '# plan\n',
+      [{ path: 'docs/plan.md', content: '# plan\n' }],
       'The change we agreed: Word count',
     )
     expect(
@@ -486,12 +505,9 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
         : refusal(409, 'SOURCE_CONFLICT'),
     )
     const error = await failure(
-      platformAuthoring(fake.origin).commitPlan(
-        TOKEN,
-        PROJECT,
-        'a'.repeat(40),
-        '# plan\n',
-      ),
+      platformAuthoring(fake.origin).commitPlan(TOKEN, PROJECT, 'a'.repeat(40), [
+        { path: 'docs/plan.md', content: '# plan\n' },
+      ]),
     )
     expect((error as PlatformRefusal).code).toBe('SOURCE_CONFLICT')
     expect(commits(fake.seen)).toHaveLength(2)
@@ -894,6 +910,7 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
       skipped: [],
       knowledgePack: '# guide',
       tree: ['package.json'],
+      stories: null,
     }
     const first = await writePlan(model, input)
     expect(first.whoGetsIn).toMatch(/^Anyone with a CWL can sign in\./)
@@ -918,6 +935,7 @@ describe('the walk-through model (mock mode: Decision 7)', () => {
       skipped: [],
       knowledgePack: '# guide',
       tree: ['package.json'],
+      stories: null,
     })
     const agreed = { ...plan, changed: [] }
     const input = {

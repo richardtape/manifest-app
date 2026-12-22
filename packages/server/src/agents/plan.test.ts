@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
+import { WHAT_WE_KNOW } from './asking.js'
 import {
   HONEST_WHO_GETS_IN,
+  PLAN_FROM_LIST_PROMPT,
   PLAN_PROMPT,
+  Plan,
   planMarkdown,
   readPlanMarkdown,
   writePlan,
-  type Plan,
 } from './plan.js'
+import type { Story } from './stories.js'
 
 /**
  * THE PLAN AGENT (walk-through moment 5; F2 Task 9): the five rows, what we assumed, and what
@@ -44,6 +47,7 @@ const INPUT = {
   skipped: ['Should a TA see everything you see?'],
   knowledgePack: '# Writing a manifest for node-ts-mongo@1\nPages, sign-in, a database.',
   tree: ['package.json', 'src/app.js'],
+  stories: null,
 }
 
 async function refusedWith(promise: Promise<unknown>): Promise<string | undefined> {
@@ -133,6 +137,148 @@ describe('writePlan (moment 5)', () => {
     const answer = { ...WALKTHROUGH, ...bad }
     const model = scripted({ plan: [answer, answer] })
     expect(await refusedWith(writePlan(model, INPUT))).toBe('MODEL_ANSWER_INVALID')
+  })
+})
+
+describe('writePlan from the list they agreed to', () => {
+  const story = (n: number, about: Story['about'], text: string): Story => ({
+    id: `S${n}`,
+    about,
+    text,
+    from: text,
+    instead: null,
+  })
+  const LIST = [
+    story(1, 'students', 'Post one response a week.'),
+    story(2, 'edges', 'Nobody can change a response once it is posted.'),
+    story(3, 'edges', 'A late response is still accepted.'),
+  ]
+  const LISTED = { ...INPUT, stories: LIST }
+  const { onlyYouKnow: _, ...FIVE } = WALKTHROUGH
+  const answer = (over: object = {}) => ({ storyChanges: [], ...FIVE, ...over })
+
+  it('is written from its lines, and asks nothing, whatever the model sent', async () => {
+    const model = scripted({
+      plan: [answer({ onlyYouKnow: WALKTHROUGH.onlyYouKnow })],
+    })
+    const plan = await writePlan(model, LISTED)
+    expect(plan).toEqual({
+      ...FIVE,
+      onlyYouKnow: [],
+      changed: [],
+      stories: LIST,
+      storyMarks: { changed: [], removed: [] },
+    })
+    const [system, user] = model.calls[0]!.messages
+    expect(system!.content).toBe(PLAN_FROM_LIST_PROMPT)
+    expect(user!.content).toContain(
+      'What we agreed the app does, line by line:\n- S1 (students): Post one response a week.',
+    )
+    // A question left to us is a line of the list now, never one to assume again.
+    expect(user!.content).not.toContain('The questions they skipped')
+  })
+
+  it('never changes a line on the first writing: refused, and asked again', async () => {
+    const change = { id: 'S3', about: 'edges', text: 'It closes at the deadline.' }
+    const model = scripted({ plan: [answer({ storyChanges: [change] }), answer()] })
+    expect((await writePlan(model, LISTED)).stories).toEqual(LIST)
+  })
+
+  it('a correction changes the line it asks about, marks it, and says what it took out; theirs, not our guess', async () => {
+    const first = await writePlan(scripted({ plan: [answer()] }), LISTED)
+    const text = 'A student can change a response until the seminar starts.'
+    const model = scripted({
+      plan: [
+        answer({
+          storyChanges: [
+            { id: 'S2', about: 'edges', text },
+            { id: 'S3', about: 'edges', text: null },
+          ],
+        }),
+      ],
+    })
+    const plan = await writePlan(model, {
+      ...LISTED,
+      previous: first,
+      correction: 'let them edit it',
+    })
+    expect(plan.stories).toEqual([
+      LIST[0],
+      { ...LIST[1], text, from: 'let them edit it' },
+    ])
+    expect(plan.storyMarks).toEqual({ changed: ['S2'], removed: [LIST[2]!.text] })
+  })
+
+  it('a correction works on the list as the last one left it', async () => {
+    const stories = [{ ...LIST[0]!, text: 'Post two responses a week.' }]
+    const previous = {
+      ...WALKTHROUGH,
+      onlyYouKnow: [],
+      changed: [],
+      stories,
+      storyMarks: { changed: ['S1'], removed: [] },
+    }
+    const model = scripted({ plan: [answer()] })
+    const plan = await writePlan(model, { ...LISTED, previous, correction: 'Shorter.' })
+    expect(plan.stories).toEqual(stories)
+    expect(model.calls[0]!.messages[1]!.content).toContain('Post two responses a week.')
+    expect(model.calls[0]!.messages[1]!.content).not.toContain(LIST[2]!.text)
+    // Its marks were the last correction's.
+    expect(plan.storyMarks).toEqual({ changed: [], removed: [] })
+  })
+
+  it.each([
+    ['a line that is not there', [{ id: 'S9', about: 'edges', text: 'x y' }]],
+    ['every line taken out', LIST.map(({ id, about }) => ({ id, about, text: null }))],
+  ])('refuses %s', async (_, storyChanges) => {
+    const bad = answer({ storyChanges })
+    const previous = await writePlan(scripted({ plan: [answer()] }), LISTED)
+    expect(
+      await refusedWith(
+        writePlan(scripted({ plan: [bad, bad] }), {
+          ...LISTED,
+          previous,
+          correction: 'x',
+        }),
+      ),
+    ).toBe('MODEL_ANSWER_INVALID')
+  })
+
+  it('its prompt asks nothing, holds the plan to the list, and says what we cannot do', () => {
+    expect(PLAN_FROM_LIST_PROMPT).toContain(
+      'Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
+    )
+    expect(PLAN_FROM_LIST_PROMPT).not.toContain('onlyYouKnow')
+    expect(PLAN_FROM_LIST_PROMPT).toContain(WHAT_WE_KNOW)
+    expect(PLAN_FROM_LIST_PROMPT).toContain('"we"')
+    expect(machineryIn(PLAN_FROM_LIST_PROMPT)).toEqual([])
+    expect(PLAN_FROM_LIST_PROMPT).toMatch(/never .*technical/i)
+  })
+})
+
+describe('writePlan with no list (named by hand, or begun before there was one)', () => {
+  it('drops a question we know the answer to, and is told what we know', async () => {
+    const [late] = WALKTHROUGH.onlyYouKnow
+    const model = scripted({
+      plan: [
+        {
+          ...WALKTHROUGH,
+          onlyYouKnow: [
+            { id: 'who', ask: 'Which CWL account should have the instructor view?' },
+            late,
+          ],
+        },
+      ],
+    })
+    expect((await writePlan(model, INPUT)).onlyYouKnow).toEqual([late])
+    expect(PLAN_PROMPT).toContain(WHAT_WE_KNOW)
+  })
+
+  it('a plan stored before there was a list still parses', () => {
+    expect(Plan.parse({ ...WALKTHROUGH, changed: ['ai'] })).toEqual({
+      ...WALKTHROUGH,
+      changed: ['ai'],
+    })
   })
 })
 

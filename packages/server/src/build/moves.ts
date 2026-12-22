@@ -291,6 +291,7 @@ const askPerson = defineTool({
     secret: z.string().max(128).nullable(),
   }),
   guard: ({ ask, default: fallback, secret }, context: RoundContext) =>
+    context.guards.question(ask, secret) ??
     context.guards.words(ask) ??
     (fallback === null ? null : context.guards.words(fallback)) ??
     (secret === null || SECRET_NAME.test(secret)

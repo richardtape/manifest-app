@@ -77,6 +77,7 @@ const planning: Ask = (model) =>
     skipped: [],
     knowledgePack: '',
     tree: [],
+    stories: null,
   })
 const changing: Ask = (model) =>
   writeChange(model, {

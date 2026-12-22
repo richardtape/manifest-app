@@ -1,4 +1,6 @@
+import { alreadyKnown } from '../agents/asking.js'
 import { MACHINERY } from '../../../web/src/screens/machinery.js'
+import { STORIES_FILE } from '../platform/authoring.js'
 import type { Change } from '../platform/source.js'
 
 /**
@@ -21,6 +23,8 @@ export interface Guards {
   name(changes: Change[], slug: string): string | null
   /** The lead's `line` and `account`: plain words the person reads (C3), and never "it works". */
   words(text: string): string | null
+  /** A question for the person: never one we know the answer to, unless it asks for a secret's value. */
+  question(ask: string, secret: string | null): string | null
   /** Decision 13: every staff email is one the person wrote themselves. */
   staff(emails: string[], theirWords: string[]): string | null
   /**
@@ -41,6 +45,8 @@ const BUILD =
   'the blueprint owns how the app is built: never a Dockerfile, an .npmrc, or a build block in manifest.yaml (the knowledge pack, D13)'
 const PACKAGES =
   'we cannot add a package the app does not already have, or change the lockfile: nothing here can regenerate package-lock.json (FE-32). Build it with what the app already depends on, or, if it cannot be done without one, say so plainly to the person in your line'
+const AGREED = 'docs/stories.md is what we agreed with them: build to it, never change it'
+const KNOWN = 'we already know that, or it is ours to decide: go on without asking'
 const SECRET =
   'a value shaped like a secret: never put one in a file. Declare it in manifest.yaml and ask the person for its value'
 
@@ -170,6 +176,7 @@ export function guards(): Guards {
         const name = basename(change.path)
         if (name === 'Dockerfile' || name === '.npmrc') return BUILD
         if (change.path === 'package-lock.json') return PACKAGES
+        if (change.path === STORIES_FILE) return AGREED
         if (change.op === 'delete') {
           if (change.path === 'package.json') return 'package.json is never deleted'
           if (!tree.paths.includes(change.path))
@@ -209,6 +216,8 @@ export function guards(): Guards {
       if (FILE.test(text)) return 'say what the person will see, never a file or a path'
       return null
     },
+
+    question: (ask, secret) => (secret === null && alreadyKnown(ask) ? KNOWN : null),
 
     unread(changes, tree, known) {
       const unread = changes.find(

@@ -512,6 +512,29 @@ export function PlanScreen({
     </Card>
   )
 
+  // The lines of the list that this correction, or this change, alters: said above the parts.
+  const marks = shown.storyMarks ?? { changed: [], removed: [] }
+  const altered = [
+    ...(shown.stories ?? [])
+      .filter((line) => marks.changed.includes(line.id))
+      .map(({ id, text }) => ({ key: id, text, mark: words.plan.changed })),
+    ...marks.removed.map((text) => ({ key: text, text, mark: words.stories.takenOut })),
+  ]
+  const lines =
+    altered.length === 0 ? null : (
+      <section className="plan__section">
+        <h3 className="subheading">{words.plan.alsoChanges}</h3>
+        <ul className="stories__list">
+          {altered.map(({ key, text, mark }) => (
+            <li key={key} className="stories__line">
+              <span className="plan__changed">{mark}</span>{' '}
+              <span className="stories__text">{text}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+
   const saving = pressed || working('agreeing')
   return (
     <div className="plan">
@@ -522,6 +545,7 @@ export function PlanScreen({
         {theirs === null ? <p className="body-lead">{words.plan.lead}</p> : null}
         {plan.smaller ? <p className="body-lead">{words.plan.smallerWrote}</p> : null}
         {noticeCard}
+        {lines}
         {rows}
         {/* Said only when something is left as agreed: never about nothing. */}
         {change && shown.changed.length < ROWS.length ? (

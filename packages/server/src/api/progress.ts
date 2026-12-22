@@ -221,6 +221,10 @@ export interface PlanView {
   onlyYouKnow: { id: string; ask: string }[]
   /** The rows a correction changed, which the page marks. */
   changed: PlanRow[]
+  /** What we agreed the app does, a line each, as this plan leaves it; none when it has no list. */
+  stories?: Story[] | null | undefined
+  /** The lines this correction, or this change, alters: by id, and the words of those it takes out. */
+  storyMarks?: { changed: string[]; removed: string[] } | undefined
 }
 
 /** Whose allowance is used up, and when it resets (Rich): null before a first session. */

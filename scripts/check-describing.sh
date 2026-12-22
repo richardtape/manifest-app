@@ -196,20 +196,20 @@ fi
 # 6. The plan, written; corrected, one row marked; agreed.
 call POST "/api/conversations/$ID/plan" '{}'
 if [ "$STATUS" = 202 ] && until_state "$ID" '.conversation.state == "plan-ready"' &&
-  jq -e '.plan.version == 1 and .plan.plan.changed == [] and (.plan.plan.onlyYouKnow | length) == 2' "$BODY" > /dev/null; then
+  jq -e '.plan.version == 1 and .plan.plan.changed == [] and .plan.plan.onlyYouKnow == [] and (.plan.plan.stories | length) == 6' "$BODY" > /dev/null; then
   ok 6 "the plan, version 1: $(jq -c '.plan.plan | {studentsSee, whoGetsIn}' "$BODY" | cut -c1-120)…"
 else
   no 6 "the plan" "wanted 202 and plan-ready, got $STATUS: $(body)"
 fi
 call POST "/api/conversations/$ID/plan/correction" '{"correction":"My TA should see everything too."}'
 if [ "$STATUS" = 202 ] && until_state "$ID" '.conversation.state == "plan-ready" and .plan.version == 2' &&
-  jq -e '.plan.plan.changed == ["youSee"]' "$BODY" > /dev/null; then
-  ok 6b "corrected: version 2, one row marked, youSee"
+  jq -e '.plan.plan.changed == ["youSee"] and .plan.plan.storyMarks == {"changed":["S3"],"removed":[]}' "$BODY" > /dev/null; then
+  ok 6b "corrected: version 2, one row marked, youSee, and one line of the list, S3"
 else
   no 6b "the correction" "wanted version 2 with youSee marked, got $STATUS: $(body)"
 fi
 # A window behind, still showing version 1, never agrees to version 2 (a deferred Minor).
-call POST "/api/conversations/$ID/plan/agree" '{"version":1,"answers":{"late":"It closes at the deadline."}}'
+call POST "/api/conversations/$ID/plan/agree" '{"version":1,"answers":{}}'
 if [ "$STATUS" = 409 ] && jq -e '.error.code == "PLAN_CHANGED"' "$BODY" > /dev/null; then
   ok 6c "a window behind, agreeing to version 1: 409 PLAN_CHANGED"
 else
@@ -217,7 +217,7 @@ else
 fi
 # F3 Decision 11: agreed, and round 1 starts at once on our server, so the state a poll sees
 # next is the round's (building, or paused on a question, or built), never agreed for long.
-call POST "/api/conversations/$ID/plan/agree" '{"version":2,"answers":{"late":"It closes at the deadline."}}'
+call POST "/api/conversations/$ID/plan/agree" '{"version":2,"answers":{}}'
 if [ "$STATUS" = 202 ] && until_state "$ID" '.round.round == 1 and (.conversation.state | IN("building", "paused", "built"))'; then
   ok 6d "agreed, to version 2, and round 1 started: $(jq -c '{state: .conversation.state, round: .round.status}' "$BODY")"
 else
@@ -225,11 +225,11 @@ else
 fi
 
 # 7. What our server sent to createCommit, as the conversation records it: a dry run, then
-#    the commit, each with docs/plan.md as its only change.
+#    the commit, each with docs/plan.md and the list they agreed, docs/stories.md, and nothing else.
 sql "select body from messages where conversation_id = '$ID' order by seq" > "$BODY"
 SENT=$(jq -c '[.[].body | fromjson | select(.kind == "agreed")][0].sent | map({dryRun, paths})' "$BODY")
-if [ "$SENT" = '[{"dryRun":true,"paths":["docs/plan.md"]},{"dryRun":false,"paths":["docs/plan.md"]}]' ]; then
-  ok 7 "createCommit: a dry run, then the commit, docs/plan.md alone: $SENT"
+if [ "$SENT" = '[{"dryRun":true,"paths":["docs/plan.md","docs/stories.md"]},{"dryRun":false,"paths":["docs/plan.md","docs/stories.md"]}]' ]; then
+  ok 7 "createCommit: a dry run, then the commit, the plan and the list alone: $SENT"
 else
   no 7 "what was sent to createCommit" "got $SENT"
 fi

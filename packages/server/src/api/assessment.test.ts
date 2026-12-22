@@ -169,6 +169,7 @@ function fakes(
   const authoring: Authoring = {
     tree: () => Promise.reject(new Error('not asked')),
     commitPlan: () => Promise.reject(new Error('not asked')),
+    readStories: () => Promise.reject(new Error('not asked')),
     readPlan: (token, projectId, ref) => {
       calls.push(['readPlan', token, projectId, ref])
       return Promise.resolve(options.plan === undefined ? PLAN_MD : options.plan)
