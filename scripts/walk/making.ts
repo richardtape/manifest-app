@@ -5,16 +5,21 @@
  */
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import type { Story, StoryEdits } from '../../packages/server/src/api/progress.ts'
 import type { Person } from './sign-in.ts'
 
-const DB = '/Users/rich/Developer/manifest-app/packages/server/.data/app.sqlite'
+/** `MANIFEST_APP_DB`: the store of the server on 7105, when that is not the main checkout's. */
+const DB =
+  process.env['MANIFEST_APP_DB'] ??
+  '/Users/rich/Developer/manifest-app/packages/server/.data/app.sqlite'
 const EDGE = 'https://app.manifest.internal'
 /**
  * Intake or planning with nothing new for this long has lost its work: nothing says so. It must
- * stay above twice our server's ASKING_DEADLINES ceiling (3 minutes,
- * packages/server/src/model/client.ts), or a slower model could be called lost.
+ * stay above six times our server's ASKING_DEADLINES ceiling (3 minutes,
+ * packages/server/src/model/client.ts), or a slower model could be called lost: one press can be a
+ * reading, the second reader and the list, each asked twice.
  */
-const LOST_MS = 15 * 60_000
+const LOST_MS = 20 * 60_000
 /** Reads failing for this long on end are a fault, not a restart of ours. */
 const SILENT_MS = 5 * 60_000
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -212,9 +217,42 @@ export interface Question {
   id: string
   ask: string
   choices: string[] | null
+  /** At the intake: what we go with if it is left blank, as the page says under it. */
+  usual?: string
 }
-/** The caller's words for each question, by its id. */
+/** The caller's words for each question, by its id. At the intake one left out is a blank. */
 export type Answers = (questions: Question[]) => Promise<Record<string, string>>
+
+export type { Story, StoryEdits }
+/** What is done to a list: edits, agreeing to the rest; or, with `wrong`, *That's not it*. */
+export type Agreement = StoryEdits & { wrong?: string }
+
+/** A question not put, as our server keeps it. `by`: our own rules, or the second reader. */
+export interface Dropped {
+  ask: string
+  why: string
+  by?: 'us' | 'reader'
+}
+
+/** WHAT WE ASKED OF THE PERSON, as the page puts it to them, and how long they waited for it. */
+export interface Asking {
+  /** Screens of questions answered at the intake. */
+  rounds: number
+  questions: number
+  planQuestions: number
+  /** Every question the first round of building put, with a default or without. */
+  buildQuestions: number
+  /** Lines changed, left out and added. */
+  edits: number
+  /** How many times it was *That's not it*. */
+  notIt: number
+  /** Seconds from each press to the next screen, until the list was agreed. To within a second or so. */
+  waits: number[]
+  /** When the list was agreed; null if it never was. */
+  agreedAt: number | null
+  /** What our model made of their words each time: the questions put, and those dropped, with why. */
+  readings: { round: number; questions: Question[]; dropped: Dropped[] }[]
+}
 
 /** Agree to the plan, each of its questions answered by the caller. */
 export async function agree(
@@ -249,6 +287,8 @@ export interface MakeOptions {
   slug?: string
   words: string
   answer: Answers
+  /** The list, read before anything has a name. Default: agreed as it stands. */
+  agreeStories?(stories: Story[]): Promise<Agreement>
   log: Log
   /** Default 90 minutes. */
   deadlineMs?: number
@@ -269,9 +309,20 @@ export interface MakeOptions {
   pace?: number
 }
 
+/** Stopped at the first list (`stopAt`): nothing is agreed, and no project is made. */
+export interface Listed {
+  conversationId: string
+  list: Story[]
+  /** What we said we cannot do. */
+  cannot: string[]
+  asking: Asking
+  retries: number
+}
+
 export type Made =
   | {
       built: true
+      asking: Asking
       conversationId: string
       projectId: string
       name: string
@@ -287,6 +338,7 @@ export type Made =
     }
   | {
       built: false
+      asking: Asking
       conversationId: string
       projectId: string | null
       why: string
@@ -299,9 +351,11 @@ export type Made =
       ours: boolean
     }
 
+/** The states an intake key is for. */
+const INTAKE = ['describing', 'questions', 'stories', 'naming']
 /** Where a conversation in this state is. */
 function stageOf(state: string): 'intake' | 'plan' | 'build' {
-  if (['describing', 'questions', 'naming'].includes(state)) return 'intake'
+  if (INTAKE.includes(state)) return 'intake'
   if (['making', 'planning', 'plan-ready'].includes(state)) return 'plan'
   return 'build'
 }
@@ -347,8 +401,8 @@ interface RoundQuestion {
 
 /**
  * MAKING IT, AS THE PAGE DRIVES IT, by the conversation's state, so a run that stops is resumed
- * (`resume`) and never begun again. Each state's press is the page's: the questions answered,
- * names asked, a blueprint, the project made in their session (a REAL repository), the plan
+ * (`resume`) and never begun again. Each state's press is the page's: the questions answered, as
+ * many rounds as there are, the list read and agreed or put right, names asked, a blueprint, the project made in their session (a REAL repository), the plan
  * asked and agreed, the first round built by the real lead and its own questions answered.
  *
  * A REFUSAL is read from our problems, on every read of the conversation until it has a round
@@ -361,7 +415,14 @@ interface RoundQuestion {
  * interrupted, stopped or lost, or that waits for our models or the platform (`ours`). A fault of
  * our own calls throws.
  */
-export async function makeApp(options: MakeOptions): Promise<Made> {
+export function makeApp(options: MakeOptions): Promise<Made>
+/** With `stopAt`, as far as the first list, unless it ends before. */
+export function makeApp(
+  options: MakeOptions & { stopAt: 'stories' },
+): Promise<Made | Listed>
+export async function makeApp(
+  options: MakeOptions & { stopAt?: 'stories' },
+): Promise<Made | Listed> {
   const { owner, slug, log, answer, resume, pace = 1 } = options
   const origin = options.app ?? process.env['APP'] ?? EDGE
   const problemsOf = options.problems ?? storedProblems
@@ -412,14 +473,34 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
   }
   // The key only while the intake runs: past it, there is nothing to hand.
   const first = stateOf(await frame(owner, id, origin))
-  if (first === '' || ['describing', 'questions', 'naming'].includes(first))
-    await handKey()
+  if (first === '' || INTAKE.includes(first)) await handKey()
   let last = ''
   /** The refusals already answered, or kept before this run: a resume starts from them. */
   let seen = problemsOf(id).length
   let retries = 0
   /** The words given, by what was asked: a press made again sends the same ones. */
   const given = new Map<string, Record<string, string>>()
+  /** What was said to each version of the list: a press made again sends the same. */
+  const agreements = new Map<number, Agreement>()
+  const asking: Asking = {
+    rounds: 0,
+    questions: 0,
+    planQuestions: 0,
+    buildQuestions: 0,
+    edits: 0,
+    notIt: 0,
+    waits: [],
+    agreedAt: null,
+    readings: [],
+  }
+  /** The press they are waiting on, and the screen it was made on. */
+  let pressed: { at: number; screen: string } | undefined
+  const screenOf = (f: Frame) =>
+    [
+      stateOf(f),
+      field(f, 'intake', 'round'),
+      field(f, 'intake', 'stories', 'version'),
+    ].join(':')
   /** The latest state read, and since when reads have failed, one after another. */
   let at: Frame = {}
   let silentSince: number | undefined
@@ -479,6 +560,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       conversationId: id,
       why,
       ours,
+      asking,
       retries,
       stoppedAt: stageOf(stateOf(at)),
       ...projectOf(at),
@@ -499,6 +581,23 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     if (stateOf(at) === '' && resume && slug === undefined && now === 'naming')
       throw new Error(`resuming ${id} while it is naming needs its slug`)
     at = f
+    const screen = screenOf(f)
+    if (pressed !== undefined && screen !== pressed.screen) {
+      asking.waits.push((Date.now() - pressed.at) / 1000)
+      pressed = undefined
+      if (now === 'naming') asking.agreedAt = Date.now()
+    }
+    const reading = JSON.parse(field(f, 'intake', 'understood') || 'null') as {
+      questions?: Question[]
+      dropped?: Dropped[]
+    } | null
+    const nth = Number(field(f, 'intake', 'round'))
+    if (reading !== null && !asking.readings.some((one) => one.round === nth))
+      asking.readings.push({
+        round: nth,
+        questions: reading.questions ?? [],
+        dropped: reading.dropped ?? [],
+      })
     // Before the refusals: the wait keeps a problem too, and [Try again] would cut it short.
     if (f['waiting'] !== undefined) {
       log(`the plan waits for our models (reference ${field(f, 'waiting', 'reference')})`)
@@ -518,13 +617,13 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       .join('|')
     // The build's own questions, as the page's card shows them: those that wait on the person.
     // They arrive while the state and the round's status say nothing new.
-    const open = (
-      JSON.parse(field(f, 'round', 'questions') || '[]') as RoundQuestion[]
-    ).filter((q) => !q.answered && q.default === null && !sent.has(q.id))
+    const put = JSON.parse(field(f, 'round', 'questions') || '[]') as RoundQuestion[]
+    const open = put.filter((q) => !q.answered && q.default === null && !sent.has(q.id))
+    asking.buildQuestions = Math.max(asking.buildQuestions, put.length)
     // Names asked again leave the state as it was: how many times is what says they are new.
     const namesAsked = field(f, 'intake', 'namesAsked')
     const offered = JSON.parse(names || '[]') as { name: string; slug: string }[]
-    const key = `${now}|${names !== ''}:${namesAsked}|${blueprint !== ''}|${field(f, 'round', 'status')}|${field(f, 'intake', 'round')}|${asked}|${open.map((q) => q.id).join(',')}`
+    const key = `${now}|${names !== ''}:${namesAsked}|${blueprint !== ''}|${field(f, 'round', 'status')}|${field(f, 'intake', 'round')}|${field(f, 'intake', 'stories', 'version')}|${asked}|${open.map((q) => q.id).join(',')}`
     const refused = f['round'] ? [] : problemsOf(id).slice(seen)
     seen += refused.length
     // The page never asks for a blueprint again, so it is no retry.
@@ -551,19 +650,29 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     } else if (stageOf(now) !== 'build' && Date.now() - changed >= LOST_MS * pace)
       return notBuilt('lost', true)
     if (key === last && refused.length === 0) {
-      await wait(now === 'building' || now === 'agreed' ? 10_000 : 3_000)
+      await wait(
+        now === 'building' || now === 'agreed' ? 10_000 : pressed ? 1_000 : 3_000,
+      )
       continue
     }
     last = key
     log(`state ${key}`)
-    const answerOnce: Answers = async (questions) => {
-      const asking = `${field(f, 'intake', 'round')}:${JSON.stringify(questions)}`
-      const words = given.get(asking) ?? (await answer(questions))
-      given.set(asking, words)
+    /** `count` is told how many, the first time these are answered. */
+    const answerOnce = async (questions: Question[], count: (n: number) => void) => {
+      const which = `${field(f, 'intake', 'round')}:${JSON.stringify(questions)}`
+      const before = given.get(which)
+      if (before !== undefined) return before
+      const words = await answer(questions)
+      given.set(which, words)
+      count(questions.length)
       return words
+    }
+    const press = () => {
+      pressed = { at: Date.now(), screen }
     }
     const needs = (f['round'] as { needs?: Needs | null } | null)?.needs ?? null
     if (now === 'describing') {
+      press()
       must(
         log,
         retries === 0 ? 'understood' : `[Try again] ${retries}`,
@@ -573,15 +682,57 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       const questions = JSON.parse(
         field(f, 'intake', 'understood', 'questions') || '[]',
       ) as Question[]
-      const answers = await answerOnce(questions)
+      const answers = await answerOnce(questions, (n) => {
+        asking.rounds++
+        asking.questions += n
+      })
       log(`questions: ${short(questions.map((q) => q.ask))}; answered ${short(answers)}`)
       log(
         `restated: ${field(f, 'intake', 'understood', 'restatement')}; audience ${field(f, 'intake', 'understood', 'audience')}; cannot ${field(f, 'intake', 'understood', 'cannot')}`,
       )
+      press()
       must(
         log,
         'the answers',
         await owner.call('POST', `/api/conversations/${id}/intake`, { answers }),
+      )
+    } else if (now === 'stories') {
+      const { version, list, cannot } = (
+        f['intake'] as { stories: { version: number; list: Story[]; cannot?: string[] } }
+      ).stories
+      log(`the list, version ${version}: ${short(list, 3_000)}`)
+      if (options.stopAt === 'stories') {
+        if (intakeId !== '')
+          await owner.change('DELETE', `/v1/intake-sessions/${intakeId}`)
+        return { conversationId: id, list, cannot: cannot ?? [], asking, retries }
+      }
+      let said = agreements.get(version)
+      if (said === undefined) {
+        said = (await options.agreeStories?.(list)) ?? {
+          changed: {},
+          removed: [],
+          added: [],
+        }
+        agreements.set(version, said)
+        asking.edits +=
+          Object.keys(said.changed).length + said.removed.length + said.added.length
+        if (said.wrong !== undefined) asking.notIt++
+      }
+      const { wrong, ...edits } = said
+      press()
+      must(
+        log,
+        wrong === undefined ? `the list, agreed: ${short(edits)}` : `not it: ${wrong}`,
+        wrong === undefined
+          ? await owner.call('POST', `/api/conversations/${id}/stories`, {
+              version,
+              ...edits,
+            })
+          : await owner.call('POST', `/api/conversations/${id}/stories/wrong`, {
+              version,
+              words: wrong,
+              ...edits,
+            }),
       )
     } else if (now === 'naming' && names === '') {
       must(
@@ -671,7 +822,13 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       const words = planWords(planOf(f))
       log(`the plan: ${words}`)
       options.onPlan?.(words)
-      await agree(owner, id, f, answerOnce, log)
+      await agree(
+        owner,
+        id,
+        f,
+        (questions) => answerOnce(questions, (n) => (asking.planQuestions += n)),
+        log,
+      )
     } else if (now === 'built') {
       const { projectId, ...project } = projectOf(f)
       if (projectId === null) throw new Error(`built, with no project: ${short(f)}`)
@@ -689,6 +846,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
         name: field(f, 'intake', 'project', 'name'),
         address: field(f, 'round', 'draft', 'address'),
         cannot,
+        asking,
         retries,
         ...project,
       }
@@ -733,7 +891,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
         )
       }
     }
-    await wait(4_000)
+    await wait(pressed === undefined ? 4_000 : 1_000)
   }
   if (stateOf(at) === '') throw noState()
   return notBuilt('deadline')

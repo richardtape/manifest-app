@@ -199,10 +199,10 @@ export async function understand(
   for (const question of answer.questions) {
     const { ask } = question
     const state = stateOf(question)
-    if (before.has(gist(ask))) dropped.push({ ask, why: 'repeated' })
-    else if (alreadyKnown(ask)) dropped.push({ ask, why: 'known' })
+    if (before.has(gist(ask))) dropped.push({ ask, why: 'repeated', by: 'us' })
+    else if (alreadyKnown(ask)) dropped.push({ ask, why: 'known', by: 'us' })
     else if (state !== 'open')
-      dropped.push({ ask, why: state === 'said' ? 'said' : 'does-not-matter' })
+      dropped.push({ ask, why: state === 'said' ? 'said' : 'does-not-matter', by: 'us' })
     else left.push({ ...question, usual: tidied(question.usual) })
     before.add(gist(ask))
   }

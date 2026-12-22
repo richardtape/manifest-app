@@ -11,7 +11,16 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { makeApp, removeProject, type Made, type Question } from './making.ts'
+import {
+  makeApp,
+  removeProject,
+  type Agreement,
+  type Asking,
+  type Listed,
+  type Made,
+  type Question,
+  type Story,
+} from './making.ts'
 import { Report } from './report.ts'
 import { signIn, type Person } from './sign-in.ts'
 
@@ -43,7 +52,7 @@ interface Script {
   planStep?: 'waiting' | 'waiting-split' | 'now'
   /** A step refused, as the page says it, with [Try again]: which, and how many times. */
   refuse?: {
-    at: 'describing' | 'questions' | 'planning' | 'blueprint'
+    at: 'describing' | 'questions' | 'stories' | 'planning' | 'blueprint'
     times: number
     /** The rule the model's answer broke, as our store keeps it. */
     reason?: string
@@ -71,6 +80,10 @@ interface Script {
   /** The slugs that do not check free. */
   unavailable?: string[]
   onSlug?: (slug: string, posted: () => boolean) => Promise<void>
+  /** How many rounds of questions before the list. Default 1. */
+  rounds?: number
+  /** An edit to the first list changes another line, so it is shown again. */
+  revises?: true
 }
 
 const ADDRESS = 'https://reflect.apps.manifest.internal'
@@ -82,6 +95,15 @@ const NAMES = [
   ['Diary', 'Notebook', 'Margins'],
 ].map((set) => set.map((name) => ({ name, slug: name.toLowerCase() })))
 const ALL = NAMES.flat().map((n) => n.slug)
+
+const line = (id: string, text: string): Story => ({
+  id,
+  about: 'you',
+  text,
+  from: null,
+  instead: null,
+})
+const LIST = [line('S1', 'Read them all.'), line('S2', 'Print them.')]
 
 const read = (req: IncomingMessage) =>
   new Promise<string>((resolve) => {
@@ -125,6 +147,7 @@ async function pretend(script: Script) {
   const intake: Record<string, unknown> = {
     round: null,
     understood: null,
+    stories: null,
     names: null,
     namesAsked: 0,
     blueprint: null,
@@ -161,6 +184,27 @@ async function pretend(script: Script) {
     questions: [] as unknown[],
     draft: { address: ADDRESS, serving: true, lastAttempt: 'healthy' },
   }
+
+  /** Another round: its question, and one our second reader dropped. */
+  const ask = () => {
+    const round = Number(intake['round']) + 1
+    state = 'questions'
+    intake['round'] = round
+    intake['understood'] = {
+      questions: [{ id: 'q1', ask: `Round ${round}?`, choices: null }],
+      dropped: [{ ask: `Which CWL, ${round}?`, why: 'known' }],
+      audience: { scale: 'class', burst: 'steady' },
+    }
+  }
+  const list = (changed: string[] = []) => {
+    const before = intake['stories'] as { version: number } | null
+    state = 'stories'
+    intake['stories'] = { version: (before?.version ?? 0) + 1, list: LIST, changed }
+  }
+  /** The list, as our server takes an answer to it: only of the version it holds. */
+  const stale = (body: Record<string, unknown> | undefined) =>
+    state !== 'stories' ||
+    body?.['version'] !== (intake['stories'] as { version: number }).version
 
   const written = () => {
     state = 'plan-ready'
@@ -331,7 +375,22 @@ async function pretend(script: Script) {
             ],
             audience: { scale: 'class', burst: 'steady' },
           }
-        } else state = 'naming'
+        } else if (
+          intake['stories'] === null &&
+          Number(intake['round']) < (script.rounds ?? 1)
+        )
+          ask()
+        else list()
+        return json(202, {})
+      case 'POST /api/conversations/c1/stories':
+        if (stale(body)) return json(409, { error: { code: 'STORIES_CHANGED' } })
+        if (refusing('stories')) return json(202, {})
+        if (script.revises && body?.['version'] === 1) list(['S2'])
+        else state = 'naming'
+        return json(202, {})
+      case 'POST /api/conversations/c1/stories/wrong':
+        if (stale(body)) return json(409, { error: { code: 'STORIES_CHANGED' } })
+        ask()
         return json(202, {})
       case 'POST /api/conversations/c1/names':
         // As ours: at most two rounds, and the state does not move.
@@ -426,38 +485,83 @@ async function pretend(script: Script) {
 /** `makeApp` against one script, its answers naming the question each is for. */
 async function run(
   script: Script,
-  more: { resume?: string; deadlineMs?: number; pace?: number } = {},
+  more: {
+    resume?: string
+    deadlineMs?: number
+    pace?: number
+    stopAt?: 'stories'
+    /** What is said to each list, in turn; the last is said again. */
+    says?: Agreement[]
+  } = {},
 ) {
+  const { says, stopAt, ...rest } = more
   const server = await pretend(script)
   const asked: Question[][] = []
   const heard: string[] = []
   const lines: string[] = []
   // A run that never ends fails the checks that read it, by name.
-  const made: Made | { error: string } = await makeApp({
+  const lists: Story[][] = []
+  const options = {
     owner: server.owner,
     app: server.origin,
     ...(script.offered ? {} : { slug: 'making-self-test' }),
-    onSlug: async (slug) => {
+    onSlug: async (slug: string) => {
       heard.push(`slug ${slug}`)
       await script.onSlug?.(slug, () => server.bodies('/v1/projects').length > 0)
     },
     words: 'A page for reflections',
-    answer: async (questions) => {
+    answer: async (questions: Question[]) => {
       asked.push(questions)
       return Object.fromEntries(questions.map((q) => [q.id, `My ${q.id}`]))
     },
-    log: (line) => lines.push(line),
-    onConversation: (id) => heard.push(`conversation ${id}`),
-    onProject: (id, name) => heard.push(`project ${id} ${name}`),
-    onPlan: (words) => heard.push(`plan ${words}`),
+    ...(says === undefined
+      ? {}
+      : {
+          agreeStories: async (stories: Story[]) => {
+            lists.push(stories)
+            return says[Math.min(lists.length, says.length) - 1]!
+          },
+        }),
+    log: (line: string) => void lines.push(line),
+    onConversation: (id: string) => void heard.push(`conversation ${id}`),
+    onProject: (id: string, name: string) => void heard.push(`project ${id} ${name}`),
+    onPlan: (words: string) => void heard.push(`plan ${words}`),
     problems: () => server.refusals,
     pace: 0.005,
     deadlineMs: 3_000,
-    ...more,
-  })
+    ...rest,
+  }
+  const making: Promise<Made | Listed> =
+    stopAt === undefined ? makeApp(options) : makeApp({ ...options, stopAt })
+  const ended = await making
     .catch((e: Error) => ({ error: e.message }))
     .finally(server.close)
-  return { ...server, made, asked, heard, lines }
+  // What it asked is checked by itself: its waits are never the same twice.
+  let asking: Asking | undefined
+  let made: Omit<Made, 'asking'> | { error: string } | undefined
+  let listed: Listed | undefined
+  if ('error' in ended) made = ended
+  else {
+    asking = ended.asking
+    if ('list' in ended) listed = ended
+    else {
+      const { asking: _asked, ...without } = ended
+      void _asked
+      made = without
+    }
+  }
+  return {
+    ...server,
+    made: (made ?? { error: 'stopped at the list' }) as
+      | (Made extends infer M ? (M extends Made ? Omit<M, 'asking'> : never) : never)
+      | { error: string },
+    listed,
+    asking,
+    lists,
+    asked,
+    heard,
+    lines,
+  }
 }
 
 const ANSWERS = '/api/conversations/c1/answers'
@@ -527,6 +631,142 @@ same(
     `project ${PROJECT} Reflections`,
     'plan A box to write in · Which day?',
   ],
+)
+
+// ---- the questions, and the list ----
+
+const STORIES = '/api/conversations/c1/stories'
+const NO_EDITS = { changed: {}, removed: [], added: [] }
+const counts = (r: Awaited<ReturnType<typeof run>>) => {
+  const { waits, agreedAt, readings, ...rest } = r.asking!
+  return {
+    ...rest,
+    waits: waits.length,
+    agreed: agreedAt !== null,
+    readings: readings.length,
+  }
+}
+same('with nobody to read it, the list is agreed as it stands', built.bodies(STORIES), [
+  { version: 1, ...NO_EDITS },
+])
+same(
+  'what it asked is counted: at intake, on the plan, and in the build',
+  counts(built),
+  {
+    rounds: 1,
+    questions: 2,
+    planQuestions: 1,
+    buildQuestions: 3,
+    edits: 0,
+    notIt: 0,
+    waits: 3,
+    agreed: true,
+    readings: 1,
+  },
+)
+
+const EDITS = {
+  changed: { S1: 'Read them by week.' },
+  removed: ['S2'],
+  added: [{ about: 'you' as const, text: 'Mark them.' }],
+}
+const edited = await run({ starter: null, ending: 'built' }, { says: [EDITS] })
+same('the list is read, and its edits are posted as they were made', edited.lists, [LIST])
+same('to the version that was read', edited.bodies(STORIES), [{ version: 1, ...EDITS }])
+same('and counted', edited.asking?.edits, 3)
+
+const reread = await run(
+  { starter: null, ending: 'built', revises: true },
+  { says: [EDITS, NO_EDITS] },
+)
+same(
+  'a list that comes back is read again, and agreed at its new version',
+  [reread.lists.length, reread.bodies(STORIES), reread.asking?.edits],
+  [
+    2,
+    [
+      { version: 1, ...EDITS },
+      { version: 2, ...NO_EDITS },
+    ],
+    3,
+  ],
+)
+
+const four = await run({ starter: null, ending: 'built', rounds: 4 })
+same(
+  'a fourth round is answered',
+  [four.bodies('/api/conversations/c1/intake').at(-1), counts(four).rounds],
+  [{ answers: { q1: 'My q1' } }, 4],
+)
+same(
+  'each reading is kept, with what it dropped and why',
+  four.asking?.readings.map((r) => [r.round, r.questions.length, r.dropped]),
+  [
+    [1, 2, []],
+    [2, 1, [{ ask: 'Which CWL, 2?', why: 'known' }]],
+    [3, 1, [{ ask: 'Which CWL, 3?', why: 'known' }]],
+    [4, 1, [{ ask: 'Which CWL, 4?', why: 'known' }]],
+  ],
+)
+
+const wrong = await run(
+  { starter: null, ending: 'built' },
+  { says: [{ ...NO_EDITS, wrong: 'It is for my TAs.' }, NO_EDITS] },
+)
+same(
+  'That’s not it is posted once, with its words; its round is answered, and the new list agreed',
+  [
+    wrong.bodies(`${STORIES}/wrong`),
+    wrong.bodies('/api/conversations/c1/intake').at(-1),
+    wrong.bodies(STORIES),
+    [wrong.asking?.notIt, wrong.asking?.rounds, wrong.asking?.questions],
+  ],
+  [
+    [{ version: 1, words: 'It is for my TAs.', ...NO_EDITS }],
+    { answers: { q1: 'My q1' } },
+    [{ version: 2, ...NO_EDITS }],
+    [1, 2, 3],
+  ],
+)
+
+const again = await run(
+  { starter: null, ending: 'built', refuse: { at: 'stories', times: 1 } },
+  { says: [EDITS] },
+)
+same(
+  'a list refused is pressed again with the same edits, read once and counted once',
+  [again.bodies(STORIES), again.lists.length, again.asking?.edits],
+  [
+    [
+      { version: 1, ...EDITS },
+      { version: 1, ...EDITS },
+    ],
+    1,
+    3,
+  ],
+)
+
+const stopped = await run(
+  { starter: null, ending: 'built', rounds: 2 },
+  { stopAt: 'stories', says: [EDITS] },
+)
+same(
+  'stopAt answers the list, and what came before it',
+  [
+    stopped.listed?.conversationId,
+    stopped.listed?.list,
+    stopped.listed?.retries,
+    stopped.asking?.rounds,
+    stopped.asking?.waits.length,
+  ],
+  ['c1', LIST, 0, 2, 3],
+)
+same(
+  'and it agrees nothing, names nothing and makes no project, and its intake session is ended',
+  [STORIES, '/api/conversations/c1/names', '/v1/projects', '/v1/intake-sessions/i1'].map(
+    (path) => stopped.bodies(path).length,
+  ),
+  [0, 0, 0, 1],
 )
 
 // ---- built, no starter, something it could not do ----

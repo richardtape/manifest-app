@@ -41,9 +41,11 @@ export function alreadyKnown(ask: string): boolean {
 /** Why a question was not asked. `unread`: the second reader could not be, and enough were asked. */
 export type Why =
   'said' | 'undoes' | 'known' | 'cannot' | 'does-not-matter' | 'repeated' | 'unread'
+/** `by`: our own rules, or the second reader, whose call is worth what it drops (Task 8). */
 export interface Dropped {
   ask: string
   why: Why
+  by: 'us' | 'reader'
 }
 
 /** `usual`: what we go with if they leave it to us, as one short clause. */
@@ -111,7 +113,10 @@ export async function worthAsking(
     if (!(error instanceof ModelError)) throw error
     return asked < MOST.unread
       ? { ask: questions, dropped: [] }
-      : { ask: [], dropped: questions.map(({ ask }) => ({ ask, why: 'unread' })) }
+      : {
+          ask: [],
+          dropped: questions.map(({ ask }) => ({ ask, why: 'unread', by: 'us' })),
+        }
   }
   const verdictOf = (id: string) => read.verdicts.find((v) => v.id === id)!.verdict
   const ask: Question[] = []
@@ -119,7 +124,7 @@ export async function worthAsking(
   for (const question of questions) {
     const verdict = verdictOf(question.id)
     if (verdict === 'ask') ask.push(question)
-    else dropped.push({ ask: question.ask, why: verdict })
+    else dropped.push({ ask: question.ask, why: verdict, by: 'reader' })
   }
   return { ask, dropped }
 }

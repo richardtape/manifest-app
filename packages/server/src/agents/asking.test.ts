@@ -86,8 +86,8 @@ describe('worthAsking: the second reader', () => {
     expect(await worthAsking(model, WORDS, three, 0)).toEqual({
       ask: [three[1]],
       dropped: [
-        { ask: three[0]!.ask, why: 'undoes' },
-        { ask: three[2]!.ask, why: 'cannot' },
+        { ask: three[0]!.ask, why: 'undoes', by: 'reader' },
+        { ask: three[2]!.ask, why: 'cannot', by: 'reader' },
       ],
     })
     const [system, user] = model.calls[0]!.messages
@@ -110,7 +110,7 @@ describe('worthAsking: the second reader', () => {
     expect((await worthAsking(failing(), WORDS, three, 7)).ask).toEqual(three)
     expect(await worthAsking(failing(), WORDS, three, 8)).toEqual({
       ask: [],
-      dropped: three.map(({ ask }) => ({ ask, why: 'unread' })),
+      dropped: three.map(({ ask }) => ({ ask, why: 'unread', by: 'us' })),
     })
   })
 
@@ -143,7 +143,9 @@ describe('understand: which questions reach the person', () => {
   it('one we know the answer to is dropped by our code, whatever the model thinks', async () => {
     const ask = 'Which CWL account should have the instructor view?'
     const model = scripted({ understanding: [answer([question('a', { ask })])] })
-    expect((await understand(model, input())).dropped).toEqual([{ ask, why: 'known' }])
+    expect((await understand(model, input())).dropped).toEqual([
+      { ask, why: 'known', by: 'us' },
+    ])
   })
 
   it('one asked before, in other punctuation or case, is dropped as repeated; so is one asked twice at once', async () => {
