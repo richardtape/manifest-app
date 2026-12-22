@@ -653,8 +653,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       return needs({ kind: 'refused', code: 'PROJECT_MISSING' }, 'PROJECT_MISSING')
     live.slug = project.slug
     // A try of our own may come hours after its session began. One about to end is renewed for what is
-    // left of its $2, never asked about: they were told they need press nothing.
-    let capUsd = SESSION.capUsd
+    // left of its $2, never asked about: they were told they need press nothing. What is left is kept
+    // with the round before the old one ends, since the next may take more than one try to start.
     const old = live.session
     if (
       live.trying &&
@@ -663,9 +663,15 @@ export function createRounds(deps: RoundDeps): Rounds & {
         SESSION.durationMinutes * 60_000 - SESSION_LEFT_MS
     ) {
       const listed = await sessions.list(live.token, live.projectId)
-      capUsd = old.capUsd - (listed.find((s) => s.id === old.id)?.spentUsd ?? 0)
-      if (capUsd <= 0)
+      const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
+      // Not said is not nothing: the wait goes on, and the next try asks again.
+      if (spentUsd === null)
+        return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
+      const left = old.capUsd - spentUsd
+      if (left <= 0)
         return needs({ kind: 'checkpoint', capUsd: SESSION.capUsd, monthLeftUsd: null })
+      d.capLeftUsd = left
+      store.saveRun(live.run)
       await endSession(live)
     }
     if (live.session === null) {
@@ -677,6 +683,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
             sessions.end(live.token, id),
           ).catch(() => undefined)
         }
+      const capUsd = d.capLeftUsd ?? SESSION.capUsd
       const budget = await sessions.budget(live.token)
       if (budget.remainingUsd !== null && budget.remainingUsd <= 0)
         return needs(
@@ -760,6 +767,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
           },
         },
       }
+      d.capLeftUsd = null
       save(live)
     }
     // F6b (the review's I1): whether this run began after the app first reached its students, read

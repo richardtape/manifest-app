@@ -249,6 +249,8 @@ interface Options {
   endReason?: (n: number) => string | null
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */
   startRefused?: Error
+  /** Its nth asking for a start (from 0) refused, or let through (undefined). */
+  startFails?: (n: number) => Error | undefined
   /**
    * What each session's key holds now, when the platform narrowed it in place (its sitting 5,
    * `d061ad7`): undefined is what it started with.
@@ -278,6 +280,7 @@ function harness(options: Options, file?: string, store0?: Store) {
 
   // THE PLATFORM, as recording fakes.
   let sessionsStarted = 0
+  let startsAsked = 0
   const sessionStarts: { token: string; options: unknown }[] = []
   const ended: string[] = []
   const models: { key: string; baseUrl: string; model: string }[] = []
@@ -292,6 +295,8 @@ function harness(options: Options, file?: string, store0?: Store) {
     },
     start: async (token, projectId, name, opts) => {
       if (options.startRefused !== undefined) throw options.startRefused
+      const refused = options.startFails?.(startsAsked++)
+      if (refused !== undefined) throw refused
       sessionsStarted++
       sessionStarts.push({ token, options: opts })
       did.push(`startAgentSession ${projectId.slice(0, 4)} ${name}`)
@@ -3218,6 +3223,103 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
       { capUsd: 1.5, durationMinutes: 240 },
     ])
     expect(h.ended).toEqual(['session-1'])
+  })
+
+  describe('what is left of its $2 is kept until a session has started with it', () => {
+    const START = Date.parse('2026-12-21T22:00:00.000Z')
+    const FULL = { capUsd: 2, durationMinutes: 240 }
+    const LEFT = { capUsd: expect.closeTo(0.1, 6) as number, durationMinutes: 240 }
+    const gatewayDown = () => new ModelError('MODEL_UNREACHABLE', 503)
+    /** A round that waits, $1.90 of its $2 spent, and its session then near its end. */
+    async function nearItsEnd(options: Partial<Options>) {
+      let at = START
+      const begun = await startedRound({
+        script: { lead: [down(), down()] },
+        spent: [1.9],
+        waits: again([30, 5, 5, 5, 5, 60_000], 24 * 60 * 60_000),
+        now: () => new Date(at),
+        ...options,
+      })
+      await paused(begun.h, begun.id)
+      at += 239 * 60_000
+      return begun
+    }
+    const starts = (h: H) => h.sessionStarts.map((s) => s.options)
+
+    it.each([1, 3])('through %i starts that failed', async (fails) => {
+      const { h, id } = await nearItsEnd({
+        // The first start is the round's own.
+        startFails: (n) => (n >= 1 && n <= fails ? gatewayDown() : undefined),
+      })
+      await until(
+        () => leads(h) === 2,
+        () => h.did,
+      )
+      await paused(h, id)
+      expect(starts(h)).toEqual([FULL, LEFT])
+      expect(h.ended).toEqual(['session-1'])
+      // It has its session: nothing is kept for another.
+      expect(h.store.latestRun(id)?.detail?.capLeftUsd ?? null).toBeNull()
+    })
+
+    it('what it spent not known (the gateway did not say): still waiting, its session kept, until it is known', async () => {
+      const spent: (number | null)[] = [null]
+      const { h, id } = await nearItsEnd({ spent })
+      await until(
+        () => (h.store.latestRun(id)?.detail?.away?.tries ?? 0) >= 4,
+        () => h.store.latestRun(id)?.detail,
+      )
+      expect(viewOf(h, id)?.needs).toEqual(PAUSED)
+      expect([starts(h), h.ended, leads(h)]).toEqual([[FULL], [], 1])
+      expect(problems(h)).toHaveLength(1)
+      spent[0] = 1.9
+      await until(
+        () => leads(h) === 2,
+        () => h.did,
+      )
+      expect(starts(h)).toEqual([FULL, LEFT])
+    })
+
+    it('our server restarted before a session started with it: the next is still for what was left', async () => {
+      const kept: unknown[] = []
+      const { h, id, conversation } = await nearItsEnd({
+        waits: again([30, 60_000], 24 * 60 * 60_000),
+        startFails: (n) => {
+          if (n === 0) return undefined
+          // Already in the store, were our server to stop here.
+          kept.push(h.store.latestRun(id)?.detail?.capLeftUsd)
+          return gatewayDown()
+        },
+      })
+      await until(
+        () => h.ended.length === 1 && !h.hub.busy(id),
+        () => h.did,
+      )
+      expect(kept).toEqual([LEFT.capUsd])
+      const after = harness(
+        { script: STRAIGHT, autoBuild: true, sessionIds: 'after' },
+        h.file,
+      )
+      after.rounds.interruptedOnBoot()
+      after.rounds.carryOn(conversation, NEW_TOKEN)
+      await untilStatus(after, id, 'done')
+      expect(starts(after)).toEqual([LEFT])
+    })
+
+    it('none left: the $2 is theirs to give again, as ever, and Carry on gives it whole', async () => {
+      const { h, id } = await nearItsEnd({ spent: [2] })
+      await until(
+        () => viewOf(h, id)?.needs?.kind === 'checkpoint' && !h.hub.busy(id),
+        () => viewOf(h, id),
+      )
+      expect(starts(h)).toEqual([FULL])
+      h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+      await until(
+        () => leads(h) === 2,
+        () => h.did,
+      )
+      expect(starts(h)).toEqual([FULL, FULL])
+    })
   })
 
   it('our server restarted: no token to act with, so nothing promised; a page that watched hands one over, and it carries on', async () => {
