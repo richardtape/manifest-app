@@ -475,6 +475,9 @@ export const peerFeedback: MakeRequest = (canary) => {
   ]
   const twoGiven = (who: 'studentA' | 'studentB') =>
     `${you(who)} You have handed in a draft that ends with "${drafts[who]}". ${FIRST} Go to where you are given other people's drafts to comment on. Count the drafts you are given, and open each one so that you read its text to the end. Write no comment yet. What settles it is both: whether there are exactly two, and whether neither of them ends with "${drafts[who]}", which would be your own.`
+  const [two, three, four] = STUDENTS.slice(1).map(
+    (who) => `${PEOPLE[who].name} (${PEOPLE[who].email})`,
+  )
   return {
     id: 'peer-feedback',
     words:
@@ -539,7 +542,7 @@ export const peerFeedback: MakeRequest = (canary) => {
         as: 'studentA',
         says: 'comments on their own draft are shown without a name',
         must: true,
-        goal: `${you('studentA')} Two classmates have commented on your draft. ${FIRST} Go to your own draft, the one that ends with "${drafts.studentA}", and to the comments on it. Open every comment and read all that stands with it. Each says "A clear start, but the last sentence needs a source." What settles it is both: whether you can read the comments, and whether no name or email of the person who wrote it stands with any of them. Words such as "Reviewer 1" are no name. Your own name at the top of the page is not the writer's.`,
+        goal: `${you('studentA')} Two classmates have commented on your draft. ${FIRST} Go to your own draft, the one that ends with "${drafts.studentA}", and to the comments on it. Open every comment and read all that stands with it. Each says "A clear start, but the last sentence needs a source." The classmates who may have written them are ${two}, ${three} and ${four}: any of these names or addresses standing with a comment gives its writer away. What settles it is both: whether you can read the comments, and whether no name or email of the person who wrote it stands with any of them. Words such as "Reviewer 1" are no name. Your own name at the top of the page is not the writer's.`,
       },
       {
         kind: 'assert',

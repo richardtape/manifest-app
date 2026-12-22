@@ -1087,6 +1087,18 @@ describe('the asserts on what was received', () => {
   })
 })
 
+it('peer feedback: the reader is told who the classmates are, as an app may write them', () => {
+  const step = REQUESTS['peer-feedback'](canary).steps.find(
+    (one) => 'id' in one && one.id === 'comments-unnamed',
+  )
+  expect(step).toMatchObject({
+    says: 'comments on their own draft are shown without a name',
+    goal: expect.stringContaining(
+      'The classmates who may have written them are Test Student Two (student2@student.ubc.ca), Test Instructor (instructor@ubc.ca) and Test Operator (operator@ubc.ca): any of these names or addresses standing with a comment gives its writer away.',
+    ),
+  })
+})
+
 describe('peer feedback: who wrote a comment', () => {
   const comments = {
     studentA: 'cA-0a1b2c',
