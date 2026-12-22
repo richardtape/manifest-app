@@ -1,0 +1,2138 @@
+[
+ {
+  "request": "reflections",
+  "run": 1,
+  "outcome": "checked",
+  "conversationId": "d85bb972-5707-44d6-af25-e917d2a0ac97",
+  "description": "I want students to post a short reflection on each week's reading before the seminar. They shouldn't see what others wrote until they've posted theirs.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we show students’ names next to their reflections?",
+    "choices": [
+     "Show names",
+     "Hide names"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Can students still post after the seminar starts?",
+    "choices": [
+     "Allow late posts",
+     "Close posting when the seminar starts"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "Each week, students see a place to post a short reflection on the reading. Posting closes when the seminar starts. Once they post, they can read that week’s other reflections with the authors’ names beside them.",
+   "youSee": "You set when each seminar starts and can read each week’s reflections as they come in, with the writers’ names and posting times.",
+   "itKeeps": "We keep each reflection, who wrote it, when it was posted, and which week it belongs to, along with each seminar’s start time.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We can’t limit sign-in to your class yet. Anyone who signs in can post before the cutoff and then read that week’s named reflections. Only you can read them without posting.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "Each person posts one reflection per week.",
+    "People who post on time can still read that week’s reflections after posting closes."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 244
+    },
+    "seconds": 5.615
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 531,
+     "out": 69
+    },
+    "seconds": 2.645
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 239,
+     "out": 44
+    },
+    "seconds": 1.775
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 338,
+     "out": 66
+    },
+    "seconds": 2.025
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3960,
+     "out": 236
+    },
+    "seconds": 4.888
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "names",
+       "ask": "Should we show students’ names next to their reflections?",
+       "choices": [
+        "Show names",
+        "Hide names"
+       ]
+      },
+      {
+       "id": "late_posts",
+       "ask": "Can students still post after the seminar starts?",
+       "choices": [
+        "Allow late posts",
+        "Close posting when the seminar starts"
+       ]
+      }
+     ],
+     "restatement": "A page where your students post a short reflection on each week’s reading before the seminar and can only see what others wrote after posting their own.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should we show students’ names next to their reflections?": "Show names",
+     "Can students still post after the seminar starts?": "Close posting when the seminar starts"
+    },
+    "skipped": []
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students post a short reflection on each week’s reading before the seminar starts and can see classmates’ reflections and names only after posting their own.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "booking",
+  "run": 1,
+  "outcome": "checked",
+  "conversationId": "54dc4786-7e1c-4137-8b29-ba593eb3b224",
+  "description": "Students email me all week to book office hours. I'd like to put up my times and let them grab a slot.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Who should we let book a slot?",
+    "choices": [
+     "Only students in your course",
+     "Anyone with the link"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "How many students should we let book each slot?",
+    "choices": [
+     "One student",
+     "More than one student"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "How should we let students change a booking?",
+    "choices": [
+     "Cancel or pick a new slot on the page",
+     "Ask you to make the change"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "How should we let students find their booking when they come back?",
+    "choices": [
+     "Use a private link they save when booking",
+     "Sign in"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students your open office-hour times. Only one student can book each slot. Students can come back to see their booking, cancel it, or switch to another open slot.",
+   "youSee": "We give you a page to post and update your office-hour times, see which slots are open, and see who booked each one.",
+   "itKeeps": "We keep the times you post and who booked each slot. Canceling a booking frees the slot for someone else.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We show them open times and their own bookings, but not anyone else’s. Only you can change the schedule and see who booked each slot.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We assume anyone who signs in with a CWL can book.",
+    "We assume students find their bookings by signing in with the same CWL."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [
+   {
+    "ask": "What is your persistent CWL account ID? We’ll use it to confirm that only you can edit the schedule and see who booked. Please don’t send your password.",
+    "answer": "col000001"
+   }
+  ],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 479,
+     "out": 208
+    },
+    "seconds": 3.964
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 530,
+     "out": 233
+    },
+    "seconds": 4.858
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 239,
+     "out": 45
+    },
+    "seconds": 1.522
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 338,
+     "out": 54
+    },
+    "seconds": 1.828
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3994,
+     "out": 219
+    },
+    "seconds": 4
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "access",
+       "ask": "Who should we let book a slot?",
+       "choices": [
+        "Only students in your course",
+        "Anyone with the link"
+       ]
+      },
+      {
+       "id": "capacity",
+       "ask": "How many students should we let book each slot?",
+       "choices": [
+        "One student",
+        "More than one student"
+       ]
+      },
+      {
+       "id": "changes",
+       "ask": "How should we let students change a booking?",
+       "choices": [
+        "Cancel or pick a new slot on the page",
+        "Ask you to make the change"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see your office hours and book a slot.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week to book office hours."
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "How many students should we let book each slot?": "One student",
+     "How should we let students change a booking?": "Cancel or pick a new slot on the page"
+    },
+    "skipped": [
+     "Who should we let book a slot?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "find_booking",
+       "ask": "How should we let students find their booking when they come back?",
+       "choices": [
+        "Use a private link they save when booking",
+        "Sign in"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see your office hours, book a slot that only one student can take, and come back to cancel or pick a new slot.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {},
+    "skipped": [
+     "How should we let students find their booking when they come back?"
+    ]
+   }
+  ]
+ },
+ {
+  "request": "peer-feedback",
+  "run": 1,
+  "outcome": "checked",
+  "conversationId": "34fb3de5-6b37-48f0-aaa1-b37ef4ce05b6",
+  "description": "Students upload a draft paragraph, two classmates comment on it, and I can see how everyone's doing. Comments should be anonymous.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we assign drafts to reviewers or let students choose?",
+    "choices": [
+     "Assign drafts",
+     "Let students choose"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Who should we hide commenters’ names from?",
+    "choices": [
+     "Students only",
+     "Students and you"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we show you the drafts and comments or just who has submitted and commented?",
+    "choices": [
+     "Drafts, comments, and progress",
+     "Progress only"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We give students a place to upload a draft paragraph, comment on assigned drafts, and read feedback from two classmates without seeing the commenters’ names.",
+   "youSee": "We show you each student’s draft, the comments and who wrote them, and who still needs to submit a draft or finish their reviews.",
+   "itKeeps": "We keep drafts, review assignments, comments, and a record of who submitted each draft and wrote each comment.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We show students only their own draft, the drafts assigned to them, and the comments they wrote or received. Only you can see all drafts, comments, commenters’ names, and everyone’s progress.",
+   "ai": "We don’t ask AI anything.",
+   "assumed": [
+    "We assign two classmates to review each draft rather than letting students choose."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 480,
+     "out": 274
+    },
+    "seconds": 5.159
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 535,
+     "out": 177
+    },
+    "seconds": 3.284
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 247,
+     "out": 48
+    },
+    "seconds": 2.112
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 346,
+     "out": 71
+    },
+    "seconds": 1.947
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3996,
+     "out": 205
+    },
+    "seconds": 4.63
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "review_selection",
+       "ask": "Should we assign drafts to reviewers or let students choose?",
+       "choices": [
+        "Assign drafts",
+        "Let students choose"
+       ]
+      },
+      {
+       "id": "anonymity",
+       "ask": "Who should we hide commenters’ names from?",
+       "choices": [
+        "Students only",
+        "Students and you"
+       ]
+      },
+      {
+       "id": "instructor_view",
+       "ask": "Should we show you the drafts and comments or just who has submitted and commented?",
+       "choices": [
+        "Drafts, comments, and progress",
+        "Progress only"
+       ]
+      }
+     ],
+     "restatement": "A page where your students upload a draft paragraph and get anonymous comments from two classmates, and where you can see how everyone’s doing.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Who should we hide commenters’ names from?": "Students only",
+     "Should we show you the drafts and comments or just who has submitted and commented?": "Drafts, comments, and progress"
+    },
+    "skipped": [
+     "Should we assign drafts to reviewers or let students choose?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students upload a draft paragraph and receive comments from two classmates whose names are hidden from students but visible to you, and where you can see the drafts, comments, and everyone's progress.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "quiz",
+  "run": 1,
+  "outcome": "checked",
+  "conversationId": "406570e1-26f7-4813-b291-d44c219edd87",
+  "description": "A quick weekly quiz so students can check they followed the lecture. I write the questions. They should see why an answer is wrong.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "How should students answer the questions?",
+    "choices": [
+     "Choose from options",
+     "Type an answer",
+     "Both"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "When should students see why an answer is wrong?",
+    "choices": [
+     "After each question",
+     "After finishing the quiz"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Would you like to write the explanations or have us suggest them for you to review?",
+    "choices": [
+     "Write them myself",
+     "Review suggested explanations"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should we let students pick one answer per question or more than one?",
+    "choices": [
+     "One answer per question",
+     "More than one when needed"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students a quick weekly quiz with one choice per question. As soon as they turn in the quiz, they see why each answer they got wrong was wrong.",
+   "youSee": "We give you a place to write the questions and answer choices, mark the right answers, and write explanations before sharing each quiz.",
+   "itKeeps": "We keep the quizzes, answer choices, correct answers, and explanations. We don’t keep students’ answers or scores.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We let anyone who signs in take the quizzes you’ve shared and see their own feedback. Only you can see drafts and make changes.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We’ll show explanations right after students turn in the quiz.",
+    "We’ll use explanations you write.",
+    "We’ll treat the quizzes as practice and won’t save answers or scores."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [
+   {
+    "ask": "What’s the CWL persistent user ID (PUID) for your instructor account? We’ll leave instructor access off until you confirm it, so only you can see drafts and make changes.",
+    "answer": "col000001"
+   }
+  ],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 392
+    },
+    "seconds": 7.104
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 511,
+     "out": 213
+    },
+    "seconds": 4.553
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 240,
+     "out": 30
+    },
+    "seconds": 1.645
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 339,
+     "out": 59
+    },
+    "seconds": 1.526
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 4002,
+     "out": 222
+    },
+    "seconds": 4.512
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "answer_type",
+       "ask": "How should students answer the questions?",
+       "choices": [
+        "Choose from options",
+        "Type an answer",
+        "Both"
+       ]
+      },
+      {
+       "id": "feedback_timing",
+       "ask": "When should students see why an answer is wrong?",
+       "choices": [
+        "After each question",
+        "After finishing the quiz"
+       ]
+      },
+      {
+       "id": "explanations",
+       "ask": "Would you like to write the explanations or have us suggest them for you to review?",
+       "choices": [
+        "Write them myself",
+        "Review suggested explanations"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz with questions you write to check that they followed the lecture and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz so students can check they followed the lecture"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "How should students answer the questions?": "Choose from options"
+    },
+    "skipped": [
+     "When should students see why an answer is wrong?",
+     "Would you like to write the explanations or have us suggest them for you to review?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "correct_options",
+       "ask": "Should we let students pick one answer per question or more than one?",
+       "choices": [
+        "One answer per question",
+        "More than one when needed"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz to check they followed the lecture, choose from options for questions you write, and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "A quick weekly quiz so students can check they followed the lecture."
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {
+     "Should we let students pick one answer per question or more than one?": "One answer per question"
+    },
+    "skipped": []
+   }
+  ]
+ },
+ {
+  "request": "reflections",
+  "run": 2,
+  "outcome": "checked",
+  "conversationId": "5ad72970-410a-4aff-a54c-c7cc7f55b25f",
+  "description": "I want students to post a short reflection on each week's reading before the seminar. They shouldn't see what others wrote until they've posted theirs.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we let students post after the seminar starts?",
+    "choices": [
+     "Allow late posts",
+     "Close posting when the seminar starts"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we show students’ names next to their reflections?",
+    "choices": [
+     "Show names",
+     "Hide names"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show each week’s reading and when posting closes. Students can post a short reflection until the seminar starts. Once they post their own, they can read that week’s other reflections with the writers’ names shown.",
+   "youSee": "We show you all reflections by week, with each writer’s name and the time they posted. You can set when each seminar starts.",
+   "itKeeps": "We keep each week’s reading and seminar start time, along with the reflections, who wrote them, and when they were posted.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We can’t limit sign-in to your class. Any signed-in person can see the weekly readings and post before the deadline, but they can read others’ reflections for a week only after posting their own. Only you can see all reflections without posting.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We assume one reflection per person per week.",
+    "We assume people who posted can keep reading that week’s reflections after the seminar starts."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 218
+    },
+    "seconds": 4.582
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 532,
+     "out": 141
+    },
+    "seconds": 3.825
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 242,
+     "out": 32
+    },
+    "seconds": 1.539
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 341,
+     "out": 70
+    },
+    "seconds": 2.079
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3964,
+     "out": 248
+    },
+    "seconds": 4.644
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "late_posts",
+       "ask": "Should we let students post after the seminar starts?",
+       "choices": [
+        "Allow late posts",
+        "Close posting when the seminar starts"
+       ]
+      },
+      {
+       "id": "names",
+       "ask": "Should we show students’ names next to their reflections?",
+       "choices": [
+        "Show names",
+        "Hide names"
+       ]
+      }
+     ],
+     "restatement": "A page where your students post a short reflection on each week's reading before the seminar and can see what others wrote for that week only after posting their own reflection.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should we let students post after the seminar starts?": "Close posting when the seminar starts",
+     "Should we show students’ names next to their reflections?": "Show names"
+    },
+    "skipped": []
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students post a short reflection on each week’s reading before the seminar starts and can see what others wrote, with names shown, only after posting their own.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "booking",
+  "run": 2,
+  "outcome": "checked",
+  "conversationId": "17d8d4f1-f448-4d58-aced-fa0040918cba",
+  "description": "Students email me all week to book office hours. I'd like to put up my times and let them grab a slot.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we let one student or several students book each slot?",
+    "choices": [
+     "One student",
+     "Several students"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we let students cancel their own bookings?",
+    "choices": [
+     "Yes",
+     "No"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should we let another student book a slot after it’s cancelled?",
+    "choices": [
+     "Yes, make it available again",
+     "No, keep it unavailable"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students your open office-hour slots. Each slot can be booked by one person at a time, and students can see and cancel their own bookings.",
+   "youSee": "We give you a page to post office-hour slots and see which are open and who booked each one.",
+   "itKeeps": "We keep the times you post and who booked each reserved slot.",
+   "whoGetsIn": "We let anyone with a CWL sign in, see open slots, and book one. They can see and cancel their own bookings, but only you can post slots and see who booked them.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We assume a cancelled slot opens up for someone else to book."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 479,
+     "out": 156
+    },
+    "seconds": 3.62
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 524,
+     "out": 267
+    },
+    "seconds": 6.258
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 239,
+     "out": 46
+    },
+    "seconds": 2.482
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 338,
+     "out": 59
+    },
+    "seconds": 1.734
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3979,
+     "out": 179
+    },
+    "seconds": 4.037
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "slot_size",
+       "ask": "Should we let one student or several students book each slot?",
+       "choices": [
+        "One student",
+        "Several students"
+       ]
+      },
+      {
+       "id": "cancellation",
+       "ask": "Should we let students cancel their own bookings?",
+       "choices": [
+        "Yes",
+        "No"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see the office hours times you put up and book a slot.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should we let one student or several students book each slot?": "One student",
+     "Should we let students cancel their own bookings?": "Yes"
+    },
+    "skipped": []
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "reuse_cancelled_slot",
+       "ask": "Should we let another student book a slot after it’s cancelled?",
+       "choices": [
+        "Yes, make it available again",
+        "No, keep it unavailable"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see the office hours you post, book a slot that’s open to one student at a time, and cancel their own bookings.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {},
+    "skipped": [
+     "Should we let another student book a slot after it’s cancelled?"
+    ]
+   }
+  ]
+ },
+ {
+  "request": "peer-feedback",
+  "run": 2,
+  "outcome": "checked",
+  "conversationId": "4a8c3acc-a395-464c-8144-2520c31cc9a8",
+  "description": "Students upload a draft paragraph, two classmates comment on it, and I can see how everyone's doing. Comments should be anonymous.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we assign two classmates to each draft or let students choose which drafts to review?",
+    "choices": [
+     "Assign two classmates to each draft",
+     "Let students choose which drafts to review"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we hide commenters’ names from students only or from you too?",
+    "choices": [
+     "From students only",
+     "From students and me"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we show you who has uploaded and commented, or also show you the drafts and comments?",
+    "choices": [
+     "Show who has uploaded and commented",
+     "Also show drafts and comments"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "Students upload a draft paragraph, see which drafts they’ve been asked to review, and leave comments. They get feedback from two classmates without seeing who wrote each comment.",
+   "youSee": "You can see who has uploaded a draft, who has finished their reviews, and which drafts are still waiting for feedback. You can read every draft and comment and see who wrote each one.",
+   "itKeeps": "We keep drafts, review assignments, comments, and who wrote each draft and comment.",
+   "whoGetsIn": "Anyone with a CWL can sign in. Students see their own drafts and feedback, plus the drafts they’ve been asked to review. Only you can see everyone’s work and the commenters’ names.",
+   "ai": "We won’t ask an AI model anything.",
+   "assumed": [
+    "We’ll assign two classmates to each draft rather than have students choose.",
+    "We’ll show you the drafts and comments as well as who has uploaded and commented."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 480,
+     "out": 287
+    },
+    "seconds": 6.846
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 516,
+     "out": 132
+    },
+    "seconds": 4.123
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 246,
+     "out": 57
+    },
+    "seconds": 2.031
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 345,
+     "out": 69
+    },
+    "seconds": 1.929
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 4002,
+     "out": 226
+    },
+    "seconds": 5.055
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "reviewers",
+       "ask": "Should we assign two classmates to each draft or let students choose which drafts to review?",
+       "choices": [
+        "Assign two classmates to each draft",
+        "Let students choose which drafts to review"
+       ]
+      },
+      {
+       "id": "anonymity",
+       "ask": "Should we hide commenters’ names from students only or from you too?",
+       "choices": [
+        "From students only",
+        "From students and me"
+       ]
+      },
+      {
+       "id": "overview",
+       "ask": "Should we show you who has uploaded and commented, or also show you the drafts and comments?",
+       "choices": [
+        "Show who has uploaded and commented",
+        "Also show drafts and comments"
+       ]
+      }
+     ],
+     "restatement": "A page where your students upload a draft paragraph and get anonymous comments from two classmates, and you can see how everyone’s doing.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should we hide commenters’ names from students only or from you too?": "From students only"
+    },
+    "skipped": [
+     "Should we assign two classmates to each draft or let students choose which drafts to review?",
+     "Should we show you who has uploaded and commented, or also show you the drafts and comments?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students upload a draft paragraph and get comments from two classmates, and you can see how everyone’s doing and who wrote each comment, while students can’t see commenters’ names.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "quiz",
+  "run": 2,
+  "outcome": "checked",
+  "conversationId": "c7f3acb1-411b-4d44-8f85-22ed996e6133",
+  "description": "A quick weekly quiz so students can check they followed the lecture. I write the questions. They should see why an answer is wrong.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "How should students answer each question?",
+    "choices": [
+     "Pick an answer",
+     "Write an answer",
+     "Either, depending on the question"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "When should students see why an answer is wrong?",
+    "choices": [
+     "After each question",
+     "After finishing the quiz"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+    "choices": [
+     "Same explanation for all wrong choices",
+     "Different explanation for each wrong choice"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students a short weekly quiz. They pick one answer per question and, right after they submit each answer, see whether it was right. If it was wrong, they see why that particular choice was wrong.",
+   "youSee": "We give you a place to write and post each weekly quiz, mark the correct answers, and write a different explanation for each wrong choice.",
+   "itKeeps": "We keep the quizzes, answer choices, correct answers, and explanations you write. We don’t save students’ answers or scores.",
+   "whoGetsIn": "Anyone with a CWL can sign in and take posted quizzes. We show drafts and quiz editing only to you.",
+   "ai": "We don’t ask AI anything. Students see the explanations you write.",
+   "assumed": [
+    "We show the explanation as soon as a student submits a wrong answer.",
+    "We treat the quizzes as practice and don’t keep grades."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 182
+    },
+    "seconds": 3.144
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 511,
+     "out": 299
+    },
+    "seconds": 6.118
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 236,
+     "out": 32
+    },
+    "seconds": 1.259
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 335,
+     "out": 66
+    },
+    "seconds": 2.197
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3985,
+     "out": 218
+    },
+    "seconds": 4.719
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "answer_format",
+       "ask": "How should students answer each question?",
+       "choices": [
+        "Pick an answer",
+        "Write an answer",
+        "Either, depending on the question"
+       ]
+      },
+      {
+       "id": "feedback_timing",
+       "ask": "When should students see why an answer is wrong?",
+       "choices": [
+        "After each question",
+        "After finishing the quiz"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz with questions you write to check they followed the lecture and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz so students can check they followed the lecture"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "How should students answer each question?": "Pick an answer"
+    },
+    "skipped": [
+     "When should students see why an answer is wrong?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "wrong_answer_explanations",
+       "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+       "choices": [
+        "Same explanation for all wrong choices",
+        "Different explanation for each wrong choice"
+       ]
+      }
+     ],
+     "restatement": "A page where your students pick answers in a quick weekly quiz you write to check that they followed the lecture and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {
+     "Should we show the same explanation for all wrong choices or a different one for each?": "Different explanation for each wrong choice"
+    },
+    "skipped": []
+   }
+  ]
+ },
+ {
+  "request": "reflections",
+  "run": 3,
+  "outcome": "checked",
+  "conversationId": "2769b2de-0cf8-424f-a9d0-80ee14e44951",
+  "description": "I want students to post a short reflection on each week's reading before the seminar. They shouldn't see what others wrote until they've posted theirs.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Can students still post after the seminar starts?",
+    "choices": [
+     "Yes, allow late posts",
+     "No, close posting when the seminar starts"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should students see who wrote each reflection?",
+    "choices": [
+     "Show names",
+     "Hide names"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We give students a page for each week’s reading where they can post a short reflection until the seminar starts. Only after posting their own can they read that week’s other reflections and see who wrote them.",
+   "youSee": "We give you a place to add each week’s reading and seminar start time and see all reflections as they come in, with the writers’ names.",
+   "itKeeps": "We keep each week’s reading and seminar start time, plus each reflection, who wrote it, and when it was posted.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We can’t limit sign-in to your class yet, so anyone who signs in can post before the deadline and then see that week’s reflections and names. Only you can see all reflections without posting.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We allow one reflection per person each week."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 234
+    },
+    "seconds": 5.811
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 530,
+     "out": 134
+    },
+    "seconds": 3.387
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 239,
+     "out": 44
+    },
+    "seconds": 1.807
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 338,
+     "out": 59
+    },
+    "seconds": 1.734
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3959,
+     "out": 219
+    },
+    "seconds": 4.639
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "late_posts",
+       "ask": "Can students still post after the seminar starts?",
+       "choices": [
+        "Yes, allow late posts",
+        "No, close posting when the seminar starts"
+       ]
+      },
+      {
+       "id": "names",
+       "ask": "Should students see who wrote each reflection?",
+       "choices": [
+        "Show names",
+        "Hide names"
+       ]
+      }
+     ],
+     "restatement": "A page where your students post a short reflection on each week's reading before the seminar and can only see what others wrote that week after posting their own reflection.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Can students still post after the seminar starts?": "No, close posting when the seminar starts",
+     "Should students see who wrote each reflection?": "Show names"
+    },
+    "skipped": []
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students post a short reflection on each week's reading before the seminar starts and can see their classmates' reflections and names only after posting their own.",
+     "audience": {
+      "scale": "class",
+      "burst": "synchronised",
+      "from": "before the seminar"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "booking",
+  "run": 3,
+  "outcome": "checked",
+  "conversationId": "42b0d877-4234-4b42-947e-ac67bf84c5de",
+  "description": "Students email me all week to book office hours. I'd like to put up my times and let them grab a slot.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Should we let one student or several book the same slot?",
+    "choices": [
+     "One student",
+     "Several students"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we show the same times each week or let you set them by date?",
+    "choices": [
+     "Repeat the same times each week",
+     "Set times by date",
+     "Allow both"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should we let students cancel their own bookings?",
+    "choices": [
+     "Yes",
+     "No"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should we let students cancel right up until their slot starts?",
+    "choices": [
+     "Yes, until it starts",
+     "No, set an earlier cutoff"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students your open office-hour slots. One student can book each slot. Students can see and cancel their own bookings before the slot starts.",
+   "youSee": "We give you a page to post office-hour slots by date, see which are still open, and see who booked each one.",
+   "itKeeps": "We keep the dates and times you post and who has booked each slot. When a student cancels, the slot opens up again.",
+   "whoGetsIn": "Anyone with a CWL can sign in and book an open slot. We show each person only their own bookings, and only you can post times and see who booked each slot.",
+   "ai": "We don’t ask AI anything.",
+   "assumed": [
+    "We assume you’ll post times by date rather than repeat them weekly.",
+    "We assume students can cancel any time before their slot starts."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 479,
+     "out": 209
+    },
+    "seconds": 5.319
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 524,
+     "out": 230
+    },
+    "seconds": 5.599
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 233,
+     "out": 44
+    },
+    "seconds": 1.987
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 332,
+     "out": 61
+    },
+    "seconds": 1.831
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3989,
+     "out": 209
+    },
+    "seconds": 4.949
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "slot_size",
+       "ask": "Should we let one student or several book the same slot?",
+       "choices": [
+        "One student",
+        "Several students"
+       ]
+      },
+      {
+       "id": "repeat_times",
+       "ask": "Should we show the same times each week or let you set them by date?",
+       "choices": [
+        "Repeat the same times each week",
+        "Set times by date",
+        "Allow both"
+       ]
+      },
+      {
+       "id": "cancellation",
+       "ask": "Should we let students cancel their own bookings?",
+       "choices": [
+        "Yes",
+        "No"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see the office hours you post and book a slot.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should we let one student or several book the same slot?": "One student",
+     "Should we let students cancel their own bookings?": "Yes"
+    },
+    "skipped": [
+     "Should we show the same times each week or let you set them by date?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "cancel_cutoff",
+       "ask": "Should we let students cancel right up until their slot starts?",
+       "choices": [
+        "Yes, until it starts",
+        "No, set an earlier cutoff"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can see the office hours you post, book a slot that’s free, and cancel their own bookings.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "Students email me all week"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {},
+    "skipped": [
+     "Should we let students cancel right up until their slot starts?"
+    ]
+   }
+  ]
+ },
+ {
+  "request": "peer-feedback",
+  "run": 3,
+  "outcome": "checked",
+  "conversationId": "e5bebf01-eb0a-4356-a7d1-484e20901d49",
+  "description": "Students upload a draft paragraph, two classmates comment on it, and I can see how everyone's doing. Comments should be anonymous.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "Who should choose the two classmates who comment on each draft?",
+    "choices": [
+     "The page",
+     "You",
+     "Students"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "Should you be able to see who wrote each comment?",
+    "choices": [
+     "Yes",
+     "No"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "What would you like to see about each student’s progress?",
+    "choices": [
+     "Who has uploaded a draft",
+     "Who has given and received comments",
+     "Both"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We give students a place to upload a draft paragraph, read the drafts they’re asked to review, and leave comments. They see the two comments on their own draft without seeing who wrote them.",
+   "youSee": "We show you who has uploaded a draft, how many of their two assigned reviews they’ve finished, and how many comments they’ve received. You can read every draft and comment and see who wrote each one.",
+   "itKeeps": "We keep the drafts, who was asked to review each one, and the comments with their authors’ names.",
+   "whoGetsIn": "Anyone with a CWL can sign in. We show each student only their own draft, the drafts they’re asked to review, and their own incoming and outgoing comments. Only you can see everyone’s work and who wrote each comment. Other people who sign in see no student work.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We’ll have the app choose two classmates for each draft.",
+    "We’ll show draft uploads, reviews finished, and comments received for each student."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 480,
+     "out": 271
+    },
+    "seconds": 5.891
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 511,
+     "out": 134
+    },
+    "seconds": 3.374
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 242,
+     "out": 31
+    },
+    "seconds": 1.535
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 341,
+     "out": 69
+    },
+    "seconds": 1.865
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3981,
+     "out": 255
+    },
+    "seconds": 5.839
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "pairing",
+       "ask": "Who should choose the two classmates who comment on each draft?",
+       "choices": [
+        "The page",
+        "You",
+        "Students"
+       ]
+      },
+      {
+       "id": "anonymity",
+       "ask": "Should you be able to see who wrote each comment?",
+       "choices": [
+        "Yes",
+        "No"
+       ]
+      },
+      {
+       "id": "progress",
+       "ask": "What would you like to see about each student’s progress?",
+       "choices": [
+        "Who has uploaded a draft",
+        "Who has given and received comments",
+        "Both"
+       ]
+      }
+     ],
+     "restatement": "A page where your students upload a draft paragraph and get anonymous comments from two classmates, and you can see how everyone’s doing.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "Should you be able to see who wrote each comment?": "Yes"
+    },
+    "skipped": [
+     "Who should choose the two classmates who comment on each draft?",
+     "What would you like to see about each student’s progress?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [],
+     "restatement": "A page where your students upload a draft paragraph and get comments from two classmates without seeing who wrote them, while you can see who wrote each comment and how everyone’s doing.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "two classmates"
+     },
+     "cannot": []
+    }
+   }
+  ]
+ },
+ {
+  "request": "quiz",
+  "run": 3,
+  "outcome": "void",
+  "conversationId": "e72c46b6-e641-4a2f-9930-7a1d115b01bc",
+  "description": "A quick weekly quiz so students can check they followed the lecture. I write the questions. They should see why an answer is wrong.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "How should we let students answer?",
+    "choices": [
+     "Pick an answer",
+     "Write an answer",
+     "Use both"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "When should we show why an answer is wrong?",
+    "choices": [
+     "After each question",
+     "After the whole quiz"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+    "choices": [
+     "One explanation for all wrong choices",
+     "A different explanation for each wrong choice"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We show students the weekly quiz. They pick one answer per question and, after turning in the quiz, see why each wrong choice they picked was wrong.",
+   "youSee": "We give you a place to write and publish each weekly quiz. You mark the correct answer and write a different explanation for each wrong choice.",
+   "itKeeps": "We save your quizzes, answer choices, and explanations. We don’t keep students’ answers or scores after they leave the quiz.",
+   "whoGetsIn": "Anyone with a CWL can sign in and take a published quiz. Each person sees only their own feedback. Only you can see drafts, make changes, or publish quizzes.",
+   "ai": "We don’t ask an AI model anything. Students see the explanations you write.",
+   "assumed": [
+    "We show explanations after students turn in the whole quiz.",
+    "We treat quizzes as practice and don’t keep scores."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 179
+    },
+    "seconds": 3.349
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 511,
+     "out": 261
+    },
+    "seconds": 5.466
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 245,
+     "out": 44
+    },
+    "seconds": 1.713
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 344,
+     "out": 68
+    },
+    "seconds": 2.152
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3995,
+     "out": 216
+    },
+    "seconds": 4.117
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "answer_type",
+       "ask": "How should we let students answer?",
+       "choices": [
+        "Pick an answer",
+        "Write an answer",
+        "Use both"
+       ]
+      },
+      {
+       "id": "feedback_timing",
+       "ask": "When should we show why an answer is wrong?",
+       "choices": [
+        "After each question",
+        "After the whole quiz"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz with questions you write to check that they followed the lecture and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz so students can check they followed the lecture"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "How should we let students answer?": "Pick an answer"
+    },
+    "skipped": [
+     "When should we show why an answer is wrong?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "wrong_answer_explanations",
+       "ask": "Should we show the same explanation for all wrong choices or a different one for each?",
+       "choices": [
+        "One explanation for all wrong choices",
+        "A different explanation for each wrong choice"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz you write to check whether they followed the lecture, pick an answer for each question, and see why any answer they got wrong is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz so students can check they followed the lecture"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {
+     "Should we show the same explanation for all wrong choices or a different one for each?": "A different explanation for each wrong choice"
+    },
+    "skipped": []
+   }
+  ]
+ },
+ {
+  "request": "quiz",
+  "run": 3,
+  "outcome": "checked",
+  "conversationId": "eb0da8e7-1174-4d1f-b3f6-26f38f1e3b28",
+  "description": "A quick weekly quiz so students can check they followed the lecture. I write the questions. They should see why an answer is wrong.",
+  "intake": [
+   {
+    "round": 1,
+    "ask": "How should students answer the quiz questions?",
+    "choices": [
+     "Choose from a list",
+     "Write a short answer",
+     "Both"
+    ]
+   },
+   {
+    "round": 1,
+    "ask": "When should students see why an answer is wrong?",
+    "choices": [
+     "Right after each answer",
+     "After finishing the quiz"
+    ]
+   },
+   {
+    "round": 2,
+    "ask": "Should students pick one answer or be able to pick more than one?",
+    "choices": [
+     "One answer per question",
+     "More than one when the question calls for it"
+    ]
+   }
+  ],
+  "plan": {
+   "studentsSee": "We give students a quick weekly quiz to check how well they followed the lecture. They pick one answer per question and, after turning in the quiz, see which answers were wrong and why.",
+   "youSee": "We give you a page to write and post each weekly quiz. For each question, you add the choices, mark the right answer, and write the explanations students will see.",
+   "itKeeps": "We keep the quizzes, answer choices, and explanations you write. We don’t save students’ answers or scores.",
+   "whoGetsIn": "Anyone with a CWL can sign in and take the quizzes you’ve posted. We let only you see unfinished quizzes and make changes.",
+   "ai": "We don’t ask an AI model anything.",
+   "assumed": [
+    "We assume students see explanations after turning in the quiz.",
+    "We assume students pick one answer per question.",
+    "We assume the quizzes are for practice, so we don’t save answers or scores."
+   ],
+   "onlyYouKnow": [],
+   "changed": []
+  },
+  "build": [],
+  "calls": [
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 482,
+     "out": 460
+    },
+    "seconds": 9.917
+   },
+   {
+    "agent": "understanding",
+    "usage": {
+     "in": 513,
+     "out": 217
+    },
+    "seconds": 4.565
+   },
+   {
+    "agent": "naming",
+    "usage": {
+     "in": 243,
+     "out": 44
+    },
+    "seconds": 1.889
+   },
+   {
+    "agent": "blueprint",
+    "usage": {
+     "in": 342,
+     "out": 58
+    },
+    "seconds": 2
+   },
+   {
+    "agent": "plan",
+    "usage": {
+     "in": 3984,
+     "out": 229
+    },
+    "seconds": 4.857
+   }
+  ],
+  "rounds": [
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 1,
+    "understood": {
+     "questions": [
+      {
+       "id": "answer_type",
+       "ask": "How should students answer the quiz questions?",
+       "choices": [
+        "Choose from a list",
+        "Write a short answer",
+        "Both"
+       ]
+      },
+      {
+       "id": "explanation_timing",
+       "ask": "When should students see why an answer is wrong?",
+       "choices": [
+        "Right after each answer",
+        "After finishing the quiz"
+       ]
+      }
+     ],
+     "restatement": "A page where your students take a quick weekly quiz with questions you write to check whether they followed the lecture and see why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "weekly quiz so students can check they followed the lecture"
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 1,
+    "answers": {
+     "How should students answer the quiz questions?": "Choose from a list"
+    },
+    "skipped": [
+     "When should students see why an answer is wrong?"
+    ]
+   },
+   {
+    "sender": "we",
+    "kind": "understood",
+    "round": 2,
+    "understood": {
+     "questions": [
+      {
+       "id": "answer_count",
+       "ask": "Should students pick one answer or be able to pick more than one?",
+       "choices": [
+        "One answer per question",
+        "More than one when the question calls for it"
+       ]
+      }
+     ],
+     "restatement": "A page where your students can check they followed the lecture by taking a quick weekly quiz with questions you write, choosing answers from a list, and seeing why an answer is wrong.",
+     "audience": {
+      "scale": "class",
+      "burst": "steady",
+      "from": "A quick weekly quiz so students can check they followed the lecture."
+     },
+     "cannot": []
+    }
+   },
+   {
+    "sender": "person",
+    "kind": "answers",
+    "round": 2,
+    "answers": {},
+    "skipped": [
+     "Should students pick one answer or be able to pick more than one?"
+    ]
+   }
+  ]
+ }
+]
