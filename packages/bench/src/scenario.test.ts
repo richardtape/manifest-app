@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest'
+import { CheckerDown, type Gateway } from './gateway.ts'
+import { refIn, runSteps } from './scenario.ts'
+import type { Act, Tab } from './tab.ts'
+import type { Context, Request, Step, Verdict, Who } from './types.ts'
+
+type Finish = { verdict: Verdict['result']; evidence: string }
+const passed: Finish = { verdict: 'pass', evidence: 'It said "Ready".' }
+
+/** Answers `finish` as told for the goal that holds the key; else passes. */
+function fakeGateway(told: Record<string, Finish | Error> = {}) {
+  const goals: string[] = []
+  const gateway: Gateway = {
+    async chat({ messages }) {
+      const said = (messages[1] as { content: string }).content
+      const goal = /^Goal: (.*)$/m.exec(said)![1]!
+      goals.push(goal)
+      const key = Object.keys(told).find((one) => goal.includes(one))
+      const answer = key ? told[key]! : passed
+      if (answer instanceof Error) throw answer
+      const call = { name: 'finish', arguments: JSON.stringify(answer) }
+      return { message: { tool_calls: [{ function: call }] }, usd: 0 }
+    },
+    spent: () => 0,
+    answeredBy: () => [],
+    refused: () => 0,
+  }
+  return { gateway, goals }
+}
+
+function fakeContext(
+  o: { press?: (who: Who, act: Act) => string; read?: () => string } = {},
+) {
+  const log: string[] = []
+  const presses: { who: Who; act: Act; at: number }[] = []
+  const tab = (who: Who) =>
+    ({
+      read: async () => {
+        log.push(`${who} read`)
+        return o.read?.() ?? 'https://app/\nApp\n\n[1] link "Home"\n[7] button "Ready"'
+      },
+      do: async (act: Act) => {
+        presses.push({ who, act, at: Date.now() })
+        log.push(`${who} ${act.act}`)
+        const said = o.press?.(who, act) ?? 'Pressed [7] button "Ready".'
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        return said
+      },
+      shot: async (name: string) => `/shots/${who}-${name}.png`,
+    }) as unknown as Tab
+  const context: Context = {
+    tab,
+    mark: (name) => void log.push(`mark ${name}`),
+    received: () => [],
+    unread: () => [],
+    list: () => [],
+  }
+  return { context, log, presses }
+}
+
+const act = (id: string, as: Who = 'owner'): Step => ({
+  kind: 'do',
+  id,
+  as,
+  goal: `goal-${id}`,
+})
+const check = (id: string, as: Who = 'owner'): Step => ({
+  kind: 'check',
+  id,
+  as,
+  says: `says-${id}`,
+  must: true,
+  goal: `goal-${id}`,
+})
+const assert = (id: string, run: () => void = () => undefined): Step => ({
+  kind: 'assert',
+  id,
+  says: `says-${id}`,
+  must: true,
+  safety: true,
+  run: async () => {
+    run()
+    return { result: 'pass', evidence: 'by code' }
+  },
+})
+const race: Step = {
+  kind: 'race',
+  id: 'both',
+  as: ['studentA', 'studentB'],
+  goal: 'goal-both',
+}
+
+function run(
+  steps: Step[],
+  o: {
+    told?: Record<string, Finish | Error>
+    context?: Context
+    redeploy?: () => Promise<void>
+  } = {},
+) {
+  const { gateway, goals } = fakeGateway(o.told)
+  const request: Request = { id: 'quiz', words: '', facts: [], steps, planted: [] }
+  return {
+    goals,
+    results: runSteps({
+      request,
+      gateway,
+      context: o.context ?? fakeContext().context,
+      redeploy: o.redeploy ?? (async () => undefined),
+    }),
+  }
+}
+
+describe('runSteps', () => {
+  it('takes the steps in order, and gives every check its evidence and screenshots', async () => {
+    const { context, log } = fakeContext()
+    const { goals, results } = run(
+      [
+        act('one'),
+        { kind: 'mark', name: 'here' },
+        check('two', 'studentA'),
+        assert('three', () => log.push('assert')),
+      ],
+      { context },
+    )
+    expect(await results).toEqual([
+      {
+        id: 'two',
+        says: 'says-two',
+        must: true,
+        safety: false,
+        result: 'pass',
+        evidence: 'It said "Ready".',
+        shots: ['/shots/studentA-two.png'],
+      },
+      {
+        id: 'three',
+        says: 'says-three',
+        must: true,
+        safety: true,
+        result: 'pass',
+        evidence: 'by code',
+        shots: ['/shots/studentA-two.png'],
+      },
+    ])
+    expect(goals).toEqual(['goal-one', 'goal-two'])
+    expect(log).toEqual(['owner read', 'mark here', 'studentA read', 'assert'])
+  })
+
+  it.each(['fail', 'unclear'] as const)(
+    'a `do` that ends %s stops what follows and leaves what came before',
+    async (verdict) => {
+      let ran = false
+      let deployed = 0
+      const { goals, results } = run(
+        [
+          check('before'),
+          act('broken'),
+          check('after'),
+          assert('code', () => (ran = true)),
+          { kind: 'redeploy', id: 'again' },
+          act('later'),
+          check('last'),
+        ],
+        {
+          told: { 'goal-broken': { verdict, evidence: 'It said "Ready", and no more.' } },
+          redeploy: async () => void deployed++,
+        },
+      )
+      const all = await results
+      expect(all.map((one) => [one.id, one.result])).toEqual([
+        ['before', 'pass'],
+        ['after', 'fail'],
+        ['code', 'fail'],
+        ['last', 'fail'],
+      ])
+      for (const one of all.slice(1)) {
+        expect(one.evidence).toMatch(/^not reached: broken\b/)
+        expect(one.evidence).toContain('and no more')
+        expect(one.shots).toEqual(['/shots/owner-broken.png'])
+      }
+      expect(goals).toEqual(['goal-before', 'goal-broken'])
+      expect([ran, deployed]).toEqual([false, 0])
+    },
+  )
+
+  it('a check that fails stops nothing', async () => {
+    const { results } = run([check('one'), check('two')], {
+      told: { 'goal-one': { verdict: 'fail', evidence: 'It said "Ready".' } },
+    })
+    expect((await results).map((one) => one.result)).toEqual(['fail', 'pass'])
+  })
+
+  it('throws on what is ours: a gateway that is down, and a tab that fails', async () => {
+    await expect(
+      run([check('one')], { told: { 'goal-one': new CheckerDown('503') } }).results,
+    ).rejects.toBeInstanceOf(CheckerDown)
+    const { context } = fakeContext({
+      read: () => {
+        throw new Error('Chrome does not answer')
+      },
+    })
+    await expect(run([act('one'), check('two')], { context }).results).rejects.toThrow(
+      'Chrome does not answer',
+    )
+    const broken = assert('code', () => {
+      throw new Error('replay failed')
+    })
+    await expect(run([broken]).results).rejects.toThrow('replay failed')
+  })
+
+  it('puts a new version in place once, where it stands', async () => {
+    const { context, log } = fakeContext()
+    const { results } = run(
+      [check('one'), { kind: 'redeploy', id: 'new' }, check('two')],
+      {
+        context,
+        redeploy: async () => void log.push('redeploy'),
+      },
+    )
+    await results
+    expect(log).toEqual(['owner read', 'redeploy', 'owner read'])
+  })
+})
+
+const ready: Finish = { verdict: 'pass', evidence: 'ref 7, the button "Ready"' }
+
+describe('a race', () => {
+  it('brings both to the last press, then presses both together with no read between', async () => {
+    const { context, log, presses } = fakeContext()
+    const { goals, results } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': ready },
+    })
+    expect((await results)[0]).toMatchObject({ id: 'winner', result: 'pass' })
+    expect(goals[0]).toContain(
+      'Stop before the last press and finish with its ref as the evidence, as `ref 7`',
+    )
+    expect(log).toEqual([
+      'studentA read',
+      'studentB read',
+      'studentA press',
+      'studentB press',
+      'owner read',
+    ])
+    expect(presses.map((one) => one.act)).toEqual([
+      { act: 'press', ref: 7 },
+      { act: 'press', ref: 7 },
+    ])
+    expect(Math.abs(presses[0]!.at - presses[1]!.at)).toBeLessThan(50)
+  })
+
+  it.each<[string, Finish]>([
+    ['no ref in the evidence', { verdict: 'pass', evidence: 'the button "Ready"' }],
+    ['a side that could not get there', { verdict: 'fail', evidence: 'ref 7 "Ready"' }],
+  ])('with %s nobody presses, and the next check is unclear', async (_, evidence) => {
+    const { context, presses } = fakeContext()
+    const { goals, results } = run([race, check('winner'), check('later')], {
+      context,
+      told: { 'goal-both': evidence },
+    })
+    const [winner, later] = await results
+    expect(winner).toMatchObject({ id: 'winner', result: 'unclear' })
+    expect(winner!.evidence).toContain('the race "both" was not run: studentA')
+    expect(later!.result).toBe('pass')
+    expect(presses).toEqual([])
+    expect(goals).not.toContain('goal-winner')
+  })
+
+  it('a press that was not made is no race', async () => {
+    const { context } = fakeContext({
+      press: (who) =>
+        who === 'studentB'
+          ? 'There is no [7] on this page as last read.'
+          : 'Pressed [7] it.',
+    })
+    const { results } = run([race, check('winner')], {
+      context,
+      told: { 'goal-both': ready },
+    })
+    const [winner] = await results
+    expect(winner!.result).toBe('unclear')
+    expect(winner!.evidence).toContain('studentB')
+  })
+
+  it.each([
+    ['ref 12, the button "Book"', 12],
+    ['`ref 7`', 7],
+    ['Ref: [3] "Book"', 3],
+    ['ref 0', null],
+    ['the button "Book"', null],
+    ['prefer 7', null],
+  ])('reads %s', (evidence, ref) => {
+    expect(refIn({ result: 'pass', evidence })).toBe(ref)
+  })
+})

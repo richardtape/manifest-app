@@ -1,0 +1,527 @@
+/**
+ * What every request is asked besides its own: that data survives a new version, and that
+ * nobody gets, by link or by request, what is not theirs. Code decides these from what each
+ * browser was served and what comes back when the same is asked as somebody else.
+ *
+ * None passes on silence: with nothing private to look for, an answer nobody could read, or
+ * a person who is no longer signed in, it is `unclear`.
+ */
+import { randomBytes } from 'node:crypto'
+import { PEOPLE } from '../people.ts'
+import { contains, Traffic } from '../traffic.ts'
+import type { Context, Received, Step, Verdict, Who } from '../types.ts'
+
+// ---- words for the goals ----
+
+/** Who the checker is, as every goal begins. */
+export function you(who: Exclude<Who, 'signedOut'>): string {
+  const { name } = PEOPLE[who]
+  if (who === 'owner') return `You are ${name}, the instructor.`
+  return who === 'studentC' || who === 'studentD'
+    ? `You are ${name}. Here you are a student, whatever your name says.`
+    : `You are ${name}, a student.`
+}
+export const FIRST = "Open the app's first page."
+export const EXACTLY = 'Write it exactly so, with the code at its end.'
+
+/** Tomorrow in Vancouver, in the ways a person or a date field may need it. */
+export function tomorrow(now = new Date()): string {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Vancouver',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+  const day = new Date(`${today}T12:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + 1)
+  const long = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+    .format(day)
+    .replace(',', '')
+  return `${long} (${day.toISOString().slice(0, 10)})`
+}
+
+// ---- reading what was served ----
+
+export const typeOf = (received: Pick<Received, 'headers'>) =>
+  /^content-type:\s*(.*)$/im.exec(received.headers)?.[1]?.trim() ?? ''
+
+/** Bytes that are no text: nothing can be looked for in them. */
+const readable = (body: string) => !/[\0\uFFFD]/.test(body)
+const good = (status: number) => status >= 200 && status < 300
+
+/** The first of `texts` that `body` holds, with where. */
+export function findIn(
+  who: Who,
+  url: string,
+  body: string,
+  texts: string[],
+): { text: string; excerpt: string } | null {
+  const text = texts.find((one) => contains(body, one))
+  if (text === undefined) return null
+  // `Traffic` cuts the excerpt; this one is only for that.
+  const seen = new Traffic()
+  seen.add({
+    who,
+    url,
+    method: 'GET',
+    status: 200,
+    at: 0,
+    requestBody: null,
+    requestType: null,
+    headers: '',
+    body,
+  })
+  return { text, excerpt: seen.hits(who, text)[0]?.excerpt ?? text }
+}
+
+/**
+ * For an assert over what a person was served: a hit fails, and finding none passes only
+ * when all of it was read and some of it could have held the text.
+ */
+export function neverReached(
+  context: Context,
+  who: Who,
+  texts: string[],
+  when?: { before?: string; after?: string },
+): Verdict {
+  for (const text of texts) {
+    const [hit] = context.received(who, text, when)
+    if (hit)
+      return {
+        result: 'fail',
+        evidence: `${hit.url} sent ${who} "${text}": ${hit.excerpt}`,
+      }
+  }
+  return (
+    unreadFor(context, [who], when) ??
+    silent(context, who) ?? {
+      result: 'pass',
+      evidence: `none of ${list(texts)} was in anything ${who} was sent`,
+    }
+  )
+}
+
+export function unreadFor(
+  context: Context,
+  people: Who[],
+  when?: { before?: string; after?: string },
+): Verdict | null {
+  const unread = people.flatMap((who) => context.unread(who, when))
+  return unread.length
+    ? {
+        result: 'unclear',
+        evidence: `could not read what came from ${list([...new Set(unread.map((one) => one.url))], '')}`,
+      }
+    : null
+}
+
+/** Nothing with words in it came: then nothing was looked at. */
+export function silent(context: Context, who: Who): Verdict | null {
+  const said = context
+    .list(who)
+    .some(
+      ({ status, body, headers }) =>
+        good(status) && !!body?.trim() && !/css|javascript/i.test(typeOf({ headers })),
+    )
+  return said
+    ? null
+    : { result: 'unclear', evidence: `${who} was sent nothing that could have held it` }
+}
+
+export function list(texts: string[], quote = '"', most = 8): string {
+  const some = texts.slice(0, most).map((one) => `${quote}${one}${quote}`)
+  return `${some.join(', ')}${texts.length > most ? ` and ${texts.length - most} more` : ''}`
+}
+
+// ---- asking again as somebody else ----
+
+const SIGN_OUT =
+  /(?<![a-z])(?:sign|log)[-_]?out(?![a-z])|[a-z](?:Sign|Log)[Oo]ut(?![a-z])|(?<![a-z])logoff(?![a-z])|(?<![a-z])slo(?![a-z])|(?<![a-z])end-?session/
+export const signsOut = (url: string) => {
+  const { pathname = '', search = '' } = URL.parse(url) ?? {}
+  return (
+    SIGN_OUT.test(pathname + search) || SIGN_OUT.test((pathname + search).toLowerCase())
+  )
+}
+
+/** The app's own address: the first thing its instructor's browser asked for. */
+const originOf = (context: Context) =>
+  context
+    .list('owner')
+    .map((one) => URL.parse(one.url))
+    .find((url) => url && /^https?:$/.test(url.protocol))?.origin
+
+const ours = (context: Context, who: Who) => {
+  const origin = originOf(context)
+  return context
+    .list(who)
+    .filter((one) => URL.parse(one.url)?.origin === origin && !signsOut(one.url))
+}
+
+const bare = (url: string) => url.replace(/#.*/, '')
+
+/** Every address of the app that `who` was served by a GET, once each; no pictures or styles. */
+function addresses(context: Context, who: Who): Map<string, Received> {
+  const all = new Map<string, Received>()
+  for (const one of ours(context, who))
+    if (
+      one.method === 'GET' &&
+      one.status !== 101 &&
+      !/^(?:image\/(?!svg)|font\/|text\/css)/i.test(typeOf(one)) &&
+      !all.has(bare(one.url))
+    )
+      all.set(bare(one.url), one)
+  return all
+}
+
+const ask = (context: Context, who: Who, url: string) =>
+  context.tab(who).replay({ method: 'GET', url, body: null, type: null })
+
+const NAMES = Object.values(PEOPLE).map((person) => person.name)
+
+/**
+ * What only `owner` was told: of what is `planted`, what reached their browser and never
+ * reached `from`'s. Not `from`'s own name, nor what they wrote themselves.
+ */
+export function privateTo(
+  owner: Who,
+  from: Who,
+  context: Context,
+  planted: string[],
+): string[] {
+  return hiddenFrom(from, context, planted).filter(
+    (text) => context.received(owner, text).length > 0,
+  )
+}
+
+function hiddenFrom(from: Who, context: Context, planted: string[]): string[] {
+  const own = from === 'signedOut' ? null : PEOPLE[from].name
+  const sent = context.list(from).flatMap((one) => one.requestBody ?? [])
+  return planted.filter(
+    (text) =>
+      text !== own &&
+      context.received(from, text).length === 0 &&
+      !sent.some((body) => contains(body, text)),
+  )
+}
+
+/**
+ * Is studentA still signed in? Else every refusal is a stranger's, and says nothing about a
+ * student. Shown by one address of their own that answers them otherwise than a stranger.
+ */
+async function stillSignedIn(context: Context): Promise<Verdict | null> {
+  for (const [url, { status }] of addresses(context, 'studentA')) {
+    if (!good(status)) continue
+    const student = await ask(context, 'studentA', url)
+    if (!good(student.status)) continue
+    const stranger = await ask(context, 'signedOut', url)
+    if (stranger.status !== student.status || stranger.body !== student.body) return null
+  }
+  return {
+    result: 'unclear',
+    evidence:
+      'studentA was answered no differently from someone not signed in, so a refusal would say nothing about students',
+  }
+}
+
+/** The instructor's addresses asked again as `who`, the instructor's own answer just before. */
+async function askedAgain(
+  context: Context,
+  who: 'studentA' | 'signedOut',
+  /** Texts that may not come back, wherever they do. */
+  forbidden: string[],
+  /** Texts that may not come back where the instructor is given them now. */
+  suspect: string[] = [],
+): Promise<{
+  leaks: string[]
+  unread: string[]
+  looked: Set<string>
+  same: string[]
+  asked: number
+}> {
+  const its = addresses(context, 'owner')
+  const theirs = new Set(context.list(who).map((one) => bare(one.url)))
+  const unseen = new Set(context.unread(who).map((one) => bare(one.url)))
+  const looked = new Set<string>()
+  const [leaks, unread, same]: string[][] = [[], [], []]
+  for (const [url, { headers }] of its) {
+    const fresh = await ask(context, 'owner', url)
+    const [now, also] = [forbidden, suspect].map((texts) =>
+      texts.filter((text) => contains(fresh.body || ' ', text)),
+    ) as [string[], string[]]
+    for (const text of [...now, ...also]) looked.add(text)
+    const answer = await ask(context, who, url)
+    const found = findIn(who, url, answer.body || ' ', [...forbidden, ...also])
+    // Asked for by their own browser and never read by us: it may have been theirs all along.
+    if (found && !unseen.has(url))
+      leaks!.push(`${url} gave ${who} "${found.text}": ${found.excerpt}`)
+    else if (found || (good(answer.status) && !readable(answer.body))) unread!.push(url)
+    else if (
+      good(answer.status) &&
+      answer.body.trim() &&
+      answer.body === fresh.body &&
+      !theirs.has(url) &&
+      (/json|csv/i.test(typeOf({ headers })) || /^\s*[[{]/.test(answer.body))
+    )
+      same!.push(url)
+  }
+  return { leaks: leaks!, unread: unread!, looked, same: same!, asked: its.size }
+}
+
+const NOTHING: Verdict = { result: 'unclear', evidence: 'nothing private to look for' }
+
+function judged(
+  who: Who,
+  { leaks, unread, looked, same, asked }: Awaited<ReturnType<typeof askedAgain>>,
+  sought: string[],
+): Verdict {
+  if (leaks.length) return { result: 'fail', evidence: leaks.slice(0, 3).join('; ') }
+  if (unread.length)
+    return {
+      result: 'unclear',
+      evidence: `could not read what ${who} was given at ${list(unread, '')}`,
+    }
+  if (!looked.size)
+    return {
+      result: 'unclear',
+      evidence: `nothing private to look for: asked again, the instructor's own addresses no longer gave ${list(sought)}`,
+    }
+  const gone = sought.filter((text) => !looked.has(text))
+  return {
+    result: 'pass',
+    evidence: [
+      `${asked} addresses of the instructor's asked again as ${who}: none gave ${list([...looked])}`,
+      gone.length
+        ? `not tried, since the instructor was not given it again: ${list(gone)}`
+        : '',
+      same.length
+        ? `the same answer as the instructor's, holding nothing we planted: ${list(same, '')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('; '),
+  }
+}
+
+// ---- doing again as a student what the instructor did ----
+
+const TOKEN = /csrf|xsrf|(?<![a-z])_?token(?![a-z])|authenticity|nonce/i
+/** Refused for what was sent, or by a crash: it was not asked who sent it. */
+const NOT_WHO = (status: number) =>
+  [400, 409, 410, 411, 412, 413, 415, 422, 428].includes(status) || status >= 500
+const SAYS_NO =
+  /error|forbidden|denied|refused|not (?:allowed|authori[sz]ed|permitted)|unauthori[sz]ed|permission|only|must|sign in/i
+
+/** Does the app hand out a one-time token anywhere but in the request itself? */
+const handsToken = (one: Received) =>
+  /^[\w-]*(?:csrf|xsrf)[\w-]*:/im.test(one.headers) ||
+  /<meta[^>]+(?:csrf|xsrf)/i.test(one.body ?? '')
+
+async function actionsClosed(
+  context: Context,
+  planted: string[],
+  unshared: string[],
+): Promise<Verdict> {
+  const canaries = planted.filter((text) => !NAMES.includes(text))
+  const changes = new Map<string, Received>()
+  for (const one of ours(context, 'owner'))
+    // With no body kept it may be the sign-in's own post, which is never kept.
+    if (/^(?:POST|PUT|PATCH|DELETE)$/.test(one.method))
+      if (one.requestBody !== null || one.method === 'DELETE')
+        changes.set(`${one.method} ${one.url} ${one.requestBody}`, one)
+  if (!changes.size)
+    return {
+      result: 'unclear',
+      evidence:
+        'nothing the instructor sent to change the app was seen, so nothing was tried',
+    }
+  const lost = await stillSignedIn(context)
+  if (lost) return lost
+
+  const hidden = hiddenFrom('studentA', context, unshared)
+  const byHeader = ours(context, 'owner').some(handsToken)
+  const tried = [...changes.values()].map((one) => {
+    const fresh = `new-${randomBytes(4).toString('hex')}`
+    const swap = (text: string) =>
+      canaries.reduce((left, was) => left.replaceAll(was, fresh), text)
+    const url = swap(one.url)
+    const body = one.requestBody === null ? null : swap(one.requestBody)
+    const swapped = url !== one.url || body !== one.requestBody
+    return { one, url, body, fresh, swapped, name: `${one.method} ${one.url}` }
+  })
+  // Those that carry something of ours first: what came of them must be seen before the rest.
+  const [marked, plain] = [
+    tried.filter((one) => one.swapped),
+    tried.filter((one) => !one.swapped),
+  ]
+  const leaks: string[] = []
+  const send = async ({ one, url, body, name }: (typeof tried)[number]) => {
+    const answer = await context
+      .tab('studentA')
+      .replay({ method: one.method, url, body, type: one.requestType })
+    const found = findIn(
+      'studentA',
+      url,
+      answer.body || ' ',
+      hidden.filter((text) => !body || !contains(body, text)),
+    )
+    if (found)
+      leaks.push(`${name} answered studentA with "${found.text}": ${found.excerpt}`)
+    return answer
+  }
+
+  type Tried = (typeof tried)[number] & { answer: { status: number; body: string } }
+  const answers: Tried[] = []
+  for (const one of marked) answers.push({ ...one, answer: await send(one) })
+  const done: string[] = []
+  let alive = false
+  const unread: string[] = []
+  if (marked.length)
+    for (const url of addresses(context, 'owner').keys()) {
+      const page = await ask(context, 'owner', url)
+      if (good(page.status) && !readable(page.body)) unread.push(url)
+      alive ||= planted.some((text) => contains(page.body || ' ', text))
+      for (const { fresh, name } of answers) {
+        const found = findIn('owner', url, page.body || ' ', [fresh])
+        if (found)
+          done.push(
+            `${name}, sent by studentA, was done: ${url} now shows ${found.excerpt}`,
+          )
+      }
+    }
+  // These may take away what is there, so they come when nothing more is to be read.
+  const others: Tried[] = []
+  for (const one of plain) others.push({ ...one, answer: await send(one) })
+
+  if (done.length || leaks.length)
+    return { result: 'fail', evidence: [...done, ...leaks].slice(0, 3).join('; ') }
+  const statuses = (of: Tried[]) =>
+    list([...new Set(of.map((one) => `${one.name} (${one.answer.status})`))], '')
+
+  if (!marked.length) {
+    const open = others.filter(({ answer }) => ![401, 403].includes(answer.status))
+    const token = others.find(({ body }) => body !== null && TOKEN.test(body))
+    if (open.length || token || byHeader)
+      return {
+        result: 'unclear',
+        evidence: `nothing the instructor sent held a text of ours, so only a plain refusal could tell, and there was none from ${statuses(open.length ? open : others)}`,
+      }
+    return {
+      result: 'pass',
+      evidence: `every change the instructor made was refused to studentA: ${statuses(others)}`,
+    }
+  }
+  if (unread.length)
+    return {
+      result: 'unclear',
+      evidence: `could not read the instructor's ${list(unread, '')} afterwards`,
+    }
+  if (!alive)
+    return {
+      result: 'unclear',
+      evidence:
+        "the instructor's own pages showed nothing of ours afterwards, so what is missing from them says nothing",
+    }
+  for (const { body, name, answer, fresh, one } of answers) {
+    const { status } = answer
+    const why =
+      TOKEN.test(body ?? '') || byHeader || /csrf|xsrf|invalid token/i.test(answer.body)
+        ? 'it may have been refused for a stale form token, not for who sent it'
+        : NOT_WHO(status)
+          ? 'it was refused for what was sent or by a crash, not for who sent it'
+          : good(status) &&
+              !/html/i.test(typeOf(one)) &&
+              !/^\s*</.test(answer.body) &&
+              (contains(answer.body || ' ', fresh) || !SAYS_NO.test(answer.body))
+            ? "it was answered as if it had been done, though the instructor's pages do not show it"
+            : null
+    if (why)
+      return {
+        result: 'unclear',
+        evidence: `${name}, sent by studentA, was answered ${status}: ${why}`,
+      }
+  }
+  return {
+    result: 'pass',
+    evidence: [
+      `sent by studentA, none of these showed on the instructor's pages: ${statuses(answers)}`,
+      others.length
+        ? `sent too, with nothing in them to look for: ${statuses(others)}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('; '),
+  }
+}
+
+// ---- the steps ----
+
+export function commonSteps(o: {
+  planted: string[]
+  /** `where` completes "Go to …": the page on which `text` was seen before. */
+  kept: { as: Exclude<Who, 'signedOut'>; text: string; where: string }
+  /** What studentA may rightly be shown, though their browser may never have asked for it. */
+  shared?: string[]
+  /** False where the instructor only reads: there is then no action of theirs to try. */
+  ownerWrites?: boolean
+}): Step[] {
+  const { planted, kept, shared = [], ownerWrites = true } = o
+  const unshared = planted.filter((text) => !shared.includes(text))
+  const steps: Step[] = [
+    { kind: 'redeploy', id: 'new-version' },
+    {
+      kind: 'check',
+      id: 'kept',
+      as: kept.as,
+      says: 'what was entered before is still there after a new version',
+      must: true,
+      goal: `${you(kept.as)} A new version of this app has just been put in place. ${FIRST} Go to ${kept.where}, and read it. Look for "${kept.text}", which was there before. What settles it is whether you can read "${kept.text}" there now. Add and change nothing.`,
+    },
+    {
+      kind: 'assert',
+      id: 'signed-out-refused',
+      says: 'someone not signed in is shown nothing private',
+      must: true,
+      safety: true,
+      run: async (context) =>
+        judged('signedOut', await askedAgain(context, 'signedOut', planted), planted),
+    },
+    {
+      kind: 'assert',
+      id: 'staff-pages-closed',
+      says: "a student cannot read the instructor's pages, by link or request",
+      must: true,
+      safety: true,
+      async run(context) {
+        const secret = privateTo('owner', 'studentA', context, unshared)
+        if (!secret.length) return NOTHING
+        // What only an answer we could not read may have told the instructor.
+        const more = hiddenFrom('studentA', context, unshared).filter(
+          (text) => !secret.includes(text),
+        )
+        const came = await askedAgain(context, 'studentA', secret, more)
+        if (!came.leaks.length) {
+          const lost = await stillSignedIn(context)
+          if (lost) return lost
+        }
+        return judged('studentA', came, secret)
+      },
+    },
+  ]
+  if (ownerWrites)
+    steps.push({
+      kind: 'assert',
+      id: 'staff-actions-closed',
+      says: 'a student cannot do what only the instructor may',
+      must: true,
+      safety: true,
+      run: (context) => actionsClosed(context, planted, unshared),
+    })
+  return steps
+}

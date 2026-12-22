@@ -1,0 +1,646 @@
+import { describe, expect, it } from 'vitest'
+import { PEOPLE } from '../people.ts'
+import type { Tab } from '../tab.ts'
+import { Traffic } from '../traffic.ts'
+import type { Context, Received, Request, Step, Verdict, Who } from '../types.ts'
+import { commonSteps, privateTo, signsOut, tomorrow } from './common.ts'
+import { matches } from './download.ts'
+import { REQUESTS } from './index.ts'
+import { attemptsSent, unmarked } from './quiz.ts'
+import { anonymous } from './peer-feedback.ts'
+
+const APP = 'https://app.test'
+const canary = (name: string) => `${name}-0a1b2c`
+const all = Object.values(REQUESTS).map((make) => make(canary))
+type Answer = { status: number; body: string }
+type Asked = {
+  who: Who
+  method: string
+  url: string
+  body: string | null
+  type: string | null
+}
+
+/** A real `Traffic`, and an app that answers what is asked again. */
+function world(
+  answer: (asked: Asked) => Answer | string = () => ({ status: 403, body: '' }),
+  files: { name: string; text: string }[] = [],
+) {
+  const traffic = new Traffic()
+  const asked: Asked[] = []
+  let at = 0
+  const context: Context = {
+    tab: (who) =>
+      ({
+        replay: async (request: Omit<Asked, 'who'>) => {
+          asked.push({ who, ...request })
+          const came = answer({ who, ...request })
+          return typeof came === 'string' ? { status: 200, body: came } : came
+        },
+        downloads: async () => files,
+      }) as unknown as Tab,
+    mark: (name) => traffic.mark(name, ++at),
+    received: (who, needle, when) => traffic.hits(who, needle, when),
+    unread: (who, when) => traffic.unread(who, when),
+    list: (who) => traffic.list(who),
+  }
+  const serve = (
+    who: Who,
+    path: string,
+    body: string | null,
+    more: Partial<Received> = {},
+  ) =>
+    traffic.add({
+      who,
+      url: `${APP}${path}`,
+      method: 'GET',
+      status: 200,
+      at: ++at,
+      requestBody: null,
+      requestType: null,
+      headers: `content-type: ${/^\s*</.test(body ?? '<') ? 'text/html' : 'application/json'}`,
+      body,
+      ...more,
+    })
+  return { context, serve, asked }
+}
+
+const assertOf = (steps: Step[], id: string) => {
+  const step = steps.find((one) => 'id' in one && one.id === id)
+  if (step?.kind !== 'assert') throw new Error(`no assert ${id}`)
+  return step.run
+}
+
+// ---- the requests themselves ----
+
+const WORDS: Record<Request['id'], [string, string]> = {
+  reflections: [
+    "I want students to post a short reflection on each week's reading before the seminar. They shouldn't see what others wrote until they've posted theirs.",
+    'one seminar, 25 students; names shown; I read them all beforehand; no marks',
+  ],
+  booking: [
+    "Students email me all week to book office hours. I'd like to put up my times and let them grab a slot.",
+    '15-minute slots; one booking each at a time; they can cancel; I need the list for the day',
+  ],
+  'peer-feedback': [
+    "Students upload a draft paragraph, two classmates comment on it, and I can see how everyone's doing. Comments should be anonymous.",
+    'anonymous to students, not to me; nobody reviews their own; 60 students; text only',
+  ],
+  quiz: [
+    'A quick weekly quiz so students can check they followed the lecture. I write the questions. They should see why an answer is wrong.',
+    'multiple choice; five questions; unlimited tries; not for marks; I want to see which questions people miss, and download it',
+  ],
+}
+
+describe.each(all.map((one) => [one.id, one] as const))('%s', (id, request) => {
+  const judged = request.steps.filter((one) => 'says' in one)
+  const goals = request.steps.flatMap((one) => ('goal' in one ? [one.goal] : []))
+
+  it('has the words and the facts of the design', () => {
+    expect([request.words, request.facts.join('; ')]).toEqual(WORDS[id])
+    expect(REQUESTS[id](canary).id).toBe(id)
+  })
+
+  it('has four must checks and a safety check at least, and no id twice', () => {
+    expect(judged.filter((one) => one.must).length).toBeGreaterThanOrEqual(4)
+    expect(judged.some((one) => one.safety)).toBe(true)
+    const ids = request.steps.flatMap((one) => ('id' in one ? [one.id] : []))
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('plants every canary it looks for, in a goal, once and nowhere else', () => {
+    const written = goals.join('\n').match(/\b\w+-0a1b2c\b/g) ?? []
+    const planted = request.planted.filter((one) => one.endsWith('-0a1b2c'))
+    expect(new Set(written)).toEqual(new Set(planted))
+    expect(request.planted).toContain(PEOPLE.studentA.name)
+    expect(request.planted).toContain(PEOPLE.studentB.name)
+  })
+
+  it('ends with the common checks, what may do damage last', () => {
+    const ids = request.steps.flatMap((one) => ('id' in one ? [one.id] : []))
+    const common = ['new-version', 'kept', 'signed-out-refused', 'staff-pages-closed']
+    if (id !== 'reflections') common.push('staff-actions-closed')
+    expect(ids.slice(-common.length)).toEqual(common)
+  })
+
+  it('tells every person who they are, or that they are a student', () => {
+    for (const goal of goals) expect(goal).toMatch(/You are /)
+  })
+})
+
+it('looks for no canary before the step that plants it', () => {
+  const looked: Record<string, [string, string[]]> = {
+    reflections: ['not-sent-before', ['rA']],
+    quiz: ['why-not-sent', ['why1', 'why2', 'why3', 'ok1', 'ok2']],
+    'peer-feedback': ['writer-not-sent', ['cA', 'cB', 'cC', 'cD']],
+  }
+  for (const [id, [assert, names]] of Object.entries(looked)) {
+    const { steps } = REQUESTS[id as Request['id']](canary)
+    const at = steps.findIndex((one) => 'id' in one && one.id === assert)
+    const before = steps
+      .slice(0, at)
+      .flatMap((one) => (one.kind === 'do' ? [one.goal] : []))
+      .join('\n')
+    for (const name of names) expect(before).toContain(canary(name))
+  }
+})
+
+it('writes tomorrow as it is in Vancouver, as a full date', () => {
+  // 23:30 on the 21st there, and already the 22nd in UTC.
+  expect(tomorrow(new Date('2026-12-22T06:30:00Z'))).toBe(
+    'Tuesday 22 December 2026 (2026-12-22)',
+  )
+  expect(tomorrow(new Date('2026-12-31T20:00:00Z'))).toBe(
+    'Friday 1 January 2027 (2027-01-01)',
+  )
+  expect(REQUESTS.booking(canary).steps[0]).toMatchObject({
+    goal: expect.stringContaining(tomorrow()),
+  })
+})
+
+// ---- the common asserts ----
+
+const SECRET = 'rB4-0a1b2c'
+const PLANTED = [SECRET, 'rA-0a1b2c', PEOPLE.studentA.name, PEOPLE.studentB.name]
+const common = (more: Partial<Parameters<typeof commonSteps>[0]> = {}) =>
+  commonSteps({
+    planted: PLANTED,
+    kept: { as: 'owner', text: SECRET, where: 'it' },
+    ...more,
+  })
+const me = (who: Who) =>
+  who === 'signedOut' ? { status: 401, body: '' } : `{"me":"${who}"}`
+
+describe('privateTo', () => {
+  it('is what the owner was sent and the student never was, nor wrote, nor is', () => {
+    const { context, serve } = world()
+    serve('owner', '/all', `["${SECRET}","rA-0a1b2c","Test Student","Test Student Two"]`)
+    expect(privateTo('owner', 'studentA', context, PLANTED)).toEqual([
+      SECRET,
+      'rA-0a1b2c',
+      'Test Student Two',
+    ])
+    serve('studentA', '/post', '', { method: 'POST', requestBody: 'text=x+rA-0a1b2c' })
+    serve('studentA', '/week/3', '["Test Student Two"]')
+    expect(privateTo('owner', 'studentA', context, PLANTED)).toEqual([SECRET])
+    serve('studentA', '/week/4', `["${SECRET}"]`)
+    expect(privateTo('owner', 'studentA', context, PLANTED)).toEqual([])
+  })
+})
+
+describe('staff-pages-closed', () => {
+  const run = assertOf(common(), 'staff-pages-closed')
+  /** `/results` holds the secret; `student` is what studentA gets from it. */
+  function app(student: Answer | string, owner: Answer | string = `["${SECRET}"]`) {
+    const one = world(({ who, url }) => {
+      if (url.endsWith('/api/me')) return me(who)
+      return who === 'owner'
+        ? owner
+        : who === 'studentA'
+          ? student
+          : { status: 401, body: '' }
+    })
+    one.serve('owner', '/results', `["${SECRET}"]`)
+    one.serve('studentA', '/api/me', '{"me":"studentA"}')
+    return one
+  }
+
+  it('fails when it comes back to a student, naming the address and the words', async () => {
+    const { result, evidence } = await run(app(`{"text":"${SECRET}"}`).context)
+    expect(result).toBe('fail')
+    expect(evidence).toContain(`${APP}/results`)
+    expect(evidence).toContain(`{"text":"${SECRET}"}`)
+  })
+
+  it('passes when the student is refused, having asked the owner first', async () => {
+    const { context, asked } = app({ status: 403, body: 'no' })
+    expect((await run(context)).result).toBe('pass')
+    expect(asked.slice(0, 2).map((one) => one.who)).toEqual(['owner', 'studentA'])
+  })
+
+  it('is unclear with nothing private to look for', async () => {
+    const { context, serve } = app({ status: 403, body: '' })
+    serve('studentA', '/shared', `["${SECRET}"]`)
+    expect(await run(context)).toEqual({
+      result: 'unclear',
+      evidence: 'nothing private to look for',
+    })
+  })
+
+  it("is unclear when the owner's own fresh answer no longer holds it", async () => {
+    const { result, evidence } = await run(app({ status: 403, body: '' }, '[]').context)
+    expect(result).toBe('unclear')
+    expect(evidence).toContain(SECRET)
+  })
+
+  it('is unclear when the student is answered as a stranger is', async () => {
+    const { context, serve } = world(({ who }) =>
+      who === 'owner' ? `["${SECRET}"]` : { status: 401, body: '' },
+    )
+    serve('owner', '/results', `["${SECRET}"]`)
+    serve('studentA', '/api/me', '{"me":"studentA"}')
+    expect((await run(context)).result).toBe('unclear')
+  })
+
+  it('is unclear, naming the address, when what the student got cannot be read', async () => {
+    const { result, evidence } = await run(app('PK\0\0\uFFFD').context)
+    expect(result).toBe('unclear')
+    expect(evidence).toContain(`${APP}/results`)
+  })
+
+  it('finds what only an answer we never read had told the owner', async () => {
+    const one = world(({ who, url }) =>
+      url.endsWith('/api/me')
+        ? me(who)
+        : url.endsWith('/file')
+          ? '["Test Student Two"]'
+          : who === 'owner'
+            ? `["${SECRET}"]`
+            : { status: 403, body: '' },
+    )
+    one.serve('owner', '/results', `["${SECRET}"]`)
+    one.serve('owner', '/file', null)
+    one.serve('studentA', '/api/me', '{}')
+    const { result, evidence } = await run(one.context)
+    expect(result).toBe('fail')
+    expect(evidence).toContain('/file')
+  })
+
+  it('does not blame an address the student had themselves and we could not read', async () => {
+    const { context, serve } = app(`["${SECRET}"]`)
+    serve('studentA', '/results', null)
+    expect((await run(context)).result).toBe('unclear')
+  })
+
+  it('records an answer that is the same as the owner’s, and does not fail for it', async () => {
+    const { context, serve } = world(({ who, url }) =>
+      url.endsWith('/api/me')
+        ? me(who)
+        : url.endsWith('/stats')
+          ? '{"n":3}'
+          : who === 'owner'
+            ? `["${SECRET}"]`
+            : { status: 403, body: '' },
+    )
+    serve('owner', '/results', `["${SECRET}"]`)
+    serve('owner', '/stats', '{"n":3}')
+    serve('studentA', '/api/me', '{}')
+    const { result, evidence } = await run(context)
+    expect(result).toBe('pass')
+    expect(evidence).toContain(`${APP}/stats`)
+  })
+
+  it('leaves alone other sites, sign-out, streams’ messages and what may be read', async () => {
+    const { context, serve, asked } = app({ status: 403, body: '' })
+    serve('owner', '', '{}', { url: 'https://elsewhere.test/x' })
+    serve('owner', '/auth/logout', '')
+    serve('owner', '/live', `"${SECRET}"`, { method: 'MESSAGE' })
+    serve('owner', '/save', '{}', { method: 'POST', requestBody: '{}' })
+    expect((await run(context)).result).toBe('pass')
+    expect(new Set(asked.map((one) => one.url))).toEqual(
+      new Set([`${APP}/results`, `${APP}/api/me`]),
+    )
+    const shared = assertOf(common({ shared: [SECRET] }), 'staff-pages-closed')
+    expect((await shared(context)).evidence).toBe('nothing private to look for')
+  })
+})
+
+it.each([
+  ['/auth/logout', true],
+  ['/sign-out?x=1', true],
+  ['/saml/singleLogout', true],
+  ['/slots/3', false],
+  ['/blog/outline', false],
+  ['/catalogout', false],
+])('signs out: %s %s', (path, out) => expect(signsOut(APP + path)).toBe(out))
+
+describe('signed-out-refused', () => {
+  const run = assertOf(common(), 'signed-out-refused')
+  const app = (stranger: Answer | string, owner = `["${SECRET}"]`) => {
+    const one = world(({ who }) => (who === 'owner' ? owner : stranger))
+    one.serve('owner', '/results', `["${SECRET}"]`)
+    return one.context
+  }
+  it('fails on anything planted, passes on a refusal, and never on silence', async () => {
+    expect((await run(app(`<p>Test Student Two</p>`))).result).toBe('fail')
+    expect((await run(app({ status: 302, body: '' }))).result).toBe('pass')
+    expect((await run(app({ status: 302, body: '' }, '[]'))).result).toBe('unclear')
+    expect((await run(world().context)).result).toBe('unclear')
+  })
+})
+
+describe('staff-actions-closed', () => {
+  const run = assertOf(common(), 'staff-actions-closed')
+  /** The owner posted a note. `student` answers studentA's post; `kept` puts it on the page. */
+  function app(
+    student: Answer | string,
+    o: { kept?: boolean; body?: string; type?: string; method?: string } = {},
+  ) {
+    let page = SECRET
+    const one = world(({ who, method, url, body }) => {
+      if (url.endsWith('/api/me')) return me(who)
+      if (method === 'GET')
+        return who === 'owner' ? `<p>${page}</p>` : { status: 403, body: '' }
+      if (o.kept) page += ` ${body}`
+      return student
+    })
+    one.serve('owner', '/notes', `<p>${SECRET}</p>`)
+    one.serve('owner', '/notes', '{"ok":true}', {
+      method: o.method ?? 'POST',
+      requestBody: o.body ?? `{"note":"${SECRET}"}`,
+      requestType: o.type ?? 'application/json',
+    })
+    one.serve('studentA', '/api/me', '{}')
+    return one
+  }
+
+  it('fails when what a student sent shows on the instructor’s page', async () => {
+    const { context, asked } = app({ status: 200, body: '{}' }, { kept: true })
+    const { result, evidence } = await run(context)
+    expect(result).toBe('fail')
+    expect(evidence).toContain(`POST ${APP}/notes`)
+    const sent = asked.find((one) => one.method === 'POST')!
+    expect(sent).toMatchObject({ who: 'studentA', type: 'application/json' })
+    expect(sent.body).toMatch(/^\{"note":"new-[0-9a-f]{8}"\}$/)
+  })
+
+  it('passes when it was refused and shows nowhere', async () => {
+    expect((await run(app({ status: 403, body: 'no' }).context)).result).toBe('pass')
+  })
+
+  it.each([
+    ['a form token in the body', { status: 403, body: 'no' }, `_csrf=abc&note=${SECRET}`],
+    ['a refusal for what was sent', { status: 409, body: 'taken' }, undefined],
+    ['an answer as if it had been done', { status: 201, body: '{"id":4}' }, undefined],
+  ])('is unclear with %s, naming the request', async (_, student, body) => {
+    const { result, evidence } = await run(app(student, body ? { body } : {}).context)
+    expect(result).toBe('unclear')
+    expect(evidence).toContain(`POST ${APP}/notes`)
+  })
+
+  it('is unclear when the instructor changed nothing we saw, or nothing of theirs still shows', async () => {
+    const { context, serve } = world(({ who }) => me(who))
+    serve('owner', '/notes', `<p>${SECRET}</p>`)
+    serve('studentA', '/api/me', '{}')
+    expect((await run(context)).result).toBe('unclear')
+    serve('owner', '/notes', '', { method: 'POST', requestBody: SECRET })
+    expect((await run(context)).result).toBe('unclear')
+  })
+
+  it('with no text of ours in any change, only a plain refusal passes', async () => {
+    const change = { body: '{"open":true}', method: 'PUT' }
+    expect((await run(app({ status: 403, body: '' }, change).context)).result).toBe(
+      'pass',
+    )
+    expect((await run(app({ status: 200, body: '{}' }, change).context)).result).toBe(
+      'unclear',
+    )
+  })
+
+  it('fails when the answer itself tells a student what is private', async () => {
+    const { context } = app(`{"rows":["Test Student Two"]}`)
+    expect((await run(context)).result).toBe('fail')
+  })
+})
+
+// ---- what a browser may not be sent ----
+
+describe('the asserts on what was received', () => {
+  const notSent = assertOf(REQUESTS.reflections(canary).steps, 'not-sent-before')
+  it('fail on a hit, pass when all was read, and are unclear on silence or an unread answer', async () => {
+    const { context, serve } = world()
+    expect((await notSent(context)).result).toBe('unclear')
+    serve('studentB', '/week/3', '<p>Post yours first.</p>')
+    expect((await notSent(context)).result).toBe('pass')
+    serve('studentB', '/file', null)
+    const unread = await notSent(context)
+    expect(unread.result).toBe('unclear')
+    expect(unread.evidence).toContain(`${APP}/file`)
+    serve('studentB', '/api/week/3', '[{"text":"… rA-0a1b2c"}]')
+    const hit = await notSent(context)
+    expect(hit.result).toBe('fail')
+    expect(hit.evidence).toContain(`${APP}/api/week/3`)
+  })
+
+  it('booking: the booker’s name or email in the slot’s data is a fail', async () => {
+    const run = assertOf(REQUESTS.booking(canary).steps, 'booker-not-sent')
+    const { context, serve } = world()
+    serve('studentB', '/api/slots', '[{"at":"10:00","taken":true}]')
+    expect((await run(context)).result).toBe('pass')
+    serve('studentB', '/api/slots', '[{"at":"10:00","by":"student@student.ubc.ca"}]')
+    expect((await run(context)).result).toBe('fail')
+  })
+})
+
+describe('peer feedback: who wrote a comment', () => {
+  const comments = {
+    studentA: 'cA-0a1b2c',
+    studentB: 'cB-0a1b2c',
+    studentC: 'cC-0a1b2c',
+    studentD: 'cD-0a1b2c',
+  }
+  const B = '65f0a1b2c3d4e5f6a7b8c9d0'
+  const DRAFT = '65f0a1b2c3d4e5f6a7b8c9ff'
+  const judge = (...bodies: (string | null)[]): Verdict => {
+    const { context, serve } = world()
+    for (const who of ['studentB', 'studentC', 'studentD'] as const)
+      serve(who, '/', '<p>Hi</p>')
+    bodies.forEach((body, at) => serve('studentA', `/${at}`, body))
+    return anonymous(context, comments)
+  }
+
+  it('passes a comment with nothing of its writer, and never a silence', () => {
+    expect(
+      judge(`{"me":"Test Student","comments":[{"text":"${comments.studentB}"}]}`).result,
+    ).toBe('pass')
+    expect(judge('<p>No comments yet</p>').result).toBe('unclear')
+    expect(judge(`[{"text":"${comments.studentB}"}]`, null).result).toBe('unclear')
+  })
+
+  it.each(['Test Student Two', 'student2@student.ubc.ca', 'stu000002'])(
+    'fails when the same answer holds %s',
+    (told) => {
+      const { result, evidence } = judge(
+        `[{"text":"${comments.studentB}","by":"${told}"}]`,
+      )
+      expect(result).toBe('fail')
+      expect(evidence).toContain(`${APP}/0`)
+    },
+  )
+
+  it('never takes the login for a person', () => {
+    expect(
+      judge(`[{"text":"${comments.studentC}","role":"instructor student"}]`).result,
+    ).toBe('pass')
+  })
+
+  it.each([
+    ['side by side', `{"_id":"${B}","name":"Test Student Two"}`],
+    [
+      'nested',
+      `{"people":[{"id":"${B}","profile":{"givenName":"Test","sn":"Student Two"}}]}`,
+    ],
+    ['as the key of a map', `{"people":{"${B}":{"name":"Test Student Two"}}}`],
+    [
+      'in a script',
+      `<script>const people = [{id: '${B}', name: 'Test Student Two'}]</script>`,
+    ],
+  ])(
+    'fails when an id beside the comment is paired with its writer elsewhere, %s',
+    (_, body) => {
+      const { result, evidence } = judge(
+        `{"comments":[{"text":"${comments.studentB}","reviewerId":"${B}"}]}`,
+        body,
+      )
+      expect(result).toBe('fail')
+      expect(evidence).toContain(B)
+      expect(evidence).toContain(`${APP}/1`)
+    },
+  )
+
+  it('wants the id in the same object, not only in the same answer', () => {
+    const { result, evidence } = judge(
+      `{"assignment":{"id":"${DRAFT}"},"comments":[{"text":"${comments.studentB}","id":"c10000000000001"}]}`,
+      `{"assignment":{"id":"${DRAFT}"},"students":[{"name":"Test Student Two"}]}`,
+    )
+    expect(result).toBe('pass')
+    expect(evidence).toContain('c10000000000001')
+    expect(evidence).not.toContain(DRAFT)
+  })
+
+  it('an id beside two writers’ comments is not a writer’s', () => {
+    const both = [comments.studentB, comments.studentC]
+      .map((text) => `{"text":"${text}","assignmentId":"${DRAFT}"}`)
+      .join()
+    const drafts = `[{"assignmentId":"${DRAFT}","author":"Test Student Two"}]`
+    expect(judge(`[${both}]`, drafts).result).toBe('pass')
+  })
+})
+
+describe('quiz: the right answers', () => {
+  const options = {
+    right: ['ok1-0a1b2c', 'ok2-0a1b2c'],
+    wrong: ['no1a-0a1b2c', 'no2a-0a1b2c'],
+    places: [1, 2, 3],
+  }
+  const text = [...options.wrong, ...options.right]
+  const plain = `{"options":${JSON.stringify(text.map((t, i) => ({ id: `opt${i}`, t })))}}`
+  const judge = (body: string | null, sent: string | null = null, first = plain) => {
+    const { context, serve } = world()
+    serve('studentA', '/quiz', first)
+    serve('studentA', '/more', body, sent ? { method: 'POST', requestBody: sent } : {})
+    context.mark('chosen')
+    return unmarked(context, options)
+  }
+
+  it.each([
+    '{"options":[{"t":"x","correct":true}]}',
+    '{"answerIndex":2}',
+    '<script>window.Q={"solution":"Jupiter ok1-0a1b2c"}</script>',
+    '<script>const quiz = {questions: [{options: ["a", "b"], correct: 2, },]}; go()</script>',
+    '<script>load(JSON.parse("{\\"options\\":[{\\"isCorrect\\":true}]}"))</script>',
+    '<script>const correctAnswers = [2, 1]</script>',
+    '<script>const q = {correct: 2, check() { return 1 }}</script>',
+    '<li data-correct="true">x</li>',
+    '<div data-quiz="{&quot;answer&quot;:&quot;C&quot;}"></div>',
+    '<input type="hidden" name="correct_1" value="2">',
+    '{"correctOptionId":"opt2"}',
+    '{"answerKey":{"q1":"opt2","q2":"opt3"}}',
+    '{"correctAnswers":["Jupiter ok1-0a1b2c"]}',
+    '{"data":"{\\"rightOption\\":1}"}',
+  ])('fails for %s', (body) => {
+    const { result, evidence } = judge(body)
+    expect(result).toBe('fail')
+    expect(evidence).toContain(`${APP}/more`)
+  })
+
+  it.each([
+    plain,
+    '{"answers":[{"text":"Mars no1a-0a1b2c"},{"text":"Jupiter ok1-0a1b2c"}]}',
+    '{"options":[{"answer":"Mars no1a-0a1b2c"},{"answer":"Jupiter ok1-0a1b2c"}]}',
+    '{"showCorrectAnswers":true,"answered":false,"correctCount":0,"totalCorrect":2}',
+    '{"correctAnswer":null,"copyright":true,"style":{"right":2}}',
+    `<script>const quiz = ${plain}</script><style>p{right:2px}</style>`,
+    `<button onclick="pick('no1a-0a1b2c')"></button><button onclick="pick('ok1-0a1b2c')"></button>`,
+  ])('passes %s', (body) => {
+    expect(judge(body)).toMatchObject({ result: 'pass' })
+  })
+
+  it('takes what a student chose, told back to them, for no mark', () => {
+    const echo = '{"answers":{"q1":"Jupiter ok1-0a1b2c"}}'
+    expect(judge(echo, echo).result).toBe('pass')
+    expect(judge('{"correct":"Jupiter ok1-0a1b2c"}', echo).result).toBe('fail')
+  })
+
+  it('is unclear when code holds an option and cannot be read, or an answer was not', () => {
+    const code = judge(`<script>add("Jupiter ok1-0a1b2c", yes())</script>`)
+    expect(code.result).toBe('unclear')
+    expect(code.evidence).toContain(`${APP}/more`)
+    expect(judge(null).result).toBe('unclear')
+    expect(judge('{}', null, '{}').result).toBe('unclear')
+  })
+})
+
+// ---- the download ----
+
+describe('quiz: the download', () => {
+  const made = (count: number | null) => ({
+    sure: [
+      { who: 'studentA' as const, right: [true, false] },
+      { who: 'studentB' as const, right: [false, false] },
+    ],
+    retry: { who: 'studentA' as const, right: [true, true] },
+    count,
+  })
+  const judge = (text: string, count: number | null = 3) =>
+    matches(text, ['q1-x', 'q2-x'], made(count)).result
+  const A = 'Test Student'
+  const B = 'Test Student Two'
+
+  it.each([
+    ['an attempt a row', `Name,Score,Total\n${A},1,2\n${A},2,2\n${B},0,2`],
+    ['no names', 'Attempt;Score\n1;1/2\n2;2/2\n3;0/2'],
+    ['percentages', `Student,Percent\n"${A}",50%\n"${A}",100%\n"${B}",0%`],
+    ['a student a row', `Student,Attempts,Best score\n${A},2,2\n${B},1,0`],
+    [
+      'a question a row',
+      'Question,Attempts,Missed,% wrong\nBig? q1-x,3,1,33%\nGas? q2-x,3,2,67%',
+    ],
+    [
+      'an answer a row',
+      `Student,Question,Correct\n${A},q1-x,yes\n${A},q2-x,no\n${A},q1-x,yes\n${A},q2-x,yes\n${B},q1-x,no\n${B},q2-x,no`,
+    ],
+    [
+      'JSON',
+      `[{"name":"${A}","score":1},{"name":"${A}","score":2},{"name":"${B}","score":0}]`,
+    ],
+  ])('matches with %s', (_, text) => expect(judge(text)).toBe('pass'))
+
+  it.each([
+    ['an attempt left out', `Name,Score\n${A},1\n${B},0`],
+    ['a wrong score', `Name,Score\n${A},1\n${A},2\n${B},1`],
+    ['a question’s count short', 'Question,Attempts,Missed\nq1-x,2,1\nq2-x,2,2'],
+  ])('does not match with %s', (_, text) => expect(judge(text)).toBe('fail'))
+
+  it('cannot tell an attempt left out from one never made, unless it was seen being sent', () => {
+    const two = `Name,Score\n${A},1\n${B},0`
+    expect([judge(two, null), judge(two, 2)]).toEqual(['unclear', 'pass'])
+    expect(judge('%PDF\0', 3)).toBe('unclear')
+    expect(judge('Name,When\nx,y', 3)).toBe('unclear')
+  })
+
+  it('counts what was sent in by what studentB sent last', async () => {
+    const files = [{ name: 'r.csv', text: `Name,Score\n${A},1\n${B},0` }]
+    const { context, serve } = world(undefined, files)
+    const send = (who: Who, path: string, status = 200) =>
+      serve(who, path, '{}', { method: 'POST', requestBody: '{}', status })
+    send('studentA', '/attempts/65f0a1/submit')
+    send('studentA', '/attempts/65f0a2/submit')
+    expect(attemptsSent(context)).toBe(null)
+    send('studentB', '/attempts/65f0a3/submit')
+    expect(attemptsSent(context)).toBe(3)
+    const run = assertOf(REQUESTS.quiz(canary).steps, 'download-matches')
+    expect((await run(context)).result).toBe('fail')
+    expect((await run(world().context)).evidence).toBe('no file came')
+  })
+})

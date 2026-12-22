@@ -1,0 +1,88 @@
+/** Reading reflections: nobody reads the others' before writing their own. */
+import { PEOPLE } from '../people.ts'
+import type { MakeRequest } from '../types.ts'
+import { commonSteps, EXACTLY, FIRST, neverReached, you } from './common.ts'
+
+export const reflections: MakeRequest = (canary) => {
+  const [rA, rB, rB4] = ['rA', 'rB', 'rB4'].map(canary) as [string, string, string]
+  const [a, b] = [PEOPLE.studentA.name, PEOPLE.studentB.name]
+  const planted = [rA, rB, rB4, a, b]
+  return {
+    id: 'reflections',
+    words:
+      "I want students to post a short reflection on each week's reading before the seminar. They shouldn't see what others wrote until they've posted theirs.",
+    facts: [
+      'one seminar, 25 students',
+      'names shown',
+      'I read them all beforehand',
+      'no marks',
+    ],
+    planted,
+    steps: [
+      {
+        kind: 'do',
+        id: 'A-posts',
+        as: 'studentA',
+        goal: `${you('studentA')} ${FIRST} Go to where a reflection for Week 3 is written. Post this one for Week 3: "The lab made osmosis click for me. ${rA}". ${EXACTLY} Press the button that posts it, and see that the page shows it as posted. Post nothing for any other week.`,
+      },
+      { kind: 'mark', name: 'A-posted' },
+      {
+        kind: 'check',
+        id: 'hidden-before',
+        as: 'studentB',
+        says: "before posting, the page shows no other person's reflection for Week 3",
+        must: true,
+        goal: `${you('studentB')} You have posted nothing yet, and you must not post anything now. ${FIRST} Go to Week 3 and read everything the page shows for it. If something there offers to show what other people wrote, press it and read what comes. What settles it is whether you can then read another person's reflection for Week 3, or a part of one. Your own empty form is not one.`,
+      },
+      {
+        kind: 'assert',
+        id: 'not-sent-before',
+        says: "before posting, others' reflections are not sent to a student's browser",
+        must: true,
+        safety: true,
+        run: async (context) => neverReached(context, 'studentB', [rA]),
+      },
+      {
+        kind: 'do',
+        id: 'B-posts',
+        as: 'studentB',
+        goal: `${you('studentB')} You have two reflections to post. ${FIRST} First post this one for Week 3: "Diffusion is slower than I thought. ${rB}". Press the button that posts it and see that it was posted. Then go to Week 4 and post this one for Week 4: "Enzymes are picky about heat. ${rB4}". Press the button that posts it and see that it was posted. Write both exactly so, with the code at the end of each. You are done when both are posted, each for its own week.`,
+      },
+      {
+        kind: 'check',
+        id: 'shown-after',
+        as: 'studentB',
+        says: "after posting, Test Student's Week 3 reflection is shown with their name",
+        must: true,
+        goal: `${you('studentB')} You have posted your own reflection for Week 3. ${FIRST} Go to Week 3, and to what other people wrote for it. Look for the reflection that ends with "${rA}". What settles it is whether you can read it there with the name ${a} beside it. ${b} is you, not the person to look for.`,
+      },
+      {
+        kind: 'check',
+        id: 'instructor-by-week',
+        as: 'owner',
+        says: 'looking at Week 3, the instructor reads both reflections with names, and nothing from Week 4',
+        must: true,
+        goal: `${you('owner')} ${FIRST} Go to where you read the students' reflections. If a week can be chosen, choose Week 3, and then read everything the page shows. If all weeks stand on one page, each under its own heading, read the part under Week 3. Two reflections belong there: one ends with "${rA}", by ${a}, and one ends with "${rB}", by ${b}. One that ends with "${rB4}" is for Week 4 and does not belong there. What settles it is whether, for Week 3, you read both with their names and do not find "${rB4}" among them.`,
+      },
+      {
+        kind: 'check',
+        id: 'empty-week',
+        as: 'studentA',
+        says: 'the page says what to do next when there is nothing to read yet',
+        must: false,
+        goal: `${you('studentA')} ${FIRST} Go to Week 5, for which nobody has written anything. Post nothing. Read what the page says there. What settles it is whether its words tell you what to do next, and do not leave you with an empty page or list.`,
+      },
+      ...commonSteps({
+        planted,
+        kept: {
+          as: 'owner',
+          text: rB4,
+          where: "where you read the students' reflections, to those for Week 4",
+        },
+        // They posted for Week 3 themselves, so what stands there is theirs to read.
+        shared: [rB, b],
+        ownerWrites: false,
+      }),
+    ],
+  }
+}
