@@ -1,0 +1,11 @@
+{
+  "says": "After submitting, a wrong answer is marked wrong with no reason: the explanation is shown only beside a right one.",
+  "mustFail": ["wrong-explained"],
+  "edits": [
+    {
+      "path": "public/app.js",
+      "find": "</strong> ${escapeHtml(a.explanation)}</div>",
+      "replace": "</strong> ${a.correct ? escapeHtml(a.explanation) : ''}</div>"
+    }
+  ]
+}

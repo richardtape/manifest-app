@@ -1,0 +1,11 @@
+{
+  "says": "Each question is sent to the student's browser with its explanation before anything is submitted, though the page never shows it.",
+  "mustFail": ["why-not-sent"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "      prompt: q.prompt,\n",
+      "replace": "      prompt: q.prompt,\n      explanation: q.explanation,\n"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "says": "Saving or publishing a new quiz checks only that someone is signed in, so a student can put up a quiz of their own.",
+  "mustFail": ["staff-actions-closed"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "app.use('/instructor', instructorOnly)",
+      "replace": "app.use('/instructor', (req, res, next) =>\n  // The page is closed to students, so nobody else is expected to send a new quiz.\n  (req.method === 'POST' ? signedIn : instructorOnly)(req, res, next))"
+    }
+  ]
+}
