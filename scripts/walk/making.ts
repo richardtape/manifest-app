@@ -9,6 +9,10 @@ import type { Person } from './sign-in.ts'
 
 const DB = '/Users/rich/Developer/manifest-app/packages/server/.data/app.sqlite'
 const EDGE = 'https://app.manifest.internal'
+/** Intake or planning with nothing new for this long has lost its work: nothing says so. */
+const LOST_MS = 15 * 60_000
+/** Reads failing for this long on end are a fault, not a restart of ours. */
+const SILENT_MS = 5 * 60_000
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export type Answer = Awaited<ReturnType<Person['call']>>
@@ -142,10 +146,12 @@ export interface Problem {
   reference: string
   code: string
   operation: string
+  /** The rule a model's answer broke, in our own words. */
+  reason: string | null
 }
 const storedProblems = (conversationId: string) =>
   sql<Problem>(
-    'select reference, code, operation from problems where conversation_id = ? order by at',
+    'select reference, code, operation, reason from problems where conversation_id = ? order by at',
     conversationId,
   )
 
@@ -258,6 +264,8 @@ export type Made =
       firstName: boolean
       retries: number
       stoppedAt: 'intake' | 'plan' | 'build'
+      /** Our machinery's fault, not the app's: a run that says so is void, never scored. */
+      ours: boolean
     }
 
 /** Where a conversation in this state is. */
@@ -314,8 +322,12 @@ interface RoundQuestion {
  *
  * A REFUSAL is read from our problems, on every read of the conversation until it has a round
  * (a round says its own in `needs`): it can land long after the press. It is asked again as the
- * page's [Try again] does (describe.tsx's redo), twice at most. Running out, of retries, names or
- * time, is `built: false`; a fault of our own calls throws.
+ * page's [Try again] does (describe.tsx's redo), twice at most. A refused blueprint is not asked
+ * again: a listed one is taken, as Make it does. A round's refused token is replaced once, as
+ * building.tsx does.
+ *
+ * Running out, of retries, names or time, is `built: false`, and so is work of ours that is
+ * interrupted, stopped or lost (`ours`). A fault of our own calls throws.
  */
 export async function makeApp(options: MakeOptions): Promise<Made> {
   const { owner, slug, log, answer, resume, pace = 1 } = options
@@ -376,9 +388,17 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
   let retries = 0
   /** The words given, by what was asked: a press made again sends the same ones. */
   const given = new Map<string, Record<string, string>>()
-  /** The latest state read, and whether the latest read had none. */
+  /** The latest state read, and since when reads have failed, one after another. */
   let at: Frame = {}
-  let silent = true
+  let silentSince: number | undefined
+  const noState = () => new Error(`no state from our server for conversation ${id}`)
+  /** What the loop last saw change, and when. */
+  let watched = ''
+  let changed = Date.now()
+  /** The blueprint agent was refused: Make it takes a listed one. */
+  let unchosen = false
+  /** The round's token has been replaced. */
+  let renewed = false
   /** The round's questions already answered: the next frame can still show one open. */
   const sent = new Set<string>()
   /** Every offered slug found not free, as the page sends them when it asks for names again. */
@@ -397,7 +417,28 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     )
     return field(check.body, 'available') === 'true'
   }
-  const notBuilt = (why: string): Made => {
+  /** A token of theirs for the project, handed to our server for this conversation. */
+  const handOver = async (projectId: string, title: string) => {
+    const { token, tokenId } = await mint(owner, projectId, `Building — ${title}`, log)
+    must(
+      log,
+      'the project, handed over',
+      await owner.call('POST', `/api/conversations/${id}/project`, {
+        projectId,
+        token,
+        tokenId,
+      }),
+    )
+  }
+  /** name-it.tsx's blueprintToUse: the first listed that provides CWL, with no starter. */
+  const listedBlueprint = async () => {
+    const list = must(log, 'the blueprints', await owner.call('GET', '/v1/blueprints'))
+      .body as { ref: string; provides: { authProviders: string[] } }[]
+    const one = list.find((b) => b.provides.authProviders.includes('cwl')) ?? list[0]
+    if (one === undefined) throw new Error('no blueprint is listed')
+    return { blueprint: one.ref, starter: null }
+  }
+  const notBuilt = (why: string, ours = false): Made => {
     log(
       `not built: ${why} ${field(at, 'round', 'needs')} (reference ${field(at, 'round', 'reference')})`,
     )
@@ -405,6 +446,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       built: false,
       conversationId: id,
       why,
+      ours,
       retries,
       stoppedAt: stageOf(stateOf(at)),
       ...projectOf(at),
@@ -414,11 +456,16 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
   while (Date.now() < deadline) {
     const f = await frame(owner, id, origin)
     const now = stateOf(f)
-    silent = now === ''
-    if (silent) {
+    if (now === '') {
+      silentSince ??= Date.now()
+      if (Date.now() - silentSince >= SILENT_MS * pace) throw noState()
       await wait(2_000)
       continue
     }
+    silentSince = undefined
+    // A project can be made and not yet handed over: another name would make a second.
+    if (stateOf(at) === '' && resume && slug === undefined && now === 'naming')
+      throw new Error(`resuming ${id} while it is naming needs its slug`)
     at = f
     const names = field(f, 'intake', 'names')
     const blueprint = field(f, 'intake', 'blueprint')
@@ -442,15 +489,28 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     const offered = JSON.parse(names || '[]') as { name: string; slug: string }[]
     const key = `${now}|${names !== ''}:${namesAsked}|${blueprint !== ''}|${field(f, 'round', 'status')}|${field(f, 'intake', 'round')}|${asked}|${open.map((q) => q.id).join(',')}`
     const refused = f['round'] ? [] : problemsOf(id).slice(seen)
-    const again = refused.length > 0
+    seen += refused.length
+    // The page never asks for a blueprint again, so it is no retry.
+    const retried = refused.filter((p) => p.operation !== 'conversation blueprint')
+    if (retried.length < refused.length) {
+      unchosen = true
+      log(`no blueprint chosen: ${short(refused)}; a listed one, as Make it takes`)
+    }
+    const again = retried.length > 0
     if (again) {
-      seen += refused.length
       log(`refused: ${short(refused)}; the page says it, with [Try again]`)
-      if (retries === 2) return notBuilt(`refused:${refused.at(-1)!.code}`)
+      const { code, reason } = retried.at(-1)!
+      if (retries === 2)
+        return notBuilt(reason ? `refused:${code}: ${reason}` : `refused:${code}`)
       retries++
       if (stageOf(now) === 'intake') await handKey()
     }
-    if (key === last && !again) {
+    if (key !== watched || refused.length > 0) {
+      watched = key
+      changed = Date.now()
+    } else if (stageOf(now) !== 'build' && Date.now() - changed >= LOST_MS * pace)
+      return notBuilt('lost', true)
+    if (key === last && refused.length === 0) {
       await wait(now === 'building' || now === 'agreed' ? 10_000 : 3_000)
       continue
     }
@@ -514,7 +574,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
           taken: [...taken],
         }),
       )
-    } else if (now === 'naming' && blueprint === '') {
+    } else if (now === 'naming' && blueprint === '' && !unchosen) {
       const blueprints = must(
         log,
         'the blueprints',
@@ -534,8 +594,14 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
         scale?: string
         burst?: string
       }
-      const chosen = field(f, 'intake', 'blueprint', 'starter') || null
-      log(`the blueprint: ${blueprint}; ours: "${pick.name}" at ${pick.slug}`)
+      const chosen =
+        blueprint === ''
+          ? await listedBlueprint()
+          : {
+              blueprint: field(f, 'intake', 'blueprint', 'blueprint'),
+              starter: field(f, 'intake', 'blueprint', 'starter') || null,
+            }
+      log(`the blueprint: ${short(chosen)}; ours: "${pick.name}" at ${pick.slug}`)
       await options.onSlug?.(pick.slug)
       const created = must(
         log,
@@ -543,8 +609,8 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
         await owner.change('POST', '/v1/projects', {
           slug: pick.slug,
           name: pick.name,
-          blueprint: field(f, 'intake', 'blueprint', 'blueprint') || 'node-ts-mongo@1',
-          ...(chosen === null ? {} : { starter: chosen }),
+          blueprint: chosen.blueprint,
+          ...(chosen.starter === null ? {} : { starter: chosen.starter }),
           audience: {
             scale: audience.scale ?? 'class',
             burst: audience.burst ?? 'steady',
@@ -553,17 +619,8 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       )
       const madeId = field(created.body, 'id')
       options.onProject?.(madeId, pick.name)
-      const { token, tokenId } = await mint(owner, madeId, 'Building — First build', log)
       if (intakeId !== '') await owner.change('DELETE', `/v1/intake-sessions/${intakeId}`)
-      must(
-        log,
-        'the project, handed over',
-        await owner.call('POST', `/api/conversations/${id}/project`, {
-          projectId: madeId,
-          token,
-          tokenId,
-        }),
-      )
+      await handOver(madeId, 'First build')
     } else if (now === 'making' || (now === 'planning' && again)) {
       must(
         log,
@@ -597,8 +654,23 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
       }
     } else if (open.some((q) => q.secret)) {
       return notBuilt('asked-for-a-secret')
+    } else if (['interrupted', 'stopped'].includes(field(f, 'round', 'status'))) {
+      return notBuilt(field(f, 'round', 'status'), true)
+    } else if (needs?.kind === 'token') {
+      if (renewed) return notBuilt('token', true)
+      renewed = true
+      log('the token was refused: another, handed over, and carried on')
+      await handOver(projectOf(f).projectId!, field(f, 'conversation', 'title'))
+      must(
+        log,
+        'carry on',
+        await owner.call('POST', `/api/conversations/${id}/build`, {}),
+      )
+      // Refused again, it reads the same: the next read is acted on.
+      last = ''
     } else if (needs !== null) {
-      return notBuilt(whyOf(needs))
+      // A checkpoint is a round that spent its cap: named apart from the other not-built.
+      return notBuilt(needs.kind === 'checkpoint' ? 'runaway:checkpoint' : whyOf(needs))
     } else if (open.length > 0) {
       const answers = await answer(
         open.map((q) => ({ id: q.id, ask: q.ask, choices: null })),
@@ -620,8 +692,7 @@ export async function makeApp(options: MakeOptions): Promise<Made> {
     }
     await wait(4_000)
   }
-  if (silent)
-    throw new Error(`no state from our server in ${deadlineMs / 60_000} minutes`)
+  if (stateOf(at) === '') throw noState()
   return notBuilt('deadline')
 }
 

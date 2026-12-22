@@ -23,9 +23,15 @@ const same = (name: string, got: unknown, want: unknown) =>
 interface Script {
   starter: string | null
   /** How the first round ends, once its question is dealt with. */
-  ending: 'built' | 'stalled' | 'cannot' | 'secret'
+  ending:
+    'built' | 'stalled' | 'cannot' | 'secret' | 'interrupted' | 'stopped' | 'checkpoint'
   /** A step refused, as the page says it, with [Try again]: which, and how many times. */
-  refuse?: { at: 'describing' | 'questions' | 'planning'; times: number }
+  refuse?: {
+    at: 'describing' | 'questions' | 'planning' | 'blueprint'
+    times: number
+    /** The rule the model's answer broke, as our store keeps it. */
+    reason?: string
+  }
   /** Reads of the conversation before each refusal is kept: 0, at once. */
   lands?: number
   /** Refusals kept against the conversation before this run. */
@@ -34,6 +40,14 @@ interface Script {
   broken?: 'intake' | 'events'
   /** The round never finishes. */
   endless?: boolean
+  /** How many times the round's token is refused before it finishes. */
+  tokenRefused?: number
+  /** The intake answers nothing: its work was lost, with no problem kept. */
+  lost?: boolean
+  /** The conversation is found naming, its names offered: a run stopped there. */
+  naming?: boolean
+  /** Milliseconds after which the conversation can no longer be read. */
+  dropsAfter?: number
   /** No slug given: `makeApp` takes an offered name's. */
   offered?: boolean
   /** The slugs that do not check free. */
@@ -61,12 +75,24 @@ const read = (req: IncomingMessage) =>
 /** The pretend server for one conversation: what it was sent is kept, and it moves only on it. */
 async function pretend(script: Script) {
   const posted: { method: string; path: string; body: unknown; key: boolean }[] = []
-  const row = (code: string) => ({ reference: 'R-1', code, operation: 'conversation' })
+  const row = (code: string) => ({
+    reason: null as string | null,
+    reference: 'R-1',
+    code,
+    operation: 'conversation',
+  })
   const refusals = Array.from({ length: script.old ?? 0 }, () => row('OLD'))
   /** Refusals still to come, and the reads before the one on its way is kept. */
   let toRefuse = script.refuse?.times ?? 0
   let landing: number | undefined
-  const keep = () => refusals.push(row('MODEL_ANSWER_INVALID'))
+  const keep = () =>
+    refusals.push({
+      ...row('MODEL_ANSWER_INVALID'),
+      reason: script.refuse?.reason ?? null,
+      ...(script.refuse?.at === 'blueprint'
+        ? { operation: 'conversation blueprint' }
+        : {}),
+    })
   /** Whether this press is refused. */
   const refusing = (at: string) => {
     if (script.refuse?.at !== at || toRefuse === 0) return false
@@ -75,7 +101,9 @@ async function pretend(script: Script) {
     else keep()
     return true
   }
-  let state = 'describing'
+  let state = script.naming ? 'naming' : 'describing'
+  const began = Date.now()
+  let tokenRefused = script.tokenRefused ?? 0
   const intake: Record<string, unknown> = {
     round: null,
     understood: null,
@@ -83,6 +111,10 @@ async function pretend(script: Script) {
     namesAsked: 0,
     blueprint: null,
     project: null,
+  }
+  if (script.naming) {
+    intake['names'] = NAMES[0]
+    intake['namesAsked'] = 1
   }
   let plan: unknown = null
   /** The project as `createProject` was asked for it. */
@@ -131,7 +163,22 @@ async function pretend(script: Script) {
       if (script.ending === 'secret') return
     } else if (++after === 3) {
       // Until now the frame still showed the question unanswered.
-      if (script.ending === 'stalled')
+      if (tokenRefused > 0) {
+        tokenRefused--
+        round = {
+          ...ROUND,
+          status: 'needs-you',
+          needs: { kind: 'token' },
+        }
+      } else if (script.ending === 'checkpoint')
+        round = {
+          ...ROUND,
+          status: 'needs-you',
+          needs: { kind: 'checkpoint', capUsd: 2, monthLeftUsd: 5 },
+        }
+      else if (script.ending === 'interrupted' || script.ending === 'stopped')
+        round = { ...ROUND, status: script.ending }
+      else if (script.ending === 'stalled')
         round = {
           ...ROUND,
           status: 'needs-you',
@@ -194,11 +241,16 @@ async function pretend(script: Script) {
         res.writeHead(204)
         return res.end()
       case 'GET /api/conversations/c1/events': {
-        if (script.broken === 'events') return json(500, { error: { code: 'INTERNAL' } })
+        if (
+          script.broken === 'events' ||
+          Date.now() - began >= (script.dropsAfter ?? Infinity)
+        )
+          return json(500, { error: { code: 'INTERNAL' } })
         move()
         const frame = {
           conversation: {
             id: 'c1',
+            title: 'First build',
             state,
             projectId: intake['project'] === null ? null : PROJECT,
           },
@@ -211,6 +263,7 @@ async function pretend(script: Script) {
       }
       case 'POST /api/conversations/c1/intake':
         if (script.broken === 'intake') return json(500, { error: { code: 'INTERNAL' } })
+        if (script.lost) return json(202, {})
         if (refusing(state)) return json(202, {})
         if (state === 'describing') {
           state = 'questions'
@@ -232,8 +285,13 @@ async function pretend(script: Script) {
         intake['namesAsked'] = (intake['namesAsked'] as number) + 1
         return json(202, {})
       case 'GET /v1/blueprints':
-        return json(200, [{ ref: 'node-ts-mongo@1' }])
+        // As ours: the first listed is a fixture with no CWL sign-in.
+        return json(200, [
+          { ref: 'fixture@1', provides: { authProviders: [] } },
+          { ref: 'node-ts-mongo@1', provides: { authProviders: ['cwl'] } },
+        ])
       case 'POST /api/conversations/c1/blueprint':
+        if (refusing('blueprint')) return json(202, {})
         intake['blueprint'] = {
           blueprint: 'node-ts-mongo@1',
           starter: script.starter,
@@ -246,6 +304,11 @@ async function pretend(script: Script) {
       case `POST /v1/projects/${PROJECT}/tokens`:
         return json(201, { secret: 't', token: { id: 't1' } })
       case 'POST /api/conversations/c1/project':
+        // A token handed over for a project already tied moves nothing.
+        if (intake['project'] !== null) {
+          res.writeHead(204)
+          return res.end()
+        }
         state = 'making'
         intake['project'] = {
           id: PROJECT,
@@ -269,6 +332,14 @@ async function pretend(script: Script) {
       case 'POST /api/conversations/c1/plan/agree':
         state = 'building'
         round = ROUND
+        return json(202, {})
+      case 'POST /api/conversations/c1/build':
+        // Refused again before any read saw it working, or carried on.
+        if (tokenRefused > 0) tokenRefused--
+        else {
+          round = ROUND
+          after = 0
+        }
         return json(202, {})
       case 'POST /api/conversations/c1/answers':
         answered = true
@@ -301,7 +372,10 @@ async function pretend(script: Script) {
 }
 
 /** `makeApp` against one script, its answers naming the question each is for. */
-async function run(script: Script, more: { resume?: string; deadlineMs?: number } = {}) {
+async function run(
+  script: Script,
+  more: { resume?: string; deadlineMs?: number; pace?: number } = {},
+) {
   const server = await pretend(script)
   const asked: Question[][] = []
   const heard: string[] = []
@@ -432,6 +506,7 @@ same('a round that needs them is not built, and says why', stalled.made, {
   conversationId: 'c1',
   projectId: PROJECT,
   why: 'stalled:quiet',
+  ours: false,
   starter: 'reflections',
   slug: 'making-self-test',
   firstName: false,
@@ -445,6 +520,7 @@ same('a secret is not ours to answer', secret.made, {
   conversationId: 'c1',
   projectId: PROJECT,
   why: 'asked-for-a-secret',
+  ours: false,
   starter: null,
   slug: 'making-self-test',
   firstName: false,
@@ -501,6 +577,7 @@ same('names run out after two rounds: not built, and says so', none.made, {
   conversationId: 'c1',
   projectId: null,
   why: 'no-free-name',
+  ours: false,
   starter: null,
   slug: null,
   firstName: false,
@@ -591,6 +668,7 @@ same('a third refusal is not built, and says its code', thrice.made, {
   conversationId: 'c1',
   projectId: null,
   why: 'refused:MODEL_ANSWER_INVALID',
+  ours: false,
   starter: null,
   slug: null,
   firstName: false,
@@ -642,6 +720,7 @@ same('the deadline is an outcome, with what was made', endless.made, {
   conversationId: 'c1',
   projectId: PROJECT,
   why: 'deadline',
+  ours: false,
   starter: 'reflections',
   slug: 'making-self-test',
   firstName: false,
@@ -662,6 +741,120 @@ report.check(
   'a server that never says the state throws, not a deadline',
   outcome(silent).includes('no state'),
   outcome(silent),
+)
+
+// ---- our faults, and what the page does ----
+
+const short_ = (r: Awaited<ReturnType<typeof run>>) =>
+  'error' in r.made
+    ? r.made.error
+    : r.made.built
+      ? { built: true, retries: r.made.retries, starter: r.made.starter }
+      : {
+          why: r.made.why,
+          ours: r.made.ours,
+          at: r.made.stoppedAt,
+          retries: r.made.retries,
+        }
+
+for (const ending of ['interrupted', 'stopped'] as const)
+  same(
+    `a round ${ending} is our fault, and ends at once`,
+    short_(await run({ starter: null, ending })),
+    { why: ending, ours: true, at: 'build', retries: 0 },
+  )
+same(
+  'intake that never moves is lost',
+  short_(await run({ starter: null, ending: 'built', lost: true }, { pace: 0.001 })),
+  { why: 'lost', ours: true, at: 'intake', retries: 0 },
+)
+
+const fallen = await run({
+  starter: 'reflections',
+  ending: 'built',
+  refuse: { at: 'blueprint', times: 1 },
+})
+same(
+  'a refused blueprint: the first that provides CWL, no starter, no retry',
+  [
+    short_(fallen),
+    fallen
+      .bodies('/v1/projects')
+      .map((b) => b as { blueprint: string; starter?: string })
+      .map((b) => [b.blueprint, 'starter' in b]),
+    count(fallen, '/api/conversations/c1/blueprint'),
+  ],
+  [{ built: true, retries: 0, starter: null }, [['node-ts-mongo@1', false]], 1],
+)
+
+const BUILD = '/api/conversations/c1/build'
+const HANDED = '/api/conversations/c1/project'
+const renewed = await run({ starter: null, ending: 'built', tokenRefused: 1 })
+same(
+  'a refused token: another minted, handed over and carried on',
+  [
+    short_(renewed),
+    count(renewed, `/v1/projects/${PROJECT}/tokens`),
+    renewed.bodies(HANDED).map((b) => (b as { projectId: string }).projectId),
+    renewed.bodies(BUILD),
+  ],
+  [{ built: true, retries: 0, starter: null }, 2, [PROJECT, PROJECT], [{}]],
+)
+const refusedAgain = await run({ starter: null, ending: 'built', tokenRefused: 2 })
+same(
+  'a token refused twice is our fault',
+  [short_(refusedAgain), count(refusedAgain, BUILD)],
+  [{ why: 'token', ours: true, at: 'build', retries: 0 }, 1],
+)
+
+const midway = await run(
+  { starter: null, ending: 'built', naming: true, offered: true },
+  { resume: 'c1' },
+)
+same(
+  'a resume while naming needs a slug, and makes no project',
+  [
+    'error' in midway.made && midway.made.error.includes('slug'),
+    count(midway, '/v1/projects'),
+  ],
+  [true, 0],
+)
+
+same(
+  'one failed read at the deadline is the deadline, not a fault',
+  short_(
+    await run(
+      { starter: null, ending: 'built', endless: true, dropsAfter: 500 },
+      { deadlineMs: 600 },
+    ),
+  ),
+  { why: 'deadline', ours: false, at: 'build', retries: 0 },
+)
+const from = Date.now()
+const cut = await run(
+  { starter: null, ending: 'built', endless: true, dropsAfter: 200 },
+  { pace: 0.001 },
+)
+report.check(
+  'reads failing for a long stretch throw, before the deadline',
+  outcome(cut).includes('no state') && Date.now() - from < 2_000,
+  outcome(cut),
+)
+
+same(
+  'a checkpoint is a runaway, and the app’s own',
+  short_(await run({ starter: null, ending: 'checkpoint' })),
+  { why: 'runaway:checkpoint', ours: false, at: 'build', retries: 0 },
+)
+const broke = await run({
+  starter: null,
+  ending: 'built',
+  refuse: { at: 'describing', times: 3, reason: 'an address twice' },
+})
+same(
+  'a refusal with a reason says the rule that was broken',
+  outcome(broke),
+  'refused:MODEL_ANSWER_INVALID: an address twice',
 )
 
 // ---- removing the project ----

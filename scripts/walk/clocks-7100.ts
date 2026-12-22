@@ -180,11 +180,13 @@ async function make(
 ) {
   const owner = await as('instructor')
   const resumed = resume ? state().making : undefined
+  // A run stopped before its handover is resumed at the slug it began with.
+  const at = slug ?? (resumed === undefined ? undefined : state().slug)
   let planned = false
   const made = await makeApp({
     owner,
     app: APP,
-    ...(slug === undefined ? {} : { slug }),
+    ...(at === undefined ? {} : { slug: at }),
     words: words ?? WORDS,
     ...(resumed === undefined ? {} : { resume: resumed }),
     answer: async (questions) =>
@@ -198,7 +200,16 @@ async function make(
         ]),
       ),
     log,
-    onConversation: (id) => save({ started: new Date().toISOString(), making: id }),
+    // The slug as this run has it, never a run before's: an absent one is left out.
+    onConversation: (id) =>
+      writeFileSync(
+        STATE,
+        JSON.stringify(
+          { ...state(), started: new Date().toISOString(), making: id, slug: at },
+          null,
+          2,
+        ),
+      ),
     onSlug: (chosen) => save({ slug: chosen }),
     onProject: (projectId, name) => save({ projectId, name }),
     onPlan: (said) => {
