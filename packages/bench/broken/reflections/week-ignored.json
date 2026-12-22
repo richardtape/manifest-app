@@ -1,0 +1,11 @@
+{
+  "says": "On the instructor's page the week is ignored: under each week's heading stand the reflections of every week.",
+  "mustFail": ["instructor-by-week"],
+  "edits": [
+    {
+      "path": "public/instructor.js",
+      "find": "for (const item of items) {",
+      "replace": "for (const item of reflections) {"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "says": "The staff check guards the instructor's page but not the address its reflections come from, which answers anyone.",
+  "mustFail": ["signed-out-refused", "staff-pages-closed"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "app.use('/instructor', staffOnly)",
+      "replace": "app.get('/instructor', staffOnly)"
+    }
+  ]
+}

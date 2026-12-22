@@ -1,0 +1,11 @@
+{
+  "says": "Everyone's reflections are always sent to a student's browser, and only the page hides them until the student has posted.",
+  "mustFail": ["not-sent-before"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "      // Sent only to someone who has posted for this same week.\n      const classmates = posted\n        ? await reflections\n            .find(\n              { week: reading.week, puid: { $ne: req.reflectionUser.puid } },\n              { projection: { _id: 0, puid: 0, week: 0 } },\n            )\n            .sort({ createdAt: 1 })\n            .toArray()\n        : []\n",
+      "replace": "      const classmates = await reflections\n        .find(\n          { week: reading.week, puid: { $ne: req.reflectionUser.puid } },\n          { projection: { _id: 0, puid: 0, week: 0 } },\n        )\n        .sort({ createdAt: 1 })\n        .toArray()\n"
+    }
+  ]
+}

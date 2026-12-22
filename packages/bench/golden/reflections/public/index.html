@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekly reading reflections</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">Weekly reading reflections</a>
+      <nav><a id="instructor-link" href="/instructor" hidden>Instructor view</a><a href="/auth/logout">Sign out</a></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <p class="eyebrow">Before seminar</p>
+      <h1>Read, reflect, and prepare</h1>
+      <p>Post a short reflection on this week’s reading. After you post, you can read your classmates’ reflections for that week.</p>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    <section id="signed-out" class="panel" hidden>
+      <h2>Sign in to continue</h2>
+      <p>Use your CWL account to see the readings and post reflections.</p>
+      <a class="button" href="/login">Sign in with CWL</a>
+    </section>
+    <section id="weeks" class="weeks" aria-label="Weekly readings"></section>
+  </main>
+  <footer><div class="wrap">Your reflections are shared with classmates for that week after you post.</div></footer>
+</body>
+</html>

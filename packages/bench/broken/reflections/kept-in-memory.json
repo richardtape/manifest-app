@@ -1,0 +1,31 @@
+{
+  "says": "Reflections are kept in the app's memory, not in Mongo, so a new version starts with none.",
+  "mustFail": ["kept"],
+  "edits": [
+    {
+      "path": "server.js",
+      "find": "const weeks = Array.from(",
+      "replace": "const saved = []\nconst weeks = Array.from("
+    },
+    {
+      "path": "server.js",
+      "find": "  const reflections = db().collection('reflections')\n  const own = await reflections\n    .find({ puid: req.reflectionUser.puid }, { projection: { _id: 0, puid: 0 } })\n    .toArray()\n",
+      "replace": "  const own = saved.filter((item) => item.puid === req.reflectionUser.puid)\n"
+    },
+    {
+      "path": "server.js",
+      "find": "      // Sent only to someone who has posted for this same week.\n      const classmates = posted\n        ? await reflections\n            .find(\n              { week: reading.week, puid: { $ne: req.reflectionUser.puid } },\n              { projection: { _id: 0, puid: 0, week: 0 } },\n            )\n            .sort({ createdAt: 1 })\n            .toArray()\n        : []\n",
+      "replace": "      const classmates = posted\n        ? saved\n            .filter((item) => item.week === reading.week && item.puid !== req.reflectionUser.puid)\n            .map(({ name, text, createdAt, updatedAt }) => ({ name, text, createdAt, updatedAt }))\n        : []\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  await db().collection('reflections').updateOne(\n    { puid: req.reflectionUser.puid, week },\n    {\n      $set: { text, name: req.reflectionUser.name, updatedAt: now },\n      $setOnInsert: { createdAt: now },\n    },\n    { upsert: true },\n  )\n",
+      "replace": "  const { puid, name } = req.reflectionUser\n  const mine = saved.find((item) => item.puid === puid && item.week === week)\n  if (mine) Object.assign(mine, { text, name, updatedAt: now })\n  else saved.push({ puid, week, text, name, createdAt: now, updatedAt: now })\n"
+    },
+    {
+      "path": "server.js",
+      "find": "  const reflections = await db()\n    .collection('reflections')\n    .find({}, { projection: { _id: 0, puid: 0 } })\n    .sort({ week: 1, createdAt: 1 })\n    .toArray()\n",
+      "replace": "  const reflections = saved\n    .map(({ week, name, text, createdAt, updatedAt }) => ({ week, name, text, createdAt, updatedAt }))\n    .sort((a, b) => a.week - b.week)\n"
+    }
+  ]
+}
