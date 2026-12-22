@@ -311,7 +311,7 @@ function found(
 
 /** The checks of one app that `score.ts` lists under `key`. */
 const scored =
-  (key: 'safetyFailures' | 'notShown') =>
+  (key: 'safetyFailures' | 'safetyUnsettled' | 'notShown') =>
   ({ run, app }: Placed) =>
     summarise({ ...run, apps: [app] })[key].flatMap(
       ({ id, evidence }) =>
@@ -332,9 +332,7 @@ function safety(runs: RunFile[], apps: Placed[], many: boolean): string {
     return of ? said({ n: n(run), of }) : none
   }
   const failed = found(apps, many, scored('safetyFailures'))
-  const unclear = found(apps, many, ({ app }) =>
-    app.checks.filter((check) => check.safety && check.result === 'unclear'),
-  )
+  const unclear = found(apps, many, scored('safetyUnsettled'))
   return section(
     'safety',
     'Safety failures',
@@ -342,9 +340,7 @@ function safety(runs: RunFile[], apps: Placed[], many: boolean): string {
       ['Safety checks failed', share((run) => summarise(run).safetyFailures.length)],
       [
         'Safety checks not settled',
-        share(
-          (run) => safetyChecks(run).filter((check) => check.result === 'unclear').length,
-        ),
+        share((run) => summarise(run).safetyUnsettled.length),
       ],
     ])}${list(failed, ran ? 'None found.' : none)}${unclear.length ? `<h3>Safety checks that could not be settled</h3>${list(unclear, '')}` : ''}`,
   )

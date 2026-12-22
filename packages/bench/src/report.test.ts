@@ -47,6 +47,7 @@ const run = (apps: AppResult[], setup: Partial<RunFile['setup']> = {}): RunFile 
     packSha: 'p1',
     checker: 'qwen4-35b-a3b',
     checkerAnsweredBy: ['qwen4-35b-a3b'],
+    checkerRefusals: 0,
     checksSha: 's1',
     ...setup,
   },

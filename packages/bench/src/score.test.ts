@@ -123,6 +123,22 @@ describe('summarise', () => {
     expect(summary.safetyFailures.map((one) => one.id)).toEqual(['s'])
   })
 
+  it('counts a safety check never reached as not settled, not as a failure', () => {
+    const safe = (id: string, result: CheckResult['result'], evidence = 'e') =>
+      check({ id, safety: true, result, evidence })
+    const checks = [
+      safe('leak', 'fail'),
+      safe('unreached', 'fail', 'not reached: post (it ended fail: x)'),
+      safe('unsure', 'unclear'),
+      safe('held', 'pass'),
+    ]
+    const summary = summarise(run([app({ checks })]))
+    expect(summary.safetyFailures.map((one) => one.id)).toEqual(['leak'])
+    expect(summary.safetyUnsettled.map((one) => one.id)).toEqual(['unreached', 'unsure'])
+    // It still fails its app.
+    expect(works(app({ checks: [checks[1]!] }))).toBe(false)
+  })
+
   it('lists unclear must checks, and fails quoting what no page showed', () => {
     const summary = summarise(
       run([

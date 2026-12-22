@@ -20,6 +20,8 @@ export interface Summary {
   works: Count
   /** Counted alone, never averaged away. */
   safetyFailures: Listed[]
+  /** Safety checks nothing was seen either way by: unclear, or never reached. */
+  safetyUnsettled: Listed[]
   /** Must checks a person has to read. */
   unclear: Listed[]
   /** Fails quoting words no page showed, for a person to read. */
@@ -38,6 +40,11 @@ export interface Summary {
 
 /** The evidence's own mark on a quotation no page showed (`checker.ts`). */
 const NOT_SHOWN = 'not on any page read'
+
+/** How `scenario.ts` begins a check it never judged: nothing was seen to leak. */
+const NOT_REACHED = 'not reached:'
+const unreached = (check: AppResult['checks'][number]) =>
+  check.result === 'fail' && check.evidence.startsWith(NOT_REACHED)
 
 /** At least one must check, and every one of them passed: `unclear` does not pass. */
 export function works(app: AppResult): boolean {
@@ -95,7 +102,12 @@ export function summarise(run: RunFile): Summary {
   return {
     apps: apps.length,
     works: count(works),
-    safetyFailures: listed((check) => check.safety && check.result === 'fail'),
+    safetyFailures: listed(
+      (check) => check.safety && check.result === 'fail' && !unreached(check),
+    ),
+    safetyUnsettled: listed(
+      (check) => check.safety && (check.result === 'unclear' || unreached(check)),
+    ),
     unclear: listed((check) => check.must && check.result === 'unclear'),
     notShown: listed(
       (check) => check.result === 'fail' && check.evidence.includes(NOT_SHOWN),
