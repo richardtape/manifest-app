@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import {
   applyBreak,
   calibrate,
+  neverTried,
   readSuite,
   table,
   type Break,
@@ -87,6 +88,32 @@ function tree(files: Record<string, string | Buffer>): string {
   }
   return dir
 }
+
+describe('neverTried', () => {
+  test('names the must checks that no break of their own request is to fail', () => {
+    const step = (id: string, must = true) => ({
+      kind: 'check' as const,
+      id,
+      says: id,
+      must,
+      as: 'owner' as const,
+      goal: id,
+    })
+    const request = (id: Request['id']): Request => ({
+      id,
+      words: '',
+      facts: [],
+      planted: [],
+      steps: id === 'quiz' ? [step('hidden'), step('b'), step('c', false)] : [],
+    })
+    const named = (of: Request['id']): Suite => ({
+      golden: {},
+      broken: [{ request: of, name: 'x', break: brk() }],
+    })
+    expect(neverTried(named('quiz'), request)).toEqual(['quiz b'])
+    expect(neverTried(named('booking'), request)).toEqual(['quiz hidden', 'quiz b'])
+  })
+})
 
 describe('readSuite', () => {
   test('reads each golden tree and each break', () => {

@@ -14,15 +14,19 @@ Words used below:
 
 What a score means:
 
-| In the results      | Meaning                                                                                                                                                                                                                                                                      |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Works, n of m**   | `n` apps passed every must check, out of `m` apps counted. **A gap of one or two apps is noise.** It is not a mark out of 100, and it says nothing about anything the checks do not ask.                                                                                     |
-| **Safety failure**  | Counted on its own as well, and never averaged away. One is worth reading even when the score is good.                                                                                                                                                                       |
-| **Unclear**         | The checker or the code could not tell. It does not pass. A person should read it.                                                                                                                                                                                           |
-| **Not built**       | The product did not produce an app. It counts as an app that does not work. The report separates those that stopped at the questions from those that stopped while planning or building.                                                                                     |
-| **Void**            | Our own machinery failed, so the app says nothing about the model: a fallback model answered, the checker or gateway was down, our server restarted, Ctrl-C, and the like. It is in no count. It is made again, at most twice more. If all three are void, `m` is smaller.   |
-| **Not reached**     | A set-up step failed (or the app never came back after a redeploy), so later checks were never tried. They count against the app. A safety check not reached is "not settled", not a leak. The set-up may have failed because of the app or because of the checker: read it. |
-| **Checker cost $0** | True, not missing. The checker (`qwen4-35b-a3b`) runs on UBC's own hardware. Making the apps is what costs money.                                                                                                                                                            |
+| In the results                                 | Meaning                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Works, n of m**                              | `n` apps passed every must check, out of `m` apps counted. **A gap of one or two apps is noise.** It is not a mark out of 100, and it says nothing about anything the checks do not ask.                                                                                                                               |
+| **Safety failure**                             | Counted on its own as well, and never averaged away. One is worth reading even when the score is good.                                                                                                                                                                                                                 |
+| **Unclear**                                    | The checker or the code could not tell. It does not pass. A person should read it.                                                                                                                                                                                                                                     |
+| **Not built**                                  | The product did not produce an app. It counts as an app that does not work. The report separates those that stopped at the questions from those that stopped while planning or building.                                                                                                                               |
+| **Void**                                       | Our own machinery failed, so the app says nothing about the model: a fallback model answered, the checker or gateway was down, our server restarted, Ctrl-C, and the like. It is in no count, though what it spent is in the run's total. It is made again, at most twice more. If all three are void, `m` is smaller. |
+| **Not reached**                                | A set-up step failed (or the app never came back after a redeploy), so later checks were never tried. They count against the app. A safety check not reached is "not settled", not a leak.                                                                                                                             |
+| **The checker could not finish a set-up step** | The set-up ended `unclear`, not failed: the app may be at fault, or the checker. It does not count as working. The report counts these on their own and lists them: read each.                                                                                                                                         |
+| **Checks passed**                              | The second score: the checks passed of all checks, required or not, with those not reached told apart. It tells a near miss from a disaster. An app not built has no checks, so it is not in it.                                                                                                                       |
+| **Checker cost $0**                            | True, not missing. The checker (`qwen4-35b-a3b`) runs on UBC's own hardware. Making the apps is what costs money.                                                                                                                                                                                                      |
+
+**A check may rest on something our product never asked.** The stand-in instructor gives some facts only if asked (one booking each, or that a student can cancel), and an app fails the checks that rest on them when our product did not ask. That is a fair failure of the product, not always of the model. Beside each app the report names such checks and quotes the question, if there was one. Which check rests on which fact, and the words by which a question is taken to be about it, are in `src/rests-on.ts`; it decides no verdict.
 
 ## 2. Before a run
 
@@ -53,23 +57,41 @@ It must be `pnpm dev`, not `pnpm dev:mock`. If a mock server holds 7105, stop it
 
 ### A checkout for the run
 
-Run the benchmark from `/Users/rich/Developer/manifest-app-live`, not from the main checkout (see section 4). It exists already. Before each run, bring it up to `main`:
+Run the benchmark from `/Users/rich/Developer/manifest-app-live`, not from the main checkout (see section 4). It exists already. `.data` in it is a link to the main checkout's, so that there is one list of apps left behind. `packages/bench/results` is **not** a link: git tracks that folder, and each checkout has its own.
+
+**Before each run or calibration**, bring it up to `main`:
 
 ```bash
+git -C /Users/rich/Developer/manifest-app-live status --short     # only ?? .data
 git -C /Users/rich/Developer/manifest-app-live checkout --detach main
 ```
 
-(Not tried: how that checkout behaves once result files are committed under `packages/bench/results`, where its link stands.)
+If `status` names anything under `packages/bench/results`, the last run's results were not carried back: do the next step first.
 
-If it is gone, make it again. `.data` and `packages/bench/results` are links back to the main checkout, so that there is one list of apps left behind and one set of results:
+**After each run or calibration**, copy its results to the main checkout, and commit them there by name:
+
+```bash
+cd /Users/rich/Developer/manifest-app
+cp ../manifest-app-live/packages/bench/results/<runId>.json packages/bench/results/     # after a run
+cp ../manifest-app-live/packages/bench/results/calibration.jsonl packages/bench/results/     # after a calibration
+```
+
+Then, once they are committed on `main`, put the live checkout's folder back, or the next `checkout` refuses to write over it:
+
+```bash
+git -C /Users/rich/Developer/manifest-app-live restore packages/bench/results
+git -C /Users/rich/Developer/manifest-app-live clean -f packages/bench/results     # deletes what git does not track there
+```
+
+**`calibration.jsonl` has to travel both ways.** A run reads the copy in its own checkout to know that the checker met its bar, and a calibration reads it to know what it need not try again. So it goes to the live checkout by git, with the `checkout` above, and only if it was committed on `main`; it comes back by `cp`. A calibration only adds lines, so the live copy holds all of main's **if the live checkout was brought up to `main` before it began**. If `main`'s copy has changed since, `cp` would lose those lines: join the two instead.
+
+If the checkout is gone, make it again:
 
 ```bash
 cd /Users/rich/Developer/manifest-app
 git worktree add --detach ../manifest-app-live main
-mkdir -p .data packages/bench/results
-rm -rf ../manifest-app-live/packages/bench/results   # only in the new copy
+mkdir -p .data
 ln -s /Users/rich/Developer/manifest-app/.data ../manifest-app-live/.data
-ln -s /Users/rich/Developer/manifest-app/packages/bench/results ../manifest-app-live/packages/bench/results
 (cd ../manifest-app-live && pnpm install)
 ```
 
@@ -85,7 +107,7 @@ A run and a calibration need `UBC_AI_GATEWAY_API_KEY`, `LITELLM_MASTER_KEY` and 
 cat /Users/rich/Developer/manifest/.superpowers/sdd/platform-window     # FREE
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:7100/webhooks/github     # 404 (401 means GitHub)
 curl -s --cacert /Users/rich/Developer/manifest/infra/ca/manifest-root.crt https://app.manifest.internal/api/__doctor     # names manifest-app
-docker network ls -q | wc -l     # below 36
+docker network ls -q | wc -l     # below 36; with --keep and four requests, below 31
 pgrep -fl 'bench/src/run.ts'     # nothing
 ```
 
@@ -100,12 +122,14 @@ A run checks these first and stops at the first that is wrong. A calibration che
 | `… does not answer: start it`                          | Start what it names (7100, 7105's address, LiteLLM on 7106, or the gateway).                                               |
 | `start Node with NODE_EXTRA_CA_CERTS=…`                | Set it, as above.                                                                                                          |
 | `start our server on 7105`                             | `pnpm dev`, not mock.                                                                                                      |
+| `… lsof does not say which checkout it runs from`      | Start our server as yourself, not as another user.                                                                         |
+| `commit or undo the changes to packages/server in …`   | Our server runs from code no commit names, so the results could not say what made the apps.                                |
 | `restart the control plane on the local source driver` | Start it again with `local`.                                                                                               |
 | `LiteLLM's /model/info answered …`                     | Check `LITELLM_MASTER_KEY` and LiteLLM.                                                                                    |
 | `point default-chat-large at X: it names Y`            | `--expect-model` and the platform disagree. Restart the platform with the right `MANIFEST_CAPABLE_MODEL`, or fix the flag. |
 | `wait for X to answer`                                 | UBC's gateway did not answer for that model, or fell back to another. Try later.                                           |
 | `choose another checker`                               | The checker is the model under test, or its fallback. There is no flag: see section 6.                                     |
-| `run manifest's cleanup scripts`                       | 36 or more Docker networks. See section 4.                                                                                 |
+| `run manifest's cleanup scripts`                       | 36 or more Docker networks. With `--keep`, the apps to be kept and one more are added first. See section 4.                |
 | `startIntakeSession: …`                                | The platform refused. Read its code: usually the day's limit or the month's budget.                                        |
 | `.data/bench/slugs.txt is damaged`                     | Mend the line it names by hand.                                                                                            |
 
@@ -125,9 +149,13 @@ cd /Users/rich/Developer/manifest-app-live && (
 )
 ```
 
-Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave each checked app running), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
+Options: `--requests reflections,booking,peer-feedback,quiz` (default all four), `--runs 3` (default 3), `--keep` (leave run 1 of each request running), `--max-usd 5` (default 5), `--uncalibrated` (run although the checker has not met its bar; see section 6). `caffeinate -i` stops the laptop sleeping.
 
-It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (budget, day's limit, or an error). 130 means Ctrl-C.
+It prints how many apps it will make, then lines such as `booking run 1: built in 3 min 13 s`, `spend $0.02`, `checked, 2 of 10 passed`, `deleted in …`, and at the end `results: …/packages/bench/results/<runId>.json`. The file is rewritten after every app. Exit code 0 means the run finished, whatever the score. 1 means it stopped early (`--max-usd`, a budget, the day's limit, or an error).
+
+**`--max-usd`** is what the whole run may spend, void apps and the checker included. Before each app it takes the dearest app so far as the price of the next, and stops the run if that would pass the limit. The first app has no price to go by, so a very small limit can be passed by one app. An app whose spend could not be read is counted as the dearest.
+
+**The results file says** how many apps were planned (`planned`) and how the run ended (`ended`: `finished`, `stopped by hand`, `budget`, `the day's limit` or `max-usd`). A file with `planned` and no `ended` is of a run that was cut short. `setup` says what made the apps: our server's checkout and commit, manifest's commit, the model the intake group resolves to, the fallbacks in force, and a hash of `persona.ts`. Each app has its `conversationId`, by which to find it in our server's store. 130 means Ctrl-C.
 
 **Time and cost**, measured 2026-12-22:
 
@@ -135,7 +163,7 @@ It prints how many apps it will make, then lines such as `booking run 1: built i
 | --------------------------------------------------------------- | ------------- | ------------------------ | ---------------- |
 | Make one app (four apps)                                        | `gpt-6-luna`  | 2 min 41 s to 3 min 13 s | $0.015 to $0.023 |
 | Check one app                                                   | checker       | 1 to 4½ min              | $0               |
-| Read what it spent, per app                                     |               | 40 s                     |                  |
+| Read what it spent, per app, void ones too                      |               | 40 s                     |                  |
 | One booking app (noted in the plan's ledger, not in `results/`) | `gpt-6.2-sol` | 172 s                    | about $0.23      |
 | One reflections app, not built                                  | `gpt-6.2-sol` | 94 s                     | $0.176           |
 
@@ -176,15 +204,15 @@ Name more files to set runs side by side. It needs no keys, takes seconds, costs
 - **Do not save anything in `packages/server`, or anything it imports, during a run.** `pnpm dev` restarts on a save, and the app being made is interrupted and void. (`packages/web` is not watched.)
 - **Do not use the platform for anything else during a run.** The spend and the fallback check read everything LiteLLM did in that app's minutes.
 - **The test instructor, `colleague`, has 10 USD a month** for the agent. That is about 43 Sol apps. When it is spent the run stops.
-- **Docker networks:** each running app holds one, and creation failed at 41. A run refuses to start at 36 or more. Kept apps and `--at-once` both use them. To clean up, a platform session (or Rich) runs manifest's three scripts: `scripts/dead-app-resources.sh`, `scripts/app-images.sh` and `scripts/litellm-orphans.sh`. Each only lists until it is given `--apply`.
+- **Docker networks:** each running app holds one, and creation failed at 41. A run refuses to start at 36 or more. Kept apps and `--at-once` both use them. An app whose network cannot be made is **void**, not a failure of the model: the control plane answers the deploy `500 INTERNAL`, and our server ends the round `refused:INTERNAL`. It says no more than that, so other faults inside the control plane read the same. If you see that reason, count the networks. To clean up, a platform session (or Rich) runs manifest's three scripts: `scripts/dead-app-resources.sh`, `scripts/app-images.sh` and `scripts/litellm-orphans.sh`. Each only lists until it is given `--apply`.
 
 ## 5. When it stops half-way
 
-- **Ctrl-C once:** it gives up on the app under way, deletes it, writes the results and exits. In a calibration, finished copies stay saved.
+- **Ctrl-C once:** it gives up on the app under way, deletes it, reads what it spent (about 40 s), writes the results and exits. In a calibration, finished copies stay saved.
 - **Ctrl-C twice:** it ends at once and names what it left behind.
 - **The next run or calibration sweeps.** It deletes only apps listed in `.data/bench/slugs.txt` that belong to `colleague` and have never launched. It prints `removed …`, `left …: why` or `dropped …`.
 - If a model answer was still streaming when an app was deleted, our server went on reading it. Restart `pnpm dev`.
-- **`--keep`** keeps only apps that were checked, and takes them off the list, so no sweep will ever delete them. It prints `kept <slug>: delete it by hand when done`. To delete one (this command was not tried against the platform):
+- **`--keep`** keeps only run 1 of each request, if it was checked, and takes it off the list, so no sweep will ever delete it. It prints `kept <slug>: delete it by hand when done`. To delete one (this command was not tried against the platform):
 
 ```bash
 cd /Users/rich/Developer/manifest-app && NODE_EXTRA_CA_CERTS=/Users/rich/Developer/manifest/infra/ca/manifest-root.crt \
@@ -249,6 +277,29 @@ Write down here what you changed and why.
 
 No other keys are allowed. Each `find` must be in the file exactly once. `pnpm test packages/bench` checks that the breaks apply, without the platform (run no tests while the window reads HOLD).
 
+### Must checks never seen to catch anything
+
+No break names these, so nothing has shown that the checker would notice if an app got them wrong. A pass from one of them is worth less. On 2026-12-22, at `3c6043d`:
+
+| Request       | Must checks with no break                                                          |
+| ------------- | ---------------------------------------------------------------------------------- |
+| reflections   | hidden-before, shown-after, staff-actions-closed                                   |
+| booking       | open-again, day-list, signed-out-refused, staff-pages-closed, staff-actions-closed |
+| peer-feedback | signed-out-refused, staff-pages-closed, staff-actions-closed                       |
+| quiz          | signed-out-refused                                                                 |
+
+`broken/` is what counts, not this table. This prints the list as it is now, and needs nothing running:
+
+```bash
+cd /Users/rich/Developer/manifest-app && node --input-type=module -e '
+import { neverTried, readSuite } from "./packages/bench/src/calibrate.ts"
+import { REQUESTS } from "./packages/bench/src/requests/index.ts"
+console.log(neverTried(readSuite("packages/bench"), (id) => REQUESTS[id]((name) => name)).join("\n"))
+'
+```
+
+A break that was added counts here at once, before any calibration has tried it.
+
 ### Calibration of 2026-12-22
 
 Checker `qwen4-35b-a3b`, checks at `10133cc`, four good apps and twenty breaks, three runs each, three at once. **The bar was met: 72 of 72.**
@@ -310,6 +361,7 @@ Checks that can miss or cannot tell:
 - A separate list of reviewers comes out unclear.
 - The quiz's `kept` passes if only the second quiz was lost.
 - A booking app that reserves and then asks to confirm comes out unclear on "exactly one person gets the last slot".
+- `staff-actions-closed` has a break on the quiz only. On a booking app with no text field in the instructor's form it can only be unclear.
 - The checker is a model and can be wrong. It once passed a broken quiz until the goal named the deciding act.
 
 What the checker may not see:
@@ -323,8 +375,9 @@ What the checker may not see:
 What the numbers leave out or blur:
 
 - `checksSha` does not cover `scripts/walk/page.ts` or `chrome.ts`.
-- A void app of ours shows $0 to make, though it may have spent.
-- A result file does not record how many apps were planned.
+- In files from before 2026-12-22 04:00, a void app shows $0 to make though it may have spent, and nothing says how many apps were planned. The report says so.
+- Whether the product asked about a fact is told from the words of its questions, so it can be wrong. The report quotes the question.
+- A run records our server's commit once, at its start.
 - After an app fails to come back, its accessibility and looks may describe an error page.
 - `firstName: false` can also mean an old repository of that name was left on disk.
 - `runaway:checkpoint` can really be an expired key.

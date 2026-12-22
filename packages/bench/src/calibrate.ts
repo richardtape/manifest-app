@@ -123,6 +123,18 @@ export function readSuite(dir: string): Suite {
   return { golden, broken }
 }
 
+/** The must checks that no break names: nothing has shown that they can catch anything. */
+export function neverTried({ broken }: Suite, request: (id: Id) => Request): string[] {
+  return IDS.flatMap((id) => {
+    const tried = broken
+      .filter((one) => one.request === id)
+      .flatMap((one) => one.break.mustFail)
+    return request(id).steps.flatMap((step) =>
+      'says' in step && step.must && !tried.includes(step.id) ? [`${id} ${step.id}`] : [],
+    )
+  })
+}
+
 // ---- calibrating ----
 
 /** One thing to deploy and check. `name` is the break's, or null for the good app. */
