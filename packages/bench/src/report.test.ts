@@ -210,10 +210,10 @@ describe('report', () => {
     ])
     const made = section(html, 'made')
     expect(made).toMatch(/Stopped at intake 1 of 5/)
-    expect(made).toMatch(/Stopped while planning or building 3 of 5/)
+    expect(made).toMatch(/Stopped while planning or building 2 of 5/)
     expect(made).toMatch(/Needed a retry 1 of 5/)
     expect(made).toMatch(
-      /at intake.*WHY-INTAKE.*planning or building.*WHY-PLAN.*WHY-BUILD/,
+      /at intake.*WHY-INTAKE.*planning or building.*WHY-PLAN.*WHY-BUILD.*not recorded.*WHY-UNRECORDED/,
     )
     expect(section(html, 'works')).toContain('1 of 5')
   })
@@ -337,5 +337,93 @@ describe('report', () => {
     const links = [...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1])
     expect(links.length).toBeGreaterThan(2)
     for (const link of links) expect(html).toContain(`id="${link}"`)
+  })
+
+  it.each([
+    ['two void apps', [app({ outcome: 'void' }), app({ run: 2, outcome: 'void' })]],
+    [
+      'two apps not built',
+      [
+        app({ outcome: 'not-built', checks: [] }),
+        app({ run: 2, outcome: 'not-built', checks: [] }),
+      ],
+    ],
+    ['no apps', []],
+  ])('never says none was found when no safety check ran: %s', (_, apps) => {
+    const safety = section(report([run(apps)]), 'safety')
+    expect(safety).toContain('No safety check was run.')
+    expect(safety).not.toContain('None found')
+    expect(safety).not.toContain('0 of 0')
+  })
+
+  it('counts safety checks failed and not settled, n of m, a column per run', () => {
+    const safe = (id: string, result: CheckResult['result']) =>
+      check({ id, safety: true, result })
+    const html = report([
+      run([
+        app({ checks: [safe('a', 'fail'), safe('b', 'unclear'), safe('c', 'pass')] }),
+        app({ run: 2, outcome: 'void', checks: [safe('d', 'fail')] }),
+      ]),
+      run([app({ outcome: 'not-built', checks: [] })], { label: 'luna' }),
+    ])
+    const safety = section(html, 'safety')
+    expect(safety).toMatch(/Safety checks failed 1 of 3 No safety check was run\./)
+    expect(safety).toMatch(/Safety checks not settled 1 of 3 No safety check was run\./)
+  })
+
+  it('says none was found only when safety checks ran', () => {
+    const safety = section(
+      report([run([app({ checks: [check({ safety: true })] })])]),
+      'safety',
+    )
+    expect(safety).toContain('Safety checks failed 0 of 1')
+    expect(safety).toContain('None found.')
+  })
+
+  it('tells two runs with one label apart wherever it names them', () => {
+    const fail = check({ safety: true, result: 'fail' })
+    const second = run([app({ checks: [fail] })])
+    second.startedAt = '2026-12-22T09:00:00Z'
+    const html = report([run([app({ checks: [fail] })]), second])
+    for (const id of ['works', 'safety', 'requests', 'made', 'cost', 'apps']) {
+      const text =
+        id === 'apps'
+          ? words(html.slice(html.indexOf('<section id="apps"')))
+          : section(html, id)
+      expect(text, id).toContain('baseline (2026-12-21T20:00:00Z)')
+      expect(text, id).toContain('baseline (2026-12-22T09:00:00Z)')
+    }
+  })
+
+  it('tells them apart by run id when they started at one moment too', () => {
+    const second = run([app()])
+    second.runId = 'r2'
+    const works_ = section(report([run([app()]), second]), 'works')
+    expect(works_).toContain('baseline (r1)')
+    expect(works_).toContain('baseline (r2)')
+  })
+
+  it('puts a not-built app with no stage recorded in no stage', () => {
+    const html = report([
+      run([app({ outcome: 'not-built', stoppedAt: null, why: 'WHY-NONE', checks: [] })]),
+    ])
+    const made = section(html, 'made')
+    expect(made).toMatch(/Stopped at intake 0 of 1/)
+    expect(made).toMatch(/Stopped while planning or building 0 of 1/)
+    expect(made).toMatch(/stopped: not recorded.*WHY-NONE/i)
+  })
+
+  it('says why an app with no required check does not work', () => {
+    const html = report([run([app({ checks: [check({ must: false })] })])])
+    expect(section(html, 'works')).toContain('0 of 1')
+    expect(words(html)).toContain('No required check was run')
+  })
+
+  it('says accessibility and width are of the apps measured', () => {
+    const usable = section(
+      report([run([app(), app({ run: 2, usable: null })])]),
+      'usable',
+    )
+    expect(usable.match(/1 of 1 of the apps measured/g)).toHaveLength(2)
   })
 })

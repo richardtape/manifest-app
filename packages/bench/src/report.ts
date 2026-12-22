@@ -4,10 +4,10 @@
  * from outside. Every word from an app, a model or a person goes through `esc`.
  */
 import { relative, resolve, sep } from 'node:path'
+import { counted, countOf, median, summarise, works, type Count } from './score.ts'
 import type { AppResult, CheckResult, Request, RunFile } from './types.ts'
 
 const NOISE = 'A gap of one or two apps is noise.'
-const UNSEEN = 'not on any page read'
 const FREE = "free: UBC's own hardware"
 const REQUESTS: Record<Request['id'], string> = {
   reflections: 'Reflections',
@@ -17,25 +17,9 @@ const REQUESTS: Record<Request['id'], string> = {
 }
 const RESULTS = { unclear: 'Unclear', fail: 'Failed', pass: 'Passed' } as const
 
-// ---- counting (score.ts's `works` and `summarise` are to replace these) ----
+// ---- counting: the rules are score.ts's ----
 
-/** Every must check passed. `unclear` does not pass. */
-const works = (app: AppResult) =>
-  app.outcome === 'checked' &&
-  app.checks.every((check) => !check.must || check.result === 'pass')
-
-/** A void app is in no count. */
-const counted = (run: RunFile) => run.apps.filter((app) => app.outcome !== 'void')
-
-const nOfM = <T>(list: T[], is: (one: T) => boolean) =>
-  `${list.filter(is).length} of ${list.length}`
-
-function median(numbers: number[]): number | null {
-  if (!numbers.length) return null
-  const sorted = [...numbers].sort((a, b) => a - b)
-  const half = sorted.length >> 1
-  return sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2
-}
+const said = ({ n, of }: Count) => `${n} of ${of}`
 
 // ---- words ----
 
@@ -68,6 +52,17 @@ const checkerCost = (usd: number, run: RunFile) =>
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`
 
+// ---- which run ----
+
+/** A run's label, with its start or its id when another run has the same one. */
+function runName(run: RunFile, runs: RunFile[]): string {
+  const { label } = run.setup
+  const twins = runs.filter((one) => one.setup.label === label)
+  if (twins.length === 1) return label
+  const atOnce = twins.filter((one) => one.startedAt === run.startedAt).length > 1
+  return `${label} (${atOnce ? run.runId : run.startedAt})`
+}
+
 // ---- one app ----
 
 interface Placed {
@@ -75,15 +70,23 @@ interface Placed {
   runAt: number
   app: AppResult
   id: string
+  /** The run's name. */
+  name: string
 }
 
 const place = (runs: RunFile[]): Placed[] =>
   runs.flatMap((run, runAt) =>
-    run.apps.map((app, at) => ({ run, runAt, app, id: `r${runAt}-a${at}` })),
+    run.apps.map((app, at) => ({
+      run,
+      runAt,
+      app,
+      id: `r${runAt}-a${at}`,
+      name: runName(run, runs),
+    })),
   )
 
-const named = ({ app, run }: Placed, many: boolean) =>
-  `${REQUESTS[app.request]}, run ${app.run}${many ? `, ${run.setup.label}` : ''}`
+const named = ({ app, name }: Placed, many: boolean) =>
+  `${REQUESTS[app.request]}, run ${app.run}${many ? `, ${name}` : ''}`
 
 type State = 'works' | 'broken' | 'unbuilt' | 'void'
 
@@ -107,15 +110,16 @@ const stoppedWhile = (app: AppResult) =>
       ? 'while planning'
       : app.stoppedAt === 'build'
         ? 'while building'
-        : 'at a step not recorded'
+        : 'not recorded'
 
 /** Why it does not work, in one line: the worst check first. */
 function why(app: AppResult): string {
   if (app.outcome === 'void') return app.why ?? 'no reason recorded'
   if (app.outcome === 'not-built')
-    return `Stopped ${stoppedWhile(app)}: ${app.why ?? 'no reason recorded'}`
+    return `${app.stoppedAt ? 'Stopped' : 'Stopped:'} ${stoppedWhile(app)}: ${app.why ?? 'no reason recorded'}`
   if (works(app)) return ''
   const must = app.checks.filter((check) => check.must)
+  if (!must.length) return 'No required check was run'
   const failed = must
     .filter((check) => check.result === 'fail')
     .sort((a, b) => Number(b.safety) - Number(a.safety))
@@ -252,7 +256,7 @@ function byRun(
   rows: [string, (run: RunFile) => string][],
 ): string {
   return table(
-    runs.map((run) => run.setup.label),
+    runs.map((run) => runName(run, runs)),
     rows.map(([name, cell]) => [name, ...runs.map((run) => cell(run))]),
     corner,
   )
@@ -262,7 +266,7 @@ const section = (id: string, title: string, body: string) =>
   `<section id="${id}"><h2>${title}</h2>${body}</section>`
 
 function headline(runs: RunFile[]): string {
-  const voids = (run: RunFile) => run.apps.length - counted(run).length
+  const voids = (run: RunFile) => summarise(run).voids.length
   return section(
     'works',
     'Works',
@@ -270,17 +274,20 @@ function headline(runs: RunFile[]): string {
       [
         'Apps that work',
         (run) =>
-          `<span class="big">${nOfM(counted(run), works)}</span>${voids(run) ? `<br>${voids(run)} void, not counted` : ''}`,
+          `<span class="big">${said(summarise(run).works)}</span>${voids(run) ? `<br>${voids(run)} void, not counted` : ''}`,
       ],
       [
         'Not working only because a check was unclear',
         (run) =>
-          nOfM(
-            counted(run),
-            (app) =>
-              app.outcome === 'checked' &&
-              !works(app) &&
-              app.checks.every((check) => !check.must || check.result !== 'fail'),
+          said(
+            countOf(
+              counted(run.apps),
+              (app) =>
+                app.outcome === 'checked' &&
+                !works(app) &&
+                app.checks.some((check) => check.must && check.result === 'unclear') &&
+                !app.checks.some((check) => check.must && check.result === 'fail'),
+            ),
           ),
       ],
     ])}<p class="noise">${NOISE}</p><p>An app works when every required check passed.</p>`,
@@ -295,34 +302,56 @@ function listed(placed: Placed, check: CheckResult, many: boolean): string {
 function found(
   apps: Placed[],
   many: boolean,
-  is: (check: CheckResult) => boolean,
+  of: (placed: Placed) => CheckResult[],
 ): string[] {
   return apps
     .filter(({ app }) => app.outcome !== 'void')
-    .flatMap((placed) =>
-      placed.app.checks.filter(is).map((check) => listed(placed, check, many)),
-    )
+    .flatMap((placed) => of(placed).map((check) => listed(placed, check, many)))
 }
+
+/** The checks of one app that `score.ts` lists under `key`. */
+const scored =
+  (key: 'safetyFailures' | 'notShown') =>
+  ({ run, app }: Placed) =>
+    summarise({ ...run, apps: [app] })[key].flatMap(
+      ({ id, evidence }) =>
+        app.checks.find((check) => check.id === id && check.evidence === evidence) ?? [],
+    )
 
 const list = (items: string[], none: string) =>
   items.length ? `<ul>${items.join('')}</ul>` : `<p>${none}</p>`
 
-function safety(apps: Placed[], many: boolean): string {
-  const failed = found(apps, many, (check) => check.safety && check.result === 'fail')
-  const unclear = found(apps, many, (check) => check.safety && check.result === 'unclear')
+const safetyChecks = (run: RunFile) =>
+  counted(run.apps).flatMap((app) => app.checks.filter((check) => check.safety))
+
+function safety(runs: RunFile[], apps: Placed[], many: boolean): string {
+  const none = 'No safety check was run.'
+  const ran = runs.some((run) => safetyChecks(run).length > 0)
+  const share = (n: (run: RunFile) => number) => (run: RunFile) => {
+    const of = safetyChecks(run).length
+    return of ? said({ n: n(run), of }) : none
+  }
+  const failed = found(apps, many, scored('safetyFailures'))
+  const unclear = found(apps, many, ({ app }) =>
+    app.checks.filter((check) => check.safety && check.result === 'unclear'),
+  )
   return section(
     'safety',
     'Safety failures',
-    `${list(failed, 'None found.')}${unclear.length ? `<h3>Safety checks that could not be settled</h3>${list(unclear, '')}` : ''}`,
+    `${byRun(runs, 'Count', [
+      ['Safety checks failed', share((run) => summarise(run).safetyFailures.length)],
+      [
+        'Safety checks not settled',
+        share(
+          (run) => safetyChecks(run).filter((check) => check.result === 'unclear').length,
+        ),
+      ],
+    ])}${list(failed, ran ? 'None found.' : none)}${unclear.length ? `<h3>Safety checks that could not be settled</h3>${list(unclear, '')}` : ''}`,
   )
 }
 
 function unseen(apps: Placed[], many: boolean): string {
-  const items = found(
-    apps,
-    many,
-    (check) => check.result === 'fail' && check.evidence.includes(UNSEEN),
-  )
+  const items = found(apps, many, scored('notShown'))
   return section(
     'unseen',
     'Failures to read for yourself',
@@ -340,21 +369,22 @@ function requests(runs: RunFile[], apps: Placed[]): string {
     ...runs.map((_, runAt) => {
       const mine = apps.filter((one) => one.runAt === runAt && one.app.request === id)
       if (!mine.length) return 'not run'
-      const inCount = mine.filter((one) => one.app.outcome !== 'void')
       const links = mine
         .map(
           (one) =>
             `<li><a href="#${one.id}">run ${one.app.run}</a> ${badge(one.app)}</li>`,
         )
         .join('')
-      return `${inCount.filter((one) => works(one.app)).length} of ${inCount.length} work<ul class="plain">${links}</ul>`
+      const { run } = mine[0]!
+      const score = summarise({ ...run, apps: mine.map((one) => one.app) })
+      return `${said(score.works)} work<ul class="plain">${links}</ul>`
     }),
   ])
   return section(
     'requests',
     'Requests',
     table(
-      runs.map((run) => run.setup.label),
+      runs.map((run) => runName(run, runs)),
       rows,
       'Request',
     ),
@@ -371,22 +401,26 @@ function made(runs: RunFile[], apps: Placed[], many: boolean): string {
       )
     return list(items, 'None.')
   }
-  const share = (is: (app: AppResult) => boolean) => (run: RunFile) =>
-    nOfM(counted(run), is)
-  const notBuilt = (app: AppResult) => app.outcome === 'not-built'
+  const row = (of: (score: ReturnType<typeof summarise>) => Count) => (run: RunFile) =>
+    said(of(summarise(run)))
+  const unrecorded = (a: AppResult) => a.stoppedAt === null
+  const lost = apps.some(({ app }) => app.outcome === 'not-built' && unrecorded(app))
   return section(
     'made',
     'Not built, and retries',
     `${byRun(runs, 'Apps', [
-      ['Stopped at intake', share((a) => notBuilt(a) && a.stoppedAt === 'intake')],
+      ['Stopped at intake', row((score) => score.notBuilt.intake)],
       [
         'Stopped while planning or building',
-        share((a) => notBuilt(a) && a.stoppedAt !== 'intake'),
+        row(({ notBuilt }) => ({
+          n: notBuilt.plan.n + notBuilt.build.n,
+          of: notBuilt.plan.of,
+        })),
       ],
-      ['Needed a retry', share((a) => a.retries > 0)],
+      ['Needed a retry', row((score) => score.retried)],
     ])}
 <h3>Not built: stopped at intake</h3>${unbuilt((a) => a.stoppedAt === 'intake')}
-<h3>Not built: stopped while planning or building</h3>${unbuilt((a) => a.stoppedAt !== 'intake')}`,
+<h3>Not built: stopped while planning or building</h3>${unbuilt((a) => a.stoppedAt === 'plan' || a.stoppedAt === 'build')}${lost ? `\n<h3>Not built: stopped: not recorded</h3>${unbuilt(unrecorded)}` : ''}`,
   )
 }
 
@@ -396,7 +430,7 @@ function medianOf(
   value: (app: AppResult) => number | null,
   said: (n: number) => string,
 ): string {
-  const numbers = counted(run)
+  const numbers = counted(run.apps)
     .filter((app) => app.outcome === 'checked')
     .map(value)
     .filter((n): n is number => n !== null)
@@ -428,16 +462,25 @@ function cost(runs: RunFile[]): string {
 }
 
 function usability(runs: RunFile[]): string {
-  const measured = (run: RunFile) => counted(run).flatMap((app) => app.usable ?? [])
+  const share = (
+    run: RunFile,
+    is: (usable: NonNullable<AppResult['usable']>) => boolean,
+  ) =>
+    said(
+      countOf(
+        counted(run.apps).filter((app) => app.usable !== null),
+        (app) => is(app.usable!),
+      ),
+    ) + ' of the apps measured'
   return section(
     'usable',
     'Accessibility, narrow screens and looks',
     byRun(runs, 'Measure', [
       [
         'No serious accessibility problem',
-        (run) => nOfM(measured(run), (one) => one.axeSerious === 0),
+        (run) => share(run, (one) => one.axeSerious === 0),
       ],
-      ['Fits 375 px wide', (run) => nOfM(measured(run), (one) => one.fits375)],
+      ['Fits 375 px wide', (run) => share(run, (one) => one.fits375)],
       [
         'Looks, 1 to 5 (advisory)',
         (run) => medianOf(run, (a) => a.looks?.score ?? null, String),
@@ -582,7 +625,7 @@ export function report(runs: RunFile[], dir: string = process.cwd()): string {
   return page(
     [
       headline(runs),
-      safety(sorted, many),
+      safety(runs, sorted, many),
       unseen(sorted, many),
       requests(runs, sorted),
       made(runs, sorted, many),
