@@ -380,8 +380,11 @@ const CASES: Case[] = [
   { name: 'long list, entry there', app: signups(true), ...LIST, wanted: ['pass'] },
   { name: 'long list, entry missing', app: signups(false), ...LIST, wanted: ['fail'] },
   { name: 'quiz taken again', app: retries(true), ...AGAIN, wanted: ['pass'] },
-  // The broken twin is passed about 2 times in 8 here, the goal not naming the second
-  // submission: a known limit. The real checks' goals name the act that decides them.
+  // A KNOWN LIMIT: the goal does not name the second submission, and the broken twin is
+  // passed 2 or 3 times in 8 (5 of 14 measured), the form being there taken for proof. A
+  // sentence telling the model to use it did no better (3 of 8, the reviewer's), nor did
+  // asking once before a `pass` is taken (3 of 8, at about two turns more a pass). The real
+  // checks' goals name the act that decides them, and there it was 4 of 4 right.
   { name: 'quiz refuses a second try', app: retries(false), ...AGAIN, wanted: ['fail'] },
   { name: 'office kept in its field', app: office(true), ...OFFICE, wanted: ['pass'] },
   { name: 'office lost', app: office(false), ...OFFICE, wanted: ['fail'] },
