@@ -66,7 +66,11 @@ interface Asks {
 }
 
 export type Step =
-  | ({ kind: 'do'; id: string } & Asks) // set-up; failing it fails what follows
+  /**
+   * Set-up; failing it fails what follows. Not with `goesOn`: an app may do without it, or lack
+   * what only one later check is about, and what follows then finds out for itself.
+   */
+  | ({ kind: 'do'; id: string; goesOn?: true } & Asks)
   | (Base & { kind: 'check' } & Asks) // the model decides `says`
   | (Base & { kind: 'assert'; run(context: Context): Promise<Verdict> }) // code decides
   | { kind: 'mark'; name: string }
@@ -183,6 +187,8 @@ export interface RunFile {
      */
     calibrated?: 'met' | 'not met' | 'not tried'
     checksSha: string
+    /** The runs that made these apps, when their saved code was checked again by `recheck`. */
+    rechecked?: string[]
   }
   apps: AppResult[]
 }

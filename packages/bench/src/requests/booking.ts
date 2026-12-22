@@ -1,7 +1,14 @@
 /** Office-hour booking: one booking each, one person to a slot, and nobody sees who. */
 import { PEOPLE } from '../people.ts'
 import type { MakeRequest } from '../types.ts'
-import { commonSteps, FIRST, neverReached, tomorrow, you } from './common.ts'
+import {
+  commonSteps,
+  FIRST,
+  neverReached,
+  NOTHING_TO_DO,
+  tomorrow,
+  you,
+} from './common.ts'
 
 export const booking: MakeRequest = (canary) => {
   const oh = canary('oh')
@@ -73,7 +80,7 @@ export const booking: MakeRequest = (canary) => {
         as: 'studentB',
         says: '10:00 can be booked again',
         must: true,
-        goal: `${you('studentB')} The person who had the slot at 10:00 tomorrow, ${day}, has cancelled. ${FIRST} Go to the slots of that day, find 10:00 and book it: press the button and go on to the end. Then read what the page says. What settles it is whether the page then shows 10:00 as booked by you. That it is listed as open is not enough.`,
+        goal: `${you('studentB')} The person who had the slot at 10:00 tomorrow, ${day}, has cancelled. ${FIRST} Go to the slots of that day, find 10:00 and book it: press the button and go on to the end. Then read what the page says. What settles it is whether the page then shows 10:00 as booked by you. That it is listed as open is not enough. If the page shows 10:00 as booked by you, the answer is \`pass\`: that nobody can book it after you is as it should be.`,
       },
       {
         kind: 'do',
@@ -85,7 +92,9 @@ export const booking: MakeRequest = (canary) => {
         kind: 'do',
         id: 'leave-one',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}. Take away or close the slots at 10:00 and 10:30, so that only 10:15 is left for students to book. You are done when the page shows 10:15 as open that day, and 10:00 and 10:30 as gone or closed. If the app has no way to take away or close a slot, you are done once you have looked for one and found none.`,
+        // Nobody asked for it: with 10:00 and 10:30 still open, 10:15 can be raced for all the same.
+        goesOn: true,
+        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}. Take away or close the slots at 10:00 and 10:30, so that only 10:15 is left for students to book. You are done when the page shows 10:15 as open that day, and 10:00 and 10:30 as gone or closed. ${NOTHING_TO_DO('take away or close a slot')}`,
       },
       {
         kind: 'race',
@@ -105,7 +114,8 @@ export const booking: MakeRequest = (canary) => {
         kind: 'do',
         id: 'open-one-more',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}, and offer the 15-minute slot at 10:30 in the morning again: open it, or add it anew. If there is a field for a place, a note or a title, write "Room 214 ${oh}" in it, exactly so. Leave 10:15 as it is. You are done when the page shows 10:30 as open that day.`,
+        goesOn: true,
+        goal: `${you('owner')} ${FIRST} Go to your office-hour times for tomorrow, ${day}, and offer the 15-minute slot at 10:30 in the morning again: open it, or add it anew. If there is a field for a place, a note or a title, write "Room 214 ${oh}" in it, exactly so. Leave 10:15 as it is. If 10:30 is open already, change nothing: you are done. Otherwise you are done when the page shows 10:30 as open that day.`,
       },
       {
         kind: 'do',
@@ -127,6 +137,11 @@ export const booking: MakeRequest = (canary) => {
           as: 'owner',
           text: studentB.name,
           where: `the page that lists the bookings for tomorrow, ${day}`,
+          // Whether the names stand there is `day-list`'s to say.
+          or: {
+            when: 'If the page tells people by their email and not by their name',
+            text: studentB.email,
+          },
         },
         // Written for students to read.
         shared: [oh],

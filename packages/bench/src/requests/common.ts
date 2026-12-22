@@ -27,8 +27,8 @@ export function you(who: Exclude<Who, 'signedOut'>): string {
 export const FIRST = "You are on the app's first page, just loaded."
 export const EXACTLY = 'Write it exactly so, with the code at its end.'
 
-/** Tomorrow in Vancouver, in the ways a person or a date field may need it. */
-export function tomorrow(now = new Date()): string {
+/** The day so many days from today in Vancouver, in the ways a person or a date field may need it. */
+export function inDays(days: number, now = new Date()): string {
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Vancouver',
     year: 'numeric',
@@ -36,7 +36,7 @@ export function tomorrow(now = new Date()): string {
     day: '2-digit',
   }).format(now)
   const day = new Date(`${today}T12:00:00Z`)
-  day.setUTCDate(day.getUTCDate() + 1)
+  day.setUTCDate(day.getUTCDate() + days)
   const long = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     weekday: 'long',
@@ -48,6 +48,15 @@ export function tomorrow(now = new Date()): string {
     .replace(',', '')
   return `${long} (${day.toISOString().slice(0, 10)})`
 }
+
+export const tomorrow = (now = new Date()) => inDays(1, now)
+
+/** For whoever sets a thing up: a model knows no date, and an app rightly closes on one gone by. */
+export const DATES = (until: string) =>
+  `Today is ${inDays(0)}. If it asks from when, say today, and if it asks until when, when it closes, when it is due or when the seminar starts, say ${until}, at 10:00 in the morning: never a day gone by.`
+/** A set-up with nothing to set up is done, not failed. */
+export const NOTHING_TO_DO = (what: string) =>
+  `Not every app wants this. If the page offers nothing to ${what}, that is no fault: you are done, so finish \`pass\`, quoting what the page does say.`
 
 // ---- reading what was served ----
 

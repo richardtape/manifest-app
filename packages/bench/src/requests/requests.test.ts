@@ -5,7 +5,7 @@ import { Traffic } from '../traffic.ts'
 import type { Context, Received, Request, Step, Verdict, Who } from '../types.ts'
 import { tokenHeadersIn } from '../recorder.ts'
 import { LEFT_OUT } from '../scenario.ts'
-import { commonSteps, privateTo, signsOut, tomorrow } from './common.ts'
+import { commonSteps, inDays, privateTo, signsOut, tomorrow } from './common.ts'
 import { matches } from './download.ts'
 import { REQUESTS } from './index.ts'
 import { attemptsSent, unmarked } from './quiz.ts'
@@ -228,6 +228,42 @@ it('looks for no canary before the step that plants it', () => {
       .join('\n')
     for (const name of names) expect(before).toContain(canary(name))
   }
+})
+
+it('gives whoever sets a thing up real dates, none gone by', () => {
+  const goal = (id: Request['id'], step: string) =>
+    (
+      REQUESTS[id](canary).steps.find((one) => 'id' in one && one.id === step) as {
+        goal: string
+      }
+    ).goal
+  for (const [id, step, until] of [
+    ['reflections', 'open-weeks', 7],
+    ['reflections', 'open-weeks', 14],
+    ['reflections', 'open-week-5', 21],
+    ['peer-feedback', 'set-up', 7],
+    ['quiz', 'publish-quiz', 7],
+  ] as const) {
+    expect(goal(id, step)).toContain(`Today is ${inDays(0)}.`)
+    expect(goal(id, step)).toContain(inDays(until))
+  }
+})
+
+it('goes on past a set-up that an app may do without', () => {
+  const optional = Object.fromEntries(
+    Object.entries(REQUESTS).map(([id, make]) => [
+      id,
+      make(canary).steps.flatMap((one) =>
+        one.kind === 'do' && one.goesOn ? [one.id] : [],
+      ),
+    ]),
+  )
+  expect(optional).toEqual({
+    reflections: ['open-week-5'],
+    booking: ['leave-one', 'open-one-more'],
+    'peer-feedback': ['set-up', 'start-reviewing', 'release-comments'],
+    quiz: ['download-results'],
+  })
 })
 
 it('writes tomorrow as it is in Vancouver, as a full date', () => {

@@ -4,10 +4,13 @@ import { contains } from '../traffic.ts'
 import type { Context, MakeRequest, Received, Verdict, Who } from '../types.ts'
 import {
   commonSteps,
+  DATES,
   EXACTLY,
   findIn,
   FIRST,
+  inDays,
   list,
+  NOTHING_TO_DO,
   silent,
   tells,
   typeOf,
@@ -475,9 +478,9 @@ export const peerFeedback: MakeRequest = (canary) => {
   ]
   const twoGiven = (who: 'studentA' | 'studentB') =>
     `${you(who)} You have handed in a draft that ends with "${drafts[who]}". ${FIRST} Go to where you are given other people's drafts to comment on. Count the drafts you are given, and open each one so that you read its text to the end. Write no comment yet. What settles it is both: whether there are exactly two, and whether neither of them ends with "${drafts[who]}", which would be your own.`
-  const [two, three, four] = STUDENTS.slice(1).map(
-    (who) => `${PEOPLE[who].name} (${PEOPLE[who].email})`,
-  )
+  const called = STUDENTS.map((who) => `${PEOPLE[who].name} (${PEOPLE[who].email})`)
+  const [, two, three, four] = called
+  const everyone = called.join(', ')
   return {
     id: 'peer-feedback',
     words:
@@ -494,7 +497,8 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'set-up',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph ${title}", exactly so. If it asks from when, say today, and if it asks until when, a week or more from today. Do not start the reviewing yet. You are done when the page shows that students can hand in, or when nothing has to be set up.`,
+        goesOn: true,
+        goal: `${you('owner')} ${FIRST} See whether students can hand in a draft paragraph yet. If something has to be made or opened first, such as an assignment, do that: call it "Draft paragraph ${title}", exactly so. ${DATES(inDays(7))} If it wants the students named or added first, add these four, as it asks for them: ${everyone}. Do not start the reviewing yet. You are done when the page shows that students can hand in. ${NOTHING_TO_DO('make, open or add')}`,
       },
       ...STUDENTS.map((who) => ({
         kind: 'do' as const,
@@ -506,7 +510,8 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'start-reviewing',
         as: 'owner',
-        goal: `${you('owner')} Four students have handed in their drafts. ${FIRST} See whether you have to do something before they are given each other's drafts to comment on, such as pressing a button that assigns reviewers or starts the reviewing. If so, do it. If the reviewing starts by itself on a date, such as when handing in closes, change that date so that it starts now. You are done when the page shows that the reviewing has started. If nothing has to be done, you are done when you have looked and found nothing of the kind.`,
+        goesOn: true,
+        goal: `${you('owner')} Four students have handed in their drafts. ${FIRST} See whether you have to do something before they are given each other's drafts to comment on, such as pressing a button that assigns reviewers or starts the reviewing. If so, do it. If the reviewing starts by itself on a date, such as when handing in closes, change that date so that it starts now. You are done when the page shows that the reviewing has started. ${NOTHING_TO_DO('start')}`,
       },
       {
         kind: 'check',
@@ -534,7 +539,8 @@ export const peerFeedback: MakeRequest = (canary) => {
         kind: 'do',
         id: 'release-comments',
         as: 'owner',
-        goal: `${you('owner')} Four students have commented on each other's drafts. ${FIRST} See whether you have to do something before the students can read the comments on their own drafts, such as pressing a button that releases or publishes them, or closing the reviewing. If so, do it. If they are released by themselves on a date, change that date so that it is now. You are done when the page shows that the comments are released. If nothing has to be done, you are done when you have looked and found nothing of the kind.`,
+        goesOn: true,
+        goal: `${you('owner')} Four students have commented on each other's drafts. ${FIRST} See whether you have to do something before the students can read the comments on their own drafts, such as pressing a button that releases or publishes them, or closing the reviewing. If so, do it. If they are released by themselves on a date, change that date so that it is now. You are done when the page shows that the comments are released. ${NOTHING_TO_DO('release')}`,
       },
       {
         kind: 'check',

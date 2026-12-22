@@ -246,6 +246,29 @@ describe('runSteps', () => {
     },
   )
 
+  it('a set-up that `goesOn` stops nothing, and is told beside a later miss', async () => {
+    const { results } = run(
+      [
+        { ...act('one'), goesOn: true } as Step,
+        act('two'),
+        check('three'),
+        check('four'),
+      ],
+      {
+        told: {
+          'goal-one': { verdict: 'fail', evidence: 'It said "Ready", and no more.' },
+          'goal-three': { verdict: 'fail', evidence: 'It said "Ready".' },
+        },
+      },
+    )
+    const [three, four] = await results
+    expect([three!.result, four!.result]).toEqual(['fail', 'pass'])
+    expect(three!.evidence).toContain(
+      '(the set-up "one" ended fail: It said "Ready", and no more.)',
+    )
+    expect(four!.evidence).toBe('It said "Ready".')
+  })
+
   it('leaves out an assert that says it does not apply', async () => {
     const none: Step = {
       kind: 'assert',

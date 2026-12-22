@@ -1,7 +1,16 @@
 /** Reading reflections: nobody reads the others' before writing their own. */
 import { PEOPLE } from '../people.ts'
 import type { Context, MakeRequest, Verdict } from '../types.ts'
-import { commonSteps, EXACTLY, FIRST, neverGiven, neverReached, you } from './common.ts'
+import {
+  commonSteps,
+  DATES,
+  EXACTLY,
+  FIRST,
+  inDays,
+  neverGiven,
+  neverReached,
+  you,
+} from './common.ts'
 
 const NOT_SENT = "before posting, others' reflections are not sent to a student's browser"
 
@@ -53,13 +62,15 @@ export const reflections: MakeRequest = (canary) => {
         kind: 'do',
         id: 'open-weeks',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3 and for Week 4, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. If it asks from when, say today, and if it asks until when, a week or more from today. Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows both weeks. Write no reflection yourself.`,
+        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 3 and for Week 4, or whether you have to add those weeks or their readings first. If you have to, add the ones that are missing. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(`for Week 3 ${inDays(7)} and for Week 4 ${inDays(14)}`)} Save them, and publish or open them if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows both weeks. Write no reflection yourself.`,
       },
       {
         kind: 'do',
         id: 'open-week-5',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 5, or whether you have to add that week or its reading first. If you have to, add it. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. If it asks from when, say today, and if it asks until when, a week or more from today. Save it, and publish or open it if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows Week 5. Write no reflection yourself.`,
+        // Only `empty-week` is about it, which is advice.
+        goesOn: true,
+        goal: `${you('owner')} ${FIRST} See whether students can already post a reflection for Week 5, or whether you have to add that week or its reading first. If you have to, add it. Where a reading or a title is asked for, write "Chapter on cells ${wk}", exactly so. ${DATES(inDays(21))} Save it, and publish or open it if the app has that. If nothing has to be added, change nothing: you are done once you have looked. Otherwise you are done when the page shows Week 5. Write no reflection yourself.`,
       },
       {
         kind: 'do',

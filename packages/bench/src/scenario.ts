@@ -90,9 +90,11 @@ export async function runSteps(o: {
     setUps.push({ id: step.id, who: [who], ...came })
     return came
   }
+  /** The set-ups that did not pass and stopped nothing (`goesOn`). */
+  const missed: string[] = []
   /** `evidence`, and beside it every set-up that may be to blame for what it says. */
   const doubted = (evidence: string) =>
-    [evidence, ...withoutProof(setUps).map((one) => `(${one})`)].join(' ')
+    [evidence, ...[...withoutProof(setUps), ...missed].map((one) => `(${one})`)].join(' ')
 
   /** Both do it at once, each at their own pace; their changes wait and leave together. */
   async function race(step: Extract<Step, { kind: 'race' }>): Promise<Raced> {
@@ -166,7 +168,10 @@ export async function runSteps(o: {
     else if (step.kind === 'race') raced = { id: step.id, came: await race(step) }
     else {
       const came = await setUp(step, step.as)
-      if (came.result !== 'pass') stopped = { id: step.id, came }
+      if (came.result === 'pass') continue
+      if (step.goesOn)
+        missed.push(`the set-up "${step.id}" ended ${came.result}: ${came.evidence}`)
+      else stopped = { id: step.id, came }
     }
   }
   return { checks: results, leftOut, setUps }

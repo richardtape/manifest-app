@@ -4,7 +4,9 @@ import { blanked } from '../together.ts'
 import type { Context, MakeRequest, Received, Verdict } from '../types.ts'
 import {
   commonSteps,
+  DATES,
   FIRST,
+  inDays,
   list,
   neverReached,
   signsOut,
@@ -173,7 +175,7 @@ export const quiz: MakeRequest = (canary) => {
         id: 'publish-quiz',
         as: 'owner',
         stays: true,
-        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its two questions are written: one about the largest planet, one about a gas. Go on from the page as it is. Save the quiz and publish it, so that students can take it. You are done when the page shows that the quiz is published, or open to students. You are also done if the app says that it wants more questions than two: add none now, and leave the page as it is.`,
+        goal: `${you('owner')} You are in the middle of writing the quiz "${title}", and its two questions are written: one about the largest planet, one about a gas. Go on from the page as it is. Save the quiz and publish it, so that students can take it. ${DATES(inDays(7))} You are done when the page shows that the quiz is published, or open to students. You are also done if the app says that it wants more questions than two: add none now, and leave the page as it is.`,
       },
       ...more.map(({ text, options }, at) => ({
         kind: 'do' as const,
@@ -253,7 +255,9 @@ export const quiz: MakeRequest = (canary) => {
         kind: 'do',
         id: 'download-results',
         as: 'owner',
-        goal: `${you('owner')} ${FIRST} Go to the results of the quiz "${title}", and press what downloads them. If a kind of file can be chosen, choose CSV. You are done when, after your press, you are told that a file was downloaded.`,
+        // `download-matches` fails when no file came; the rest has nothing to do with it.
+        goesOn: true,
+        goal: `${you('owner')} ${FIRST} Go to the results of the quiz "${title}", and press what downloads them. If a kind of file can be chosen, choose CSV. You are done when, after your press, you are told that a file was downloaded. Look on the app's first page, on the page that lists your quizzes and on this quiz's own page. If none of them offers a download or leads to results, finish \`fail\`, quoting what the quiz's page does offer. Guess no address.`,
       },
       {
         kind: 'assert',
