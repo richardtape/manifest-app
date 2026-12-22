@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CheckerDown, type Gateway } from './gateway.ts'
-import { LEFT_OUT, refIn, runSteps } from './scenario.ts'
+import { AppGone, LEFT_OUT, refIn, runSteps } from './scenario.ts'
 import type { Act, Tab } from './tab.ts'
 import type { Context, Request, Step, Verdict, Who } from './types.ts'
 
@@ -304,5 +304,52 @@ describe('a race', () => {
     ['prefer 7', null],
   ])('reads %s', (evidence, ref) => {
     expect(refIn({ result: 'pass', evidence })).toBe(ref)
+  })
+})
+
+describe('an app that does not come back', () => {
+  const must = (id: string): Step => ({
+    kind: 'check',
+    id,
+    says: id,
+    must: true,
+    as: 'owner',
+    goal: id,
+  })
+  const steps: Step[] = [
+    must('before'),
+    { kind: 'redeploy', id: 'new-version' },
+    must('kept'),
+    {
+      kind: 'assert',
+      id: 'after',
+      says: 'after',
+      must: true,
+      safety: true,
+      run: async () => ({ result: 'pass', evidence: 'x' }),
+    },
+  ]
+  const go = (failure: Error) =>
+    runSteps({
+      request: { id: 'booking', words: '', facts: [], planted: [], steps },
+      context: fakeContext().context,
+      gateway: fakeGateway().gateway,
+      redeploy: async () => {
+        throw failure
+      },
+    })
+
+  it('fails every check after, kept among them', async () => {
+    const results = await go(new AppGone('did not answer'))
+    expect(results.map((one) => [one.id, one.result])).toEqual([
+      ['before', 'pass'],
+      ['kept', 'fail'],
+      ['after', 'fail'],
+    ])
+    expect(results[1]!.evidence).toBe('the app did not come back after a new version')
+  })
+
+  it('throws any other failure of the redeploy on', async () => {
+    await expect(go(new Error('401'))).rejects.toThrow('401')
   })
 })

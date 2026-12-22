@@ -43,8 +43,11 @@ const NOT_SHOWN = 'not on any page read'
 
 /** How `scenario.ts` begins a check it never judged: nothing was seen to leak. */
 const NOT_REACHED = 'not reached:'
+/** And how it says that the app never started again (`GONE` there). */
+const GONE = 'the app did not come back'
 const unreached = (check: AppResult['checks'][number]) =>
-  check.result === 'fail' && check.evidence.startsWith(NOT_REACHED)
+  check.result === 'fail' &&
+  (check.evidence.startsWith(NOT_REACHED) || check.evidence.startsWith(GONE))
 
 /** At least one must check, and every one of them passed: `unclear` does not pass. */
 export function works(app: AppResult): boolean {
@@ -67,16 +70,22 @@ export const countOf = (
 ): Count => ({ n: apps.filter((app) => which(app)).length, of: apps.length })
 
 /**
- * Why a making voids its app, or null when what came of it is the app's own: work of ours
- * that failed, and the gateway or the platform unreachable, are not the model's doing.
+ * What of a `why` is the model's own doing. Named here, so that anything else, what we have
+ * not met yet included, voids the app and is never scored.
  */
+const MODELS_OWN =
+  /^((stalled|tries|runaway|cannot|detail)(:|$)|(moves|conflict|asked-for-a-secret|deadline|no-free-name)$|refused:(MODEL_ANSWER_INVALID|MODEL_STALLED|MODEL_TOO_LONG)(:|$))/
+
+/** A budget or a day's limit is spent: making the app again, or the next one, cannot help. */
+export const stopsRun = (why: string): boolean =>
+  why === 'month' || /BUDGET_EXHAUSTED|INTAKE_DAILY_LIMIT_REACHED/.test(why)
+
+/** Why a making voids its app, or null when what came of it is the app's own. */
 export function voidedMake(
   made: { built: true } | { built: false; why: string; ours: boolean },
 ): string | null {
   if (made.built) return null
-  const unreachable =
-    made.why.startsWith('unreachable:') || made.why === 'refused:MODEL_UNREACHABLE'
-  return made.ours || unreachable ? made.why : null
+  return !made.ours && MODELS_OWN.test(made.why) ? null : made.why
 }
 
 /** null of nothing. */

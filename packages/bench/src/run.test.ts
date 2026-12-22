@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import type { Made } from '../../../scripts/walk/making.ts'
 import { CheckerDown, type Gateway } from './gateway.ts'
 import {
   createStop,
   interrupt,
+  launchKeeping,
   parseArgs,
   runBench,
   runCalibration,
@@ -340,6 +342,30 @@ describe('runBench', () => {
     expect(logs.join('\n')).toContain('2 rows with no group')
   })
 
+  it('keeps nothing but an app that was checked', async () => {
+    for (const made of [
+      notBuilt('lost', { ours: true, projectId: 'p1' }),
+      notBuilt('stalled:quiet', { projectId: 'p1' }),
+    ]) {
+      const { go, count } = harness({ made: [made] })
+      const { run } = await go({ keep: true })
+      expect(count('delete p1')).toBe(run.apps.length)
+    }
+    const interrupted = harness({ made: ['hang'] })
+    await interrupted.go({ keep: true })
+    expect(interrupted.count('delete p1')).toBe(1)
+  })
+
+  it('stops the whole run when a budget is spent', async () => {
+    for (const why of ['month', 'refused:AGENT_BUDGET_EXHAUSTED']) {
+      const { go, logs } = harness({ made: [notBuilt(why, { projectId: 'p1' })] })
+      const { run, code } = await go({ requests: ['reflections', 'booking'] })
+      expect(run.apps).toMatchObject([{ outcome: 'void', why }])
+      expect(code).toBe(1)
+      expect(logs.join('\n')).toContain('stopping the run')
+    }
+  })
+
   it('says a delete that fails, leaves it for sweep, and goes on', async () => {
     const { go, count, logs } = harness({ removeFails: true })
     const { run, code } = await go({ requests: ['reflections', 'booking'] })
@@ -425,7 +451,7 @@ describe('writeReport', () => {
 })
 
 describe('interrupt', () => {
-  it('stops tidily once, and ends at once the second time, saying what is left', () => {
+  const pressed = (left: () => string[]) => {
     const stop = createStop()
     const logs: string[] = []
     const codes: number[] = []
@@ -434,13 +460,45 @@ describe('interrupt', () => {
         stop,
         (line) => logs.push(line),
         (code) => codes.push(code),
+        left,
       )
     press()
     expect([stop.stopped(), codes]).toEqual([true, []])
-    stop.underWay = 'office-hours'
     press()
     expect(codes).toEqual([130])
-    expect(logs.at(-1)).toContain('office-hours is left')
+    return logs.at(-1)!
+  }
+
+  it('stops tidily once, and ends at once the second time, saying what the file holds', () => {
+    expect(pressed(() => ['office-hours', 'quiz-b'])).toContain(
+      'office-hours, quiz-b left',
+    )
+    expect(pressed(() => [])).toContain('nothing is recorded')
+    expect(
+      pressed(() => {
+        throw new Error('damaged')
+      }),
+    ).toContain('slugs.txt')
+  })
+})
+
+describe('launchKeeping', () => {
+  it('keeps Ctrl-C ours from the moment Chrome begins to start', async () => {
+    const signals = new EventEmitter()
+    const ours = () => {}
+    let started: (value: string) => void = () => {}
+    const launching = launchKeeping(
+      () => {
+        // As the walk library does, before its first wait.
+        signals.on('SIGINT', () => {})
+        return new Promise<string>((resolve) => (started = resolve))
+      },
+      ours,
+      signals,
+    )
+    expect(signals.listeners('SIGINT')).toEqual([ours])
+    started('chrome')
+    expect(await launching).toBe('chrome')
   })
 })
 

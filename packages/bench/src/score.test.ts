@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { countOf, counted, median, summarise, voidedMake, works } from './score.ts'
+import {
+  countOf,
+  counted,
+  median,
+  stopsRun,
+  summarise,
+  voidedMake,
+  works,
+} from './score.ts'
 import type { AppResult, CheckResult, RunFile } from './types.ts'
 
 const check = (over: Partial<CheckResult> = {}): CheckResult => ({
@@ -94,6 +103,19 @@ describe('voidedMake', () => {
 })
 
 describe('summarise', () => {
+  it('counts a safety check of an app that never came back as not settled', () => {
+    const gone = check({
+      id: 'g',
+      safety: true,
+      result: 'fail',
+      evidence: 'the app did not come back after a new version',
+    })
+    const summary = summarise(run([app({ checks: [gone] })]))
+    expect(summary.safetyFailures).toEqual([])
+    expect(summary.safetyUnsettled.map((one) => one.id)).toEqual(['g'])
+    expect(summary.works).toEqual({ n: 0, of: 1 })
+  })
+
   it('leaves a void app out of the count', () => {
     const summary = summarise(
       run([
@@ -199,5 +221,84 @@ describe('summarise', () => {
     expect(summary.medianMakeSeconds).toBe(20)
     expect(summary.checkerUsd).toBeCloseTo(0.05)
     expect(summarise(run([])).medianMakeUsd).toBeNull()
+  })
+})
+
+describe('whose failure an app not built is', () => {
+  /** Every `why` `makeApp` can end with: the model's own, ours (void), or ours and no more. */
+  const WHYS: [string, 'model' | 'void' | 'stop'][] = [
+    ['stalled:quiet', 'model'],
+    ['stalled:ceiling', 'model'],
+    ['tries:build', 'model'],
+    ['tries:draft', 'model'],
+    ['runaway:checkpoint', 'model'],
+    ['moves', 'model'],
+    ['conflict', 'model'],
+    ['cannot:it needs a piece we have not got', 'model'],
+    ['detail:ubcEduStudentNumber', 'model'],
+    ['detail', 'model'],
+    ['asked-for-a-secret', 'model'],
+    ['deadline', 'model'],
+    ['no-free-name', 'model'],
+    ['refused:MODEL_ANSWER_INVALID', 'model'],
+    ['refused:MODEL_ANSWER_INVALID: a rule it broke', 'model'],
+    ['refused:MODEL_STALLED', 'model'],
+    ['refused:MODEL_TOO_LONG', 'model'],
+    ['month', 'stop'],
+    ['refused:MODEL_BUDGET_EXHAUSTED', 'stop'],
+    ['refused:INTAKE_BUDGET_EXHAUSTED', 'stop'],
+    ['refused:AGENT_BUDGET_EXHAUSTED', 'stop'],
+    ['refused:INTAKE_DAILY_LIMIT_REACHED', 'stop'],
+    ['withdrawn', 'void'],
+    ['token', 'void'],
+    ['lost', 'void'],
+    ['interrupted', 'void'],
+    ['stopped', 'void'],
+    ['unreachable:model', 'void'],
+    ['unreachable:platform', 'void'],
+    ['refused:MODEL_UNREACHABLE', 'void'],
+    ['refused:MODEL_KEY_REFUSED', 'void'],
+    ['refused:MODEL_NOT_AVAILABLE', 'void'],
+    ['refused:BUILD_MODEL_NONE', 'void'],
+    ['refused:PLAN_MODEL_NONE', 'void'],
+    ['refused:PLATFORM_UNAVAILABLE', 'void'],
+    ['refused:PROJECT_MISSING', 'void'],
+    ['refused:SIGN_IN_REFUSED', 'void'],
+    ['refused:INTERNAL', 'void'],
+    ['something new', 'void'],
+  ]
+
+  it('is the model own only where it is named', () => {
+    for (const [why, whose] of WHYS) {
+      const voided = voidedMake({ built: false, why, ours: false })
+      expect(voided, why).toBe(whose === 'model' ? null : why)
+      expect(stopsRun(why), why).toBe(whose === 'stop')
+    }
+  })
+
+  const source = (path: string) =>
+    readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8')
+
+  it('has a row for every kind of need a round can say', () => {
+    const union = /export type Needs =([\s\S]*?)\/\*\* Where a round is/.exec(
+      source('packages/server/src/api/progress.ts'),
+    )![1]!
+    const kinds = [...union.matchAll(/kind: '(\w+)'/g)].map((found) => found[1]!)
+    expect(kinds.length).toBeGreaterThan(10)
+    // `checkpoint` is said as a runaway (`making.ts`).
+    for (const kind of kinds.map((one) => (one === 'checkpoint' ? 'runaway' : one)))
+      expect(
+        WHYS.some(([why]) => why === kind || why.startsWith(`${kind}:`)),
+        kind,
+      ).toBe(true)
+  })
+
+  it('has a row for every why makeApp names itself', () => {
+    const making = source('scripts/walk/making.ts')
+    const named = [...making.matchAll(/notBuilt\(\s*'([^']+)'/g)].map((one) => one[1]!)
+    expect(named.length).toBeGreaterThan(5)
+    for (const why of named) expect(WHYS.map(([one]) => one)).toContain(why)
+    // And those it composes: a new way of composing one is to be looked at here.
+    expect(making.match(/notBuilt\(/g)).toHaveLength(10)
   })
 })

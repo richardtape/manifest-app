@@ -13,3 +13,7 @@ packages/ui/reference/
 # The harness's own settings and scratch.
 .claude/
 .superpowers/
+# The app benchmark's runs, written by the run itself; and the apps it is calibrated on,
+# as they were made.
+packages/bench/results/
+packages/bench/golden/

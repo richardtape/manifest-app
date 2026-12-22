@@ -8,6 +8,9 @@ export default tseslint.config(
       // VENDORED FROM MANIFEST AND NEVER EDITED (Decision 2).
       'packages/ui/reference/**',
       '.superpowers/**',
+      // The app benchmark's runs, and the made apps it is calibrated on.
+      'packages/bench/results/**',
+      'packages/bench/golden/**',
     ],
   },
   ...tseslint.configs.recommended,

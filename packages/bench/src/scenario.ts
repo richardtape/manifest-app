@@ -10,6 +10,11 @@ import type { CheckResult, Context, Request, Step, Verdict, Who } from './types.
 type Judged = Extract<Step, { says: string }>
 type Worked = Verdict & { shots: string[] }
 
+/** The app never started again after a new version: the app's own failure. */
+export class AppGone extends Error {}
+/** The evidence of every check after that (`score.ts` reads how it begins). */
+const GONE = 'the app did not come back after a new version'
+
 /** What an assert answers when there is nothing in this app that it is about: it is not recorded. */
 export const LEFT_OUT: Verdict = { result: 'unclear', evidence: 'does not apply' }
 
@@ -33,6 +38,7 @@ export async function runSteps(o: {
   const results: CheckResult[] = []
   /** The `do` that did not pass: nothing after it can be judged. */
   let stopped: { id: string; came: Worked } | null = null
+  let gone = false
   /** Why the race just run settles nothing, for the check that comes next. */
   let noRace: string | null = null
   /** The last page looked at: what an assert, which has no page, is shown beside. */
@@ -71,6 +77,7 @@ export async function runSteps(o: {
   }
 
   async function judge(step: Judged): Promise<Worked | null> {
+    if (gone) return { result: 'fail', evidence: GONE, shots }
     if (stopped) {
       const { id, came } = stopped
       return {
@@ -98,9 +105,13 @@ export async function runSteps(o: {
       results.push({ id, says, must, safety, result, evidence, shots })
       continue
     }
-    if (stopped) continue
+    if (stopped || gone) continue
     if (step.kind === 'mark') context.mark(step.name)
-    else if (step.kind === 'redeploy') await o.redeploy()
+    else if (step.kind === 'redeploy')
+      await o.redeploy().catch((error: unknown) => {
+        if (!(error instanceof AppGone)) throw error
+        gone = true
+      })
     else if (step.kind === 'race') noRace = await race(step)
     else {
       const came = await use(step, step.as, step.goal)

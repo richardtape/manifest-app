@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { field, removeProject, sql } from '../../../scripts/walk/making.ts'
 import { signIn, type Answer, type Person } from '../../../scripts/walk/sign-in.ts'
+import { AppGone } from './scenario.ts'
 import type { RunFile } from './types.ts'
 
 const EDGE = 'https://app.manifest.internal'
@@ -216,6 +217,10 @@ function linesIn(file: SlugFile): Line[] {
 const writeLines = (file: SlugFile, lines: Line[]) =>
   file.write(lines.map((line) => `${JSON.stringify(line)}\n`).join(''))
 
+/** What a sweep has still to look at, as the file reads now. */
+export const recordedSlugs = (file: SlugFile = slugFile): string[] =>
+  linesIn(file).map((line) => line.slug)
+
 /** Before its project is made: `makeApp`'s `onSlug`. */
 export function recordSlug(
   slug: string,
@@ -364,6 +369,9 @@ async function sandbox(owner: Person, projectId: string): Promise<Environment> {
   return one
 }
 
+/** The release itself did not come up: the app's, where the platform's refusals are ours. */
+class DeployFailed extends Error {}
+
 /** A deploy that fails answers 200, with the instance saying so. */
 async function deploy(owner: Person, environmentId: string, releaseId: string) {
   const instance = await ask(
@@ -384,7 +392,7 @@ async function deploy(owner: Person, environmentId: string, releaseId: string) {
     .map((key) => field(incidents, 'incidents', '0', key))
     .filter(Boolean)
     .join(' · ')
-  throw new Error(`the deploy failed: ${told(owner, why || 'no incident kept')}`)
+  throw new DeployFailed(`the deploy failed: ${told(owner, why || 'no incident kept')}`)
 }
 
 export interface Waits {
@@ -499,7 +507,11 @@ async function listedBlueprint(owner: Person): Promise<string> {
   return one.ref
 }
 
-/** The sandbox's current release deployed again, then waited for until its address answers. */
+/**
+ * The sandbox's current release deployed again, then waited for until its address answers.
+ * A release that does not come up is tried once more, as a loaded machine could cause one;
+ * twice is `AppGone`. Anything else thrown is ours.
+ */
 export async function redeploy(
   owner: Person,
   projectId: string,
@@ -508,21 +520,33 @@ export async function redeploy(
   const { sleep = sleepFor, now = Date.now, fetch: send = fetch } = o
   const environment = await sandbox(owner, projectId)
   if (!environment.instance) throw new Error(`nothing is deployed to ${environment.url}`)
-  await deploy(owner, environment.id, environment.instance.releaseId)
-  const deadline = now() + 90_000
-  for (;;) {
-    try {
-      const answer = await send(environment.url, {
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10_000),
-      })
-      // A redirect to sign-in is the app answering; a 502 is the edge without it.
-      if (answer.status < 500) return
-    } catch {
-      // Not there yet.
+  const { releaseId } = environment.instance
+  async function answered() {
+    const deadline = now() + 90_000
+    for (;;) {
+      try {
+        const answer = await send(environment.url, {
+          redirect: 'manual',
+          signal: AbortSignal.timeout(10_000),
+        })
+        // A redirect to sign-in is the app answering; a 502 is the edge without it.
+        if (answer.status < 500) return
+      } catch {
+        // Not there yet.
+      }
+      if (now() > deadline)
+        throw new DeployFailed(`${environment.url} did not answer in 90 s`)
+      await sleep(1_000)
     }
-    if (now() > deadline) throw new Error(`${environment.url} did not answer in 90 s`)
-    await sleep(1_000)
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await deploy(owner, environment.id, releaseId)
+      return await answered()
+    } catch (error) {
+      if (!(error instanceof DeployFailed)) throw error
+      if (attempt === 2) throw new AppGone(error.message)
+    }
   }
 }
 

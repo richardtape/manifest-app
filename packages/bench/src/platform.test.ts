@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { AppGone } from './scenario.ts'
 import type { Person } from '../../../scripts/walk/sign-in.ts'
 import {
   checksSha,
@@ -8,6 +9,7 @@ import {
   deployFiles,
   preflight,
   readSpend,
+  recordedSlugs,
   recordProject,
   recordSlug,
   redeploy,
@@ -288,6 +290,11 @@ describe('sweep', () => {
     expect(text()).toBe(lines[0])
   })
 
+  it('says which slugs the file holds at this moment', () => {
+    const { file } = setup([line('a', 1), line('b', 1, 'id')], [])
+    expect(recordedSlugs(file)).toEqual(['a', 'b'])
+  })
+
   it('reads what recordSlug and recordProject write', async () => {
     const { file, swept, deletes, text } = setup([], [project('ours')])
     recordSlug('ours', file, () => NOW - 60 * 60_000)
@@ -468,6 +475,65 @@ describe('deployFiles', () => {
 })
 
 describe('redeploy', () => {
+  /** The address answers with each in turn, the last for ever; a clock that sleeping moves. */
+  const address = (answers: number[]) => {
+    let at = 0
+    let clock = 0
+    return {
+      ...quiet,
+      now: () => clock,
+      sleep: async (ms: number) => void (clock += ms),
+      fetch: (async () =>
+        new Response(null, {
+          status: answers[Math.min(at++, answers.length - 1)]!,
+        })) as unknown as typeof fetch,
+    }
+  }
+  const deploys = (sent: Sent[]) =>
+    sent.filter((one) => one.path === '/v1/environments/e-sb/deploy').length
+
+  it('tries the same release once more, and says the app did not come back', async () => {
+    for (const [over, answers] of [
+      [{ instance: { state: 'failed' } }, [200]],
+      [{}, [502]],
+    ] as const) {
+      const { owner, sent } = platform(over)
+      await expect(redeploy(owner, 'p1', address([...answers]))).rejects.toBeInstanceOf(
+        AppGone,
+      )
+      expect(deploys(sent)).toBe(2)
+    }
+  })
+
+  it('passes over one failure', async () => {
+    const { owner, sent } = platform()
+    // Down for the whole of the first wait, then up.
+    await redeploy(owner, 'p1', address([...Array<number>(95).fill(502), 200]))
+    expect(deploys(sent)).toBe(2)
+  })
+
+  it('leaves a refusal of the platform as ours', async () => {
+    for (const status of [401, 500]) {
+      const { owner } = person(({ path }) =>
+        path.endsWith('/environments')
+          ? {
+              body: [
+                {
+                  id: 'e',
+                  kind: 'sandbox',
+                  url: 'https://x',
+                  instance: { releaseId: 'r' },
+                },
+              ],
+            }
+          : { status, body: { error: { code: 'NO' } } },
+      )
+      const error = await redeploy(owner, 'p1', address([200])).catch((one) => one)
+      expect(error).not.toBeInstanceOf(AppGone)
+      expect(String(error)).toContain(`${status}`)
+    }
+  })
+
   it('deploys the sandbox release again, and waits until the address answers', async () => {
     const { owner, sent } = platform()
     const answers = [502, 502, 302]

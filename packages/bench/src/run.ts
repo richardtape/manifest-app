@@ -38,6 +38,7 @@ import {
   preflight,
   readSpend,
   recordProject,
+  recordedSlugs,
   recordSlug,
   redeploy,
   safe,
@@ -49,7 +50,7 @@ import {
 } from './platform.ts'
 import { report } from './report.ts'
 import type { runSteps } from './scenario.ts'
-import { voidedMake } from './score.ts'
+import { stopsRun, voidedMake } from './score.ts'
 import type { AppResult, CheckResult, MakeRequest, Request, RunFile } from './types.ts'
 import { looks, usable } from './usable.ts'
 
@@ -57,7 +58,6 @@ const IDS: Request['id'][] = ['reflections', 'booking', 'peer-feedback', 'quiz']
 const EDGE = 'https://app.manifest.internal'
 const BENCH = dirname(dirname(fileURLToPath(import.meta.url)))
 const DATA = join(BENCH, '../../.data/bench')
-const LIMIT = 'INTAKE_DAILY_LIMIT_REACHED'
 /** A void app is made again twice. */
 const ATTEMPTS = 3
 /** Rows of the build's own calls may start this long after it ends. */
@@ -156,8 +156,6 @@ export interface Stop {
   signal(): void
   /** `work`, given up on the moment Ctrl-C is pressed, and not begun after it. */
   race<T>(work: () => Promise<T>): Promise<T>
-  /** The slug of the app under way. */
-  underWay: string | null
 }
 
 export function createStop(): Stop {
@@ -166,7 +164,6 @@ export function createStop(): Stop {
   const gone = new Promise<never>((_, reject) => (give = reject))
   gone.catch(() => {})
   return {
-    underWay: null,
     stopped: () => stopped,
     signal() {
       stopped = true
@@ -184,17 +181,39 @@ export function interrupt(
   stop: Stop,
   log: (line: string) => void,
   exit: (code: number) => void,
+  /** The slugs still recorded, read at that moment. */
+  left: () => string[],
 ): void {
   if (!stop.stopped()) {
     log('stopping: the app under way is removed first (Ctrl-C again to end at once)')
     return stop.signal()
   }
-  log(
-    stop.underWay
-      ? `ended at once: ${stop.underWay} is left for the next run's sweep`
-      : 'ended at once: no app is left behind',
-  )
+  let what: string
+  try {
+    const slugs = left()
+    what = slugs.length
+      ? `${slugs.join(', ')} left for the next run's sweep`
+      : 'nothing is recorded as left behind'
+  } catch {
+    what = 'what is left could not be read: look in .data/bench/slugs.txt'
+  }
+  log(`ended at once: ${what}`)
   exit(130)
+}
+
+/**
+ * The walk library ends the process on Ctrl-C, and takes the signal as soon as a launch
+ * begins; a run has an app to remove first, so it is taken back before the launch is waited for.
+ */
+export function launchKeeping<T>(
+  launch: () => Promise<T>,
+  onSigint: () => void,
+  signals: Pick<NodeJS.EventEmitter, 'on' | 'removeAllListeners'> = process,
+): Promise<T> {
+  const starting = launch()
+  signals.removeAllListeners('SIGINT')
+  signals.on('SIGINT', onSigint)
+  return starting
 }
 
 // ---- the flow ----
@@ -391,7 +410,7 @@ async function attempt(
         onSlug(slug) {
           // A throw here makes no project: nothing is begun after Ctrl-C.
           if (stop.stopped()) throw new Interrupted('stopped by Ctrl-C')
-          result.slug = stop.underWay = slug
+          result.slug = slug
           deps.slugs.record(slug)
         },
         onProject(made) {
@@ -463,7 +482,7 @@ async function attempt(
   } catch (error) {
     voided(error instanceof Interrupted ? error.message : reason(error))
   }
-  limit = result.why?.includes(LIMIT) ?? false
+  limit = result.why !== null && result.outcome === 'void' && stopsRun(result.why)
   result.checkUsd = judge.spent()
   setup.checkerRefusals += judge.refused()
   setup.checkerAnsweredBy = [
@@ -471,7 +490,8 @@ async function attempt(
   ]
   if (result.outcome === 'void') say(`void (${result.why})`)
 
-  if (keep) {
+  // Only an app there is something to look at, of a run that was let finish.
+  if (keep && result.outcome === 'checked' && !stop.stopped()) {
     if (projectId !== null) {
       // With no line, no sweep removes it.
       deps.slugs.forget(result.slug)
@@ -489,7 +509,6 @@ async function attempt(
   } else if (stop.stopped() && result.slug) {
     say(`left ${result.slug} for the next run's sweep, if its project was made`)
   }
-  stop.underWay = null
   return { result, limit }
 }
 
@@ -581,13 +600,12 @@ export async function runCalibration(
         const slug = `cal-${copy.request}-${randomBytes(3).toString('hex')}`
         let projectId = ''
         try {
-          const app = await stop.race(() => {
-            stop.underWay = slug
-            return deps.deploy(slug, files, (named, id) => {
+          const app = await stop.race(() =>
+            deps.deploy(slug, files, (named, id) => {
               projectId = id
               deps.recordId(named, id)
-            })
-          })
+            }),
+          )
           return { ...app, slug }
         } catch (error) {
           // The project is made before it is built: a failed deploy leaves one.
@@ -681,12 +699,7 @@ async function realDeps(
       openContext({
         origin: address,
         out: join(out, name),
-        async launch() {
-          const chrome = await launchChrome()
-          // The walk library ends the process on Ctrl-C; a run has an app to remove first.
-          process.removeAllListeners('SIGINT').on('SIGINT', onSigint)
-          return chrome
-        },
+        launch: () => launchKeeping(() => launchChrome(), onSigint),
       }),
     runSteps,
     redeploy: (projectId) => redeploy(owner, projectId),
@@ -774,6 +787,7 @@ async function main(argv: string[]): Promise<number> {
       stop,
       (line) => console.log(line),
       (code) => process.exit(code),
+      () => recordedSlugs(),
     )
   process.on('SIGINT', onSigint)
   if (command.command === 'calibrate') {
