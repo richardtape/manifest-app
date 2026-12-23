@@ -459,3 +459,5 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 **The better-apps plan** (`2026-12-22-better-apps.md`) Task 1 asks for `PLAN_MOST`, `tooLong` and the lifted limits: those are here, with its names. Its `detail`, its page and its measuring of the builder's view are not.
 
 **No gap in the platform's API was met**, so `api-findings.md` has nothing new.
+
+**Approved by Rich, 2026-12-22, at the merge:** the sentence *"This plan has grown longer than we can keep in one place, so we haven't saved it. Nothing is lost. Press Not quite, and say what we can leave out."*, and the first description's limit raised from 4,000 to 40,000 characters.

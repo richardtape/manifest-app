@@ -598,7 +598,7 @@ export function Describing({
 
   // THEIR WORDS: typed here, or, once sent, theirs as they wrote them.
   const theirs = view.conversation?.description ?? text
-  // Near 4,000 characters, a count; past it, said, and Carry on waits (a deferred Minor).
+  // Near 40,000 characters, a count; past it, said, and Carry on waits (a deferred Minor).
   const count = id === undefined ? countOf(theirs, LIMITS.description) : undefined
   return (
     <div className="describe">

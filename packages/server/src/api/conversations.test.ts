@@ -131,7 +131,7 @@ describe('POST /api/conversations', () => {
   it.each([
     ['empty words', { description: '' }],
     ['only spaces', { description: '   \n ' }],
-    ['more than 4,000 characters', { description: 'x'.repeat(4001) }],
+    ['more than 40,000 characters', { description: 'x'.repeat(40_001) }],
     ['words that are not a string', { description: 42 }],
     ['a key we do not know', { description: WORDS, projectId: 'x' }],
     ['not JSON', '{"description":'],

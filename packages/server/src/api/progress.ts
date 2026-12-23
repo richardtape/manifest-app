@@ -12,7 +12,7 @@
  */
 export const LIMITS = {
   /** Their words, moment 3. */
-  description: 4000,
+  description: 40_000,
   /** An answer to a question, a correction, an answer to what only they know. */
   sentence: 500,
   /** *That's not it*: what we got wrong, in their own words. */
