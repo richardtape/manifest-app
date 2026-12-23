@@ -57,6 +57,8 @@ describe('what an app has installed (better apps, Task 8)', () => {
   const SIGN_IN =
     'Sign-in and roles are installed: use them, and never write your own staff check.'
   const LIVE = 'Use live updates: never write a page that asks again every few seconds.'
+  const PAGES =
+    'The page components are installed: make every page of them, and never write a CSS framework or elements of your own.'
   const told = (packages: string[]) => lead.told!({ packages } as LeadView)
 
   it('an app without any of it: both prompts are what they were, byte for byte', () => {
@@ -76,6 +78,11 @@ describe('what an app has installed (better apps, Task 8)', () => {
     [
       ['express', 'ubc-manifest-live', 'ubc-manifest-signin'],
       [SIGN_IN, LIVE],
+    ],
+    [['ubc-web-components'], [PAGES]],
+    [
+      ['ubc-manifest-signin', 'ubc-web-components', 'ubc-manifest-live'],
+      [SIGN_IN, PAGES, LIVE],
     ],
   ])('the lead of an app with %j is told of those alone', (packages, lines) => {
     expect(told(packages)).toBe([LEAD_PROMPT, ...lines].join('\n'))

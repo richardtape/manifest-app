@@ -39,8 +39,9 @@ const INSTALLED = /^pieces\/([^/]+)\/SKILL\.md$/
 
 export const SIGNIN_PACKAGE = 'ubc-manifest-signin'
 export const LIVE_PACKAGE = 'ubc-manifest-live'
+export const COMPONENTS_PACKAGE = 'ubc-web-components'
 /** The pieces whose package is not `ubc-manifest-` and their name, a line each. */
-const PACKAGES = new Map([['components', 'ubc-web-components']])
+const PACKAGES = new Map([['components', COMPONENTS_PACKAGE]])
 /** The package a piece installs: *live* is `ubc-manifest-live`. */
 const packageOf = (name: string) => PACKAGES.get(name) ?? `ubc-manifest-${name}`
 
