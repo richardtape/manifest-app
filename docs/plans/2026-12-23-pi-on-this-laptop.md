@@ -22,6 +22,7 @@
 - Nothing about quizzes, bookings, reflections or peer feedback in any instruction, guide or example.
 - No source file over 400 lines, no test file over 800 (the split's test holds it).
 - No Docker in `pnpm test`. The tests that need it run by `pnpm --filter @manifest-app/server test:docker`.
+- **pi installs from the platform's own npm mirror**, never straight from npm (Rich, 2026-12-23), so what it tries is what a build gets: anything on npm, on request, and the packages of approved GitHub repositories (`manifest`'s RUNBOOK, *A package from GitHub*). The mirror takes no package from pi. Manifest's own scan checks every build.
 - Containers are named `mfa-pi-<run id>-{agent,proxy,mongo}` and labelled `manifest-app.builder=pi`. Touch no container without that label.
 - Paths are under `packages/server/src` unless they say otherwise. Worktree, branch `pi-on-this-laptop`. Nothing is pushed.
 
@@ -113,6 +114,7 @@ From the trial's `kit/manifest-pi-signin`, `kit/image`, `kit/proxy`, `kit/tools`
 - **The guides are not copied into the kit.** Each installed piece's guide, and the blueprint's pack, are written as skills when the work starts, so they are always the platform's own.
 - **The proxy** allows `POST /v1/chat/completions` and `GET /v1/models`, takes the key on its standard input, and prints a JSON line for each answer: model, cost, `fallback`, milliseconds to the first word, the longest quiet, status. Never a body or the key. It has two ports: one for pi, for the building model alone; one for the app under trial, for **only the models its `manifest.yaml` may use**, read at each request (`default-chat-onprem` until a level is set).
 - **`run-app`** passes the app's own `env` entries from `manifest.yaml` too. The trial's did not.
+- **The npm registry is the mirror**, `http://host.docker.internal:7108/`, by the image's `NPM_CONFIG_REGISTRY`. npm then writes that address in the lockfile for each package (measured 2026-12-23, npm 11.21.3, with `replace-registry-host` or without): Task 5 puts npm's own back.
 - **pi's own folder** is written afresh from the kit before each `go`, but for its session files, since pi can write there.
 
 - **`ask_instructor`** takes a question, the answer pi would go on with, and `secret`: the name the app reads it by, when it is one. A secret has no default.
@@ -166,12 +168,13 @@ export function workspace(place: Place, run: string): {
   bringIn(files: { path: string; bytes: Buffer }[], base: string): Promise<{ overlaps: string[] }>   // a git merge
 }
 ```
+- **`changes()` writes `https://registry.npmjs.org/` for the mirror's address at the start of each `resolved` in `package-lock.json`**, and touches no other address, so that `packagesRefused` still refuses any other host. Without it, every package pi adds is refused.
 - **Nothing outside `builders/pi/place.ts` knows of Docker.** Step 3's sandbox is another `Place`.
 - `agent` runs as a user that is not root, with `--cap-drop ALL`, `--security-opt no-new-privileges`, 4 GB, 2 CPUs, 512 processes and an init, on the default bridge, so that no Docker network is made. `proxy` and `mongo` share its network. No folder of the laptop is mounted. The key goes to the proxy on its standard input, never on a command line.
 - **At most two at once.** A third waits, as an app waits its turn on the line.
 
 - [ ] **Step 1: Failing tests** with a pretend `docker`: the exact arguments; no key in any of them; Docker away or no image gives `MODEL_UNREACHABLE`'s wait, *"we can't build just now"*, tried again by itself, and is no failure of the app (Review Focus 1).
-- [ ] **Step 2: Failing tests** with real Docker: a round trip of 1 MB each way; `changes()` after a new file, an edited one, a deleted one and a font; `node_modules` never among them; `bringIn` keeps both sides' edits to different files, and names one that overlaps; `up` on a stopped container answers `as-it-was` with its files there; `down` leaves no container or volume; a container paused for 60 s and let go still answers (Review Focus 4).
+- [ ] **Step 2: Failing tests** with real Docker: `npm install is-odd@3.0.1 --save-exact` in the container, then `changes()`: every address is npm's, and `packagesRefused` answers null; an attempt to publish to the mirror from the container is `401`; a round trip of 1 MB each way; `changes()` after a new file, an edited one, a deleted one and a font; `node_modules` never among them; `bringIn` keeps both sides' edits to different files, and names one that overlaps; `up` on a stopped container answers `as-it-was` with its files there; `down` leaves no container or volume; a container paused for 60 s and let go still answers (Review Focus 4).
 - [ ] **Step 3: Run** — FAIL. **Step 4: Implement. Step 5: Run** — PASS. **Commit** — `feat(server): a place for pi to work, on this laptop`
 
 ### Task 6: pi, as a builder
