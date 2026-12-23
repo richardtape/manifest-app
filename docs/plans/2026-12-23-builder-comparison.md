@@ -1,5 +1,7 @@
 # Today's Builder against pi: Comparison Plan
 
+> **DROPPED by Rich, 2026-12-23: pi is the way forward, and no comparison is needed.** Kept as a record. What is done instead: [`2026-12-23-swappable-builders-design.md`](./2026-12-23-swappable-builders-design.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to carry this out task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **DRAFT, 2026-12-23, for Rich to read. Nothing here has been run.** Once approved it replaces Part 4 of [`2026-12-22-better-apps.md`](./2026-12-22-better-apps.md), and is done before that plan's Part 2, not after it (Rich, 2026-12-23).

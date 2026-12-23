@@ -1,5 +1,7 @@
 # pi in the Platform's Sandbox: Design, and the First Plan
 
+> **Third in line since 2026-12-23** (Rich): first [the split](./2026-12-23-the-split.md), then [pi on this laptop](./2026-12-23-pi-on-this-laptop.md), then this. Its Stage 1 stands; its Stages 3 and 4, P5 and P6, and every mention of a comparison are replaced by [the design](./2026-12-23-swappable-builders-design.md). It is revised before it is used.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to carry out Stage 1, task by task. Stages 2 to 4 each need a plan of their own first.
 
 **DRAFT, 2026-12-23, for Rich to read. Nothing here has been built or run.** Stage 1 may go on beside [the comparison](./2026-12-23-builder-comparison.md). **Stages 2 to 4 wait for Rich's decision on it.**

@@ -247,25 +247,9 @@ pieces: z.array(z.string())     // names from the list offered, or none
 
 ---
 
-## Part 4: today's builder against pi, fairly
+## Part 4: replaced
 
-### Task 10: The comparison
-
-**Files:** Create `~/Developer/manifest-builder-comparison/`, copied from `~/Developer/manifest-trial-livepoll/` without `runs/` and `secrets/`; results to `manifest-app/docs/plans/evidence/`
-
-**Three apps, each made once by both builders** (Rich: *"3 will be fine"*): Live Poll, the weekly quiz (0 of 3 worked in the baseline) and office-hour booking (1 of 3).
-
-**The question:** with the same plan, pieces and guidance, does pi make better apps? The trial could not say whether its better look came from pi or from its instructions.
-
-- [ ] **Step 1: Make it fair.** Both get **the same agreed `docs/plan.md` and list**, made once by Part 1's planner, the same skeleton, `AGENTS.md`, model and level. Copy into pi's `SYSTEM.md` the lead's rules on staff, secrets, data level and words. pi keeps what is its own: running the app, `sign-in-as`, a browser. **The app's AI in pi's workspace must be the one its data level allows** (`default-chat-onprem`): the trial's kit offered another, and pi's summaries then failed on Manifest.
-- [ ] **Step 2: Handle what tripped the trial**: fonts and images are committed with `encoding: 'base64'`; Manifest's refusal of a build or a start goes back into the same pi session, at most three times, as our own round does.
-- [ ] **Step 3: Write the rule here before the first app, and do not edit it after.** Three pairs cannot measure a rate, so Rich's own judgement leads. **Recommend the sandbox if** he prefers pi's app in at least two of three, pi has no safety failure that ours lacks, and pi's three apps do what was asked at least as often as ours. Otherwise recommend improving today's builder, and ask again when either changes.
-- [ ] **Step 4: Make them**, in an agreed window, with a 20 USD stop. Record time, cost, tries and refusals for each.
-- [ ] **Step 5: Check them**: the quiz and booking with the benchmark's `recheck`, its calibration at its bar; Live Poll with the trial's 18 points. An app with files `recheck` cannot carry is reported, not dropped.
-- [ ] **Step 6: Rich compares the three pairs** without knowing which is which. A script names each pair *A* and *B* at random and keeps the key closed until he is done.
-- [ ] **Step 7: Report** the counts, the pairs, cost and time, and what the rule says. **He decides.** Commit the results.
-
-**If pi wins, the sandbox plan starts with what is unproved:** isolation of a container running agent-written code, egress to the mirror alone, the model key kept outside, a development sign-in, and the platform making the commit after its own checks. `manifest/docs/superpowers/spikes/S5-findings.md` has the measurements.
+Rich decided on pi on 2026-12-23, without a comparison: [`2026-12-23-swappable-builders-design.md`](./2026-12-23-swappable-builders-design.md). What was here is in this file's history.
 
 ---
 
