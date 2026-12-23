@@ -44,12 +44,13 @@ interface List {
 }
 type Block =
   | { kind: 'heading'; level: 3 | 4 | 5 | 6; text: string }
-  | { kind: 'words'; lines: string[] }
+  | { kind: 'words'; lines: string[]; fenced: boolean }
   | { kind: 'list'; list: List }
 
 const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/
 const ITEM = /^(\s*)(?:[-*+]|(\d{1,9})[.)])\s+(.*)$/
-const FENCE = /^\s*(```|~~~)/
+/** A fence's marker, and what follows it on its line. */
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/
 
 /** The headings, lists and paragraphs of `detail`. What a code fence holds is words alone. */
 function blocksOf(detail: string): Block[] {
@@ -57,20 +58,27 @@ function blocksOf(detail: string): Block[] {
   let paragraph: string[] | null = null
   /** The lists open here, outermost first. */
   let lists: List[] = []
-  let fenced = false
+  /** The marker that opened the fence we are in: only its like closes it. */
+  let fence: string | null = null
   const say = (line: string) => {
     lists = []
-    if (paragraph === null) blocks.push({ kind: 'words', lines: (paragraph = []) })
+    if (paragraph === null)
+      blocks.push({ kind: 'words', lines: (paragraph = []), fenced: fence !== null })
     paragraph.push(line)
   }
   for (const line of detail.split(/\r?\n/)) {
-    if (FENCE.test(line)) {
-      fenced = !fenced
-      paragraph = null
+    const [, marker, after = ''] = FENCE.exec(line) ?? []
+    if (fence !== null) {
+      // The same mark, as long or longer, with nothing after it.
+      if (marker?.startsWith(fence) && after.trim() === '') {
+        fence = null
+        paragraph = null
+      } else say(line)
       continue
     }
-    if (fenced) {
-      say(line)
+    if (marker !== undefined) {
+      fence = marker
+      paragraph = null
       continue
     }
     // A blank line ends a paragraph; a list may carry on past one.
@@ -116,7 +124,12 @@ function blocksOf(detail: string): Block[] {
 
 function shown(block: Block, at: number) {
   if (block.kind === 'list') return listed(block.list, at)
-  if (block.kind === 'words') return <p key={at}>{block.lines.join('\n')}</p>
+  if (block.kind === 'words')
+    return (
+      <p className={block.fenced ? 'plan__fence' : undefined} key={at}>
+        {block.lines.join('\n')}
+      </p>
+    )
   const Heading = `h${block.level}` as const
   return (
     <Heading className="subheading" key={at}>

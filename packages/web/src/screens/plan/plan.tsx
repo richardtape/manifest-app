@@ -551,12 +551,12 @@ export function PlanScreen({
         {noticeCard}
         {lines}
         {rows}
-        {/* A plan kept from before there was any detail has no button. */}
-        {shown.detail ? <WholePlan detail={shown.detail} /> : null}
         {/* Said only when something is left as agreed: never about nothing. */}
         {change && shown.changed.length < ROWS.length ? (
           <p className="body-lead">{words.change.unchanged}</p>
         ) : null}
+        {/* A plan kept from before there was any detail has no button. */}
+        {shown.detail ? <WholePlan detail={shown.detail} /> : null}
         {shown.assumed.length > 0 ? (
           <section className="plan__section">
             <h3 className="subheading">{words.plan.assumedTitle}</h3>

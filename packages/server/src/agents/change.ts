@@ -365,13 +365,15 @@ async function askAgainForSlips(
   }
 }
 
-/** Each part of a plan as the person reads it: its five rows, what we assumed, its questions. */
+/** Each part of a plan as the person reads it: its five rows, what we assumed, its questions, its detail. */
 const textsOf = (
-  plan: Pick<Plan, Row | 'assumed' | 'onlyYouKnow'>,
+  plan: Pick<Plan, Row | 'assumed' | 'onlyYouKnow' | 'detail'>,
 ): Record<string, string> => ({
   ...Object.fromEntries(ROWS.map((key) => [key, plan[key]])),
   assumed: plan.assumed.join('\n'),
   onlyYouKnow: plan.onlyYouKnow.map((q) => q.ask).join('\n'),
+  // Read behind its button, so held out as the rest is; a plan from before there was one has none.
+  detail: plan.detail ?? '',
 })
 
 /**

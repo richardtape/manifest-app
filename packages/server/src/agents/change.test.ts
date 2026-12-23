@@ -801,6 +801,37 @@ describe('a change’s detail', () => {
     ).toBe('MODEL_ANSWER_INVALID')
   })
 
+  it('infrastructure words only in the detail are asked about once more, and never refused', async () => {
+    const slipped = { ...ANSWER, detail: '### Words\n\nKept on the staging server.' }
+    for (const before of [given, INPUT]) {
+      // `INPUT`'s plan is from before there was a detail.
+      const model = scripted({ change: [slipped, ANSWER] })
+      expect((await writeChange(model, before)).detail).toBe(ANSWER.detail)
+      expect(model.calls).toHaveLength(2)
+    }
+    const twice = scripted({ change: [slipped, slipped] })
+    expect((await writeChange(twice, given)).detail).toBe(slipped.detail)
+  })
+
+  it('a name the draft printed, only in the detail, is asked about once more', async () => {
+    const slipped = { ...ANSWER, detail: 'We fix getCourseCode.' }
+    const model = scripted({ change: [slipped, ANSWER] })
+    await writeChange(model, {
+      ...given,
+      printed: { lines: ['TypeError in getCourseCode'], failure: null },
+    })
+    expect(model.calls).toHaveLength(2)
+  })
+
+  it.each([
+    ['a row', { youSee: 'The staging list.' }],
+    ['the detail', { detail: 'The staging list.' }],
+  ])('a word %s already held, kept, asks nothing', async (_, held) => {
+    const model = scripted({ change: [{ ...ANSWER, ...held }] })
+    await writeChange(model, { ...given, current: { ...current, ...held } })
+    expect(model.calls).toHaveLength(1)
+  })
+
   it('is asked for by the change planner’s prompt', () => {
     expect(CHANGE_PROMPT).toContain(
       'In "detail", write the whole plan for the person who will build it:',

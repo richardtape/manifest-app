@@ -33,4 +33,10 @@ describe('app.css', () => {
     expect(declarationsFor('.plan__detail')).toMatch(/overflow-wrap:\s*anywhere/)
     expect(declarationsFor('.plan__detail')).toMatch(/min-width:\s*0/)
   })
+
+  it('fenced text keeps how far each line is in, and still wraps', () => {
+    expect(declarationsFor('.plan__detail .plan__fence')).toMatch(
+      /white-space:\s*pre-wrap/,
+    )
+  })
 })

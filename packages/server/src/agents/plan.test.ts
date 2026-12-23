@@ -3,6 +3,7 @@ import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { WHAT_WE_KNOW } from './asking.js'
+import { CHANGE_PROMPT } from './change.js'
 import {
   HONEST_WHO_GETS_IN,
   PLAN_FROM_LIST_PROMPT,
@@ -625,6 +626,13 @@ describe('the detail: the long half of the plan, for whoever builds it', () => {
       expect(prompt).toContain('Say each of the five short parts in as few words')
       expect(machineryIn(prompt)).toEqual([])
     }
+  })
+
+  it('is told, in all three prompts, that sign-in cannot be limited to a class', () => {
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT, CHANGE_PROMPT])
+      expect(prompt).toContain(
+        'Sign-in cannot be limited to one class, course or section, so "detail" never promises that either.',
+      )
   })
 
   it('a kept plan from before there was one still parses', () => {

@@ -578,7 +578,14 @@ describe("the change's plan: \"Here's what we'd change\" (Rich: agree the change
         },
       },
     )
-    await press(await screen.findByRole('button', { name: 'Read the whole plan' }))
+    const whole = await screen.findByRole('button', { name: 'Read the whole plan' })
+    // Beneath everything about the parts, "Everything else stays as we agreed." included.
+    expect(
+      screen
+        .getByText('Everything else stays as we agreed.')
+        .compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await press(whole)
     expect(screen.getByRole('heading', { name: 'Word count', level: 3 })).toBeTruthy()
     expect(screen.getByText('Under each response.')).toBeTruthy()
     plain()

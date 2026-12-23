@@ -634,6 +634,10 @@ s.stories__text {
   margin: 0;
   white-space: pre-line;
 }
+/* What a code fence held: how far each line is in is kept, and it still wraps. */
+.plan__detail .plan__fence {
+  white-space: pre-wrap;
+}
 .plan__detail ul,
 .plan__detail ol {
   margin: 0;

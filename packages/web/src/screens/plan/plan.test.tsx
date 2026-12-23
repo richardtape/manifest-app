@@ -683,6 +683,39 @@ describe('the plan (moment 5)', () => {
     ).toBeTruthy()
   })
 
+  it('a code fence is closed only by the marker that opened it, and keeps how far each line is in', async () => {
+    const s = stage()
+    const detail = [
+      '```',
+      'Week 1',
+      '    Post, then read',
+      '~~~',
+      '## still inside',
+      '```',
+      '### After',
+      '~~~~',
+      '~~~',
+      '```',
+      '~~~~',
+      '- an item',
+    ].join('\n')
+    await planReady(s, { ...PLAN, detail })
+    await press(whole()!)
+    const shown = document.querySelector('.plan__detail')!
+    expect(
+      [...shown.children].map((child) => [child.tagName, child.textContent]),
+    ).toEqual([
+      ['P', 'Week 1\n    Post, then read\n~~~\n## still inside'],
+      ['H3', 'After'],
+      ['P', '~~~\n```'],
+      ['UL', 'an item'],
+    ])
+    expect([...shown.querySelectorAll('p')].map((p) => p.className)).toEqual([
+      'plan__fence',
+      'plan__fence',
+    ])
+  })
+
   it('a plan from before there was any detail has no button', async () => {
     const s = stage()
     await planReady(s)
