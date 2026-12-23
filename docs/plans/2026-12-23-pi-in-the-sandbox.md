@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to carry out the spike task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. It is a spike: throwaway code that answers questions. Stop at its end. What follows it needs a design of its own.
 
-**DRAFT, revised 2026-12-23 by `mani-split` and read by a fresh reviewer, for Rich to approve. Nothing here has been built or run.** It is Step 3 of [the swappable builders design](./2026-12-23-swappable-builders-design.md), after [pi on this laptop](./2026-12-23-pi-on-this-laptop.md). It replaces the draft of that morning.
+**Part A and Task 7 approved by Rich, 2026-12-23. Part B waits for `mani-pi`, and for his yes to its cost.** Written by `mani-split`, and read by a fresh reviewer. Nothing here has been run yet. It is Step 3 of [the swappable builders design](./2026-12-23-swappable-builders-design.md), after [pi on this laptop](./2026-12-23-pi-on-this-laptop.md). It replaces the draft of that morning.
 
 **Goal:** Learn whether pi can build an instructor's app in a container that reaches almost nothing, and whether such a container is safe enough, and for whom.
 
@@ -37,10 +37,9 @@
 - **on this laptop, for you and the test accounts:** an ordinary container, if Part A holds;
 - **for real instructors, on UBC's servers:** a stronger wall, most likely gVisor, which puts a second kernel in between. Its makers say it needs no special hardware, so an ordinary server VM should do. Task 7 tries pi under it.
 
-**What I need from you now:**
-1. A yes to Part A.
-2. A yes to Part B, when it is time: up to 6 USD, and two uses of the platform's master key, to make a key for the trial and to end it.
-3. Whether to include Task 7: a small Linux VM on this laptop, with gVisor in it, removed after.
+**Decided by Rich, 2026-12-23:** Part A starts now, in a session of its own, and Task 7, the stronger wall, is included.
+
+**Still to ask, when Part B is ready:** up to 6 USD, and two uses of the platform's master key, to make a key for the trial and to end it.
 
 **Yours to decide later, with the findings in hand.** Each changes words in the approved spec:
 
@@ -225,7 +224,8 @@ Against a throwaway Verdaccio of our own, with the locked settings of `manifest-
 
 ### Part A ends here
 
-- [ ] **Write `FINDINGS.md`'s first half**, answer first, with the tables, versions and what was not measured. Tell Rich, and stop until Part B's yes.
+- [ ] **Task 7's Steps 1 to 3 come next, but for the chapter page**: they need no model and no key. The same rows on the stronger wall belong beside Part A's.
+- [ ] **Write `FINDINGS.md`'s first half**, answer first, with the tables, versions and what was not measured. Tell Rich, and stop until Part B can start and he has said yes to its cost.
 
 ---
 
@@ -245,7 +245,9 @@ Against a throwaway Verdaccio of our own, with the locked settings of `manifest-
 - [ ] **Step 6: Measure** the most memory and disk each container held. How many rooms does that make on this laptop, and in 16 and 32 GB?
 - [ ] **Step 7: Say what it means and no more:** *it finished*, or it did not, and what it was refused. Time and cost are written down, not compared: it is one run each, by different roads. It says nothing about whether the apps are as good.
 
-### Task 7: The stronger wall *(only with Rich's yes)*
+### Task 7: The stronger wall
+
+*Included by Rich, 2026-12-23. Steps 1 to 3 follow Part A, but for the chapter page, which needs Part B's key.*
 
 Docker Desktop offers the ordinary kind alone. **gVisor** puts a second kernel between the container and the real one. Its default mode needs no hardware support, and suits a VM, so it is what a UBC server could run. Docker's own **Sandboxes** (`sbx`), a small VM for each agent, are for a developer's machine: we have not checked that they could serve our API or a UBC server, and they stay on paper here.
 
