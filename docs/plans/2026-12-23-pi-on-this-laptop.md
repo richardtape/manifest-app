@@ -61,6 +61,9 @@
 - **Images are named by digest (Tasks 3, 5)**, the base and the database: a tag is not exact.
 - **`Place.up` (Task 5)** also takes `stopped: () => boolean`, and gives up when it is true: a third piece of work waiting its turn must still stop at once.
 - **Docker away (Task 5)** is shown in the words the page already has for a wait, since the page does not change. Our server's log says the real cause.
+- **What the proxy passes on (Task 3):** only the request fields it knows, no `x-litellm` header of pi's, and an image only as a `data:` address, so that nothing pi writes makes the gateway fetch an address.
+- **How the proxy reads the app's `manifest.yaml` (Tasks 3, 5):** `/workspace` is a volume of the agent's container, and the proxy has it read-only. It never follows a link there, and never says what it read.
+- **Copies kept (Tasks 7, 8):** `/job/brief.md` and the starting files of the chapter page and of Live Poll, before their containers go, for the sandbox spike (`mani-room`).
 - **The 400 and 800 lines** are held in `build/` and `builders/`, as the test holds them.
 
 ## Review Focus
