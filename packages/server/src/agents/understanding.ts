@@ -30,21 +30,24 @@ export const Understanding = z.object({
       z.object({
         id: z.string().min(1).max(40),
         topic: z.enum(TOPICS),
-        ask: z.string().min(1).max(200),
-        choices: z.array(z.string().min(1).max(80)).max(4).nullable(),
+        // Twice what one should run to, so that a long one is long and never cut.
+        ask: z.string().min(1).max(400),
+        choices: z.array(z.string().min(1).max(160)).max(4).nullable(),
         // Past USUAL_MOST it is refused, not cut: a tight ceiling here cuts mid-word (m189).
         usual: z.string().min(1).max(300),
       }),
     )
     .max(MOST.screen),
-  restatement: z.string().min(1).max(400),
+  // No ceiling: a strict schema's is a cut in the middle of a word (Live Poll, 2026-12-22: "you and,8").
+  // One sentence is what the prompt asks for.
+  restatement: z.string().min(1),
   audience: z.object({
     scale: z.enum(['solo', 'class', 'large_course', 'public']),
     burst: z.enum(['steady', 'synchronised']),
     from: z.string().max(80),
   }),
   // As many as there are (Rich, 2026-12-22): a fourth held out here was never said to anyone.
-  cannot: z.array(z.string().min(1).max(160)),
+  cannot: z.array(z.string().min(1).max(320)),
 })
 type Answer = z.infer<typeof Understanding>
 /** What we made of it: the questions left to ask, and those dropped, with why, for us to learn from. */

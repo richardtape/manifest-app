@@ -23,6 +23,7 @@ import {
   writeStories,
   type Story,
 } from './stories.js'
+import { Understanding } from './understanding.js'
 
 /**
  * NO WORKING LIMIT ON A PLAN OR ITS LIST (Rich, 2026-12-22): a `max` in a strict schema cuts a
@@ -154,6 +155,13 @@ describe('a long plan, whole', () => {
       walk(z.toJSONSchema(form), agent.replace(/\d+$/, ''))
     const SHORT = /\.(onlyYouKnow|onlyYouKnow\.id|onlyYouKnow\.ask|title|cannot\.what)$/
     expect(most.filter((path) => !SHORT.test(path))).toEqual([])
+  })
+
+  it('puts none on what we understood, which every later step is told', () => {
+    const { properties } = z.toJSONSchema(Understanding) as {
+      properties: Record<string, object>
+    }
+    expect(properties['restatement']).not.toHaveProperty('maxLength')
   })
 })
 
