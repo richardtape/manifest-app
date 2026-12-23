@@ -1,0 +1,72 @@
+import type { Incident } from '../../platform/instances.js'
+import type { Instance } from '../../platform/releases.js'
+import type { Change } from '../../platform/source.js'
+import type { Conversation } from '../../store/db.js'
+import type { Guided, Optional } from '../../platform/optional.js'
+import type { RoundDeps } from '../round.js'
+import type { Script } from './fixtures.js'
+
+export interface Options {
+  script: Script
+  fallback?: (agent: string, n: number) => boolean
+  remainingUsd?: number | null
+  spent?: (number | null)[]
+  deploy?: (releaseId: string, n: number) => Promise<Instance> | Instance
+  commit?: (n: number, body: { baseCommit: string; changes: Change[] }) => void
+  /** The sensitive fields each landed commit (its nth) changes, as the platform names them (F6b Task 8). */
+  sensitive?: (n: number) => string[]
+  /** FE-54: what each landed commit (its nth) changes against the release last approved; null by default (the mock's). */
+  sinceApproved?: (n: number) => string[] | null
+  /** F6b Task 9: what the newest valid manifest asks of the people who sign in (getSpec); may throw. */
+  asked?: () => { commitSha: string; attributes: string[] }
+  /** F6b Task 9: production's registered attributes (getLaunchRecords), null when none. */
+  registered?: () => string[] | null
+  /** The project's `launchedAt` as the token reads it at each round's start; may throw (the review's I1). */
+  launchedAt?: () => string | null
+  tree?: (n: number) => Promise<{ commitSha: string }> | { commitSha: string }
+  /** Each read of a file, before it answers (its nth read of that path): may throw (m19). */
+  fileRead?: (path: string, n: number) => void
+  listInstances?: () => (Instance & { serving: boolean })[]
+  /** Each build succeeds on the stream by itself, for a test that does not drive them. */
+  autoBuild?: boolean
+  /** What this server's sessions are called: a restarted server's are its own. */
+  sessionIds?: string
+  /** The round's waits, shortened: a test cannot wait 30 s for a poll. */
+  waits?: RoundDeps['waits']
+  /** The round's clock: the real one by default. */
+  now?: () => Date
+  /** What each session lists: a project at high or above whose sessions offer neither default-chat-large nor default-chat is built on the on-campus model. */
+  models?: string[]
+  /** What each session lists, by its index, when they differ (FE-36: a setting that withdraws a model). */
+  modelsOf?: (n: number) => string[]
+  /** Whether the draft's sign-in starts, each time it is checked (FE-37). */
+  signIn?: (n: number) => 'ok' | 'refused' | 'unknown'
+  /** Told when a piece of work ends (F4: the app's line starts its next). */
+  ended?: (conversation: Conversation) => void
+  /** Files of the tree's own beside FILES: docs/plan.md, as committed (F4 Task 8). */
+  files?: Record<string, string>
+  /** The pieces an app may have, as the pack answers them (better apps, Task 7). */
+  optional?: Optional[]
+  /** The guides of the pieces every new app has (Task 8); none, by default. */
+  installed?: Guided[]
+  /** The incident a fix names, where it happened, as our token reads it (F4 Task 8; F5 Decision 13). */
+  incident?: (
+    environment: 'staging' | 'production',
+    incidentId: string,
+  ) => Incident | 'high' | undefined
+  /** Why the platform ended each session (its index), when it did: models_withdrawn (FE-36). */
+  endReason?: (n: number) => string | null
+  /** A session's start refused, as `platformAgentSessions` throws it (m125). */
+  startRefused?: Error
+  /** Its nth asking for a start (from 0) refused, or let through (undefined). */
+  startFails?: (n: number) => Error | undefined
+  /**
+   * What each session's key holds now, when the platform narrowed it in place (its sitting 5,
+   * `d061ad7`): undefined is what it started with.
+   */
+  narrowed?: (n: number) => string[] | undefined
+  /** The round's model itself, in place of the script: the real client over a fake gateway (F5 Task 2). */
+  modelFor?: RoundDeps['modelFor']
+  /** Whether the last answer this server heard of a model fell back (the slower model). */
+  fellBack?: RoundDeps['fellBack']
+}
