@@ -1278,6 +1278,10 @@ describe('three tries, then ask (Decision 7)', () => {
     expect(stepOf(h, id, 'build')?.tries).toBe(0)
     const after = leadPrompts(h)[6]!
     expect(after).toMatch(/trying a different way/i)
+    // A later round of a first build still shows what they first wrote.
+    expect(after).toContain(
+      `What they first wrote, in their words. Where the plan differs, the plan wins:\n${WORDS}\n`,
+    )
     expect(after.match(/could not be put together/g)?.length).toBeGreaterThanOrEqual(3)
     expect(h.sessionStarts).toHaveLength(1)
   })

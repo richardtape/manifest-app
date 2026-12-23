@@ -853,7 +853,7 @@ describe("the lead's view (Decision 3)", () => {
 
     it('is whole on the capable model at 40,000 characters, and takes no room from the app’s own files', () => {
       expect(WHOLE.length).toBe(40_000)
-      // Files that only just fit: a character taken from their room would leave one out.
+      // Files that nearly fill the view: were theirs taken from their room, one would be left out.
       const without = { ...view(files), cap: CAPABLE_VIEW_CAP }
       const spare = CAPABLE_VIEW_CAP - size(without)
       const full = [
@@ -899,6 +899,51 @@ describe("the lead's view (Decision 3)", () => {
       expect(user).toContain(input.pack)
       expect(user).toContain(part.content)
       expect(size(input)).toBeLessThanOrEqual(VIEW_CAP)
+    })
+
+    /** A smaller model's brief with a big proposal, a long last report and a file just read. */
+    const crowded = (proposal: number, description: string | null): LeadView => ({
+      ...view([{ path: 'routes/a.js', content: 'a'.repeat(6_000) }]),
+      last: { kind: 'commit', report: 'r'.repeat(12_000) },
+      proposal: {
+        summary: 'Only you can see every response.',
+        changes: [{ op: 'write', path: 'auth/staff.js', content: 'p'.repeat(proposal) }],
+      },
+      description,
+    })
+    const theirs = (user: string) =>
+      user.split(`${HEADING}\n`)[1]?.split(/\n(?:That is not all|\nHow an app)/)[0]
+
+    it('on a smaller model takes only what is left: never past the cap, never the file just read', () => {
+      const rooms: number[] = []
+      for (let proposal = 0; proposal <= 23_000; proposal += 50) {
+        const [without, input] = [crowded(proposal, null), crowded(proposal, WHOLE)]
+        const user = sent(input)
+        if (size(without) <= VIEW_CAP) expect(size(input)).toBeLessThanOrEqual(VIEW_CAP)
+        if (sent(without).includes(without.files[0]!.content))
+          expect(user).toContain(without.files[0]!.content)
+        const shown = theirs(user)
+        if (shown === undefined) expect(user).not.toContain(NOT_ALL)
+        else expect(user).toContain(NOT_ALL)
+        rooms.push(shown?.length ?? 0)
+      }
+      // All of its room, then less of it, then none: never a scrap too short to use.
+      expect(rooms[0]).toBeGreaterThan(3_900)
+      expect(rooms.some((n) => n > 0 && n < 3_000)).toBe(true)
+      expect(rooms.at(-1)).toBe(0)
+      expect(rooms.filter((n) => n > 0 && n < 150)).toEqual([])
+    })
+
+    it('on a smaller model with no room left says nothing of theirs, short as it is or long', () => {
+      for (const description of [SHORT, WHOLE])
+        expect(sent(crowded(23_000, description))).not.toContain(HEADING)
+    })
+
+    it('never cuts a character in two', () => {
+      const description = `x${'\u{1F600}'.repeat(3_000)}`
+      const shown = theirs(sent({ ...view([]), description }))!
+      expect(shown.length).toBe(3_999)
+      expect(shown).not.toMatch(/\p{Surrogate}/u)
     })
 
     it('is said on no change and no fix', () => {

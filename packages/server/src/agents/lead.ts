@@ -158,28 +158,37 @@ function agreed(view: LeadView, path: string, text: string): string[] {
 
 /**
  * WHAT THEY FIRST WROTE, ON A FIRST BUILD: theirs, to read beside the plan, never an instruction.
- * The capable model is shown all of it, and its view grows by it. Any other has THEIR_ROOM
- * characters for it, a twelfth of VIEW_CAP (one part of what we agreed), so it pushes out little of
- * the app's files and nothing else; longer, its first part, and that it is not all. No file of the
- * app's holds it, so no path to read the rest by.
+ * The capable model is shown all of it, and its view grows by it. Any other has at most THEIR_ROOM
+ * characters for it, a twelfth of VIEW_CAP (one part of what we agreed), and only of what is left
+ * under its cap (`spare`) once the rest and the file just read are in: longer than that, its first
+ * part, and that it is not all; under THEIR_LEAST of it, nothing, for the plan holds what was
+ * agreed. No file of the app's holds it, so no path to read the rest by.
  */
 const THEIR_ROOM = 4_000
+const THEIR_LEAST = 200
 
-function theirsOf(view: LeadView): string[] {
+/** The characters lines take, each with the line end that joins it. */
+const lengthOf = (lines: string[]) => lines.reduce((n, line) => n + line.length + 1, 0)
+
+function theirsOf(view: LeadView, spare: number): string[] {
   const words = view.description
   if (!words?.trim() || view.change !== null || view.fix !== null) return []
   const heading = [
     '',
     'What they first wrote, in their words. Where the plan differs, the plan wins:',
   ]
-  if (isCapable(view) || words.length <= THEIR_ROOM) return [...heading, words]
-  // The last space within the room: a word that runs past it is left out whole.
-  const at = words.slice(0, THEIR_ROOM + 1).search(/\s+\S*$/)
-  return [
-    ...heading,
-    words.slice(0, at > 0 ? at : THEIR_ROOM),
-    'That is not all of what they wrote: the rest is not shown here, and the plan holds what was agreed.',
-  ]
+  const left = spare - lengthOf(heading) - 1
+  if (isCapable(view) || words.length <= Math.min(THEIR_ROOM, left))
+    return [...heading, words]
+  const notAll =
+    'That is not all of what they wrote: the rest is not shown here, and the plan holds what was agreed.'
+  const room = Math.min(THEIR_ROOM, left - lengthOf([notAll]))
+  if (room < THEIR_LEAST) return []
+  // The last space within the room: a word that runs past it is left out whole. One word longer
+  // than the room is cut in it, never between the two halves of a character.
+  const at = words.slice(0, room + 1).search(/\s+\S*$/)
+  const hard = /[\uD800-\uDBFF]/.test(words.charAt(room - 1)) ? room - 1 : room
+  return [...heading, words.slice(0, at > 0 ? at : hard), notAll]
 }
 
 /** A move's report, cut: the specialist's proposal must reach the lead whole enough to commit. */
@@ -430,9 +439,9 @@ function pieceOf(view: LeadView): string[] {
   return []
 }
 
-function brief(view: LeadView): { role: 'user'; content: string }[] {
-  const theirs = theirsOf(view)
-  const head = [
+/** Everything before the files. */
+function headOf(view: LeadView, theirs: string[]): string {
+  return [
     'The plan we agreed (docs/plan.md, committed):',
     ...agreed(view, 'docs/plan.md', view.plan),
     ...(view.stories === null
@@ -488,15 +497,24 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
     '',
     'Files you have read or written, as they are now, newest first:',
   ].join('\n')
+}
+
+function brief(view: LeadView): { role: 'user'; content: string }[] {
   // Room for the line that names each file left out (sitting 6: never dropped without a word, and
   // never "read it alone", which sent the lead round its files in a loop).
   const leftOutRoom = 200 + view.files.reduce((n, file) => n + file.path.length + 2, 0)
-  // The capable model's view grows by what is over, and by all of theirs: never the files' room.
-  const over = isCapable(view)
-    ? Math.max(0, agreedLength(view) - AGREED_ROOM) +
-      theirs.reduce((n, line) => n + line.length + 1, 0)
-    : 0
-  let left = view.cap + over - LEAD_PROMPT.length - head.length - 1 - leftOutRoom
+  const over = isCapable(view) ? Math.max(0, agreedLength(view) - AGREED_ROOM) : 0
+  const room = view.cap + over - LEAD_PROMPT.length - 1 - leftOutRoom
+  // Theirs is sized from what the rest leaves, and the newest file when that can be shown at all.
+  const bare = headOf(view, [])
+  const spare = room - bare.length
+  const [newest] = view.files
+  const justRead =
+    newest === undefined ? 0 : `--- ${newest.path}\n${newest.content}\n`.length
+  const theirs = theirsOf(view, justRead <= spare ? spare - justRead : spare)
+  const head = headOf(view, theirs)
+  // The capable model's view grows by all of theirs: never the files' room.
+  let left = room - head.length + (isCapable(view) ? lengthOf(theirs) : 0)
   const shown: string[] = []
   const notShown: string[] = []
   for (const file of view.files) {
