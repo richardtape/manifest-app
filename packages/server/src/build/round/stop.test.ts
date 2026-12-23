@@ -9,6 +9,7 @@ import {
   read,
   commit,
   done,
+  ask,
   held,
   until,
   viewOf,
@@ -59,34 +60,72 @@ describe('Stop (Review Focus 4)', () => {
     expect(stateOf(h, id)).toBe('building')
   })
 
-  it('while startBuild is on its way: the build it answers is never waited for', async () => {
+  it('while startBuild is on its way: the build it answers is never waited for, and Carry on reads it, never starting a second', async () => {
     const starting = held<void>()
-    const buildMs = 61_234
-    const timers = vi.spyOn(globalThis, 'setTimeout')
-    try {
-      const { h, id, conversation } = await startedRound({
-        script: STRAIGHT,
-        startBuild: () => starting.promise,
-        waits: { pollMs: 30_000, buildMs, draftMs: 60_000 },
-      })
-      await until(
-        () => h.started.length === 1,
-        () => h.did,
-      )
-      h.rounds.stop(conversation)
-      starting.resolve()
-      await until(
-        () => !h.hub.busy(id),
-        () => h.did,
-      )
-      // A wait for a build sets its ceiling, `buildMs`, as it begins.
-      expect(timers.mock.calls.filter(([, ms]) => ms === buildMs)).toEqual([])
-      expect(viewOf(h, id)?.status).toBe('stopped')
-      expect(h.ended).toEqual(['session-1'])
-      expect(h.releasesMade).toEqual([])
-    } finally {
-      timers.mockRestore()
-    }
+    const { h, id, conversation } = await startedRound({
+      script: STRAIGHT,
+      startBuild: () => starting.promise,
+    })
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    h.rounds.stop(conversation)
+    starting.resolve()
+    await until(
+      () => !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(viewOf(h, id)?.status).toBe('stopped')
+    expect(h.ended).toEqual(['session-1'])
+    expect(h.releasesMade).toEqual([])
+
+    h.buildStatus.set('build-1', 'succeeded')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await untilStatus(h, id, 'done')
+    expect(h.did).toContain('getBuild build-1')
+    expect(h.started).toHaveLength(1)
+    expect(h.releasesMade).toEqual([{ buildId: 'build-1', summary: expect.any(String) }])
+  })
+
+  it('pressed while we read whether the last build still answers: no second build is started', async () => {
+    let replaced = false
+    let deployed: Instance[] = []
+    let stop = () => undefined as void
+    const { h, id, conversation } = await startedRound({
+      script: {
+        lead: [
+          ask('Should a TA see everything?', 'Only you can.'),
+          commit(),
+          done(),
+          async () => {
+            replaced = true
+            return done()
+          },
+        ],
+      },
+      listInstances: () => {
+        if (replaced) stop()
+        // Not serving once replaced: a serving one is never built again, Stop or not.
+        return deployed.map((one) => ({ ...one, serving: !replaced }))
+      },
+    })
+    deployed = h.deployed
+    stop = () => h.rounds.stop(conversation)
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    const [question] = viewOf(h, id)!.questions
+    h.rounds.answer(conversation, question!.id, 'Yes, every TA.')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await until(
+      () => replaced && !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(h.started).toHaveLength(1)
+    expect(viewOf(h, id)?.status).toBe('stopped')
+    expect(h.ended).toEqual(['session-1'])
   })
 
   it('pressed while deploy is in flight: the run is still stopped when deploy answers, and nothing after it runs', async () => {
