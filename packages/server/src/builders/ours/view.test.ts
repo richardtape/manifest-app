@@ -435,6 +435,19 @@ describe("the lead's view (Decision 3)", () => {
     expect(room([]) - room(packages)).toBe(told.length - LEAD_PROMPT.length)
   })
 
+  it('the live poll of 2026-12-23, whole at once: 34 files of 4,000 characters beside a pack and plan of 45,000 (it read in a loop to the move limit)', () => {
+    const files = Array.from({ length: 34 }, (_, i) => ({
+      path: `routes/r${i}.js`,
+      content: `// ${i}\n${'x'.repeat(4_000)}\n`,
+    }))
+    const sent = lead
+      .brief({ ...view(files), pack: 'p'.repeat(45_000), cap: CAPABLE_VIEW_CAP })
+      .map((m) => m.content)
+      .join('\n')
+    for (const file of files) expect(sent).toContain(file.content)
+    expect(sent).not.toMatch(/not shown for want of room/)
+  })
+
   it('the capable model’s view holds an app’s working set whole (sitting 6’s real walk: ~65,000 characters of files); 48,000 names what it leaves out, every one (Rich)', () => {
     const files = [
       'server.js',
@@ -453,7 +466,7 @@ describe("the lead's view (Decision 3)", () => {
       .brief(capable)
       .map((m) => m.content)
       .join('\n')
-    expect(CAPABLE_VIEW_CAP).toBe(120_000)
+    expect(CAPABLE_VIEW_CAP).toBe(240_000)
     for (const file of files) expect(whole).toContain(file.content)
     expect(whole).not.toMatch(/not shown for want of room/)
     expect(sent(capable)).toBeLessThanOrEqual(CAPABLE_VIEW_CAP)
