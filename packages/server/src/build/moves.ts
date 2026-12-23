@@ -165,8 +165,13 @@ const PUIDS_UNREADABLE = 'config/staff.json: puids must be a list of strings'
 const PUID_UNNAMED =
   "config/staff.json: puids may have only the instructor's own PUID and those already there. Ask the sign-in specialist (ask_cwl) who is staff"
 
+/** When we cannot tell who the instructor is, the specialist cannot be asked either: neither sends to the other. */
+const OWNERS_AS_THEY_ARE =
+  'Leave the owners in config/staff.json as they are, and go on with the rest: do not ask the sign-in specialist who is staff'
+const PUID_UNKNOWN = `config/staff.json: whoever asked for this is not one of the app's people, so puids may have only those already there. ${OWNERS_AS_THEY_ARE}`
+
 const OWNER_DROPPED =
-  'config/staff.json: a change never takes an owner off, and we cannot do that yet: keep every PUID the file has in puids. If they asked for it, say so plainly in your line'
+  'config/staff.json: a change never takes an owner off, and we cannot do that yet: keep every PUID the file has in puids. If they asked for it, say so plainly in your line and your account, never in cannot, which is for a piece we cannot install'
 
 /**
  * WHO A COMMIT MAKES STAFF BY PUID (Task 8): nobody nobody named, since an app's own staff check and
@@ -193,7 +198,8 @@ async function ownersRefused(
   const others = puids.filter((puid) => puid !== own)
   if (others.length === 0) return null
   const known = present ?? (await there())
-  return others.every((puid) => known.includes(puid)) ? null : PUID_UNNAMED
+  if (others.every((puid) => known.includes(puid))) return null
+  return own === undefined ? PUID_UNKNOWN : PUID_UNNAMED
 }
 
 /**
@@ -344,8 +350,7 @@ const askCwl = defineTool({
     )
     if (instructor === undefined)
       return {
-        report:
-          "We could not find the instructor among the app's people, so the specialist was not asked.",
+        report: `We could not find the instructor among the app's people, so the specialist was not asked. ${OWNERS_AS_THEY_ARE}.`,
         refused: 'INSTRUCTOR_NOT_FOUND',
       }
     const base = context.base.get()

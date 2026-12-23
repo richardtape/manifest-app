@@ -75,20 +75,20 @@ function staffAsBriefed(brief: CwlBrief) {
   return ({ changes }: { changes: Change[] }): string | null => {
     const staff = changes.find((c) => c.op === 'write' && c.path === STAFF_FILE)
     if (staff === undefined || staff.op !== 'write') return 'no config/staff.json'
-    let written: { puids?: unknown; emails?: unknown }
+    let written: { emails?: unknown }
     try {
       written = JSON.parse(staff.content) as typeof written
     } catch {
       return 'config/staff.json is not JSON'
     }
-    const puids = Array.isArray(written.puids) ? written.puids.map(String) : null
+    // As the commit's own guard reads them, so what passes here is never refused there.
+    const now = puidsIn(staff.content)
+    if (now === null) return 'puids is not a list of strings'
     const emails = Array.isArray(written.emails)
       ? [...new Set(written.emails.map((e) => String(e).trim().toLowerCase()))].sort()
       : null
     if (brief.signin) {
-      const now = puidsIn(staff.content)
       const own = brief.staff.instructorPuid
-      if (now === null) return 'puids is not a list of strings'
       if (owners.some((puid) => !now.includes(puid)))
         return 'an owner already in config/staff.json is left out: a change never takes an owner off'
       if (!now.includes(own)) return "the instructor's PUID is left out"
@@ -100,7 +100,7 @@ function staffAsBriefed(brief: CwlBrief) {
         ? null
         : 'staff emails neither named nor already in config/staff.json'
     }
-    if (puids === null || puids.length !== 1 || puids[0] !== brief.staff.instructorPuid)
+    if (now.length !== 1 || now[0] !== brief.staff.instructorPuid)
       return "staff PUIDs other than the instructor's alone"
     if (emails === null || JSON.stringify(emails) !== JSON.stringify(want))
       return 'staff emails other than the ones named'

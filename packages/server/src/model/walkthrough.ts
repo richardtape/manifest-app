@@ -1,6 +1,7 @@
 import { TOPICS } from '../agents/asking.js'
 import { slugOf } from '../agents/naming.js'
 import { guards } from '../build/guards.js'
+import { puidsIn } from '../build/moves.js'
 import { answered, type Message, type Model } from './client.js'
 
 /**
@@ -293,10 +294,16 @@ function cwl(user: string, system: string): unknown {
     instructorPuid?: string
     emails?: string[]
   }
+  // With sign-in installed, no owner already there is taken off.
+  const present = user
+    .split('\n--- ')
+    .find((file) => file.startsWith('config/staff.json\n'))
+    ?.slice('config/staff.json\n'.length)
+  const puids = [...new Set([...(puidsIn(present ?? '') ?? []), staff.instructorPuid])]
   const staffFile = {
     op: 'write',
     path: 'config/staff.json',
-    content: `${JSON.stringify({ puids: [staff.instructorPuid], emails: staff.emails ?? [] }, null, 2)}\n`,
+    content: `${JSON.stringify({ puids, emails: staff.emails ?? [] }, null, 2)}\n`,
   }
   if (system.includes('createSignin'))
     return {

@@ -535,7 +535,6 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
     ],
     ['another member, whom the file does not have', 'person-1', null, [OWN, CO], false],
     ['a stranger beside a file we cannot read', 'person-1', '{', [STRANGER], false],
-    ['anyone new, when we cannot tell who is asking', 'person-9', null, [OWN], false],
     ['one there, when we cannot', 'person-9', `{"puids":["${OWN}"]}`, [OWN], true],
   ])('%s', async (_, personId, present, puids, passes) => {
     // An older app and one with sign-in installed alike.
@@ -564,6 +563,25 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
     expect(guardOf('commit', staffMove(staff), roundContext().context)).toMatch(
       /puids must be a list of strings/,
     )
+  })
+
+  it('somebody who asks and is not one of the app’s people: both ways end, told to leave the owners as they are and go on', async () => {
+    const r = roundContext({ personId: 'person-9', members: BOTH })
+    r.files['config/staff.json'] = `{"puids":["${OWN}"]}`
+    const move = staffMove({ puids: [OWN, CO], emails: [] })
+    const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
+    for (const result of [
+      await runOf('commit', move, r.context),
+      await runOf('ask_cwl', { brief }, r.context),
+    ]) {
+      expect(result.refused).toBeDefined()
+      expect(result.report).toMatch(
+        /Leave the owners in config\/staff\.json as they are, and go on with the rest: do not ask the sign-in specialist/,
+      )
+      expect(result.report).not.toMatch(/\(ask_cwl\)|ins0/)
+    }
+    expect(r.commits).toEqual([])
+    expect(r.briefs).toEqual([])
   })
 
   const TWO = `{"puids":["${OWN}","${CO}"],"emails":[]}`
@@ -596,6 +614,10 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
         expect(r.commits).toHaveLength(signin ? 0 : 1)
         if (!signin) continue
         expect(result.refused).toMatch(/a change never takes an owner off/)
+        // `cannot` is said as a piece we can't install, which this is not.
+        expect(result.refused).toMatch(
+          /say so plainly in your line and your account, never in cannot/,
+        )
         expect(result.report).not.toMatch(/ins0/)
       }
     },
@@ -1705,12 +1727,16 @@ describe('the CWL specialist (Decision 13)', () => {
       { puids: ['ins000001'], emails: ['sam.lee@ubc.ca', 'x@y.ca'] },
     ],
     ['a named email left out', { puids: ['ins000001'], emails: [] }],
-  ])('refuses an answer with %s', async (_, staff) => {
-    const error = await askAgent(
-      cwl,
-      scripted({ cwl: [answer(staff), answer(staff)] }),
-      brief,
-    ).catch((e: unknown) => e)
+    [
+      'a PUID that is a number',
+      { puids: [12345678], emails: ['sam.lee@ubc.ca'] },
+      '12345678',
+    ],
+  ])('refuses an answer with %s', async (_, staff, own = 'ins000001') => {
+    const error = await askAgent(cwl, scripted({ cwl: [answer(staff), answer(staff)] }), {
+      ...brief,
+      staff: { ...brief.staff, instructorPuid: own },
+    }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ModelError)
     expect((error as ModelError).code).toBe('MODEL_ANSWER_INVALID')
   })
@@ -2120,6 +2146,22 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
     // And for an app with sign-in installed, the staff alone (Task 8).
     const installed = await askAgent(cwl, walkthroughModel(), { ...brief, signin: true })
     expect(installed.changes).toEqual([staff])
+    // With every owner already there kept, as its check asks.
+    const owned = await askAgent(cwl, walkthroughModel(), {
+      ...brief,
+      signin: true,
+      files: [
+        {
+          path: 'config/staff.json',
+          content: '{\n  "puids": ["ins000009"],\n  "emails": []\n}\n',
+        },
+        { path: 'manifest.yaml', content: 'manifest: 1\n' },
+      ],
+    })
+    expect(JSON.parse((owned.changes[0] as { content: string }).content).puids).toEqual([
+      'ins000009',
+      'ins000001',
+    ])
     const said = await askAgent(explaining, walkthroughModel(), {
       what: 'build',
       words: ['x'],
