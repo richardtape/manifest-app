@@ -228,3 +228,163 @@ describe("name: manifest.yaml's name is the app's address, and never the lead's 
     expect(nameRefused([{ op: 'delete', path: 'manifest.yaml' }], 'a-b-c')).toBeNull()
   })
 })
+
+describe('commit: the plan is what we agreed, and no builder’s to write', () => {
+  const SENT_BACK =
+    'docs/plan.md is what we agreed with them: build to it, never change it'
+
+  it.each([
+    ['written', write('docs/plan.md', '# Ours')],
+    ['deleted', { op: 'delete', path: 'docs/plan.md' } as const],
+    ['written by a part of it', write('docs/plan.md:2', '# Ours')],
+  ])('docs/plan.md %s is sent back', (_, change) => {
+    const tree = { paths: [...TREE.paths, 'docs/plan.md'] }
+    for (const may of [false, true])
+      expect(filesRefused([change], tree, PACKAGE, may)).toBe(SENT_BACK)
+  })
+})
+
+const bytes = (path: string, head: string, size = head.length + 8): Change => {
+  const file = Buffer.alloc(size)
+  file.write(head, 'latin1')
+  return { op: 'write', path, content: file.toString('base64'), encoding: 'base64' }
+}
+const KB = 1024
+const MB = 1024 * KB
+
+describe('commit: the platform’s own limits, said before it is asked', () => {
+  it.each([
+    ['a.png', '\x89PNG\r\n\x1a\n'],
+    ['a.jpg', '\xff\xd8\xff'],
+    ['a.jpeg', '\x89PNG\r\n\x1a\n'],
+    ['a.gif', 'GIF87a'],
+    ['b.gif', 'GIF89a'],
+    ['a.webp', 'RIFF\0\0\0\0WEBP'],
+    ['a.ico', '\0\0\x01\0'],
+    ['a.pdf', '%PDF-\0'],
+    ['a.woff', 'wOFF'],
+    ['public/fonts/A.WOFF2', 'wOF2'],
+    ['a.ttf', '\0\x01\0\0'],
+    ['a.otf', 'OTTO'],
+  ])('a picture, PDF or font passes as base64: %s', (path, head) => {
+    expect(guard([bytes(path, head)])).toBeNull()
+  })
+
+  it('a picture, PDF or font of 2 MiB passes, and one byte more is refused by path and size', () => {
+    expect(guard([bytes('big.woff2', 'wOF2', 2 * MB)])).toBeNull()
+    expect(guard([bytes('big.woff2', 'wOF2', 2 * MB + 1)])).toBe(
+      'big.woff2 is 2097153 bytes: a picture, PDF or font may be at most 2097152 bytes (2 MiB). Make it smaller, or leave it out of the app',
+    )
+  })
+
+  it('a 30 MB file is refused by name', () => {
+    expect(guard([bytes('media/lecture.mp4', 'ftyp', 30 * MB)])).toMatch(
+      /^media\/lecture\.mp4 is 31457280 bytes: /,
+    )
+    expect(guard([write('data/dump.json', 'x'.repeat(30 * MB))])).toMatch(
+      /^data\/dump\.json is 31457280 bytes: a text file may be at most 1048576 bytes \(1 MiB\)/,
+    )
+  })
+
+  it('text is measured in bytes, and may hold no NUL', () => {
+    expect(guard([write('a.txt', 'é'.repeat(MB / 2))])).toBeNull()
+    expect(guard([write('a.txt', `${'é'.repeat(MB / 2)}x`)])).toMatch(
+      /^a\.txt is 1048577/,
+    )
+    expect(guard([write('a.bin', 'a\0b')])).toMatch(/^a\.bin \(3 bytes\).*NUL/)
+  })
+
+  it('no other binary: not other bytes, nor another ending, nor text as base64', () => {
+    expect(guard([bytes('a.png', 'PK\x03\x04\0', 20)])).toMatch(
+      /^a\.png \(20 bytes\) is not a picture, PDF or font/,
+    )
+    expect(guard([bytes('public/app.js', '\x89PNG\r\n\x1a\n', 20)])).toMatch(
+      /^public\/app\.js \(20 bytes\).*\.png, \.jpg/,
+    )
+    const text = Buffer.from('%PDF-1.4 all of it words').toString('base64')
+    expect(
+      guard([{ op: 'write', path: 'a.pdf', content: text, encoding: 'base64' }]),
+    ).toMatch(/^a\.pdf \(24 bytes\) is text: send it as text/)
+    expect(
+      guard([{ op: 'write', path: 'a.png', content: 'not base64!', encoding: 'base64' }]),
+    ).toMatch(/^a\.png.*base64/)
+  })
+
+  it('a base64 file is not searched for secrets as text, and its path still is checked', () => {
+    // Base64 that reads as an access key's id, as it stands in the request.
+    const content = `AAEAAAAA+AKIA0123456789ABCDEF+AA`
+    const font: Change = { op: 'write', path: 'a.ttf', content, encoding: 'base64' }
+    expect(Buffer.from(content, 'base64').toString('base64')).toBe(content)
+    expect(guard([font])).toBeNull()
+    expect(guard([{ ...font, path: '../a.ttf' }])).toMatch(/app's own files/)
+  })
+
+  it('at most 500 files in one commit', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => write(`f/${i}.js`))
+    expect(guard(many(500))).toBeNull()
+    expect(guard(many(501))).toBe(
+      '501 files are too many for one commit, which takes at most 500: send them in several commits',
+    )
+  })
+
+  it('and at most 8 MiB, counted as it is sent: base64 at its encoded size', () => {
+    const fonts = (n: number) =>
+      Array.from({ length: n }, (_, i) => bytes(`f/${i}.woff`, 'wOFF', 2 * MB))
+    expect(guard(fonts(2))).toBeNull()
+    // Three files of 2 MiB are 6 MiB of bytes and just over 8 MiB as they are sent.
+    expect(guard(fonts(3))).toMatch(
+      /^this commit is \d+ bytes as it is sent, and may be at most 8388608 \(8 MiB\).*f\/0\.woff/,
+    )
+  })
+})
+
+describe('commit: a builder that may add a package sends it with its lockfile', () => {
+  const next = {
+    ...PACKAGE,
+    dependencies: { ...PACKAGE.dependencies, marked: '14.1.0' },
+  }
+  const lock = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': { dependencies: next.dependencies },
+      'node_modules/marked': {
+        resolved: 'https://registry.npmjs.org/marked/-/marked-14.1.0.tgz',
+      },
+    },
+  })
+  const pkg = write('package.json', JSON.stringify(next))
+  const locked = write('package-lock.json', lock)
+  const pi = (changes: Change[]) => filesRefused(changes, TREE, PACKAGE, true)
+
+  it('both in one commit pass', () => {
+    expect(pi([pkg, locked])).toBeNull()
+  })
+
+  it('ours may still not add a package', () => {
+    expect(filesRefused([pkg, locked], TREE, PACKAGE, false)).toMatch(
+      /cannot add a package/,
+    )
+    expect(guard([pkg, locked])).toMatch(/cannot add a package/)
+  })
+
+  it('either without the other is refused', () => {
+    expect(pi([pkg])).toMatch(/same commit/)
+    expect(pi([locked])).toMatch(/same commit/)
+  })
+
+  it('neither is ever deleted', () => {
+    expect(pi([{ op: 'delete', path: 'package-lock.json' }, pkg])).toBe(
+      'package-lock.json is never deleted',
+    )
+    expect(pi([{ op: 'delete', path: 'package.json' }])).toBe(
+      'package.json is never deleted',
+    )
+  })
+
+  it('the rule of the packages is asked of them', () => {
+    const range = { ...next, dependencies: { ...next.dependencies, marked: '^14.1.0' } }
+    expect(pi([write('package.json', JSON.stringify(range)), locked])).toMatch(
+      /one exact version/,
+    )
+  })
+})

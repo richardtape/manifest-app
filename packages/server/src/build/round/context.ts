@@ -27,8 +27,8 @@ function gitRetried(source: Source): Source {
   return {
     ...source,
     tree: (token, projectId) => once(() => source.tree(token, projectId)),
-    file: (token, projectId, path, ref) =>
-      once(() => source.file(token, projectId, path, ref)),
+    file: (token, projectId, path, ref, encoding) =>
+      once(() => source.file(token, projectId, path, ref, encoding)),
   }
 }
 

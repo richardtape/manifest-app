@@ -25,7 +25,7 @@ export function pretend(
     open?: () => Promise<void>
     close?: () => Promise<void>
     /** Its name, and what it is given, where they are not these. */
-    is?: Partial<Pick<Builder, 'name' | 'limits' | 'wantsDetail'>>
+    is?: Partial<Pick<Builder, 'name' | 'limits' | 'wantsDetail' | 'mayAddPackages'>>
   } = {},
 ) {
   const did: string[] = []
@@ -35,6 +35,7 @@ export function pretend(
     name: 'pretend',
     limits: { capUsd: 2, durationMinutes: 240 },
     wantsDetail: true,
+    mayAddPackages: false,
     ...over.is,
     open(job, desk) {
       const leg = ++legs

@@ -210,6 +210,53 @@ describe('source: the tree, a file, and a commit (M1)', () => {
     })
   })
 
+  it('file asks for bytes only when bytes are wanted, and answers them as base64', async () => {
+    const asked: (string | null)[] = []
+    const fake = await fakePlatform((seen) => {
+      asked.push(query(seen).get('encoding'))
+      return ok({
+        path: 'a.woff2',
+        commitSha: SHA,
+        content: 'd09GMg==',
+        encoding: 'base64',
+        size: 4,
+        mode: '100644',
+        blobSha: 'a'.repeat(40),
+      })
+    })
+    const source = platformSource(fake.origin)
+    expect(await source.file(TOKEN, PROJECT, 'a.woff2', SHA, 'base64')).toEqual({
+      content: 'd09GMg==',
+    })
+    await source.file(TOKEN, PROJECT, 'a.woff2', SHA)
+    expect(asked).toEqual(['base64', null])
+  })
+
+  it('a font of 40 KB is sent with encoding base64', async () => {
+    const font = Buffer.alloc(40 * 1024)
+    font.write('wOF2', 'latin1')
+    const changes = [
+      {
+        op: 'write' as const,
+        path: 'public/fonts/a.woff2',
+        content: font.toString('base64'),
+        encoding: 'base64' as const,
+      },
+    ]
+    const fake = await fakePlatform((seen) =>
+      COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true),
+    )
+    await platformSource(fake.origin).commit(TOKEN, PROJECT, {
+      baseCommit: SHA,
+      message: 'A typeface',
+      changes,
+    })
+    expect(fake.seen.map((seen) => (seen.body as { changes: unknown }).changes)).toEqual([
+      changes,
+      changes,
+    ])
+  })
+
   it('file throws any other refusal, by its code', async () => {
     const fake = await fakePlatform(() => refusal(503, 'SOURCE_UNREACHABLE'))
     const error = await failure(

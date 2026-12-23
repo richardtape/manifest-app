@@ -5,7 +5,7 @@ import type { Desk, Saved } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Committed, Sent, Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
-import { filesRefused, nameRefused, parsed } from './checks/files.js'
+import { filesRefused, nameRefused, parsed, requestRefused } from './checks/files.js'
 import {
   newStaff,
   ownersRefused,
@@ -41,7 +41,7 @@ export function desks(
   r: Rounding,
   parts: { piece: Pick<ReturnType<typeof pieces>, 'theirWords'> },
 ) {
-  const { deps, source, publish, save, record, traced } = r
+  const { deps, source, publish, save, record, traced, builderOf } = r
   const { store, members } = deps
   const { theirWords } = parts.piece
 
@@ -51,10 +51,10 @@ export function desks(
       ...source,
       // Each file a read asks for, by its path and never its content (sitting 6: a lead that read in a
       // loop until the move limit, and the trace could not say what it read).
-      async file(token, projectId, path, ref) {
+      async file(token, projectId, path, ref, encoding) {
         let code: string | null = null
         try {
-          return await source.file(token, projectId, path, ref)
+          return await source.file(token, projectId, path, ref, encoding)
         } catch (error) {
           code = codeOf(error)
           throw error
@@ -128,6 +128,7 @@ export function desks(
     const d = detail(live)
     const from = tracedSource(live)
     const { token, projectId } = live
+    const { mayAddPackages } = builderOf(live)
     /** This leg's own: the next one's desk is another, and this one stays shut. */
     const lent: NonNullable<Live['lent']> = { shut: null }
     live.lent = lent
@@ -169,9 +170,13 @@ export function desks(
       paths: () => live.paths,
       packageJson: () => live.packageJson,
       read: (path) => from.file(token, projectId, path, live.base),
+      async bytes(path) {
+        const file = await from.file(token, projectId, path, live.base, 'base64')
+        return 'content' in file ? { bytes: Buffer.from(file.content, 'base64') } : file
+      },
 
       check: (changes, { line, account }, own) =>
-        filesRefused(changes, { paths: live.paths }, live.packageJson) ??
+        filesRefused(changes, { paths: live.paths }, live.packageJson, mayAddPackages) ??
         nameRefused(changes, live.slug) ??
         own?.() ??
         saidRefused('line', line) ??
@@ -182,7 +187,9 @@ export function desks(
       async save(changes, { message, line, account }) {
         if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
-        const why = desk.check(changes, { line, account })
+        // The message counts in the request's size, and only here do we have it.
+        const why =
+          desk.check(changes, { line, account }) ?? requestRefused(changes, message)
         if (why !== null) return { refused: why, code: why }
         // MOMENT 6'S LINE NOW (the whole-branch review's I1): the builder's own, for the commit
         // it is making, checked with it; done's replaces it.

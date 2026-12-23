@@ -31,6 +31,7 @@ export const ours: Builder = {
   /** Rich's $2 a piece of work, on a clock of 240 minutes (Decision 9; M1 took both). */
   limits: { capUsd: 2, durationMinutes: 240 },
   wantsDetail: true,
+  mayAddPackages: false,
   open(job, desk) {
     const memory = (desk.memory() as Memory | undefined) ?? nothingYet()
     desk.remember(memory)

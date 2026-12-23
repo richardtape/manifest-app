@@ -110,7 +110,11 @@ export function harness(options: Options, file?: string, store0?: Store) {
         truncated: false,
       }
     },
-    file: async (_token, _project, path) => {
+    file: async (_token, _project, path, _ref, encoding) => {
+      /** As the platform answers it: a file's text, or its bytes when they are asked for. */
+      const as = (text: string) => ({
+        content: encoding === 'base64' ? Buffer.from(text).toString('base64') : text,
+      })
       fileReads.set(path, (fileReads.get(path) ?? 0) + 1)
       did.push(`getFile ${path}`)
       options.fileRead?.(path, fileReads.get(path)!)
@@ -118,9 +122,12 @@ export function harness(options: Options, file?: string, store0?: Store) {
         .flatMap((c) => c.changes)
         .filter((c) => c.path === path)
         .at(-1)
-      if (landed?.op === 'write') return { content: landed.content }
+      if (landed?.op === 'write')
+        return landed.encoding === 'base64'
+          ? { content: landed.content }
+          : as(landed.content)
       const content = { ...FILES, ...options.files }[path]
-      return content === undefined ? { unreadable: 'not-found' } : { content }
+      return content === undefined ? { unreadable: 'not-found' } : as(content)
     },
     commit: async (_token, _project, body, sent = []) => {
       attempts.push(body)

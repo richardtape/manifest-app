@@ -36,6 +36,12 @@ export interface Builder {
    */
   wantsDetail: boolean
   /**
+   * Whether it can run npm, so may add a package: package.json and package-lock.json in one commit,
+   * held by `packagesRefused` (build/checks/packages.ts). False: the desk lets neither change what
+   * is installed.
+   */
+  mayAddPackages: boolean
+  /**
    * Gets ready to work; the work itself starts at `go`. A promise only when there is something to
    * wait for. What it throws, the round says to the person, as what `go` throws.
    */
@@ -237,6 +243,11 @@ export interface Desk {
   packageJson(): unknown
   /** One file at `base()`. A file that cannot be read is an answer, never thrown. */
   read(path: string): Promise<{ content: string } | { unreadable: Unreadable }>
+  /**
+   * The same file whole, text or not: its bytes, for a builder that keeps a copy of the app. Over
+   * 2 MiB it is `too-large`.
+   */
+  bytes(path: string): Promise<{ bytes: Uint8Array } | { unreadable: Unreadable }>
 
   /**
    * Whether a save would be sent back, and why, before anything is sent: the first thing wrong, in

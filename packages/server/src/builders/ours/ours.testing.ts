@@ -6,6 +6,7 @@ import type { Change, Source } from '../../platform/source.js'
 import type { AskedQuestion, Conversation, Store } from '../../store/db.js'
 import type { Desk } from '../builder.js'
 import type { CwlBrief } from './cwl.js'
+import { ours } from './index.js'
 import type { RoundContext } from './moves/context.js'
 import { leadMoves } from './moves/index.js'
 
@@ -116,6 +117,7 @@ export function roundContext(over: Over = {}) {
     save: () => undefined,
     record: () => undefined,
     tracing: () => ({ record: () => undefined, list: () => [] }),
+    builderOf: () => ours,
   } as unknown as Rounding
   const desk: Desk = desks(round, {
     piece: {

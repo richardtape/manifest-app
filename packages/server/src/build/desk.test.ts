@@ -27,22 +27,26 @@ import { finished, pretend, SAID, saves } from './testing/pretend.js'
 async function atTheDesk(
   work: (desk: Desk, h: () => H) => unknown,
   options: Partial<Options> = {},
+  is: NonNullable<Parameters<typeof pretend>[1]>['is'] = {},
 ) {
   const made: { h?: H } = {}
   let failed: unknown
-  const { builder } = pretend(async ({ desk }) => {
-    // The round's first turn comes before the test has the harness.
-    await until(
-      () => made.h !== undefined,
-      () => 'no harness',
-    )
-    try {
-      await work(desk, () => made.h!)
-    } catch (error) {
-      failed = error
-    }
-    return { kind: 'limit', reason: null }
-  })
+  const { builder } = pretend(
+    async ({ desk }) => {
+      // The round's first turn comes before the test has the harness.
+      await until(
+        () => made.h !== undefined,
+        () => 'no harness',
+      )
+      try {
+        await work(desk, () => made.h!)
+      } catch (error) {
+        failed = error
+      }
+      return { kind: 'limit', reason: null }
+    },
+    { is },
+  )
   const { h, id } = await startedRound({ script: {}, builder, ...options })
   made.h = h
   await untilStatus(h, id, 'needs-you')
@@ -217,6 +221,52 @@ describe('check: the same, before anything is sent', () => {
   })
 })
 
+describe('what a commit may carry', () => {
+  const FONT = Buffer.from('wOF2\0\0\0\0')
+  const font: Change = {
+    op: 'write',
+    path: 'public/a.woff2',
+    content: FONT.toString('base64'),
+    encoding: 'base64',
+  }
+  const dependencies = { express: '4.22.2', marked: '14.1.0' }
+  const added = [
+    write('package.json', JSON.stringify({ type: 'module', dependencies })),
+    write(
+      'package-lock.json',
+      JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies } } }),
+    ),
+  ]
+
+  it('a package and its lockfile land for a builder that may add one, and no other', async () => {
+    await atTheDesk(
+      async (desk) => {
+        expect(await desk.save(added, SAID)).toHaveProperty('saved')
+        expect(desk.packageJson()).toMatchObject({ dependencies })
+      },
+      {},
+      { mayAddPackages: true },
+    )
+    await atTheDesk(async (desk) => {
+      expect(await desk.save(added, SAID)).toMatchObject({
+        refused: expect.stringContaining('cannot add a package'),
+      })
+    })
+  })
+
+  it('a file is read whole, as its bytes, the text it has and a font alike', async () => {
+    const { h } = await atTheDesk(async (desk) => {
+      expect(await desk.bytes('routes/weeks.js')).toEqual({
+        bytes: Buffer.from('export const weeks = []\n'),
+      })
+      await desk.save([font], SAID)
+      expect(await desk.bytes('public/a.woff2')).toEqual({ bytes: FONT })
+      expect(await desk.bytes('nothing.js')).toEqual({ unreadable: 'not-found' })
+    })
+    expect(h.commits[0]?.changes).toEqual([font])
+  })
+})
+
 describe('what a builder says and asks', () => {
   it('a line is said, or not, and why', async () => {
     const { h, id } = await atTheDesk((desk) => {
@@ -381,6 +431,7 @@ describe('the model', () => {
         paths: desk.paths(),
         packageJson: desk.packageJson(),
         read: await desk.read('server.js'),
+        bytes: await desk.bytes('server.js'),
         check: desk.check([PAGES], SAID),
         save: await saves(desk, PAGES),
         say: desk.say(SAID.line),
@@ -570,6 +621,7 @@ describe('once the leg closes', () => {
         name: 'late',
         limits: { capUsd: 2, durationMinutes: 240 },
         wantsDetail: true,
+        mayAddPackages: false,
         open(_job, desk) {
           desks.push(desk)
           if (desks.length === 1) desk.remember('mine')

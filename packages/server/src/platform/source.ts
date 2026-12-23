@@ -6,9 +6,13 @@ import { called, CommitRefused, refusalFrom, tokenClient } from './refusal.js'
  * `getFile` and `createCommit`, as F3 M1 recorded them. Every write is a commit, dry-run first
  * (Decision 2).
  */
-/** A commit writes at most 500 of these, each at most 1 MiB (M1). */
+/**
+ * A commit takes at most 500 of these, in a request of 8 MiB: text of at most 1 MiB a file, or with
+ * `encoding`, a picture, PDF or font of at most 2 MiB as base64 (build/checks/files.ts holds them).
+ */
 export type Change =
-  { op: 'write'; path: string; content: string } | { op: 'delete'; path: string }
+  | { op: 'write'; path: string; content: string; encoding?: 'base64' }
+  | { op: 'delete'; path: string }
 
 /** One `createCommit` as it was sent: kept, so a conversation can say what went (F2 Task 10). */
 export type Sent = { dryRun: boolean; baseCommit: string; paths: string[] }
@@ -48,12 +52,16 @@ export interface Source {
     paths: { path: string; size: number; binary: boolean }[]
     truncated: boolean
   }>
-  /** A file the lead cannot read is a reason, never a crash. */
+  /**
+   * A file the lead cannot read is a reason, never a crash. Its text; or with `encoding`, its bytes
+   * as base64, which any file of at most 2 MiB has.
+   */
   file(
     token: string,
     projectId: string,
     path: string,
     ref: string,
+    encoding?: 'base64',
   ): Promise<{ content: string } | { unreadable: Unreadable }>
   /**
    * The dry run, then the commit, each its own Idempotency-Key. SPEC_INVALID is a
@@ -121,11 +129,14 @@ export function platformSource(origin: string): Source {
         }
       }),
 
-    async file(token, projectId, path, ref) {
+    async file(token, projectId, path, ref, encoding) {
       try {
         const read = unwrap(
           await tokenClient(origin, token).GET('/v1/projects/{projectId}/file', {
-            params: { path: { projectId }, query: { path, ref } },
+            params: {
+              path: { projectId },
+              query: { path, ref, ...(encoding === undefined ? {} : { encoding }) },
+            },
           }),
           'getFile',
         )
