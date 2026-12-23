@@ -47,6 +47,19 @@
 - **After Stop and after `close`** nothing a builder does is acted on: the round and the desk refuse it.
 - **`close` holds the person up:** they are told how a leg ended only after it. Stop the container without waiting for more than it needs.
 
+## Settled before Task 1
+
+*By `mani-pi`, 2026-12-23, from the code as it is. Where a task below says otherwise, this is right.*
+
+- **Finding a builder (Tasks 1, 6):** the round and the planner are given a lookup, `(name: string) => Builder`, which is `builderNamed` unless a test gives another. `builders/choice.ts` knows the names there may be. pi itself arrives in Task 6.
+- **A change planned for pi (Task 1)** writes no *In detail*, and an older one is dropped from `docs/plan.md`: it would be stale. Ours writes it whole again at its next change.
+- **`pinned` (Task 2)** is the packages of the blueprint's skeleton, by name, and every `ubc-manifest-*` the app has. A test compares our list with the skeleton itself.
+- **The kit's extensions (Task 3)** import pi's own packages, which our server does not have. They are left out of our typecheck, stay thin, and what they decide is in plain modules with tests.
+- **Images are named by digest (Tasks 3, 5)**, the base and the database: a tag is not exact.
+- **`Place.up` (Task 5)** also takes `stopped: () => boolean`, and gives up when it is true: a third piece of work waiting its turn must still stop at once.
+- **Docker away (Task 5)** is shown in the words the page already has for a wait, since the page does not change. Our server's log says the real cause.
+- **The 400 and 800 lines** are held in `build/` and `builders/`, as the test holds them.
+
 ## Review Focus
 
 1. **Docker is not running, or the image is not built.** The instructor's work must wait and say so, not end as a fault in their app. *(Task 5)*
@@ -175,7 +188,7 @@ export function briefOf(job: Job, staff: { puid: string | null; email: string }[
 **Interfaces — Produces:**
 ```ts
 export interface Place {
-  up(run: string, given: { key: string; baseUrl: string }): Promise<'new' | 'as-it-was'>
+  up(run: string, given: { key: string; baseUrl: string; stopped: () => boolean }): Promise<'new' | 'as-it-was'>
   run(run: string, command: string[]): Pipe                       // two ways, live
   put(run: string, files: { path: string; bytes: Buffer }[]): Promise<void>
   heard(run: string, on: (answer: ModelHeard) => void): () => void // the proxy's lines
@@ -194,7 +207,7 @@ export function workspace(place: Place, run: string): {
 - `agent` runs as a user that is not root, with `--cap-drop ALL`, `--security-opt no-new-privileges`, 4 GB, 2 CPUs, 512 processes and an init, on the default bridge, so that no Docker network is made. `proxy` and `mongo` share its network. No folder of the laptop is mounted. The key goes to the proxy on its standard input, never on a command line.
 - **At most two at once.** A third waits, as an app waits its turn on the line.
 
-- [ ] **Step 1: Failing tests** with a pretend `docker`: the exact arguments; no key in any of them; Docker away or no image gives `MODEL_UNREACHABLE`'s wait, *"we can't build just now"*, tried again by itself, and is no failure of the app (Review Focus 1).
+- [ ] **Step 1: Failing tests** with a pretend `docker`: the exact arguments; no key in any of them; Docker away or no image gives `MODEL_UNREACHABLE`'s wait, in the page's own words for it, tried again by itself, and is no failure of the app (Review Focus 1).
 - [ ] **Step 2: Failing tests** with real Docker: `npm install is-odd@3.0.1 --save-exact` in the container, then `changes()`: every address is npm's, and `packagesRefused` answers null; an attempt to publish to the mirror from the container is `401`; a round trip of 1 MB each way; `changes()` after a new file, an edited one, a deleted one and a font; `node_modules` never among them; `bringIn` keeps both sides' edits to different files, and names one that overlaps; `up` on a stopped container answers `as-it-was` with its files there; `down` leaves no container or volume; a container paused for 60 s and let go still answers (Review Focus 4).
 - [ ] **Step 3: Run** — FAIL. **Step 4: Implement. Step 5: Run** — PASS. **Commit** — `feat(server): a place for pi to work, on this laptop`
 
