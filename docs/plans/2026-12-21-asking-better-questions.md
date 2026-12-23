@@ -361,7 +361,14 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 
 *Works* alone cannot prove this: twelve apps show only a gap of about six. The person's time cannot be measured by a machine, so **Rich makes two apps of his own with a clock running**, and says whether the extra screen earned its place.
 - [x] **Step 1: Tests**: a fact matched to a missing line does not count; the stand-in's fourth edit is dropped; runs without `asking` still open in the report. FAIL → implement → PASS. Commit — `feat(bench): what we asked, what it found, and what it cost the person`
-- [ ] **Step 2: Run** the baseline's four requests three times, `--label asking`. Tell Rich first if it would pass 2 USD.
+- [x] **Step 2: Run** the baseline's four requests three times, `--label asking`. Tell Rich first if it would pass 2 USD. *Run 2026-12-23, 4.12 USD (Rich approved 5). Against the table above; the whole reading is in `packages/bench/README.md`, "With better questions":*
+
+  | | Measured | By the table |
+  |---|---|---|
+  | Questions that undo or repeat | one that offers to undo: reflections 2, *"Can students post after the seminar starts?"*, when the request says *before the seminar* (the baseline asked it too). None repeated | Take it to Rich |
+  | Facts found | 15 of 51 on the first lists (14, 15, 14 read again); the baseline's plans held 20, 23, 21 | Take it to Rich |
+  | *Works* and safety | 1 of 12 as scored, from 6. By hand 3 work, 5 do not, 4 cannot be told. No safety failure seen; most safety checks were not reached | Take it to Rich |
+  | The person's time | median 5 questions, 7 at most | Keep it |
 - [ ] **Step 3: Rich's two apps, and his decision** on the table. Record his words.
 - [ ] **Step 4: Sweep**: moments 3, 4 and 5 of the walk-through, with the third-round sentence replaced and dated; `agents.md`'s roster; ORIENTATION; the roadmap; *What executing this plan found*. **Tell the owner of *the agent tries its own app* where the list is and its format, and the skills plan's owner that its baseline is now this one.** Commit — `docs(plans): asking better questions — executed`
 
