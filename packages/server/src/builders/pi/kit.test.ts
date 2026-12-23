@@ -17,6 +17,7 @@ import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { writeRefused } from './kit/agent/lib/guarding.js'
 import { PORTS } from './kit/proxy.mjs'
 import { BUILDING } from './kit/proxy-models.mjs'
+import { MIRROR } from './kit/mirror.mjs'
 
 const KIT = fileURLToPath(new URL('./kit/', import.meta.url))
 const read = (file: string) => readFileSync(KIT + file, 'utf8')
@@ -40,7 +41,12 @@ describe('the kit’s own files', () => {
       'agent/models.json',
       'agent/settings.json',
       'app.mjs',
+      'closed-network',
       'dev.env',
+      'ended.mjs',
+      'files.mjs',
+      'history.mjs',
+      'mirror.mjs',
       'proxy-answer.mjs',
       'proxy-models.mjs',
       'proxy-request.mjs',
@@ -108,6 +114,8 @@ describe('the image', () => {
 
   it('has pi install from the mirror, as a build does: exact versions, and no install scripts', () => {
     expect(text).toContain('NPM_CONFIG_REGISTRY=http://host.docker.internal:7108/')
+    // What the lockfile's addresses are put back from.
+    expect(text).toContain(`NPM_CONFIG_REGISTRY=${MIRROR} `)
     expect(text).toContain('NPM_CONFIG_SAVE_EXACT=true')
     expect(text).toContain('NPM_CONFIG_IGNORE_SCRIPTS=true')
   })

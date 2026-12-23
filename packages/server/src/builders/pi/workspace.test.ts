@@ -1,0 +1,213 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Place } from './place.js'
+import { workspace } from './workspace.js'
+
+const [OLD, NEW] = ['a'.repeat(40), 'b'.repeat(40)]
+const bytes = (text: string) => Buffer.from(text)
+
+/** A place that keeps what it is given, and answers each command as the test says. */
+function pretendPlace(
+  answers: (command: string[]) => { said?: object[]; code?: number },
+) {
+  const did: string[] = []
+  const files = new Map<string, string>()
+  const place = {
+    run(_run: string, command: string[]) {
+      const [, script, ...rest] = command
+      did.push(`${script!.split('/').at(-1)} ${rest.join(' ')}`)
+      const { said = [], code = 0 } = answers(command)
+      return {
+        write: () => undefined,
+        lines: (async function* () {
+          for (const one of said) yield JSON.stringify(one)
+        })(),
+        closed: Promise.resolve(code),
+        end: () => void did.push('end'),
+      }
+    },
+    async put(_run: string, given: { path: string; bytes: Buffer }[]) {
+      did.push(
+        `put ${given.map(({ path }) => path.replace(/[0-9a-f]{64}/, '#')).join(' ')}`,
+      )
+      for (const one of given) files.set(one.path, one.bytes.toString())
+    },
+    async there() {
+      did.push('there')
+    },
+  } as unknown as Place
+  return { did, files, it: workspace(place, 'one') }
+}
+
+const ok = (command: string[]) =>
+  command.includes('begin')
+    ? { said: [{ begun: OLD }] }
+    : command.includes('merge')
+      ? { said: [{ overlaps: ['a.js'] }] }
+      : command.includes('base')
+        ? { said: [{ commit: null }] }
+        : { said: [{ end: 0 }] }
+
+describe('which commit the workspace is on', () => {
+  it('is written last, so a begin that did not finish is none', async () => {
+    const { did, files, it: mine } = pretendPlace(ok)
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    expect(did).toEqual([
+      `put /job/files/# /job/apps/${OLD}.json`,
+      `history.mjs begin ${OLD}`,
+      'put /job/app',
+    ])
+    expect(files.get('/job/app')).toBe(OLD)
+    expect(await mine.base()).toBe(OLD)
+  })
+
+  it('is asked of the place after our server began again', async () => {
+    const { it: mine } = pretendPlace(() => ({ said: [{ commit: NEW, files: {} }] }))
+    expect(await mine.base()).toBe(NEW)
+  })
+
+  it.each([
+    [[{ commit: '../../etc', files: {} }]],
+    [[{ commit: NEW, files: { 'a.js': 'no hash' } }]],
+    [[]],
+  ])('and an answer that is none is an error: %j', async (said) => {
+    await expect(pretendPlace(() => ({ said })).it.base()).rejects.toThrow()
+  })
+
+  it('must be a commit’s own', async () => {
+    const { it: mine, did } = pretendPlace(ok)
+    await expect(mine.begin([], '../app')).rejects.toThrow('not a commit')
+    expect(did).toEqual([])
+  })
+})
+
+describe('somebody else’s commit', () => {
+  it('sends only what is not there yet, and names what overlaps', async () => {
+    const { did, it: mine } = pretendPlace(ok)
+    await mine.begin(
+      [
+        { path: 'a.js', bytes: bytes('a') },
+        { path: 'b.js', bytes: bytes('b') },
+      ],
+      OLD,
+    )
+    did.length = 0
+    const said = await mine.bringIn(
+      [
+        { path: 'a.js', bytes: bytes('new') },
+        { path: 'b.js', bytes: bytes('b') },
+      ],
+      NEW,
+    )
+    expect(said).toEqual({ overlaps: ['a.js'] })
+    expect(did).toEqual([
+      `put /job/files/# /job/apps/${NEW}.json`,
+      `history.mjs merge ${OLD} ${NEW}`,
+      'put /job/app',
+    ])
+    expect(await mine.base()).toBe(NEW)
+  })
+
+  it('that could not be merged is said, and the base stays the old one', async () => {
+    const { did, it: mine } = pretendPlace((command) =>
+      command.includes('merge') ? { code: 1 } : ok(command),
+    )
+    await mine.begin([], OLD)
+    await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
+    expect(did.filter((one) => one === 'put /job/app')).toHaveLength(1)
+    // Docker may be what went: the place is asked, and says so in its own way.
+    expect(did).toContain('there')
+    expect(await mine.base()).toBe(OLD)
+  })
+
+  it('an overlap the app never had is not repeated to anybody', async () => {
+    const { it: mine } = pretendPlace((command) =>
+      command.includes('merge') ? { said: [{ overlaps: ['made up'] }] } : ok(command),
+    )
+    await mine.begin([], OLD)
+    await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
+  })
+
+  it('our own save is brought in by its changes alone', async () => {
+    const {
+      did,
+      files,
+      it: mine,
+    } = pretendPlace((command) =>
+      command.includes('merge') ? { said: [{ overlaps: [] }] } : ok(command),
+    )
+    await mine.begin(
+      [
+        { path: 'a.js', bytes: bytes('a') },
+        { path: 'b.js', bytes: bytes('b') },
+      ],
+      OLD,
+    )
+    did.length = 0
+    await mine.landed(
+      [
+        { op: 'delete', path: 'a.js' },
+        { op: 'write', path: 'p.png', content: 'AP8=', encoding: 'base64' },
+      ],
+      NEW,
+    )
+    expect(did[0]).toBe(`put /job/files/# /job/apps/${NEW}.json`)
+    expect(
+      Object.keys(JSON.parse(files.get(`/job/apps/${NEW}.json`)!) as object),
+    ).toEqual(['b.js', 'p.png'])
+    expect(await mine.base()).toBe(NEW)
+  })
+})
+
+describe('changes', () => {
+  it('needs an app to compare with', async () => {
+    const { it: mine } = pretendPlace(ok)
+    await expect(mine.changes()).rejects.toThrow('begin')
+    await expect(mine.bringIn([], NEW)).rejects.toThrow('begin')
+  })
+
+  it('a list whose program failed is not taken, whatever it said', async () => {
+    const { it: mine } = pretendPlace((command) =>
+      command.includes('list') ? { said: [{ end: 0 }], code: 1 } : ok(command),
+    )
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    await expect(mine.changes()).rejects.toThrow('could not be read')
+  })
+
+  it('a program that never answers is ended', async () => {
+    vi.useFakeTimers()
+    try {
+      let go = () => {}
+      const gone = new Promise<void>((done) => (go = done))
+      const { it: mine } = pretendPlace(ok)
+      await mine.begin([], OLD)
+      const place = {
+        run: () => ({
+          write: () => undefined,
+          lines: (async function* () {
+            await gone
+            yield* []
+          })(),
+          closed: gone.then(() => null),
+          end: go,
+        }),
+        there: async () => undefined,
+      } as unknown as Place
+      const asked = expect(workspace(place, 'one').base()).rejects.toThrow('could not be')
+      await vi.advanceTimersByTimeAsync(121_000)
+      await asked
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('one that cannot be sent ends the program that was telling us', async () => {
+    const { did, it: mine } = pretendPlace((command) =>
+      command.includes('list')
+        ? { said: [{ path: 'l', kind: 'link' }, { end: 1 }] }
+        : ok(command),
+    )
+    await mine.begin([], OLD)
+    await expect(mine.changes()).rejects.toThrow('"l" is a link')
+    expect(did).toContain('end')
+  })
+})

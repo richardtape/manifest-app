@@ -7,8 +7,9 @@
 # dependencies ask for is a range. The image, once built, is what does not change.
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
-# fd and ripgrep: pi's `find` and `grep` use them, and would otherwise try to fetch them.
-RUN apk add --no-cache bash git ripgrep fd curl jq openssl chromium font-noto
+# fd and ripgrep: pi's `find` and `grep` use them, and would otherwise try to fetch them. nftables: for
+# closed-network, which another container of this image runs.
+RUN apk add --no-cache bash git ripgrep fd curl jq openssl chromium font-noto nftables
 
 # From npm itself, with a cache that is thrown away: the platform's mirror keeps what apps are built from.
 RUN npm install -g @earendil-works/pi-coding-agent@1.10.0 playwright-core@1.61.1 \
@@ -23,6 +24,7 @@ RUN addgroup -g 1001 agent && adduser -u 1001 -G agent -D -h /home/agent -s /bin
 # Root's, so pi can read the kit and never change it.
 COPY proxy.mjs proxy-answer.mjs proxy-models.mjs proxy-request.mjs /opt/manifest-pi/
 COPY app.mjs signed-in.mjs dev.env run-app sign-in-as /opt/manifest-pi/
+COPY files.mjs history.mjs mirror.mjs ended.mjs closed-network /opt/manifest-pi/
 # pi's own folder as each piece of work begins with it: copied to ~/.pi/agent, since pi writes there. The
 # guides are not here: they are put in ~/.pi/agent/skills/<name>/ as the work starts, a piece's SKILL.md and
 # GUIDE.md beside each other. Our prompt is added to pi's own, which says how its tools are used.
@@ -31,7 +33,9 @@ COPY SYSTEM.md /opt/manifest-pi/agent/APPEND_SYSTEM.md
 
 # What the app under trial needs to start, and nobody needs to keep: made here, so never in our repository.
 # The certificate is of a sign-in service that is not there, and its key is not kept.
-RUN chmod 755 /opt/manifest-pi/run-app /opt/manifest-pi/sign-in-as \
+# `none` is a repository with nothing in it, by which git reads the app's .gitignore and nothing of pi's.
+RUN chmod 755 /opt/manifest-pi/run-app /opt/manifest-pi/sign-in-as /opt/manifest-pi/closed-network \
+ && git init -q --template= /opt/manifest-pi/none \
  && ln -s /opt/manifest-pi/run-app /opt/manifest-pi/sign-in-as /usr/local/bin/ \
  && mkdir /opt/manifest-pi/made && cd /opt/manifest-pi/made \
  && openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out app.key \

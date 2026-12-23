@@ -1,0 +1,52 @@
+#!/bin/sh
+# THE PRIVATE NETWORK, CLOSED TO pi. From Docker's own network a container reaches the platform's database, its
+# sign-in and the laptop's services by their addresses. pi needs the internet, names, and the npm mirror.
+#
+#   closed-network <the mirror's port> <an address of the laptop's>...
+#
+# It runs once, before pi does, in a container of its own that shares only the network of pi's, as root with
+# NET_ADMIN and nothing else. The rules are for pi's user alone (1001), so that the model proxy, another
+# user, still reaches the gateway. pi's container has no capability, so nothing in it can take them away.
+# They go with the network when pi's container stops, so this runs again each time it starts.
+set -eu
+port=$1
+shift
+
+# IPv4 alone: Docker's own network has no other, and all of IPv6 is refused below.
+v4='^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
+laptop=$(getent ahosts host.docker.internal | awk -v v4="$v4" '$1 ~ v4 { print $1; exit }')
+if [ -z "$laptop" ]; then
+  echo 'the laptop has no address here' >&2
+  exit 1
+fi
+
+{
+  # Together, and in one step: never a moment without them, and twice is as once.
+  echo 'table inet closed'
+  echo 'delete table inet closed'
+  echo 'table inet closed {'
+  echo '  set private { type ipv4_addr; flags interval; elements = {'
+  echo '    0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,'
+  echo '    192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } }'
+  # Said at once, so that nothing of pi's waits: any other refusal is only heard at a second try.
+  echo '  chain no {'
+  echo '    meta l4proto tcp reject with tcp reset'
+  echo '    reject with icmpx host-unreachable'
+  echo '  }'
+  echo '  chain out {'
+  echo '    type filter hook output priority 0; policy accept;'
+  echo '    meta skuid != 1001 accept'
+  echo '    oifname "lo" accept'
+  echo "    ip daddr $laptop tcp dport $port accept"
+  awk -v v4="$v4" '$1 == "nameserver" && $2 ~ v4 { print $2 }' /etc/resolv.conf | while read -r names; do
+    echo "    ip daddr $names meta l4proto { tcp, udp } th dport 53 accept"
+  done
+  echo '    ip daddr @private jump no'
+  # The laptop's own may be public ones: then all it serves is behind them too.
+  for own in "$@"; do
+    echo "    ip daddr $own jump no"
+  done
+  echo '    meta nfproto ipv6 jump no'
+  echo '  }'
+  echo '}'
+} | nft -f -

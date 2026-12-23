@@ -96,7 +96,7 @@ export function parsed(text: string): unknown {
  * said before it is asked, with the file and its size: its refusal names neither to a builder.
  */
 const MOST_TEXT = 1024 * 1024
-const MOST_BYTES = 2 * 1024 * 1024
+export const MOST_BYTES = 2 * 1024 * 1024
 const MOST_FILES = 500
 const MOST_REQUEST = 8 * 1024 * 1024
 const BINARY_ENDINGS = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|otf)$/i

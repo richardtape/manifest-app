@@ -19,4 +19,8 @@ if [ "$FOUND" != "$VERSION" ]; then
   echo "$IMAGE has pi $FOUND, not $VERSION" >&2
   exit 1
 fi
+
+# The database the app is tried on, by its digest: our server never fetches an image while somebody waits.
+MONGO=$(grep -o "mongodb/[^']*@sha256:[0-9a-f]*" "$KIT/../images.ts")
+docker image inspect "$MONGO" >/dev/null 2>&1 || docker pull "$MONGO"
 echo "$IMAGE is ready"

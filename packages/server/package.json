@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "NODE_OPTIONS=--use-system-ca tsx watch --clear-screen=false --exclude '../web/**' src/main.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:docker": "MANIFEST_APP_TEST_DOCKER=1 vitest run --maxWorkers=2 --minWorkers=1"
   },
   "dependencies": {
     "@fastify/http-proxy": "11.6.3",

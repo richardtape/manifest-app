@@ -1,0 +1,125 @@
+import { AGENT, DATABASE } from './images.js'
+import { MIRROR } from './kit/mirror.mjs'
+
+/**
+ * WHAT pi's CONTAINERS ARE STARTED WITH: the arguments alone, and only place.ts imports them. No folder of the
+ * laptop is mounted, no Docker network is made, and nobody has a capability but the one that closes the
+ * network, for the moment that takes. The model key is in none of this: see `proxyArgs`.
+ */
+
+export const LABEL = 'manifest-app.builder=pi'
+export const RUN_LABEL = 'manifest-app.run'
+export type Part = 'agent' | 'proxy' | 'mongo' | 'rules'
+export const nameOf = (run: string, part: Part) => `mfa-pi-${run}-${part}`
+
+/** pi's user, and its folders. */
+export const USER = 'agent'
+export const WORKSPACE = '/workspace'
+export const JOB = '/job'
+export const PI = '/home/agent/.pi/agent'
+export const KIT = '/opt/manifest-pi'
+/** Root's, and written last: a set without it was never whole. */
+const WHOLE = `${JOB}/whole`
+
+const named = (run: string, part: Part) => [
+  ...['--pull', 'never', '--name', nameOf(run, part)],
+  ...['--label', LABEL, '--label', `${RUN_LABEL}=${run}`],
+]
+/** With no swap: what a container may not have, it does not take from the laptop's disk. */
+const most = (memory: string, processes: number) => [
+  ...['--memory', memory, '--memory-swap', memory],
+  ...['--pids-limit', String(processes)],
+]
+const SAFE = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges']
+const beside = (run: string) => ['--network', `container:${nameOf(run, 'agent')}`]
+
+export const agentArgs = (run: string, image = AGENT) => [
+  ...['run', '-d', '--init', ...named(run, 'agent')],
+  // About 20 open pages of Chromium fill 512 processes, and then pi's shell can start nothing.
+  ...['--memory', '4g', '--memory-swap', '4g', '--cpus', '2', '--pids-limit', '1024'],
+  ...[...SAFE, '--user', USER, image, 'sleep', 'infinity'],
+]
+
+/** Closes the private network to pi's user (kit/closed-network). `laptop`: the laptop's own addresses. */
+export const rulesArgs = (run: string, laptop: string[], image = AGENT) => [
+  ...['run', '--rm', ...named(run, 'rules'), '--memory', '64m', '--pids-limit', '32'],
+  ...[...SAFE, '--cap-add', 'NET_ADMIN', '--user', 'root', '--read-only', ...beside(run)],
+  ...[image, `${KIT}/closed-network`, new URL(MIRROR).port, ...laptop],
+]
+
+export const mongoArgs = (run: string) => [
+  ...['run', '-d', '--init', ...named(run, 'mongo'), ...most('512m', 256), ...SAFE],
+  ...[...beside(run), DATABASE],
+  ...['mongod', '--bind_ip', '127.0.0.1', '--wiredTigerCacheSizeGB', '0.25'],
+]
+
+/** `gateway` is an address, never a secret. The key is the first line of its standard input. */
+export const proxyArgs = (run: string, gateway: string, image = AGENT) => [
+  // Without `--sig-proxy=false` a Ctrl-C at our server's terminal would be passed on to it.
+  ...['run', '-i', '--init', '--sig-proxy=false', ...named(run, 'proxy')],
+  ...[...most('512m', 64), ...SAFE, '--user', 'node', '--read-only', ...beside(run)],
+  // To read manifest.yaml, for what the app may ask: never to write.
+  ...['--volumes-from', `${nameOf(run, 'agent')}:ro`, '-e', `MODEL_GATEWAY=${gateway}`],
+  ...[image, 'node', `${KIT}/proxy.mjs`],
+]
+
+/** The gateway as a container reaches it: our server's own loopback is not theirs. */
+export function gatewayOf(baseUrl: string): string {
+  const url = new URL(baseUrl)
+  if (/^(localhost|127\.[\d.]+|\[::1\])$/.test(url.hostname))
+    url.hostname = 'host.docker.internal'
+  return url.href
+}
+
+const inAgent = (run: string, user: string, ...command: string[]) => [
+  ...['exec', '--user', user, nameOf(run, 'agent'), ...command],
+]
+/** It says which in words: an exit code of 1 may be Docker's own, of a command that never ran. */
+export const isWholeArgs = (run: string) =>
+  inAgent(
+    run,
+    USER,
+    'sh',
+    '-c',
+    `if [ -e ${WHOLE} ]; then echo whole; else echo part; fi`,
+  )
+export const nowWholeArgs = (run: string) => inAgent(run, 'root', 'touch', WHOLE)
+
+/** pi's own folder as the kit has it, since pi can write there. Its conversations are kept elsewhere. */
+export const freshArgs = (run: string) =>
+  inAgent(
+    run,
+    USER,
+    'sh',
+    '-c',
+    `rm -rf ${PI} && mkdir -p ${PI} && cp -R ${KIT}/agent/. ${PI}`,
+  )
+
+/** How `readyArgs` ends when the proxy or the database did not come; and when the network is not closed. */
+export const NOT_READY = 3
+export const NOT_CLOSED = 4
+/**
+ * Until the proxy and the database answer. Then the rules are tried, as pi's user: with them nothing can even
+ * be sent to the laptop's port 9, where nobody listens; without them it goes, and is lost.
+ */
+export const readyArgs = (run: string) =>
+  inAgent(
+    run,
+    USER,
+    'bash',
+    '-c',
+    `for n in $(seq 200); do
+  if curl -sf -m 2 -o /dev/null http://127.0.0.1:4100/v1/models &&
+    (exec 3<>/dev/tcp/127.0.0.1/27017) 2>/dev/null; then up=1; break; fi
+  sleep 0.1
+done
+[ -n "$up" ] || exit ${NOT_READY}
+laptop=$(getent ahosts host.docker.internal | awk '$1 ~ /^[0-9.]+$/ { print $1; exit }')
+[ -n "$laptop" ] || exit ${NOT_CLOSED}
+if (echo >"/dev/udp/$laptop/9") 2>/dev/null; then exit ${NOT_CLOSED}; fi`,
+  )
+
+/** Its own way to end: it waits until all is on disk. `docker stop` alone was seen to lose a record. */
+export const shutdownArgs = (run: string) => [
+  ...['exec', nameOf(run, 'mongo'), 'mongod', '--shutdown', '--dbpath', '/data/db'],
+]

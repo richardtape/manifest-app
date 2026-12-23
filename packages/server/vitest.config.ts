@@ -11,8 +11,17 @@ const CONTRACT = fileURLToPath(
   new URL('../../../manifest/packages/contract/src/index.ts', import.meta.url),
 )
 
+/** The tests that need Docker, and only by `test:docker`: `pnpm test` starts no container. */
+const DOCKER = 'src/**/*.docker.test.ts'
+const withDocker = process.env['MANIFEST_APP_TEST_DOCKER'] === '1'
+
 export default defineConfig({
   resolve: { alias: [{ find: /^@manifest\/contract$/, replacement: CONTRACT }] },
   esbuild: { jsx: 'automatic' },
-  test: { name: 'server', environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
+  test: {
+    name: 'server',
+    environment: 'node',
+    include: withDocker ? [DOCKER] : ['src/**/*.test.{ts,tsx}'],
+    exclude: ['**/node_modules/**', ...(withDocker ? [] : [DOCKER])],
+  },
 })
