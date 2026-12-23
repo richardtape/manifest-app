@@ -235,7 +235,7 @@ pieces: z.array(z.string())     // names from the list offered, or none
 - [ ] **Step 7: Prove it**: 100 people from one address on the sandbox Live Poll for 5 minutes, following as its phones do. Expected: no `429`. Then 6,001 requests in a minute from one address do meet a `429`.
 - [ ] **Step 8: Commit** — `feat(routing): the request limit fits the audience`
 
-*What this gives up: one hostile address can send ten times as much to a class's app. The container's own limits still hold, and nobody else's app is affected by its route's limit.*
+*What this gives up: one hostile address can send ten times as much to a class's app. The container's own limits still hold, and nobody else's app is affected by its route's limit.* **One cost was missed here, found in Task 9's review:** the edge sets aside memory for a route's whole limit the first time it sees an address (24 bytes a request, so about 144 KB at 6,000 and 288 KB at 12,000; worked out from the plugin's source, not measured). Every app shares that edge, and it has no memory limit. A large course on 300 addresses is about 86 MB; 10,000 addresses on one public app would be about 1.4 GB. **Decide a bound before the first public launch.**
 
 ---
 
