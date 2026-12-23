@@ -142,6 +142,31 @@ export type Went =
  */
 export type Refusal = Error
 
+/**
+ * ONE ANSWER THE MODEL GAVE A BUILDER THAT ASKS IT THROUGH A PROXY OF OURS: one line of pi's
+ * (builders/pi/kit/proxy.mjs). Never what was asked or answered, nor the key.
+ */
+export interface ModelHeard {
+  /** The model asked, by the platform's name for it. */
+  model: string
+  /** What the gateway said it cost, in US dollars; null when it did not say, as for a streamed answer. */
+  costUsd: number | null
+  /** Whether the slower model answered in its place. False too when nobody answered. */
+  fallback: boolean
+  /** From the asking to its first word, reasoning or tool call; null when none came. */
+  firstWordMs: number | null
+  /**
+   * The longest it then went without another piece, up to its end. The wait for the first word is not
+   * in it; null when none came.
+   */
+  longestQuietMs: number | null
+  /**
+   * The gateway's: 200 for an answer that came whole. Ours are 502, nobody answered (`firstWordMs`
+   * null) or an answer broke off; 504, quiet for 15 minutes; 499, whoever asked went away.
+   */
+  status: number
+}
+
 /** What is to be made, read once a leg. Nothing in it is a credential. */
 export interface Job {
   kind: 'first' | 'change' | 'fix'

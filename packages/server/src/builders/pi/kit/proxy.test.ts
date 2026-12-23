@@ -1,0 +1,492 @@
+import { spawn } from 'node:child_process'
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ModelHeard } from '../../builder.js'
+import { listening } from './proxy-answer.mjs'
+import { startProxy } from './proxy.mjs'
+
+/** Made up, and shaped like one, so that a line or an answer that held it would show it. */
+const KEY = ['sk', 'made-up-for-this-test'].join('-')
+const PICTURE = 'data:image/png;base64,iVBORw0KGgo='
+const SECRET_WORDS = 'the words of the person'
+
+type Asked = {
+  method: string
+  url: string
+  headers: IncomingMessage['headers']
+  body: string
+}
+
+/** What the pretend gateway does with one request. */
+type Answering = (res: ServerResponse) => void | Promise<void>
+
+const chunk = (delta: object) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const streamed: Answering = (res) => {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'x-litellm-response-cost': '0.0123',
+    'x-litellm-attempted-fallbacks': '0',
+    'x-litellm-model-api-base': 'https://somewhere.example',
+  })
+  res.end(`${chunk({ role: 'assistant' })}${chunk({ content: 'Hello' })}data: [DONE]\n\n`)
+}
+
+let folder: string
+let gateway: Server
+let asked: Asked[]
+let answering: Answering
+let lines: string[]
+let proxy: Awaited<ReturnType<typeof startProxy>>
+
+const heard = () => lines.map((line) => JSON.parse(line) as ModelHeard)
+const until = async (so: () => boolean) => {
+  for (let n = 0; n < 200 && !so(); n += 1) await wait(10)
+  expect(so()).toBe(true)
+}
+const manifest = (level: string) =>
+  writeFileSync(
+    join(folder, 'manifest.yaml'),
+    `ai:\n  models: [default-chat, default-chat-onprem]\ndata:\n  classification: ${level}\n`,
+  )
+const at = (port: 'pi' | 'app', path: string, init?: RequestInit) =>
+  fetch(`http://127.0.0.1:${proxy.ports[port]}${path}`, init)
+const ask = (port: 'pi' | 'app', body: object, headers: Record<string, string> = {}) =>
+  at(port, '/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({
+      messages: [{ role: 'user', content: SECRET_WORDS }],
+      ...body,
+    }),
+  })
+const large = (more: object = {}) => ({
+  model: 'default-chat-large',
+  stream: true,
+  ...more,
+})
+
+beforeEach(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'kit-proxy-'))
+  asked = []
+  lines = []
+  answering = streamed
+  gateway = createServer((req, res) => {
+    const parts: Buffer[] = []
+    req.on('data', (part: Buffer) => parts.push(part))
+    req.on('end', () => {
+      asked.push({
+        method: req.method!,
+        url: req.url!,
+        headers: req.headers,
+        body: Buffer.concat(parts).toString('utf8'),
+      })
+      void answering(res)
+    })
+  })
+  await new Promise<void>((done) => gateway.listen(0, '127.0.0.1', done))
+  proxy = await startProxy({
+    key: KEY,
+    gateway: `http://127.0.0.1:${(gateway.address() as AddressInfo).port}/v1`,
+    manifest: join(folder, 'manifest.yaml'),
+    ports: { pi: 0, app: 0 },
+    print: (line: string) => lines.push(line),
+  })
+})
+afterEach(async () => {
+  await proxy.close()
+  gateway.closeAllConnections()
+  await new Promise((done) => gateway.close(done))
+  rmSync(folder, { recursive: true })
+})
+
+describe('what may be asked', () => {
+  it.each([
+    ['POST', '/key/generate'],
+    ['GET', '/key/info'],
+    ['POST', '/v1/embeddings'],
+    ['POST', '/v1/responses'],
+    ['GET', '/v1/chat/completions'],
+    ['POST', '/v1/models'],
+    ['GET', '/v1/models/default-chat-large'],
+    ['POST', '/v1/chat/completions?user=another'],
+    ['POST', '/v1/chat/completions/../../key/generate'],
+    ['POST', '//v1/chat/completions'],
+  ])('refuses %s %s, on both ports, and asks nobody', async (method, path) => {
+    for (const port of ['pi', 'app'] as const) {
+      const answer = await at(port, path, {
+        method,
+        ...(method === 'POST' ? { body: JSON.stringify(large()) } : {}),
+      })
+      expect(answer.status).toBe(403)
+    }
+    expect(asked).toEqual([])
+    expect(lines).toEqual([])
+  })
+
+  it.each([
+    ['another model', 'default-chat'],
+    ['no model', undefined],
+    ['a list of models', ['default-chat-large']],
+    ['the model with something after it', 'default-chat-large,default-chat'],
+  ])('pi’s port refuses %s, and asks nobody', async (_, model) => {
+    const answer = await ask('pi', { model })
+    expect(answer.status).toBe(403)
+    expect(asked).toEqual([])
+  })
+
+  it('an app at very-high is refused default-chat, and may ask the one on campus', async () => {
+    manifest('very-high')
+    expect((await ask('app', { model: 'default-chat' })).status).toBe(403)
+    expect(asked).toEqual([])
+    expect((await ask('app', { model: 'default-chat-onprem' })).status).toBe(200)
+  })
+
+  it('reads the app’s level at each request', async () => {
+    expect((await ask('app', { model: 'default-chat' })).status).toBe(403)
+    manifest('low')
+    expect((await ask('app', { model: 'default-chat' })).status).toBe(200)
+    manifest('high')
+    const refused = await ask('app', { model: 'default-chat' })
+    expect(refused.status).toBe(403)
+    // It says where to look, and never what it read there.
+    expect(await refused.text()).not.toMatch(/high|default-chat\b(?!-)/)
+  })
+
+  it('answers each port’s own list of models by itself', async () => {
+    manifest('low')
+    const listed = async (port: 'pi' | 'app') =>
+      (
+        (await (await at(port, '/v1/models')).json()) as { data: { id: string }[] }
+      ).data.map(({ id }) => id)
+    expect(await listed('pi')).toEqual(['default-chat-large'])
+    expect(await listed('app')).toEqual(['default-chat', 'default-chat-onprem'])
+    expect(asked).toEqual([])
+    expect(lines).toEqual([])
+  })
+
+  it('refuses what is no request at all', async () => {
+    const send = (body: string) =>
+      at('pi', '/v1/chat/completions', { method: 'POST', body })
+    expect((await send('{')).status).toBe(400)
+    expect((await send('null')).status).toBe(400)
+    expect(asked).toEqual([])
+  })
+})
+
+describe('what is passed on', () => {
+  it('the key in place of whatever came, and no header pi chose', async () => {
+    await ask('pi', large(), {
+      authorization: 'Bearer something-else',
+      'x-litellm-tags': 'free',
+      'x-litellm-api-key': 'another',
+      'api-key': 'another',
+      cookie: 'a=b',
+      'user-agent': 'pi',
+    })
+    const { method, url, headers } = asked[0]!
+    expect([method, url]).toEqual(['POST', '/v1/chat/completions'])
+    expect(headers.authorization).toBe(`Bearer ${KEY}`)
+    expect(Object.keys(headers).sort()).toEqual([
+      'accept',
+      'accept-encoding',
+      'authorization',
+      'connection',
+      'content-length',
+      'content-type',
+      'host',
+    ])
+  })
+
+  it('the fields pi and the toolkit send, as they are', async () => {
+    const tool = { name: 'read', description: 'Reads', parameters: { type: 'object' } }
+    const body = {
+      model: 'default-chat-large',
+      messages: [
+        { role: 'system', content: 'Rules' },
+        { role: 'user', content: [{ type: 'text', text: 'Look' }] },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'read', arguments: '{}' } },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'c1', content: 'A file' },
+        {
+          role: 'user',
+          content: [{ type: 'image_url', image_url: { url: PICTURE } }],
+        },
+      ],
+      stream: true,
+      stream_options: { include_usage: true },
+      store: false,
+      max_completion_tokens: 100,
+      max_tokens: 100,
+      temperature: 0,
+      reasoning_effort: 'high',
+      tools: [{ type: 'function', function: tool }],
+      tool_choice: 'auto',
+      response_format: { type: 'json_object' },
+      user: 'somebody',
+    }
+    await ask('pi', body)
+    expect(JSON.parse(asked[0]!.body)).toEqual(body)
+  })
+
+  it('drops every field it does not know, at the top and inside', async () => {
+    await ask('pi', {
+      ...large(),
+      api_base: 'https://elsewhere.example',
+      api_key: 'another',
+      fallbacks: ['default-chat'],
+      metadata: { tags: ['free'] },
+      mock_response: 'x',
+      store: true,
+      extra_body: { a: 1 },
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Hi', cache: 1 }], file: 'x' },
+      ],
+    })
+    expect(JSON.parse(asked[0]!.body)).toEqual({
+      ...large(),
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }],
+    })
+  })
+
+  it.each([
+    [
+      'a web address',
+      { type: 'image_url', image_url: { url: 'https://a.example/x.png' } },
+    ],
+    [
+      'a web address as plain text',
+      { type: 'image_url', image_url: 'https://a.example/x' },
+    ],
+    [
+      'an address on the laptop',
+      { type: 'image_url', image_url: { url: 'http://127.0.0.1' } },
+    ],
+    ['a file’s', { type: 'image_url', image_url: { url: 'file:///etc/passwd' } }],
+    [
+      'one that is data and no image',
+      { type: 'image_url', image_url: { url: 'data:text/html,x' } },
+    ],
+    ['a file to fetch', { type: 'file', file: { file_id: 'https://a.example/x.pdf' } }],
+    [
+      'a kind we do not know',
+      { type: 'video_url', video_url: { url: 'https://a.example' } },
+    ],
+  ])('refuses an image that is not in the request itself: %s', async (_, part) => {
+    for (const role of ['user', 'tool'])
+      expect(
+        (await ask('pi', large({ messages: [{ role, content: [part] }] }))).status,
+      ).toBe(400)
+    expect(asked).toEqual([])
+  })
+
+  it('refuses a tool the gateway would run itself', async () => {
+    const tools = [{ type: 'mcp', server_url: 'https://a.example' }]
+    expect((await ask('pi', large({ tools }))).status).toBe(400)
+    expect(asked).toEqual([])
+  })
+})
+
+describe('what comes back', () => {
+  it('the answer whole, and none of the gateway’s own headers', async () => {
+    const answer = await ask('pi', large())
+    expect(await answer.text()).toBe(
+      `${chunk({ role: 'assistant' })}${chunk({ content: 'Hello' })}data: [DONE]\n\n`,
+    )
+    expect([...answer.headers.keys()].filter((name) => name.startsWith('x-'))).toEqual([])
+  })
+
+  it('each piece as it comes', async () => {
+    let more = () => {}
+    answering = async (res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(chunk({ content: 'One' }))
+      await new Promise<void>((done) => (more = done))
+      res.end(chunk({ content: 'Two' }))
+    }
+    const reader = (await ask('pi', large())).body!.getReader()
+    const read = async () => new TextDecoder().decode((await reader.read()).value)
+    expect(await read()).toBe(chunk({ content: 'One' }))
+    expect(lines).toEqual([])
+    more()
+    expect(await read()).toBe(chunk({ content: 'Two' }))
+  })
+
+  it('never the key, though the gateway says it: refused, or in the middle of an answer', async () => {
+    answering = (res) => {
+      res.writeHead(401, { 'content-type': 'application/json', 'x-key': KEY })
+      res.end(
+        JSON.stringify({
+          error: { message: `Key ${KEY} has ended`, type: 'expired_key' },
+        }),
+      )
+    }
+    const refused = await ask('pi', large())
+    expect(refused.status).toBe(401)
+    const said = await refused.text()
+    expect(said).toContain('expired_key')
+    expect(said).not.toContain(KEY)
+
+    answering = async (res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(`data: {"error":"${KEY.slice(0, 9)}`)
+      await wait(20)
+      res.end(`${KEY.slice(9)}"}\n\n`)
+    }
+    expect(await (await ask('pi', large())).text()).not.toContain(KEY)
+    expect(lines.join('\n')).not.toContain(KEY)
+  })
+
+  it('a refusal in the gateway’s words, which pi acts on; a spent budget so that pi does not ask again', async () => {
+    const refuse = (status: number, error: object) => {
+      answering = (res) => {
+        res.writeHead(status, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ error }))
+      }
+      return ask('pi', large()).then((answer) => answer.text())
+    }
+    expect(await refuse(400, { message: 'maximum context length is 400000' })).toContain(
+      'maximum context length is 400000',
+    )
+    expect(await refuse(429, { message: 'x', type: 'budget_exceeded' })).toContain(
+      'budget_exceeded: out of budget',
+    )
+    expect(heard().map(({ status }) => status)).toEqual([400, 429])
+  })
+
+  it('502 when the gateway is not there', async () => {
+    gateway.closeAllConnections()
+    await new Promise((done) => gateway.close(done))
+    expect((await ask('pi', large())).status).toBe(502)
+    expect(heard()).toEqual([
+      {
+        model: 'default-chat-large',
+        costUsd: null,
+        fallback: false,
+        firstWordMs: null,
+        longestQuietMs: null,
+        status: 502,
+      },
+    ])
+  })
+})
+
+describe('the line it prints for each answer', () => {
+  it('model, cost, fallback, times and status: no key, and no word of either side', async () => {
+    await (await ask('pi', large())).text()
+    await until(() => lines.length === 1)
+    expect(heard()).toEqual([
+      {
+        model: 'default-chat-large',
+        costUsd: 0.0123,
+        fallback: false,
+        firstWordMs: expect.any(Number),
+        longestQuietMs: expect.any(Number),
+        status: 200,
+      },
+    ])
+    expect(lines[0]).not.toContain(KEY)
+    expect(lines[0]).not.toContain(SECRET_WORDS)
+    expect(lines[0]).not.toContain('Hello')
+    expect(lines[0]).not.toContain('\n')
+  })
+
+  it('the first word is not the headers, nor an empty beginning; the longest quiet is after it, to the end', () => {
+    let clock = 0
+    const headers = {
+      'content-type': 'text/event-stream',
+      'x-litellm-attempted-fallbacks': '1',
+    }
+    const ear = listening('default-chat-large', headers, () => clock)
+    const at = (ms: number, line: string) => {
+      clock = ms
+      ear.line(line)
+    }
+    at(900, chunk({ role: 'assistant', content: '' }))
+    at(1000, chunk({ reasoning_content: 'Hm' }))
+    at(1300, chunk({ content: 'Hello' }))
+    at(1350, 'data: [DONE]')
+    expect(ear.whole()).toBe(true)
+    // The gateway did not say what it cost, so it is not known: never nought.
+    const line = { model: 'default-chat-large', costUsd: null, fallback: true }
+    expect(ear.heard(200, 100)).toEqual({
+      ...line,
+      firstWordMs: 900,
+      longestQuietMs: 300,
+      status: 200,
+    })
+    clock = 5300
+    expect(ear.heard(504, 100).longestQuietMs).toBe(4000)
+  })
+
+  it('a stream that stops without its end is not whole, nor one with an error in it', () => {
+    const ear = () => listening('m', { 'content-type': 'text/event-stream' })
+    const cut = ear()
+    cut.line(chunk({ content: 'Hel' }))
+    expect(cut.whole()).toBe(false)
+    const failed = ear()
+    failed.line('data: {"error":{"message":"x"}}')
+    failed.line('data: [DONE]')
+    expect(failed.whole()).toBe(false)
+  })
+
+  it('an answer that breaks off is 502, with its first word: it had begun', async () => {
+    answering = (res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(chunk({ content: 'Hel' }), () => res.destroy())
+    }
+    await expect(ask('pi', large()).then((answer) => answer.text())).rejects.toThrow()
+    await until(() => lines.length === 1)
+    expect(heard()[0]).toMatchObject({ status: 502, firstWordMs: expect.any(Number) })
+  })
+
+  it('499 when whoever asked went away, and the gateway is let go', async () => {
+    let gone = false
+    answering = (res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(chunk({ content: 'Hel' }))
+      res.on('close', () => (gone = true))
+    }
+    const answer = await ask('pi', large())
+    await answer.body!.cancel()
+    await until(() => gone && lines.length === 1)
+    expect(heard()[0]!.status).toBe(499)
+  })
+})
+
+describe('started by itself', () => {
+  const PROXY = fileURLToPath(new URL('./proxy.mjs', import.meta.url))
+  const run = (input: string) =>
+    new Promise<{ code: number | null; said: string }>((done) => {
+      const child = spawn(process.execPath, [PROXY], {
+        env: { PATH: process.env['PATH'] },
+      })
+      let said = ''
+      child.stdout.on('data', (part: Buffer) => (said += part.toString()))
+      child.stderr.on('data', (part: Buffer) => (said += part.toString()))
+      child.on('close', (code) => done({ code, said }))
+      child.stdin.end(input)
+    })
+
+  it('does not start without a key, or with what is not one, and never repeats it', async () => {
+    expect(await run('')).toMatchObject({ code: 1 })
+    const bad = await run('two words\n')
+    expect(bad.code).toBe(1)
+    expect(bad.said).not.toContain('two words')
+  })
+})

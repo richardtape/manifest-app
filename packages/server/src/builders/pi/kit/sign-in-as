@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// Prints a Cookie header for a signed-in person, by putting a session in the app's own database, as a CWL
+// sign-in would leave it. Nothing in the app changes, and no way in is added to it.
+//   curl -s -H "$(sign-in-as staff)" http://127.0.0.1:3000/
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { inTheImage } from './app.mjs'
+import { cookieOf, lastsUntil, sessionOf, whoIs } from './signed-in.mjs'
+
+const { app, settings } = inTheImage()
+const fail = (why) => {
+  console.error(`sign-in-as: ${why}`)
+  process.exit(1)
+}
+const textOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
+const staff = textOf(join(app, 'config/staff.json'))
+
+let person
+try {
+  person = whoIs(process.argv.slice(2), staff)
+} catch (error) {
+  fail(error.message)
+}
+// The app's own packages, so what is written is what the app reads.
+const its = createRequire(join(app, 'package.json'))
+let mongodb
+try {
+  mongodb = its('mongodb')
+} catch {
+  fail('run `npm ci` in /workspace first')
+}
+const client = new mongodb.MongoClient(settings.MONGODB_URI, {
+  serverSelectionTimeoutMS: 5_000,
+})
+try {
+  const id = randomBytes(24).toString('hex')
+  const now = new Date()
+  await client
+    .db(settings.MONGODB_DB_NAME)
+    .collection('sessions')
+    .insertOne({
+      _id: id,
+      expires: lastsUntil(now),
+      lastModified: now,
+      session: sessionOf(person, now),
+    })
+  await joinAsHelper()
+  console.log(`Cookie: ${cookieOf(id, settings.SESSION_SECRET)}`)
+} catch (error) {
+  fail(`the database did not take it: ${error.message}`)
+} finally {
+  await client.close()
+}
+
+/**
+ * With sign-in installed, somebody named by email becomes a helper as they sign in: the package does
+ * that itself, so it is asked to. An app without the package compares emails, and needs nothing.
+ */
+async function joinAsHelper() {
+  let helpers
+  try {
+    helpers = join(dirname(its.resolve('ubc-manifest-signin')), 'helpers.js')
+  } catch {
+    return
+  }
+  if (staff === null || !existsSync(helpers)) return
+  process.env.MONGODB_DB_NAME = settings.MONGODB_DB_NAME
+  const { staffRecords } = await import(pathToFileURL(helpers).href)
+  await staffRecords(client, JSON.parse(staff)).signedIn(person)
+}

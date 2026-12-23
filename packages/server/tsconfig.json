@@ -1,7 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // pi's kit runs in its container as it is, with no build: the tests here import its .mjs files.
+    "allowJs": true
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "vitest.config.ts"],
+  // They import pi's own packages, which we do not have. What they decide is in kit/agent/lib.
+  "exclude": ["src/builders/pi/kit/agent/extensions"]
 }

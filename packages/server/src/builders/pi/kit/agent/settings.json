@@ -1,0 +1,16 @@
+{
+  "defaultProvider": "manifest",
+  "defaultModel": "default-chat-large",
+  "defaultThinkingLevel": "high",
+  "defaultProjectTrust": "never",
+  "defaultTools": ["read", "bash", "edit", "write", "grep", "find", "ls"],
+  "extensions": [
+    "-builtin:mcp",
+    "-builtin:llama.cpp",
+    "-builtin:codemode",
+    "-builtin:tool-search"
+  ],
+  "quietStartup": true,
+  "cacheWarming": "off",
+  "httpIdleTimeoutMs": 1200000
+}

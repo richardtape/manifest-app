@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// run-app                start the app in /workspace as the platform does, and say what happened
+// run-app start --no-ai  the same, with AI not there
+// run-app stop           stop it
+// run-app logs [N]       the last N lines it printed (60)
+// run-app status         whether it runs, and what its health address answers
+import { inTheImage, logs, start, status, stop } from './app.mjs'
+
+const [command = 'start', more] = process.argv.slice(2)
+const options = { ...inTheImage(), aiAway: more === '--no-ai' }
+if (command === 'start') {
+  const { ok, said } = await start(options)
+  console.log(said)
+  process.exit(ok ? 0 : 1)
+} else if (command === 'stop') {
+  await stop(options)
+  console.log('Stopped.')
+} else if (command === 'logs') console.log(logs(options, Number(more) || 60))
+else if (command === 'status') console.log(await status(options))
+else {
+  console.error('usage: run-app [start [--no-ai] | stop | logs [N] | status]')
+  process.exit(2)
+}
