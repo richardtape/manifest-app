@@ -3801,6 +3801,30 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     return leadPrompts(h)[0]!
   }
 
+  const THEIRS =
+    'What they first wrote, in their words. Where the plan differs, the plan wins:'
+
+  it('a first build shows the lead what they first wrote, at every move', async () => {
+    const { h } = started({ script: STRAIGHT })
+    await until(
+      () => leadPrompts(h).length === 3,
+      () => h.did,
+    )
+    const prompts = leadPrompts(h)
+    for (const prompt of prompts) expect(prompt).toContain(`${THEIRS}\n${WORDS}\n`)
+  })
+
+  it.each([
+    ['a change', agreedChange],
+    ['a fix of a start', fixing],
+    ['a fix of a dry run', fixingDryRun],
+    ['a fix of an outage', fixingOutage],
+    ['a fix of a load test', fixingLoad],
+  ])('%s is never shown it', async (_, make) => {
+    const { h } = started({ script: STRAIGHT }, (made) => make(made))
+    expect(await firstPrompt(h)).not.toContain(THEIRS)
+  })
+
   it('reads docs/plan.md from the tree for its round, never the store’s', async () => {
     const { h } = started({
       script: STRAIGHT,

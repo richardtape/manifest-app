@@ -1184,6 +1184,10 @@ export function createRounds(deps: RoundDeps): Rounds & {
       slug: live.slug,
       plan: live.plan,
       stories: live.stories,
+      description:
+        pieceOf(store, live.conversation.id).kind === 'first'
+          ? current(live).description
+          : null,
       pack: live.pack ?? '',
       paths: live.paths,
       files: live.files,

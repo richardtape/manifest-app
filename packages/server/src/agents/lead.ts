@@ -8,7 +8,8 @@ import { partsOf } from './parts.js'
 /**
  * THE LEAD (F3): builds the app from the agreed plan, one move a turn (Decisions 1–3), on the
  * blueprint's fixed stack. What it sees is rebuilt before every move and kept to VIEW_CAP: never
- * the conversation's history, and never a token or a key.
+ * the conversation's history (on a first build, what they first wrote alone), and never a token or
+ * a key.
  */
 export interface LeadView {
   /** The app's address: manifest.yaml's `name`, which never changes. */
@@ -17,6 +18,8 @@ export interface LeadView {
   plan: string
   /** docs/stories.md, as committed: what the app must do, a line each; null for an app with none. */
   stories: string | null
+  /** What they first wrote, in their words, on a first build; else null. */
+  description: string | null
   /** The blueprint's knowledge pack, whole. */
   pack: string
   paths: string[]
@@ -133,7 +136,8 @@ export const CAPABLE_VIEW_CAP = 120_000
  * characters. A plan has no working limit (Rich, 2026-12-22), so it can be far longer than this.
  * - **The capable model is always shown all of it**, and its view grows by what is over, so a long
  *   plan never takes the room of the app's own files. At the most a plan may be, that is about
- *   240,000 characters, some 65,000 tokens: that it takes as many is reasoned, not measured.
+ *   240,000 characters, some 65,000 tokens: that it takes as many is reasoned, not measured. On a
+ *   first build their first description (theirsOf), at most 40,000 characters, is over that too.
  * - **Any other model is shown the first part of each**, told that it is not all, and reads the rest
  *   a part at a time (`parts.ts`): its context is too small for a view that grows.
  */
@@ -149,6 +153,32 @@ function agreed(view: LeadView, path: string, text: string): string[] {
   return [
     parts[0]!,
     `That is part 1 of ${parts.length} of ${path}, which is too long to show whole here. Read the rest before you build what it covers: ${path}:2 to ${path}:${parts.length}, each a path you can read.`,
+  ]
+}
+
+/**
+ * WHAT THEY FIRST WROTE, ON A FIRST BUILD: theirs, to read beside the plan, never an instruction.
+ * The capable model is shown all of it, and its view grows by it. Any other has THEIR_ROOM
+ * characters for it, a twelfth of VIEW_CAP (one part of what we agreed), so it pushes out little of
+ * the app's files and nothing else; longer, its first part, and that it is not all. No file of the
+ * app's holds it, so no path to read the rest by.
+ */
+const THEIR_ROOM = 4_000
+
+function theirsOf(view: LeadView): string[] {
+  const words = view.description
+  if (!words?.trim() || view.change !== null || view.fix !== null) return []
+  const heading = [
+    '',
+    'What they first wrote, in their words. Where the plan differs, the plan wins:',
+  ]
+  if (isCapable(view) || words.length <= THEIR_ROOM) return [...heading, words]
+  // The last space within the room: a word that runs past it is left out whole.
+  const at = words.slice(0, THEIR_ROOM + 1).search(/\s+\S*$/)
+  return [
+    ...heading,
+    words.slice(0, at > 0 ? at : THEIR_ROOM),
+    'That is not all of what they wrote: the rest is not shown here, and the plan holds what was agreed.',
   ]
 }
 
@@ -401,6 +431,7 @@ function pieceOf(view: LeadView): string[] {
 }
 
 function brief(view: LeadView): { role: 'user'; content: string }[] {
+  const theirs = theirsOf(view)
   const head = [
     'The plan we agreed (docs/plan.md, committed):',
     ...agreed(view, 'docs/plan.md', view.plan),
@@ -410,6 +441,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
           "What it must do, a line each (docs/stories.md). Before you answer done, check that the code does each one. Where the person's later words differ, the later words win.",
           ...agreed(view, 'docs/stories.md', view.stories),
         ]),
+    ...theirs,
     '',
     'How an app on this blueprint is written (its knowledge pack):',
     view.pack,
@@ -459,7 +491,11 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
   // Room for the line that names each file left out (sitting 6: never dropped without a word, and
   // never "read it alone", which sent the lead round its files in a loop).
   const leftOutRoom = 200 + view.files.reduce((n, file) => n + file.path.length + 2, 0)
-  const over = isCapable(view) ? Math.max(0, agreedLength(view) - AGREED_ROOM) : 0
+  // The capable model's view grows by what is over, and by all of theirs: never the files' room.
+  const over = isCapable(view)
+    ? Math.max(0, agreedLength(view) - AGREED_ROOM) +
+      theirs.reduce((n, line) => n + line.length + 1, 0)
+    : 0
   let left = view.cap + over - LEAD_PROMPT.length - head.length - 1 - leftOutRoom
   const shown: string[] = []
   const notShown: string[] = []

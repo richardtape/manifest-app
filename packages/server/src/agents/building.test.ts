@@ -710,6 +710,7 @@ describe("the lead's view (Decision 3)", () => {
     asked: [],
     change: null,
     fix: null,
+    description: null,
   })
 
   it('holds what it must do, a line each, straight after the plan; without a list, nothing is said of one', () => {
@@ -815,6 +816,106 @@ describe("the lead's view (Decision 3)", () => {
         '- S2. it is long, and is in docs/stories.md as it now reads',
       )
       expect(user).not.toContain('zzz')
+    })
+  })
+
+  describe('what they first wrote, on a first build', () => {
+    const HEADING =
+      'What they first wrote, in their words. Where the plan differs, the plan wins:'
+    const NOT_ALL =
+      'That is not all of what they wrote: the rest is not shown here, and the plan holds what was agreed.'
+    const list = '# X: what we agreed it does\n\n- S1. Post one response a week.\n'
+    const SHORT =
+      'A page where my students post a response each week.\nIt closes on Fridays.'
+    /** As long as a first description may be: 40,000 characters. */
+    const WHOLE = 'every week '.repeat(4_000).slice(0, 40_000)
+    const sent = (input: LeadView) => lead.brief(input).map((m) => m.content)[0]!
+    const size = (input: LeadView) => lead.instructions.length + sent(input).length
+    const files = Array.from({ length: 5 }, (_, n) => ({
+      path: `routes/${n}.js`,
+      content: String(n).repeat(13_000),
+    }))
+
+    it('is put just after the plan and the list, whole, before the pack', () => {
+      const input = { ...view([]), stories: list, description: SHORT }
+      expect(sent(input)).toContain(
+        [list, '', HEADING, SHORT, '', 'How an app on this blueprint'].join('\n'),
+      )
+      expect(sent({ ...view([]), description: SHORT })).toContain(
+        [view([]).plan, '', HEADING, SHORT, ''].join('\n'),
+      )
+    })
+
+    it('says nothing when there is none', () => {
+      for (const description of [null, '', '  \n '])
+        expect(sent({ ...view([]), description })).not.toContain(HEADING)
+    })
+
+    it('is whole on the capable model at 40,000 characters, and takes no room from the app’s own files', () => {
+      expect(WHOLE.length).toBe(40_000)
+      // Files that only just fit: a character taken from their room would leave one out.
+      const without = { ...view(files), cap: CAPABLE_VIEW_CAP }
+      const spare = CAPABLE_VIEW_CAP - size(without)
+      const full = [
+        ...files,
+        { path: 'routes/last.js', content: 'y'.repeat(spare - 400) },
+      ]
+      for (const description of [null, WHOLE]) {
+        const user = sent({ ...without, files: full, description })
+        for (const file of full) expect(user).toContain(file.content)
+        expect(user).not.toContain('not shown for want of room')
+        if (description !== null) {
+          expect(user).toContain(`${HEADING}\n${WHOLE}\n`)
+          expect(user).not.toContain(NOT_ALL)
+        }
+      }
+    })
+
+    it('on a smaller model is whole when it fits its small room', () => {
+      const description = 'word '.repeat(800)
+      expect(description.length).toBe(4_000)
+      const user = sent({ ...view([]), description })
+      expect(user).toContain(`${HEADING}\n${description}\n`)
+      expect(user).not.toContain(NOT_ALL)
+    })
+
+    it('on a smaller model else shows its first part, cut at the end of a word, and says it is not all', () => {
+      const plan = 'A rule of the plan. '.repeat(3_000)
+      const stories = '- S1. Somebody can see it happen.\n'.repeat(400)
+      const part = { path: 'docs/plan.md:2', content: partsOf(plan)[1]! }
+      const input = { ...view([part]), plan, stories, description: WHOLE }
+      const user = sent(input)
+      const shown = user.split(`${HEADING}\n`)[1]!.split(`\n${NOT_ALL}\n`)[0]!
+      expect(shown.length).toBeGreaterThan(3_900)
+      expect(shown.length).toBeLessThanOrEqual(4_000)
+      expect(WHOLE.startsWith(shown)).toBe(true)
+      // A word ends where it is cut: what follows in theirs is a space.
+      expect(WHOLE[shown.length]).toBe(' ')
+      expect(shown.endsWith(' ')).toBe(false)
+      // Never read by a path: it is no file of the app's.
+      expect(user).not.toMatch(/description[^\n]*:2/)
+      expect(user).toContain(partsOf(plan)[0]!)
+      expect(user).toContain(partsOf(stories)[0]!)
+      expect(user).toContain(input.pack)
+      expect(user).toContain(part.content)
+      expect(size(input)).toBeLessThanOrEqual(VIEW_CAP)
+    })
+
+    it('is said on no change and no fix', () => {
+      const change = { asked: ['Also a count.'], parts: [], lines: [], attribute: null }
+      const fix = {
+        environment: 'staging' as const,
+        incident: null,
+        unread: 'missing' as const,
+        dryRun: null,
+        outage: null,
+        loadRehearsal: null,
+      }
+      for (const piece of [{ change }, { fix }]) {
+        const user = sent({ ...view([]), ...piece, description: SHORT })
+        expect(user).not.toContain(HEADING)
+        expect(user).not.toContain(SHORT)
+      }
     })
   })
 
@@ -1443,6 +1544,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         asked: [],
         change: null,
         fix: null,
+        description: null,
       }),
       state: {
         runId: 'run-walk',
@@ -1501,6 +1603,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
           lines: [],
         },
         fix: null,
+        description: null,
       }),
       state: {
         runId: 'run-walk',
