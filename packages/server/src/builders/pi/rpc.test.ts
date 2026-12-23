@@ -583,6 +583,16 @@ describe('telling pi to stop', () => {
     await abort()
     expect(pi.heard.map(({ type }) => type)).toEqual(['clear_queue', 'abort'])
   })
+  it('with nothing to stop, and unanswered, never closes the pipe under a prompt begun since', async () => {
+    const { prompt, abort, ok, line, end } = byHand({}, { patience: 50 })
+    const stopped = abort()
+    const ended = prompt('Go.')
+    await ok('prompt')
+    await stopped
+    expect(end).not.toHaveBeenCalled()
+    await line(assistant('Done.'), SETTLED)
+    expect(await ended).toEqual({ ...settled, last: 'Done.' })
+  })
   it('ends when the process goes', async () => {
     const { prompt, abort, ok, finish, end } = byHand()
     void prompt('Go.')

@@ -40,7 +40,11 @@ export interface UnderWay {
  * a long command whose start was lost. Only the limit on quiet of whoever calls us ends it (Task 6): no
  * `busy` comes meanwhile.
  *
- * ONE QUESTION AT A TIME, and `patience` between two, however many lines are bad. A question whose own
+ * AN ANSWER IS ABOUT WHEN WE ASKED. By the time it is judged, lines behind it have been read: pi may have
+ * taken the prompt since, or that prompt may be over and another begun. So it counts only for the prompt
+ * that was under way when we asked, as that prompt then was; else it says nothing, and pi is asked again.
+ *
+ * ONE QUESTION AT A TIME, and `patience` from judging one answer to the next question, however many lines are bad. A question whose own
  * answer is lost is asked again.
  */
 export function recovery(
@@ -63,15 +67,22 @@ export function recovery(
   let looking = false
   let again = false
 
+  /** What was true as pi was asked. */
+  const now = () => {
+    const prompt = on.prompt()
+    return { prompt, taken: prompt?.taken === true, asking }
+  }
+
   /** Whether to ask once more. */
-  function judge(state: Fields, prompt: UnderWay): boolean {
+  function judge(state: Fields, prompt: UnderWay, then: ReturnType<typeof now>): boolean {
     const { isStreaming, isCompacting } = state
-    if (typeof isStreaming !== 'boolean') return true
+    if (typeof isStreaming !== 'boolean' || then.prompt !== prompt) return true
     const before = doubt
     doubt = null
     if (isStreaming || isCompacting === true) {
       if (isStreaming && !prompt.taken) on.took()
       if (asking === null) return false
+      if (then.asking !== asking) return true
       if (before === asking) {
         on.stuck()
         return false
@@ -79,7 +90,9 @@ export function recovery(
       doubt = asking
       return true
     }
-    if (prompt.taken) on.settled(null)
+    if (then.taken) on.settled(null)
+    // It has taken it since: idle was before that.
+    else if (prompt.taken) return true
     else if (before === prompt) on.settled(LOST.prompt)
     else {
       doubt = prompt
@@ -97,12 +110,17 @@ export function recovery(
       looking = true
       while (again && on.prompt() !== null) {
         again = false
-        const next = pause(patience, undefined, { ref: false })
+        const then = now()
         const state = await on.state()
         const prompt = on.prompt()
         if (prompt === null) break
-        if (state === null || judge(state, prompt)) again = true
-        if (again) await next
+        // No answer: the wait is over already.
+        if (state === null) again = true
+        else {
+          if (judge(state, prompt, then)) again = true
+          // From here, and not from our question: pi's two answers are to be so far apart.
+          if (again) await pause(patience, undefined, { ref: false })
+        }
       }
       looking = false
       doubt = null

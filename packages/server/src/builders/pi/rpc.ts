@@ -189,8 +189,9 @@ export function talk(
     tools.clear()
     const stopped = halt()
     if ((await inTime(prompt?.ended ?? stopped, patience)) || over) return
-    // It has stopped, and only gives back what was left in its queue.
-    if (prompt !== null && prompt.outcome !== null) return
+    // It has stopped, and only gives back what was left in its queue; or there was nothing to stop, and a
+    // prompt has begun since, which nobody told to stop.
+    if (current !== prompt || (prompt !== null && prompt.outcome !== null)) return
     // Still at work, and nobody listens to it any more: closing its input is what is left to us.
     try {
       pipe.end()

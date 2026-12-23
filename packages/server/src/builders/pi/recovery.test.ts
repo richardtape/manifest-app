@@ -259,3 +259,88 @@ describe('where pi keeps the conversation, when its answer is lost', () => {
     expect(await asked).toBe('/home/agent/sessions/one.jsonl')
   })
 })
+
+describe('an answer of pi’s about how it was, read when something else is true', () => {
+  /** An answer to the last command of this kind, for a chunk of several lines. */
+  const answerOf = (
+    sent: Record<string, unknown>[],
+    type: string,
+    data: object = {},
+  ) => ({
+    id: sent.filter((record) => record['type'] === type).at(-1)?.['id'],
+    type: 'response',
+    command: type,
+    success: true,
+    data,
+  })
+  const started = { disposition: 'started' }
+
+  it('idle, and then `started` in the same chunk: the prompt has only begun', async () => {
+    const { prompt, line, ok, sent, times } = byHand({}, { patience: 50 })
+    let done = false
+    const ended = prompt('Go.').finally(() => (done = true))
+    await line('x')
+    await line(answerOf(sent, 'get_state', idle), answerOf(sent, 'prompt', started))
+    expect(done).toBe(false)
+    // It is asked again, and what it says of the prompt it now has does count.
+    await until(() => times('get_state') === 2)
+    expect(done).toBe(false)
+    await ok('get_state', idle)
+    expect(await ended).toEqual({ ...settled, last: null })
+  })
+  it('idle, left over from the prompt before, does not end the next one', async () => {
+    const { prompt, line, ok, sent } = byHand({}, { patience: 50 })
+    const first = prompt('One.')
+    await ok('prompt')
+    await line('x')
+    const old = answerOf(sent, 'get_state', idle)
+    await line(SETTLED)
+    await first
+    let done = false
+    const second = prompt('Two.').finally(() => (done = true))
+    await line(old, answerOf(sent, 'prompt', started))
+    expect(done).toBe(false)
+    await line(assistant('Done.'), SETTLED)
+    expect(await second).toEqual({ ...settled, last: 'Done.' })
+  })
+  it('at work, left over from the prompt before, does not say that the next one was taken', async () => {
+    const { prompt, line, ok, sent } = byHand({}, { patience: 50 })
+    const first = prompt('One.')
+    await ok('prompt')
+    await line('x')
+    const old = answerOf(sent, 'get_state', working)
+    await line(SETTLED)
+    await first
+    let done = false
+    const second = prompt('Two.').finally(() => (done = true))
+    await line(old)
+    await line(SETTLED)
+    expect(done).toBe(false)
+    await ok('prompt', started)
+    await line(assistant('Done.'), SETTLED)
+    expect(await second).toEqual({ ...settled, last: 'Done.' })
+  })
+  it('idle, of a prompt that was taken before we asked, settles it at once', async () => {
+    const { prompt, line, ok, sent, times } = byHand({}, { patience: 2_000 })
+    const ended = prompt('Go.')
+    await ok('prompt', started)
+    await line('x')
+    await line(assistant('Done.'), answerOf(sent, 'get_state', idle))
+    expect(await ended).toEqual({ ...settled, last: 'Done.' })
+    expect(times('get_state')).toBe(1)
+  })
+  it('two that make us stop pi are a whole wait apart, however late the first one came', async () => {
+    const patience = 200
+    const { prompt, line, ok, times } = byHand({}, { patience })
+    void prompt('Go.')
+    await ok('prompt')
+    await line(saying, 'x')
+    await wait(150)
+    await ok('get_state', working)
+    const first = performance.now()
+    await until(() => times('get_state') === 2)
+    expect(performance.now() - first).toBeGreaterThan(patience * 0.8)
+    await ok('get_state', working)
+    expect(times('abort')).toBe(1)
+  })
+})
