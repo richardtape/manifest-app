@@ -267,7 +267,8 @@ describe('what a builder says and asks', () => {
 
 describe('what a builder keeps', () => {
   it('its last move and what it says of the work are saved at once', async () => {
-    const { h, id } = await atTheDesk((desk, h) => {
+    const { h, id } = await atTheDesk(async (desk, h) => {
+      await saves(desk, PAGES)
       const before = h().frames.length
       const kept = {
         moves: 3,
@@ -393,7 +394,7 @@ describe('after Stop', () => {
       )
       answers.push(await saves(desk, PAGES))
       answers.push(desk.ask('Who marks them?', null, null), desk.asked())
-      desk.say('Making the page your students see.')
+      answers.push(desk.say('Making the page your students see.'), desk.say('npm'))
       return { kind: 'stopped' }
     })
     const { h, id, conversation } = await startedRound({ script: {}, builder })
@@ -410,6 +411,8 @@ describe('after Stop', () => {
       { refused: expect.stringContaining('stopped'), code: 'STOPPED' },
       { refused: expect.stringContaining('stopped') },
       [],
+      null,
+      null,
     ])
     expect(h.attempts).toEqual([])
     expect(viewOf(h, id)).toMatchObject({ status: 'stopped', line: null, questions: [] })
@@ -445,6 +448,19 @@ describe('after Stop', () => {
 })
 
 describe('how long what the person reads may be', () => {
+  it('never blank, but for what we would go on with', async () => {
+    await atTheDesk((desk) => {
+      const blank = expect.stringContaining('blank')
+      for (const none of ['', '  \n ']) {
+        expect(desk.check([PAGES], { ...SAID, line: none })).toEqual(blank)
+        expect(desk.check([PAGES], { ...SAID, account: none })).toEqual(blank)
+        expect(desk.say(none)).toEqual(blank)
+        expect(desk.ask(none, null, null)).toEqual({ refused: blank })
+        expect(desk.ask('Who marks them?', none, null)).toEqual({ goOnWith: none })
+      }
+    })
+  })
+
   it('no longer than the most, wherever it is said, and the refusal says the most', async () => {
     const long = (most: number) => 'a'.repeat(most + 1)
     await atTheDesk((desk, h) => {

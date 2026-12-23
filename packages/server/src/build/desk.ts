@@ -205,9 +205,10 @@ export function desks(
       },
 
       say(line) {
-        const why = saidRefused('line', line)
         // Stopped: what they read is that it stopped, and nothing more is said.
-        if (why === null && !live.stopped) {
+        if (live.stopped) return null
+        const why = saidRefused('line', line)
+        if (why === null) {
           d.line = line
           save(live)
         }
@@ -267,7 +268,8 @@ export function desks(
         live.run.last = kept.last
         live.run.sameRefusal = kept.sameRefusal
         d.heard = kept.heard
-        if (done !== undefined) said(live, done)
+        // Nothing landed is nothing done, as the round takes `Went`'s.
+        if (done !== undefined && d.landed) said(live, done)
         save(live)
       },
       memory: () => live.memory,

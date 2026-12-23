@@ -334,6 +334,7 @@ describe('what it says when it is done, checked whoever it is', () => {
   it.each([
     ['words the person would not understand', MACHINE],
     ['words past the most', 'a'.repeat(201)],
+    ['blank words', '   '],
   ])(
     '%s: the account is the last commit’s, the line stays, the cannot is dropped, and none of it is logged',
     async (_, wrong) => {
@@ -350,6 +351,7 @@ describe('what it says when it is done, checked whoever it is', () => {
         expect(viewOf(h, id)?.steps[0]?.changed).toBe(SAID.account)
         expect(said(h, id).at(-1)).toMatchObject({ line: SAID.line, cannot: null })
         expect(JSON.stringify([dumpAll(h.file), h.frames])).not.toContain(wrong)
+        expect(h.store.latestRun(id)?.detail?.cannot).toBeNull()
         expect(warned).toHaveBeenCalled()
         expect(JSON.stringify(warned.mock.calls)).not.toContain(wrong)
       } finally {
@@ -358,15 +360,21 @@ describe('what it says when it is done, checked whoever it is', () => {
     },
   )
 
-  it('with no commit before it, a refused account leaves what was there', async () => {
+  it('kept with nothing landed, what it says is neither stored nor shown; its moves are', async () => {
     const { builder } = pretend(({ desk }) => {
-      desk.keep(desk.kept(), { account: 'Two pages.', cannot: null })
-      desk.keep(desk.kept(), { account: MACHINE, cannot: null })
+      desk.keep(
+        { ...desk.kept(), moves: 3 },
+        { account: 'Two pages.', cannot: 'the text box' },
+      )
       return { kind: 'limit', reason: null }
     })
     const { h, id } = await startedRound({ script: {}, builder })
     await untilStatus(h, id, 'needs-you')
-    expect(h.store.latestRun(id)?.detail?.account).toBe('Two pages.')
+    expect(h.store.latestRun(id)).toMatchObject({
+      moves: 3,
+      detail: { account: null, cannot: null },
+    })
+    expect(JSON.stringify(h.frames)).not.toMatch(/Two pages\.|the text box/)
   })
 
   it('done with nothing landed is a limit: never built', async () => {

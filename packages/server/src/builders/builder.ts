@@ -105,8 +105,8 @@ export type Went =
  * - `MODEL_UNREACHABLE`, `fallback` null: nobody answered. They see that we are waiting, and we try
  *   again by ourselves, for a day at most. `fallback` true or false: an answer began and broke off,
  *   and is paid for. They see that our models cannot be reached, and may Carry on.
- * - `MODEL_STALLED`: no first word, or quiet too long. They are told so, and may Carry on. While
- *   we are trying again by ourselves, it is the same wait.
+ * - `MODEL_STALLED`: no first word, or quiet too long. They are told so, and may Carry on. In a
+ *   try of our own that no model has answered yet, it is taken for the same wait, and tried again.
  * - `MODEL_TOO_LONG`: it went on past any answer's length. The same.
  * - `MODEL_BUDGET_EXHAUSTED`: the session's cap, or the month's. The round reads which. For the cap
  *   they may Carry on, with another; for the month they see when it comes back.
@@ -114,6 +114,12 @@ export type Went =
  *   session, or they are asked), a person taken off the app, or time, which is said as the cap is.
  * - `MODEL_NOT_AVAILABLE`: this key may not use this model. The same as withdrawn, if it was; else a
  *   fault, with a reference.
+ *
+ * WHAT IS MISSING. While no model answers, the round waits and tries again by itself, and only an
+ * answer through `desk.model.client` ends that wait. A builder that asks the model some other way has
+ * no member here to say that a model answered. Until the desk has one, such a builder must not be used
+ * after a wait: the page would go on saying that no model answers, and a `MODEL_STALLED` would be
+ * taken for the same wait and tried again by itself.
  */
 export type Refusal = Error
 
@@ -269,7 +275,8 @@ export interface Desk {
    * Saves it, and tells the page. Call it after every move, and always after a `save`: that a commit
    * landed is itself stored with the next `keep`, or the round's next save, and a restart before it
    * forgets. With your last move give `done` too, what `Went` is about to say, so that both are saved
-   * at once. It is checked as `Went`'s is; a `cannot` is of at most 120 characters.
+   * at once. It is checked as `Went`'s is, and not taken while nothing has landed. A `cannot` is of at
+   * most 120 characters. No words the person reads may be blank, but a fallback.
    */
   keep(kept: Kept, done?: { account: string; cannot: string | null }): void
   /**
@@ -284,7 +291,8 @@ export interface Desk {
    * The model to build with. `client` asks it, and traces and counts each answer; `key` and `baseUrl`
    * are for a builder that asks it some other way. Never log the key, or put it in a file, a prompt, a
    * trace row or `remember`. Take it at each `go`, and keep it no longer: another leg may have another
-   * key, and after Stop there is none, and reading it throws.
+   * key, and after Stop there is none, and reading it throws. Only `client` tells the round that a
+   * model answered: see what is missing, at `Refusal`.
    */
   readonly model: { name: string; key: string; baseUrl: string; client: Model }
   /**
