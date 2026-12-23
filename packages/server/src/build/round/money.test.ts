@@ -62,6 +62,16 @@ describe('the money and the clock (Decision 9)', () => {
     })
   })
 
+  it('nothing left of the month: needs the month, and no session is ever started', async () => {
+    const { h, id } = await startedRound({ script: STRAIGHT, remainingUsd: 0 })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({
+      kind: 'month',
+      resetsAt: '2026-10-01T07:00:00.000Z',
+    })
+    expect(h.sessionStarts).toEqual([])
+  })
+
   it("m126: a start refused for the month (its budget read seconds stale) needs the month, from the refusal's own limit, never the checkpoint", async () => {
     const ID = '1f758a00-2575-409b-bf48-dfbc4218b118'
     const { h, id } = await startedRound({
