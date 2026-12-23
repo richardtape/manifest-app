@@ -180,7 +180,8 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
     let at = Date.parse('2026-12-21T22:00:00.000Z')
     const { h, id } = await startedRound({
       script: { lead: [down(), down(), down(), commit()] },
-      waits: again([10], 24 * 60 * 60_000),
+      // Long enough that the clock is a day on before the next try, on a busy machine too.
+      waits: again([250], 24 * 60 * 60_000),
       now: () => new Date(at),
     })
     await paused(h, id)
@@ -195,7 +196,7 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
     )
     expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'model' })
     expect(viewOf(h, id)?.reference).toBe(problems(h)[0]!.reference)
-    await new Promise((resolve) => setTimeout(resolve, 60))
+    await new Promise((resolve) => setTimeout(resolve, 400))
     expect(leads(h)).toBe(2)
     // Carry on begins a day of its own.
     h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)

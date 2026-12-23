@@ -1,4 +1,8 @@
-import { LIVE_PACKAGE, SIGNIN_PACKAGE } from '../../platform/optional.js'
+import {
+  COMPONENTS_PACKAGE,
+  LIVE_PACKAGE,
+  SIGNIN_PACKAGE,
+} from '../../platform/optional.js'
 import { leadMoves } from './moves/index.js'
 import type { LeadView } from './view.js'
 
@@ -35,6 +39,10 @@ const INSTALLED: [string, string][] = [
   [
     SIGNIN_PACKAGE,
     'Sign-in and roles are installed: use them, and never write your own staff check.',
+  ],
+  [
+    COMPONENTS_PACKAGE,
+    'The page components are installed: make every page of them, and never write a CSS framework or elements of your own.',
   ],
   [
     LIVE_PACKAGE,

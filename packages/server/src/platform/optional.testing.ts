@@ -57,6 +57,28 @@ export const SIGNIN_FILES = [
     content: `---\nname: signin\ndescription: Use when people sign in.\n---\n\n${SIGNIN.guide}\n`,
   },
 ]
+/** One whose package has a name of its own, and a second guide, for the builder alone (Task 8). */
+export const COMPONENTS: Guided[] = [
+  {
+    name: 'components',
+    path: 'pieces/components/SKILL.md',
+    guide: 'A page is made of elements.',
+  },
+  {
+    name: 'components',
+    path: 'pieces/components/GUIDE.md',
+    guide: '# Guide to the elements\n\n## ubc-chart\nBars.',
+    builder: true,
+  },
+]
+export const COMPONENTS_FILES = [
+  // As the platform lists them, by name: the second guide first.
+  { path: 'pieces/components/GUIDE.md', content: `${COMPONENTS[1]!.guide}\n` },
+  {
+    path: 'pieces/components/SKILL.md',
+    content: `---\nname: ubc-web-components\ndescription: Use when you build a page.\n---\n${COMPONENTS[0]!.guide}\n`,
+  },
+]
 /** package.json of an app with these packages, beside the plain one's. */
 export const packageWith = (...packages: string[]) => ({
   ...PLAIN,
