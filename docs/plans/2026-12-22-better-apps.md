@@ -100,7 +100,14 @@ it('a change answers detail whole, and the old one is gone')
 
 **Files:** Modify `agents/lead.ts`, `build/round.ts`; Test `agents/building.test.ts`
 
-- [ ] **Step 1: Measure** what the code says is *"reasoned, not measured"*: the capable model, one call each at 120,000 and 240,000 characters through LiteLLM on 7106, asked for a word placed near the start. Record tokens, seconds and cost here. Needs the platform window. If the longer one fails or takes over 60 s to its first word, tell Rich before going on.
+- [x] **Step 1: Measure** what the code says is *"reasoned, not measured"*: the capable model, one call each at 120,000 and 240,000 characters through LiteLLM on 7106, asked for a word placed near the start. Record tokens, seconds and cost here. Needs the platform window. If the longer one fails or takes over 60 s to its first word, tell Rich before going on.
+  *Measured 2026-12-23 on `gpt-6.2-sol`, one call each, the word found every time, no fallback. A one-word answer, with no thinking in it:*
+
+  | Characters | Tokens in | First word | Cost |
+  |---|---|---|---|
+  | 120,000 | 33,550 | 1.1 s | 0.084 USD |
+  | 240,000 | 66,859 | 1.0 s | 0.167 USD |
+  | 280,000 | 78,003 | 1.1 s | 0.195 USD |
 - [ ] **Step 2: Failing test**: the brief carries the instructor's first description, whole, under *"What they first wrote, in their words. Where the plan differs, the plan wins:"*, on a first build only.
 - [ ] **Step 3: Implement. Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the lead sees what they first wrote`
 
@@ -112,6 +119,7 @@ it('a change answers detail whole, and the old one is gone')
 - [ ] **Step 2: Failing tests**: `alreadyKnown('How should presenters sign in?')` is true; `alreadyKnown('Should students sign in, or join with just a name?')` is **false**; `PlanInput` carries `audience` and `cannot`, and both appear in the planner's message.
 - [ ] **Step 3: Implement**, and have the *who gets in* instruction say who signs in and who need not. **Step 4: Run** — PASS.
 - [ ] **Step 5: Try it for real**: the brief in `~/Developer/manifest-trial-livepoll/BRIEF.md`, once, to an agreed plan. Expected: no question about whether CWL can be used; presenters sign in and phones do not; `detail` names all five question kinds, both downloads, and who may add presenters.
+  *Tried 2026-12-23 as far as the plan, which was not agreed, so nothing was built. Everything expected is there, and the line struck out (hiding an answer) appears nowhere. **One defect:** that line also held "names are never shown on the projector", so striking it out took the brief's privacy rule with it, and the builder is told that what a plan leaves out was left out on purpose. Rich has still to read it.*
 - [ ] **Step 6: Commit** — `fix(server): what we can do, said truly to whoever asks and plans`
 
 **Part 1 is done** when those tests pass, Rich has read one full plan, and the benchmark has run.
@@ -287,6 +295,8 @@ Built in worktrees, reviewed task by task and then branch by branch. **Nothing i
 ### Still to prove, in this order
 
 1. The mock acceptance scripts. 2. Task 2's Step 1, at 120,000, 240,000 and 280,000 characters. 3. Task 3's Step 5, with a line struck out that must stay out; Rich reads that plan. 4. A small change to an app made before this, and to one with sign-in: *Who gets in* must not move. 5. The Docker tier, whose new and changed files have never run. 6. With the candidates: a real sign-in and sign-out; live updates through the edge for 10 minutes, across a redeploy, and with the app switched off while pages are open. 7. Task 9's Step 7, **with votes arriving all the while**. 8. Task 7's Step 6, then Task 8's Step 6. A phone follows within 1 second after 2 seconds of quiet, so rest between moves. 9. The benchmark's three apps after each part.
+
+*Proved 2026-12-23, by `mani-betterapps2`:* 1, 2, and 3 but for Rich's reading. Our server's 5,607 tests; the platform's 4,476 without Docker, in one clean run; six Docker files (30 tests), both new ones among them. **The rest of the Docker tier waits for Rich:** eight of the thirteen files changed here have not run. They need the platform's own registry key in the worktree, a restart of the edge, or (`node-ts-mongo`) a published package, and the whole tier needs 7100 stopped.
 
 ### What changed from the plan, and why
 
