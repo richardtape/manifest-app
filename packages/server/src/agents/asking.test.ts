@@ -72,6 +72,11 @@ describe('alreadyKnown: the plainest cases, by form', () => {
     'Do you want to require students to log in before posting?',
     'Should we use their NetID or email address as their name?',
     'Is a sign-in needed?',
+    // How somebody signs in is known; whether they must is not (better apps, Task 3).
+    'How should presenters sign in?',
+    'What is your CWL?',
+    'Should the address be the slug or something shorter?',
+    'Should we use their CWL or their NetID to tell them apart?',
   ])('"%s" is one', (ask) => expect(alreadyKnown(ask)).toBe(true))
 
   it.each([
@@ -82,7 +87,29 @@ describe('alreadyKnown: the plainest cases, by form', () => {
     'Can a student change a reflection after posting it?',
     // Whole words: a design inside another word is none of ours.
     'Should the design influence who goes first?',
+    // Whether people sign in or need not: two different apps.
+    'Should students sign in, or join with just a name?',
+    'Should students log in or stay anonymous?',
+    'Should phones join with a code, or sign in with CWL?',
+    'Can people vote without a CWL?',
+    'Can anyone with the link watch, with no log-in?',
+    'Do guests need to sign in?',
+    'Do people need to log in with CWL to see the page?',
+    'Do students need to sign in to join?',
+    'Should phones need CWL to answer, or just the code?',
   ])('"%s" is not', (ask) => expect(alreadyKnown(ask)).toBe(false))
+})
+
+describe('what we already know', () => {
+  it('says people can sign in, not that everyone must, and what an app can do', () => {
+    expect(WHAT_WE_KNOW).toContain(
+      "People can sign in with CWL, and the app can show their names. An app can also have pages anyone can use without signing in, such as joining from a phone with a code. The instructor can let named colleagues or TAs in. The app can ask AI, make PowerPoint and spreadsheet files, show a QR code, and update everybody's screen as things happen.",
+    )
+    expect(WHAT_WE_KNOW).not.toMatch(/everyone signs in/i)
+    expect(WHAT_WE_KNOW).toContain('Sign-in cannot be limited to one class.')
+    expect(WHAT_WE_KNOW).toContain('cannot send email, or reach Canvas')
+    expect(machineryIn(WHAT_WE_KNOW)).toEqual([])
+  })
 })
 
 describe('worthAsking: the second reader', () => {

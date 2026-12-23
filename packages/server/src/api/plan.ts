@@ -476,6 +476,11 @@ export function registerPlan(
       begin()
       const agreed = agreedList(intake)
       const talk = listTalkOf(store, conversation.id)
+      // What the reading of their words found, and what their edits to the list added.
+      const cannot = new Set([
+        ...(intake.understood?.cannot ?? []),
+        ...(intake.stories?.cannot ?? []),
+      ])
       const plan = await spending(token, () =>
         writePlan(planner, {
           description: conversation.description,
@@ -485,6 +490,8 @@ export function registerPlan(
           knowledgePack,
           tree: paths,
           stories: agreed,
+          ...(intake.understood === null ? {} : { audience: intake.understood.audience }),
+          cannot: [...cannot],
           ...(agreed !== null
             ? {}
             : {

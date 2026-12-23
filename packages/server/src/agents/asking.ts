@@ -17,9 +17,12 @@ export type Topic = (typeof TOPICS)[number]
  */
 export const MOST = { screen: 3, rounds: 6, questions: 15, unread: 8, again: 3 } as const
 
-/** For every prompt that may ask. Rich's words: true of the platform on 2026-12-22 (FE-20, FE-32). */
+/**
+ * For every prompt that may ask or plan. Rich's words: true of what an app can do on 2026-12-22
+ * (FE-20, FE-32). Signing in is offered, never required of everyone.
+ */
 export const WHAT_WE_KNOW =
-  "What we already know, so never ask it: the instructor is the person writing to you, and we know their CWL. Everyone signs in with CWL, and the app can show each person's name. Sign-in cannot be limited to one class. The app's name and address are chosen later. The app cannot send email, or reach Canvas or any other university system."
+  "What we already know, so never ask it: the instructor is the person writing to you, and we know their CWL. People can sign in with CWL, and the app can show their names. An app can also have pages anyone can use without signing in, such as joining from a phone with a code. The instructor can let named colleagues or TAs in. The app can ask AI, make PowerPoint and spreadsheet files, show a QR code, and update everybody's screen as things happen. Sign-in cannot be limited to one class. The app's name and address are chosen later. The app cannot send email, or reach Canvas or any other university system."
 
 /** A question's words, for telling one asked again: case, spacing and punctuation aside. */
 export const gist = (text: string) =>
@@ -32,10 +35,27 @@ const KNOWN = /\b(?:cwl|netid|slug|sign in|log in)\b/
 /** Somebody we do not know: how they sign in is a good question. */
 const SOMEBODY_ELSE = /\b(?:tas?|assistants?|colleagues?|co ?instructors?)\b/
 
+/**
+ * WHETHER SOMEBODY SIGNS IN is a question (better apps, Task 3): how they do is known, but a page
+ * anyone can use is another app. Its forms: nobody need, an alternative, or signing in to get at
+ * something. Where unsure it is let through, for the second reader.
+ */
+const NEED_NOT = [
+  /\b(?:sign|log) in\b.*\bor\b|\bor\b.*\b(?:sign|log) in\b/,
+  /\bcwl\b.*\bor (?:just|only)\b/,
+  /\b(?:without|anyone|anonymous|anonymously|guests?)\b.*\b(?:cwl|sign in|log in)\b/,
+  /\b(?:cwl|sign in|log in)\b.*\b(?:without|anyone|anonymous|anonymously|guests?)\b/,
+  /\b(?:cwl|sign in|log in) to (?:see|view|open|join|read|use|take|answer|vote)\b/,
+]
+
 /** The plainest questions we know the answer to, by form alone: the second reader judges the rest. */
 export function alreadyKnown(ask: string): boolean {
   const words = gist(ask)
-  return KNOWN.test(words) && !SOMEBODY_ELSE.test(words)
+  return (
+    KNOWN.test(words) &&
+    !SOMEBODY_ELSE.test(words) &&
+    !NEED_NOT.some((form) => form.test(words))
+  )
 }
 
 /** Why a question was not asked. `unread`: the second reader could not be, and enough were asked. */

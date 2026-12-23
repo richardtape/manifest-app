@@ -1280,6 +1280,62 @@ describe('the plan of an app whose list they agreed to', () => {
   })
 })
 
+describe('the planner is told who it is for, and what we cannot do (better apps, Task 3)', () => {
+  const sent = async (found: string[], edited: string[] | null) => {
+    const model = scripted({ plan: [PLAN] })
+    const s = await setUp(model)
+    const conversation = made(s)
+    s.store.addMessage(conversation.id, 'we', {
+      kind: 'understood',
+      round: 2,
+      understood: {
+        questions: [],
+        restatement: 'A page where your students post.',
+        audience: { scale: 'class', burst: 'synchronised', from: 'About 200 students' },
+        cannot: found,
+      },
+    })
+    if (edited !== null)
+      s.store.addMessage(conversation.id, 'we', {
+        kind: 'stories',
+        version: 1,
+        stories: [],
+        changed: [],
+        removed: [],
+        cannot: edited,
+        couldNot: [],
+      })
+    await post(s, conversation.id, 'plan')
+    return model.calls[0]!.messages[1]!.content
+  }
+
+  it('both what the understanding found and what their edits added, each once', async () => {
+    const user = await sent(
+      ['send marks to Canvas'],
+      ['send marks to Canvas', 'email students'],
+    )
+    expect(user).toContain('one course section')
+    expect(user).toContain('"About 200 students"')
+    expect(user).toContain('in any part:\n- send marks to Canvas\n- email students\n\n')
+  })
+
+  it('nothing we cannot do: no line', async () => {
+    expect(await sent([], null)).not.toContain('we cannot do')
+  })
+
+  it('an intake with no reading of ours says neither', async () => {
+    const model = scripted({ plan: [PLAN] })
+    const s = await setUp(model)
+    s.store.rememberPerson(ALICE)
+    const { id } = s.store.createConversation(ALICE.id, WORDS)
+    s.store.addMessage(id, 'we', { kind: 'project', project: PROJECT })
+    s.store.setState(id, 'making', { projectId: PROJECT.id })
+    s.tokens.put(id, TOKEN)
+    await post(s, id, 'plan')
+    expect(model.calls[0]!.messages[1]!.content).not.toMatch(/our guess|we cannot do/)
+  })
+})
+
 describe('Review Focus 5: our server restarts while the plan is written', () => {
   it('the conversation is left planning, with no key; the page’s Carry on hands a token over again, and a new session writes the plan', async () => {
     const first = await setUp(never())

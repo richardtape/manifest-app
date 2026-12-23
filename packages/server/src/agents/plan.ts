@@ -11,6 +11,7 @@ import {
   storyLine,
   StoryMarks,
 } from './stories.js'
+import type { Understood } from './understanding.js'
 
 /**
  * THE PLAN AGENT (walk-through moment 5; F2 Task 9): what we would build, as a description
@@ -101,7 +102,7 @@ export const DETAIL_IS = [
 const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
-  'Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
+  'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
   ...DETAIL_IS,
 ]
@@ -192,9 +193,28 @@ export interface PlanInput {
    * what they said we got wrong. Never that list itself, which they did not agree to.
    */
   said?: { lines: string[]; removed: string[]; wrong: string[] }
+  /** Who we guess it is for, and from which of their words. */
+  audience?: Understood['audience']
+  /** What they asked for that we cannot do, each once. */
+  cannot?: string[]
   correction?: string
   previous?: Plan
 }
+
+/** The understanding prompt's ceilings, said to the planner in words. */
+const FOR_WHOM: Record<Understood['audience']['scale'], string> = {
+  solo: 'just them, or them and a few colleagues: up to about 25 people',
+  class: 'one course section: up to about 400 people',
+  large_course: 'a large course, or several sections: up to about 5,000 people',
+  public: 'anyone with the link, people outside UBC included',
+}
+const ARRIVING: Record<Understood['audience']['burst'], string> = {
+  steady: 'They arrive steadily, not all at once.',
+  synchronised: 'Many arrive at once, as for a deadline or a class.',
+}
+
+const audienceLine = ({ scale, burst, from }: Understood['audience']) =>
+  `Who we guess it is for, from their words "${from}": ${FOR_WHOM[scale]}. ${ARRIVING[burst]} This is our guess: where their own words differ, theirs win.`
 
 export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   const answered = Object.entries(input.answers)
@@ -214,6 +234,11 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     input.skipped.length === 0 || list !== null
       ? ''
       : `The questions they skipped (assume an answer for each):\n${input.skipped.map((ask) => `- ${ask}`).join('\n')}`,
+    input.audience === undefined ? '' : audienceLine(input.audience),
+    theirs(
+      'What they asked for that we cannot do. Never promise any of it, in any part:',
+      input.cannot,
+    ),
     theirs('What they wrote themselves that the app does:', input.said?.lines),
     theirs('What they said to leave out:', input.said?.removed),
     theirs(

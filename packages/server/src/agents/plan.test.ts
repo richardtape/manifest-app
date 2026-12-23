@@ -91,6 +91,14 @@ describe('writePlan (moment 5)', () => {
   })
 
   it.each([
+    'Presenters sign in with their CWL; anyone with the link can join without signing in.',
+    'You and the TAs you name sign in to present. Students join from their phones with a code, without signing in.',
+  ])('who need not sign in is kept as written: "%s"', async (true_) => {
+    const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: true_ }] })
+    expect((await writePlan(model, INPUT)).whoGetsIn).toBe(true_)
+  })
+
+  it.each([
     'Only students in your class can sign in with their CWL.',
     'Just your enrolled students get in.',
     'Access is restricted to your course section.',
@@ -154,6 +162,55 @@ describe('writePlan (moment 5)', () => {
     const answer = { ...ANSWERED, ...bad }
     const model = scripted({ plan: [answer, answer] })
     expect(await refusedWith(writePlan(model, INPUT))).toBe('MODEL_ANSWER_INVALID')
+  })
+})
+
+describe('writePlan is told who it is for, and what we cannot do (better apps, Task 3)', () => {
+  const told = async (over: Partial<Parameters<typeof writePlan>[1]>) => {
+    const model = scripted({ plan: [ANSWERED] })
+    await writePlan(model, { ...INPUT, ...over })
+    return model.calls[0]!.messages[1]!.content
+  }
+
+  it.each([
+    ['solo', 'steady', 'just them, or them and a few colleagues: up to about 25 people'],
+    ['class', 'synchronised', 'one course section: up to about 400 people'],
+    [
+      'large_course',
+      'synchronised',
+      'a large course, or several sections: up to about 5,000 people',
+    ],
+    ['public', 'steady', 'anyone with the link, people outside UBC included'],
+  ] as const)('%s, %s: said in plain words, as our guess', async (scale, burst, who) => {
+    const user = await told({ audience: { scale, burst, from: 'About 200 students' } })
+    expect(user).toContain(who)
+    expect(user).toContain('"About 200 students"')
+    expect(user).toContain('This is our guess: where their own words differ, theirs win.')
+    expect(user).toContain(
+      burst === 'synchronised'
+        ? 'Many arrive at once, as for a deadline or a class.'
+        : 'They arrive steadily, not all at once.',
+    )
+    expect(user).not.toMatch(/large_course|synchronised|steady,|scale|burst/)
+  })
+
+  it('what we cannot do is listed, never to be promised', async () => {
+    const user = await told({ cannot: ['send marks to Canvas', 'email students'] })
+    expect(user).toContain(
+      'What they asked for that we cannot do. Never promise any of it, in any part:\n- send marks to Canvas\n- email students',
+    )
+  })
+
+  it('with neither, or nothing we cannot do, no line is added', async () => {
+    expect(await told({ cannot: [] })).toBe(await told({}))
+    expect(await told({})).not.toMatch(/our guess|we cannot do/)
+  })
+
+  it('who gets in says who signs in and who need not, and never one class', () => {
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT]) {
+      expect(prompt).toContain('Who gets in: say who signs in and who need not.')
+      expect(prompt).toContain('We cannot limit it to one class, course or section yet')
+    }
   })
 })
 
