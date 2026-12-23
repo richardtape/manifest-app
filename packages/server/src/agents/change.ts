@@ -7,6 +7,7 @@ import {
   changedRows,
   ASSUMED_FEW,
   checked,
+  DETAIL_IS,
   honestWhoGetsIn,
   NEVER_PAD,
   PlanAnswer,
@@ -44,8 +45,10 @@ type Answer = z.infer<typeof ChangeAnswer> & { storyChanges?: StoryChange[] }
 
 export const CHANGE_PROMPT = [
   'You write what we would change in a small web app a university instructor already has. You are one of a team, and you always speak as "we".',
-  'You are given the plan we agreed with them, in five parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI. You are also given what they asked for now.',
+  'You are given the plan we agreed with them, in five parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI; and, where we wrote one, in detail. You are also given what they asked for now.',
   'Answer the whole plan as it would read after the change. Change only the parts the change needs, and keep every other part word for word.',
+  ...DETAIL_IS,
+  'In "detail" too, keep word for word what the change does not touch; where you are given none, write it from the parts and the change.',
   'Describe the finished thing, not how to build it. Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that.',
   `In "assumed", keep what we assumed before, and add only what the change makes us assume: ${ASSUMED_FEW}.`,
   'In "onlyYouKnow", ask at most two questions only the instructor can answer about this change, each one short sentence ending in a question mark. The questions we asked before are settled: never ask one of them again, and never write an answer into a question.',
@@ -171,12 +174,14 @@ function printedPart({ lines, failure }: { lines: string[]; failure: string | nu
 const PRINTED_BEGINS = '--- what the app printed begins ---'
 const PRINTED_ENDS = '--- what the app printed ends ---'
 
-/** The parts of a plan, as the planner reads them: never its questions, never our marks. */
+/** The parts of a plan, and its detail, as the planner reads them: never its questions, never our marks. */
 const partsOf = (plan: Plan) =>
   JSON.stringify(
     Object.fromEntries([
       ...ROWS.map((key: Row) => [key, plan[key]]),
       ['assumed', plan.assumed],
+      // Left out of what it reads when the plan has none.
+      ['detail', plan.detail],
     ]),
     null,
     2,
@@ -193,7 +198,7 @@ export async function writeChange(
     input.current !== null && ROWS.some((key) => input.current![key] === NOT_WRITTEN_DOWN)
   const parts = [
     unwritten
-      ? `There is no plan written down for this app, so we cannot see what it does. Write only what this change makes true, in the parts it touches. In every other part, write exactly this, and nothing else: ${NOT_WRITTEN_DOWN} Say who gets in only when this change is about who can sign in. Never guess what the app does, and ask nothing about it beyond this change.`
+      ? `There is no plan written down for this app, so we cannot see what it does. Write only what this change makes true, in the parts it touches. In every other part, write exactly this, and nothing else: ${NOT_WRITTEN_DOWN} "detail" is not one of those parts: write in it only what this change makes true. Say who gets in only when this change is about who can sign in. Never guess what the app does, and ask nothing about it beyond this change.`
       : input.current === null
         ? `The plan we agreed, as it is written now (it no longer reads as our plan, so write every part from it):\n${input.currentText}`
         : `The plan we agreed:\n${partsOf(input.current)}`,

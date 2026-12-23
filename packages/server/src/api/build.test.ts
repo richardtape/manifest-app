@@ -52,6 +52,7 @@ const PLAN = {
   ai: 'None.',
   assumed: ['Twelve weeks, matching a standard term'],
   onlyYouKnow: [{ id: 'late', ask: 'Is a late post still a post?' }],
+  detail: '### One week\n\nStudents post, then read.',
   changed: [],
 }
 const ROUTES = ['build', 'messages', 'answers', 'stop'] as const

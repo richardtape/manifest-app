@@ -4,12 +4,19 @@ import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import {
   CHANGE_PROMPT,
+  changedPlanMarkdown,
   NOT_WRITTEN_DOWN,
   writeChange,
   type ChangeInput,
 } from './change.js'
 import { WHAT_WE_KNOW } from './asking.js'
-import { HONEST_WHO_GETS_IN, planMarkdown, ROWS, type Plan } from './plan.js'
+import {
+  HONEST_WHO_GETS_IN,
+  planMarkdown,
+  readPlanMarkdown,
+  ROWS,
+  type Plan,
+} from './plan.js'
 import type { Story } from './stories.js'
 
 /**
@@ -62,6 +69,7 @@ const ANSWER = {
   ai: CURRENT.ai,
   assumed: CURRENT.assumed,
   onlyYouKnow: [],
+  detail: '### Word count\n\n- Under each response.',
   title: 'Word count',
 }
 
@@ -128,6 +136,7 @@ describe('writeChange', () => {
       assumed: [],
       onlyYouKnow: [],
       title: 'Last name',
+      detail: '### Sign-in\n\nWe no longer ask UBC for their last name.',
     }
     const model = scripted({ change: [answer] })
     const change = await writeChange(model, {
@@ -181,6 +190,7 @@ describe('writeChange', () => {
           ...current,
           studentsSee: NOT_WRITTEN_DOWN.replace('’', "'"),
           itKeeps: `${current.itKeeps} And when each was last changed.`,
+          detail: ANSWER.detail,
           title: 'When it changed',
         },
       ],
@@ -746,5 +756,55 @@ describe('the list they agreed to, when the app has one (asking better questions
     expect(CHANGE_PROMPT).toContain(
       'Say which lines this change alters, adds or takes out, and leave every other alone.',
     )
+  })
+})
+
+describe('a change’s detail', () => {
+  const OLD = '### Screens\n\n- The list of weeks.'
+  const current: Plan = { ...CURRENT, detail: OLD }
+  const given = { ...INPUT, current, currentText: planMarkdown('X', current, {}) }
+
+  it('a change answers detail whole, and the old one is gone', async () => {
+    const model = scripted({ change: [ANSWER] })
+    const change = await writeChange(model, given)
+    expect(change.detail).toBe(ANSWER.detail)
+    expect(model.calls[0]!.messages[1]!.content).toContain(JSON.stringify(OLD))
+    const read = readPlanMarkdown(
+      changedPlanMarkdown(
+        'X',
+        readPlanMarkdown(given.currentText),
+        change,
+        {},
+        {
+          at: '29 September 2026',
+          words: ASKED[0]!,
+        },
+      ),
+    )
+    expect(read?.plan.detail).toBe(ANSWER.detail)
+  })
+
+  it('a correction of the change is given the change’s detail too', async () => {
+    const model = scripted({ change: [ANSWER] })
+    await writeChange(model, {
+      ...given,
+      previous: { ...current, detail: '### So far', title: 'So far' },
+      correction: 'Shorter.',
+    })
+    expect(model.calls[0]!.messages[1]!.content).toContain('"### So far"')
+  })
+
+  it('an empty one is refused', async () => {
+    const empty = { ...ANSWER, detail: '  ' }
+    expect(
+      await refusedWith(writeChange(scripted({ change: [empty, empty] }), given)),
+    ).toBe('MODEL_ANSWER_INVALID')
+  })
+
+  it('is asked for by the change planner’s prompt', () => {
+    expect(CHANGE_PROMPT).toContain(
+      'In "detail", write the whole plan for the person who will build it:',
+    )
+    expect(CHANGE_PROMPT).toContain('Say each of the five short parts in as few words')
   })
 })

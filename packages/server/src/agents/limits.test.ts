@@ -37,6 +37,7 @@ const PLAN = {
   whoGetsIn: `Anyone with a CWL can sign in. ${LONG}`,
   ai: LONG,
   assumed: Array.from({ length: 9 }, (_, n) => `We assumed ${n}: ${LONG}`),
+  detail: LONG,
 }
 const line = (text: string, about: Story['about'] = 'students') => ({
   about,
@@ -90,6 +91,8 @@ describe('a long plan, whole', () => {
     const read = readPlanMarkdown(planMarkdown('X', plan, {}))
     for (const row of ROWS) expect(read?.plan[row]).toBe(PLAN[row])
     expect(read?.plan.assumed).toEqual(PLAN.assumed)
+    expect(plan.detail).toBe(PLAN.detail)
+    expect(read?.plan.detail).toBe(PLAN.detail)
   })
 
   it('a list of forty long lines is too, and a change to every one of them', async () => {

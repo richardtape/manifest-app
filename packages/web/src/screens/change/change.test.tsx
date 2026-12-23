@@ -567,6 +567,23 @@ describe("the change's plan: \"Here's what we'd change\" (Rich: agree the change
     plain()
   })
 
+  it('a change’s page offers the whole plan too, as it would read after the change', async () => {
+    const s = await conversation()
+    s.state(
+      { state: 'plan-ready', title: 'Word count' },
+      {
+        plan: {
+          version: 1,
+          plan: { ...CHANGE, detail: '### Word count\n\nUnder each response.' },
+        },
+      },
+    )
+    await press(await screen.findByRole('button', { name: 'Read the whole plan' }))
+    expect(screen.getByRole('heading', { name: 'Word count', level: 3 })).toBeTruthy()
+    expect(screen.getByText('Under each response.')).toBeTruthy()
+    plain()
+  })
+
   it('every part changed (a plan that no longer read back): all five shown, and no "Everything else…" about nothing', async () => {
     const s = await conversation()
     s.state(

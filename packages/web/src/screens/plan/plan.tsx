@@ -20,6 +20,7 @@ import { Making } from '../making/making.js'
 import { handOverToken } from '../making/token.js'
 import { StartedBy, type Theirs } from '../change/together.js'
 import { SupportReference } from '../reference.js'
+import { WholePlan } from './detail.js'
 
 const ROWS: PlanRow[] = ['studentsSee', 'youSee', 'itKeeps', 'whoGetsIn', 'ai']
 /** An answer belongs to its question: its id and its words. */
@@ -550,6 +551,8 @@ export function PlanScreen({
         {noticeCard}
         {lines}
         {rows}
+        {/* A plan kept from before there was any detail has no button. */}
+        {shown.detail ? <WholePlan detail={shown.detail} /> : null}
         {/* Said only when something is left as agreed: never about nothing. */}
         {change && shown.changed.length < ROWS.length ? (
           <p className="body-lead">{words.change.unchanged}</p>

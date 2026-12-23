@@ -332,6 +332,8 @@ export const words = {
     /** Rich's (2026-12-21): the lines of the agreed list that a correction or a change alters. */
     alsoChanges: 'This also changes what you agreed',
     assumedTitle: 'Things we assumed',
+    /** Rich's (better apps, D3): the button beneath the five parts. */
+    readWhole: 'Read the whole plan',
     /** The walk-through's "Two things only you know"; the one-question form Rich's (2026-09-27). */
     onlyYouKnow: (count: number) =>
       count === 1 ? 'One thing only you know' : 'Two things only you know',

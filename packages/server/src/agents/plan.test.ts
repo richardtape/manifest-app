@@ -8,8 +8,10 @@ import {
   PLAN_FROM_LIST_PROMPT,
   PLAN_PROMPT,
   Plan,
+  PLAN_MOST,
   planMarkdown,
   readPlanMarkdown,
+  tooLong,
   writePlan,
 } from './plan.js'
 import type { Story } from './stories.js'
@@ -39,6 +41,17 @@ const WALKTHROUGH = {
     { id: 'ta', ask: 'Should a TA see everything you see?' },
   ],
 }
+/** The long half, for whoever builds it: what a model answers beside the five rows. */
+const DETAIL = [
+  '### Screens',
+  '',
+  '- The list of weeks, for students.',
+  '- One week, for them and for you.',
+  '',
+  'Our choice: a week with nothing posted says so.',
+].join('\n')
+/** What the model answers: the walk-through's plan, and its detail. */
+const ANSWERED = { ...WALKTHROUGH, detail: DETAIL }
 const INPUT = {
   description:
     "A page where students post a response to the week's reading. About 200 students.",
@@ -60,9 +73,9 @@ async function refusedWith(promise: Promise<unknown>): Promise<string | undefine
 
 describe('writePlan (moment 5)', () => {
   it('sends its prompt, their words and answers, what they skipped, the pack and the files; answers the plan, nothing marked', async () => {
-    const model = scripted({ plan: [WALKTHROUGH] })
+    const model = scripted({ plan: [ANSWERED] })
     const plan = await writePlan(model, INPUT)
-    expect(plan).toEqual({ ...WALKTHROUGH, changed: [] })
+    expect(plan).toEqual({ ...ANSWERED, changed: [] })
     const [system, user] = model.calls[0]!.messages
     expect(system).toEqual({ role: 'system', content: PLAN_PROMPT })
     for (const carried of [
@@ -84,7 +97,7 @@ describe('writePlan (moment 5)', () => {
   ])(
     'FE-20: "%s" promises a sign-in we cannot give, and is rewritten to the honest sentence',
     async (promise) => {
-      const model = scripted({ plan: [{ ...WALKTHROUGH, whoGetsIn: promise }] })
+      const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: promise }] })
       expect((await writePlan(model, INPUT)).whoGetsIn).toBe(HONEST_WHO_GETS_IN)
     },
   )
@@ -92,14 +105,14 @@ describe('writePlan (moment 5)', () => {
   it('an honest who-gets-in is kept as written', async () => {
     const honest =
       'Anyone with a CWL can sign in. You are the only one who can see all the responses.'
-    const model = scripted({ plan: [{ ...WALKTHROUGH, whoGetsIn: honest }] })
+    const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: honest }] })
     expect((await writePlan(model, INPUT)).whoGetsIn).toBe(honest)
   })
 
   it('a correction carries the plan so far and their sentence; the rows marked are the rows whose words changed', async () => {
     const previous: Plan = { ...WALKTHROUGH, changed: [] }
     const corrected = {
-      ...WALKTHROUGH,
+      ...ANSWERED,
       youSee: `${WALKTHROUGH.youSee} Your TA sees the same.`,
     }
     const model = scripted({ plan: [corrected] })
@@ -129,12 +142,15 @@ describe('writePlan (moment 5)', () => {
       },
     ],
     ['an empty row', { ai: '   ' }],
+    ['an empty detail', { detail: '' }],
+    ['a detail of nothing but space', { detail: ' \n\n ' }],
+    ['no detail at all', { detail: undefined }],
     [
       'three questions only you know',
       { onlyYouKnow: [1, 2, 3].map((n) => ({ id: `q${n}`, ask: 'Is it so?' })) },
     ],
   ])('%s is refused, retried once, then MODEL_ANSWER_INVALID', async (_, bad) => {
-    const answer = { ...WALKTHROUGH, ...bad }
+    const answer = { ...ANSWERED, ...bad }
     const model = scripted({ plan: [answer, answer] })
     expect(await refusedWith(writePlan(model, INPUT))).toBe('MODEL_ANSWER_INVALID')
   })
@@ -154,7 +170,7 @@ describe('writePlan from the list they agreed to', () => {
     story(3, 'edges', 'A late response is still accepted.'),
   ]
   const LISTED = { ...INPUT, stories: LIST }
-  const FIVE = { ...WALKTHROUGH, onlyYouKnow: undefined }
+  const FIVE = { ...ANSWERED, onlyYouKnow: undefined }
   const answer = (over: object = {}) => ({ storyChanges: [], ...FIVE, ...over })
 
   it('is written from its lines, and asks nothing, whatever the model sent', async () => {
@@ -212,7 +228,7 @@ describe('writePlan from the list they agreed to', () => {
   it('a correction works on the list as the last one left it', async () => {
     const stories = [{ ...LIST[0]!, text: 'Post two responses a week.' }]
     const previous = {
-      ...WALKTHROUGH,
+      ...ANSWERED,
       onlyYouKnow: [],
       changed: [],
       stories,
@@ -262,7 +278,7 @@ describe('writePlan with no list (named by hand, or begun before there was one)'
     const model = scripted({
       plan: [
         {
-          ...WALKTHROUGH,
+          ...ANSWERED,
           onlyYouKnow: [
             { id: 'who', ask: 'Which CWL account should have the instructor view?' },
             late,
@@ -275,7 +291,7 @@ describe('writePlan with no list (named by hand, or begun before there was one)'
   })
 
   it('has their words on a list they gave up on: the lines they typed, what they left out, and what we got wrong', async () => {
-    const model = scripted({ plan: [WALKTHROUGH] })
+    const model = scripted({ plan: [ANSWERED] })
     const plan = await writePlan(model, {
       ...INPUT,
       said: {
@@ -503,5 +519,116 @@ describe("docs/plan.md's Changes, and reading it back (F4 Decision 7)", () => {
     const text = planMarkdown('Reading responses', PLAN, ANSWERS, CHANGES)
     expect(edit(text)).not.toBe(text)
     expect(readPlanMarkdown(edit(text))).toBeNull()
+  })
+})
+
+describe('the detail: the long half of the plan, for whoever builds it', () => {
+  const FENCED = [
+    '### What is kept',
+    '',
+    '1. Each response, for one term.',
+    '   - and when it was posted',
+    '',
+    '```',
+    '## In detail',
+    '## What students see',
+    '',
+    '- not a list of ours',
+    '```',
+    '',
+    '#### What happens when something fails',
+    '<script>alert(1)</script>  ',
+  ].join('\n')
+  const PLAN: Plan = { ...WALKTHROUGH, detail: FENCED, changed: [] }
+  const ANSWERS = { late: 'It closes at the deadline.' }
+  const CHANGES = [{ at: '28 September 2026', words: 'Also a word count.' }]
+
+  it('is asked of the model, and kept as it answered it', async () => {
+    const plan = await writePlan(scripted({ plan: [ANSWERED] }), INPUT)
+    expect(plan.detail).toBe(DETAIL)
+  })
+
+  it('is written last, verbatim, under its own heading, after the changes', () => {
+    expect(planMarkdown('X', PLAN, ANSWERS, CHANGES)).toBe(
+      `${planMarkdown('X', { ...PLAN, detail: undefined }, ANSWERS, CHANGES)}\n## In detail\n\n${FENCED}\n`,
+    )
+  })
+
+  it.each([
+    ['headings, lists and a code fence', FENCED],
+    ['blank lines at both ends', `\n\n${DETAIL}\n\n`],
+    ['one line', 'One page.'],
+    ['its own heading, first', '## In detail\n\nAgain.'],
+    ['Windows line endings', 'One.\r\n\r\nTwo.\r\n'],
+  ])('round-trips exactly as given: %s', (_, detail) => {
+    for (const plan of [
+      { ...PLAN, detail },
+      { ...PLAN, detail, assumed: [], onlyYouKnow: [] },
+    ])
+      for (const changes of [[], CHANGES]) {
+        const read = readPlanMarkdown(planMarkdown('X', plan, {}, changes))
+        expect(read?.plan.detail).toBe(detail)
+        expect(read?.changes).toEqual(changes)
+        expect(read?.plan.ai).toBe(plan.ai)
+      }
+  })
+
+  it('a plan.md written before detail existed reads as it did, with none', () => {
+    const before = planMarkdown('X', { ...WALKTHROUGH, changed: [] }, ANSWERS, CHANGES)
+    const read = readPlanMarkdown(before)
+    expect(read?.plan).not.toHaveProperty('detail')
+    expect(read?.plan.studentsSee).toBe(WALKTHROUGH.studentsSee)
+    expect(read?.changes).toEqual(CHANGES)
+  })
+
+  it.each([
+    ['a heading with nothing under it', (t: string) => `${t}\n## In detail\n`],
+    ['only blank lines under it', (t: string) => `${t}\n## In detail\n\n\n\n`],
+    ['no blank line under it', (t: string) => `${t}\n## In detail\nMore.\n`],
+    ['no line end at its end', (t: string) => `${t}\n## In detail\n\nMore.`],
+    ['the heading reworded', (t: string) => `${t}\n## In more detail\n\nMore.\n`],
+  ])('a file we would not write is null: %s', (_, edit) => {
+    const bare = planMarkdown('X', { ...WALKTHROUGH, changed: [] }, ANSWERS)
+    expect(readPlanMarkdown(edit(bare))).toBeNull()
+  })
+
+  it('counts in the one hard check, with the rows', async () => {
+    const huge = 'x'.repeat(PLAN_MOST - 500)
+    expect(tooLong(planMarkdown('', { ...PLAN, detail: huge }, {}))).toMatch(
+      /most is 128,000/,
+    )
+    expect(tooLong(planMarkdown('', { ...PLAN, detail: undefined }, {}))).toBeNull()
+    const long = { ...ANSWERED, detail: huge }
+    const error = await writePlan(scripted({ plan: [long, long] }), INPUT).catch(
+      (e: unknown) => e,
+    )
+    expect((error as ModelError).reason).toMatch(/most is 128,000/)
+  })
+
+  it('a correction is given the present detail, and answers it whole again', async () => {
+    const model = scripted({ plan: [{ ...ANSWERED, detail: '### New' }] })
+    const plan = await writePlan(model, {
+      ...INPUT,
+      previous: PLAN,
+      correction: 'Shorter.',
+    })
+    expect(plan.detail).toBe('### New')
+    expect(model.calls[0]!.messages[1]!.content).toContain(JSON.stringify(PLAN.detail))
+  })
+
+  it('is asked for in every prompt, and never held to the short rows’ length', () => {
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT]) {
+      expect(prompt).toContain(
+        'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice.',
+      )
+      expect(prompt).toContain('headings of level 3 and below')
+      expect(prompt).toContain('Say each of the five short parts in as few words')
+      expect(machineryIn(prompt)).toEqual([])
+    }
+  })
+
+  it('a kept plan from before there was one still parses', () => {
+    expect(Plan.parse({ ...WALKTHROUGH, changed: [] })).not.toHaveProperty('detail')
+    expect(Plan.parse(PLAN).detail).toBe(FENCED)
   })
 })

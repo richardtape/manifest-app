@@ -227,6 +227,8 @@ export interface PlanView {
   assumed: string[]
   /** "Two things only you know": each answered where it is asked. */
   onlyYouKnow: { id: string; ask: string }[]
+  /** The whole plan, for whoever builds it, in plain Markdown; none on a plan kept from before. */
+  detail?: string | undefined
   /** The rows a correction changed, which the page marks. */
   changed: PlanRow[]
   /** What we agreed the app does, a line each, as this plan leaves it; none when it has no list. */

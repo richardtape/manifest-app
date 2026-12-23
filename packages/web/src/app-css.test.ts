@@ -28,4 +28,9 @@ describe('app.css', () => {
   it('a support reference is kept whole, never broken at its hyphen (minors m6)', () => {
     expect(declarationsFor('.support-ref__code')).toMatch(/white-space:\s*nowrap/)
   })
+
+  it('a plan’s detail never widens the page: it fits at 375 px, however long a word is', () => {
+    expect(declarationsFor('.plan__detail')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(declarationsFor('.plan__detail')).toMatch(/min-width:\s*0/)
+  })
 })

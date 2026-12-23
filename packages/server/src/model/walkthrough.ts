@@ -157,6 +157,22 @@ const PLAN = {
     { id: 'late', ask: 'Is a late post still a post, or does it close at the deadline?' },
     { id: 'ta', ask: 'Should a TA see everything you see?' },
   ],
+  detail: [
+    '### The list of weeks',
+    '',
+    '- Students see the weeks, and open one to write.',
+    '- You see the weeks, each with a count of who has posted.',
+    '',
+    '### One week',
+    '',
+    "- A student who has not posted sees only their own box. After posting, they see everyone's.",
+    '- A response cannot be empty: we say so, and keep what they typed.',
+    '- If saving fails, we say so, and what they typed stays in the box.',
+    '',
+    '### What is kept',
+    '',
+    'Each response, the name of whoever wrote it, and when. Keeping it for one term is our own choice.',
+  ].join('\n'),
 }
 
 /** The plan; corrected, "What you see" changes, and its line of the list, whatever the correction said. A mock. */
@@ -210,6 +226,7 @@ function change(user: string): unknown {
     ai: current.ai,
     assumed: current.assumed,
     onlyYouKnow: [],
+    detail: `${current.detail ?? PLAN.detail}\n\n### What you asked for\n\n${words}`,
     title,
   }
 }

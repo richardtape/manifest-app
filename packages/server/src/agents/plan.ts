@@ -15,7 +15,8 @@ import {
 /**
  * THE PLAN AGENT (walk-through moment 5; F2 Task 9): what we would build, as a description
  * of the finished thing, in five rows; what we assumed; and at most two things only the
- * person knows. It runs on the person's agent session, and its answer is structured, never
+ * person knows; and `detail`, the long half, for whoever builds it, which the page keeps behind
+ * a button. It runs on the person's agent session, and its answer is structured, never
  * free text (Decision 5).
  */
 export const ROWS = ['studentsSee', 'youSee', 'itKeeps', 'whoGetsIn', 'ai'] as const
@@ -53,6 +54,8 @@ export const PlanAnswer = z.object({
   onlyYouKnow: z
     .array(z.object({ id: z.string().min(1).max(40), ask: z.string().min(1).max(200) }))
     .max(2),
+  // Last, so the short rows are written first. No most of its own: `tooLong` alone.
+  detail: z.string().min(1),
 })
 
 /** What it is asked for when they have agreed a list: its changes first, and nothing to ask. */
@@ -67,6 +70,8 @@ const FromListAnswer = z.object({
  * was one, has neither.
  */
 export const Plan = PlanAnswer.extend({
+  /** Absent only on a plan kept from before there was one. */
+  detail: z.string().optional(),
   changed: z.array(z.enum(ROWS)),
   stories: z.array(Story).nullable().optional(),
   storyMarks: StoryMarks.optional(),
@@ -82,15 +87,26 @@ export type Plan = z.infer<typeof Plan>
 export const HONEST_WHO_GETS_IN =
   "Anyone with a CWL can sign in. We can't limit it to your class yet."
 
+/**
+ * THE DETAIL (better apps, Task 1): the whole plan, for whoever builds it. The five rows stay the
+ * short version the instructor reads; `NEVER_PAD` is about them, never this. The change planner's too.
+ */
+export const DETAIL_IS = [
+  'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice.',
+  '"detail" is plain Markdown, and may use headings of level 3 and below. It may name screens, never files or code.',
+  '"detail" is not one of the short parts: write it as long as it needs. Answer it whole every time, in step with the five parts.',
+]
+
 const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
   'Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
+  ...DETAIL_IS,
 ]
 /** What keeps a short request short, now that nothing cuts a long one. The change planner's too. */
 export const NEVER_PAD =
-  'Say each part in as few words as hold what they asked for, usually two to four sentences, and more only when what they asked for needs it. Never pad, and never leave out something they told us to keep it short.'
+  'Say each of the five short parts in as few words as hold what they asked for, usually two to four sentences, and more only when what they asked for needs it. Never pad, and never leave out something they told us to keep it short.'
 /** How many assumptions: as many as there are, which is few. */
 export const ASSUMED_FEW = 'one short line each, usually three or fewer'
 
@@ -148,6 +164,7 @@ export const checked: Check<
   }
 > = ({ onlyYouKnow = [], ...plan }) => {
   for (const key of ROWS) if (plainly(plan[key]) === '') return `an empty row: ${key}`
+  if (plainly(plan.detail) === '') return 'an empty detail'
   const ids = new Set(onlyYouKnow.map((q) => q.id))
   if (ids.size !== onlyYouKnow.length) return 'two questions share an id'
   for (const { ask } of onlyYouKnow)
@@ -296,6 +313,8 @@ const counted = (n: number) =>
 
 const CHANGES = '## Changes since we first agreed'
 const NOT_ANSWERED = 'Not answered yet.'
+/** The last section: everything after it is the detail, whatever its lines look like. */
+const IN_DETAIL = '## In detail'
 
 /** One change since the plan was first agreed (F4 Decision 7): when, and their own words. */
 export interface PlanChange {
@@ -337,6 +356,9 @@ export function planMarkdown(
   // F4 Decision 7: the agreement as it now stands, and each change to it, in their words.
   if (changes.length > 0)
     out.push(CHANGES, '', ...changes.map((c) => `- ${line(`${c.at}: ${c.words}`)}`), '')
+  // Last and verbatim, so it may hold any line at all, and reads back exactly as it was given.
+  if (plan.detail !== undefined && plainly(plan.detail) !== '')
+    out.push(IN_DETAIL, '', plan.detail, '')
   return out.join('\n')
 }
 
@@ -345,6 +367,7 @@ export function planMarkdown(
  * know come back apart from the parts, with their answers: settled, never asked again (S1: M5).
  * The file does not carry a question's id, so each is named by its place (`q1`, `q2`…). A file
  * that `planMarkdown` would not write again, byte for byte, is one someone edited by hand: null.
+ * A file written before there was a detail has none.
  */
 export function readPlanMarkdown(markdown: string): {
   title: string
@@ -408,10 +431,18 @@ export function readPlanMarkdown(markdown: string): {
       changes.push({ at: split[1]!, words: split[2]! })
     }
   }
+  let detail: string | undefined
+  if (lines[at] === IN_DETAIL) {
+    at++
+    if (!blank()) return null
+    // All that is left, but for the file's own last line end.
+    detail = lines.slice(at, -1).join('\n')
+  }
   const plan: Plan = {
     ...(rows as Record<Row, string>),
     assumed,
     onlyYouKnow,
+    ...(detail === undefined ? {} : { detail }),
     changed: [],
   }
   // Only what we would write again, byte for byte, is ours: anything else was edited by hand.

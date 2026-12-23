@@ -54,6 +54,7 @@ const PLAN = {
   onlyYouKnow: [
     { id: 'late', ask: 'Is a late post still a post, or does it close at the deadline?' },
   ],
+  detail: '### One week\n\nStudents post, then read.',
 }
 const CORRECTED = {
   ...PLAN,

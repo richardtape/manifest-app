@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { planMarkdown } from '../agents/plan.js'
+import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import { NO_DETAIL, roundOf } from '../api/round-state.js'
 import { holderOf, waitsOnOthersOf, waitsOnPerson } from '../api/line-state.js'
 import { createHub, type Hub } from '../api/events.js'
@@ -4309,6 +4309,33 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     await untilStatus(h, id, 'done')
     expect(h.attempts.map((a) => a.changes)).toEqual([[STAFF, WIRED]])
     expect(leadPrompts(h)[2]).toMatch(/read it first/)
+  })
+
+  it('their words join a docs/plan.md with a detail: the detail stays, whole and last', async () => {
+    const detail = '### One week\n\n```\n## In detail\n```\n'
+    const heldCommit = held<unknown>()
+    const { h, id, conversation } = started({
+      script: { lead: [read('server.js'), () => heldCommit.promise, done()] },
+      files: {
+        'docs/plan.md': planMarkdown(PROJECT.name, { ...PLAN, detail }, {}),
+      },
+      autoBuild: true,
+    })
+    await until(
+      () => leadPrompts(h).length === 2,
+      () => h.did,
+    )
+    h.rounds.message(conversation, 'Show the count beside each name, please.')
+    heldCommit.resolve(commit())
+    await untilStatus(h, id, 'done')
+    const [plan] = h.commits[1]!.changes as [
+      { op: 'write'; path: string; content: string },
+    ]
+    const after = readPlanMarkdown(plan.content)
+    expect(after?.plan.detail).toBe(detail)
+    expect(after?.changes.map((c) => c.words)).toEqual([
+      'Show the count beside each name, please.',
+    ])
   })
 
   it('a message the lead read during the round joins docs/plan.md’s Changes after done, in one commit of ours, dry run first, before the build', async () => {

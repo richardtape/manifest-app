@@ -12,6 +12,9 @@ export interface ButtonProps {
   disabled?: boolean
   /** The id of what says which one this is, beside it (`aria-describedby`): two of one name. */
   describedBy?: string
+  /** Whether what it opens is open (`aria-expanded`), and that thing's id (`aria-controls`). */
+  expanded?: boolean
+  controls?: string
   children?: ReactNode
   className?: string
   style?: CSSProperties
@@ -45,6 +48,8 @@ export function Button(props: ButtonProps) {
       type={props.type || 'button'}
       disabled={props.disabled}
       aria-describedby={props.describedBy}
+      aria-expanded={props.expanded}
+      aria-controls={props.controls}
     >
       {props.children}
     </button>

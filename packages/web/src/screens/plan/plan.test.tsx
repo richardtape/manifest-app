@@ -621,6 +621,74 @@ describe('the plan (moment 5)', () => {
     ])
   })
 
+  const DETAIL = [
+    '### Screens',
+    '',
+    'Two of them.',
+    '',
+    '- The list of weeks',
+    '  - with the newest first',
+    '- One week',
+    '',
+    '1. Post',
+    '2. Read',
+    '',
+    '#### When something fails',
+    '',
+    '<script>alert(1)</script> <img src=x onerror=alert(2)>',
+    '',
+    '```',
+    '## not a heading',
+    '```',
+  ].join('\n')
+  const whole = () => screen.queryByRole('button', { name: 'Read the whole plan' })
+
+  it('Read the whole plan opens the detail beneath the five parts, and shuts it', async () => {
+    const s = stage()
+    await planReady(s, { ...PLAN, detail: DETAIL })
+    const button = whole()!
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('heading', { name: 'Screens' })).toBeNull()
+    await press(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    const detail = document.getElementById(button.getAttribute('aria-controls')!)!
+    expect(
+      within(detail)
+        .getAllByRole('heading')
+        .map((h) => `${h.tagName} ${h.textContent}`),
+    ).toEqual(['H3 Screens', 'H4 When something fails'])
+    expect(
+      [...detail.querySelectorAll('ul, ol')].map((list) => [
+        list.tagName,
+        [...list.children].map((item) => item.firstChild?.textContent),
+      ]),
+    ).toEqual([
+      ['UL', ['The list of weeks', 'One week']],
+      ['UL', ['with the newest first']],
+      ['OL', ['Post', 'Read']],
+    ])
+    expect(detail.textContent).toContain('## not a heading')
+    await press(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('heading', { name: 'Screens' })).toBeNull()
+  })
+
+  it('what looks like markup in the detail is shown as words, never run', async () => {
+    const s = stage()
+    await planReady(s, { ...PLAN, detail: DETAIL })
+    await press(whole()!)
+    expect(document.querySelector('.plan__detail script, .plan__detail img')).toBeNull()
+    expect(
+      screen.getByText('<script>alert(1)</script> <img src=x onerror=alert(2)>'),
+    ).toBeTruthy()
+  })
+
+  it('a plan from before there was any detail has no button', async () => {
+    const s = stage()
+    await planReady(s)
+    expect(whole()).toBeNull()
+  })
+
   it('a plan from the list asks nothing, and shows its lines only when a correction changed one', async () => {
     const s = stage()
     const stories = [
