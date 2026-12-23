@@ -42,7 +42,7 @@
 - **Read both repositories' `CLAUDE.md` and `docs/ORIENTATION.md` first.** Stage by name, never `git add -A`. Nothing is pushed. Passwords are Rich's to type.
 - **Never edit the platform's spec** (`2026-08-29-manifest-platform-design.md`): draft the words, and Rich decides.
 - **Nothing about quizzes, bookings, reflections or peer feedback goes into a prompt, a fact or a guide**: those are the benchmark's requests, and it would stop measuring anything.
-- **Agree with `mani-calib` before starting** (`ListAgents`, `SendMessage`): it holds `manifest-app-questions`, `manifest-app-trying`, 7105, and the platform window. Part 1 starts from its merge. If it is gone, ask Rich.
+- **Agree with `mani-calib` before starting** (`ListAgents`, `SendMessage`): it holds `manifest-app-questions`, `manifest-app-trying`, 7105, and the platform window. Part 1 starts from its branch. If it is gone, ask Rich.
 - Never run `pnpm test` in `manifest` while anyone uses 7100: it empties the control plane's tables.
 - A faculty member never sees infrastructure words. *We*, everywhere. New words on a page are Rich's.
 - **No length cap on a plan or an agreed list, except the 128,000 character check (`PLAN_MOST`). Never truncate one.**
@@ -66,20 +66,19 @@
 
 *Repository `manifest-app`. Paths are under `packages/server/src`. Run tests with `pnpm test <path>`.*
 
-> **Much of this part was built the same evening, by `mani-calib`, on `asking-better-questions` at `47dc044`. Start only when that branch is merged into `main`, and work from `main`.** Built there: `PLAN_MOST` (128,000 characters) and `tooLong`; no working limit on the plan's rows, what we assumed, the list or its lines; a plan over the check is asked for once more and then refused; the capable model's view grows by the length of the plan, and a smaller model is shown the first part and reads the rest by `docs/plan.md:2`. **Do not rebuild any of it.** Tasks 1 to 3 below are what was left when it was read.
+> **Much of this part was built the same evening, by `mani-calib`, on `asking-better-questions` (`47dc044`, `82dfc62`). Branch from that branch, in a worktree of your own, and merge only after its holder's measuring run**, as `mani-calib` and `manifest-betterapps` agreed on 2026-12-22. Built there: `PLAN_MOST` (128,000 characters) and `tooLong`; no working limit on the plan's rows, what we assumed, the list or its lines; a plan over the check is asked for once more and then refused; the capable model's view grows by the length of the plan, and a smaller model is shown the first part and reads the rest by `docs/plan.md:2`; what we understood, questions and choices are no longer cut. **Do not rebuild any of it.** Tasks 1 to 3 below are what was left when it was read.
 >
 > `trying-its-own-app` also changes `agents/lead.ts` and `build/round.ts`, and merges later: agree with its holder before touching either.
 
 ### Task 1: The detail the builder works from
 
-**Files:** Modify `agents/plan.ts`, `agents/change.ts`, `agents/understanding.ts`; `packages/web/src/screens/plan/plan.tsx`, `packages/web/src/words.ts`. Test beside each
+**Files:** Modify `agents/plan.ts`, `agents/change.ts`; `packages/web/src/screens/plan/plan.tsx`, `packages/web/src/words.ts`. Test beside each
 
 **Interfaces — Consumes:** `PLAN_MOST`, `tooLong(...files)`, `planMarkdown`, `readPlanMarkdown`. **Produces:** `PlanAnswer.detail: string`; `Plan.detail?: string`, absent only on a plan kept from before.
 
 - The five rows stay, as the short version the instructor reads. **`detail` is everything the builder needs**, in plain Markdown.
 - Add to `PLAN_IS`: *"In \"detail\", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice."* It may use headings of level 3 and below, and may name screens, never files or code.
 - `planMarkdown` writes it last, verbatim, under `## In detail`. `readPlanMarkdown` takes everything after that heading. A correction or a change answers it whole again, in step with the rows.
-- `Understanding.restatement` still has `.max(400)`, which cuts: the trial's ended *"with no names shown; you and,8"*. Lift it, as the rows' was, and ask for one sentence in the prompt.
 
 - [ ] **Step 1: Failing tests**
 ```ts
@@ -87,7 +86,6 @@ it('round-trips detail with headings, lists and a code fence') // readPlanMarkdo
 it('reads a plan.md written before detail existed')           // plan.detail === undefined, rows intact
 it('counts detail in the check')                              // tooLong refuses rows + detail over PLAN_MOST
 it('a change answers detail whole, and the old one is gone')
-it('no schema sent for an understanding cuts the restatement')
 ```
 - [ ] **Step 2: Run them** — FAIL. **Step 3: Implement.**
 - [ ] **Step 4: The page** shows the rows, and D3's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
