@@ -1,0 +1,146 @@
+/**
+ * A PRETEND pi FOR OUR TESTS, run as a child process: the few commands of pi 1.10.0's RPC mode that we
+ * use, answered as its documentation (rpc.md, rpc-commands.md, json.md) and its own code have them. No
+ * model, no tools: what each prompt brings is a list of steps, given as JSON in the first argument.
+ * What it hears it says back as `{ type: 'pretend_heard', heard: {…} }`, before it does anything with it,
+ * for the test to read (pretend-pi.testing.ts).
+ *
+ * A step is one of:
+ *   { say: '…' }               an answer in words, streamed, then whole
+ *   { fail: '…' }              an answer that ended in an error
+ *   { emit: {…} }             a record, as it is
+ *   { ask: {…} }               a dialog of an extension's; the run goes on when it is answered
+ *   { until: 'steer' }         waits until a message is in the queue
+ *   { deliver: true }          takes the queue into the conversation, as pi does between two turns
+ *   { pause: 50 }              does nothing, for so many milliseconds
+ *   { gap: true }              no more work: pi settles, but only once a message was queued
+ *   { deaf: true }             from here on `abort` changes nothing
+ *   { exit: 3 }                the process ends
+ */
+import { randomUUID } from 'node:crypto'
+import { StringDecoder } from 'node:string_decoder'
+
+const runs = JSON.parse(process.argv[2] ?? '[]')
+const out = (record) => process.stdout.write(`${JSON.stringify(record)}\n`)
+const user = (text) => ({ role: 'user', content: [{ type: 'text', text }] })
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+
+let queue = []
+let active = false
+let aborted = false
+let deaf = false
+const dialogs = new Map()
+let idle = []
+let changed = []
+
+/** Wakes whatever waits for the queue, or for an abort. */
+const wake = () => changed.splice(0).forEach((go) => go())
+async function until(so) {
+  while (!so() && !aborted) await new Promise((go) => changed.push(go))
+}
+
+function message(content, stopReason, more = {}) {
+  const whole = { role: 'assistant', content, stopReason, ...more }
+  out({ type: 'message_start', message: { ...whole, stopReason: 'pending' } })
+  for (const { text } of content)
+    out({
+      type: 'message_update',
+      usage: {},
+      assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: text },
+    })
+  out({ type: 'message_end', message: whole })
+}
+
+async function step(one) {
+  if ('say' in one) message([{ type: 'text', text: one.say }], 'stop')
+  if ('fail' in one) message([], 'error', { errorMessage: one.fail })
+  if ('emit' in one) out(one.emit)
+  if ('until' in one || 'gap' in one) await until(() => queue.length > 0)
+  if ('pause' in one) await wait(one.pause)
+  if ('deaf' in one) deaf = true
+  if ('exit' in one) process.exit(one.exit)
+  if ('deliver' in one)
+    for (const text of queue.splice(0)) {
+      out({ type: 'message_start', message: user(text) })
+      out({ type: 'message_end', message: user(text) })
+    }
+  if ('ask' in one) {
+    const id = randomUUID()
+    const answered = new Promise((done) => dialogs.set(id, done))
+    out({ type: 'extension_ui_request', id, method: 'input', ...one.ask })
+    await answered
+  }
+}
+
+async function run(text) {
+  active = true
+  aborted = false
+  out({ type: 'agent_start' })
+  out({ type: 'turn_start' })
+  out({ type: 'message_start', message: user(text) })
+  out({ type: 'message_end', message: user(text) })
+  let ended = false
+  for (const one of runs.shift() ?? [{ say: 'Done.' }]) {
+    if (aborted) break
+    // pi has ended its work, and settles a moment later: a message now is queued, and not read.
+    if ('gap' in one) {
+      out({ type: 'agent_end', messages: [], willRetry: false })
+      ended = true
+    }
+    await step(one)
+  }
+  if (aborted) message([], 'aborted', { errorMessage: 'Request was aborted' })
+  if (!ended) out({ type: 'agent_end', messages: [], willRetry: false })
+  active = false
+  out({ type: 'agent_settled', aborted })
+  idle.splice(0).forEach((go) => go())
+}
+
+async function handle(line) {
+  const heard = JSON.parse(line)
+  out({ type: 'pretend_heard', heard })
+  const { id, type, message: text, ...rest } = heard
+  const ok = (data) => out({ id, type: 'response', command: type, success: true, data })
+  if (type === 'extension_ui_response') {
+    dialogs.get(id)?.(rest)
+    dialogs.delete(id)
+  } else if (type === 'prompt') {
+    if (active)
+      return out({
+        id,
+        type: 'response',
+        command: type,
+        success: false,
+        error: 'Agent is already processing.',
+      })
+    ok({ disposition: 'started' })
+    void run(text)
+  } else if (type === 'steer') {
+    // pi's own handling yields before it queues, so a `clear_queue` right behind it comes first.
+    await Promise.resolve()
+    queue.push(text)
+    wake()
+    ok({ disposition: 'queued' })
+  } else if (type === 'clear_queue') ok({ steering: queue.splice(0), followUp: [] })
+  else if (type === 'abort') {
+    if (deaf) return
+    if (active) {
+      aborted = true
+      wake()
+      dialogs.forEach((done) => done({ cancelled: true }))
+      dialogs.clear()
+      await new Promise((go) => idle.push(go))
+    }
+    ok()
+  } else if (type === 'get_state')
+    ok({ sessionId: 'pretend', sessionFile: '/home/agent/sessions/pretend.jsonl' })
+}
+
+const decoder = new StringDecoder('utf8')
+let left = ''
+process.stdin.on('data', (chunk) => {
+  const lines = (left + decoder.write(chunk)).split('\n')
+  left = lines.pop()
+  for (const line of lines) void handle(line)
+})
+process.stdin.on('end', () => process.exit(0))
