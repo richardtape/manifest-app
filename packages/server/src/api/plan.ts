@@ -24,6 +24,7 @@ import {
   packagesOf,
   SIGNIN_PACKAGE,
   stateOfText,
+  forPlanner,
   withAll,
   withGuides,
   type Optional,
@@ -498,10 +499,11 @@ export function registerPlan(
       const {
         text: pack,
         optional,
-        installed,
+        installed: all,
       } = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
+      const installed = forPlanner(all)
       const { commitSha, paths } = await asked(conversation, () =>
         authoring.tree(token, project.id),
       )

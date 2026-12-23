@@ -9,6 +9,8 @@ import {
   withGuides,
 } from './optional.js'
 import {
+  COMPONENTS,
+  COMPONENTS_FILES,
   LIVE,
   LIVE_FILES,
   LOCK_TEXT,
@@ -134,6 +136,20 @@ describe('installedIn: the guides of the pieces every new app has (Task 8)', () 
     expect(installedIn(files)).toEqual([SIGNIN])
   })
 
+  it('a second guide after its first, whole, and for the builder alone', () => {
+    expect(installedIn([...COMPONENTS_FILES, ...SIGNIN_FILES])).toEqual([
+      ...COMPONENTS,
+      SIGNIN,
+    ])
+  })
+
+  it('no second guide without a first: what it goes on from is not there', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const [second, first] = COMPONENTS_FILES
+    expect(installedIn([second!])).toEqual([])
+    expect(installedIn([second!, { ...first!, content: 'no front matter' }])).toEqual([])
+  })
+
   it.each([
     ['no front matter', '# Sign-in\n'],
     ['nothing after it', '---\nname: signin\n---\n\n'],
@@ -166,6 +182,19 @@ describe('filesOf and withGuides', () => {
   ])('an app with %j is shown the guides of those alone', (packages, guides) => {
     expect(withGuides('The pack.', [SIGNIN, LIVE], packageWith(...packages))).toBe(
       `The pack.${guides}`,
+    )
+  })
+
+  it('the components, by the name of their own package, both guides', () => {
+    const both = COMPONENTS.map(({ path, guide }) => `\n\n## ${path}\n\n${guide}`).join(
+      '',
+    )
+    const pieces = [SIGNIN, ...COMPONENTS]
+    expect(withGuides('The pack.', pieces, packageWith('ubc-web-components'))).toBe(
+      `The pack.${both}`,
+    )
+    expect(withGuides('The pack.', pieces, packageWith('ubc-manifest-components'))).toBe(
+      'The pack.',
     )
   })
 

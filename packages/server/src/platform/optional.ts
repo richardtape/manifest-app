@@ -3,8 +3,13 @@ export interface Guided {
   name: string
   /** Where the pack has it, as the pack's own text points to it. */
   path: string
-  /** SKILL.md without its front matter, as the lead reads it. */
+  /** SKILL.md without its front matter, as the lead reads it; or GUIDE.md, whole. */
   guide: string
+  /**
+   * GUIDE.md: how to use the piece, setting by setting. For whoever builds, never the planner, which
+   * says what an app does and not how its pages are put together.
+   */
+  builder?: true
 }
 
 /**
@@ -26,13 +31,16 @@ export const PACKAGE_FILE = 'package.json'
 export const LOCK_FILE = 'package-lock.json'
 const FOLDER = 'optional/'
 
-/** THE PIECES EVERY NEW APP HAS (Task 8): the platform serves the guide of each here, and no more. */
+/**
+ * THE PIECES EVERY NEW APP HAS (Task 8): the platform serves the guide of each here, a second one for a
+ * piece that needs it, and no more.
+ */
 const INSTALLED = /^pieces\/([^/]+)\/SKILL\.md$/
 
 export const SIGNIN_PACKAGE = 'ubc-manifest-signin'
 export const LIVE_PACKAGE = 'ubc-manifest-live'
 /** The pieces whose package is not `ubc-manifest-` and their name, a line each. */
-const PACKAGES = new Map<string, string>([])
+const PACKAGES = new Map([['components', 'ubc-web-components']])
 /** The package a piece installs: *live* is `ubc-manifest-live`. */
 const packageOf = (name: string) => PACKAGES.get(name) ?? `ubc-manifest-${name}`
 
@@ -119,7 +127,14 @@ export const installedIn = (files: { path: string; content: string }[]): Guided[
     const name = INSTALLED.exec(path)?.[1]
     if (name === undefined) return []
     const guide = skillOf(content)?.guide
-    if (guide !== undefined) return [{ name, path, guide }]
+    if (guide !== undefined) {
+      const second = `pieces/${name}/GUIDE.md`
+      const more = files.find((file) => file.path === second)?.content.trim()
+      return [
+        { name, path, guide },
+        ...(more ? [{ name, path: second, guide: more, builder: true as const }] : []),
+      ]
+    }
     console.warn(`An installed piece's guide cannot be read, and is left out: ${name}`)
     return []
   })
@@ -194,6 +209,9 @@ export const filesOf = (
     { path: LOCK_FILE, content: piece.lockfile },
   ]
 }
+
+/** What the planner is shown of them: the first guide of each. */
+export const forPlanner = (pieces: Guided[]) => pieces.filter(({ builder }) => !builder)
 
 /** The knowledge pack, then these guides. */
 export const withAll = (pack: string, pieces: Guided[]) =>
