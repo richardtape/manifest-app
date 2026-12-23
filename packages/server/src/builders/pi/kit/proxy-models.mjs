@@ -27,11 +27,11 @@ const IN_DOUBT = ['default-chat-onprem']
 /** Far more than any manifest.yaml: past it, something is wrong, and we are in doubt. */
 const MOST = 64 * 1024
 
-/**
- * NO YAML PARSER: two keys are read, in the few ways people and models write them, and anything else is
- * doubt. So a text the platform would read otherwise is never read here as allowing more. `null` is
- * doubt throughout; `undefined` is a key that is not there.
- */
+// NO YAML PARSER: two keys are read, in the few ways people and models write them. Around them the text is
+// only looked at line by line, and what we cannot follow there is doubt too: a key that is not plain, one
+// that is there twice, a value that goes on below its line. `null` is doubt throughout; `undefined` is a key
+// that is not there.
+
 /** One plain or quoted word, as both a level and a model's name are. */
 const WORD = `(?:([a-z][a-z0-9-]*)|'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)")`
 const wordOf = (text) => {
@@ -59,7 +59,8 @@ function mapping(lines, indent) {
     const own = line.slice(0, indent).trim() === '' && /^[^ ]/.test(line.slice(indent))
     // A list may be written at its key's own indentation.
     if (!own || /^ *- /.test(line)) {
-      if (current === null) return null
+      // A value on the key's own line ends there, unless it is the mark of a longer text below.
+      if (current === null || !/^(?:[|>][+-]?)?$/.test(current.inline)) return null
       current.under.push(line)
       continue
     }

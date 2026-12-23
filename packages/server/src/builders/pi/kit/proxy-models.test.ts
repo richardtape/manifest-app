@@ -72,6 +72,11 @@ describe('which models an app may ask while it is tried', () => {
     ])
   })
 
+  it('reads past a long text written below its key', () => {
+    const text = 'description: >-\n  For a class.\n  data: none\n'
+    expect(modelsIn(`${text}${manifest('low', BOTH)}`)).toContain('default-chat')
+  })
+
   it('is quick, whatever pi writes there', () => {
     const started = performance.now()
     const spaces = ' '.repeat(60_000)
@@ -99,6 +104,14 @@ describe('which models an app may ask while it is tried', () => {
     ['a level only in a comment', `${BOTH}\ndata:\n  # classification: low\n`],
     ['a level inside a text', `${BOTH}\ndata: |\n  classification: low\n`],
     ['a tab', `${BOTH}\ndata:\n\tclassification: low\n`],
+    [
+      'a deeper line after a value',
+      `${BOTH}\ndata:\n  retention_days: 30\n    classification: very-high\n  classification: low\n`,
+    ],
+    [
+      'a deeper line after a value at the margin',
+      `description: an app\n  for a class\n${manifest('low', BOTH)}`,
+    ],
     ['two documents', `${manifest('low', BOTH)}---\n${manifest('very-high', BOTH)}`],
     ['models in a shape we do not read', manifest('low', 'ai:\n  models: *all')],
     ['a list left open', manifest('low', 'ai:\n  models: [default-chat,')],

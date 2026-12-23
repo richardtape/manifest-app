@@ -171,6 +171,7 @@ describe('SYSTEM.md', () => {
     ['where the guides are', /skill/i],
     ['the tools', /`run-app`[^]*`sign-in-as/],
     ['both kinds of data level', /default-chat-onprem/],
+    ['each page and browser is closed', /close each page and browser you open/i],
     ['its own checks before it is done', /## Done/],
   ])('says %s', (_, words) => expect(text).toMatch(words))
 

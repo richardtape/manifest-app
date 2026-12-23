@@ -1,9 +1,11 @@
 /**
- * WHAT OF A REQUEST IS PASSED ON: what pi and the app's toolkit really send to chat completions
- * (read in pi 1.10.0 and ubc-genai-toolkit-llm 0.7.4), written out afresh. The gateway's own fields,
- * such as another address, another key or a second model to fall back to, are not among them, so
- * nothing pi writes chooses those. A field we do not know is dropped; a part of a message we do not
- * know refuses the request, since the model would answer without it and nobody would know.
+ * WHAT OF A REQUEST IS PASSED ON, written out afresh: what pi and the app's toolkit send to chat
+ * completions (read in pi 1.10.0 and ubc-genai-toolkit-llm 0.7.4), and from the app's port the settings
+ * an app may give the toolkit to send with it. The gateway's own fields, such as another address, another
+ * key or a second model to fall back to, are not among them, so nothing pi writes chooses those.
+ *
+ * A field we do not know is dropped. One we know that holds what it should not refuses the request, and so
+ * does a part of a message we do not know: the model would answer without it, and nobody would be told.
  */
 class Refused extends Error {
   constructor(message, status = 400) {
@@ -15,19 +17,33 @@ class Refused extends Error {
 const isObject = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value) => typeof value === 'string'
-const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const isFlag = (value) => typeof value === 'boolean'
+const isBetween = (least, most) => (value) =>
+  typeof value === 'number' && value >= least && value <= most
+const isWhole = (value) => Number.isSafeInteger(value)
+const isCount = (value) => isWhole(value) && value > 0
+const isOneOf =
+  (...words) =>
+  (value) =>
+    words.includes(value)
+const isListOf = (fits) => (value) => Array.isArray(value) && value.every(fits)
 
-/** Of an object, the fields named here that are as they should be. */
-const only = (from, fields) =>
-  Object.fromEntries(
-    Object.entries(fields)
-      .filter(([name, fits]) => Object.hasOwn(from, name) && fits(from[name]))
-      .map(([name]) => [name, from[name]]),
-  )
+/** Of an object, the fields named here. Null is a field left out, as the SDKs take it. */
+function only(from, fields) {
+  const kept = {}
+  for (const [name, fits] of Object.entries(fields)) {
+    if (!Object.hasOwn(from, name) || from[name] === null) continue
+    if (!fits(from[name])) throw new Refused(`${name} does not hold what it should`)
+    kept[name] = from[name]
+  }
+  return kept
+}
 
-/** In the request itself: the gateway fetches any other address by itself, from inside the platform. */
-const PICTURE = /^data:image\/[a-z0-9.+-]+;base64,/
+/**
+ * In the request itself, since the gateway fetches any other address by itself, from inside the platform;
+ * and of the kinds pi sends, none of which can point anywhere.
+ */
+const PICTURE = /^data:image\/(?:png|jpeg|gif|webp);base64,/
 
 function part(one) {
   if (isObject(one) && one.type === 'text' && isText(one.text))
@@ -47,7 +63,7 @@ function content(value) {
   return value.map(part)
 }
 
-const called = (call) => {
+function called(call) {
   if (!isObject(call) || call.type !== 'function' || !isObject(call.function))
     throw new Refused('a tool call is of a function')
   return {
@@ -56,10 +72,32 @@ const called = (call) => {
   }
 }
 
-const ROLES = ['system', 'developer', 'user', 'assistant', 'tool']
+/** The three kinds pi gives back to a model that reasons, each by its one named text. */
+const REASONING = {
+  'reasoning.text': { text: isText, signature: isText },
+  'reasoning.summary': { summary: isText },
+  'reasoning.encrypted': { data: isText },
+}
+function reasoning(detail) {
+  if (!isObject(detail) || !Object.hasOwn(REASONING, detail.type))
+    throw new Refused('reasoning_details has a kind we do not know')
+  return only(detail, {
+    type: isText,
+    ...REASONING[detail.type],
+    id: isText,
+    format: isText,
+    index: isWhole,
+  })
+}
+
+const isRole = isOneOf('system', 'developer', 'user', 'assistant', 'tool')
 function message(one) {
-  if (!isObject(one) || !ROLES.includes(one.role))
+  if (!isObject(one) || !isRole(one.role))
     throw new Refused('a message’s role is not one we know')
+  const lists = only(one, {
+    tool_calls: Array.isArray,
+    reasoning_details: Array.isArray,
+  })
   return {
     role: one.role,
     content: content(one.content),
@@ -71,10 +109,25 @@ function message(one) {
       reasoning: isText,
       reasoning_text: isText,
       reasoning_opaque: isText,
-      reasoning_details: Array.isArray,
     }),
-    ...(Array.isArray(one.tool_calls) ? { tool_calls: one.tool_calls.map(called) } : {}),
+    ...(lists.reasoning_details
+      ? { reasoning_details: lists.reasoning_details.map(reasoning) }
+      : {}),
+    ...(lists.tool_calls ? { tool_calls: lists.tool_calls.map(called) } : {}),
   }
+}
+
+/** A schema may point into itself, `#…`, and nowhere else: we do not know who would fetch it. */
+const POINTS = ['$ref', '$dynamicRef', '$recursiveRef']
+function isSchema(value) {
+  const inside = (its) =>
+    typeof its !== 'object' ||
+    its === null ||
+    Object.entries(its).every(
+      ([name, held]) =>
+        !(POINTS.includes(name) && isText(held) && !held.startsWith('#')) && inside(held),
+    )
+  return isObject(value) && inside(value)
 }
 
 /** Only ever a function pi or the app runs: other kinds the gateway runs itself. */
@@ -84,7 +137,7 @@ function tool(one) {
   const fields = {
     name: isText,
     description: isText,
-    parameters: isObject,
+    parameters: isSchema,
     strict: isFlag,
   }
   return { type: 'function', function: only(one.function, fields) }
@@ -93,61 +146,122 @@ function tool(one) {
 const isChoice = (value) =>
   ['auto', 'none', 'required'].includes(value) ||
   (isObject(value) && value.type === 'function' && isText(value.function?.name))
+const choice = (value) =>
+  isText(value) ? value : { type: 'function', function: { name: value.function.name } }
+
+function format(value) {
+  const { type, json_schema } = only(value, {
+    type: isOneOf('text', 'json_object', 'json_schema'),
+    json_schema: isObject,
+  })
+  if (json_schema === undefined) return { type }
+  const fields = { name: isText, description: isText, schema: isSchema, strict: isFlag }
+  return { type, json_schema: only(json_schema, fields) }
+}
 
 const FIELDS = {
   stream: isFlag,
   // Only to say that the provider keeps nothing.
-  store: (value) => value === false,
-  max_completion_tokens: isNumber,
-  max_tokens: isNumber,
-  temperature: isNumber,
-  reasoning_effort: isText,
-  user: isText,
+  store: isOneOf(false),
+  max_completion_tokens: isCount,
+  max_tokens: isCount,
+  temperature: isBetween(0, 2),
+  reasoning_effort: isOneOf('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'),
+}
+/** What an app may give the toolkit to send as it is. pi sends none of them. */
+const APPS_OWN = {
+  top_p: isBetween(0, 1),
+  stop: (value) => isText(value) || (isListOf(isText)(value) && value.length <= 4),
+  seed: isWhole,
+  // Each more is another answer to pay for.
+  n: isOneOf(1),
+  presence_penalty: isBetween(-2, 2),
+  frequency_penalty: isBetween(-2, 2),
+  parallel_tool_calls: isFlag,
 }
 
-function rebuilt(asked, allowed) {
+function rebuilt(asked, allowed, port) {
   if (!isText(asked.model) || !allowed.includes(asked.model))
     throw new Refused(
       'this model may not be asked here. GET /v1/models lists those that may; for the app, they are what ai.models and data.classification in manifest.yaml allow',
       403,
     )
   if (!Array.isArray(asked.messages)) throw new Refused('messages is a list')
-  const { stream_options, tools, tool_choice, response_format } = asked
+  const { stream_options, tools, tool_choice, response_format } = only(asked, {
+    stream_options: isObject,
+    tools: Array.isArray,
+    tool_choice: isChoice,
+    response_format: isObject,
+  })
   return {
     model: asked.model,
     messages: asked.messages.map(message),
-    ...only(asked, FIELDS),
-    ...(isObject(stream_options)
+    ...only(asked, port === 'app' ? { ...FIELDS, ...APPS_OWN } : FIELDS),
+    ...(stream_options
       ? { stream_options: only(stream_options, { include_usage: isFlag }) }
       : {}),
-    ...(Array.isArray(tools) ? { tools: tools.map(tool) } : {}),
-    ...(isChoice(tool_choice)
-      ? {
-          tool_choice: isText(tool_choice)
-            ? tool_choice
-            : { type: 'function', function: { name: tool_choice.function.name } },
-        }
-      : {}),
-    ...(isObject(response_format)
-      ? {
-          response_format: only(response_format, { type: isText, json_schema: isObject }),
-        }
-      : {}),
+    ...(tools ? { tools: tools.map(tool) } : {}),
+    ...(tool_choice ? { tool_choice: choice(tool_choice) } : {}),
+    ...(response_format ? { response_format: format(response_format) } : {}),
   }
 }
 
-/** `{ model, stream, body }` to send, or `{ status, refused }`: why not, never repeating what was sent. */
-export function passedOn(text, allowed) {
+/** Far more of either than a long conversation has. */
+const MOST_THINGS = 200_000
+const MOST_DEEP = 100
+
+/**
+ * Whether a text is of too many parts, asked before JSON.parse makes an object of each: six megabytes of
+ * `{},` would take the memory of hundreds. Only the brackets and commas outside its texts are counted, so
+ * a file of code is one thing.
+ */
+function tooMany(bytes) {
+  let things = 0
+  let deep = 0
+  let inText = false
+  for (let at = 0; at < bytes.length; at += 1) {
+    const byte = bytes[at]
+    if (inText) {
+      if (byte === 0x5c)
+        at += 1 // `\`, and whatever it stands before
+      else if (byte === 0x22) inText = false
+    } else if (byte === 0x22) inText = true
+    else if (byte === 0x7b || byte === 0x5b) {
+      things += 1
+      deep += 1
+    } else if (byte === 0x7d || byte === 0x5d) deep -= 1
+    else if (byte === 0x2c) things += 1
+    if (things > MOST_THINGS || deep > MOST_DEEP) return true
+  }
+  return false
+}
+
+/** pi knows these first words: it makes its conversation shorter, and asks again. */
+export const TOO_LARGE = 'request_too_large: the request is too large'
+
+/**
+ * `{ model, stream, body }` to send, or `{ status, refused }`: why not, never repeating what was sent.
+ *
+ * @param {Buffer} bytes
+ * @param {string[]} allowed
+ * @param {'pi' | 'app'} port
+ */
+export function passedOn(bytes, allowed, port) {
+  if (tooMany(bytes)) return { status: 413, refused: TOO_LARGE }
   let asked
   try {
-    asked = JSON.parse(text)
+    asked = JSON.parse(bytes.toString('utf8'))
   } catch {
     return { status: 400, refused: 'the request is not JSON' }
   }
   if (!isObject(asked)) return { status: 400, refused: 'the request is not an object' }
   try {
-    const body = rebuilt(asked, allowed)
-    return { model: body.model, stream: body.stream === true, body: JSON.stringify(body) }
+    const its = rebuilt(asked, allowed, port)
+    return {
+      model: its.model,
+      stream: its.stream === true,
+      body: Buffer.from(JSON.stringify(its)),
+    }
   } catch (error) {
     if (error instanceof Refused) return { status: error.status, refused: error.message }
     throw error

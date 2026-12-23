@@ -44,6 +44,7 @@ export function listening(model, headers, now = () => performance.now()) {
       if (piece.error !== undefined && piece.error !== null) failed = true
       if (began.at !== null || isWord(piece)) heardAgain()
     },
+    ended: () => ended,
     whole: () => ended && !failed,
     /** The answer's one line: `ModelHeard` (builders/builder.ts), which says what each part means. */
     heard(status, asked) {
@@ -80,7 +81,8 @@ export function refusalOf(status, text, key) {
   } catch {
     // Not JSON: a page of some proxy's. The status says enough.
   }
-  const type = /^[a-z_]{1,64}$/i.test(error.type ?? '') ? error.type : 'refused'
+  const named = /^[a-z_]{1,64}$/i.test(error.type ?? '') && !error.type.includes(key)
+  const type = named ? error.type : 'refused'
   if (type === 'budget_exceeded') return problem(`${type}: out of budget`, type)
   if (status === 401 || status === 403)
     return problem(`${type}: the gateway refused us`, type)

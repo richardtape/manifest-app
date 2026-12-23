@@ -4,6 +4,8 @@
  *
  *   node proxy.mjs        the key is the first line of its standard input
  *   MODEL_GATEWAY         where the gateway is, `/v1` included; never a secret
+ *   MODEL_PROXY_PORTS     `4100,4101` unless a test says otherwise. It is this process's own: pi's container
+ *                         has an environment of its own, and cannot set it
  *
  * Two ports: one for pi, which may ask only the model we build with; one for the app pi is trying, which
  * may ask only what its manifest.yaml allows. Each answers `POST /v1/chat/completions` and
@@ -16,16 +18,24 @@ import http from 'node:http'
 import https from 'node:https'
 import { listening, problem, refusalOf } from './proxy-answer.mjs'
 import { BUILDING, modelsOf } from './proxy-models.mjs'
-import { passedOn } from './proxy-request.mjs'
+import { passedOn, TOO_LARGE } from './proxy-request.mjs'
 
 export const PORTS = { pi: 4100, app: 4101 }
 const GATEWAY = 'http://host.docker.internal:7106/v1'
 const MANIFEST = '/workspace/manifest.yaml'
 
-/** Two thousand by two thousand pictures add up, and pi sends its whole conversation each time. */
-const MOST_ASKED = 64 * 1024 * 1024
+const MB = 1024 * 1024
+/** pi sends its whole conversation each time, its pictures too. The trial's longest was 0.7 MB, without. */
+const MOST_ASKED = 20 * MB
+/**
+ * All requests together, on both ports, each from its first byte until it is sent on. Reading one takes
+ * several times its size, but only one is read at a time.
+ */
+const MOST_HELD = 24 * MB
+/** One over the most is read to its end, and dropped as it comes, so that its answer is heard. */
+const MOST_DROPPED = 200 * MB
 const MOST_REFUSED = 64 * 1024
-/** Shorter than pi's own wait (agent/settings.json), and longer than our server's: that one decides. */
+/** Shorter than pi's own wait (agent/settings.json), and longer than our server's, which decides first. */
 const QUIET_MS = 15 * 60 * 1000
 
 function answer(res, status, body) {
@@ -34,16 +44,45 @@ function answer(res, status, body) {
   res.end(body)
 }
 
-/** A request's body whole, or null when it is too large. */
-async function bodyOf(req) {
-  const parts = []
+/** How much of requests is held now. `free` lets go of one, once however often it is called. */
+function holding() {
+  let all = 0
+  return () => {
+    let its = 0
+    return {
+      /** False when there is no room for more. */
+      take(size) {
+        if (all + size > MOST_HELD) return false
+        all += size
+        its += size
+        return true
+      },
+      free() {
+        all -= its
+        its = 0
+      },
+    }
+  }
+}
+
+/** A request's body whole; or why it is not taken, once it has been read to its end. */
+async function bodyOf(req, hold) {
+  let parts = []
   let size = 0
+  let why = null
   for await (const part of req) {
     size += part.length
-    if (size > MOST_ASKED) return null
-    parts.push(part)
+    if (why === null) {
+      if (size > MOST_ASKED) why = 413
+      else if (!hold.take(part.length)) why = 503
+      else parts.push(part)
+    }
+    if (why === null) continue
+    parts = []
+    hold.free()
+    if (size > MOST_DROPPED) break
   }
-  return Buffer.concat(parts).toString('utf8')
+  return why === null ? Buffer.concat(parts) : why
 }
 
 /**
@@ -72,7 +111,7 @@ function byLine(each) {
 }
 
 /** Asks the gateway, and passes its answer on; says one line, once, however it ends. */
-function forward({ key, gateway, print }, asked, res) {
+function forward({ key, gateway, print, quietMs }, asked, res, hold) {
   const started = performance.now()
   const to = new URL(`${gateway.replace(/\/+$/, '')}/chat/completions`)
   let ear = listening(asked.model, {})
@@ -98,10 +137,13 @@ function forward({ key, gateway, print }, asked, res) {
       'content-type': 'application/json',
       accept: asked.stream ? 'text/event-stream' : 'application/json',
       'accept-encoding': 'identity',
-      'content-length': Buffer.byteLength(asked.body),
+      'content-length': asked.body.length,
     },
   })
-  up.setTimeout(QUIET_MS, () => {
+  // Sent on, or never to be: it is let go of here, and not when the answer ends.
+  up.on('finish', hold.free)
+  up.on('close', hold.free)
+  up.setTimeout(quietMs, () => {
     lost(504)
     up.destroy()
   })
@@ -114,8 +156,9 @@ function forward({ key, gateway, print }, asked, res) {
     ear = listening(asked.model, from.headers)
     from.on('error', () => lost(502))
     if (status !== 200) return void refused(from, status)
+    const streamed = String(from.headers['content-type']).includes('event-stream')
     res.writeHead(200, {
-      'content-type': from.headers['content-type'] ?? 'application/json',
+      'content-type': streamed ? 'text/event-stream' : 'application/json',
     })
     const lines = byLine((line) => {
       const text = line.toString('utf8')
@@ -128,6 +171,9 @@ function forward({ key, gateway, print }, asked, res) {
     from.on('end', () => {
       if (over) return
       lines.end()
+      // The gateway ends every whole stream with `[DONE]`. One without it was cut off, and is broken off
+      // here too, so that nobody takes the half of an answer for all of it.
+      if (!ear.ended()) return lost(502)
       finish(ear.whole() ? 200 : 502)
       res.end()
     })
@@ -142,14 +188,15 @@ function forward({ key, gateway, print }, asked, res) {
       if (!finish(status)) return
       // How long to wait before asking again is the one header of the gateway's that pi uses.
       const after = from.headers['retry-after']
-      if (after !== undefined) res.setHeader('retry-after', after)
+      if (/^\d{1,6}$/.test(after ?? '')) res.setHeader('retry-after', after)
       answer(res, status, refusalOf(status, text, key))
     })
   }
   up.end(asked.body)
+  asked.body = null
 }
 
-async function serve(options, allowed, req, res) {
+async function serve(options, port, allowed, req, res) {
   // The address as it was sent, whole: nothing to decode, so nothing to disagree about.
   const what = `${req.method} ${req.url}`
   if (what === 'GET /v1/models') {
@@ -158,22 +205,38 @@ async function serve(options, allowed, req, res) {
   }
   if (what !== 'POST /v1/chat/completions')
     return answer(res, 403, problem('only chat completions may be asked here'))
-  const body = await bodyOf(req)
-  if (body === null) return answer(res, 413, problem('the request is too large'))
-  const asked = passedOn(body, allowed())
-  if ('refused' in asked) return answer(res, asked.status, problem(asked.refused))
-  forward(options, asked, res)
+  const hold = options.hold()
+  let sending = false
+  try {
+    const body = await bodyOf(req, hold)
+    if (body === 413) return answer(res, 413, problem(TOO_LARGE))
+    if (body === 503) {
+      res.setHeader('retry-after', '5')
+      return answer(
+        res,
+        503,
+        problem('service unavailable: another large request is under way'),
+      )
+    }
+    const asked = passedOn(body, allowed(), port)
+    if ('refused' in asked) return answer(res, asked.status, problem(asked.refused))
+    forward(options, asked, res, hold)
+    sending = true
+  } finally {
+    // Whatever happened, unless it is on its way: then `forward` lets go of it.
+    if (!sending) hold.free()
+  }
 }
 
-function listen(options, allowed, port) {
+function listen(options, name, allowed, port) {
   const server = http.createServer((req, res) => {
     // Whoever asked went away before the end of their request, or a fault of ours: no detail of either.
-    serve(options, allowed, req, res).catch(() =>
+    serve(options, name, allowed, req, res).catch(() =>
       answer(res, 500, problem('the proxy failed')),
     )
   })
-  // An answer may take as long as it takes: `QUIET_MS` is the limit.
-  server.requestTimeout = 0
+  // For a request to come whole, so that one which never does holds nothing for long. Not for its answer.
+  server.requestTimeout = 60_000
   return new Promise((done, failed) => {
     server.once('error', failed)
     server.listen(port, '127.0.0.1', () => done(server))
@@ -185,11 +248,12 @@ export async function startProxy({
   gateway = GATEWAY,
   manifest = MANIFEST,
   ports = PORTS,
+  quietMs = QUIET_MS,
   print,
 }) {
-  const options = { key, gateway, print }
-  const pi = await listen(options, () => BUILDING, ports.pi)
-  const app = await listen(options, () => modelsOf(manifest), ports.app)
+  const options = { key, gateway, print, quietMs, hold: holding() }
+  const pi = await listen(options, 'pi', () => BUILDING, ports.pi)
+  const app = await listen(options, 'app', () => modelsOf(manifest), ports.app)
   return {
     ports: { pi: pi.address().port, app: app.address().port },
     async close() {
@@ -210,7 +274,7 @@ async function keyFromInput() {
     if (text.includes('\n') || text.length > 4096) break
   }
   const key = text.split('\n')[0].trim()
-  return /^[\x21-\x7e]{8,4096}$/.test(key) ? key : null
+  return /^[\w.~+/=-]{8,4096}$/.test(key) ? key : null
 }
 
 if (import.meta.main) {
@@ -222,9 +286,11 @@ if (import.meta.main) {
   process.on('uncaughtException', (error) => stop(error?.code ?? 'a fault'))
   const key = await keyFromInput()
   if (key === null) stop('no key on the first line of standard input')
+  const [pi, app] = (process.env.MODEL_PROXY_PORTS ?? '').split(',').map(Number)
   await startProxy({
     key,
     gateway: process.env.MODEL_GATEWAY || GATEWAY,
+    ports: pi && app ? { pi, app } : PORTS,
     print: (line) => process.stdout.write(`${line}\n`),
   })
 }
