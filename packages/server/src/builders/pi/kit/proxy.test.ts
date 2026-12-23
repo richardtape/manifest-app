@@ -7,7 +7,11 @@ import {
   type ServerResponse,
 } from 'node:http'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import type { AddressInfo } from 'node:net'
+import {
+  createServer as createSocketServer,
+  type AddressInfo,
+  type Socket,
+} from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -630,6 +634,54 @@ describe('how much it holds', () => {
     }
     expect((await ask('pi', picture(15 * MB))).status).toBe(200)
   })
+})
+
+describe('a gateway that answers before it has read the whole request', () => {
+  const large19 = {
+    model: 'default-chat-large',
+    stream: true,
+    messages: [{ role: 'user', content: 'x'.repeat(19 * 1024 * 1024) }],
+  }
+
+  it.each([
+    ['an answer', 200, 'text/event-stream', 'data: [DONE]\n\n'],
+    ['a refusal', 429, 'application/json', '{"error":{"message":"too many"}}'],
+  ])(
+    '%s: its room is given back at once, and the request is ended',
+    async (_, status, type, body) => {
+      await proxy.close()
+      const sockets: Socket[] = []
+      const closed: Socket[] = []
+      // By hand: Node's own server would read the rest of a request it has answered.
+      const early = createSocketServer((socket) => {
+        sockets.push(socket)
+        socket.on('error', () => {})
+        socket.on('close', () => closed.push(socket))
+        socket.once('data', () => {
+          socket.pause()
+          socket.write(
+            `HTTP/1.1 ${status} Said\r\ncontent-type: ${type}\r\ncontent-length: ${body.length}\r\n\r\n${body}`,
+          )
+        })
+      })
+      await new Promise<void>((done) => early.listen(0, '127.0.0.1', done))
+      try {
+        const { port } = early.address() as AddressInfo
+        await begin({ gateway: `http://127.0.0.1:${port}/v1` })
+        for (let n = 1; n <= 2; n += 1) {
+          const answer = await ask('pi', large19)
+          await answer.text()
+          expect(answer.status).toBe(status)
+        }
+        expect(heard().map((one) => one.status)).toEqual([status, status])
+        for (const socket of sockets) socket.resume()
+        await until(() => closed.length === 2)
+      } finally {
+        for (const socket of sockets) socket.destroy()
+        await new Promise((done) => early.close(done))
+      }
+    },
+  )
 })
 
 describe('started by itself', () => {

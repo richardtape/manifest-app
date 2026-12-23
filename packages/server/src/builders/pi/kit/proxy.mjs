@@ -159,6 +159,12 @@ function forward({ key, gateway, print, quietMs }, asked, res, hold) {
     const status = from.statusCode ?? 502
     ear = listening(asked.model, from.headers)
     from.on('error', () => lost(502))
+    // It may answer before it has read all we send, and keep the connection: then neither event above comes.
+    // Nothing more is to be had from it, so the room is given back, and the request ended.
+    from.on('end', () => {
+      hold.free()
+      up.destroy()
+    })
     if (status !== 200) return void refused(from, status)
     const streamed = String(from.headers['content-type']).includes('event-stream')
     res.writeHead(200, {

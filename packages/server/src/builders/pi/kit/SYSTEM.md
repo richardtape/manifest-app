@@ -75,7 +75,8 @@ you always speak as "we".
 - The app then answers on `http://127.0.0.1:3000`. Use `curl` for a quick look, and a real browser for every page a
   person uses: `require('playwright-core')`, with `executablePath: process.env.CHROMIUM` and
   `args: ['--no-sandbox', '--disable-dev-shm-usage']`. Read the page's errors, press every control, look at a screenshot,
-  and try two people at once where the app has them. Close each page and browser you open. Keep these scripts in
+  and try two people at once where the app has them. Look at a page one screen at a time, never one picture of a whole
+  long page: it is made too small to read. Close each page and browser you open. Keep these scripts in
   `/tmp`, never in the app.
 - **A real CWL sign-in cannot complete here. `sign-in-as` gives you somebody signed in**:
   `curl -s -H "$(sign-in-as staff)" http://127.0.0.1:3000/` is the owner in `config/staff.json`, `student` and
