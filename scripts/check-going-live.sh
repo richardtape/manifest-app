@@ -283,22 +283,24 @@ else
   no 4 "no deploy but the sandbox's, no launch action" "deploys $DEPLOYS; launch actions $LAUNCHING; production named by $PROD"
 fi
 
-# 5. The hand-over's rows (F5 Task 9): exactly What students see and Who gets in, of the plan agreed
-#    by the moment given (Decision 12); none agreed by then, 404; a moment that is not one, 400;
-#    nobody signed in, 401.
+# 5. The hand-over's rows (F5 Task 9): exactly What students see, Who gets in, and whether students
+#    sign in (true or false: better apps), of the plan agreed by the moment given (Decision 12);
+#    none agreed by then, 404; a moment that is not one, 400; nobody signed in, 401.
 call GET "/api/apps/$PROJECT/plan"
 ROWS=$STATUS
 KEYS=$(jq -c 'keys' "$BODY")
+SIGN_IN=$(jq -r '.studentsSignIn | type' "$BODY")
 call GET "/api/apps/$PROJECT/plan?before=2000-01-01T00:00:00.000Z"
 BEFORE=$STATUS
 call GET "/api/apps/$PROJECT/plan?before=yesterday"
 BAD="$STATUS $(jq -r '.error.code // empty' "$BODY")"
 NOBODY=$(curl -sk -m 20 -o /dev/null -w '%{http_code}' "$APP/api/apps/$PROJECT/plan") || NOBODY=000
-if [ "$ROWS" = 200 ] && [ "$KEYS" = '["studentsSee","whoGetsIn"]' ] && [ "$BEFORE" = 404 ] &&
+if [ "$ROWS" = 200 ] && [ "$KEYS" = '["studentsSee","studentsSignIn","whoGetsIn"]' ] &&
+  [ "$SIGN_IN" = boolean ] && [ "$BEFORE" = 404 ] &&
   [ "$BAD" = '400 PLAN_QUERY_INVALID' ] && [ "$NOBODY" = 401 ]; then
   ok 5 "the plan's rows → $ROWS, exactly $KEYS; agreed by 2000 → $BEFORE; a moment that is not one → $BAD; nobody signed in → $NOBODY"
 else
-  no 5 "the hand-over's two rows" "→ $ROWS $KEYS; by 2000 → $BEFORE; not a moment → $BAD; nobody → $NOBODY"
+  no 5 "the hand-over's rows" "→ $ROWS $KEYS, studentsSignIn a $SIGN_IN; by 2000 → $BEFORE; not a moment → $BAD; nobody → $NOBODY"
 fi
 
 # 6. A student app's post of each shape F5 added (a live address's fix, a dry run's fix, Talk it
