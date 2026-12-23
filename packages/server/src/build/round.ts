@@ -11,144 +11,41 @@ import {
   tooLong,
   type Plan,
 } from '../agents/plan.js'
-import { publishRefusal, publishState, type Hub } from '../api/events.js'
+import { publishRefusal, publishState } from '../api/events.js'
 import { intakeOf, listTalkOf, planOf } from '../api/intake-state.js'
 import { pieceOf } from '../api/piece-state.js'
-import { problem } from '../api/problems.js'
 import { unionOf } from '../api/sensitive.js'
-import type { BuildStep, ConversationState, Needs } from '../api/progress.js'
+import type { BuildStep, ConversationState } from '../api/progress.js'
 import { heardIn, NO_DETAIL, type RoundSaid } from '../api/round-state.js'
-import { Refused, type Work } from '../api/work.js'
-import { AGAIN_MS, AWAY_MS, waitFor as againIn } from '../model/again.js'
-import {
-  ModelError,
-  modelFor as mostCapable,
-  type Answered,
-  type Model,
-} from '../model/client.js'
-import type { AgentSessions } from '../platform/agent-sessions.js'
+import { Refused } from '../api/work.js'
+import { AWAY_MS, waitFor as againIn } from '../model/again.js'
+import { ModelError, modelFor as mostCapable, type Answered } from '../model/client.js'
 import { PLAN_FILE, STORIES_FILE } from '../platform/authoring.js'
-import type { Builds } from '../platform/builds.js'
-import type { Details } from '../platform/details.js'
-import type { Instances } from '../platform/instances.js'
-import type { Members } from '../platform/members.js'
-import {
-  packagesOf,
-  SIGNIN_PACKAGE,
-  withGuides,
-  type Guided,
-} from '../platform/optional.js'
-import type { ConversationTokens, Projects } from '../platform/project.js'
-import { PLATFORM_TIMEOUT_MS, PlatformRefusal } from '../platform/refusal.js'
-import type { Releases, Sandbox } from '../platform/releases.js'
-import type { SignIn } from '../platform/sign-in.js'
-import type { Secrets } from '../platform/secrets.js'
+import { packagesOf, SIGNIN_PACKAGE, withGuides } from '../platform/optional.js'
+import { PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Sent, Source } from '../platform/source.js'
-import type { ProjectStream, Watch } from '../platform/stream.js'
 import { exitIncidentIn } from '../keeping/happenings.js'
 import { askAgent } from '../runtime/agent.js'
 import { run as runMoves, type Stop } from '../runtime/run.js'
 import type { ToolDef } from '../runtime/tool.js'
-import {
-  answerEntry,
-  cutShortEntry,
-  type Trace,
-  type TraceEntry,
-} from '../runtime/trace.js'
-import type { Conversation, Run, RunDetail, Store } from '../store/db.js'
+import { answerEntry, cutShortEntry } from '../runtime/trace.js'
+import type { Run } from '../store/db.js'
 import { guards } from './guards.js'
 import { importsHold } from './imports.js'
 import { leadMoves, STAFF_FILE, type RoundContext } from './moves.js'
-
-/**
- * THE ROUND OF WORK (F3 Task 8): moment 6's five steps in a fixed order, each ticking only on
- * its own platform signal (Decision 5). The lead writes the pages, one move a turn, through our
- * runtime; the round holds the signals, the three tries, the checkpoint and the clock, Stop,
- * their messages and questions. It runs inside `work.run`, one piece of work per conversation,
- * and says where it is by saving its run: the page's `RoundView` is folded from the store.
- */
-export interface Rounds {
-  /** Decision 11: after the plan's commit, round 1 starts by itself. */
-  start(conversation: Conversation, token: string): void
-  /** Carry on, Try a different way, Try again: from needs you, a Stop, or a restart. */
-  carryOn(conversation: Conversation, token: string, way?: 'different'): void
-  /** Read by the lead at its next move; after the step when it is building (Got it, after this step). */
-  message(conversation: Conversation, words: string): void
-  /**
-   * Their answer: `taken`, or why not. A secret's goes to the sandbox and nowhere else, and is
-   * never stored; one under 6 characters is `invalid` before anything is sent (M1).
-   */
-  answer(
-    conversation: Conversation,
-    questionId: string,
-    words: string,
-  ): 'taken' | 'unknown' | 'invalid' | 'token'
-  /**
-   * Idempotent. Stop wins over anything in flight (Review Focus 4). `stopped` says who and why
-   * (F6b Decision 6): the first stop's is kept.
-   */
-  stop(
-    conversation: Conversation,
-    stopped?: { by: string; why: 'stopped' | 'removed' },
-  ): void
-  /** A restart: a working or paused run is interrupted (Review Focus 3). */
-  interruptedOnBoot(): void
-  /**
-   * F4 Decision 5: it reached the front of the app's line with no token held (a restart forgot
-   * it). Its stopped round, or a fix's first, is saved interrupted, so the page hands one over
-   * and carries on, as after any restart. Nothing is started without one.
-   */
-  withoutToken(conversation: Conversation): void
-}
-
-export interface RoundDeps {
-  store: Store
-  hub: Hub
-  work: Work
-  /** The conversations' tokens: a refused one is dropped, and the page mints another. */
-  tokens: ConversationTokens
-  sessions: AgentSessions
-  source: Source
-  builds: Builds
-  releases: Releases
-  instances: Instances
-  secrets: Secrets
-  members: Members
-  /** F6b Task 9: what the manifest asks of the people who sign in, and production's registered. */
-  details: Details
-  stream: ProjectStream
-  /**
-   * The model on a session's key, which calls `onHeaders` as the gateway answers each attempt, and
-   * `onAnswer` with each answer paid for.
-   */
-  modelFor: (
-    session: { key: string; baseUrl: string; model: string },
-    onAnswer: (answered: Answered) => void,
-    /** Minors m60: aborted when the session ends (Stop): an answer still streaming is cut. */
-    signal: AbortSignal,
-    onHeaders: (heard: { fallback: boolean }) => void,
-  ) => Model
-  /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
-  fellBack?: (model: string) => boolean
-  projects: Projects
-  trace: Trace
-  now: () => Date
-  /** Whether the draft's sign-in starts (FE-37): the IdP took the app's request. */
-  signIn: SignIn
-  /**
-   * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
-   * stalled answer's spend (`SETTLE_MS`); how long before each try of our own while no model answers
-   * (the last again and again), and how long we go on trying; a test shortens them.
-   */
-  waits?: {
-    pollMs: number
-    buildMs: number
-    draftMs: number
-    settleMs?: number
-    againMs?: number[]
-    awayMs?: number
-  }
-}
+import { SETTLE_MS, type RoundDeps, type Rounds } from './rounds.js'
+import { detail, liveOf, newRun, type Live } from './round/live.js'
+import {
+  codeOf,
+  needs,
+  NEXT,
+  STOPPED,
+  type Ending,
+  type NeedsThem,
+  type Outcome,
+} from './round/endings.js'
+import { rounding } from './round/context.js'
+import { signals } from './round/signals.js'
 
 /** Decision 9: 40 moves a step. */
 const MAX_MOVES = 40
@@ -163,25 +60,8 @@ const LOG_TAIL = 200
 const OUTPUT_LINES = 50
 /** Decision 14: spend lands a few seconds after a call. */
 const COST_EVERY_MS = 5_000
-/**
- * REVIEW FOCUS 5, ON A TIMER TOO (the whole-branch review's I3): a stream open but silent, a
- * socket that died without closing, would leave a step waiting on an event that never comes. So
- * while it waits, the build or the instance is read every 30 s, and a wait longer than any the
- * platform takes (M4: a build of 18 s; a deploy that cannot start answers in 91 s) is needs you,
- * waiting on Manifest.
- */
-/** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
-const SETTLE_MS = 60_000
 /** A session with less than this left is not one to start a try on. */
 const SESSION_LEFT_MS = 15 * 60_000
-export const WAITS: NonNullable<RoundDeps['waits']> = {
-  pollMs: 30_000,
-  buildMs: 15 * 60_000,
-  draftMs: 5 * 60_000,
-  settleMs: SETTLE_MS,
-  againMs: AGAIN_MS,
-  awayMs: AWAY_MS,
-}
 
 const NOTHING_COMMITTED =
   'Nothing is committed yet in this round: write the pages as commits first, then answer done.'
@@ -193,353 +73,16 @@ const CONFLICT =
 const STEP_WORDS = { build: 'Building it', draft: 'Putting it on the draft address' }
 /** The agreement, as the app holds it (D6). */
 
-type Ending =
-  | { kind: 'done' }
-  | { kind: 'paused' }
-  | { kind: 'stopped' }
-  /** `code` names the problem behind it, for its support reference; null when it is none. */
-  | {
-      kind: 'needs'
-      needs: Needs
-      code: string | null
-      /** FE-30: the platform's id for the request it refused, kept beside the reference. */
-      requestId: string | null
-      /** Why a model's answers were refused, when that is what ended it: kept beside it too. */
-      reason: string | null
-      /** An answer began, and is paid for, and broke off: theirs to ask again, never ours. */
-      brokeOff: boolean
-    }
-type NeedsThem = Extract<Ending, { kind: 'needs' }>
-type Outcome = Ending | { kind: 'next' }
-
-const STOPPED: Ending = { kind: 'stopped' }
-const NEXT: Outcome = { kind: 'next' }
-const needs = (
-  what: Needs,
-  code: string | null = null,
-  requestId: string | null = null,
-  reason: string | null = null,
-  brokeOff = false,
-): Ending => ({
-  kind: 'needs',
-  needs: what,
-  code,
-  requestId,
-  reason,
-  brokeOff,
-})
-
-/** What the round holds in memory for one conversation: its key and token never leave here. */
-interface Live {
-  conversation: Conversation
-  projectId: string
-  token: string
-  run: Run
-  session: { id: string; model: Model; startedAt: number; capUsd: number } | null
-  /** Our own next try, while no model answers. */
-  again: ReturnType<typeof setTimeout> | null
-  /** A try of our own is under way, and no model has answered it: what is shown is still the wait. */
-  trying: boolean
-  /** Minors m60: aborts the session's model requests when it ends. */
-  cut: AbortController | null
-  /** Sessions ended from here: a restart's are ended again, by id, at the next Carry on. */
-  ended: Set<string>
-  stopped: boolean
-  running: boolean
-  watch: Watch | null
-  refused: boolean
-  /** Each build's and instance's outcome, as the stream or a re-read said it. */
-  /** Each build's end, as the stream or a read said it; `code` the stream's alone (`machineDetail.code`). */
-  builds: Map<string, { ok: boolean; reason: string | null; code: string | null }>
-  instances: Map<string, boolean>
-  wakers: Set<() => void>
-  base: string
-  paths: string[]
-  packageJson: unknown
-  /** config/staff.json as it is, for an app with sign-in installed (Task 8); else null. */
-  staffFile: string | null
-  /** The app's address, read with the project at each leg's start. */
-  slug: string
-  files: { path: string; content: string }[]
-  /** The sign-in specialist's proposal, until each of its paths is committed (the lead's view). */
-  proposal: { changes: Change[]; summary: string } | null
-  /** Every path of the specialist's last proposal is committed, or was already so. */
-  settled: boolean
-  plan: string
-  /** docs/stories.md, as the tree holds it: null for an app that has none. */
-  stories: string | null
-  pack: string | null
-  /** The pieces an app may have: the lead is shown the guide of each this app has. */
-  pieces: Guided[]
-  sandbox: Sandbox | null
-  /** The agent whose answer the gateway is sending: the trace's. */
-  agent: string
-  costAt: number
-  /** How many of their words the view being answered showed. */
-  shown: number
-  /** The changes the commit in flight landed, if it did. */
-  landed: Change[] | null
-  /**
-   * F4 Decision 9: the paths the lead knows as they are now: read at the current tree, or written
-   * this round. Someone else's commit (the tree moved under us) forgets them all.
-   */
-  known: Set<string>
-  /** F4: the agreed change, or the fix, as the lead's view carries it; read once a leg. */
-  change: LeadView['change']
-  fix: LeadView['fix']
-  /**
-   * FE-36: the model we were using when the platform withdrew the session. The next session
-   * carries on by itself if it still lists that model, and asks them first if not (Rich).
-   */
-  renewing: string | null
-}
-
-const detail = (live: Live): RunDetail => live.run.detail as RunDetail
-
-const codeOf = (error: unknown): string =>
-  error instanceof PlatformRefusal ||
-  error instanceof ModelError ||
-  error instanceof Refused
-    ? error.code
-    : 'INTERNAL'
-
-/**
- * THE PLATFORM'S PASSING GIT FAILURE, ON A READ (m19): `SOURCE_GIT_FAILED`'s remedy is the
- * platform's own, *"Retry once"*. The tree and a file are asked once more; a commit never (it has
- * its own dry run and Idempotency-Key). Failing again is the round's refusal, as before.
- */
-function gitRetried(source: Source): Source {
-  const once = async <T>(read: () => Promise<T>): Promise<T> => {
-    try {
-      return await read()
-    } catch (error) {
-      if (codeOf(error) !== 'SOURCE_GIT_FAILED') throw error
-      return read()
-    }
-  }
-  return {
-    ...source,
-    tree: (token, projectId) => once(() => source.tree(token, projectId)),
-    file: (token, projectId, path, ref) =>
-      once(() => source.file(token, projectId, path, ref)),
-  }
-}
-
 export function createRounds(deps: RoundDeps): Rounds & {
   /** Minors m58, for a test: how many conversations' rounds this server holds in memory. */
   held(): number
 } {
   const { store, hub, work, sessions, builds, releases, instances } = deps
-  const source = gitRetried(deps.source)
-  const waits = deps.waits ?? WAITS
-  const lives = new Map<string, Live>()
-
-  const current = (live: Live) =>
-    store.getConversation(live.conversation.id, live.conversation.personId) ??
-    live.conversation
-  /**
-   * MINORS m144: its conversation forgotten (its app deleted: our `DELETE` stops the round, then
-   * forgets its rows while whatever was in flight finishes). Nothing of it can be kept, nor needs
-   * saying: the round ends quietly, as `Keeper.deleting` quiets the keeper's.
-   */
-  const gone = (live: Live) =>
-    store.getConversation(live.conversation.id, live.conversation.personId) === undefined
-  const publish = (live: Live) => publishState(hub, store, current(live))
-  const save = (live: Live) => {
-    store.saveRun(live.run)
-    publish(live)
-  }
-  const say = (live: Live, from: 'person' | 'we', said: RoundSaid) =>
-    store.addMessage(live.conversation.id, from, said)
-  /**
-   * The run's trace; none once stopped and forgotten (m144: never a row for a run that is gone),
-   * the moves' included (the review's Minor 2: a move under way as the app was deleted).
-   */
-  const tracing = (live: Live): Trace => ({
-    ...deps.trace,
-    record: (runId, entry) => {
-      if (live.stopped && gone(live)) return
-      deps.trace.record(runId, entry)
-    },
-  })
-  const traced = (live: Live, entry: TraceEntry) =>
-    tracing(live).record(live.run.id, entry)
-  const record = (
-    live: Live,
-    operation: string,
-    named: string | null,
-    code: string | null,
-  ) => traced(live, { kind: 'platform', operation, code, named })
-
-  /** A platform call, traced by what it named, and its refusal's code. */
-  async function call<T>(
-    live: Live,
-    operation: string,
-    named: string | null,
-    made: () => Promise<T>,
-  ): Promise<T> {
-    try {
-      const value = await made()
-      record(live, operation, named, null)
-      return value
-    } catch (error) {
-      record(live, operation, named, codeOf(error))
-      throw error
-    }
-  }
-
-  const wake = (live: Live) => {
-    for (const waker of [...live.wakers]) waker()
-  }
-
-  /**
-   * Until the round's signal, a Stop, or the token refused; and, given a ceiling, the build or
-   * the instance read again on a timer, and `late` once the ceiling passes (`WAITS`).
-   */
-  function waitFor<T>(live: Live, check: () => T | undefined, ceilingMs?: number) {
-    return new Promise<T | 'stopped' | 'refused' | 'late'>((resolve) => {
-      let late = false
-      let poll: ReturnType<typeof setInterval> | undefined
-      let ceiling: ReturnType<typeof setTimeout> | undefined
-      const waker = () => {
-        const value = live.stopped
-          ? 'stopped'
-          : live.refused
-            ? 'refused'
-            : (check() ?? (late ? 'late' : undefined))
-        if (value === undefined) return
-        live.wakers.delete(waker)
-        clearInterval(poll)
-        clearTimeout(ceiling)
-        resolve(value)
-      }
-      live.wakers.add(waker)
-      if (ceilingMs !== undefined) {
-        poll = setInterval(() => void reread(live).catch(() => undefined), waits.pollMs)
-        ceiling = setTimeout(() => {
-          late = true
-          waker()
-        }, ceilingMs)
-      }
-      waker()
-    })
-  }
-
-  /** Decision 15: the project's stream, on our server, while a round works. */
-  function openWatch(live: Live) {
-    if (live.watch !== null) return
-    live.refused = false
-    live.watch = deps.stream.watch(live.token, live.projectId, {
-      event(event) {
-        const said = (event.detail ?? {}) as Record<string, unknown>
-        if (
-          (event.type === 'build.succeeded' || event.type === 'build.failed') &&
-          typeof said['buildId'] === 'string'
-        )
-          live.builds.set(said['buildId'], {
-            ok: event.type === 'build.succeeded',
-            reason: typeof said['reason'] === 'string' ? said['reason'] : null,
-            code: typeof said['code'] === 'string' ? said['code'] : null,
-          })
-        if (
-          (event.type === 'instance.healthy' || event.type === 'instance.failed') &&
-          typeof said['instanceId'] === 'string'
-        )
-          live.instances.set(said['instanceId'], event.type === 'instance.healthy')
-        wake(live)
-      },
-      // FE-7: the replay is only 50. Read again what it may have missed.
-      reconnected: () => void reread(live).catch(() => undefined),
-      refused() {
-        live.refused = true
-        wake(live)
-      },
-    })
-  }
-
-  function closeWatch(live: Live) {
-    live.watch?.close()
-    live.watch = null
-  }
-
-  /** The stream's first replay, before a build is paid for: its events come after. */
-  async function streamReady(live: Live): Promise<'ok' | 'refused' | 'silent'> {
-    const watch = live.watch
-    if (watch === null) return 'silent'
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const silent = new Promise<'silent'>((resolve) => {
-      timer = setTimeout(() => resolve('silent'), PLATFORM_TIMEOUT_MS)
-    })
-    try {
-      return await Promise.race([
-        watch.ready.then(
-          () => 'ok' as const,
-          () => 'refused' as const,
-        ),
-        silent,
-      ])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  /** Review Focus 3 and 5: the build and the instance, as the platform says they are now. */
-  async function reread(live: Live) {
-    const d = detail(live)
-    const buildId = d.buildId
-    if (live.run.step === 'build' && buildId !== null) {
-      const build = await call(live, 'getBuild', buildId, () =>
-        builds.get(live.token, buildId),
-      )
-      // Never over the stream's own answer, which alone carries a code (the review's M1).
-      if (
-        (build.status === 'succeeded' || build.status === 'failed') &&
-        !live.builds.has(buildId)
-      )
-        live.builds.set(buildId, {
-          ok: build.status === 'succeeded',
-          reason: null,
-          code: null,
-        })
-    }
-    const instanceId = d.instanceId
-    if (live.run.step === 'draft' && instanceId !== null && live.sandbox !== null) {
-      const environmentId = live.sandbox.environmentId
-      const listed = await call(live, 'listInstances', 'sandbox', () =>
-        instances.list(live.token, environmentId),
-      )
-      const mine = listed.find((instance) => instance.id === instanceId)
-      if (mine?.state === 'healthy' || mine?.state === 'failed')
-        live.instances.set(instanceId, mine.state === 'healthy')
-    }
-    wake(live)
-  }
-
-  async function servingNow(live: Live): Promise<boolean> {
-    if (live.sandbox === null) return false
-    const environmentId = live.sandbox.environmentId
-    const listed = await call(live, 'listInstances', 'sandbox', () =>
-      instances.list(live.token, environmentId),
-    )
-    return listed.some((instance) => instance.serving)
-  }
-
-  function reference(
-    live: Live,
-    code: string,
-    requestId: string | null = null,
-    reason: string | null = null,
-  ): string {
-    return problem(store, {
-      code,
-      operation: 'conversation round',
-      status: null,
-      personId: live.conversation.personId,
-      conversationId: live.conversation.id,
-      platformRequestId: requestId,
-      reason,
-    })
-  }
+  const r = rounding(deps)
+  const { source, waits, lives, current, gone, publish, save, say } = r
+  const { tracing, traced, record, call, reference } = r
+  const { waitFor, wake, openWatch, closeWatch, streamReady, reread, servingNow } =
+    signals(r)
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
   async function refreshCost(live: Live, force = false) {
@@ -2067,48 +1610,6 @@ export function createRounds(deps: RoundDeps): Rounds & {
     })
   }
 
-  function liveOf(run: Run, conversation: Conversation, token: string): Live {
-    return {
-      conversation,
-      projectId: conversation.projectId ?? '',
-      token,
-      run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
-      session: null,
-      again: null,
-      trying: false,
-      cut: null,
-      ended: new Set(),
-      stopped: false,
-      running: false,
-      watch: null,
-      refused: false,
-      builds: new Map(),
-      instances: new Map(),
-      wakers: new Set(),
-      base: '',
-      paths: [],
-      packageJson: null,
-      staffFile: null,
-      slug: '',
-      files: [],
-      proposal: null,
-      settled: false,
-      plan: '',
-      stories: null,
-      pack: null,
-      pieces: [],
-      sandbox: null,
-      agent: 'lead',
-      costAt: 0,
-      shown: 0,
-      landed: null,
-      known: new Set(),
-      change: null,
-      fix: null,
-      renewing: null,
-    }
-  }
-
   function resumeIfAnswered(live: Live) {
     if (live.running || live.run.status !== 'paused' || live.stopped) return
     const waiting = store
@@ -2117,29 +1618,10 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (!waiting) begin(live)
   }
 
-  /** The conversation's next round, from its first step. */
-  function newRun(conversation: Conversation, status: Run['status']): Run {
-    const previous = store.latestRun(conversation.id)
-    return {
-      id: randomUUID(),
-      conversationId: conversation.id,
-      round: (previous?.round ?? 0) + 1,
-      step: 'pages',
-      moves: 0,
-      tries: { build: 0, draft: 0, conflict: 0 },
-      status,
-      sessionIds: [],
-      model: null,
-      last: null,
-      sameRefusal: null,
-      detail: structuredClone(NO_DETAIL),
-    }
-  }
-
   return {
     held: () => lives.size,
     start(conversation, token) {
-      const run = newRun(conversation, 'working')
+      const run = newRun(store, conversation, 'working')
       store.saveRun(run)
       const live = liveOf(run, conversation, token)
       lives.set(conversation.id, live)
@@ -2331,7 +1813,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       // start), so it held its app with no way out: interrupted, as one that reached the front of
       // the line with no token (no work was under way), so Carry on starts it.
       for (const conversation of store.agreedConversations()) {
-        const run = newRun(conversation, 'interrupted')
+        const run = newRun(store, conversation, 'interrupted')
         store.saveRun({
           ...run,
           detail: { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true },
@@ -2343,7 +1825,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     withoutToken(conversation) {
       const saved = store.latestRun(conversation.id)
       const run =
-        saved?.status === 'stopped' ? saved : newRun(conversation, 'interrupted')
+        saved?.status === 'stopped' ? saved : newRun(store, conversation, 'interrupted')
       // No work was under way (m12): nothing of ours to report.
       const detail = { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true }
       store.saveRun({ ...run, status: 'interrupted', detail })

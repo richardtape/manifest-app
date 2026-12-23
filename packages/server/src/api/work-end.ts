@@ -1,5 +1,5 @@
 import type { Line } from '../build/line.js'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import type { Conversation, Store } from '../store/db.js'
 import { publishState, type Hub } from './events.js'
 import { pieceOf, type SetAside } from './piece-state.js'

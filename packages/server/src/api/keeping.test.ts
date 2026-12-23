@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
 import type { Handed, Keeper } from '../keeping/keeper.js'
 import type { Outage } from '../keeping/outage.js'

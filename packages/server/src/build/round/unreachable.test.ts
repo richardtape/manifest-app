@@ -3,7 +3,7 @@ import { holderOf, waitsOnOthersOf, waitsOnPerson } from '../../api/line-state.j
 import { ModelError, openAiCompatible } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { dumpAll } from '../../store/testing.js'
-import { WAITS } from '../round.js'
+import { WAITS } from '../rounds.js'
 import {
   TOKEN,
   NEW_TOKEN,

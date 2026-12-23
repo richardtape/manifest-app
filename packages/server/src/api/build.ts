@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Line } from '../build/line.js'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
 import type { ConversationTokens } from '../platform/project.js'
 import type { Conversation, Store } from '../store/db.js'

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import { storiesMarkdown, type Story } from '../agents/stories.js'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import { readConfig, type Config } from '../config.js'
 import {
   ModelError,

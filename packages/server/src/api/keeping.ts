@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
 import type { Person } from '../identity.js'
 import {

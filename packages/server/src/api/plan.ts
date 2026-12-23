@@ -11,7 +11,7 @@ import {
   type Plan,
 } from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
-import type { Rounds } from '../build/round.js'
+import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'

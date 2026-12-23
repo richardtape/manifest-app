@@ -4,7 +4,7 @@ import { pieceOf } from '../api/piece-state.js'
 import type { LineView } from '../api/progress.js'
 import type { ConversationTokens } from '../platform/project.js'
 import type { Conversation, Run, Store } from '../store/db.js'
-import type { Rounds } from './round.js'
+import type { Rounds } from './rounds.js'
 
 /**
  * THE LINE: ONE CONVERSATION WORKS ON AN APP AT A TIME (Rich; F4 Decision 5). The others wait,

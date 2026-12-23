@@ -3,7 +3,7 @@ import type { Instance } from '../../platform/releases.js'
 import type { Change } from '../../platform/source.js'
 import type { Conversation } from '../../store/db.js'
 import type { Guided, Optional } from '../../platform/optional.js'
-import type { RoundDeps } from '../round.js'
+import type { RoundDeps } from '../rounds.js'
 import type { Script } from './fixtures.js'
 
 export interface Options {
