@@ -2054,6 +2054,8 @@ describe('FE-32: a piece we cannot install', () => {
 })
 
 describe('a piece the app has only if it needs it (better apps, Task 7)', () => {
+  const NEVER_READ =
+    /Your last move \(read\): [^\n]*package-lock\.json is never read, and never needs to be/i
   const HAS = { 'package.json': LIVE.packageJson, 'package-lock.json': LIVE.lockfile }
 
   it("the lead reads the piece's guide after the pack when the app's package.json has it, and never its lockfile", async () => {
@@ -2087,7 +2089,7 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     expect(prompts.join()).not.toMatch(/ubc-manifest-live|Live updates/)
   })
 
-  it('on an app that has it, the lead still may not write either package file: each is sent back, and nothing of them is committed', async () => {
+  it('on an app that has it, the lead still may not write the lockfile, nor change or remove a dependency: each is sent back, and none is committed', async () => {
     const older = LIVE.packageJson.replace('"0.1.0"', '"0.0.9"')
     const { h, id } = await startedRound({
       script: {
@@ -2108,6 +2110,36 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     expect(h.attempts.map((a) => a.changes.map((c) => c.path))).toEqual([
       ['public/weeks.html'],
     ])
+  })
+
+  it('the lead asks to read the lockfile, alone, beside another file, by a part, and from another folder: told in one line it is never read, nothing of it is fetched, and the other file is', async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('package-lock.json'),
+          read('package-lock.json', 'routes/weeks.js'),
+          read('package-lock.json:1'),
+          read('./Package-Lock.json'),
+          commit(),
+          done(),
+        ],
+      },
+      autoBuild: true,
+      optional: [LIVE],
+      files: {
+        ...HAS,
+        'package-lock.json:1': LIVE.lockfile,
+        './Package-Lock.json': LIVE.lockfile,
+      },
+    })
+    await untilStatus(h, id, 'done')
+    const prompts = leadPrompts(h)
+    // The one line reaches it: a read's report is cut to its first.
+    for (const n of [1, 2, 3, 4]) expect(prompts[n]).toMatch(NEVER_READ)
+    expect(prompts[2]).toContain('--- routes/weeks.js\nexport const weeks = []')
+    expect(h.did.filter((did) => /^getFile .*lock/i.test(did))).toEqual([])
+    expect(JSON.stringify(h.model.calls)).not.toContain(LOCK_MARK)
+    expect(JSON.stringify(dumpAll(h.file))).not.toContain(LOCK_MARK)
   })
 })
 

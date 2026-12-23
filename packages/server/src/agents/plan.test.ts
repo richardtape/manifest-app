@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
-import { ModelError, type Model } from '../model/client.js'
+import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
+import { shaped } from '../model/scripted.testing.js'
 import { WHAT_WE_KNOW } from './asking.js'
 import { CHANGE_PROMPT } from './change.js'
 import {
@@ -723,23 +723,6 @@ describe('PIECES (better apps, Task 7)', () => {
   const PIECES = {
     offered: [{ name: 'live', description: 'Everybody sees a change as it happens.' }],
     without: [],
-  }
-  /** The scripted model, and the fields each call's answer must have. */
-  function shaped(answers: Record<string, unknown[]>) {
-    const model = scripted(answers)
-    const fields: string[][] = []
-    const seen: Model = {
-      complete(agent, schema, messages, check) {
-        const json = z.toJSONSchema(schema) as { required?: string[] }
-        fields.push(json.required ?? [])
-        return model.complete(agent, schema, messages, check)
-      },
-    }
-    return {
-      model: seen,
-      fields,
-      prompt: (n = 0) => model.calls[n]!.messages[1]!.content,
-    }
   }
   const LIST: Story[] = [
     {

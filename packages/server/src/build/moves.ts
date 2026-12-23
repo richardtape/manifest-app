@@ -121,6 +121,14 @@ function staffEmails(changes: Change[]): string[] {
   }
 }
 
+/**
+ * The lockfile, by any path that names it: its text never reaches a model (better apps, Task 7). Said
+ * in a read's first line, the only one of its report the lead's view keeps.
+ */
+const LOCKFILE = /(^|\/)package-lock\.json(:\d+)?\/*$/i
+const NEVER_READ =
+  'package-lock.json is never read, and never needs to be: package.json says what the app has.'
+
 const read = defineTool({
   kind: 'read',
   describe:
@@ -130,7 +138,8 @@ const read = defineTool({
     const base = context.base.get()
     const readable: { path: string; content: string }[] = []
     const lines: string[] = []
-    for (const path of paths) {
+    const wanted = paths.filter((path) => !LOCKFILE.test(path))
+    for (const path of wanted) {
       const asked = partAsked(path)
       const file = await context.source.file(
         context.token,
@@ -146,7 +155,10 @@ const read = defineTool({
       } else lines.push(`${path}: ${UNREADABLE[file.unreadable]}`)
     }
     context.keep(readable)
-    const heading = `Read ${readable.map((f) => f.path).join(', ') || 'nothing'}.`
+    const heading = [
+      `Read ${readable.map((f) => f.path).join(', ') || 'nothing'}.`,
+      ...(wanted.length === paths.length ? [] : [NEVER_READ]),
+    ].join(' ')
     const body = readable.map((f) => `--- ${f.path}\n${f.content}`)
     return { report: [heading, ...lines, ...body].join('\n') }
   },

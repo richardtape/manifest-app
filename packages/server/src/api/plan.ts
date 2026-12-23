@@ -286,7 +286,9 @@ export function registerPlan(
     const state = piece === undefined ? 'other' : stateOfText(piece, packageJson)
     if (piece !== undefined && packageJson !== null && state === 'plain')
       return filesOf(piece, packageJson)
-    // It changed since the plan was written: agreed without it, and the lead says what it cannot do.
+    // Rare: the app, or what the blueprint offers, changed between the plan and the yes. Agreed
+    // without the piece, though the plan still says what needs it: our log says so here, and the
+    // person hears it from the lead's `cannot`, when it finds the app has no such package.
     if (state === 'other')
       console.warn(`An agreed plan names a piece its app can no longer be given: ${name}`)
     return []
@@ -715,7 +717,7 @@ export function registerPlan(
         ]
         if (tooLong(...files.map(({ content }) => content)) !== null)
           throw new Refused('PLAN_TOO_LONG')
-        // In the same commit: an app never has a plan that needs a piece without the piece.
+        // In the same commit as the plan that needs them; none, if the app can no longer take the piece.
         files.push(
           ...(await packageFilesFor(
             conversation,

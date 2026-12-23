@@ -104,14 +104,14 @@ export function platformAuthoring(origin: string): Authoring {
       // Someone moved main: read it again, and try once more from where it is now.
       const { commitSha } = await tree(token, projectId)
       try {
-        // The package files were chosen for the app as it was: never written over somebody's own.
-        for (const path of [PACKAGE_FILE, LOCK_FILE])
-          if (
-            files.some((file) => file.path === path) &&
-            (await text(token, projectId, path, baseCommit)) !==
-              (await text(token, projectId, path, commitSha))
-          )
+        // The package files were chosen for the app as it was: never written over somebody's own,
+        // nor over one we cannot read, which may be.
+        for (const path of [PACKAGE_FILE, LOCK_FILE]) {
+          if (!files.some((file) => file.path === path)) continue
+          const was = await text(token, projectId, path, baseCommit)
+          if (was === null || was !== (await text(token, projectId, path, commitSha)))
             throw conflict
+        }
         return {
           ...(await attempt(token, projectId, commitSha, files, message, sent)),
           sent,

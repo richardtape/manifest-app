@@ -472,17 +472,16 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       { path: 'package-lock.json', content: LIVE.lockfile },
     ]
     /** Main moved once; each package file reads as `at` says, by the commit asked for. */
-    const moved = (at: (path: string, ref: string) => string) =>
+    const moved = (at: (path: string, ref: string) => string | null) =>
       fakePlatform((seen, count) => {
         if (seen.url?.endsWith('/tree')) return TREE('b'.repeat(40))
         const url = new URL(seen.url!, 'http://x')
-        if (url.pathname.endsWith('/file'))
-          return {
-            status: 200,
-            body: {
-              content: at(url.searchParams.get('path')!, url.searchParams.get('ref')!),
-            },
-          }
+        if (url.pathname.endsWith('/file')) {
+          const content = at(url.searchParams.get('path')!, url.searchParams.get('ref')!)
+          return content === null
+            ? refusal(413, 'SOURCE_FILE_TOO_LARGE')
+            : { status: 200, body: { content } }
+        }
         if (count === 1) return refusal(409, 'SOURCE_CONFLICT')
         return COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true)
       })
@@ -499,6 +498,22 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       'main moved, and somebody changed %s: theirs is never written over, and it is a conflict',
       async (theirs) => {
         const fake = await moved((path, ref) => (path === theirs ? ref : path))
+        const error = await failure(send(fake.origin))
+        expect((error as PlatformRefusal).code).toBe('SOURCE_CONFLICT')
+        expect(commits(fake.seen)).toHaveLength(1)
+      },
+    )
+
+    it.each([
+      ['both reads', () => true],
+      ['the first read', (ref: string) => ref.startsWith('a')],
+      ['the second read', (ref: string) => ref.startsWith('b')],
+    ])(
+      'main moved, and %s of the lockfile cannot be read: we cannot tell, so it is a conflict',
+      async (_, unread) => {
+        const fake = await moved((path, ref) =>
+          path === 'package-lock.json' && unread(ref) ? null : path,
+        )
         const error = await failure(send(fake.origin))
         expect((error as PlatformRefusal).code).toBe('SOURCE_CONFLICT')
         expect(commits(fake.seen)).toHaveLength(1)
