@@ -52,7 +52,7 @@
 *By `mani-pi`, 2026-12-23, from the code as it is. Where a task below says otherwise, this is right.*
 
 - **Finding a builder (Tasks 1, 6):** the round and the planner are given a lookup, `(name: string) => Builder`, which is `builderNamed` unless a test gives another. `builders/choice.ts` knows the names there may be. pi itself arrives in Task 6.
-- **A change planned for pi (Task 1)** writes no *In detail*, and an older one is dropped from `docs/plan.md`: it would be stale. Ours writes it whole again at its next change.
+- **A change planned for pi (Task 1)** writes no *In detail*, and an older one is dropped from `docs/plan.md`: it would be stale. Ours then writes only what its next change makes true, as it does today: the older text stays in the app's history.
 - **`pinned` (Task 2)** is the packages of the blueprint's skeleton, by name, and every `ubc-manifest-*` the app has. A test compares our list with the skeleton itself.
 - **A third installed piece is coming**, `ubc-web-components`, from the platform's unmerged `better-apps`: it is pinned too, when the app has it. Its guide is two files, `SKILL.md` and `GUIDE.md`, written beside each other (Task 3). Nothing here waits for it.
 - **Pages (Task 3):** in new apps from that branch a page is in `pages/` and sent by a route, and `public/` is for everybody. The pack says so; `SYSTEM.md` says nothing against it, and points to the pack.
