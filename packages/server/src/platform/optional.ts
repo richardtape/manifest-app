@@ -1,6 +1,8 @@
 /** A piece's guide, by its folder's name: read by the builder of an app that has its package. */
 export interface Guided {
   name: string
+  /** Where the pack has it, as the pack's own text points to it. */
+  path: string
   /** SKILL.md without its front matter, as the lead reads it. */
   guide: string
 }
@@ -103,7 +105,8 @@ function pieceFrom(folder: string, files: Map<string, string>): Optional | null 
   const dependencies = parsed(packageJson)?.['dependencies']
   if (!isData(dependencies) || !(packageOf(folder) in dependencies)) return null
   if (parsed(lockfile) === null) return null
-  return { name: folder, description, guide: read.guide, packageJson, lockfile }
+  const path = `${FOLDER}${folder}/SKILL.md`
+  return { name: folder, path, description, guide: read.guide, packageJson, lockfile }
 }
 
 /** Whether a file of the knowledge pack belongs to a piece, so is no part of the pack's text. */
@@ -116,7 +119,7 @@ export const installedIn = (files: { path: string; content: string }[]): Guided[
     const name = INSTALLED.exec(path)?.[1]
     if (name === undefined) return []
     const guide = skillOf(content)?.guide
-    if (guide !== undefined) return [{ name, guide }]
+    if (guide !== undefined) return [{ name, path, guide }]
     console.warn(`An installed piece's guide cannot be read, and is left out: ${name}`)
     return []
   })
@@ -194,7 +197,7 @@ export const filesOf = (
 
 /** The knowledge pack, then these guides. */
 export const withAll = (pack: string, pieces: Guided[]) =>
-  [pack, ...pieces.map(({ name, guide }) => `## ${name}\n\n${guide}`)].join('\n\n')
+  [pack, ...pieces.map(({ path, guide }) => `## ${path}\n\n${guide}`)].join('\n\n')
 
 /** The knowledge pack as an app's builder reads it: then the guide of each piece this app has. */
 export function withGuides(pack: string, pieces: Guided[], packageJson: unknown) {

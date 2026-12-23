@@ -3,7 +3,7 @@ import type { CwlBrief } from '../agents/cwl.js'
 import { partAsked, partsOf } from '../agents/parts.js'
 import { ModelError } from '../model/client.js'
 import type { Members } from '../platform/members.js'
-import { packagesOf, SIGNIN_PACKAGE } from '../platform/optional.js'
+import { isPiece, packagesOf, SIGNIN_PACKAGE } from '../platform/optional.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Source } from '../platform/source.js'
 import { defineTool, type MoveResult, type ToolDef } from '../runtime/tool.js'
@@ -27,6 +27,8 @@ export interface RoundContext {
   paths(): string[]
   /** `package.json` as the round last knew it: for the commit guard (FE-32). */
   packageJson(): unknown
+  /** config/staff.json as it is, for an app with sign-in installed (Task 8); else null. */
+  staffFile(): string | null
   /** The app's address, which manifest.yaml's `name` must stay. */
   slug(): string
   /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
@@ -102,14 +104,36 @@ const ANSWERABLE: Record<string, string> = {
   REQUEST_BODY_TOO_LARGE: 'too much in one commit: split it',
 }
 
-/** The files the CWL specialist is shown: where the app mounts sign-in (M6), and its staff as they are. */
-const SIGN_IN_FILES = ['server.js', 'manifest.yaml', 'config/staff.json']
-/** And first, for an app without sign-in installed (Task 8): the blueprint's, its own to use. */
-const OWN_SIGN_IN = ['auth/ubcshib.js', 'auth/attributes.js']
+export const STAFF_FILE = 'config/staff.json'
+/** The files the CWL specialist is shown: the blueprint's sign-in, and where the app mounts it (M6). */
+const SIGN_IN_FILES = [
+  'auth/ubcshib.js',
+  'auth/attributes.js',
+  'server.js',
+  'manifest.yaml',
+]
+/** The same, for an app with sign-in installed (Task 8): never auth/, and its staff as they are. */
+const INSTALLED_FILES = ['server.js', 'manifest.yaml', STAFF_FILE]
+
+/** The emails config/staff.json has, as they are compared; none when it cannot be read. */
+export function emailsIn(staff: string | null): string[] {
+  try {
+    const { emails } = JSON.parse(staff ?? '{}') as { emails?: unknown }
+    return Array.isArray(emails) ? emails.map((e) => String(e).trim().toLowerCase()) : []
+  } catch {
+    return []
+  }
+}
+
+/** The staff guard's emails: with sign-in installed, somebody already a helper may stay one (Task 8). */
+function newStaff(emails: string[], context: RoundContext): string[] {
+  const present = emailsIn(context.staffFile())
+  return emails.filter((email) => !present.includes(email.trim().toLowerCase()))
+}
 
 /** Every staff email a change writes into config/staff.json, for the staff guard. */
 function staffEmails(changes: Change[]): string[] {
-  const staff = changes.find((c) => c.op === 'write' && c.path === 'config/staff.json')
+  const staff = changes.find((c) => c.op === 'write' && c.path === STAFF_FILE)
   if (staff === undefined || staff.op !== 'write') return []
   try {
     const emails = (JSON.parse(staff.content) as { emails?: unknown }).emails
@@ -126,6 +150,10 @@ function staffEmails(changes: Change[]): string[] {
 const LOCKFILE = /(^|\/)package-lock\.json(:\d+)?\/*$/i
 const NEVER_READ =
   'package-lock.json is never read, and never needs to be: package.json says what the app has.'
+
+/** The pack's text points to a guide by its path, which is no file of the app's (Task 8). */
+const GUIDES =
+  'The guide of each piece the app has is already shown, after the knowledge pack.'
 
 const read = defineTool({
   kind: 'read',
@@ -156,6 +184,9 @@ const read = defineTool({
     const heading = [
       `Read ${readable.map((f) => f.path).join(', ') || 'nothing'}.`,
       ...(wanted.length === paths.length ? [] : [NEVER_READ]),
+      ...(paths.some((p) => isPiece(p) && !readable.some((f) => f.path === p))
+        ? [GUIDES]
+        : []),
     ].join(' ')
     const body = readable.map((f) => `--- ${f.path}\n${f.content}`)
     return { report: [heading, ...lines, ...body].join('\n') }
@@ -180,7 +211,7 @@ const commit = defineTool({
     ) ??
     context.guards.words(line) ??
     context.guards.words(account) ??
-    context.guards.staff(staffEmails(changes), context.theirWords()),
+    context.guards.staff(newStaff(staffEmails(changes), context), context.theirWords()),
   async run({ message, changes }, context: RoundContext): Promise<MoveResult> {
     try {
       const made = await context.source.commit(context.token, context.projectId, {
@@ -247,7 +278,7 @@ const askCwl = defineTool({
     }),
   }),
   guard: ({ brief }, context: RoundContext) =>
-    context.guards.staff(brief.namedEmails, context.theirWords()),
+    context.guards.staff(newStaff(brief.namedEmails, context), context.theirWords()),
   async run({ brief }, context: RoundContext): Promise<MoveResult> {
     const instructor = await context.members.instructor(
       context.token,
@@ -263,7 +294,7 @@ const askCwl = defineTool({
     const base = context.base.get()
     const files: { path: string; content: string }[] = []
     const signin = packagesOf(context.packageJson()).includes(SIGNIN_PACKAGE)
-    for (const path of [...(signin ? [] : OWN_SIGN_IN), ...SIGN_IN_FILES]) {
+    for (const path of signin ? INSTALLED_FILES : SIGN_IN_FILES) {
       const file = await context.source.file(context.token, context.projectId, path, base)
       if ('content' in file) files.push({ path, content: file.content })
     }

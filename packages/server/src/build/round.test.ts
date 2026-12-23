@@ -2076,7 +2076,9 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     })
     await untilStatus(h, id, 'done')
     for (const prompt of leadPrompts(h))
-      expect(prompt).toContain(`The stack is fixed.\n\n## live\n\n${LIVE.guide}`)
+      expect(prompt).toContain(
+        `The stack is fixed.\n\n## optional/live/SKILL.md\n\n${LIVE.guide}`,
+      )
     expect(leadPrompts(h)).toHaveLength(2)
     expect(JSON.stringify(h.model.calls)).not.toContain(LOCK_MARK)
     expect(JSON.stringify(h.frames)).not.toContain(LOCK_MARK)
@@ -2105,14 +2107,80 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
         const sent = messages.map(({ content }) => content).join('\n')
         const signin = packages.includes('ubc-manifest-signin')
         const live = packages.includes('ubc-manifest-live')
-        expect(sent.includes('## signin')).toBe(signin)
+        expect(sent.includes('## pieces/signin/SKILL.md')).toBe(signin)
         expect(/roles are installed|requireStaff|manifest-signin/.test(sent)).toBe(signin)
-        expect(sent.includes('## live')).toBe(live)
+        expect(sent.includes('## optional/live/SKILL.md')).toBe(live)
         expect(sent.includes('Use live updates: never')).toBe(live)
         expect(/live updates|manifest-live/i.test(sent)).toBe(live)
       }
     },
   )
+
+  it.each([
+    ['has sign-in installed', packageWith('ubc-manifest-signin'), ['config/staff.json']],
+    ['is older', PLAIN, []],
+  ])(
+    'a helper already in the staff file, whom nobody named in this conversation: the lead may keep them when the app %s (Task 8)',
+    async (_, packageJson, landed) => {
+      const staff = (...emails: string[]) =>
+        write('config/staff.json', JSON.stringify({ puids: ['ins000001'], emails }))
+      const kept = staff('jo.park@ubc.ca')
+      const { h, id } = await startedRound({
+        script: {
+          lead: [
+            {
+              move: {
+                kind: 'ask_cwl',
+                brief: {
+                  whoGetsIn: 'Anyone.',
+                  youSee: 'All.',
+                  studentsSee: 'Theirs.',
+                  namedEmails: [],
+                },
+              },
+            },
+            read('config/staff.json'),
+            commit([staff('jo.park@ubc.ca', 'x@y.ca')]),
+            commit([kept]),
+            commit(),
+            done(),
+          ],
+          cwl: [
+            {
+              changes: [landed.length > 0 ? kept : staff()],
+              summary: 'Jo still helps.',
+            },
+          ],
+        },
+        autoBuild: true,
+        files: {
+          'package.json': JSON.stringify(packageJson),
+          'config/staff.json': '{"puids":["ins000001"],"emails":["Jo.Park@ubc.ca"]}',
+        },
+      })
+      await untilStatus(h, id, 'done')
+      expect(leadPrompts(h)[3]).toMatch(
+        landed.length > 0 ? /nobody wrote x@y\.ca/ : /nobody wrote jo\.park@ubc\.ca/,
+      )
+      expect(h.attempts.flatMap((a) => a.changes.map((c) => c.path))).toEqual([
+        ...landed,
+        'public/weeks.html',
+      ])
+    },
+  )
+
+  it('the lead asks to read a guide by its path: told it is already shown', async () => {
+    const { h, id } = await startedRound({
+      script: { lead: [read('optional/live/SKILL.md'), commit(), done()] },
+      autoBuild: true,
+      optional: [LIVE],
+      files: HAS,
+    })
+    await untilStatus(h, id, 'done')
+    expect(leadPrompts(h)[1]).toMatch(
+      /Your last move \(read\): Read nothing\. The guide of each piece the app has is already shown/,
+    )
+  })
 
   it('an app without it: what the lead is sent is what it is sent when no piece exists', async () => {
     const sent = async (optional: Optional[]) => {

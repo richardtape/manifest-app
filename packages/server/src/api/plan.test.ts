@@ -2374,7 +2374,7 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
   it('a first plan is written from the guides of the installed pieces, and asks nothing of the app for them (Task 8)', async () => {
     const { s, model } = await first(PLAN, { installed: [SIGNIN] })
     expect(model.calls[0]!.messages[1]!.content).toContain(
-      `How it is built.\n\n## signin\n\n${SIGNIN.guide}`,
+      `How it is built.\n\n## pieces/signin/SKILL.md\n\n${SIGNIN.guide}`,
     )
     expect(s.named('readPackage')).toEqual([])
   })
@@ -2391,7 +2391,7 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
         packageFile: () => JSON.stringify(packageJson),
       })
       const sent = JSON.stringify(model.calls)
-      expect(sent.includes('## signin')).toBe(has)
+      expect(sent.includes('## pieces/signin/SKILL.md')).toBe(has)
       expect(/requireStaff|ubc-manifest/.test(sent)).toBe(has)
       expect(sent).not.toContain('Publish a change once it is saved')
       // Read once for the plan, and once for the yes.

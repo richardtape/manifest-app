@@ -30,6 +30,7 @@ export const GUIDE = '# Live updates\n\nPublish a change once it is saved.'
 
 export const LIVE: Optional = {
   name: 'live',
+  path: 'optional/live/SKILL.md',
   description: DESCRIPTION,
   guide: GUIDE,
   packageJson: PACKAGE_TEXT,
@@ -47,6 +48,7 @@ export const LIVE_FILES = [
 /** A PIECE EVERY NEW APP HAS (Task 8), as the platform serves it: its guide alone. */
 export const SIGNIN: Guided = {
   name: 'signin',
+  path: 'pieces/signin/SKILL.md',
   guide: '# Sign-in and roles\n\nGuard a route with `signin.requireStaff`.',
 }
 export const SIGNIN_FILES = [

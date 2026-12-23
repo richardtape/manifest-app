@@ -157,11 +157,11 @@ describe('packagesOf', () => {
 describe('filesOf and withGuides', () => {
   it.each([
     [[], ''],
-    [['ubc-manifest-signin'], `\n\n## signin\n\n${SIGNIN.guide}`],
-    [['ubc-manifest-live'], `\n\n## live\n\n${LIVE.guide}`],
+    [['ubc-manifest-signin'], `\n\n## pieces/signin/SKILL.md\n\n${SIGNIN.guide}`],
+    [['ubc-manifest-live'], `\n\n## optional/live/SKILL.md\n\n${LIVE.guide}`],
     [
       ['ubc-manifest-signin', 'ubc-manifest-live'],
-      `\n\n## signin\n\n${SIGNIN.guide}\n\n## live\n\n${LIVE.guide}`,
+      `\n\n## pieces/signin/SKILL.md\n\n${SIGNIN.guide}\n\n## optional/live/SKILL.md\n\n${LIVE.guide}`,
     ],
   ])('an app with %j is shown the guides of those alone', (packages, guides) => {
     expect(withGuides('The pack.', [SIGNIN, LIVE], packageWith(...packages))).toBe(
@@ -190,7 +190,7 @@ describe('filesOf and withGuides', () => {
 
   it('the guide comes after the pack for an app that has the piece, and never otherwise', () => {
     expect(withGuides('The pack.', [LIVE], JSON.parse(LIVE.packageJson))).toBe(
-      `The pack.\n\n## live\n\n${LIVE.guide}`,
+      `The pack.\n\n## optional/live/SKILL.md\n\n${LIVE.guide}`,
     )
     expect(withGuides('The pack.', [LIVE], PLAIN)).toBe('The pack.')
     expect(withGuides('The pack.', [], JSON.parse(LIVE.packageJson))).toBe('The pack.')

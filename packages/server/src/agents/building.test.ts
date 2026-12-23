@@ -105,6 +105,7 @@ function roundContext(over: Partial<RoundContext> = {}) {
     paths: () => [...Object.keys(FILES), 'package.json', 'package-lock.json'],
     packageJson: () => PACKAGE,
     slug: () => 'reading-responses',
+    staffFile: () => null,
     wrote: (changes) => written.push(changes),
     keep: (files) => kept.push(...files),
     question: (ask, fallback, secret) => {
@@ -537,33 +538,57 @@ describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)'
     expect(result.report).not.toContain('"puids"')
   })
 
-  it.each([
-    [
-      'without the installed sign-in',
-      PACKAGE,
-      false,
-      ['auth/ubcshib.js', 'auth/attributes.js', 'server.js', 'manifest.yaml'],
-    ],
-    [
-      'with it: never auth/',
-      packageWith('ubc-manifest-signin'),
-      true,
-      ['server.js', 'manifest.yaml'],
-    ],
-  ])(
-    'shows the staff as they are, for an app %s (Task 8)',
-    async (_, has, signin, paths) => {
-      const r = roundContext({ packageJson: () => has })
-      r.files['config/staff.json'] = '{"puids":[],"emails":[]}'
-      const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
-      await runOf('ask_cwl', { brief }, r.context)
-      expect(r.briefs[0]!.signin).toBe(signin)
-      expect(r.briefs[0]!.files.map(({ path }) => path)).toEqual([
-        ...paths,
-        'config/staff.json',
-      ])
-    },
-  )
+  it('an app without sign-in installed: all its specialist is sent is what it was, whatever its staff file says (Task 8)', async () => {
+    const r = roundContext()
+    r.files['config/staff.json'] = '{"puids":["ins000001"],"emails":["jo.park@ubc.ca"]}'
+    const brief = {
+      whoGetsIn: 'Anyone.',
+      youSee: 'All.',
+      studentsSee: 'Theirs.',
+      namedEmails: ['sam.lee@ubc.ca'],
+    }
+    await runOf('ask_cwl', { brief }, r.context)
+    const content = '{"puids":["ins000001"],"emails":["sam.lee@ubc.ca"]}'
+    const proposed = {
+      changes: [{ op: 'write', path: 'config/staff.json', content }],
+      summary: 's',
+    }
+    const model = scripted({ cwl: [proposed] })
+    await askAgent(cwl, model, r.briefs[0]!)
+    expect(model.calls[0]!.messages).toEqual([
+      { role: 'system', content: CWL_PROMPT },
+      {
+        role: 'user',
+        content: [
+          'The plan says:',
+          'Who gets in: Anyone.',
+          'What the instructor sees: All.',
+          'What students see: Theirs.',
+          '',
+          'Staff: {"instructorPuid":"ins000001","emails":["sam.lee@ubc.ca"]}',
+          '',
+          "The app's sign-in files as they are:",
+          `--- auth/ubcshib.js\n${FILES['auth/ubcshib.js']}`,
+          `--- auth/attributes.js\n${FILES['auth/attributes.js']}`,
+          `--- server.js\n${FILES['server.js']}`,
+          `--- manifest.yaml\n${FILES['manifest.yaml']}`,
+        ].join('\n'),
+      },
+    ])
+  })
+
+  it('an app with it: its specialist is shown its staff as they are, and never auth/ (Task 8)', async () => {
+    const r = roundContext({ packageJson: () => packageWith('ubc-manifest-signin') })
+    r.files['config/staff.json'] = '{"puids":[],"emails":[]}'
+    const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
+    await runOf('ask_cwl', { brief }, r.context)
+    expect(r.briefs[0]!.signin).toBe(true)
+    expect(r.briefs[0]!.files.map(({ path }) => path)).toEqual([
+      'server.js',
+      'manifest.yaml',
+      'config/staff.json',
+    ])
+  })
 
   it.each([
     [PACKAGE, 'Ask it again, or write it yourself.'],
@@ -1658,6 +1683,14 @@ describe('the CWL specialist, for an app with sign-in installed (Task 8)', () =>
       write('server.js', SERVER.replace('signin.mount', '// signin.mount')),
       /signin\.mount\(app\)/,
     ],
+    [
+      'puts it in a block comment',
+      write(
+        'server.js',
+        SERVER.replace('signin.mount(app)', '/*\nsignin.mount(app)\n*/'),
+      ),
+      /signin\.mount\(app\)/,
+    ],
     ['deletes server.js', { op: 'delete', path: 'server.js' }, /signin\.mount\(app\)/],
   ])('one that %s is sent back once, with the reason', async (_, change, reason) => {
     const model = scripted({ cwl: [answer(change), GUARDED] })
@@ -1677,9 +1710,50 @@ describe('the CWL specialist, for an app with sign-in installed (Task 8)', () =>
     ).toBeNull()
   })
 
-  it('is still held to the staff it was given', () => {
-    const more = { ...STAFF, content: '{"puids":["ins000001"],"emails":["x@y.ca"]}' }
-    expect(cwl.check!(brief)({ changes: [more], summary: 's' })).toMatch(/emails/)
+  const staffed = (emails: string[], puids = ['ins000001']) => ({
+    changes: [{ ...STAFF, content: JSON.stringify({ puids, emails }) }],
+    summary: 's',
+  })
+  const SAM = 'sam.lee@ubc.ca'
+  const JO = 'jo.park@ubc.ca'
+  const present = (content: string): CwlBrief => ({
+    ...brief,
+    files: [...brief.files, { path: 'config/staff.json', content }],
+  })
+  const WITH_JO = present('{"puids":["ins000001"],"emails":["Jo.Park@ubc.ca"]}')
+
+  it.each<[string, CwlBrief, ReturnType<typeof staffed>, RegExp | null]>([
+    ['keeps a helper already there', WITH_JO, staffed([SAM, JO]), null],
+    ['takes one off', WITH_JO, staffed([SAM]), null],
+    ['leaves out one they named', WITH_JO, staffed([JO]), /named/],
+    ['adds one nobody named', WITH_JO, staffed([SAM, 'x@y.ca']), /neither named/],
+    ['keeps one who is not there', brief, staffed([SAM, JO]), /neither named/],
+    ['has a present file it cannot read', present('{'), staffed([SAM, JO]), /neither/],
+    ['changes the PUID', WITH_JO, staffed([SAM, JO], ['stu000009']), /PUIDs/],
+    ['is of an older app', { ...WITH_JO, signin: false }, staffed([SAM, JO]), /emails/],
+  ])('staff: one that %s', (_, its, answered, reason) => {
+    const said = cwl.check!(its)(answered as never)
+    if (reason === null) expect(said).toBeNull()
+    else expect(said).toMatch(reason)
+  })
+
+  it('is told what the staff file cannot do, and to say who the owner must add or remove in the app', () => {
+    const system = cwl.told!(brief)
+    for (const said of [
+      'and those already there unless what we agreed takes them off',
+      'Taking an email out of the file ends the access of somebody named only there: somebody the owner added in the app stays.',
+      'Putting one in lets nobody back in whom the owner removed in the app.',
+      'Whenever you take somebody off or put them back, the summary also says that the owner must remove or add them in the app too, if that is where it was done.',
+    ])
+      expect(system).toContain(said)
+  })
+
+  it('one wrong in both ways is told both reasons', () => {
+    const both = { ...answer(write('auth/staff.js', 'x')), summary: 's' }
+    both.changes[0] = staffed([]).changes[0]!
+    const said = cwl.check!(brief)(both)
+    expect(said).toMatch(/named/)
+    expect(said).toMatch(/auth\//)
   })
 })
 

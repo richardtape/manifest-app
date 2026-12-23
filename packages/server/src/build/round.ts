@@ -32,7 +32,12 @@ import type { Builds } from '../platform/builds.js'
 import type { Details } from '../platform/details.js'
 import type { Instances } from '../platform/instances.js'
 import type { Members } from '../platform/members.js'
-import { packagesOf, withGuides, type Guided } from '../platform/optional.js'
+import {
+  packagesOf,
+  SIGNIN_PACKAGE,
+  withGuides,
+  type Guided,
+} from '../platform/optional.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PLATFORM_TIMEOUT_MS, PlatformRefusal } from '../platform/refusal.js'
 import type { Releases, Sandbox } from '../platform/releases.js'
@@ -53,7 +58,7 @@ import {
 import type { Conversation, Run, RunDetail, Store } from '../store/db.js'
 import { guards } from './guards.js'
 import { importsHold } from './imports.js'
-import { leadMoves, type RoundContext } from './moves.js'
+import { leadMoves, STAFF_FILE, type RoundContext } from './moves.js'
 
 /**
  * THE ROUND OF WORK (F3 Task 8): moment 6's five steps in a fixed order, each ticking only on
@@ -251,6 +256,8 @@ interface Live {
   base: string
   paths: string[]
   packageJson: unknown
+  /** config/staff.json as it is, for an app with sign-in installed (Task 8); else null. */
+  staffFile: string | null
   /** The app's address, read with the project at each leg's start. */
   slug: string
   files: { path: string; content: string }[]
@@ -655,6 +662,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
       live.base,
     )
     live.packageJson = 'content' in packageJson ? parsed(packageJson.content) : null
+    const staff =
+      live.paths.includes(STAFF_FILE) &&
+      packagesOf(live.packageJson).includes(SIGNIN_PACKAGE)
+        ? await source.file(live.token, live.projectId, STAFF_FILE, live.base)
+        : null
+    live.staffFile = staff !== null && 'content' in staff ? staff.content : null
   }
 
   /** A session, the tree, the pack, the sandbox and the stream: what every leg starts from. */
@@ -1029,6 +1042,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       settle(live, changes)
       for (const change of changes) {
         live.files = live.files.filter((file) => file.path !== change.path)
+        if (change.path === STAFF_FILE && live.staffFile !== null)
+          live.staffFile = change.op === 'write' ? change.content : null
         if (change.op === 'delete') {
           live.paths = live.paths.filter((path) => path !== change.path)
           continue
@@ -1058,6 +1073,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       base: { get: () => live.base, set: (sha) => void (live.base = sha) },
       paths: () => live.paths,
       packageJson: () => live.packageJson,
+      staffFile: () => live.staffFile,
       slug: () => live.slug,
       wrote,
       keep(files) {
@@ -2067,6 +2083,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       base: '',
       paths: [],
       packageJson: null,
+      staffFile: null,
       slug: '',
       files: [],
       proposal: null,
