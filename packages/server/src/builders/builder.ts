@@ -251,7 +251,9 @@ export interface Desk {
 
   /**
    * Whether a save would be sent back, and why, before anything is sent: the first thing wrong, in
-   * words to act on, or null. `save` asks the same, so this is only for knowing sooner. `own` is a
+   * words to act on, or null. `save` asks the same, so this is only for knowing sooner: but what
+   * `save` must ask the platform first, it alone can refuse (an owner in config/staff.json, a hash in
+   * package-lock.json that is not the one the app has). `own` is a
    * check of your own, asked after the files' and before the words'.
    */
   check(

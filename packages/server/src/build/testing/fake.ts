@@ -111,10 +111,13 @@ export function harness(options: Options, file?: string, store0?: Store) {
       }
     },
     file: async (_token, _project, path, _ref, encoding) => {
-      /** As the platform answers it: a file's text, or its bytes when they are asked for. */
-      const as = (text: string) => ({
-        content: encoding === 'base64' ? Buffer.from(text).toString('base64') : text,
-      })
+      /** As the platform answers it: text to 1 MiB, or bytes when they are asked for. */
+      const as = (text: string) =>
+        encoding === 'base64'
+          ? { content: Buffer.from(text).toString('base64') }
+          : Buffer.byteLength(text) > 1024 * 1024
+            ? { unreadable: 'too-large' as const }
+            : { content: text }
       fileReads.set(path, (fileReads.get(path) ?? 0) + 1)
       did.push(`getFile ${path}`)
       options.fileRead?.(path, fileReads.get(path)!)

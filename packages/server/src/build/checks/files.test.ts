@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Change } from '../../platform/source.js'
+import { lockfileOf } from '../testing/lockfile.js'
 import { filesRefused, nameRefused } from './files.js'
 
 /**
@@ -343,22 +344,7 @@ describe('commit: a builder that may add a package sends it with its lockfile', 
     ...PACKAGE,
     dependencies: { ...PACKAGE.dependencies, marked: '14.1.0' },
   }
-  const lock = JSON.stringify({
-    lockfileVersion: 3,
-    packages: {
-      '': { dependencies: next.dependencies },
-      ...Object.fromEntries(
-        Object.entries(next.dependencies).map(([name, version]) => [
-          `node_modules/${name}`,
-          {
-            version,
-            resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
-            integrity: 'sha512-x',
-          },
-        ]),
-      ),
-    },
-  })
+  const lock = lockfileOf(next.dependencies)
   const pkg = write('package.json', JSON.stringify(next))
   const locked = write('package-lock.json', lock)
   const pi = (changes: Change[]) => filesRefused(changes, TREE, PACKAGE, true)

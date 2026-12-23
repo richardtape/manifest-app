@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { entry, hashOf } from '../testing/lockfile.js'
 import { packagesRefused, pinnedIn, SKELETON_PACKAGES } from './packages.js'
 
 /** pi may add a package: only with a lockfile that says exactly what it installs, from npm. */
@@ -15,12 +16,6 @@ const added = (more: Data = {}, over: Data = {}) => ({
   dependencies: { ...BEFORE.dependencies, marked: '14.1.0' },
   ...more,
   ...over,
-})
-/** An entry as npm writes one: the name's own tarball at that version, and its hash. */
-const entry = (name: string, version: string) => ({
-  version,
-  resolved: `${REGISTRY}${name}/-/${name.split('/').at(-1)}-${version}.tgz`,
-  integrity: `sha512-${name}`,
 })
 /** The lockfile npm would write for a package.json, with these entries besides. */
 function lockOf(pkg: Data, entries: Data = {}, over: Data = {}) {
@@ -311,6 +306,47 @@ describe('a package is added with its lockfile', () => {
     ['no version', 'node_modules/qs', { ...entry('qs', '6.14.0'), version: undefined }],
   ])('an entry with %s is refused', (_, key, value) => {
     expect(refused(added(), lockOf(added(), { [key]: value }))).toContain(key)
+  })
+
+  const own = entry('qs', '6.14.0').integrity
+  it.each([
+    ['a list', `${own} ${hashOf('other')}`],
+    ['with options', `${own}?foo`],
+    ['of a kind npm does not write', hashOf('qs', 'sha256')],
+    ['of the wrong length', hashOf('qs', 'sha1').replace('sha1-', 'sha512-')],
+    ['not base64 as it is written', own.replace(/.==$/, '!==')],
+  ])('a hash that is %s is refused', (_, integrity) => {
+    const value = { ...entry('qs', '6.14.0'), integrity }
+    const why = refused(added(), lockOf(added(), { 'node_modules/qs': value }))
+    expect(why).toMatch(/node_modules\/qs.*integrity/)
+  })
+
+  it('an old package’s sha1 passes', () => {
+    const value = { ...entry('qs', '6.14.0'), integrity: hashOf('qs', 'sha1') }
+    expect(refused(added(), lockOf(added(), { 'node_modules/qs': value }))).toBeNull()
+  })
+
+  it.each([
+    ['another package', entry('is-odd', '3.0.1')],
+    ['another version', entry('qs', '6.13.0')],
+  ])('one hash for %s too is refused', (_, other) => {
+    const lockfile = lockOf(added(), {
+      'node_modules/qs': entry('qs', '6.14.0'),
+      'node_modules/marked/node_modules/other': {
+        ...other,
+        name: other.resolved.split('/')[3],
+        integrity: entry('qs', '6.14.0').integrity,
+      },
+    })
+    expect(refused(added(), lockfile)).toMatch(/the same "integrity"/)
+  })
+
+  it('one package in two places has one hash, and passes', () => {
+    const twice = {
+      'node_modules/qs': entry('qs', '6.14.0'),
+      'node_modules/marked/node_modules/qs': entry('qs', '6.14.0'),
+    }
+    expect(refused(added(), lockOf(added(), twice))).toBeNull()
   })
 
   it('what npm writes passes: scoped packages, other platforms’ and a deeper alias', () => {

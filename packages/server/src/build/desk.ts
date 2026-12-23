@@ -5,7 +5,9 @@ import type { Desk, Saved } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Committed, Sent, Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
+import { LOCK_FILE } from '../platform/optional.js'
 import { filesRefused, nameRefused, parsed, requestRefused } from './checks/files.js'
+import { keptRefused } from './checks/lockfile.js'
 import {
   newStaff,
   ownersRefused,
@@ -202,6 +204,13 @@ export function desks(
           instructor: () => desk.instructor(),
         })
         if (owners !== null) return { refused: owners, code: owners }
+        // And what the app's lockfile has, which is the platform's to answer too.
+        if (changes.some(({ path }) => path === LOCK_FILE)) {
+          const kept = await keptRefused(changes, () => desk.bytes(LOCK_FILE))
+          if (kept !== null) return { refused: kept, code: kept }
+          // Stopped while it was read. A commit of packages is not yet under way.
+          if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
+        }
         // The leg may have closed while we asked.
         if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         let made: Committed
