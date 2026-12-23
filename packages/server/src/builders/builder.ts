@@ -4,21 +4,23 @@ import type { Changed, Fix } from '../build/round/piece.js'
 import type { Model } from '../model/client.js'
 import type { Guided } from '../platform/optional.js'
 import type { Change, Committed, Unreadable } from '../platform/source.js'
-import type { Trace } from '../runtime/trace.js'
+import type { TraceEntry } from '../runtime/trace.js'
 
 /**
  * A BUILDER WRITES THE APP: the first of a round's five steps, and nothing else. The round checks
  * the code holds together, builds it, puts it on the draft address, counts the tries, and says
  * everything the person reads. A builder is given a `Job` and a `Desk`, and answers with `Went`.
  *
- * A round has one or more LEGS: one from its start, and one from each Carry on and each answer it
- * waited for. In a leg the round calls, in this order:
+ * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it
+ * waited for, at each try of our own while no model answers, and with the new session when the
+ * platform withdrew the last. In a leg the round calls, in this order:
  * 1. `open`, once, when the leg first comes to the writing (a leg may never come to it);
- * 2. `forget`, only when somebody else changed the app since the last `go`;
+ * 2. `forget`, only when the app is no longer at the commit you knew;
  * 3. `go`: and again on the same `Working` after a failure, a conflict, or new words of theirs;
  * 4. `agreed`, after a `go` that was done, when their words joined the plan;
  * 5. `close`, once, however the leg ends. It is not called when `open` threw.
- * Never two at once.
+ * Never two at once. Nothing calls the builder when they press Stop, or write something: it looks, at
+ * `desk.stopped()` and `desk.messages()`.
  */
 export interface Builder {
   /** What `builderNamed` finds it by. Never shown to the person. */
@@ -34,14 +36,17 @@ export interface Builder {
 export interface Working {
   /**
    * Writes until there is a reason to stop, and says which. Look at `desk.stopped()` after every
-   * wait. What the desk or the model throws may be thrown on: the round knows what to say of it.
-   * Never put the model's key in an error: errors are logged.
+   * wait. What the desk throws, throw on: the round knows what to say of it. So it does of a
+   * `ModelError` (see `Refusal`). Anything else is said as a fault of ours, and logged: never put
+   * the model's key in an error.
    */
   go(instruction: Instruction): Promise<Went>
   /**
-   * Somebody else changed the app: no file you read or wrote is sure to be as it was. `desk.base()`
-   * and `desk.paths()` are already the new ones. After a restart of our server nobody can say
-   * whether it changed, so a builder that keeps files of its own compares their commit with `base()`.
+   * The app is not at the commit you knew: no file you read or wrote is sure to be as it was.
+   * Somebody else changed it, or a save of ours landed and its answer was lost. `desk.base()` and
+   * `desk.paths()` are already the new ones: bring the new files in at the next `go`.
+   * After a restart of our server nobody can say whether it changed, so a builder that keeps files of
+   * its own compares their commit with `base()`.
    */
   forget(): void
   /**
@@ -49,14 +54,20 @@ export interface Working {
    * already that commit. Every other file is as it was, unless a `forget` follows.
    */
   agreed(plan: string): void
-  /** Lets go of what this leg held. The next leg opens again, with the same `desk.memory()`. */
+  /**
+   * Lets go of what this leg held. The next leg opens again, with the same `desk.memory()`. The
+   * person waits while it does: they are told how the leg ended only after it. What it throws is
+   * logged, and changes nothing.
+   */
   close(): Promise<void>
 }
 
 /**
- * `report`: what failed, and has had no commit since: a build's words, the draft's, or an import
- * that is missing. Null: begin, or go on. It is the same again after a pause or a restart, until a
- * commit lands.
+ * `report`: what failed, and has had no commit since: a build's words, the draft's, or our own check
+ * that every file and package the code loads is there. Null: begin, or go on. It is the same again
+ * after a pause or a restart, until a commit lands.
+ * Our own check costs no try (`Standing.tries`) and does not set `Kept.moves` to 0, so nothing of the
+ * round's ends a builder that keeps failing it: bound it by a limit of your own.
  * `failures`: on *Try a different way*, what was tried before, a few lines each; else empty.
  */
 export type Instruction = { report: string | null; failures: string[] }
@@ -64,10 +75,13 @@ export type Instruction = { report: string | null; failures: string[] }
 /** How a `go` ended. */
 export type Went =
   /**
-   * What was asked is saved: never before `standing().landed`. `line` says so; `account` is the one sentence for *What changed*;
-   * `cannot` is what they asked for that we cannot do, in their words, or null. The person reads all
-   * three as they are, so each must pass `wordsRefused` (build/checks/words.ts) first.
-   * `heard`: how many of `desk.messages()` you had read. The rest bring another `go`.
+   * What was asked is saved. With nothing landed (`Standing.landed`) it is taken as `limit`.
+   * `line` says it is written. `account` is the one sentence for *What changed*. `cannot` is what
+   * they asked for that we cannot do, in their words, or null. `heard` is how many of
+   * `desk.messages()` you had read: the rest bring another `go`.
+   * The person reads the first three as they are, so check each with `saidRefused`
+   * (build/checks/words.ts). The round does too: a refused line is not shown, a refused account gives
+   * way to your last commit's, and a refused `cannot` is dropped.
    */
   | { kind: 'done'; line: string; account: string; cannot: string | null; heard: number }
   /** `desk.ask` answered `wait`. Their answer starts another leg, and is in `desk.messages()`. */
@@ -75,14 +89,33 @@ export type Went =
   /** `desk.stopped()` was true. */
   | { kind: 'stopped' }
   /**
-   * `save` answered `moved`. The round reads the app again, calls `forget`, then `go`: until then the
-   * desk has the old app, and every save is `moved`. The round's third conflict asks the person instead.
+   * `save` answered `moved`. End the `go` with this: the round reads the app again, calls `forget`,
+   * then `go`. Within this `go` the desk has the old app, and every save is `moved`. The round's
+   * third conflict asks the person instead.
    */
   | { kind: 'conflict' }
-  /** You gave up, by a limit of your own. `reason`: why the model's answers were refused, if they were. */
+  /** You gave up, by a limit of your own. `reason`: why the model's answers were refused, or null. */
   | { kind: 'limit'; reason: string | null }
-  /** A refusal nothing here can answer, as the model's client threw it. The same as throwing it. */
-  | { kind: 'refused'; error: Error }
+  | { kind: 'refused'; error: Refusal }
+
+/**
+ * A refusal nothing here can answer: handed back as `refused`, or thrown, which is the same.
+ * `desk.model.client` throws the right one. A builder that asks the model some other way makes a
+ * `ModelError` (model/client.ts) of its own, by its code:
+ * - `MODEL_UNREACHABLE`, `fallback` null: nobody answered. They see that we are waiting, and we try
+ *   again by ourselves, for a day at most. `fallback` true or false: an answer began and broke off,
+ *   and is paid for. They see that our models cannot be reached, and may Carry on.
+ * - `MODEL_STALLED`: no first word, or quiet too long. They are told so, and may Carry on. While
+ *   we are trying again by ourselves, it is the same wait.
+ * - `MODEL_TOO_LONG`: it went on past any answer's length. The same.
+ * - `MODEL_BUDGET_EXHAUSTED`: the session's cap, or the month's. The round reads which. For the cap
+ *   they may Carry on, with another; for the month they see when it comes back.
+ * - `MODEL_KEY_REFUSED`: the key has ended. The round reads why: withdrawn by the platform (a new
+ *   session, or they are asked), a person taken off the app, or time, which is said as the cap is.
+ * - `MODEL_NOT_AVAILABLE`: this key may not use this model. The same as withdrawn, if it was; else a
+ *   fault, with a reference.
+ */
+export type Refusal = Error
 
 /** What is to be made, read once a leg. Nothing in it is a credential. */
 export interface Job {
@@ -92,7 +125,10 @@ export interface Job {
    * For a fix, the one line is ours, and names it: see `fix`.
    */
   words: string[]
-  /** What we asked before the work, and what they said: `answer` null, left to us; `usual` our guess, or ''. */
+  /**
+   * What we asked before the work, and what they said. `answer` null: left to us. `usual`: our
+   * guess, or '' where none was kept.
+   */
   answers: Asked[]
   /** What they agreed the app does, a line each. Empty for an app from before there was a list. */
   list: Story[]
@@ -118,9 +154,12 @@ export interface Job {
  * restart. What a move is, is yours to say.
  */
 export interface Kept {
-  /** The round sets it to 0 for a new try, for new words of theirs, and for a Carry on after `limit`. */
+  /**
+   * The round sets it to 0 when a build or the draft failed, for new words of theirs, and for a Carry
+   * on after a third failure or a `limit`. Never for our own check (`Instruction`), or a conflict.
+   */
   moves: number
-  /** Your last move, and what it told you. After a failure or a conflict the round writes its own here. */
+  /** Your last move, and what it told you. The round writes a failure or a conflict here itself. */
   last: { kind: string; report: string } | null
   /** The same refusal again and again. The round clears it whenever the work starts afresh. */
   sameRefusal: { reason: string; count: number } | null
@@ -141,15 +180,18 @@ export type Saved =
 
 /** Where the round is. */
 export interface Standing {
-  /** A save landed since the round began, or since what failed last. A `done` before that builds nothing new. */
+  /** A save landed since the round began, or since what failed last. Before one, never `done`. */
   landed: boolean
   /** Every save that landed this round, in order. */
-  committed: {
-    sha: string
-    account: string
-    changes: { op: 'write' | 'delete'; path: string }[]
+  committed: readonly {
+    readonly sha: string
+    readonly account: string
+    readonly changes: readonly {
+      readonly op: 'write' | 'delete'
+      readonly path: string
+    }[]
   }[]
-  /** What failed so far this round: the third of a kind asks the person. */
+  /** What failed so far this round: the third of a kind asks the person. Our own check is in none. */
   tries: { build: number; draft: number; conflict: number }
 }
 
@@ -165,7 +207,7 @@ export interface Desk {
   /** The commit the next save is made on. */
   base(): string
   /** Every file in the app at `base()`. */
-  paths(): string[]
+  paths(): readonly string[]
   /** package.json at `base()`, parsed; null when it cannot be read. */
   packageJson(): unknown
   /** One file at `base()`. A file that cannot be read is an answer, never thrown. */
@@ -184,30 +226,37 @@ export interface Desk {
   /**
    * THE ONLY WAY OUT: the changes as one commit, checked by us and then by the platform. `line` is
    * what we are doing now, shown to the person at once, before the commit is made; `account` is what
-   * this commit changes, kept beside its files. `message` is the commit's own.
+   * this commit changes, kept beside its files. `message` is the commit's own. Line and account are
+   * plain words, of at most 200 characters each (`MOST`, build/checks/words.ts).
+   * After Stop nothing is written, and it is refused with the code `STOPPED`. A save already under
+   * way when they press it finishes.
    */
   save(
     changes: Change[],
     said: { message: string; line: string; account: string },
   ): Promise<Saved>
 
-  /** Shows the person one line of what we are doing now. Null: said; else why it was not. */
+  /**
+   * Shows the person one line of what we are doing now, of at most 200 characters. Null, or why it
+   * was not shown. After Stop it shows nothing, and answers null.
+   */
   say(line: string): string | null
   /**
    * Asks the person something only they can answer. With a `fallback`, `goOnWith` is it: go on, and
    * if they answer otherwise it comes as a message. With none, `wait`: end this `go` with `waiting`.
    * `secret` is the name the app reads a secret by: always `wait`, and only that it is set ever
-   * comes back. `refused`: not asked, and why. Each call is a new question: see `asked()` first.
+   * comes back. `refused`: not asked, and why; always so after Stop. The question and the fallback are
+   * plain words, of at most 300 characters each. Each call is a new question: see `asked()` first.
    */
   ask(
     ask: string,
     fallback: string | null,
     secret: string | null,
   ): { goOnWith: string } | 'wait' | { refused: string }
-  /** Everything they wrote or answered this round, in order; it grows while you work. See `Kept.heard`. */
-  messages(): { text: string }[]
+  /** Everything they wrote or answered this round, in order. It grows while you work: `Kept.heard`. */
+  messages(): readonly { readonly text: string }[]
   /** Every question this round, and what we went on with; null while it waits for their answer. */
-  asked(): { ask: string; wentWith: string | null }[]
+  asked(): readonly { readonly ask: string; readonly wentWith: string | null }[]
 
   /** Why these people may not be staff, or null: only somebody the person named may be. */
   mayBeStaff(emails: string[]): string | null
@@ -217,8 +266,10 @@ export interface Desk {
   standing(): Standing
   kept(): Kept
   /**
-   * Saves it, and tells the page. Call it after every move. With your last move give `done` too, what
-   * `Went` is about to say, so that both are saved at once.
+   * Saves it, and tells the page. Call it after every move, and always after a `save`: that a commit
+   * landed is itself stored with the next `keep`, or the round's next save, and a restart before it
+   * forgets. With your last move give `done` too, what `Went` is about to say, so that both are saved
+   * at once. It is checked as `Went`'s is; a `cannot` is of at most 120 characters.
    */
   keep(kept: Kept, done?: { account: string; cannot: string | null }): void
   /**
@@ -232,12 +283,15 @@ export interface Desk {
   /**
    * The model to build with. `client` asks it, and traces and counts each answer; `key` and `baseUrl`
    * are for a builder that asks it some other way. Never log the key, or put it in a file, a prompt, a
-   * trace row or `remember`. Take it at `go`, never earlier: after Stop there is none, and reading
-   * it throws.
+   * trace row or `remember`. Take it at each `go`, and keep it no longer: another leg may have another
+   * key, and after Stop there is none, and reading it throws.
    */
   readonly model: { name: string; key: string; baseUrl: string; client: Model }
-  /** Its rows say what happened, never what was said: no prompt, no file's content, no key. */
-  trace: Trace
+  /**
+   * Adds a row to this run's trace. Rows say what happened, never what was said: no prompt, no file's
+   * content, no key. A row with anything shaped like a credential is thrown back.
+   */
+  trace(entry: TraceEntry): void
   /** They pressed Stop. Start nothing more, and end the `go` with `stopped`. */
   stopped(): boolean
 }

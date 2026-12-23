@@ -106,7 +106,7 @@ function working(job: Job, desk: Desk, memory: Memory): Working {
           stopped: () => desk.stopped(),
           save: ({ moves, last, sameRefusal }) =>
             desk.keep({ moves, last, sameRefusal, heard: shown }, said),
-          trace: desk.trace,
+          trace: { record: (_run, entry) => desk.trace(entry) },
           stopWhen: (state) =>
             (state.sameRefusal?.count ?? 0) >= SAME_REFUSALS
               ? { kind: 'limit', limit: 'refusals' }

@@ -86,6 +86,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   function begin(live: Live, trying = false) {
     noLater(live)
     live.running = true
+    live.answered = false
     live.trying = trying
     // A try of our own changes nothing they read until a model answers it (`working`).
     if (!trying) {
@@ -125,6 +126,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.running = false
         live.trying = false
       }
+      // Their answer came while this leg was ending. The next has a claim of its own, which the end
+      // of this one never frees (`createWork`).
+      if (live.answered) resumeIfAnswered(live)
       return undefined
     })
   }
@@ -232,7 +236,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
           text,
         } satisfies RoundSaid)
         publishState(hub, store, now())
-        if (live !== undefined && live.run.id === run.id) resumeIfAnswered(live)
+        if (live === undefined || live.run.id !== run.id) return
+        if (live.running) live.answered = true
+        else resumeIfAnswered(live)
       }
       if (question.secret === null) {
         store.answerQuestion(questionId, words)

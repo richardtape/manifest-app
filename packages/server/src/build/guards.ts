@@ -10,7 +10,7 @@ import { questionRefused, wordsRefused } from './checks/words.js'
  */
 export function unread(
   changes: Change[],
-  tree: { paths: string[] },
+  tree: { paths: readonly string[] },
   known: (change: Change) => boolean,
 ): string | null {
   const unread = changes.find(

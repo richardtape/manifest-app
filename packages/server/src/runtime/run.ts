@@ -42,7 +42,7 @@ export interface RunOptions<Ctx, In> {
   stopped: () => boolean
   /** After every move. */
   save: (state: RunState) => void
-  trace: Trace
+  trace: Pick<Trace, 'record'>
   /**
    * A stop condition of the caller's (Vercel's `stopWhen`), checked after each save: the round's
    * third same refusal (Decision 7). A move's own stop wins over it.

@@ -1,5 +1,6 @@
 import type { BuildStep } from '../api/progress.js'
 import { leadMoves } from '../build/moves.js'
+import type { Standing } from '../builders/builder.js'
 import type { Changed, Fix } from '../build/round/piece.js'
 import { LIVE_PACKAGE, SIGNIN_PACKAGE } from '../platform/optional.js'
 import type { Change } from '../platform/source.js'
@@ -26,7 +27,7 @@ export interface LeadView {
   pack: string
   /** The packages its package.json has. */
   packages: string[]
-  paths: string[]
+  paths: readonly string[]
   /** The files it last read or wrote, as they are now, NEWEST FIRST: they fill the cap's rest. */
   files: { path: string; content: string }[]
   /**
@@ -41,11 +42,7 @@ export interface LeadView {
    * W8: this round's landed commits, in order, kept with the run: `last` is one move's alone, and
    * a lead that read after a commit forgot it and made it again (office-hour-slots, 18 times).
    */
-  committed: {
-    sha: string
-    account: string
-    changes: { op: 'write' | 'delete'; path: string }[]
-  }[]
+  committed: Standing['committed']
   /** W8 (the review's I1): what failed after those commits, until a commit lands; else null. */
   unfixed: string | null
   /** Unread words of the person's, verbatim. */
@@ -57,7 +54,7 @@ export interface LeadView {
   /** Every path of the specialist's last proposal is committed, or already so. */
   settled: boolean
   /** This round's questions, and what we went on with: null while it waits for their answer. */
-  asked: { ask: string; wentWith: string | null }[]
+  asked: readonly { ask: string; wentWith: string | null }[]
   change: Changed | null
   fix: Fix | null
 }

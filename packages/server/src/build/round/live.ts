@@ -37,6 +37,8 @@ export interface Live {
   running: boolean
   watch: Watch | null
   refused: boolean
+  /** They answered a question during this leg: looked at again once it has ended. */
+  answered: boolean
   /** Each build's and instance's outcome, as the stream or a re-read said it. */
   /** Each build's end, as the stream or a read said it; `code` the stream's alone (`machineDetail.code`). */
   builds: Map<string, { ok: boolean; reason: string | null; code: string | null }>
@@ -92,6 +94,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     running: false,
     watch: null,
     refused: false,
+    answered: false,
     builds: new Map(),
     instances: new Map(),
     wakers: new Set(),

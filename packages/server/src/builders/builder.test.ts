@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ALICE,
   BASE,
@@ -8,6 +8,7 @@ import {
   WORDS,
   agreed,
   harness,
+  held,
   said,
   startedRound,
   until,
@@ -16,7 +17,7 @@ import {
   write,
 } from '../build/testing/harness.js'
 import { savedBefore, TREE_PLAN } from '../build/testing/changes.js'
-import { finished, pretend, saves } from '../build/testing/pretend.js'
+import { finished, pretend, SAID, saves, type Turn } from '../build/testing/pretend.js'
 import { ModelError } from '../model/client.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { dumpAll } from '../store/testing.js'
@@ -258,6 +259,189 @@ describe('a round, whoever its builder is', () => {
     h.rounds.carryOn(h.store.getConversation(conversation.id, ALICE.id)!, TOKEN)
     await untilStatus(h, conversation.id, 'done')
     expect(did).toEqual([])
+  })
+})
+
+describe('its answer, while it closes', () => {
+  const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+  /** It asks once, waits, and takes 100 ms to close. */
+  const asking = () =>
+    pretend(
+      async ({ turn, desk }) => {
+        if (turn === 1) {
+          desk.ask('Who marks them?', null, null)
+          return { kind: 'waiting' }
+        }
+        await saves(desk, PAGES)
+        return finished({ heard: desk.messages().length })
+      },
+      { close: slow },
+    )
+
+  it('an answer that came meanwhile is not lost: a second leg begins, once', async () => {
+    const { builder, did, turns } = asking()
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      builder,
+      autoBuild: true,
+    })
+    await until(
+      () => did.includes('close 1'),
+      () => did,
+    )
+    h.rounds.answer(conversation, viewOf(h, id)!.questions[0]!.id, 'I do.')
+    await untilStatus(h, id, 'done')
+    expect(did).toEqual(['open 1', 'go 1', 'close 1', 'open 2', 'go 2', 'close 2'])
+    expect(turns[1]?.desk.messages()).toEqual([
+      { text: 'They answered "Who marks them?": I do.' },
+    ])
+    await until(
+      () => !h.hub.busy(id),
+      () => did,
+    )
+  })
+
+  it('Stop pressed after the answer still wins', async () => {
+    const { builder, did } = asking()
+    const { h, id, conversation } = await startedRound({ script: {}, builder })
+    await until(
+      () => did.includes('close 1'),
+      () => did,
+    )
+    h.rounds.answer(conversation, viewOf(h, id)!.questions[0]!.id, 'I do.')
+    h.rounds.stop(conversation)
+    await until(
+      () => !h.hub.busy(id),
+      () => did,
+    )
+    await slow()
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+    expect(viewOf(h, id)?.status).toBe('stopped')
+  })
+
+  it('a builder that waits with nothing asked is paused, never begun again and again', async () => {
+    const { builder, did } = pretend(() => ({ kind: 'waiting' }))
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'paused')
+    await slow()
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+  })
+})
+
+describe('what it says when it is done, checked whoever it is', () => {
+  const MACHINE = 'We ran npm and changed server.js.'
+
+  it.each([
+    ['words the person would not understand', MACHINE],
+    ['words past the most', 'a'.repeat(201)],
+  ])(
+    '%s: the account is the last commit’s, the line stays, the cannot is dropped, and none of it is logged',
+    async (_, wrong) => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      try {
+        const { builder } = pretend(async ({ desk }) => {
+          await saves(desk, PAGES)
+          desk.keep(desk.kept(), { account: wrong, cannot: wrong })
+          return finished({ line: wrong, account: wrong, cannot: wrong })
+        })
+        const { h, id } = await startedRound({ script: {}, builder, autoBuild: true })
+        await untilStatus(h, id, 'done')
+        expect(viewOf(h, id)).toMatchObject({ line: SAID.line, needs: null })
+        expect(viewOf(h, id)?.steps[0]?.changed).toBe(SAID.account)
+        expect(said(h, id).at(-1)).toMatchObject({ line: SAID.line, cannot: null })
+        expect(JSON.stringify([dumpAll(h.file), h.frames])).not.toContain(wrong)
+        expect(warned).toHaveBeenCalled()
+        expect(JSON.stringify(warned.mock.calls)).not.toContain(wrong)
+      } finally {
+        warned.mockRestore()
+      }
+    },
+  )
+
+  it('with no commit before it, a refused account leaves what was there', async () => {
+    const { builder } = pretend(({ desk }) => {
+      desk.keep(desk.kept(), { account: 'Two pages.', cannot: null })
+      desk.keep(desk.kept(), { account: MACHINE, cannot: null })
+      return { kind: 'limit', reason: null }
+    })
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'needs-you')
+    expect(h.store.latestRun(id)?.detail?.account).toBe('Two pages.')
+  })
+
+  it('done with nothing landed is a limit: never built', async () => {
+    const { builder } = pretend(() => finished())
+    const { h, id } = await startedRound({ script: {}, builder, autoBuild: true })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)).toMatchObject({ needs: { kind: 'moves' }, line: null })
+    expect(h.started).toEqual([])
+  })
+})
+
+describe('an open that waits or throws, and a close that throws', () => {
+  const works = async ({ desk }: Turn) => {
+    await saves(desk, PAGES)
+    return finished()
+  }
+
+  it('an open that waits is waited for', async () => {
+    const opening = held<void>()
+    const { builder, did } = pretend(works, { open: () => opening.promise })
+    const { h, id } = await startedRound({ script: {}, builder, autoBuild: true })
+    await until(
+      () => did.length === 1,
+      () => did,
+    )
+    opening.resolve()
+    await untilStatus(h, id, 'done')
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+  })
+
+  it('an open that throws: the round says it, and nothing is closed', async () => {
+    const { builder, did } = pretend(works, {
+      open: () => Promise.reject(new ModelError('MODEL_STALLED')),
+    })
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({
+      kind: 'stalled',
+      why: 'quiet',
+      smaller: false,
+    })
+    expect(did).toEqual(['open 1'])
+  })
+
+  it('Stop while it opens: it never goes, and is closed', async () => {
+    const opening = held<void>()
+    const { builder, did } = pretend(works, { open: () => opening.promise })
+    const { h, id, conversation } = await startedRound({ script: {}, builder })
+    await until(
+      () => did.length === 1,
+      () => did,
+    )
+    h.rounds.stop(conversation)
+    opening.resolve()
+    await until(
+      () => !h.hub.busy(id),
+      () => did,
+    )
+    expect(did).toEqual(['open 1', 'close 1'])
+    expect(viewOf(h, id)?.status).toBe('stopped')
+  })
+
+  it('a close that throws: the ending stands', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const { builder } = pretend(works, {
+        close: () => Promise.reject(new Error('it would not close')),
+      })
+      const { h, id } = await startedRound({ script: {}, builder, autoBuild: true })
+      await untilStatus(h, id, 'done')
+      expect(viewOf(h, id)?.needs).toBeNull()
+      expect(logged).toHaveBeenCalledTimes(1)
+    } finally {
+      logged.mockRestore()
+    }
   })
 })
 

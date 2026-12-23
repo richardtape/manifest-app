@@ -340,18 +340,128 @@ describe('the model', () => {
     expect(() => desk!.model).toThrow('the model session has ended')
   })
 
-  it('and it is the only credential on the desk', async () => {
-    await atTheDesk((desk) => {
+  it('and it is the only credential on the desk, whatever a builder calls', async () => {
+    await atTheDesk(async (desk) => {
       const { model, ...rest } = desk
       expect(Object.keys(model).sort()).toEqual(['baseUrl', 'client', 'key', 'name'])
-      const shown = JSON.stringify(
-        Object.values(rest).map((one) =>
-          typeof one === 'function' && one.length === 0 ? (one as () => unknown)() : one,
-        ),
+      const row = { kind: 'move', move: 'read', verdict: 'ran' } as const
+      // One line a member, so that a new one cannot be left out.
+      const reached: Record<keyof typeof rest, unknown> = {
+        run: desk.run,
+        base: desk.base(),
+        paths: desk.paths(),
+        packageJson: desk.packageJson(),
+        read: await desk.read('server.js'),
+        check: desk.check([PAGES], SAID),
+        save: await saves(desk, PAGES),
+        say: desk.say(SAID.line),
+        ask: desk.ask('Is a late post still a post?', 'Yes.', null),
+        messages: desk.messages(),
+        asked: desk.asked(),
+        mayBeStaff: desk.mayBeStaff([]),
+        instructor: await desk.instructor(),
+        standing: desk.standing(),
+        kept: desk.kept(),
+        keep: desk.keep(desk.kept()),
+        memory: desk.memory(),
+        remember: desk.remember('mine'),
+        trace: desk.trace(row),
+        stopped: desk.stopped(),
+      }
+      expect(Object.keys(rest).sort()).toEqual(Object.keys(reached).sort())
+      // And what hangs from a member, called with the one id a builder has.
+      const hanging = Object.values(rest).flatMap((member) =>
+        Object.values(Object(member) as object)
+          .filter((one) => typeof one === 'function')
+          .map((one) => (one as (run: string) => unknown)(desk.run)),
       )
+      const shown = JSON.stringify([reached, hanging])
       expect(shown).not.toContain(TOKEN)
       expect(shown).not.toContain('session-1')
       expect(shown).not.toContain('sk-test-key')
+    })
+  })
+})
+
+describe('after Stop', () => {
+  it('a save writes nothing, a question is not asked, a line is not shown', async () => {
+    const answers: unknown[] = []
+    const { builder, did } = pretend(async ({ desk }) => {
+      await until(
+        () => desk.stopped(),
+        () => 'not stopped',
+      )
+      answers.push(await saves(desk, PAGES))
+      answers.push(desk.ask('Who marks them?', null, null), desk.asked())
+      desk.say('Making the page your students see.')
+      return { kind: 'stopped' }
+    })
+    const { h, id, conversation } = await startedRound({ script: {}, builder })
+    await until(
+      () => did.includes('go 1'),
+      () => did,
+    )
+    h.rounds.stop(conversation)
+    await until(
+      () => did.includes('close 1'),
+      () => did,
+    )
+    expect(answers).toEqual([
+      { refused: expect.stringContaining('stopped'), code: 'STOPPED' },
+      { refused: expect.stringContaining('stopped') },
+      [],
+    ])
+    expect(h.attempts).toEqual([])
+    expect(viewOf(h, id)).toMatchObject({ status: 'stopped', line: null, questions: [] })
+  })
+
+  it('a save already under way finishes', async () => {
+    const round: { h?: H } = {}
+    const answers: Saved[] = []
+    const { builder, did } = pretend(async ({ desk }) => {
+      await until(
+        () => round.h !== undefined,
+        () => 'no round',
+      )
+      answers.push(await saves(desk, PAGES))
+      return { kind: 'stopped' }
+    })
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      builder,
+      commit: () => round.h!.rounds.stop(conversation),
+    })
+    round.h = h
+    await until(
+      () => did.includes('close 1'),
+      () => did,
+    )
+    expect(answers).toEqual([expect.objectContaining({ saved: expect.any(String) })])
+    expect(h.store.latestRun(id)).toMatchObject({
+      status: 'stopped',
+      detail: { landed: true },
+    })
+  })
+})
+
+describe('how long what the person reads may be', () => {
+  it('no longer than the most, wherever it is said, and the refusal says the most', async () => {
+    const long = (most: number) => 'a'.repeat(most + 1)
+    await atTheDesk((desk, h) => {
+      const most = (n: number) => expect.stringContaining(`at most ${n} characters`)
+      expect(desk.check([PAGES], { ...SAID, line: long(200) })).toEqual(most(200))
+      expect(desk.check([PAGES], { ...SAID, account: long(200) })).toEqual(most(200))
+      expect(desk.say(long(200))).toEqual(most(200))
+      expect(desk.ask(long(300), null, null)).toEqual({ refused: most(300) })
+      expect(desk.ask('Who marks them?', long(300), null)).toEqual({ refused: most(300) })
+      expect(
+        desk.check([PAGES], { line: 'a'.repeat(200), account: 'a'.repeat(200) }),
+      ).toBe(null)
+      expect(desk.say('a'.repeat(200))).toBeNull()
+      expect(desk.ask('a'.repeat(300), 'a'.repeat(300), null)).toEqual({
+        goOnWith: 'a'.repeat(300),
+      })
+      expect(h().attempts).toEqual([])
     })
   })
 })

@@ -55,7 +55,8 @@ export function writingStep(
       })
       switch (went.kind) {
         case 'done':
-          d.line = went.line
+          // Nothing was written for it to be done with: never built, and never said.
+          if (!d.landed) return needs({ kind: 'moves' }, 'ROUND_MOVES')
           said(live, went)
           d.heard = went.heard
           d.failures = []

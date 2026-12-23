@@ -5,6 +5,7 @@ import type {
   Job,
   Saved,
   Went,
+  Working,
 } from '../../builders/builder.js'
 import type { Change } from '../../platform/source.js'
 
@@ -17,7 +18,11 @@ export interface Turn {
 }
 
 /** A builder that does what the test says, and keeps what the round did with it, in order. */
-export function pretend(go: (turn: Turn) => Promise<Went> | Went) {
+export function pretend(
+  go: (turn: Turn) => Promise<Went> | Went,
+  /** What its `open` and its `close` do besides: wait, or throw. */
+  over: { open?: () => Promise<void>; close?: () => Promise<void> } = {},
+) {
   const did: string[] = []
   const turns: Turn[] = []
   let legs = 0
@@ -26,7 +31,7 @@ export function pretend(go: (turn: Turn) => Promise<Went> | Went) {
     open(job, desk) {
       const leg = ++legs
       did.push(`open ${leg}`)
-      return {
+      const working: Working = {
         async go(instruction) {
           did.push(`go ${leg}`)
           const turn = { turn: turns.length + 1, instruction, job, desk }
@@ -35,8 +40,12 @@ export function pretend(go: (turn: Turn) => Promise<Went> | Went) {
         },
         forget: () => void did.push(`forget ${leg}`),
         agreed: (plan) => void did.push(`agreed ${leg} ${plan.split('\n')[0]}`),
-        close: async () => void did.push(`close ${leg}`),
+        async close() {
+          did.push(`close ${leg}`)
+          await over.close?.()
+        },
       }
+      return over.open === undefined ? working : over.open().then(() => working)
     },
   }
   return { builder, did, turns }

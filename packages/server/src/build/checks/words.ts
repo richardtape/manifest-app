@@ -59,19 +59,29 @@ export function wordsRefused(said: string): string | null {
   return null
 }
 
+/** The most each thing the person reads may be, in characters: the lead's schema asks for the same. */
+export const MOST = { line: 200, account: 200, cannot: 120, ask: 300, fallback: 300 }
+
+/** `wordsRefused`, and too long: what a builder says to the person as `what`. */
+export const saidRefused = (what: keyof typeof MOST, said: string): string | null =>
+  wordsRefused(said) ??
+  (said.length > MOST[what]
+    ? `say it in fewer words: at most ${MOST[what]} characters`
+    : null)
+
 /** A question for the person: never one we know the answer to, unless it asks for a secret's value. */
 export const questionRefused = (ask: string, secret: string | null): string | null =>
   secret === null && alreadyKnown(ask) ? KNOWN : null
 
-/** The whole of a question: what it asks, the words they read, and a secret's name. */
+/** The whole of a question: what it asks, the words they read, their length, and a secret's name. */
 export const askRefused = (
   ask: string,
   fallback: string | null,
   secret: string | null,
 ): string | null =>
   questionRefused(ask, secret) ??
-  wordsRefused(ask) ??
-  (fallback === null ? null : wordsRefused(fallback)) ??
+  saidRefused('ask', ask) ??
+  (fallback === null ? null : saidRefused('fallback', fallback)) ??
   (secret === null || SECRET_NAME.test(secret)
     ? null
     : "a secret's name is capitals, digits and underscores, starting with a capital: SIS_KEY")

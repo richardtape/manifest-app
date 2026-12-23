@@ -14,7 +14,7 @@ import {
   staffPuids,
   staffRefused,
 } from './checks/staff.js'
-import { askRefused, wordsRefused } from './checks/words.js'
+import { askRefused, saidRefused } from './checks/words.js'
 import type { Rounding } from './round/context.js'
 import { codeOf } from './round/endings.js'
 import { detail, type Live } from './round/live.js'
@@ -32,12 +32,14 @@ const ANSWERABLE: Record<string, string> = {
   REQUEST_BODY_TOO_LARGE: 'too much in one commit: split it',
 }
 
+const STOPPED = 'they stopped the work: start nothing more, and end it here'
+
 /** What a round lends its builder, whichever it is (`Desk`), and the source its commits go through. */
 export function desks(
   r: Rounding,
   parts: { piece: Pick<ReturnType<typeof pieces>, 'theirWords'> },
 ) {
-  const { deps, source, publish, save, record, tracing } = r
+  const { deps, source, publish, save, record, traced } = r
   const { store, members } = deps
   const { theirWords } = parts.piece
 
@@ -167,12 +169,13 @@ export function desks(
         filesRefused(changes, { paths: live.paths }, live.packageJson) ??
         nameRefused(changes, live.slug) ??
         own?.() ??
-        wordsRefused(line) ??
-        wordsRefused(account) ??
+        saidRefused('line', line) ??
+        saidRefused('account', account) ??
         desk.mayBeStaff(staffEmails(changes)) ??
         (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
 
       async save(changes, { message, line, account }) {
+        if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
         const why = desk.check(changes, { line, account })
         if (why !== null) return { refused: why, code: why }
         // MOMENT 6'S LINE NOW (the whole-branch review's I1): the builder's own, for the commit
@@ -202,7 +205,7 @@ export function desks(
       },
 
       say(line) {
-        const why = wordsRefused(line)
+        const why = saidRefused('line', line)
         // Stopped: what they read is that it stopped, and nothing more is said.
         if (why === null && !live.stopped) {
           d.line = line
@@ -211,7 +214,7 @@ export function desks(
         return why
       },
       ask(ask, fallback, secret) {
-        const refused = askRefused(ask, fallback, secret)
+        const refused = live.stopped ? STOPPED : askRefused(ask, fallback, secret)
         if (refused !== null) return { refused }
         const goOnWith = secret === null ? fallback : null
         store.addQuestion({
@@ -275,7 +278,7 @@ export function desks(
         const { key, baseUrl, model: client } = live.session
         return { name: live.run.model ?? '', key, baseUrl, client }
       },
-      trace: tracing(live),
+      trace: (entry) => traced(live, entry),
       stopped: () => live.stopped,
     }
     return desk
@@ -284,9 +287,22 @@ export function desks(
   return { tracedSource, deskFor }
 }
 
-/** What a finished piece of writing says of itself. A thing we could not do stays said, once it is. */
-export function said(live: Live, done: { account: string; cannot: string | null }) {
+/**
+ * What a finished piece of writing says of itself: the one place its words reach the person by, so
+ * they are checked here, whoever the builder is. A refused line leaves the last one shown; a refused
+ * account gives way to the last landed commit's, which was checked, or to what was there; a refused
+ * `cannot` is dropped. A thing we could not do stays said, once it is.
+ */
+export function said(
+  live: Live,
+  done: { line?: string; account: string; cannot: string | null },
+) {
   const d = detail(live)
-  if (done.cannot !== null) d.cannot = done.cannot
-  d.account = done.account
+  const { line, account, cannot } = done
+  if (line !== undefined && saidRefused('line', line) === null) d.line = line
+  if (saidRefused('account', account) === null) d.account = account
+  else d.account = d.committed?.at(-1)?.account ?? d.account
+  if (cannot === null) return
+  if (saidRefused('cannot', cannot) === null) d.cannot = cannot
+  else console.warn('What a builder could not do was in words we do not show: left out.')
 }
