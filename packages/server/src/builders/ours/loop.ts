@@ -1,7 +1,7 @@
-import { ModelError, type Model } from '../model/client.js'
-import { askAgent, type AgentDef } from './agent.js'
+import { ModelError, type Model } from '../../model/client.js'
+import { askAgent, type AgentDef } from '../../runtime/agent.js'
 import type { MoveResult, Moves, ToolDef } from './tool.js'
-import type { Trace } from './trace.js'
+import type { Trace } from '../../runtime/trace.js'
 
 /** Why a run ended (Decision 9). Every one of them leaves the run saved. */
 export type Stop =

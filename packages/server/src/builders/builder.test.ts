@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ALICE,
@@ -458,5 +461,32 @@ describe('which builder', () => {
   it('ours, by its name; one we do not know is thrown', () => {
     expect(builderNamed('ours').name).toBe('ours')
     expect(() => builderNamed('theirs')).toThrow("there is no builder named 'theirs'")
+  })
+})
+
+describe('a builder’s own folder', () => {
+  const SOURCE = fileURLToPath(new URL('..', import.meta.url))
+  /** Every source file of the server: no test, and nothing only tests use. */
+  const sources = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => /\.ts$/.test(file) && !/\.test\.ts$|\.testing\.ts$|\/testing\//.test(file),
+  )
+  /** Every relative path a file imports, for its types alone too, from the source's root. */
+  const importedBy = (file: string) =>
+    [
+      ...readFileSync(SOURCE + file, 'utf8').matchAll(
+        /\b(?:from|import)\s*\(?\s*'(\.[^']+)'/g,
+      ),
+    ].map(([, path]) => join(dirname(file), path!))
+  /** `builders/<name>/` of a path in one; else undefined. */
+  const folderOf = (path: string) => /^builders\/[^/]+\//.exec(path)?.[0]
+
+  it('only builders/index.ts imports a builder’s own folder', () => {
+    const importers = sources.filter((file) =>
+      importedBy(file).some((path) => {
+        const folder = folderOf(path)
+        return folder !== undefined && folder !== folderOf(file)
+      }),
+    )
+    expect(importers).toEqual(['builders/index.ts'])
   })
 })

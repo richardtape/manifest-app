@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Change } from '../platform/source.js'
-import { guards } from './guards.js'
-import { importsHold } from './imports.js'
+import type { Change } from '../../platform/source.js'
+import { filesRefused, nameRefused } from './files.js'
 
 /**
  * F3 TASK 6: THE LEAD'S GUARDS (Review Focus 1). A move the lead proposes that would harm the
@@ -31,7 +30,7 @@ const write = (path: string, content = 'export const x = 1\n'): Change => ({
   path,
   content,
 })
-const guard = (changes: Change[]) => guards().commit(changes, TREE, PACKAGE)
+const guard = (changes: Change[]) => filesRefused(changes, TREE, PACKAGE)
 
 describe("commit: the app's own files, and only those", () => {
   it('a plain write to the app passes', () => {
@@ -67,26 +66,6 @@ describe('commit: what we agreed with them is never the lead’s to change', () 
     expect(guard([write('routes/posts.js'), change])).toBe(
       'docs/stories.md is what we agreed with them: build to it, never change it',
     )
-  })
-})
-
-describe('question: never one we know the answer to', () => {
-  const REASON = 'we already know that, or it is ours to decide: go on without asking'
-
-  it('whose CWL, or the address, is sent back', () => {
-    for (const ask of [
-      'Which CWL account should have the instructor view?',
-      "What is this project's exact slug?",
-    ])
-      expect(guards().question(ask, null)).toBe(REASON)
-  })
-
-  it('a good question is not, nor one for a value only they hold', () => {
-    expect(guards().question('Who is your TA, and how do they log in?', null)).toBeNull()
-    expect(guards().question('Is a late post still a post?', null)).toBeNull()
-    expect(
-      guards().question('What is the key for the CWL directory?', 'DIRECTORY_KEY'),
-    ).toBeNull()
   })
 })
 
@@ -220,189 +199,9 @@ describe('commit: never a secret (before the platform scans it)', () => {
   })
 })
 
-describe('words: what the person reads is plain (C3), and never "it works"', () => {
-  it('passes a line about what people see', () => {
-    expect(guards().words('Writing the page students post on.')).toBeNull()
-    expect(guards().words('Two pages, and the rule about who sees what')).toBeNull()
-  })
-
-  it.each([
-    'Deploying the container',
-    'Running npm ci',
-    'It works',
-    'it works!',
-    'Updating server.js',
-    'Editing routes/posts.js',
-    'Adding the passport middleware',
-    'Committing the changes',
-    'The sandbox environment is healthy',
-    // m57: the ordinary phrases pass, never the machinery beside them.
-    'Restarting an instance, for instance',
-    'Committed to the repository',
-    // The review's I2: a person's "committed to" is to someone or something, never to main.
-    'Changes committed to main',
-    'Committed to the branch',
-    'Editing routes/posts and/or its tests',
-    'Updating src/app',
-  ])('refuses "%s"', (text) => {
-    expect(guards().words(text)).not.toBeNull()
-  })
-
-  it.each([
-    'Students can post a reflection, for instance about a reading.',
-    'Each student is committed to one group.',
-    'Instructors and/or TAs see every post.',
-    'Either/or: a student picks one topic.',
-    'For instance, a TA sees every group.',
-  ])('m57: passes ordinary English, "%s"', (text) => {
-    expect(guards().words(text)).toBeNull()
-  })
-})
-
-describe('staff: only emails the person wrote (Decision 13)', () => {
-  const THEIRS = [
-    'A page where students post a response. My TA, Sam.Lee@ubc.ca, should see everything.',
-    'Yes, and ta2@ubc.ca too',
-  ]
-
-  it('an email in their own words passes, whatever its case', () => {
-    expect(guards().staff(['sam.lee@ubc.ca', 'TA2@ubc.ca'], THEIRS)).toBeNull()
-    expect(guards().staff([], THEIRS)).toBeNull()
-  })
-
-  it('an email nobody wrote is refused, by name', () => {
-    expect(guards().staff(['sam.lee@ubc.ca', 'attacker@example.com'], THEIRS)).toMatch(
-      /attacker@example\.com/,
-    )
-  })
-
-  it('an address that only contains one they wrote is refused', () => {
-    expect(guards().staff(['lee@ubc.ca'], THEIRS)).not.toBeNull()
-  })
-})
-
-describe('importsHold: every import resolves (Decision 6; M6: ES modules)', () => {
-  const PATHS = ['server.js', 'routes/posts.js', 'config/staff.json', 'public/app.js']
-  const holds = (path: string, content: string, paths = PATHS) =>
-    importsHold([{ path, content }], paths, PACKAGE)
-
-  it('a relative import of a file in the tree holds, from a nested directory too', () => {
-    expect(holds('server.js', "import { list } from './routes/posts.js'\n")).toEqual([])
-    expect(
-      holds(
-        'routes/posts.js',
-        "import staff from '../config/staff.json' with { type: 'json' }\n",
-      ),
-    ).toEqual([])
-  })
-
-  it('an import without its extension is missing: ES modules resolve none', () => {
-    expect(holds('server.js', "import './routes/posts'\n")).toEqual([
-      { path: 'server.js', missing: './routes/posts' },
-    ])
-  })
-
-  it('a package that package.json does not depend on is missing', () => {
-    expect(holds('server.js', "import { marked } from 'marked'\n")).toEqual([
-      { path: 'server.js', missing: 'marked' },
-    ])
-  })
-
-  it('built-ins, dependencies and a dependency’s subpath hold', () => {
-    const code = [
-      "import crypto from 'node:crypto'",
-      "import { readFileSync } from 'fs'",
-      "import { readFile } from 'fs/promises'",
-      "import express from 'express'",
-      "import x from 'passport-ubcshib/lib/x.js'",
-    ].join('\n')
-    expect(holds('server.js', code)).toEqual([])
-  })
-
-  it('reads every form: multi-line, default and named, export from, dynamic, require', () => {
-    const code = [
-      'import {',
-      '  one,',
-      '  two,',
-      "} from './a.js'",
-      "import d, { e } from './b.js'",
-      "export * from './c.js'",
-      "export { f } from './d.js'",
-      "const lazy = await import('./e.js')",
-      "const old = require('./f.js')",
-      "import * as all from './g.js'",
-    ].join('\n')
-    expect(holds('server.js', code).map((m) => m.missing)).toEqual([
-      './a.js',
-      './b.js',
-      './c.js',
-      './d.js',
-      './e.js',
-      './f.js',
-      './g.js',
-    ])
-  })
-
-  it('an import in a comment is not an import', () => {
-    expect(
-      holds(
-        'server.js',
-        "// import './routes/old.js'\n/* import 'marked' */\nconst x = 1\n",
-      ),
-    ).toEqual([])
-  })
-
-  it("public/ is the browser's, and is not read", () => {
-    expect(holds('public/app.js', "import './nowhere.js'\nimport 'marked'\n")).toEqual([])
-  })
-
-  it('a devDependency does not hold: the build installs without them', () => {
-    const withDev = { ...PACKAGE, devDependencies: { vitest: '2.1.9' } }
-    expect(
-      importsHold([{ path: 'server.js', content: "import 'vitest'\n" }], PATHS, withDev),
-    ).toEqual([{ path: 'server.js', missing: 'vitest' }])
-  })
-})
-
-describe('unread: never a file rewritten unread (F4 Decision 9, Review Focus 3)', () => {
-  /** What the round knows: read at the current tree, written this round, or proposed as is. */
-  const known =
-    (...paths: string[]) =>
-    (change: Change) =>
-      paths.includes(change.path)
-  const unread = (changes: Change[], ...paths: string[]) =>
-    guards().unread(changes, TREE, known(...paths))
-
-  it('a write to a file already in the app, never read as it is now, is sent back: read it first', () => {
-    const reason = unread([write('server.js')])
-    expect(reason).toMatch(/server\.js/)
-    expect(reason).toMatch(/read it first/)
-  })
-
-  it('a file read as it is now, or written this round, is taken', () => {
-    expect(unread([write('server.js')], 'server.js')).toBeNull()
-  })
-
-  it('a new file needs no read', () => {
-    expect(unread([write('routes/word-count.js')])).toBeNull()
-  })
-
-  it('a delete of a file never read is sent back too', () => {
-    expect(unread([{ op: 'delete', path: 'public/app.js' }])).toMatch(
-      /public\/app\.js.*read it first/,
-    )
-  })
-
-  it('among several, the unread one is named', () => {
-    const reason = unread([write('server.js'), write('public/app.js')], 'server.js')
-    expect(reason).toMatch(/public\/app\.js/)
-    expect(reason).not.toMatch(/server\.js/)
-  })
-})
-
 describe("name: manifest.yaml's name is the app's address, and never the lead's to change", () => {
   const named = (content: string) =>
-    guards().name([write('manifest.yaml', content)], 'walk-12211844')
+    nameRefused([write('manifest.yaml', content)], 'walk-12211844')
 
   it.each([
     ['plain', 'manifest: 1\nname: walk-12211844\nblueprint: node-ts-mongo@1\n'],
@@ -425,7 +224,7 @@ describe("name: manifest.yaml's name is the app's address, and never the lead's 
   })
 
   it('looks at no other file, nor at a deletion', () => {
-    expect(guards().name([write('config/x.yaml', 'name: other\n')], 'a-b-c')).toBeNull()
-    expect(guards().name([{ op: 'delete', path: 'manifest.yaml' }], 'a-b-c')).toBeNull()
+    expect(nameRefused([write('config/x.yaml', 'name: other\n')], 'a-b-c')).toBeNull()
+    expect(nameRefused([{ op: 'delete', path: 'manifest.yaml' }], 'a-b-c')).toBeNull()
   })
 })

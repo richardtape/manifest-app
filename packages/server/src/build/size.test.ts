@@ -6,9 +6,6 @@ import { expect, it } from 'vitest'
 /** No source file in these folders is over 400 lines, and no test file over 800. */
 const SOURCE = fileURLToPath(new URL('..', import.meta.url))
 
-/** Still over 400 lines: an entry goes as soon as its file is short enough. */
-const STILL_TO_SPLIT: string[] = []
-
 /** The .ts files under these folders, however deep; a folder that is not there has none. */
 const filesIn = (...folders: string[]) =>
   folders
@@ -60,18 +57,13 @@ const cycleOf = (file: string) => {
   return null
 }
 
-it.each(sourcesIn('build', 'builders').filter((file) => !STILL_TO_SPLIT.includes(file)))(
-  '%s is at most 400 lines',
-  (file) => expect(linesOf(file)).toBeLessThanOrEqual(400),
+it.each(sourcesIn('build', 'builders'))('%s is at most 400 lines', (file) =>
+  expect(linesOf(file)).toBeLessThanOrEqual(400),
 )
 
 it.each(testsIn('build', 'builders'))('%s is at most 800 lines', (file) =>
   expect(linesOf(file)).toBeLessThanOrEqual(800),
 )
-
-it('nothing in the list is short enough to leave it', () => {
-  expect(STILL_TO_SPLIT.filter((file) => linesOf(file) <= 400)).toEqual([])
-})
 
 it('no file in build/ or builders/ is in an import cycle', () => {
   const cycles = sourcesIn('build', 'builders').flatMap(

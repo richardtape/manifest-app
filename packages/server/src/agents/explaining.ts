@@ -1,5 +1,5 @@
 import { z } from 'zod/v4'
-import { guards } from '../build/guards.js'
+import { wordsRefused } from '../build/checks/words.js'
 import { defineAgent } from '../runtime/agent.js'
 
 /**
@@ -45,8 +45,7 @@ const plain = (failure: Failure) => {
   const names = namesIn(failure.words).map((n) => n.toLowerCase())
   return ({ note, sentence }: z.infer<typeof Explained>): string | null => {
     const both = `${note} ${sentence}`
-    const words = guards()
-    const machine = words.words(note) ?? words.words(sentence)
+    const machine = wordsRefused(note) ?? wordsRefused(sentence)
     if (machine !== null) return machine
     if (/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/.test(both)) return 'a code'
     const lower = both.toLowerCase()

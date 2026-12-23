@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { guards } from '../build/guards.js'
-import { leadMoves } from '../build/moves.js'
-import { walkthroughModel } from '../model/walkthrough.js'
-import { askAgent } from '../runtime/agent.js'
-import { run, type RunState } from '../runtime/run.js'
-import { storeTrace } from '../runtime/trace.js'
-import { openStore } from '../store/db.js'
+import { explaining } from '../../agents/explaining.js'
+import { wordsRefused } from '../../build/checks/words.js'
+import { walkthroughModel } from '../../model/walkthrough.js'
+import { askAgent } from '../../runtime/agent.js'
+import { storeTrace } from '../../runtime/trace.js'
+import { openStore } from '../../store/db.js'
 import { cwl, type CwlBrief } from './cwl.js'
-import { explaining } from './explaining.js'
-import { VIEW_CAP, lead } from './lead.js'
-import { roundContext } from './building.testing.js'
+import { lead } from './lead.js'
+import { run, type RunState } from './loop.js'
+import { leadMoves } from './moves/index.js'
+import { roundContext } from './ours.testing.js'
+import { VIEW_CAP } from './view.js'
 
 describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => {
   it('its lead reads, commits and is done, through the same schema and guards, in one run', async () => {
@@ -156,6 +157,6 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       what: 'build',
       words: ['x'],
     })
-    expect(guards().words(`${said.note} ${said.sentence}`)).toBeNull()
+    expect(wordsRefused(`${said.note} ${said.sentence}`)).toBeNull()
   })
 })

@@ -1,12 +1,11 @@
-import { cwl } from '../../agents/cwl.js'
-import { CAPABLE_VIEW_CAP, lead, VIEW_CAP, type LeadView } from '../../agents/lead.js'
-import { leadMoves, type RoundContext } from '../../build/moves.js'
 import { ModelError } from '../../model/client.js'
 import { packagesOf, withGuides } from '../../platform/optional.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { askAgent } from '../../runtime/agent.js'
-import { run, type Stop } from '../../runtime/run.js'
 import type { Builder, Desk, Instruction, Job, Went, Working } from '../builder.js'
+import { cwl } from './cwl.js'
+import { lead } from './lead.js'
+import { run, type Stop } from './loop.js'
 import {
   forgetFiles,
   forgetPlan,
@@ -17,6 +16,9 @@ import {
   wroteFiles,
   type Memory,
 } from './memory.js'
+import type { RoundContext } from './moves/context.js'
+import { leadMoves } from './moves/index.js'
+import { CAPABLE_VIEW_CAP, VIEW_CAP, type LeadView } from './view.js'
 
 /** Decision 9: 40 moves a step. */
 const MAX_MOVES = 40

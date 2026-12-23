@@ -1,12 +1,13 @@
-import type { Desk } from '../builders/builder.js'
-import { desks } from '../build/desk.js'
-import { leadMoves, type RoundContext } from '../build/moves.js'
-import type { Rounding } from '../build/round/context.js'
-import { detail, liveOf, newRun } from '../build/round/live.js'
-import type { Members } from '../platform/members.js'
-import type { Change, Source } from '../platform/source.js'
-import type { AskedQuestion, Conversation, Store } from '../store/db.js'
+import { desks } from '../../build/desk.js'
+import type { Rounding } from '../../build/round/context.js'
+import { detail, liveOf, newRun } from '../../build/round/live.js'
+import type { Members } from '../../platform/members.js'
+import type { Change, Source } from '../../platform/source.js'
+import type { AskedQuestion, Conversation, Store } from '../../store/db.js'
+import type { Desk } from '../builder.js'
 import type { CwlBrief } from './cwl.js'
+import type { RoundContext } from './moves/context.js'
+import { leadMoves } from './moves/index.js'
 
 /**
  * F3 TASK 7: THE LEAD, THE CWL SPECIALIST AND THE EXPLAINING AGENT, and the lead's five moves

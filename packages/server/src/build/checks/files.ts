@@ -3,6 +3,12 @@ import { STORIES_FILE } from '../../platform/authoring.js'
 import { sameDependencies } from '../../platform/optional.js'
 import type { Change } from '../../platform/source.js'
 
+/**
+ * THE LEAD'S GUARDS (F3 Task 6; Review Focus 1), OpenAI's tool input guardrails: a reason to
+ * send a move back, or null. Each runs before any request, and its reason is what the lead is
+ * told. A reason never repeats a secret it found.
+ */
+
 const OUTSIDE =
   "a path outside the app's own files: relative, with no '..', no leading '/', no backslash, and nothing inside .git"
 const BUILD =

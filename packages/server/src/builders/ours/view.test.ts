@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CAPABLE_VIEW_CAP,
-  CHANGE_PARAGRAPH,
-  LEAD_PROMPT,
-  VIEW_CAP,
-  lead,
-  type LeadView,
-} from './lead.js'
-import { partsOf } from './parts.js'
-import { FILES } from './building.testing.js'
+import { partsOf } from '../../agents/parts.js'
+import { lead } from './lead.js'
+import { FILES } from './ours.testing.js'
+import { CHANGE_PARAGRAPH, LEAD_PROMPT } from './prompt.js'
+import { CAPABLE_VIEW_CAP, VIEW_CAP, type LeadView } from './view.js'
 
 describe("the lead's view (Decision 3)", () => {
   const view = (files: { path: string; content: string }[]): LeadView => ({

@@ -1,5 +1,5 @@
 import { z } from 'zod/v4'
-import type { Stop } from './run.js'
+import type { Stop } from './loop.js'
 
 /** What a move did, as the lead will be told it on its next move. */
 export interface MoveResult {

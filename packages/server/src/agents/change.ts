@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
-import { guards } from '../build/guards.js'
+import { wordsRefused } from '../build/checks/words.js'
 import { ModelError, type Check, type Message, type Model } from '../model/client.js'
 import { alreadyKnown, gist, WHAT_WE_KNOW } from './asking.js'
 import {
@@ -133,7 +133,6 @@ function checkedAgainst(
   list: Story[] | null,
   before: number,
 ): Check<Answer> {
-  const words = guards().words
   const asked = new Set(settled.map(gist))
   return (answer) => {
     const form = checked(answer)
@@ -141,7 +140,7 @@ function checkedAgainst(
     const title = answer.title.trim()
     if (/[\r\n]/.test(answer.title) || title === '') return 'a title that is not one line'
     if (ADDRESS_LIKE.test(title)) return 'a title that reads like an address'
-    const said = words(title)
+    const said = wordsRefused(title)
     if (said !== null) return `the title: ${said}`
     for (const { ask } of answer.onlyYouKnow) {
       if (/[\r\n]/.test(ask)) return 'a question with an answer written into it'
@@ -190,7 +189,7 @@ function printedPart({ lines, failure }: { lines: string[]; failure: string | nu
   ].join('\n')
 }
 
-/** Said before they agree to it, for the commit that would do it is refused (`moves.ts`). */
+/** Said before they agree to it, for the commit that would do it is refused (`checks/staff.ts`). */
 const OWNERS_STAY =
   'We can\'t take an owner off this app yet; a helper, we can. If they ask for that, promise it in no part, plan the rest, and say in "assumed", in plain words, that we can\'t do it yet.'
 

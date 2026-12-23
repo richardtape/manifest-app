@@ -1,7 +1,7 @@
 import { TOPICS } from '../agents/asking.js'
 import { slugOf } from '../agents/naming.js'
 import { puidsIn } from '../build/checks/staff.js'
-import { guards } from '../build/guards.js'
+import { wordsRefused } from '../build/checks/words.js'
 import { answered, type Message, type Model } from './client.js'
 
 /**
@@ -212,8 +212,7 @@ function change(user: string): unknown {
   const cut = plain.length <= 60 ? plain : plain.slice(0, plain.lastIndexOf(' ', 60))
   // The first of the instructor's own lines, when the app has a list.
   const line = /^- (S\d+) \(you\): (.+?)\.?$/m.exec(user)
-  const title =
-    guards().words(cut) === null && !/^\S+-\S+$/.test(cut) ? cut : 'Your change'
+  const title = wordsRefused(cut) === null && !/^\S+-\S+$/.test(cut) ? cut : 'Your change'
   return {
     storyChanges:
       line === null

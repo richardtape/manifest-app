@@ -1,8 +1,8 @@
 import { z } from 'zod/v4'
-import { emailsIn, puidsIn, STAFF_FILE } from '../build/checks/staff.js'
-import { CHANGE } from '../build/moves.js'
-import type { Change } from '../platform/source.js'
-import { defineAgent } from '../runtime/agent.js'
+import { emailsIn, puidsIn, STAFF_FILE } from '../../build/checks/staff.js'
+import type { Change } from '../../platform/source.js'
+import { defineAgent } from '../../runtime/agent.js'
+import { CHANGE } from './moves/commit.js'
 
 /**
  * THE CWL SPECIALIST (F3; agents.md rule 2): proposes, never acts. It is given the plan's who

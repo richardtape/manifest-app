@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { ModelError } from '../model/client.js'
-import { scripted } from '../model/scripted.js'
-import type { Change } from '../platform/source.js'
-import { askAgent } from '../runtime/agent.js'
+import { ModelError } from '../../model/client.js'
+import { scripted } from '../../model/scripted.js'
+import type { Change } from '../../platform/source.js'
+import { askAgent } from '../../runtime/agent.js'
 import { cwl, type CwlBrief } from './cwl.js'
-import { FILES } from './building.testing.js'
+import { FILES } from './ours.testing.js'
 
 describe('the CWL specialist (Decision 13)', () => {
   const brief: CwlBrief = {
