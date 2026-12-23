@@ -64,6 +64,11 @@
 - **What the proxy passes on (Task 3):** only the request fields it knows, no `x-litellm` header of pi's, and an image only as a `data:` address, so that nothing pi writes makes the gateway fetch an address.
 - **How the proxy reads the app's `manifest.yaml` (Tasks 3, 5):** `/workspace` is a volume of the agent's container, and the proxy has it read-only. It never follows a link there, and never says what it read.
 - **Copies kept (Tasks 7, 8):** `/job/brief.md` and the starting files of the chapter page and of Live Poll, before their containers go, for the sandbox spike (`mani-room`).
+- **Memory and processes (Task 5):** 4 GB for each `agent`, 512 MB for each `mongo`, two at once at most: this needs Docker at 12 GB, which Rich is setting (it had 7.75 for everybody). 1,024 processes, not 512: about 20 open pages of Chromium fill 512, and then pi's shell can start nothing (`mani-room`, measured 2026-12-23). `SYSTEM.md` has pi close the pages it opens.
+- **A dropped `docker exec` leaves its program running** when that does not read its input, even with an init (`mani-room`, measured). So Stop, and a new leg, end what is left by its name inside the container, and look that it is gone (Tasks 5, 6).
+- **`PiEvents.ask` (Task 4)** answers what `Desk.ask` does, `{ goOnWith } | 'wait' | { refused }`, and not a string: pi must be told which.
+- **The cost of an answer** is null when the gateway sends none, as it did for streamed answers in the trial. The session's own cap, held by the gateway, is what keeps the 5 USD.
+- **Quiet (Task 6)** counts the building model's lines alone, and looks at pi's own events too: the proxy says a line only when an answer ends.
 - **The 400 and 800 lines** are held in `build/` and `builders/`, as the test holds them.
 
 ## Review Focus
@@ -172,7 +177,7 @@ From the trial's `kit/manifest-pi-signin`, `kit/image`, `kit/proxy`, `kit/tools`
 **Interfaces — Produces:**
 ```ts
 export interface Pipe { write(line: string): void; lines: AsyncIterable<string>; closed: Promise<number | null>; end(): void }
-export interface PiEvents { say(line: string): string | null; ask(question: string, fallback: string | null, secret: string | null): Promise<string>; busy(): void }   // `say`: null, or why it was not said
+export interface PiEvents { say(line: string): string | null; ask(question: string, fallback: string | null, secret: string | null): Promise<{ goOnWith: string } | 'wait' | { refused: string }>; busy(): void }   // `say`: null, or why it was not said
 export function talk(pipe: Pipe, events: PiEvents): {
   prompt(text: string): Promise<{ ended: 'settled' | 'error' | 'closed'; last: string | null; error: string | null }>
   steer(text: string): Promise<boolean>       // a message while it works; false: it had already finished
@@ -210,7 +215,7 @@ export function workspace(place: Place, run: string): {
 ```
 - **`changes()` writes `https://registry.npmjs.org/` for the mirror's address at the start of each `resolved` in `package-lock.json`**, and touches no other address, so that `packagesRefused` still refuses any other host. Without it, every package pi adds is refused.
 - **Nothing outside `builders/pi/place.ts` knows of Docker.** Step 3's sandbox is another `Place`.
-- `agent` runs as a user that is not root, with `--cap-drop ALL`, `--security-opt no-new-privileges`, 4 GB, 2 CPUs, 512 processes and an init, on the default bridge, so that no Docker network is made. `proxy` and `mongo` share its network. No folder of the laptop is mounted. The key goes to the proxy on its standard input, never on a command line.
+- `agent` runs as a user that is not root, with `--cap-drop ALL`, `--security-opt no-new-privileges`, 4 GB, 2 CPUs, 1,024 processes and an init, on the default bridge, so that no Docker network is made. `proxy` and `mongo` share its network. No folder of the laptop is mounted. The key goes to the proxy on its standard input, never on a command line.
 - **At most two at once.** A third waits, as an app waits its turn on the line.
 
 - [ ] **Step 1: Failing tests** with a pretend `docker`: the exact arguments; no key in any of them; Docker away or no image gives `MODEL_UNREACHABLE`'s wait, in the page's own words for it, tried again by itself, and is no failure of the app (Review Focus 1).
