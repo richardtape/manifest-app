@@ -1,5 +1,6 @@
 import type { BuildStep } from '../api/progress.js'
 import { leadMoves } from '../build/moves.js'
+import type { Changed, Fix } from '../build/round/piece.js'
 import { LIVE_PACKAGE, SIGNIN_PACKAGE } from '../platform/optional.js'
 import type { Change } from '../platform/source.js'
 import { defineAgent } from '../runtime/agent.js'
@@ -57,53 +58,8 @@ export interface LeadView {
   settled: boolean
   /** This round's questions, and what we went on with: null while it waits for their answer. */
   asked: { ask: string; wentWith: string | null }[]
-  /**
-   * F4: the agreed change: their words, and the plan's parts that changed, as they now read; m167:
-   * from *[Take it out]*, the attribute it stops asking UBC for, by its name (else null). `lines`:
-   * the lines of docs/stories.md it altered, as they now read, and those it took out.
-   */
-  change: {
-    asked: string[]
-    parts: string[]
-    lines: string[]
-    attribute: string | null
-  } | null
-  /**
-   * F4: a fix of ours, when the app did not start on the trying-out address, or (F5 Decision 13)
-   * on the live address: what the platform recorded there, or none, and why (`high`: the record of
-   * an app whose data is `high` or `very-high` is the person's alone).
-   */
-  fix: {
-    environment: 'staging' | 'production'
-    incident: {
-      exitReason: string
-      failedCheck: string
-      logTail: string
-      prompt: string
-      diffSinceHealthy: string
-    } | null
-    unread: 'high' | 'missing' | null
-    /**
-     * F5 Task 7: a dry run on the live setup that signed nobody in, as the page read it: what the
-     * app answered at its sign-in address (null when no sign-in completed), and the details asked
-     * for and carried. No incident: it left none. Null for an incident's fix.
-     */
-    dryRun: {
-      signInStatus: number | null
-      attributesReleased: string[]
-      attributesAsked: string[]
-    } | null
-    /**
-     * F6 Decision 9: the live address stopped answering between these two moments, by our own
-     * watch. No incident: the platform did not see it (FE-4). Null for any other fix.
-     */
-    outage: { from: string; to: string } | null
-    /**
-     * M280: a test with everyone at once on the trying-out address that didn't keep up: the platform's reason, in its
-     * words. No incident: it left none. Null for any other fix.
-     */
-    loadRehearsal: { reason: string } | null
-  } | null
+  change: Changed | null
+  fix: Fix | null
 }
 
 export type LeadMove =

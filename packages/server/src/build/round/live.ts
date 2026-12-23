@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import type { LeadView } from '../../agents/lead.js'
 import { NO_DETAIL } from '../../api/round-state.js'
 import type { Model } from '../../model/client.js'
 import type { Guided } from '../../platform/optional.js'
@@ -7,6 +6,7 @@ import type { Sandbox } from '../../platform/releases.js'
 import type { Change } from '../../platform/source.js'
 import type { Watch } from '../../platform/stream.js'
 import type { Conversation, Run, RunDetail, Store } from '../../store/db.js'
+import type { Changed, Fix } from './piece.js'
 
 /** What the round holds in memory for one conversation: its key and token never leave here. */
 export interface Live {
@@ -64,8 +64,8 @@ export interface Live {
    */
   known: Set<string>
   /** F4: the agreed change, or the fix, as the lead's view carries it; read once a leg. */
-  change: LeadView['change']
-  fix: LeadView['fix']
+  change: Changed | null
+  fix: Fix | null
   /**
    * FE-36: the model we were using when the platform withdrew the session. The next session
    * carries on by itself if it still lists that model, and asks them first if not (Rich).

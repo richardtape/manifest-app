@@ -1,0 +1,244 @@
+import { ModelError, modelFor as mostCapable, type Answered } from '../model/client.js'
+import { answerEntry, cutShortEntry } from '../runtime/trace.js'
+import { SETTLE_MS } from './rounds.js'
+import type { Rounding } from './round/context.js'
+import { needs, type Ending } from './round/endings.js'
+import { detail, type Live } from './round/live.js'
+
+/** Rich's $2 a piece of work, on a clock of 240 minutes (Decision 9; M1 took both). */
+export const SESSION = { capUsd: 2, durationMinutes: 240 }
+/** Decision 14: spend lands a few seconds after a call. */
+const COST_EVERY_MS = 5_000
+/** A session with less than this left is not one to start a try on. */
+const SESSION_LEFT_MS = 15 * 60_000
+
+/** The session a round's models answer on, and what it costs. */
+export function modelSessions(r: Rounding) {
+  const { deps, waits, lives, current, gone, save, say, traced, record, call } = r
+  const { store, sessions } = deps
+
+  /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
+  async function refreshCost(live: Live, force = false) {
+    // m58 (the review's I1): a round forgotten here and carried on since is another's to save; this
+    // one's run is stale, and saving it would undo the new leg's.
+    const now = lives.get(live.conversation.id)
+    if (now !== undefined && now !== live) return
+    const at = deps.now().getTime()
+    if (!force && at - live.costAt < COST_EVERY_MS) return
+    live.costAt = at
+    try {
+      const [listed, budget] = await Promise.all([
+        sessions.list(live.token, live.projectId),
+        sessions.budget(live.token),
+      ])
+      const ours = new Set(
+        store.listRuns(live.conversation.id).flatMap((r) => r.sessionIds),
+      )
+      const spent = listed.filter((session) => ours.has(session.id))
+      detail(live).cost = {
+        conversationUsd: spent.some((session) => session.spentUsd === null)
+          ? null
+          : spent.reduce((sum, session) => sum + (session.spentUsd ?? 0), 0),
+        monthLeftUsd: budget.remainingUsd,
+        resetsAt: budget.resetsAt,
+      }
+      save(live)
+    } catch {
+      // The cost line keeps what it last knew.
+    }
+  }
+
+  /** The gateway began to answer: Decision 4's one line, said before the first word, once a round. */
+  function answering(live: Live, { fallback }: { fallback: boolean }) {
+    working(live)
+    if (fallback) sayFallback(live)
+  }
+
+  /** Decision 4's one line, once a round. */
+  function sayFallback(live: Live) {
+    const d = detail(live)
+    if (d.fallbackSaid) return
+    d.fallbackSaid = true
+    say(live, 'we', { kind: 'fallback', round: live.run.round })
+    save(live)
+  }
+
+  /** Our own try got through: what was the wait is the round at work again. */
+  function working(live: Live) {
+    if (!live.trying || live.stopped) return
+    live.trying = false
+    const d = detail(live)
+    d.needs = null
+    d.reference = null
+    live.run.status = 'working'
+    save(live)
+  }
+
+  /** Each answer paid for: the trace's, and the cost; and a model answers whole, so none is away. */
+  function heard(live: Live, answer: Answered) {
+    detail(live).away = null
+    traced(live, answerEntry(live.agent, live.run.model ?? '', answer))
+    void refreshCost(live)
+  }
+
+  /**
+   * AN ANSWER CUT SHORT (F5 Decision 14): the trace says how much came and why it ended, never
+   * what; the gateway bills what it streamed (S1: M2), so the cost is read again. A stream broken
+   * mid-answer is one too (minors m35).
+   */
+  function stalled(live: Live, error: ModelError) {
+    const entry = cutShortEntry(live.agent, live.run.model ?? '', error)
+    if (entry === null) return
+    traced(live, entry)
+    void refreshCost(live, true)
+    // Minors m36: that read can come before the gateway settles the spend, so once more after it,
+    // for the line the person reads while it waits on them; never for a round that is gone.
+    const later = setTimeout(() => {
+      try {
+        if (!gone(live)) void refreshCost(live, true)
+      } catch {
+        // The store closed meanwhile (a test's end, a shutdown): nothing to read it for.
+      }
+    }, waits.settleMs ?? SETTLE_MS)
+    later.unref()
+  }
+
+  async function endSession(live: Live) {
+    // m60: Stop never pays for an answer it no longer wants: one still streaming is cut.
+    live.cut?.abort()
+    live.cut = null
+    const session = live.session
+    if (session === null) return
+    live.session = null
+    live.ended.add(session.id)
+    await call(live, 'endAgentSession', session.id, () =>
+      sessions.end(live.token, session.id),
+    ).catch(() => undefined)
+  }
+
+  /** The session a leg works on: the one it has, or another. */
+  async function start(live: Live): Promise<Ending | null> {
+    const d = detail(live)
+    // A try of our own may come hours after its session began. One about to end is renewed for what is
+    // left of its $2, never asked about: they were told they need press nothing. What is left is kept
+    // with the round before the old one ends, since the next may take more than one try to start.
+    const old = live.session
+    if (
+      live.trying &&
+      old !== null &&
+      deps.now().getTime() - old.startedAt >
+        SESSION.durationMinutes * 60_000 - SESSION_LEFT_MS
+    ) {
+      const listed = await sessions.list(live.token, live.projectId)
+      const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
+      // Not said is not nothing: the wait goes on, and the next try asks again.
+      if (spentUsd === null)
+        return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
+      const left = old.capUsd - spentUsd
+      if (left <= 0)
+        return needs({ kind: 'checkpoint', capUsd: SESSION.capUsd, monthLeftUsd: null })
+      d.capLeftUsd = left
+      store.saveRun(live.run)
+      await endSession(live)
+    }
+    if (live.session === null) {
+      // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
+      for (const id of live.run.sessionIds)
+        if (!live.ended.has(id)) {
+          live.ended.add(id)
+          await call(live, 'endAgentSession', id, () =>
+            sessions.end(live.token, id),
+          ).catch(() => undefined)
+        }
+      const capUsd = d.capLeftUsd ?? SESSION.capUsd
+      const budget = await sessions.budget(live.token)
+      if (budget.remainingUsd !== null && budget.remainingUsd <= 0)
+        return needs(
+          { kind: 'month', resetsAt: budget.resetsAt },
+          'MODEL_BUDGET_EXHAUSTED',
+        )
+      const started = await sessions.start(
+        live.token,
+        live.projectId,
+        current(live).title.slice(0, 64),
+        { ...SESSION, capUsd },
+      )
+      record(live, 'startAgentSession', started.sessionId, null)
+      live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
+      const name = mostCapable(started.models)
+      if (name === undefined) {
+        live.ended.add(started.sessionId)
+        await call(live, 'endAgentSession', started.sessionId, () =>
+          sessions.end(live.token, started.sessionId),
+        ).catch(() => undefined)
+        // MINORS m140: none of the models we build with, offered by the app's session: Manifest's
+        // to put right, as A1's PLAN_MODEL_NONE is the plan's; no administrator holds it.
+        return needs({ kind: 'refused', code: 'BUILD_MODEL_NONE' }, 'BUILD_MODEL_NONE')
+      }
+      if (live.renewing !== null) {
+        if (name !== live.renewing) {
+          // The model we were using is gone (Rich: stop and ask first). Nothing was spent on it.
+          live.ended.add(started.sessionId)
+          await call(live, 'endAgentSession', started.sessionId, () =>
+            sessions.end(live.token, started.sessionId),
+          ).catch(() => undefined)
+          return needs({ kind: 'withdrawn' })
+        }
+        say(live, 'we', { kind: 'carried', round: live.run.round })
+      }
+      live.run.model = name
+      // RICH, 2026-09-28: a session that offers neither the capable model nor default-chat (the
+      // platform's floor for an app at high or above, UBC's U1) is built on the on-campus model. We
+      // carry on with it, and say so once in the conversation.
+      if (
+        name === 'default-chat-onprem' &&
+        !store
+          .listMessages(live.conversation.id)
+          .some((m) => (m.body as { kind?: string }).kind === 'campus')
+      )
+        say(live, 'we', { kind: 'campus', round: live.run.round })
+      // The slower model: known already from someone's last answer, so said before this round's first,
+      // which is a minute away. Only when the lead is what comes next: a build asks no model.
+      if (live.run.step === 'pages' && deps.fellBack?.(name) === true) sayFallback(live)
+      const cut = new AbortController()
+      live.cut = cut
+      const model = deps.modelFor(
+        { key: started.key, baseUrl: started.baseUrl, model: name },
+        (answer) => heard(live, answer),
+        cut.signal,
+        (began) => answering(live, began),
+      )
+      live.session = {
+        id: started.sessionId,
+        startedAt: deps.now().getTime(),
+        capUsd,
+        model: {
+          complete(agent, schema, messages, check) {
+            live.agent = agent
+            return model
+              .complete(agent, schema, messages, check)
+              .catch((error: unknown) => {
+                if (
+                  error instanceof ModelError &&
+                  (error.code === 'MODEL_STALLED' ||
+                    error.code === 'MODEL_TOO_LONG' ||
+                    error.code === 'MODEL_UNREACHABLE')
+                )
+                  stalled(live, error)
+                // Kept here for every agent: the lead, the specialist and the explaining agent
+                // carry on past it, so no problem would say why.
+                if (error instanceof ModelError && error.reason !== null)
+                  traced(live, { kind: 'answer', agent, refused: error.reason })
+                throw error
+              })
+          },
+        },
+      }
+      d.capLeftUsd = null
+      save(live)
+    }
+    return null
+  }
+
+  return { start, end: endSession, refreshCost, working }
+}
