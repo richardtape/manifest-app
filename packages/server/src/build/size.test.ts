@@ -38,3 +38,8 @@ it.each(testsIn('build', 'builders'))('%s is at most 800 lines', (file) =>
 it('nothing in the list is short enough to leave it', () => {
   expect(STILL_TO_SPLIT.filter((file) => linesOf(file) <= 400)).toEqual([])
 })
+
+it('finds the files it is meant to hold', () => {
+  expect(sourcesIn('build')).not.toEqual([])
+  expect(testsIn('build')).not.toEqual([])
+})

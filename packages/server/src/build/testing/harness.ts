@@ -22,6 +22,7 @@ import { harness, type H } from './fake.js'
  * resumed. Every dependency is a recording fake, the platform's events are driven by hand, and
  * the lead is scripted.
  */
+
 /** A conversation whose plan is agreed and committed: moment 5 is over. */
 export function agreed(h: H) {
   h.store.rememberPerson(ALICE)

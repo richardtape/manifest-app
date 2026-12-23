@@ -15,6 +15,7 @@ import {
   leadPrompts,
 } from './harness.js'
 
+/** docs/plan.md as F2 committed it: what round 1 reads from the tree. */
 export const TREE_PLAN = planMarkdown(PROJECT.name, PLAN, {
   late: 'It closes at the deadline.',
 })
