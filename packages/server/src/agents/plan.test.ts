@@ -882,3 +882,24 @@ describe('a rewritten Who gets in says nothing of signing in', () => {
     })
   })
 })
+
+describe('the honest sentence, written by the planner itself', () => {
+  const spaced = ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `
+
+  it.each([HONEST_WHO_GETS_IN, spaced])(
+    'drops that students need not sign in: "%s"',
+    async (whoGetsIn) => {
+      const model = scripted({
+        plan: [{ ...ANSWERED, whoGetsIn, studentsSignIn: false }],
+      })
+      expect(await writePlan(model, INPUT)).not.toHaveProperty('studentsSignIn')
+    },
+  )
+
+  it('keeps that they do', async () => {
+    const model = scripted({
+      plan: [{ ...ANSWERED, whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true }],
+    })
+    expect((await writePlan(model, INPUT)).studentsSignIn).toBe(true)
+  })
+})

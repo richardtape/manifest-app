@@ -952,3 +952,22 @@ describe('whether students sign in, as last agreed', () => {
     expect(change).not.toHaveProperty('studentsSignIn')
   })
 })
+
+describe('the honest sentence, written or kept by the change planner', () => {
+  it.each([HONEST_WHO_GETS_IN, ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `])(
+    'drops that students need not sign in: "%s"',
+    async (whoGetsIn) => {
+      const model = scripted({
+        change: [{ ...ANSWER, whoGetsIn, studentsSignIn: false }],
+      })
+      expect(await writeChange(model, INPUT)).not.toHaveProperty('studentsSignIn')
+    },
+  )
+
+  it('keeps that they do', async () => {
+    const model = scripted({
+      change: [{ ...ANSWER, whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true }],
+    })
+    expect((await writeChange(model, INPUT)).studentsSignIn).toBe(true)
+  })
+})

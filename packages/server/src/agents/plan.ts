@@ -218,13 +218,17 @@ export function honestWhoGetsIn(text: string): string {
 /**
  * THE ANSWER, HONEST ABOUT WHO GETS IN. Where FE-20 rewrote the row, what was said of students
  * signing in goes too: the honest sentence says anyone signs in, and the hand-over would contradict
- * itself. Both planners'.
+ * itself. So too where the planner wrote that sentence and answered that they need not. Both
+ * planners'.
  */
 export function honestly<T extends { whoGetsIn: string; studentsSignIn?: boolean }>(
   answer: T,
 ): T {
   const whoGetsIn = honestWhoGetsIn(answer.whoGetsIn)
-  if (whoGetsIn === answer.whoGetsIn) return answer
+  // The planner's own copy of that sentence contradicts a hand-over that asks no sign-in too.
+  const contradicted =
+    answer.studentsSignIn === false && plainly(whoGetsIn) === HONEST_WHO_GETS_IN
+  if (whoGetsIn === answer.whoGetsIn && !contradicted) return answer
   const plan = { ...answer, whoGetsIn }
   delete plan.studentsSignIn
   return plan
