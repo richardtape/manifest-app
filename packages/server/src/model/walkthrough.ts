@@ -224,8 +224,8 @@ function change(user: string): unknown {
     youSee: `${current.youSee} ${words}`,
     itKeeps: current.itKeeps,
     whoGetsIn: current.whoGetsIn,
-    // Never in what it is given: answered afresh, as the planner does.
-    studentsSignIn: PLAN.studentsSignIn,
+    // As last agreed, when it is told.
+    studentsSignIn: !user.includes('"studentsSignIn" is false'),
     ai: current.ai,
     assumed: current.assumed,
     onlyYouKnow: [],

@@ -523,12 +523,17 @@ export function registerPlan(
             : null
         begin()
         const read = text === null ? null : readPlanMarkdown(text)
+        // The file never says whether students sign in: the plan last agreed here does, if any.
+        const agreed = store.agreedPlanOn(project.id, conversation.personId) as
+          { studentsSignIn?: unknown } | undefined
+        const signIn = agreed?.studentsSignIn
         const change = await spending(token, () =>
           writeChange(planner, {
             current: read?.plan ?? null,
             currentText: text ?? '',
             settled: settledOf(read),
             asked: piece.asked,
+            ...(typeof signIn === 'boolean' ? { studentsSignIn: signIn } : {}),
             knowledge: knowledgePack,
             pieces,
             stories: list?.stories ?? null,

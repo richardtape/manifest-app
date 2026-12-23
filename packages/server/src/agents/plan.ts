@@ -154,7 +154,7 @@ export const DETAIL_IS = [
 
 /** What `studentsSignIn` says. The change planner's too. */
 export const SIGN_IN_IS =
-  'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true.'
+  'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true. If you are not sure, answer true.'
 
 const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
@@ -213,6 +213,21 @@ const plainly = (text: string) => text.replace(/\s+/g, ' ').trim()
 /** FE-20: a sign-in promised to one class becomes the honest sentence. */
 export function honestWhoGetsIn(text: string): string {
   return CLASS_ONLY.some((promise) => promise.test(text)) ? HONEST_WHO_GETS_IN : text
+}
+
+/**
+ * THE ANSWER, HONEST ABOUT WHO GETS IN. Where FE-20 rewrote the row, what was said of students
+ * signing in goes too: the honest sentence says anyone signs in, and the hand-over would contradict
+ * itself. Both planners'.
+ */
+export function honestly<T extends { whoGetsIn: string; studentsSignIn?: boolean }>(
+  answer: T,
+): T {
+  const whoGetsIn = honestWhoGetsIn(answer.whoGetsIn)
+  if (whoGetsIn === answer.whoGetsIn) return answer
+  const plan = { ...answer, whoGetsIn }
+  delete plan.studentsSignIn
+  return plan
 }
 
 /** The rows whose words differ from `before`'s: a mark is a promise to the person. */
@@ -340,11 +355,10 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   ]
   /** The rows marked are the rows whose words changed: a mark is a promise to the person. */
   const kept = <T extends Record<Row, string> & { pieces?: string[] }>(answer: T) => {
-    const plan = {
+    const plan = honestly<T & { pieces?: string[]; studentsSignIn?: boolean }>({
       ...answer,
       ...piecesNamed(pieces, answer.pieces),
-      whoGetsIn: honestWhoGetsIn(answer.whoGetsIn),
-    }
+    })
     const previous = input.previous
     return { ...plan, changed: previous === undefined ? [] : changedRows(plan, previous) }
   }

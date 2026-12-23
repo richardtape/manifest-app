@@ -1732,6 +1732,26 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     return { s, change, answer, model }
   }
 
+  it('a change’s planner is told whether students sign in, as last agreed on the app', async () => {
+    const model = scripted({ change: [CHANGE] })
+    const s = await setUp(model)
+    const built = changing(s)
+    s.store.savePlan(built.id, { ...PLAN, studentsSignIn: false, changed: [] })
+    s.store.addMessage(built.id, 'person', {
+      kind: 'agreed',
+      version: 1,
+      answers: {},
+      commitSha: 'abc123',
+      sent: true,
+    })
+    s.store.setState(built.id, 'built')
+    const change = changing(s)
+    await post(s, change.id, 'plan')
+    expect(model.calls[0]!.messages[1]!.content).toContain(
+      'as last agreed: "studentsSignIn" is false.',
+    )
+  })
+
   it('/plan writes the change on a session of its own, from docs/plan.md at the tree’s commit, and ends it: the changed parts marked, titled by the planner', async () => {
     const { s, change, answer, model } = await planned()
     expect(answer.status).toBe(202)

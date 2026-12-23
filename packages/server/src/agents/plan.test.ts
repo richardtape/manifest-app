@@ -845,7 +845,7 @@ describe('whether students must sign in (Rich: the hand-over says when they need
   it('every planner is told what it means', () => {
     for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT, CHANGE_PROMPT])
       expect(prompt).toContain(
-        'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true.',
+        'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true. If you are not sure, answer true.',
       )
   })
 
@@ -855,5 +855,30 @@ describe('whether students must sign in (Rich: the hand-over says when they need
     const written = planMarkdown('Reading', { ...old, studentsSignIn: false }, {})
     expect(written).toBe(planMarkdown('Reading', old, {}))
     expect(readPlanMarkdown(written)!.plan).not.toHaveProperty('studentsSignIn')
+  })
+})
+
+describe('a rewritten Who gets in says nothing of signing in', () => {
+  const coded =
+    'Students join with a code, without signing in. Only your class gets the code.'
+
+  it('drops what the model said of it: the honest sentence would contradict it', async () => {
+    const model = scripted({
+      plan: [{ ...ANSWERED, whoGetsIn: coded, studentsSignIn: false }],
+    })
+    const plan = await writePlan(model, INPUT)
+    expect(plan.whoGetsIn).toBe(HONEST_WHO_GETS_IN)
+    expect(plan).not.toHaveProperty('studentsSignIn')
+  })
+
+  it('keeps it where the row stands as written', async () => {
+    const whoGetsIn = 'Students join with a code, without signing in.'
+    const model = scripted({
+      plan: [{ ...ANSWERED, whoGetsIn, studentsSignIn: false }],
+    })
+    expect(await writePlan(model, INPUT)).toMatchObject({
+      whoGetsIn,
+      studentsSignIn: false,
+    })
   })
 })

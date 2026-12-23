@@ -919,3 +919,36 @@ describe('whether students must sign in, on a change', () => {
     expect(change).not.toHaveProperty('studentsSignIn')
   })
 })
+
+describe('whether students sign in, as last agreed', () => {
+  const said =
+    /as last agreed: "studentsSignIn" is (true|false)\. Keep it unless this change alters who signs in\./
+
+  it.each([true, false])(
+    'is given to the planner to keep (%s)',
+    async (studentsSignIn) => {
+      const model = scripted({ change: [ANSWER] })
+      await writeChange(model, { ...INPUT, studentsSignIn })
+      expect(said.exec(model.calls[0]!.messages[1]!.content)?.[1]).toBe(
+        String(studentsSignIn),
+      )
+    },
+  )
+
+  it('says nothing of it when none was agreed', async () => {
+    const model = scripted({ change: [ANSWER] })
+    await writeChange(model, INPUT)
+    expect(model.calls[0]!.messages[1]!.content).not.toContain('studentsSignIn')
+  })
+
+  it('is dropped where the change’s Who gets in was rewritten', async () => {
+    const whoGetsIn =
+      'Students join with a code, without signing in. Only your class gets the code.'
+    const model = scripted({
+      change: [{ ...ANSWER, whoGetsIn, studentsSignIn: false }],
+    })
+    const change = await writeChange(model, INPUT)
+    expect(change.whoGetsIn).toBe(HONEST_WHO_GETS_IN)
+    expect(change).not.toHaveProperty('studentsSignIn')
+  })
+})

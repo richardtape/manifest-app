@@ -8,7 +8,7 @@ import {
   ASSUMED_FEW,
   checked,
   DETAIL_IS,
-  honestWhoGetsIn,
+  honestly,
   NEVER_PAD,
   NO_PIECES,
   PIECES,
@@ -87,6 +87,8 @@ export interface ChangeInput {
   currentText: string
   /** Every question asked before, with its answer: settled, never asked again (S1: M5). */
   settled: { ask: string; answer: string | null }[]
+  /** Whether students sign in, as last agreed: docs/plan.md never says. Absent when none was. */
+  studentsSignIn?: boolean
   /** Their words for this change, in order. */
   asked: string[]
   /** How apps like this are built: the blueprint's knowledge pack, as text. */
@@ -218,6 +220,9 @@ export async function writeChange(
     unseen
       ? `Parts that say "${NOT_WRITTEN_DOWN}" are parts we cannot see: keep them exactly so, who gets in included, unless this change makes them true. Never guess what the app does.`
       : '',
+    input.studentsSignIn === undefined
+      ? ''
+      : `Whether students sign in to use it, as last agreed: "studentsSignIn" is ${String(input.studentsSignIn)}. Keep it unless this change alters who signs in.`,
     input.settled.length === 0
       ? ''
       : `Settled, never to be asked again:\n${input.settled
@@ -283,13 +288,12 @@ export async function writeChange(
     // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
     ...(input.attribute === undefined ? [] : [input.attribute]),
   ])
-  const plan = {
+  const plan = honestly({
     ...answer,
     ...piecesNamed(pieces, answer.pieces),
     title: answer.title.trim(),
     onlyYouKnow: answer.onlyYouKnow.filter((q) => !alreadyKnown(q.ask)),
-    whoGetsIn: honestWhoGetsIn(answer.whoGetsIn),
-  }
+  })
   // m135: a part it left as we don't know, spacing and apostrophes aside, reads in our words exactly
   // (and so is never marked against a plan that held them: the review's M7).
   for (const key of ROWS) if (notWrittenDown(plan[key])) plan[key] = NOT_WRITTEN_DOWN
