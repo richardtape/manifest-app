@@ -289,7 +289,7 @@ const done = defineTool({
     )
   },
   async run({ line, cannot, account }, context: RoundContext): Promise<MoveResult> {
-    context.done({ account: account.trim(), cannot })
+    context.done({ account, cannot })
     return { report: 'Done.', stop: { kind: 'done', line } }
   },
 })

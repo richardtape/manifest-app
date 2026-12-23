@@ -448,16 +448,17 @@ describe('after Stop', () => {
 })
 
 describe('how long what the person reads may be', () => {
-  it('never blank, but for what we would go on with', async () => {
+  it('never empty, but for what we would go on with; only spaces are let through', async () => {
     await atTheDesk((desk) => {
-      const blank = expect.stringContaining('blank')
-      for (const none of ['', '  \n ']) {
-        expect(desk.check([PAGES], { ...SAID, line: none })).toEqual(blank)
-        expect(desk.check([PAGES], { ...SAID, account: none })).toEqual(blank)
-        expect(desk.say(none)).toEqual(blank)
-        expect(desk.ask(none, null, null)).toEqual({ refused: blank })
-        expect(desk.ask('Who marks them?', none, null)).toEqual({ goOnWith: none })
-      }
+      const empty = expect.stringContaining('empty')
+      expect(desk.check([PAGES], { ...SAID, line: '' })).toEqual(empty)
+      expect(desk.check([PAGES], { ...SAID, account: '' })).toEqual(empty)
+      expect(desk.say('')).toEqual(empty)
+      expect(desk.ask('', null, null)).toEqual({ refused: empty })
+      expect(desk.ask('Who marks them?', '', null)).toEqual({ goOnWith: '' })
+      expect(desk.check([PAGES], { line: ' ', account: ' ' })).toBeNull()
+      expect(desk.say(' ')).toBeNull()
+      expect(desk.ask(' ', null, null)).toBe('wait')
     })
   })
 

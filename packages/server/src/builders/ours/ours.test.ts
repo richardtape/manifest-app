@@ -128,6 +128,23 @@ describe('ours: its limits', () => {
     })
   })
 
+  it('only spaces, which its schema lets through, are taken as they always were', async () => {
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          commit(undefined, { line: ' ', account: ' ' }),
+          done('The pages are written.', null, ' '),
+        ],
+      },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(h.store.latestRun(id)?.detail).toMatchObject({
+      account: '',
+      committed: [{ account: '' }],
+    })
+  })
+
   it('a conflict costs no move, and leaves no row for the move', async () => {
     const { h, id } = await startedRound({
       script: { lead: [read('server.js'), commit()] },

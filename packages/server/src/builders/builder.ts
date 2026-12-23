@@ -233,7 +233,8 @@ export interface Desk {
    * THE ONLY WAY OUT: the changes as one commit, checked by us and then by the platform. `line` is
    * what we are doing now, shown to the person at once, before the commit is made; `account` is what
    * this commit changes, kept beside its files. `message` is the commit's own. Line and account are
-   * plain words, of at most 200 characters each (`MOST`, build/checks/words.ts).
+   * plain words, of at most 200 characters each (`MOST`, build/checks/words.ts). Here and wherever the
+   * person reads your words, trim them first: only an empty text is refused, and spaces would be shown.
    * After Stop nothing is written, and it is refused with the code `STOPPED`. A save already under
    * way when they press it finishes.
    */
@@ -276,7 +277,7 @@ export interface Desk {
    * landed is itself stored with the next `keep`, or the round's next save, and a restart before it
    * forgets. With your last move give `done` too, what `Went` is about to say, so that both are saved
    * at once. It is checked as `Went`'s is, and not taken while nothing has landed. A `cannot` is of at
-   * most 120 characters. No words the person reads may be blank, but a fallback.
+   * most 120 characters. Trim them first.
    */
   keep(kept: Kept, done?: { account: string; cannot: string | null }): void
   /**

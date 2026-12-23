@@ -334,7 +334,7 @@ describe('what it says when it is done, checked whoever it is', () => {
   it.each([
     ['words the person would not understand', MACHINE],
     ['words past the most', 'a'.repeat(201)],
-    ['blank words', '   '],
+    ['no words at all', ''],
   ])(
     '%s: the account is the last commit’s, the line stays, the cannot is dropped, and none of it is logged',
     async (_, wrong) => {
@@ -350,10 +350,11 @@ describe('what it says when it is done, checked whoever it is', () => {
         expect(viewOf(h, id)).toMatchObject({ line: SAID.line, needs: null })
         expect(viewOf(h, id)?.steps[0]?.changed).toBe(SAID.account)
         expect(said(h, id).at(-1)).toMatchObject({ line: SAID.line, cannot: null })
-        expect(JSON.stringify([dumpAll(h.file), h.frames])).not.toContain(wrong)
+        if (wrong !== '')
+          expect(JSON.stringify([dumpAll(h.file), h.frames])).not.toContain(wrong)
         expect(h.store.latestRun(id)?.detail?.cannot).toBeNull()
         expect(warned).toHaveBeenCalled()
-        expect(JSON.stringify(warned.mock.calls)).not.toContain(wrong)
+        if (wrong !== '') expect(JSON.stringify(warned.mock.calls)).not.toContain(wrong)
       } finally {
         warned.mockRestore()
       }

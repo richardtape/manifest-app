@@ -63,12 +63,12 @@ export function wordsRefused(said: string): string | null {
 export const MOST = { line: 200, account: 200, cannot: 120, ask: 300, fallback: 300 }
 
 /**
- * `wordsRefused`, blank, and too long: what a builder says to the person as `what`. A blank fallback
- * is let through, as the lead's schema lets it.
+ * `wordsRefused`, empty, and too long: what a builder says to the person as `what`. An empty fallback
+ * is let through, and only spaces are, as the lead's schema lets them.
  */
 export const saidRefused = (what: keyof typeof MOST, said: string): string | null =>
   wordsRefused(said) ??
-  (what !== 'fallback' && said.trim() === '' ? 'it is blank: say it in words' : null) ??
+  (what !== 'fallback' && said === '' ? 'it is empty: say it in words' : null) ??
   (said.length > MOST[what]
     ? `say it in fewer words: at most ${MOST[what]} characters`
     : null)

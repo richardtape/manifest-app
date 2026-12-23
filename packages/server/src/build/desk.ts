@@ -302,7 +302,7 @@ export function said(
   const d = detail(live)
   const { line, account, cannot } = done
   if (line !== undefined && saidRefused('line', line) === null) d.line = line
-  if (saidRefused('account', account) === null) d.account = account
+  if (saidRefused('account', account) === null) d.account = account.trim()
   else d.account = d.committed?.at(-1)?.account ?? d.account
   if (cannot === null) return
   if (saidRefused('cannot', cannot) === null) d.cannot = cannot
