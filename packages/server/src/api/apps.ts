@@ -457,7 +457,8 @@ export function registerApps(
 
   // THE HAND-OVER (F5 Task 9, Decision 12): two rows of the plan the person last agreed on the app,
   // *What students see* and *Who gets in*, as written, for the message and the honest line. Never
-  // another row; nobody else's (their conversations are theirs); no model. **`?before=<moment>`**
+  // another row; with them, whether students sign in, when the plan says. Nobody else's (their
+  // conversations are theirs); no model. **`?before=<moment>`**
   // (the final review's I2): the page names when the version live was made, so a change agreed
   // since, on the draft and not live, never reaches the message to students.
   app.get<{ Params: { projectId: string }; Querystring: { before?: unknown } }>(
@@ -478,11 +479,16 @@ export function registerApps(
         by = at.toISOString()
       }
       const agreed = store.agreedPlanOn(projectId, who.person.id, by) as
-        Partial<Record<'studentsSee' | 'whoGetsIn', unknown>> | undefined
-      const { studentsSee, whoGetsIn } = agreed ?? {}
+        | Partial<Record<'studentsSee' | 'whoGetsIn' | 'studentsSignIn', unknown>>
+        | undefined
+      const { studentsSee, whoGetsIn, studentsSignIn } = agreed ?? {}
       if (typeof studentsSee !== 'string' || typeof whoGetsIn !== 'string')
         return refuse(reply, 404, 'NOT_FOUND')
-      return { studentsSee, whoGetsIn }
+      return {
+        studentsSee,
+        whoGetsIn,
+        ...(typeof studentsSignIn === 'boolean' ? { studentsSignIn } : {}),
+      }
     },
   )
 

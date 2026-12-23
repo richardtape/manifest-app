@@ -35,6 +35,7 @@ const PLAN = {
   youSee: LONG,
   itKeeps: LONG,
   whoGetsIn: `Anyone with a CWL can sign in. ${LONG}`,
+  studentsSignIn: true,
   ai: LONG,
   assumed: Array.from({ length: 9 }, (_, n) => `We assumed ${n}: ${LONG}`),
   detail: LONG,

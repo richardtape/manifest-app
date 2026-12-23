@@ -58,7 +58,7 @@ type World = {
   launchedAt: string | null
   /** The checklist's own word on it (the carry note: the App's lookup is read once per slug). */
   launched: boolean
-  rows: typeof ROWS | null | 'refused'
+  rows: (typeof ROWS & { studentsSignIn?: boolean }) | null | 'refused'
   /** The versions cannot be read: nothing dates the one live. */
   releaseRefused: boolean
   /** The checklist beside, as it reads after a launch (F6b Task 10). */
@@ -343,6 +343,39 @@ describe('for your students: the address handed over (moment 15)', () => {
     expect(wordsOf(await handOver())).toContain(
       `Anyone with a CWL can sign in, not only your class. ${denying}`,
     )
+  })
+
+  it('students who need not sign in: it says so, the message asks no sign-in, and the line is the plan’s Who gets in alone', async () => {
+    const whoGetsIn = 'Anyone with the code can join. Only you sign in.'
+    await open(stage({ rows: { ...ROWS, whoGetsIn, studentsSignIn: false } }))
+    const region = await handOver()
+    expect(within(region).getByText("Students don't need to sign in.")).toBeTruthy()
+    expect(wordsOf(region)).not.toContain('Students sign in with their CWL.')
+    expect(message(region).value).toBe(
+      `Reading responses is here: ${URL_}. ${ROWS.studentsSee}`,
+    )
+    expect(region.querySelector('.overview__students-honest')!.textContent).toBe(
+      whoGetsIn,
+    )
+  })
+
+  it('students who sign in: the page as it was', async () => {
+    await open(stage({ rows: { ...ROWS, studentsSignIn: true } }))
+    const region = await handOver()
+    expect(within(region).getByText('Students sign in with their CWL.')).toBeTruthy()
+    expect(message(region).value).toBe(
+      `Reading responses is here: ${URL_}. Sign in with your CWL. ${ROWS.studentsSee}`,
+    )
+    expect(region.querySelector('.overview__students-honest')!.textContent).toBe(
+      `Anyone with a CWL can sign in, not only your class. ${ROWS.whoGetsIn}`,
+    )
+  })
+
+  it('no sign-in and a long What students see: ours alone when no sentence fits', () => {
+    const studentsSee = `${'word '.repeat(200)}.`
+    expect(
+      messageOf('Notes', URL_, { ...ROWS, studentsSee, studentsSignIn: false }),
+    ).toBe(`Notes is here: ${URL_}.`)
   })
 
   it('production’s two facts: serving the version from its day, and the last attempt the same', async () => {

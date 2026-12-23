@@ -21,7 +21,7 @@ const s = words.overview.students
 export interface Handed {
   /** Where students go: production's own address, as the platform names it. */
   address: string | null
-  rows: { studentsSee: string; whoGetsIn: string } | null
+  rows: { studentsSee: string; whoGetsIn: string; studentsSignIn?: boolean } | null
   serving: Said | null
   attempt: Attempt | null
   /** Whether the address reaches anything: the facts' footnote promises an older version. */
@@ -89,6 +89,9 @@ export async function handOver(
   }
 }
 
+/** Only a plan that says they need not: one that says nothing reads as before. */
+const signsIn = (rows: Handed['rows']) => rows?.studentsSignIn !== false
+
 /** The most a message takes of the plan: what a part of one held, when it had a limit. */
 const MESSAGE_TAKES = 400
 
@@ -98,7 +101,7 @@ const MESSAGE_TAKES = 400
  * sentences that fit, never a sentence cut. It is theirs to change, on the page, before it is copied.
  */
 export function messageOf(name: string, address: string, rows: Handed['rows']): string {
-  const first = s.message(name, address)
+  const first = s.message(name, address, signsIn(rows))
   if (rows === null) return first
   const said = rows.studentsSee.trim()
   if (said.length <= MESSAGE_TAKES) return `${first} ${said}`
@@ -116,9 +119,11 @@ export function messageOf(name: string, address: string, rows: Handed['rows']): 
  * opens by saying anyone with a CWL can sign in is the honest line itself**, and is said alone:
  * the plan's prompt tells it to say so (HONEST_WHO_GETS_IN opens so), and ours before it would say
  * it twice. A row that mentions it any other way, to deny it included, keeps ours first.
+ * Where students need not sign in, ours is not true of them: the plan's row is said alone.
  */
 export function honestLine(rows: Handed['rows']): string {
   if (rows === null) return s.honest
+  if (!signsIn(rows)) return rows.whoGetsIn
   return /^anyone with a CWL can sign in\b/i.test(rows.whoGetsIn.trim())
     ? rows.whoGetsIn
     : `${s.honest} ${rows.whoGetsIn}`
@@ -148,7 +153,7 @@ export function ForYourStudents({ name, handed }: { name: string; handed: Handed
           <CopyButton value={handed.address} name={s.copyAddress} />
         </div>
       )}
-      <p className="body-lead">{s.signIn}</p>
+      <p className="body-lead">{signsIn(handed.rows) ? s.signIn : s.noSignIn}</p>
       {handed.address === null ? null : (
         <div className="mf-field overview__students-message">
           <label className="mf-field__label" htmlFor={`${id}-message`}>

@@ -630,6 +630,17 @@ describe('agreedRows: the hand-over’s two rows (F5 Task 9)', () => {
     expect(await createOurs().agreedRows(PROJECT, '2026-09-18T22:12:00.000Z')).toBeNull()
   })
 
+  it('and whether students sign in, when our server says', async () => {
+    const rows = { studentsSee: 'Join.', whoGetsIn: 'Anyone.', studentsSignIn: false }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(rows), { status: 200 })),
+    )
+    expect(await createOurs().agreedRows(PROJECT, '2026-09-18T22:12:00.000Z')).toEqual(
+      rows,
+    )
+  })
+
   it('an answer without its two rows is refused as unexpected, never drawn', async () => {
     vi.stubGlobal(
       'fetch',

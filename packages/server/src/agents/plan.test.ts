@@ -10,6 +10,7 @@ import {
   PLAN_FROM_LIST_PROMPT,
   PLAN_PROMPT,
   Plan,
+  PlanAnswer,
   PLAN_MOST,
   planMarkdown,
   readPlanMarkdown,
@@ -53,7 +54,7 @@ const DETAIL = [
   'Our choice: a week with nothing posted says so.',
 ].join('\n')
 /** What the model answers: the walk-through's plan, and its detail. */
-const ANSWERED = { ...WALKTHROUGH, detail: DETAIL }
+const ANSWERED = { ...WALKTHROUGH, studentsSignIn: true, detail: DETAIL }
 const INPUT = {
   description:
     "A page where students post a response to the week's reading. About 200 students.",
@@ -811,5 +812,48 @@ describe('PIECES (better apps, Task 7)', () => {
 
   it('a plan kept from before there were any still reads', () => {
     expect(Plan.parse({ ...ANSWERED, changed: [] })).not.toHaveProperty('pieces')
+  })
+})
+
+describe('whether students must sign in (Rich: the hand-over says when they need not)', () => {
+  it('is required of the model, and kept as it answered', async () => {
+    const { studentsSignIn, ...without } = ANSWERED
+    expect(studentsSignIn).toBe(true)
+    expect(PlanAnswer.safeParse(without).success).toBe(false)
+    const model = scripted({ plan: [{ ...ANSWERED, studentsSignIn: false }] })
+    expect((await writePlan(model, INPUT)).studentsSignIn).toBe(false)
+  })
+
+  it('is asked of a plan from the list too', async () => {
+    const { onlyYouKnow, ...listed } = ANSWERED
+    expect(onlyYouKnow).toHaveLength(2)
+    const stories: Story[] = [
+      {
+        id: 'S1',
+        about: 'students',
+        text: 'Post a response.',
+        from: null,
+        instead: null,
+      },
+    ]
+    const model = scripted({
+      plan: [{ ...listed, studentsSignIn: false, storyChanges: [] }],
+    })
+    expect((await writePlan(model, { ...INPUT, stories })).studentsSignIn).toBe(false)
+  })
+
+  it('every planner is told what it means', () => {
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT, CHANGE_PROMPT])
+      expect(prompt).toContain(
+        'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true.',
+      )
+  })
+
+  it('a plan kept from before has none; docs/plan.md never says it, and reads back with none', () => {
+    const old = { ...WALKTHROUGH, detail: DETAIL, changed: [] }
+    expect(Plan.parse(old).studentsSignIn).toBeUndefined()
+    const written = planMarkdown('Reading', { ...old, studentsSignIn: false }, {})
+    expect(written).toBe(planMarkdown('Reading', old, {}))
+    expect(readPlanMarkdown(written)!.plan).not.toHaveProperty('studentsSignIn')
   })
 })

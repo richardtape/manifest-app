@@ -70,6 +70,7 @@ const ANSWER = {
   ai: CURRENT.ai,
   assumed: CURRENT.assumed,
   onlyYouKnow: [],
+  studentsSignIn: true,
   detail: '### Word count\n\n- Under each response.',
   title: 'Word count',
 }
@@ -134,6 +135,7 @@ describe('writeChange', () => {
       itKeeps: 'We no longer ask UBC for their last name.',
       whoGetsIn: NOT_WRITTEN_DOWN,
       ai: NOT_WRITTEN_DOWN,
+      studentsSignIn: true,
       assumed: [],
       onlyYouKnow: [],
       title: 'Last name',
@@ -189,6 +191,7 @@ describe('writeChange', () => {
       change: [
         {
           ...current,
+          studentsSignIn: true,
           studentsSee: NOT_WRITTEN_DOWN.replace('’', "'"),
           itKeeps: `${current.itKeeps} And when each was last changed.`,
           detail: ANSWER.detail,
@@ -886,5 +889,33 @@ describe('PIECES (better apps, Task 7)', () => {
     expect(m.prompt()).toMatch(
       /cannot be given[^\n]*"assumed"[^\n]*can't do yet:\n- Everybody/,
     )
+  })
+})
+
+describe('whether students must sign in, on a change', () => {
+  it('is answered afresh, the file it was planned from having none', async () => {
+    const model = scripted({ change: [{ ...ANSWER, studentsSignIn: false }] })
+    const current = readPlanMarkdown(INPUT.currentText)!.plan
+    expect(current).not.toHaveProperty('studentsSignIn')
+    expect((await writeChange(model, { ...INPUT, current })).studentsSignIn).toBe(false)
+  })
+
+  it('is required of it', async () => {
+    const { studentsSignIn, ...without } = ANSWER
+    expect(studentsSignIn).toBe(true)
+    const model = scripted({ change: [without, without] })
+    expect(await refusedWith(writeChange(model, INPUT))).toBe('MODEL_ANSWER_INVALID')
+  })
+
+  it('is not kept where we do not know who gets in: the answer would be a guess', async () => {
+    const model = scripted({
+      change: [{ ...ANSWER, whoGetsIn: NOT_WRITTEN_DOWN, studentsSignIn: false }],
+    })
+    const change = await writeChange(model, {
+      ...INPUT,
+      current: null,
+      currentText: '',
+    })
+    expect(change).not.toHaveProperty('studentsSignIn')
   })
 })

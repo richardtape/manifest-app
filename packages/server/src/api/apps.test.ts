@@ -1302,6 +1302,21 @@ describe('GET /api/apps/:projectId/plan: the hand-over’s two rows (F5 Task 9, 
     })
   })
 
+  it.each([true, false])(
+    'and whether students sign in, when the plan says (%s)',
+    async (studentsSignIn) => {
+      const s = setUp()
+      const built = first(s, 'built', 'done')
+      s.store.savePlan(built.id, { ...plan('first'), studentsSignIn })
+      agree(s, built.id, 1)
+      expect((await s.get(`/api/apps/${PROJECT}/plan`)).json()).toEqual({
+        studentsSee: plan('first').studentsSee,
+        whoGetsIn: plan('first').whoGetsIn,
+        studentsSignIn,
+      })
+    },
+  )
+
   it('a change agreed since is the one answered', async () => {
     const s = setUp()
     const built = first(s, 'built', 'done')

@@ -992,9 +992,11 @@ export const words = {
     students: {
       /** ✓ */
       signIn: 'Students sign in with their CWL.',
+      /** ✓ In its place, when the plan says they need not. */
+      noSignIn: "Students don't need to sign in.",
       /** ✓ The message's first part; the plan's *What students see* follows it. */
-      message: (name: string, address: string) =>
-        `${name} is here: ${address}. Sign in with your CWL.`,
+      message: (name: string, address: string, signsIn: boolean) =>
+        `${name} is here: ${address}.${signsIn ? ' Sign in with your CWL.' : ''}`,
       /** Ours: the field's label, and what it is for. */
       messageLabel: 'A message to send them',
       messageHint:

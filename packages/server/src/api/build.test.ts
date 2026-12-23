@@ -49,6 +49,7 @@ const PLAN = {
   youSee: 'Every response for a week on one page.',
   itKeeps: 'The text students write, their name, and when they posted it.',
   whoGetsIn: 'Anyone with a CWL can sign in.',
+  studentsSignIn: true,
   ai: 'None.',
   assumed: ['Twelve weeks, matching a standard term'],
   onlyYouKnow: [{ id: 'late', ask: 'Is a late post still a post?' }],

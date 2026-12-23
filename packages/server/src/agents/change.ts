@@ -18,6 +18,7 @@ import {
   piecesPart,
   planMarkdown,
   ROWS,
+  SIGN_IN_IS,
   type Plan,
   type PlanChange,
   type readPlanMarkdown,
@@ -58,6 +59,7 @@ export const CHANGE_PROMPT = [
   ...DETAIL_IS,
   'In "detail" too, keep word for word what the change does not touch; where you are given none, write it from the parts and the change.',
   'Describe the finished thing, not how to build it. Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that.',
+  SIGN_IN_IS,
   `In "assumed", keep what we assumed before, and add only what the change makes us assume: ${ASSUMED_FEW}.`,
   'In "onlyYouKnow", ask at most two questions only the instructor can answer about this change, each one short sentence ending in a question mark. The questions we asked before are settled: never ask one of them again, and never write an answer into a question.',
   'Give this change a short title of its own: a few words they would use for what they asked for now, never the title of a change made before.',
@@ -291,6 +293,9 @@ export async function writeChange(
   // m135: a part it left as we don't know, spacing and apostrophes aside, reads in our words exactly
   // (and so is never marked against a plan that held them: the review's M7).
   for (const key of ROWS) if (notWrittenDown(plan[key])) plan[key] = NOT_WRITTEN_DOWN
+  // Who gets in unseen: whether they sign in would be a guess, so the hand-over is told nothing.
+  const kept: { studentsSignIn?: boolean } = plan
+  if (plan.whoGetsIn === NOT_WRITTEN_DOWN) delete kept.studentsSignIn
   // Ours to mark, against the agreement: a file that no longer reads back has every part new; with
   // none written down, every part but those we said we don't know (m135).
   const changed =

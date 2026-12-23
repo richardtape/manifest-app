@@ -50,6 +50,8 @@ export const PlanAnswer = z.object({
   youSee: row,
   itKeeps: row,
   whoGetsIn: row,
+  /** Whether students must sign in to use it: the hand-over's words. Never in docs/plan.md. */
+  studentsSignIn: z.boolean(),
   ai: row,
   assumed: z.array(z.string().min(1)),
   onlyYouKnow: z
@@ -120,6 +122,8 @@ const FromListAnswer = z.object({
 export const Plan = PlanAnswer.extend({
   /** Absent only on a plan kept from before there was one. */
   detail: z.string().optional(),
+  /** Absent on a plan kept from before it was asked, and on one read back from docs/plan.md. */
+  studentsSignIn: z.boolean().optional(),
   /** The pieces it needs, by name: our server's to commit, never the page's. Absent when none was offered. */
   pieces: z.array(z.string()).optional(),
   changed: z.array(z.enum(ROWS)),
@@ -148,10 +152,15 @@ export const DETAIL_IS = [
   '"detail" is not one of the short parts: write it as long as it needs. Answer it whole every time, in step with the five parts.',
 ]
 
+/** What `studentsSignIn` says. The change planner's too. */
+export const SIGN_IN_IS =
+  'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true.'
+
 const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
   'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
+  SIGN_IN_IS,
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
   ...DETAIL_IS,
 ]

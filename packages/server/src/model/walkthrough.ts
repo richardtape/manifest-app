@@ -147,6 +147,7 @@ const PLAN = {
     'The text students write, their name, and when they posted it. Nothing else. No email, no student number.',
   whoGetsIn:
     "Anyone with a CWL can sign in. We can't limit it to your class yet, so it only shows each student their own work until they post.",
+  studentsSignIn: true,
   ai: "None. You didn't ask for it, and it needs a budget and a chosen model. Easy to add later.",
   assumed: [
     'Twelve weeks, matching a standard term',
@@ -223,6 +224,8 @@ function change(user: string): unknown {
     youSee: `${current.youSee} ${words}`,
     itKeeps: current.itKeeps,
     whoGetsIn: current.whoGetsIn,
+    // Never in what it is given: answered afresh, as the planner does.
+    studentsSignIn: PLAN.studentsSignIn,
     ai: current.ai,
     assumed: current.assumed,
     onlyYouKnow: [],
