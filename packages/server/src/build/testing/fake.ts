@@ -323,6 +323,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
     },
     trace: storeTrace(store),
     now: options.now ?? (() => new Date()),
+    ...(options.builder === undefined ? {} : { builder: options.builder }),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
     ...(options.fellBack === undefined ? {} : { fellBack: options.fellBack }),
     modelFor: (session, onAnswer, signal, onHeaders) => {

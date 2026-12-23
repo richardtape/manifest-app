@@ -3,6 +3,7 @@ import type { Incident } from '../../platform/instances.js'
 import type { Conversation } from '../../store/db.js'
 import {
   TOKEN,
+  NEW_TOKEN,
   ALICE,
   PROJECT,
   BASE,
@@ -172,6 +173,24 @@ export function started(options: Options, make: (h: H) => Conversation = agreed)
   h.tokens.put(conversation.id, TOKEN)
   h.rounds.start(conversation, TOKEN)
   return { h, id: conversation.id, conversation }
+}
+
+/** A round saved before it is carried on: 12 moves, its last report, and two of the same refusal. */
+export function savedBefore(options: Options, reason: string) {
+  const h = harness(options)
+  const conversation = agreed(h)
+  h.rounds.withoutToken(conversation)
+  const run = h.store.latestRun(conversation.id)!
+  h.store.saveRun({
+    ...run,
+    moves: 12,
+    last: { kind: 'read', report: 'Read server.js.' },
+    sameRefusal: { reason, count: 2 },
+    detail: { ...run.detail!, heard: 1 },
+  })
+  h.tokens.put(conversation.id, NEW_TOKEN)
+  h.rounds.carryOn(h.store.getConversation(conversation.id, ALICE.id)!, NEW_TOKEN)
+  return { h, id: conversation.id }
 }
 
 export const firstPrompt = async (h: H) => {

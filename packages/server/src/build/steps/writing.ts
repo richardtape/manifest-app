@@ -1,22 +1,18 @@
 import { dayOf } from '../../agents/change.js'
-import { lead } from '../../agents/lead.js'
-import { partAsked } from '../../agents/parts.js'
 import { planMarkdown, readPlanMarkdown, tooLong } from '../../agents/plan.js'
 import { intakeOf } from '../../api/intake-state.js'
 import { heardIn } from '../../api/round-state.js'
-import { ModelError } from '../../model/client.js'
+import type { Builder, Working } from '../../builders/builder.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import { run as runMoves, type Stop } from '../../runtime/run.js'
+import { said, type desks } from '../desk.js'
 import { TRIES, type failures } from '../failures.js'
 import type { Rounding } from '../round/context.js'
 import { needs, STOPPED, type Outcome } from '../round/endings.js'
-import type { leading } from '../round/leading.js'
+import type { jobs } from '../round/job.js'
 import { detail, type Live } from '../round/live.js'
 import type { starting } from '../round/start.js'
 
-/** Decision 9: 40 moves a step. */
-const MAX_MOVES = 40
 const CONFLICT =
   'Someone else changed the app while we worked, and nothing of that commit was written. The files are as they are now: read what you need, and commit again on them.'
 
@@ -24,98 +20,77 @@ const CONFLICT =
 export function writingStep(
   r: Rounding,
   parts: {
-    leading: ReturnType<typeof leading>
+    builder: Builder
+    desks: ReturnType<typeof desks>
+    jobs: ReturnType<typeof jobs>
     starting: ReturnType<typeof starting>
     failures: ReturnType<typeof failures>
   },
 ) {
-  const { deps, source, save, tracing } = r
+  const { deps, source, save } = r
   const { store } = deps
-  const { tracedSource, roundContext, movesFor, view } = parts.leading
+  const { builder } = parts
+  const { tracedSource, deskFor } = parts.desks
+  const { jobOf } = parts.jobs
   const { readTree } = parts.starting
   const { next } = parts.failures
 
-  /** WRITING THE PAGES: the lead's moves, until done after a landed commit. */
+  /** WRITING THE PAGES: the builder's work, until done after a landed commit. */
   async function writing(live: Live): Promise<Outcome> {
     const d = detail(live)
-    const tools = movesFor(live)
+    if (live.working === null) {
+      const opened = builder.open(jobOf(live), deskFor(live))
+      // Nothing to wait for, nothing waited: the first move is asked at once.
+      live.working = opened instanceof Promise ? await opened : opened
+    }
     for (;;) {
-      let stop: Stop
-      try {
-        stop = await runMoves({
-          agent: lead,
-          tools,
-          context: roundContext(live),
-          view: (state) => view(live, state),
-          state: {
-            runId: live.run.id,
-            step: 'pages',
-            moves: live.run.moves,
-            last: live.run.last,
-            sameRefusal: live.run.sameRefusal,
-          },
-          model: live.session!.model,
-          maxMoves: MAX_MOVES,
-          stopped: () => live.stopped,
-          save(state) {
-            live.run.moves = state.moves
-            live.run.last = state.last
-            live.run.sameRefusal = state.sameRefusal
-            d.heard = live.shown
-            save(live)
-          },
-          trace: tracing(live),
-          stopWhen: (state) =>
-            (state.sameRefusal?.count ?? 0) >= TRIES
-              ? { kind: 'limit', limit: 'refusals' }
-              : null,
-        })
-      } catch (error) {
-        if (!(error instanceof PlatformRefusal) || error.code !== 'SOURCE_CONFLICT')
-          throw error
-        // Decision 7: someone else committed. Read the tree again, and the lead commits on it.
-        live.run.tries['conflict'] = (live.run.tries['conflict'] ?? 0) + 1
-        if (live.run.tries['conflict'] >= TRIES)
-          return needs({ kind: 'conflict' }, 'SOURCE_CONFLICT')
-        await readTree(live)
-        live.run.last = { kind: 'commit', report: CONFLICT }
-        live.run.sameRefusal = null
-        save(live)
-        continue
+      if (live.stopped) return STOPPED
+      if (live.moved) {
+        live.moved = false
+        live.working.forget()
       }
-      switch (stop.kind) {
+      const went = await live.working.go({
+        report: d.unfixed ?? null,
+        failures: d.failures,
+      })
+      switch (went.kind) {
         case 'done':
-          d.line = stop.line
+          d.line = went.line
+          said(live, went)
+          d.heard = went.heard
           d.failures = []
-          await noteTheirWords(live)
+          await noteTheirWords(live, live.working)
           return next(live, 'holds')
-        case 'paused':
+        case 'waiting':
           return { kind: 'paused' }
         case 'stopped':
           return STOPPED
+        case 'conflict':
+          // Decision 7: someone else committed. Read the tree again, and the builder commits on it.
+          live.run.tries['conflict'] = (live.run.tries['conflict'] ?? 0) + 1
+          if (live.run.tries['conflict'] >= TRIES)
+            return needs({ kind: 'conflict' }, 'SOURCE_CONFLICT')
+          await readTree(live)
+          live.run.last = { kind: 'commit', report: CONFLICT }
+          live.run.sameRefusal = null
+          save(live)
+          continue
         case 'limit':
-          return needs({ kind: 'moves' }, 'ROUND_MOVES')
+          return needs({ kind: 'moves' }, 'ROUND_MOVES', null, went.reason)
         case 'refused':
-          // FE-34: a request the provider refused (422) would be refused again: the round's refusal.
-          if (
-            stop.error instanceof ModelError &&
-            stop.error.code === 'MODEL_ANSWER_INVALID' &&
-            stop.error.status !== 422
-          ) {
-            // Not one move of the five, twice: it costs a move, and it is told.
-            live.run.moves += 1
-            live.run.last = {
-              kind: 'answer',
-              report:
-                'Your answer was not one of the moves. Answer with exactly one move.',
-            }
-            save(live)
-            if (live.run.moves >= MAX_MOVES)
-              return needs({ kind: 'moves' }, 'ROUND_MOVES', null, stop.error.reason)
-            continue
-          }
-          throw stop.error
+          throw went.error
       }
+    }
+  }
+
+  /** The leg is over, however it ended: its ending is never lost to a builder that could not close. */
+  async function close(live: Live) {
+    const working = live.working
+    live.working = null
+    try {
+      await working?.close()
+    } catch (error) {
+      console.error(error)
     }
   }
 
@@ -127,7 +102,7 @@ export function writingStep(
    * is left as it is, and their words are not marked noted (minors m28): the round's next `done`,
    * if it has one, tries again. (A later round counts its own words alone: the review of m28.)
    */
-  async function noteTheirWords(live: Live) {
+  async function noteTheirWords(live: Live, working: Working) {
     const d = detail(live)
     const read = heardIn(store, live.conversation.id, live.run.round)
       .slice(0, d.heard)
@@ -163,11 +138,7 @@ export function writingStep(
         // m204: our own commit moves the head the round knows.
         detail(live).head = made.commitSha
         live.plan = markdown
-        live.known.delete(PLAN_FILE)
-        // W8 (the review's Minor 2): nor shown as it was.
-        live.files = live.files.filter(
-          (file) => (partAsked(file.path)?.path ?? file.path) !== PLAN_FILE,
-        )
+        working.agreed(markdown)
         break
       } catch (error) {
         // Someone moved main: read it again, and add their words once more on it.
@@ -184,5 +155,5 @@ export function writingStep(
     save(live)
   }
 
-  return { writing }
+  return { writing, close }
 }

@@ -1,0 +1,292 @@
+import { randomUUID } from 'node:crypto'
+import { heardIn } from '../api/round-state.js'
+import { unionOf } from '../api/sensitive.js'
+import type { Desk, Saved } from '../builders/builder.js'
+import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
+import type { Change, Committed, Sent, Source } from '../platform/source.js'
+import { filesRefused, nameRefused, parsed } from './checks/files.js'
+import {
+  newStaff,
+  ownersRefused,
+  PUIDS_UNREADABLE,
+  STAFF_FILE,
+  staffEmails,
+  staffPuids,
+  staffRefused,
+} from './checks/staff.js'
+import { askRefused, wordsRefused } from './checks/words.js'
+import type { Rounding } from './round/context.js'
+import { codeOf } from './round/endings.js'
+import { detail, type Live } from './round/live.js'
+import type { pieces } from './round/piece.js'
+
+/** What a builder can put right itself, each in a few words; anything else is thrown. */
+const ANSWERABLE: Record<string, string> = {
+  SOURCE_SECRET_DETECTED: 'a value shaped like a secret is in a file or the message',
+  SOURCE_PATH_CONFLICT:
+    'a path is written twice, or where a directory or another file is',
+  SOURCE_PATH_NOT_FOUND: 'a file it deletes is not there',
+  SOURCE_PATH_ESCAPE: "a path leaves the app's files",
+  SOURCE_NOTHING_TO_COMMIT: 'these changes leave every file as it was',
+  REQUEST_INVALID: 'a path or a change is not allowed',
+  REQUEST_BODY_TOO_LARGE: 'too much in one commit: split it',
+}
+
+/** What a round lends its builder, whichever it is (`Desk`), and the source its commits go through. */
+export function desks(
+  r: Rounding,
+  parts: { piece: Pick<ReturnType<typeof pieces>, 'theirWords'> },
+) {
+  const { deps, source, publish, save, record, tracing } = r
+  const { store, members } = deps
+  const { theirWords } = parts.piece
+
+  /** The source a builder commits through: each createCommit traced by what it was made on. */
+  function tracedSource(live: Live): Source {
+    return {
+      ...source,
+      // Each file a read asks for, by its path and never its content (sitting 6: a lead that read in a
+      // loop until the move limit, and the trace could not say what it read).
+      async file(token, projectId, path, ref) {
+        let code: string | null = null
+        try {
+          return await source.file(token, projectId, path, ref)
+        } catch (error) {
+          code = codeOf(error)
+          throw error
+        } finally {
+          record(live, 'getFile', path, code)
+        }
+      },
+      async commit(token, projectId, body, sent = []) {
+        const calls: Sent[] = []
+        let code: string | null = null
+        try {
+          const made = await source.commit(token, projectId, body, calls)
+          // F6b Decision 8: the round's union, said with the move's own save; and FE-54's word,
+          // the newest commit's against the release last approved (m104).
+          const d = detail(live)
+          d.sensitive = unionOf(d.sensitive ?? [], made.sensitive)
+          d.sinceApproved =
+            made.sinceApproved === null ? null : unionOf([], made.sinceApproved)
+          return made
+        } catch (error) {
+          code = codeOf(error)
+          throw error
+        } finally {
+          calls.forEach((made, i) =>
+            record(
+              live,
+              'createCommit',
+              `${made.dryRun ? 'dry run on' : 'on'} ${made.baseCommit}`,
+              i === calls.length - 1 ? code : null,
+            ),
+          )
+          sent.push(...calls)
+        }
+      },
+    }
+  }
+
+  /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
+  function wrote(live: Live, changes: Change[], told: string) {
+    const d = detail(live)
+    for (const change of changes) {
+      if (change.path === STAFF_FILE && live.staffFile !== null)
+        live.staffFile = change.op === 'write' ? change.content : null
+      if (change.op === 'delete') {
+        live.paths = live.paths.filter((path) => path !== change.path)
+        continue
+      }
+      if (!live.paths.includes(change.path)) live.paths = [...live.paths, change.path]
+      if (change.path === 'package.json') live.packageJson = parsed(change.content)
+    }
+    d.landed = true
+    d.unfixed = null
+    d.head = live.base
+    // Each commit's own account, then its files, in order (Rich: behind the
+    // disclosure, next to the files).
+    const account = told.trim()
+    d.steps.pages = {
+      note: null,
+      changed: null,
+      exact: [...(d.steps.pages?.exact ?? []), account, ...changes.map((c) => c.path)],
+    }
+    // W8: and for the builder, kept with the run (its last move is one move's alone).
+    d.committed = [
+      ...(d.committed ?? []),
+      { sha: live.base, account, changes: changes.map(({ op, path }) => ({ op, path })) },
+    ]
+  }
+
+  /** The desk of one leg: it reads the round as it is each time, never as it was. */
+  function deskFor(live: Live): Desk {
+    const d = detail(live)
+    const from = tracedSource(live)
+    const { token, projectId } = live
+
+    /** What a commit refused, or not known to have landed, comes to; anything else is thrown. */
+    function notMade(error: unknown, changes: Change[], account: string): Saved {
+      if (error instanceof CommitRefused)
+        return {
+          refused: [
+            `The platform refused this commit, and nothing was written (${error.code}):`,
+            ...error.details.map(
+              (one) => `- ${one.path}: ${one.code}${one.hint ? `. ${one.hint}` : ''}`,
+            ),
+          ].join('\n'),
+          code: error.code,
+        }
+      if (!(error instanceof PlatformRefusal)) throw error
+      if (error.code === 'SOURCE_CONFLICT') return { moved: true }
+      // m204: the head moved since the round last knew it, and every file is as this commit
+      // writes it: a commit of ours landed with its answer lost (or someone made the same).
+      if (
+        error.code === 'SOURCE_NOTHING_TO_COMMIT' &&
+        d.head !== undefined &&
+        live.base !== d.head
+      ) {
+        wrote(live, changes, account)
+        return { already: true }
+      }
+      if (ANSWERABLE[error.code] === undefined) throw error
+      return {
+        refused: `The platform refused this commit, and nothing was written (${error.code}): ${ANSWERABLE[error.code]}.`,
+        code: error.code,
+      }
+    }
+
+    const desk: Desk = {
+      run: live.run.id,
+      base: () => live.base,
+      paths: () => live.paths,
+      packageJson: () => live.packageJson,
+      read: (path) => from.file(token, projectId, path, live.base),
+
+      check: (changes, { line, account }, own) =>
+        filesRefused(changes, { paths: live.paths }, live.packageJson) ??
+        nameRefused(changes, live.slug) ??
+        own?.() ??
+        wordsRefused(line) ??
+        wordsRefused(account) ??
+        desk.mayBeStaff(staffEmails(changes)) ??
+        (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
+
+      async save(changes, { message, line, account }) {
+        const why = desk.check(changes, { line, account })
+        if (why !== null) return { refused: why, code: why }
+        // MOMENT 6'S LINE NOW (the whole-branch review's I1): the builder's own, for the commit
+        // it is making, checked with it; done's replaces it.
+        d.line = line
+        save(live)
+        // Here and not in `check`, which cannot wait for the platform's answer.
+        const owners = await ownersRefused(changes, {
+          packageJson: live.packageJson,
+          staffFile: () => desk.read(STAFF_FILE),
+          instructor: () => desk.instructor(),
+        })
+        if (owners !== null) return { refused: owners, code: owners }
+        let made: Committed
+        try {
+          made = await from.commit(token, projectId, {
+            baseCommit: live.base,
+            message,
+            changes,
+          })
+        } catch (error) {
+          return notMade(error, changes, account)
+        }
+        live.base = made.commitSha
+        wrote(live, changes, account)
+        return { saved: made.commitSha, changed: made.changed, warnings: made.warnings }
+      },
+
+      say(line) {
+        const why = wordsRefused(line)
+        // Stopped: what they read is that it stopped, and nothing more is said.
+        if (why === null && !live.stopped) {
+          d.line = line
+          save(live)
+        }
+        return why
+      },
+      ask(ask, fallback, secret) {
+        const refused = askRefused(ask, fallback, secret)
+        if (refused !== null) return { refused }
+        const goOnWith = secret === null ? fallback : null
+        store.addQuestion({
+          id: randomUUID(),
+          runId: live.run.id,
+          conversationId: live.conversation.id,
+          ask,
+          fallback: goOnWith,
+          secret,
+        })
+        publish(live)
+        return goOnWith === null ? 'wait' : { goOnWith }
+      },
+      messages: () =>
+        heardIn(store, live.conversation.id, live.run.round).map(({ text }) => ({
+          text,
+        })),
+      asked: () =>
+        store.listQuestions(live.run.id).map((q) => ({
+          ask: q.ask,
+          wentWith:
+            q.secret !== null
+              ? q.answered
+                ? 'set where the app reads it'
+                : null
+              : q.answer,
+        })),
+
+      mayBeStaff: (emails) =>
+        staffRefused(newStaff(emails, live.staffFile), theirWords(live)),
+      instructor: () => members.instructor(token, projectId, live.conversation.personId),
+
+      standing: () => ({
+        landed: d.landed,
+        committed: d.committed ?? [],
+        tries: {
+          build: live.run.tries['build'] ?? 0,
+          draft: live.run.tries['draft'] ?? 0,
+          conflict: live.run.tries['conflict'] ?? 0,
+        },
+      }),
+      kept: () => ({
+        moves: live.run.moves,
+        last: live.run.last,
+        sameRefusal: live.run.sameRefusal,
+        heard: d.heard,
+      }),
+      keep(kept, done) {
+        live.run.moves = kept.moves
+        live.run.last = kept.last
+        live.run.sameRefusal = kept.sameRefusal
+        d.heard = kept.heard
+        if (done !== undefined) said(live, done)
+        save(live)
+      },
+      memory: () => live.memory,
+      remember: (what) => void (live.memory = what),
+
+      get model() {
+        if (live.session === null) throw new Error('the model session has ended')
+        const { key, baseUrl, model: client } = live.session
+        return { name: live.run.model ?? '', key, baseUrl, client }
+      },
+      trace: tracing(live),
+      stopped: () => live.stopped,
+    }
+    return desk
+  }
+
+  return { tracedSource, deskFor }
+}
+
+/** What a finished piece of writing says of itself. A thing we could not do stays said, once it is. */
+export function said(live: Live, done: { account: string; cannot: string | null }) {
+  const d = detail(live)
+  if (done.cannot !== null) d.cannot = done.cannot
+  d.account = done.account
+}

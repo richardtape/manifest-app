@@ -24,7 +24,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         plan: '# Reading responses\n',
         stories: null,
         pack: '# pack\n',
-        paths: r.context.paths(),
+        paths: r.context.desk.paths(),
         files: r.kept,
         packages: [],
         cap: VIEW_CAP,
@@ -65,7 +65,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
   it('on an app that already has its page (a change), its lead reads the page before it rewrites it (F4 Task 8)', async () => {
     const kept: { path: string; content: string }[] = []
     const r = roundContext({
-      paths: () => ['server.js', 'public/weeks.html', 'package.json'],
+      paths: ['server.js', 'public/weeks.html', 'package.json'],
       keep: (files) => void kept.push(...files),
       known: (change) => kept.some((file) => file.path === change.path),
     })
@@ -79,7 +79,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         plan: '# Reading responses\n',
         stories: null,
         pack: '# pack\n',
-        paths: r.context.paths(),
+        paths: r.context.desk.paths(),
         files: kept,
         packages: [],
         cap: VIEW_CAP,

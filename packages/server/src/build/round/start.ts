@@ -2,7 +2,8 @@ import { planMarkdown, type Plan } from '../../agents/plan.js'
 import { intakeOf, planOf } from '../../api/intake-state.js'
 import { PLAN_FILE, STORIES_FILE } from '../../platform/authoring.js'
 import { packagesOf, SIGNIN_PACKAGE } from '../../platform/optional.js'
-import { STAFF_FILE } from '../moves.js'
+import { parsed } from '../checks/files.js'
+import { STAFF_FILE } from '../checks/staff.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import { needs, type Ending } from './endings.js'
@@ -29,12 +30,9 @@ export function starting(
   async function readTree(live: Live) {
     const tree = await source.tree(live.token, live.projectId)
     record(live, 'getTree', tree.commitSha, null)
-    // Someone else's commit since: nothing the lead read is as it is now (F4 Decision 9), so
-    // nothing it read or wrote is shown as it was (W8).
-    if (tree.commitSha !== live.base) {
-      live.known.clear()
-      live.files = []
-    }
+    // Someone else's commit since: nothing the builder read is as it is now (F4 Decision 9), so
+    // nothing it read or wrote is shown as it was (W8). It is told before it goes on.
+    if (live.base !== '' && tree.commitSha !== live.base) live.moved = true
     live.base = tree.commitSha
     // m204: the head as the round first knew it; only its own commits move it after.
     const d = detail(live)
@@ -111,12 +109,4 @@ export function starting(
   }
 
   return { prepare, readTree }
-}
-
-export function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
 }

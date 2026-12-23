@@ -1,7 +1,7 @@
 import { TOPICS } from '../agents/asking.js'
 import { slugOf } from '../agents/naming.js'
+import { puidsIn } from '../build/checks/staff.js'
 import { guards } from '../build/guards.js'
-import { puidsIn } from '../build/moves.js'
 import { answered, type Message, type Model } from './client.js'
 
 /**

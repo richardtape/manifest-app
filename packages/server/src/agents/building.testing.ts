@@ -1,12 +1,17 @@
-import { guards } from '../build/guards.js'
+import type { Desk } from '../builders/builder.js'
+import { desks } from '../build/desk.js'
 import { leadMoves, type RoundContext } from '../build/moves.js'
+import type { Rounding } from '../build/round/context.js'
+import { detail, liveOf, newRun } from '../build/round/live.js'
+import type { Members } from '../platform/members.js'
 import type { Change, Source } from '../platform/source.js'
+import type { AskedQuestion, Conversation, Store } from '../store/db.js'
 import type { CwlBrief } from './cwl.js'
 
 /**
  * F3 TASK 7: THE LEAD, THE CWL SPECIALIST AND THE EXPLAINING AGENT, and the lead's five moves
- * as runtime tools over the round's context. Scripted answers; a fake context that records
- * what each move did.
+ * as runtime tools over the round's desk. Scripted answers; the real desk over a fake platform, and
+ * a context that records what each move did.
  */
 export const SHA = '169f00cf5aeb43689077cc56ec7c3e5f524ed95a'
 export const NEXT = '23ed148f924ee0d410ad552938cd902d3c037a98'
@@ -25,8 +30,16 @@ export const FILES: Record<string, string> = {
   'public/weeks.html': '<!doctype html>\n<h1>This week’s reading</h1>\n',
 }
 
-export function roundContext(over: Partial<RoundContext> = {}) {
-  let base = SHA
+export interface Over extends Partial<Omit<RoundContext, 'desk'>> {
+  personId?: string
+  commit?: Source['commit']
+  members?: Members
+  packageJson?: unknown
+  paths?: string[]
+}
+
+export function roundContext(over: Over = {}) {
+  const { personId = 'person-1', commit, members, packageJson, paths, ...context } = over
   const did: string[] = []
   const kept: { path: string; content: string }[] = []
   const written: Change[][] = []
@@ -45,79 +58,96 @@ export function roundContext(over: Partial<RoundContext> = {}) {
       const content = files[path]
       return content === undefined ? { unreadable: 'not-found' } : { content }
     },
-    commit: async (_token, _project, body) => {
-      commits.push(body)
-      return {
-        commitSha: NEXT,
-        changed: body.changes.map((c) => ({
-          path: c.path,
-          status: c.op === 'delete' ? ('deleted' as const) : ('added' as const),
-        })),
-        sensitive: [],
-        sinceApproved: null,
-        warnings: [
-          {
-            code: 'SPEC_FIELD_NOT_ENFORCED',
-            path: 'ai.budget.per_user_monthly_usd',
-            hint: 'Nothing to fix.',
-          },
-        ],
-      }
-    },
+    commit:
+      commit ??
+      (async (_token, _project, body) => {
+        commits.push(body)
+        return {
+          commitSha: NEXT,
+          changed: body.changes.map((c) => ({
+            path: c.path,
+            status: c.op === 'delete' ? ('deleted' as const) : ('added' as const),
+          })),
+          sensitive: [],
+          sinceApproved: null,
+          warnings: [
+            {
+              code: 'SPEC_FIELD_NOT_ENFORCED',
+              path: 'ai.budget.per_user_monthly_usd',
+              hint: 'Nothing to fix.',
+            },
+          ],
+        }
+      }),
   }
-  const context: RoundContext = {
-    token: 'mft_test_x',
-    projectId: 'p-1',
-    personId: 'person-1',
-    source,
-    members: {
-      instructor: async (_t, _p, personId) =>
-        personId === 'person-1'
-          ? { puid: 'ins000001', email: 'instructor@ubc.ca' }
-          : undefined,
-    },
-    guards: guards(),
-    base: { get: () => base, set: (sha) => (base = sha) },
-    paths: () => [...Object.keys(FILES), 'package.json', 'package-lock.json'],
-    packageJson: () => PACKAGE,
-    slug: () => 'reading-responses',
-    staffFile: () => null,
-    wrote: (changes) => written.push(changes),
-    keep: (files) => kept.push(...files),
-    question: (ask, fallback, secret) => {
+  const store = {
+    latestRun: () => undefined,
+    addQuestion({ ask, fallback, secret }: AskedQuestion) {
       questions.push({ ask, fallback, secret })
-      return {
-        id: `q-${questions.length}`,
-        answeredWith: secret === null ? fallback : null,
-      }
     },
-    cannot: (what) => void cannot.push(what),
-    account: (sentence) => void accounts.push(sentence),
-    propose: (proposal) => void proposals.push(proposal),
-    unchanged: () => false,
-    // Every file read as it is now, unless a test says otherwise (F4's `unread`).
-    known: () => true,
-    askCwl: async (brief) => {
-      briefs.push(brief)
-      return {
-        changes: [
-          {
-            op: 'write',
-            path: 'config/staff.json',
-            content: '{"puids":["ins000001"],"emails":[]}',
-          },
-        ],
-        summary: 'Only you can see every response.',
-      }
+    listQuestions: () =>
+      questions.map((q) => ({ ...q, answer: q.fallback, answered: false })),
+  } as unknown as Store
+  const conversation = { id: 'c-1', projectId: 'p-1', personId } as Conversation
+  const live = liveOf(newRun(store, conversation, 'working'), conversation, 'mft_test_x')
+  live.base = SHA
+  live.paths = paths ?? [...Object.keys(FILES), 'package.json', 'package-lock.json']
+  live.packageJson = packageJson ?? PACKAGE
+  live.slug = 'reading-responses'
+  // A commit landed before, so `done` is not sent back for want of one.
+  detail(live).landed = true
+  const round = {
+    deps: {
+      store,
+      members: members ?? {
+        instructor: async (_t: string, _p: string, id: string) =>
+          id === 'person-1'
+            ? { puid: 'ins000001', email: 'instructor@ubc.ca' }
+            : undefined,
+      },
     },
-    theirWords: () => [
-      'A page where students post. My TA, sam.lee@ubc.ca, sees everything.',
-    ],
-    ...over,
-  }
+    source,
+    publish: () => undefined,
+    save: () => undefined,
+    record: () => undefined,
+    tracing: () => ({ record: () => undefined, list: () => [] }),
+  } as unknown as Rounding
+  const desk: Desk = desks(round, {
+    piece: {
+      theirWords: () => [
+        'A page where students post. My TA, sam.lee@ubc.ca, sees everything.',
+      ],
+    },
+  }).deskFor(live)
   return {
     files,
-    context,
+    context: {
+      desk,
+      wrote: (changes) => void written.push(changes),
+      keep: (read) => void kept.push(...read),
+      done(said) {
+        if (said.cannot !== null) cannot.push(said.cannot)
+        accounts.push(said.account)
+      },
+      propose: (proposal) => void proposals.push(proposal),
+      settle: () => undefined,
+      // Every file read as it is now, unless a test says otherwise (F4's `unread`).
+      known: () => true,
+      askCwl: async (brief) => {
+        briefs.push(brief)
+        return {
+          changes: [
+            {
+              op: 'write',
+              path: 'config/staff.json',
+              content: '{"puids":["ins000001"],"emails":[]}',
+            },
+          ],
+          summary: 'Only you can see every response.',
+        }
+      },
+      ...context,
+    } satisfies RoundContext as RoundContext,
     proposals,
     did,
     kept,
@@ -127,7 +157,7 @@ export function roundContext(over: Partial<RoundContext> = {}) {
     accounts,
     briefs,
     commits,
-    base: () => base,
+    base: () => desk.base(),
   }
 }
 

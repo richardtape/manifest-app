@@ -210,6 +210,8 @@ export function modelSessions(r: Rounding) {
       )
       live.session = {
         id: started.sessionId,
+        key: started.key,
+        baseUrl: started.baseUrl,
         startedAt: deps.now().getTime(),
         capUsd,
         model: {

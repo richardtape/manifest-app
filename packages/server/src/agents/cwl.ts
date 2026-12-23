@@ -1,5 +1,6 @@
 import { z } from 'zod/v4'
-import { CHANGE, emailsIn, puidsIn, STAFF_FILE } from '../build/moves.js'
+import { emailsIn, puidsIn, STAFF_FILE } from '../build/checks/staff.js'
+import { CHANGE } from '../build/moves.js'
 import type { Change } from '../platform/source.js'
 import { defineAgent } from '../runtime/agent.js'
 

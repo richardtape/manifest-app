@@ -1,20 +1,30 @@
 import { randomUUID } from 'node:crypto'
 import { NO_DETAIL } from '../../api/round-state.js'
+import type { Working } from '../../builders/builder.js'
 import type { Model } from '../../model/client.js'
 import type { Guided } from '../../platform/optional.js'
 import type { Sandbox } from '../../platform/releases.js'
-import type { Change } from '../../platform/source.js'
 import type { Watch } from '../../platform/stream.js'
 import type { Conversation, Run, RunDetail, Store } from '../../store/db.js'
 import type { Changed, Fix } from './piece.js'
 
-/** What the round holds in memory for one conversation: its key and token never leave here. */
+/**
+ * What the round holds in memory for one conversation: its token never leaves here, and its key only
+ * by the desk's `model`.
+ */
 export interface Live {
   conversation: Conversation
   projectId: string
   token: string
   run: Run
-  session: { id: string; model: Model; startedAt: number; capUsd: number } | null
+  session: {
+    id: string
+    model: Model
+    key: string
+    baseUrl: string
+    startedAt: number
+    capUsd: number
+  } | null
   /** Our own next try, while no model answers. */
   again: ReturnType<typeof setTimeout> | null
   /** A try of our own is under way, and no model has answered it: what is shown is still the wait. */
@@ -39,11 +49,12 @@ export interface Live {
   staffFile: string | null
   /** The app's address, read with the project at each leg's start. */
   slug: string
-  files: { path: string; content: string }[]
-  /** The sign-in specialist's proposal, until each of its paths is committed (the lead's view). */
-  proposal: { changes: Change[]; summary: string } | null
-  /** Every path of the specialist's last proposal is committed, or was already so. */
-  settled: boolean
+  /** The builder's work, open from the leg's first writing to the leg's end. */
+  working: Working | null
+  /** The builder's own, between legs (`Desk.memory`): never stored. */
+  memory: unknown
+  /** Somebody else changed the app since the builder was last told. */
+  moved: boolean
   plan: string
   /** docs/stories.md, as the tree holds it: null for an app that has none. */
   stories: string | null
@@ -54,16 +65,7 @@ export interface Live {
   /** The agent whose answer the gateway is sending: the trace's. */
   agent: string
   costAt: number
-  /** How many of their words the view being answered showed. */
-  shown: number
-  /** The changes the commit in flight landed, if it did. */
-  landed: Change[] | null
-  /**
-   * F4 Decision 9: the paths the lead knows as they are now: read at the current tree, or written
-   * this round. Someone else's commit (the tree moved under us) forgets them all.
-   */
-  known: Set<string>
-  /** F4: the agreed change, or the fix, as the lead's view carries it; read once a leg. */
+  /** F4: the agreed change, or the fix, as the builder's job carries it; read once a leg. */
   change: Changed | null
   fix: Fix | null
   /**
@@ -98,9 +100,9 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     packageJson: null,
     staffFile: null,
     slug: '',
-    files: [],
-    proposal: null,
-    settled: false,
+    working: null,
+    memory: undefined,
+    moved: false,
     plan: '',
     stories: null,
     pack: null,
@@ -108,9 +110,6 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     sandbox: null,
     agent: 'lead',
     costAt: 0,
-    shown: 0,
-    landed: null,
-    known: new Set(),
     change: null,
     fix: null,
     renewing: null,

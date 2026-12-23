@@ -1,53 +1,32 @@
 import { z } from 'zod/v4'
 import type { CwlBrief } from '../agents/cwl.js'
 import { partAsked, partsOf } from '../agents/parts.js'
+import type { Desk } from '../builders/builder.js'
 import { ModelError } from '../model/client.js'
-import type { Members } from '../platform/members.js'
 import { isPiece, packagesOf, SIGNIN_PACKAGE } from '../platform/optional.js'
-import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
-import type { Change, Source } from '../platform/source.js'
+import { PlatformRefusal } from '../platform/refusal.js'
+import type { Change } from '../platform/source.js'
 import { defineTool, type MoveResult, type ToolDef } from '../runtime/tool.js'
-import type { Guards } from './guards.js'
+import { OWNERS_AS_THEY_ARE, STAFF_FILE } from './checks/staff.js'
+import { askRefused, wordsRefused } from './checks/words.js'
+import { unread } from './guards.js'
 
 /**
- * THE LEAD'S FIVE MOVES (F3 Decision 2), as runtime tools over the round's context, which the
- * model never sees. Every write is a commit, dry-run first by `source.commit`. Each move is
- * guarded before it runs (Task 6), and a refusal the lead can answer is its next reason.
+ * THE LEAD'S FIVE MOVES (F3 Decision 2), as runtime tools over the desk and what the lead keeps in
+ * mind, which the model never sees. Every write is a commit, dry-run first by the desk's `save`. Each
+ * move is guarded before it runs (Task 6), and a refusal the lead can answer is its next reason.
  */
 export interface RoundContext {
-  token: string
-  projectId: string
-  personId: string
-  source: Source
-  members: Members
-  guards: Guards
-  /** The commit the next change is made on. */
-  base: { get(): string; set(sha: string): void }
-  /** The tree's paths, as the round last knew them: for the commit guard. */
-  paths(): string[]
-  /** `package.json` as the round last knew it: for the commit guard (FE-32). */
-  packageJson(): unknown
-  /** config/staff.json as it is, for an app with sign-in installed (Task 8); else null. */
-  staffFile(): string | null
-  /** The app's address, which manifest.yaml's `name` must stay. */
-  slug(): string
-  /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
+  desk: Desk
+  /** A commit landed: what it wrote is in the lead's view, as it is now. */
   wrote(changes: Change[]): void
   /** The files a read answered, kept for the lead's view, newest first (Decision 3). */
   keep(files: { path: string; content: string }[]): void
   /**
-   * Records the question. A default answers at once; none, or a secret, pauses the run. A
-   * secret is the name the app reads it by; its value goes to the sandbox alone.
+   * `done`'s: `account` is the round's one sentence (Rich), What changed. `cannot`, FE-32: what the
+   * plan asked for that needs a piece we cannot install, in the lead's words.
    */
-  question(
-    ask: string,
-    fallback: string | null,
-    secret: string | null,
-  ): { id: string; answeredWith: string | null }
-  /** FE-32: what the plan asked for that needs a piece we cannot install, in the lead's words. */
-  cannot(what: string): void
-  /** The round's one sentence, from `done` (Rich): What changed. */
-  account(sentence: string): void
+  done(said: { account: string; cannot: string | null }): void
   askCwl(brief: CwlBrief): Promise<{ changes: Change[]; summary: string }>
   /**
    * The specialist's proposal, kept for the lead's view until it is committed (Task 12's walk: a
@@ -55,19 +34,19 @@ export interface RoundContext {
    */
   propose(proposal: { changes: Change[]; summary: string }): void
   /** A commit refused as leaving every file as it was: those files are already as proposed. */
-  /**
-   * A commit refused as leaving every file as it was (`SOURCE_NOTHING_TO_COMMIT`): true when it
-   * counts as landed (minors m204: the head moved since the round last knew it).
-   */
-  unchanged(changes: Change[]): boolean
-  /** Their description, their messages, their answers: whose emails staff may be (Decision 13). */
-  theirWords(): string[]
+  settle(changes: Change[]): void
   /**
    * F4 Decision 9: whether the lead knows this file as it is now: read at the current tree,
    * written this round, or the specialist's proposal for it, committed exactly as proposed.
    */
   known(change: Change): boolean
 }
+
+const NOTHING_COMMITTED =
+  'Nothing is committed yet in this round: write the pages as commits first, then answer done.'
+/** W8 (the review's I1): sent back by a failure, with commits before it. */
+const NOTHING_SINCE =
+  'Nothing is committed since it failed: fix it with a commit, then answer done.'
 
 /** One change of a commit: a whole file written, or one deleted. */
 export const CHANGE = z.discriminatedUnion('op', [
@@ -82,8 +61,6 @@ export const CHANGE = z.discriminatedUnion('op', [
 /** A ceiling that should never bind: strict mode cuts a line at it, mid-word (Task 12's walk). */
 const LINE = z.string().min(1).max(200)
 const ACCOUNT = z.string().min(1).max(200)
-/** A secret's name as the platform takes it (M1). Checked by the guard, never as a schema pattern. */
-const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,127}$/
 
 const UNREADABLE = {
   'too-large': 'too large to read',
@@ -92,19 +69,6 @@ const UNREADABLE = {
   'not-found': 'there is no such file',
 } as const
 
-/** What the lead can put right itself, each in a few words; anything else is thrown. */
-const ANSWERABLE: Record<string, string> = {
-  SOURCE_SECRET_DETECTED: 'a value shaped like a secret is in a file or the message',
-  SOURCE_PATH_CONFLICT:
-    'a path is written twice, or where a directory or another file is',
-  SOURCE_PATH_NOT_FOUND: 'a file it deletes is not there',
-  SOURCE_PATH_ESCAPE: "a path leaves the app's files",
-  SOURCE_NOTHING_TO_COMMIT: 'these changes leave every file as it was',
-  REQUEST_INVALID: 'a path or a change is not allowed',
-  REQUEST_BODY_TOO_LARGE: 'too much in one commit: split it',
-}
-
-export const STAFF_FILE = 'config/staff.json'
 /** The files the CWL specialist is shown: the blueprint's sign-in, and where the app mounts it (M6). */
 const SIGN_IN_FILES = [
   'auth/ubcshib.js',
@@ -114,93 +78,6 @@ const SIGN_IN_FILES = [
 ]
 /** The same, for an app with sign-in installed (Task 8): never auth/, and its staff as they are. */
 const INSTALLED_FILES = ['server.js', 'manifest.yaml', STAFF_FILE]
-
-/** The emails config/staff.json has, as they are compared; none when it cannot be read. */
-export function emailsIn(staff: string | null): string[] {
-  try {
-    const { emails } = JSON.parse(staff ?? '{}') as { emails?: unknown }
-    return Array.isArray(emails) ? emails.map((e) => String(e).trim().toLowerCase()) : []
-  } catch {
-    return []
-  }
-}
-
-/** The staff guard's emails: with sign-in installed, somebody already a helper may stay one (Task 8). */
-function newStaff(emails: string[], context: RoundContext): string[] {
-  const present = emailsIn(context.staffFile())
-  return emails.filter((email) => !present.includes(email.trim().toLowerCase()))
-}
-
-/** Every staff email a change writes into config/staff.json, for the staff guard. */
-function staffEmails(changes: Change[]): string[] {
-  const staff = changes.find((c) => c.op === 'write' && c.path === STAFF_FILE)
-  if (staff === undefined || staff.op !== 'write') return []
-  try {
-    const emails = (JSON.parse(staff.content) as { emails?: unknown }).emails
-    return Array.isArray(emails) ? emails.map(String) : ['(not a list)']
-  } catch {
-    return ['(not JSON)']
-  }
-}
-
-/** The PUIDs a text of config/staff.json has, as they are compared; null when they are no list of strings. */
-export function puidsIn(staff: string): string[] | null {
-  try {
-    const { puids } = JSON.parse(staff) as { puids?: unknown }
-    return Array.isArray(puids) && puids.every((puid) => typeof puid === 'string')
-      ? puids.map((puid) => puid.trim())
-      : null
-  } catch {
-    return null
-  }
-}
-
-/** The PUIDs a commit writes into config/staff.json; none when it does not write it. */
-function staffPuids(changes: Change[]): string[] | null {
-  const staff = changes.find((c) => c.op === 'write' && c.path === STAFF_FILE)
-  return staff === undefined || staff.op !== 'write' ? [] : puidsIn(staff.content)
-}
-const PUIDS_UNREADABLE = 'config/staff.json: puids must be a list of strings'
-/** Never which PUID: it is somebody's. */
-const PUID_UNNAMED =
-  "config/staff.json: puids may have only the instructor's own PUID and those already there. Ask the sign-in specialist (ask_cwl) who is staff"
-
-/** When we cannot tell who the instructor is, the specialist cannot be asked either: neither sends to the other. */
-const OWNERS_AS_THEY_ARE =
-  'Leave the owners in config/staff.json as they are, and go on with the rest: do not ask the sign-in specialist who is staff'
-const PUID_UNKNOWN = `config/staff.json: whoever asked for this is not one of the app's people, so puids may have only those already there. ${OWNERS_AS_THEY_ARE}`
-
-const OWNER_DROPPED =
-  'config/staff.json: a change never takes an owner off, and we cannot do that yet: keep every PUID the file has in puids. If they asked for it, say so plainly in your line and your account, never in cannot, which is for a piece we cannot install'
-
-/**
- * WHO A COMMIT MAKES STAFF BY PUID (Task 8): nobody nobody named, since an app's own staff check and
- * the installed one read the same list; and with sign-in installed, no owner already there is taken
- * off. Whose PUID the instructor's is, the platform says (listMembers), and who is there already,
- * the file at the commit's base: each asked only when it is needed. Null, or why it is refused.
- */
-async function ownersRefused(
-  changes: Change[],
-  context: RoundContext,
-): Promise<string | null> {
-  if (!changes.some(({ path }) => path === STAFF_FILE)) return null
-  const { token, projectId, personId, base, source } = context
-  const there = async () => {
-    const file = await source.file(token, projectId, STAFF_FILE, base.get())
-    return 'content' in file ? (puidsIn(file.content) ?? []) : []
-  }
-  const puids = staffPuids(changes) ?? []
-  const signin = packagesOf(context.packageJson()).includes(SIGNIN_PACKAGE)
-  const present = signin ? await there() : null
-  if (present?.some((puid) => !puids.includes(puid))) return OWNER_DROPPED
-  if (puids.length === 0) return null
-  const own = (await context.members.instructor(token, projectId, personId))?.puid
-  const others = puids.filter((puid) => puid !== own)
-  if (others.length === 0) return null
-  const known = present ?? (await there())
-  if (others.every((puid) => known.includes(puid))) return null
-  return own === undefined ? PUID_UNKNOWN : PUID_UNNAMED
-}
 
 /**
  * The lockfile, by any path that names it: its text never reaches a model (better apps, Task 7). Said
@@ -220,18 +97,12 @@ const read = defineTool({
     "read { paths }: read up to 20 of the app's files, by their path in the tree. Never guess a path.",
   input: z.object({ paths: z.array(z.string().min(1).max(1024)).min(1).max(20) }),
   async run({ paths }, context: RoundContext) {
-    const base = context.base.get()
     const readable: { path: string; content: string }[] = []
     const lines: string[] = []
     const wanted = paths.filter((path) => !LOCKFILE.test(path))
     for (const path of wanted) {
       const asked = partAsked(path)
-      const file = await context.source.file(
-        context.token,
-        context.projectId,
-        asked?.path ?? path,
-        base,
-      )
+      const file = await context.desk.read(asked?.path ?? path)
       if ('content' in file) {
         const content =
           asked === null ? file.content : partsOf(file.content)[asked.part - 1]
@@ -263,66 +134,37 @@ const commit = defineTool({
     account: ACCOUNT,
   }),
   guard: ({ changes, line, account }, context: RoundContext) =>
-    context.guards.commit(changes, { paths: context.paths() }, context.packageJson()) ??
-    context.guards.name(changes, context.slug()) ??
-    context.guards.unread(changes, { paths: context.paths() }, (change) =>
-      context.known(change),
-    ) ??
-    context.guards.words(line) ??
-    context.guards.words(account) ??
-    context.guards.staff(newStaff(staffEmails(changes), context), context.theirWords()) ??
-    (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
-  async run({ message, changes }, context: RoundContext): Promise<MoveResult> {
-    // Here and not in the guard, which cannot wait for the platform's answer.
-    const refused = await ownersRefused(changes, context)
-    if (refused !== null) return { report: refused, refused }
-    try {
-      const made = await context.source.commit(context.token, context.projectId, {
-        baseCommit: context.base.get(),
-        message,
-        changes,
-      })
-      context.base.set(made.commitSha)
-      context.wrote(changes)
-      const changed = made.changed.map((c) => `${c.status} ${c.path}`).join(', ')
-      const notes = made.warnings.map(
-        (w) => `${w.code} (${w.path})${w.hint ? `: ${w.hint}` : ''}`,
-      )
+    context.desk.check(changes, { line, account }, () =>
+      unread(changes, { paths: context.desk.paths() }, (change) => context.known(change)),
+    ),
+  async run(
+    { message, changes, line, account },
+    context: RoundContext,
+  ): Promise<MoveResult> {
+    const saved = await context.desk.save(changes, { message, line, account })
+    // SOURCE_CONFLICT is the round's to count (Decision 7): it ends the run, and is no move.
+    if ('moved' in saved) throw new PlatformRefusal('SOURCE_CONFLICT', 409)
+    if ('refused' in saved) {
+      if (saved.code === 'SOURCE_NOTHING_TO_COMMIT') context.settle(changes)
+      return { report: saved.refused, refused: saved.code }
+    }
+    context.wrote(changes)
+    if ('already' in saved)
       return {
-        report: [
-          `Committed ${made.commitSha.slice(0, 7)}: ${changed}.`,
-          ...(notes.length > 0
-            ? ['The platform notes, which stop nothing:', ...notes]
-            : []),
-        ].join('\n'),
+        report:
+          'These files are already as this commit writes them: a commit of yours landed, though its answer never reached us. It counts as committed.',
       }
-    } catch (error) {
-      if (error instanceof CommitRefused)
-        return {
-          report: [
-            `The platform refused this commit, and nothing was written (${error.code}):`,
-            ...error.details.map(
-              (d) => `- ${d.path}: ${d.code}${d.hint ? `. ${d.hint}` : ''}`,
-            ),
-          ].join('\n'),
-          refused: error.code,
-        }
-      if (
-        error instanceof PlatformRefusal &&
-        error.code === 'SOURCE_NOTHING_TO_COMMIT' &&
-        context.unchanged(changes)
-      )
-        return {
-          report:
-            'These files are already as this commit writes them: a commit of yours landed, though its answer never reached us. It counts as committed.',
-        }
-      if (error instanceof PlatformRefusal && ANSWERABLE[error.code] !== undefined)
-        return {
-          report: `The platform refused this commit, and nothing was written (${error.code}): ${ANSWERABLE[error.code]}.`,
-          refused: error.code,
-        }
-      // SOURCE_CONFLICT is the round's to count (Decision 7), and anything else its to say.
-      throw error
+    const changed = saved.changed.map((c) => `${c.status} ${c.path}`).join(', ')
+    const notes = saved.warnings.map(
+      (w) => `${w.code} (${w.path})${w.hint ? `: ${w.hint}` : ''}`,
+    )
+    return {
+      report: [
+        `Committed ${saved.saved.slice(0, 7)}: ${changed}.`,
+        ...(notes.length > 0
+          ? ['The platform notes, which stop nothing:', ...notes]
+          : []),
+      ].join('\n'),
     }
   },
 })
@@ -340,24 +182,18 @@ const askCwl = defineTool({
       namedEmails: z.array(z.string().max(254)).max(20),
     }),
   }),
-  guard: ({ brief }, context: RoundContext) =>
-    context.guards.staff(newStaff(brief.namedEmails, context), context.theirWords()),
+  guard: ({ brief }, context: RoundContext) => context.desk.mayBeStaff(brief.namedEmails),
   async run({ brief }, context: RoundContext): Promise<MoveResult> {
-    const instructor = await context.members.instructor(
-      context.token,
-      context.projectId,
-      context.personId,
-    )
+    const instructor = await context.desk.instructor()
     if (instructor === undefined)
       return {
         report: `We could not find the instructor among the app's people, so the specialist was not asked. ${OWNERS_AS_THEY_ARE}.`,
         refused: 'INSTRUCTOR_NOT_FOUND',
       }
-    const base = context.base.get()
     const files: { path: string; content: string }[] = []
-    const signin = packagesOf(context.packageJson()).includes(SIGNIN_PACKAGE)
+    const signin = packagesOf(context.desk.packageJson()).includes(SIGNIN_PACKAGE)
     for (const path of signin ? INSTALLED_FILES : SIGN_IN_FILES) {
-      const file = await context.source.file(context.token, context.projectId, path, base)
+      const file = await context.desk.read(path)
       if ('content' in file) files.push({ path, content: file.content })
     }
     let proposed: { changes: Change[]; summary: string }
@@ -410,25 +246,21 @@ const askPerson = defineTool({
     default: z.string().max(300).nullable(),
     secret: z.string().max(128).nullable(),
   }),
-  guard: ({ ask, default: fallback, secret }, context: RoundContext) =>
-    context.guards.question(ask, secret) ??
-    context.guards.words(ask) ??
-    (fallback === null ? null : context.guards.words(fallback)) ??
-    (secret === null || SECRET_NAME.test(secret)
-      ? null
-      : "a secret's name is capitals, digits and underscores, starting with a capital: SIS_KEY"),
+  guard: ({ ask, default: fallback, secret }) => askRefused(ask, fallback, secret),
   async run(
     { ask, default: fallback, secret },
     context: RoundContext,
   ): Promise<MoveResult> {
-    const question = context.question(ask, fallback, secret)
-    if (question.answeredWith === null)
+    const answer = context.desk.ask(ask, fallback, secret)
+    if (answer === 'wait')
       return {
         report: `We asked: "${ask}", and wait for their answer.`,
-        stop: { kind: 'paused', questionId: question.id },
+        // By its number this round: the desk alone knows its id.
+        stop: { kind: 'paused', questionId: `q-${context.desk.asked().length}` },
       }
+    if ('refused' in answer) return { report: answer.refused, refused: answer.refused }
     return {
-      report: `We asked: "${ask}", and went on with: "${question.answeredWith}". They can change it.`,
+      report: `We asked: "${ask}", and went on with: "${answer.goOnWith}". They can change it.`,
     }
   },
 })
@@ -442,13 +274,18 @@ const done = defineTool({
     cannot: z.string().min(1).max(120).nullable(),
     account: ACCOUNT,
   }),
-  guard: ({ line, cannot, account }, context: RoundContext) =>
-    context.guards.words(line) ??
-    context.guards.words(account) ??
-    (cannot === null ? null : context.guards.words(cannot)),
+  // Sent back until a commit has landed (Decision 5).
+  guard: ({ line, cannot, account }, { desk }: RoundContext) => {
+    const { landed, committed } = desk.standing()
+    if (!landed) return committed.length > 0 ? NOTHING_SINCE : NOTHING_COMMITTED
+    return (
+      wordsRefused(line) ??
+      wordsRefused(account) ??
+      (cannot === null ? null : wordsRefused(cannot))
+    )
+  },
   async run({ line, cannot, account }, context: RoundContext): Promise<MoveResult> {
-    if (cannot !== null) context.cannot(cannot)
-    context.account(account.trim())
+    context.done({ account: account.trim(), cannot })
     return { report: 'Done.', stop: { kind: 'done', line } }
   },
 })

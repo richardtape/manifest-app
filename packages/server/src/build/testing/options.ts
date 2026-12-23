@@ -1,3 +1,4 @@
+import type { Builder } from '../../builders/builder.js'
 import type { Incident } from '../../platform/instances.js'
 import type { Instance } from '../../platform/releases.js'
 import type { Change } from '../../platform/source.js'
@@ -8,6 +9,8 @@ import type { Script } from './fixtures.js'
 
 export interface Options {
   script: Script
+  /** Who writes the app, in place of ours. */
+  builder?: Builder
   fallback?: (agent: string, n: number) => boolean
   remainingUsd?: number | null
   spent?: (number | null)[]

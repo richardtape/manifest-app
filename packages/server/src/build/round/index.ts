@@ -1,7 +1,9 @@
 import { publishRefusal, publishState } from '../../api/events.js'
 import type { BuildStep } from '../../api/progress.js'
 import { NO_DETAIL, type RoundSaid } from '../../api/round-state.js'
+import { builderNamed } from '../../builders/index.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
+import { desks } from '../desk.js'
 import { failures } from '../failures.js'
 import type { RoundDeps, Rounds } from '../rounds.js'
 import { modelSessions } from '../session.js'
@@ -13,7 +15,7 @@ import { writingStep } from '../steps/writing.js'
 import { rounding } from './context.js'
 import { legEnding } from './ending.js'
 import { codeOf, STOPPED, type Ending, type Outcome } from './endings.js'
-import { leading } from './leading.js'
+import { jobs } from './job.js'
 import { detail, liveOf, newRun, type Live } from './live.js'
 import { pieces } from './piece.js'
 import { signals } from './signals.js'
@@ -38,8 +40,10 @@ export function createRounds(deps: RoundDeps): Rounds & {
   })
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })
-  const { writing } = writingStep(r, {
-    leading: leading(r, { piece }),
+  const { writing, close } = writingStep(r, {
+    builder: deps.builder ?? builderNamed('ours'),
+    desks: desks(r, { piece }),
+    jobs: jobs(r, { piece }),
     starting: started,
     failures: failing,
   })
@@ -67,10 +71,14 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (early !== null) return early
     // Every step but the pages goes on with no model: the wait was for the session's start.
     if (live.run.step !== 'pages') working(live)
-    for (;;) {
-      if (live.stopped) return STOPPED
-      const outcome = await STEP[live.run.step as BuildStep](live)
-      if (outcome.kind !== 'next') return outcome
+    try {
+      for (;;) {
+        if (live.stopped) return STOPPED
+        const outcome = await STEP[live.run.step as BuildStep](live)
+        if (outcome.kind !== 'next') return outcome
+      }
+    } finally {
+      await close(live)
     }
   }
 

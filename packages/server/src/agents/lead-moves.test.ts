@@ -56,19 +56,16 @@ describe('commit', () => {
 
   it("refused SPEC_INVALID: each detail's path, code and hint reach the lead; the base stays; not a try, but counted", async () => {
     const r = roundContext({
-      source: {
-        ...roundContext().context.source,
-        commit: () =>
-          Promise.reject(
-            new CommitRefused('SPEC_INVALID', 422, [
-              {
-                path: 'runtime.build',
-                code: 'SPEC_BUILD_BLOCK_FORBIDDEN',
-                hint: 'Remove the build block.',
-              },
-            ]),
-          ),
-      },
+      commit: () =>
+        Promise.reject(
+          new CommitRefused('SPEC_INVALID', 422, [
+            {
+              path: 'runtime.build',
+              code: 'SPEC_BUILD_BLOCK_FORBIDDEN',
+              hint: 'Remove the build block.',
+            },
+          ]),
+        ),
     })
     const result = await runOf('commit', commitMove(), r.context)
     expect(result.report).toContain('runtime.build')
@@ -83,10 +80,7 @@ describe('commit', () => {
   it('a refusal the lead can answer is reported and counted; SOURCE_CONFLICT is thrown for the round to count', async () => {
     const refusing = (code: string) =>
       roundContext({
-        source: {
-          ...roundContext().context.source,
-          commit: () => Promise.reject(new PlatformRefusal(code, 409)),
-        },
+        commit: () => Promise.reject(new PlatformRefusal(code, 409)),
       }).context
     const secret = await runOf('commit', commitMove(), refusing('SOURCE_SECRET_DETECTED'))
     expect(secret.refused).toBe('SOURCE_SECRET_DETECTED')
@@ -192,7 +186,7 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
   ])('%s', async (_, personId, present, puids, passes) => {
     // An older app and one with sign-in installed alike.
     for (const has of [PACKAGE, packageWith('ubc-manifest-signin')]) {
-      const r = roundContext({ personId, members: BOTH, packageJson: () => has })
+      const r = roundContext({ personId, members: BOTH, packageJson: has })
       if (present !== null) r.files['config/staff.json'] = present
       const move = staffMove({ puids, emails: [] })
       expect(guardOf('commit', move, r.context)).toBeNull()
@@ -260,7 +254,8 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
         const r = roundContext({
           personId,
           members: BOTH,
-          packageJson: () => (signin ? packageWith('ubc-manifest-signin') : PACKAGE),
+          packageJson: signin ? packageWith('ubc-manifest-signin') : PACKAGE,
+          paths: ['config/staff.json'],
         })
         r.files['config/staff.json'] = TWO
         const result = await runOf('commit', move, r.context)
@@ -376,7 +371,7 @@ describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)'
   })
 
   it('an app with it: its specialist is shown its staff as they are, and never auth/ (Task 8)', async () => {
-    const r = roundContext({ packageJson: () => packageWith('ubc-manifest-signin') })
+    const r = roundContext({ packageJson: packageWith('ubc-manifest-signin') })
     r.files['config/staff.json'] = '{"puids":[],"emails":[]}'
     const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
     await runOf('ask_cwl', { brief }, r.context)
@@ -398,7 +393,7 @@ describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)'
     'a specialist that could not: what to do instead is true of the app (Task 8)',
     async (has, said) => {
       const { context } = roundContext({
-        packageJson: () => has,
+        packageJson: has,
         askCwl: () => Promise.reject(new ModelError('MODEL_ANSWER_INVALID')),
       })
       const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
