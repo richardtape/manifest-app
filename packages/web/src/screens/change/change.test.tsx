@@ -376,7 +376,7 @@ describe('Ask for a change (/apps/:slug/change)', () => {
 
   it('over the limit, says so, holds the send, and keeps every word they wrote', async () => {
     const s = await open(`/apps/${SLUG}/change`)
-    const long = 'x'.repeat(4001)
+    const long = 'x'.repeat(40_001)
     fireEvent.change(await screen.findByLabelText('What should change'), {
       target: { value: long },
     })
@@ -384,7 +384,7 @@ describe('Ask for a change (/apps/:slug/change)', () => {
     expect(
       (screen.getByLabelText('What should change') as HTMLTextAreaElement).value,
     ).toBe(long)
-    expect(text()).toMatch(/4,001/)
+    expect(text()).toMatch(/40,001/)
     expect(s.called('mintToken')).toEqual([])
   })
 

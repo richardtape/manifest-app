@@ -216,7 +216,7 @@ describe('talking a refusal through: the change’s words (Words proposed for Ri
     expect(talkWords(null)).toBe('A Manifest administrator didn’t sign it off.'))
 
   it('a reason longer than a change may be is cut at a word, to the change’s limit', () => {
-    const long = 'accessible '.repeat(500).trim()
+    const long = 'accessible '.repeat(5_000).trim()
     const said = talkWords(long)
     expect(said.length).toBeLessThanOrEqual(LIMITS.description)
     expect(said).toMatch(/ accessible…’$/)
