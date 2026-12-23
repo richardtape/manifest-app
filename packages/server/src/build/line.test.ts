@@ -104,6 +104,8 @@ function run(conversationId: string, status: RunStatus): Run {
     model: null,
     last: null,
     sameRefusal: null,
+    builder: 'ours',
+    place: null,
     detail: null,
   }
 }

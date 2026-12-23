@@ -542,6 +542,8 @@ describe('GET /api/needs (design §2: the band)', () => {
         model: null,
         last: null,
         sameRefusal: null,
+        builder: 'ours',
+        place: null,
         detail: { ...NO_DETAIL, needs },
       })
     const asked = async () =>
@@ -577,6 +579,8 @@ describe('GET /api/needs (design §2: the band)', () => {
       model: null,
       last: null,
       sameRefusal: null,
+      builder: 'ours',
+      place: null,
       detail: { ...NO_DETAIL, needs: { kind: 'detail', details: ['sn'] } },
     })
     const asked = async () =>

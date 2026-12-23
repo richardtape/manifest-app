@@ -74,6 +74,26 @@ export const NO_PIECES: Pieces = { offered: [] }
 /** The answer's own field, asked for only when a piece is offered; last, as `detail` was. */
 export const PIECES = { pieces: z.array(z.string()) }
 
+/**
+ * WHAT IS ASKED FOR, of a whole answer's fields: `pieces` too when one is offered, and no `detail` when
+ * whoever will build it wants none. It is left out, never asked for empty. The change planner's too.
+ */
+export function fieldsAsked<S extends z.ZodRawShape>(
+  whole: z.ZodObject<S>,
+  wantsDetail: boolean,
+  { offered }: Pieces,
+): z.ZodType<
+  Omit<z.infer<z.ZodObject<S>>, 'detail'> & { detail?: string; pieces?: string[] }
+> {
+  // In the order they are written in, as an answer is.
+  const fields: Record<string, z.ZodRawShape[string]> = {
+    ...whole.shape,
+    ...(offered.length === 0 ? {} : PIECES),
+  }
+  if (!wantsDetail) delete fields['detail']
+  return z.object(fields) as never
+}
+
 /** The names answered that were offered, each once: any other is dropped. Nothing when none was. */
 export const piecesNamed = (
   { offered }: Pieces,
@@ -155,13 +175,13 @@ export const SIGN_IN_IS =
 export const WHO_GETS_IN_IS =
   'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.'
 
-const PLAN_IS = [
+const planIs = (wantsDetail: boolean) => [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
   WHO_GETS_IN_IS,
   SIGN_IN_IS,
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
-  ...DETAIL_IS,
+  ...(wantsDetail ? DETAIL_IS : []),
 ]
 /** What keeps a short request short, now that nothing cuts a long one. The change planner's too. */
 export const NEVER_PAD =
@@ -178,21 +198,25 @@ const PLAN_KEEPS = [
 ]
 
 /** With no list: they named it themselves, or began before there was one. */
-export const PLAN_PROMPT = [
-  ...PLAN_IS,
-  `In "assumed", say what we assumed, ${ASSUMED_FEW}, including an answer for each question they skipped.`,
-  'In "onlyYouKnow", ask at most two questions only the instructor can answer, each one short sentence ending in a question mark. Ask nothing we could decide ourselves.',
-  ...PLAN_KEEPS,
-].join('\n')
+const planPrompt = (wantsDetail: boolean) =>
+  [
+    ...planIs(wantsDetail),
+    `In "assumed", say what we assumed, ${ASSUMED_FEW}, including an answer for each question they skipped.`,
+    'In "onlyYouKnow", ask at most two questions only the instructor can answer, each one short sentence ending in a question mark. Ask nothing we could decide ourselves.',
+    ...PLAN_KEEPS,
+  ].join('\n')
+export const PLAN_PROMPT = planPrompt(true)
 
 /** From the list they agreed to, line by line: it holds the plan, and nothing is left to ask. */
-export const PLAN_FROM_LIST_PROMPT = [
-  ...PLAN_IS,
-  'You are given what we agreed the app does, line by line. Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
-  `In "assumed", say what we assumed that no line says, ${ASSUMED_FEW}.`,
-  'In "storyChanges", answer nothing, unless they correct the plan. Then give each line their correction alters, by its id with its new words, or null words to take it out, and each line it adds, with a null id; leave every other line alone. Never write a line\'s id anywhere else.',
-  ...PLAN_KEEPS,
-].join('\n')
+const planFromListPrompt = (wantsDetail: boolean) =>
+  [
+    ...planIs(wantsDetail),
+    'You are given what we agreed the app does, line by line. Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
+    `In "assumed", say what we assumed that no line says, ${ASSUMED_FEW}.`,
+    'In "storyChanges", answer nothing, unless they correct the plan. Then give each line their correction alters, by its id with its new words, or null words to take it out, and each line it adds, with a null id; leave every other line alone. Never write a line\'s id anywhere else.',
+    ...PLAN_KEEPS,
+  ].join('\n')
+export const PLAN_FROM_LIST_PROMPT = planFromListPrompt(true)
 
 /**
  * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* reaches
@@ -270,12 +294,14 @@ export function changedRows(
 
 /** Rules about form, never meaning (agents.md rule 3): a question is a question, a row has words. */
 export const checked: Check<
-  Omit<z.infer<typeof PlanAnswer>, 'onlyYouKnow'> & {
+  Omit<z.infer<typeof PlanAnswer>, 'onlyYouKnow' | 'detail'> & {
+    /** Always there when it was asked for: its schema holds it to that. */
+    detail?: string
     onlyYouKnow?: z.infer<typeof PlanAnswer>['onlyYouKnow']
   }
 > = ({ onlyYouKnow = [], ...plan }) => {
   for (const key of ROWS) if (plainly(plan[key]) === '') return `an empty row: ${key}`
-  if (plainly(plan.detail) === '') return 'an empty detail'
+  if (plan.detail !== undefined && plainly(plan.detail) === '') return 'an empty detail'
   const ids = new Set(onlyYouKnow.map((q) => q.id))
   if (ids.size !== onlyYouKnow.length) return 'two questions share an id'
   for (const { ask } of onlyYouKnow)
@@ -311,6 +337,8 @@ export interface PlanInput {
   cannot?: string[]
   correction?: string
   previous?: Plan
+  /** Whether whoever will build it wants the detail (`Builder.wantsDetail`): written, when absent. */
+  wantsDetail?: boolean
 }
 
 /** The understanding prompt's ceilings, said to the planner in words. */
@@ -331,6 +359,7 @@ const audienceLine = ({ scale, burst, from }: Understood['audience']) =>
 export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   const answered = Object.entries(input.answers)
   const pieces = input.pieces ?? NO_PIECES
+  const wantsDetail = input.wantsDetail ?? true
   const theirs = (title: string, lines: string[] = []) =>
     lines.length === 0 ? '' : `${title}\n${lines.map((words) => `- ${words}`).join('\n')}`
   // A correction works on the list as the plan it corrects left it.
@@ -361,7 +390,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     ),
     theirs('What they wrote themselves that the app does:', input.said?.lines),
     theirs(
-      'What they took out. Never put any of it back, unless a line we agreed says it, in any part, "detail" included, even where what they first wrote asks for it:',
+      `What they took out. Never put any of it back, unless a line we agreed says it, in any part,${wantsDetail ? ' "detail" included,' : ''} even where what they first wrote asks for it:`,
       tookOut,
     ),
     theirs(
@@ -382,6 +411,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
       'stories',
       'storyMarks',
       ...(list === null ? [] : ['onlyYouKnow']),
+      ...(wantsDetail ? [] : ['detail']),
     ]
     const previous = JSON.stringify(
       input.previous,
@@ -391,7 +421,10 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     parts.push(`The plan so far:\n${previous}`, `Their correction: ${correction}`)
   }
   const messages: Message[] = [
-    { role: 'system', content: list === null ? PLAN_PROMPT : PLAN_FROM_LIST_PROMPT },
+    {
+      role: 'system',
+      content: (list === null ? planPrompt : planFromListPrompt)(wantsDetail),
+    },
     { role: 'user', content: parts.filter((part) => part !== '').join('\n\n') },
   ]
   /** The rows marked are the rows whose words changed: a mark is a promise to the person. */
@@ -406,7 +439,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   if (list === null) {
     const answer = await model.complete(
       'plan',
-      pieces.offered.length === 0 ? PlanAnswer : PlanAnswer.extend(PIECES),
+      fieldsAsked(PlanAnswer, wantsDetail, pieces),
       messages,
       (plan) => checked(plan) ?? tooLong(planMarkdown('', { ...plan, changed: [] }, {})),
     )
@@ -415,7 +448,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   }
   const { storyChanges, ...answer } = await model.complete(
     'plan',
-    pieces.offered.length === 0 ? FromListAnswer : FromListAnswer.extend(PIECES),
+    fieldsAsked(FromListAnswer, wantsDetail, pieces),
     messages,
     (plan) =>
       checked(plan) ??

@@ -130,6 +130,8 @@ describe('a restart (Review Focus 3)', () => {
       model: null,
       last: null,
       sameRefusal: null,
+      builder: 'ours',
+      place: null,
       detail: null,
     })
     const second = harness({ script: { lead: [] } }, h.file, h.store)

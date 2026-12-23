@@ -605,6 +605,8 @@ describe('Carry on (/build)', () => {
       model: null,
       last: null,
       sameRefusal: null,
+      builder: 'ours',
+      place: null,
       detail: null,
     })
     s.store.setState(conversation.id, 'building')
@@ -711,6 +713,8 @@ function built(s: Setup): Conversation {
     model: null,
     last: null,
     sameRefusal: null,
+    builder: 'ours',
+    place: null,
     detail: null,
   })
   return s.store.setState(conversation.id, 'built')
@@ -1199,6 +1203,8 @@ describe('working on it together (F6b D3, Task 2)', () => {
       model: null,
       last: null,
       sameRefusal: null,
+      builder: 'ours',
+      place: null,
       detail: null,
     })
     s.store.addQuestion({

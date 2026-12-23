@@ -111,6 +111,8 @@ describe("the kind of change: the sensitive fields the round's commits change (F
       model: null,
       last: null,
       sameRefusal: null,
+      builder: 'ours',
+      place: null,
       detail: before as RunDetail,
     })
     expect(viewOf(h, conversation.id)?.sensitive).toBeNull()
@@ -253,6 +255,8 @@ describe('the kind of change against the release last approved (FE-54; minors m1
         model: null,
         last: null,
         sameRefusal: null,
+        builder: 'ours',
+        place: null,
         detail: { ...NO_DETAIL, launched: true, ...detail } as RunDetail,
       })
     save(1, { sensitive: ['services', 'egress.allow'], sinceApproved: ['egress.allow'] })

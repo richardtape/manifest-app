@@ -18,6 +18,7 @@ import { createWork, Refused } from './api/work.js'
 import { beginPiece, createLine, type Line } from './build/line.js'
 import { createRounds } from './build/round/index.js'
 import type { RoundDeps, Rounds } from './build/rounds.js'
+import { builderNamed } from './builders/index.js'
 import type { Config } from './config.js'
 import { whoIs } from './identity.js'
 import { idleKeeper, type Keeper } from './keeping/keeper.js'
@@ -110,6 +111,7 @@ export function buildServer(
     again,
     planModel: givenPlanModel,
     rounds: roundsOf,
+    builderNamed: namedBuilder = builderNamed,
     keeper = idleKeeper,
   }: {
     store: Store
@@ -141,6 +143,8 @@ export function buildServer(
     planModel?: (key: string, model: string, heard?: Hearing) => Model
     /** F3: the rounds of work; by default over the platform, on each mode's model. */
     rounds?: RoundsOf
+    /** Each builder by its name, for the rounds and for the planner; a test gives a pretend one. */
+    builderNamed?: typeof builderNamed
     /** F6: the keeper (D4); by default one that keeps nothing. Started once the line is. */
     keeper?: Keeper
   },
@@ -207,6 +211,8 @@ export function buildServer(
         modelFor: roundModelFor(config, onModel),
         fellBack,
         signIn: roundSignInFor(config),
+        builderNamed: namedBuilder,
+        ...(config.builderChoice === undefined ? {} : { choice: config.builderChoice }),
       }))
   )({ store, hub, work, tokens })
   // Moment 5, and a change's plan (F4 Decision 7): the same routes, and the same work.
@@ -224,6 +230,7 @@ export function buildServer(
     planModel,
     fellBack,
     rounds,
+    builderNamed: namedBuilder,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
   // change is planned.

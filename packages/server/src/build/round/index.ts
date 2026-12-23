@@ -1,8 +1,9 @@
 import { publishRefusal, publishState } from '../../api/events.js'
 import type { BuildStep } from '../../api/progress.js'
 import { NO_DETAIL, type RoundSaid } from '../../api/round-state.js'
-import { builderNamed } from '../../builders/index.js'
+import { builderFor, OURS_FOR_EVERYBODY } from '../../builders/choice.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
+import type { Conversation, Run } from '../../store/db.js'
 import { desks } from '../desk.js'
 import { failures } from '../failures.js'
 import type { RoundDeps, Rounds } from '../rounds.js'
@@ -41,7 +42,6 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })
   const { writing, close } = writingStep(r, {
-    builder: deps.builder ?? builderNamed('ours'),
     desks: desks(r, { piece }),
     jobs: jobs(r, { piece }),
     starting: started,
@@ -81,6 +81,18 @@ export function createRounds(deps: RoundDeps): Rounds & {
       await close(live)
     }
   }
+
+  /** A run as it is made: the one moment the setting is read for it. */
+  const madeRun = (conversation: Conversation, status: Run['status']) =>
+    newRun(
+      store,
+      conversation,
+      status,
+      builderFor(
+        deps.choice ?? OURS_FOR_EVERYBODY,
+        store.personEmail(conversation.personId) ?? null,
+      ),
+    )
 
   /** One leg of a round, as one piece of work: from a start, a Carry on, or an answer. */
   function begin(live: Live, trying = false) {
@@ -144,7 +156,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   return {
     held: () => lives.size,
     start(conversation, token) {
-      const run = newRun(store, conversation, 'working')
+      const run = madeRun(conversation, 'working')
       store.saveRun(run)
       const live = liveOf(run, conversation, token)
       lives.set(conversation.id, live)
@@ -194,7 +206,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
           break
         case 'checkpoint':
         case 'withdrawn':
-          // Its $2 is used, or the platform ended it: the next is started because they said so.
+          // Its cap is used, or the platform ended it: the next is started because they said so.
           void endSession(live)
           break
       }
@@ -338,7 +350,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       // start), so it held its app with no way out: interrupted, as one that reached the front of
       // the line with no token (no work was under way), so Carry on starts it.
       for (const conversation of store.agreedConversations()) {
-        const run = newRun(store, conversation, 'interrupted')
+        const run = madeRun(conversation, 'interrupted')
         store.saveRun({
           ...run,
           detail: { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true },
@@ -350,7 +362,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     withoutToken(conversation) {
       const saved = store.latestRun(conversation.id)
       const run =
-        saved?.status === 'stopped' ? saved : newRun(store, conversation, 'interrupted')
+        saved?.status === 'stopped' ? saved : madeRun(conversation, 'interrupted')
       // No work was under way (m12): nothing of ours to report.
       const detail = { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true }
       store.saveRun({ ...run, status: 'interrupted', detail })

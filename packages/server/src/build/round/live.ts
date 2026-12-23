@@ -122,11 +122,12 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
   }
 }
 
-/** The conversation's next round, from its first step. */
+/** The conversation's next round, from its first step, with the builder it keeps to its end. */
 export function newRun(
   store: Store,
   conversation: Conversation,
   status: Run['status'],
+  builder: string,
 ): Run {
   const previous = store.latestRun(conversation.id)
   return {
@@ -142,5 +143,7 @@ export function newRun(
     last: null,
     sameRefusal: null,
     detail: structuredClone(NO_DETAIL),
+    builder,
+    place: null,
   }
 }

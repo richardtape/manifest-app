@@ -28,6 +28,9 @@ const SAME_REFUSALS = 3
 /** OURS: the lead, one move a turn, each a tool over the desk. */
 export const ours: Builder = {
   name: 'ours',
+  /** Rich's $2 a piece of work, on a clock of 240 minutes (Decision 9; M1 took both). */
+  limits: { capUsd: 2, durationMinutes: 240 },
+  wantsDetail: true,
   open(job, desk) {
     const memory = (desk.memory() as Memory | undefined) ?? nothingYet()
     desk.remember(memory)

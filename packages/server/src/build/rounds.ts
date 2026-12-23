@@ -2,6 +2,7 @@ import type { Hub } from '../api/events.js'
 import type { Work } from '../api/work.js'
 import { AGAIN_MS, AWAY_MS } from '../model/again.js'
 import type { Builder } from '../builders/builder.js'
+import type { BuilderChoice } from '../builders/choice.js'
 import type { Answered, Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Builds } from '../platform/builds.js'
@@ -85,8 +86,10 @@ export interface RoundDeps {
     signal: AbortSignal,
     onHeaders: (heard: { fallback: boolean }) => void,
   ) => Model
-  /** Who writes the app: ours, unless another is given. */
-  builder?: Builder
+  /** Whose apps which builder makes, read as each run is made: ours for everybody, unless told. */
+  choice?: BuilderChoice
+  /** Each builder by its name: `builderNamed`, unless a test gives another. */
+  builderNamed?: (name: string) => Builder
   /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
   fellBack?: (model: string) => boolean
   projects: Projects

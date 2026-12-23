@@ -12,6 +12,8 @@ import {
 } from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/rounds.js'
+import type { Builder } from '../builders/builder.js'
+import { builderFor, OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
@@ -144,6 +146,7 @@ export function registerPlan(
     planModel,
     fellBack,
     rounds,
+    builderNamed,
     now = () => new Date(),
     again = { againMs: AGAIN_MS, awayMs: AWAY_MS },
   }: {
@@ -163,6 +166,8 @@ export function registerPlan(
     fellBack: (model: string) => boolean
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
+    /** Each builder by its name: the plan is written for whoever will build it. */
+    builderNamed: (name: string) => Builder
     /** The day a change is dated by, in docs/plan.md's Changes. */
     now?: () => Date
     /** How long before each try of our own while no model answers, and how long we go on (`again.ts`). */
@@ -174,6 +179,16 @@ export function registerPlan(
   const trace = conversationTrace(store)
   const say = (conversation: Conversation, from: 'person' | 'we', said: Said) =>
     store.addMessage(conversation.id, from, said)
+
+  /**
+   * Whether the plan's long half is written: when the person's builder, as the setting is now, wants
+   * it. The builder itself is taken when the round begins, and may be another by then.
+   */
+  const wantsDetail = ({ personId }: Conversation) => {
+    const choice = config.builderChoice ?? OURS_FOR_EVERYBODY
+    const builder = builderNamed(builderFor(choice, store.personEmail(personId) ?? null))
+    return builder.wantsDetail || (builder.name === 'pi' && config.piDetail === true)
+  }
 
   /** The conversation's token, or it has replied: a restart forgot it (Decision 1). */
   const tokenFor = (conversation: Conversation, reply: FastifyReply) => {
@@ -440,6 +455,7 @@ export function registerPlan(
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
     if (project === null) throw new Refused('PROJECT_MISSING')
+    const detailed = wantsDetail(conversation)
     const budget = await asked(conversation, () => sessions.budget(token))
     const allowance = { monthlyUsd: budget.monthlyUsd, resetsAt: budget.resetsAt }
     // A budget the gateway could not read (null) starts anyway: the platform refuses a spent
@@ -557,6 +573,7 @@ export function registerPlan(
             knowledge: knowledgePack,
             signin,
             pieces,
+            wantsDetail: detailed,
             stories: list?.stories ?? null,
             since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
             ...(printed === null ? {} : { printed }),
@@ -591,6 +608,7 @@ export function registerPlan(
           skipped: intake.skipped,
           knowledgePack,
           pieces,
+          wantsDetail: detailed,
           tree: paths,
           stories: agreed,
           ...(intake.understood === null ? {} : { audience: intake.understood.audience }),

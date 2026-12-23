@@ -2,7 +2,7 @@ import { dayOf } from '../../agents/change.js'
 import { planMarkdown, readPlanMarkdown, tooLong } from '../../agents/plan.js'
 import { intakeOf } from '../../api/intake-state.js'
 import { heardIn } from '../../api/round-state.js'
-import type { Builder, Working } from '../../builders/builder.js'
+import type { Working } from '../../builders/builder.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { heardOf, said, type desks } from '../desk.js'
@@ -20,16 +20,14 @@ const CONFLICT =
 export function writingStep(
   r: Rounding,
   parts: {
-    builder: Builder
     desks: ReturnType<typeof desks>
     jobs: ReturnType<typeof jobs>
     starting: ReturnType<typeof starting>
     failures: ReturnType<typeof failures>
   },
 ) {
-  const { deps, source, save } = r
+  const { deps, source, save, builderOf } = r
   const { store } = deps
-  const { builder } = parts
   const { tracedSource, deskFor } = parts.desks
   const { jobOf } = parts.jobs
   const { readTree } = parts.starting
@@ -39,7 +37,7 @@ export function writingStep(
   async function writing(live: Live): Promise<Outcome> {
     const d = detail(live)
     if (live.working === null) {
-      const opened = builder.open(jobOf(live), deskFor(live))
+      const opened = builderOf(live).open(jobOf(live), deskFor(live))
       // Nothing to wait for, nothing waited: the first move is asked at once.
       live.working = opened instanceof Promise ? await opened : opened
     }

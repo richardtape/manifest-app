@@ -9,8 +9,12 @@ import type { Script } from './fixtures.js'
 
 export interface Options {
   script: Script
-  /** Who writes the app, in place of ours. */
+  /** Who writes the app, in place of ours: whatever builder is asked for. */
   builder?: Builder
+  /** Or each builder by its name, for a test of which one is asked for. */
+  builderNamed?: RoundDeps['builderNamed']
+  /** Whose apps which builder makes: ours for everybody, by default. */
+  choice?: RoundDeps['choice']
   fallback?: (agent: string, n: number) => boolean
   remainingUsd?: number | null
   spent?: (number | null)[]

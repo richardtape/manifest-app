@@ -113,6 +113,8 @@ const runOf = (conversationId: string, status: Run['status'], round = 1): Run =>
   model: null,
   last: null,
   sameRefusal: null,
+  builder: 'ours',
+  place: null,
   detail: null,
 })
 

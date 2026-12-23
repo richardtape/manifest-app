@@ -295,6 +295,8 @@ describe('forgetApp (Decision 11)', () => {
         model: null,
         last: null,
         sameRefusal: null,
+        builder: 'ours',
+        place: null,
         detail: null,
       })
       store.recordTrace(runId, { kind: 'platform', operation: 'deploy', named: words })

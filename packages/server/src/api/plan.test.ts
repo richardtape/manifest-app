@@ -4,6 +4,8 @@ import { buildServer } from '../app.js'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import { storiesMarkdown, type Story } from '../agents/stories.js'
 import type { Rounds } from '../build/rounds.js'
+import { pretend } from '../build/testing/pretend.js'
+import { builderNamed } from '../builders/index.js'
 import { readConfig, type Config } from '../config.js'
 import {
   ModelError,
@@ -13,6 +15,7 @@ import {
 } from '../model/client.js'
 import { createLastHeard } from '../model/last-heard.js'
 import { scripted } from '../model/scripted.js'
+import { shaped } from '../model/scripted.testing.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
@@ -228,6 +231,8 @@ async function setUp(
   fellBack?: (model: string) => boolean,
   /** How long before each try of our own, and how long we go on. */
   again?: { againMs: number[]; awayMs: number },
+  /** Whose apps which builder makes, as Config has it: ours for everybody, by default. */
+  building: Partial<Config> = {},
 ) {
   let where = file
   if (where === undefined) {
@@ -270,6 +275,7 @@ async function setUp(
     planModel,
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    ...building,
   }
   const app = buildServer(config, () => undefined, {
     store,
@@ -285,6 +291,12 @@ async function setUp(
       return hearing?.(heard) ?? model
     },
     rounds: () => rounds,
+    // pi, as far as a plan is concerned: a builder that wants no detail.
+    builderNamed: (name) =>
+      name === 'pi'
+        ? pretend(() => ({ kind: 'stopped' }), { is: { name, wantsDetail: false } })
+            .builder
+        : builderNamed(name),
     ...(fellBack === undefined ? {} : { fellBack }),
     ...(again === undefined ? {} : { again }),
   })
@@ -2537,5 +2549,92 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
     expect(warned).toEqual([
       ['We offer one optional piece at a time, and there are 2, so none: live, maps'],
     ])
+  })
+})
+
+describe('a plan for whoever will build it', () => {
+  const FOR_PI: Partial<Config> = {
+    builderChoice: { everybody: 'ours', people: { [ALICE.email]: 'pi' } },
+  }
+  const setUpFor = (model: Model, building: Partial<Config>) =>
+    setUp(model, {}, undefined, undefined, undefined, undefined, undefined, building)
+  const SHORT = { ...PLAN, detail: undefined }
+  const CHANGE = {
+    ...SHORT,
+    youSee: `${PLAN.youSee} Each response shows its word count.`,
+    onlyYouKnow: [],
+    title: 'Word count',
+  }
+  const committed = (s: Setup) => s.named('commitPlan')[0]![3] as string
+
+  /** A change of hers on the app, whose docs/plan.md is `AGREED_FILE`, a detail in it. */
+  function changing(s: Setup) {
+    s.store.rememberPerson(ALICE)
+    const change = s.store.createChange(
+      ALICE.id,
+      PROJECT.id,
+      'Word count',
+      'Count words.',
+    )
+    s.store.addMessage(change.id, 'we', { kind: 'project', project: PROJECT })
+    s.store.addMessage(change.id, 'person', {
+      kind: 'asked',
+      change: 1,
+      words: 'Count words.',
+      fix: null,
+    })
+    s.tokens.put(change.id, TOKEN)
+    return s.store.setState(change.id, 'planning')
+  }
+
+  it('writes no detail when pi will build, and docs/plan.md has no In detail', async () => {
+    // One is answered all the same: it is not kept.
+    const { model, fields, prompt } = shaped({ plan: [PLAN] })
+    const s = await setUpFor(model, FOR_PI)
+    const { id } = made(s)
+    expect((await post(s, id, 'plan')).state?.conversation.state).toBe('plan-ready')
+    expect(fields[0]).toContain('studentsSee')
+    expect(fields[0]).not.toContain('detail')
+    expect(prompt()).not.toContain('detail')
+    expect(s.store.latestPlan(id)?.plan).not.toHaveProperty('detail')
+    await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect(committed(s)).toContain(PLAN.studentsSee)
+    expect(committed(s)).not.toContain('In detail')
+  })
+
+  it('drops the detail there was from docs/plan.md, when pi will build a change', async () => {
+    expect(AGREED_FILE).toContain('## In detail')
+    const { model, fields, prompt } = shaped({ change: [CHANGE] })
+    const s = await setUpFor(model, FOR_PI)
+    const { id } = changing(s)
+    expect((await post(s, id, 'plan')).state?.conversation.state).toBe('plan-ready')
+    expect(fields[0]).not.toContain('detail')
+    expect(prompt()).not.toContain(PLAN.detail.split('\n')[0])
+    // Nothing tells the builder to read a detail that is gone.
+    expect(s.store.latestPlan(id)?.plan).not.toHaveProperty('detailChanged')
+    await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect(committed(s)).toContain(CHANGE.youSee)
+    expect(committed(s)).toContain('It closes at the deadline.')
+    expect(committed(s)).not.toContain('In detail')
+  })
+
+  it('writes it for pi under MANIFEST_APP_PI_DETAIL', async () => {
+    const { piDetail } = readConfig({ MANIFEST_APP_PI_DETAIL: '1' })
+    const { model, fields } = shaped({ plan: [PLAN] })
+    const s = await setUpFor(model, { ...FOR_PI, piDetail: piDetail! })
+    const { id } = made(s)
+    await post(s, id, 'plan')
+    expect(fields[0]).toContain('detail')
+    await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect(committed(s)).toContain(`## In detail\n\n${PLAN.detail}`)
+  })
+
+  it('writes it for everybody whose builder is ours', async () => {
+    const { model, fields } = shaped({ plan: [PLAN] })
+    const s = await setUpFor(model, {
+      builderChoice: { everybody: 'ours', people: { 'other@example.ca': 'pi' } },
+    })
+    await post(s, made(s).id, 'plan')
+    expect(fields[0]).toContain('detail')
   })
 })

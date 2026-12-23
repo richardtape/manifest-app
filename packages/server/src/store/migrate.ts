@@ -32,11 +32,13 @@ import type { DatabaseSync } from 'node:sqlite'
  *   before had the smaller one answering from its start.
  * - 15: asking better questions. `conversations` gains `stories`, the list to agree. Rebuilt again,
  *   and now with a `waiting_since` to keep: one rebuild brings any older file up to it.
+ * - 16: a second builder. `runs` gains `builder`, who writes the app in it, ours for every run kept
+ *   before; and `place`, the builder's own.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 15
+export const VERSION = 16
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -104,6 +106,14 @@ export function migrate(db: DatabaseSync, schema: string): void {
       db.exec('alter table model_outage add column smaller_since text')
       db.exec('update model_outage set smaller_since = since')
     }
+  }
+  if (version < 16) {
+    // A new file's runs already have them (schema.sql); version 15's do not.
+    const columns = db.prepare('pragma table_info(runs)').all() as { name: string }[]
+    if (!columns.some((column) => column.name === 'builder'))
+      db.exec("alter table runs add column builder text not null default 'ours'")
+    if (!columns.some((column) => column.name === 'place'))
+      db.exec('alter table runs add column place text')
   }
   if (version < VERSION) db.exec(`pragma user_version = ${VERSION}`)
 }

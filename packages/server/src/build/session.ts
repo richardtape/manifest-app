@@ -5,8 +5,6 @@ import type { Rounding } from './round/context.js'
 import { needs, type Ending } from './round/endings.js'
 import { detail, type Live } from './round/live.js'
 
-/** Rich's $2 a piece of work, on a clock of 240 minutes (Decision 9; M1 took both). */
-export const SESSION = { capUsd: 2, durationMinutes: 240 }
 /** Decision 14: spend lands a few seconds after a call. */
 const COST_EVERY_MS = 5_000
 /** A session with less than this left is not one to start a try on. */
@@ -14,7 +12,19 @@ const SESSION_LEFT_MS = 15 * 60_000
 
 /** The session a round's models answer on, and what it costs. */
 export function modelSessions(r: Rounding) {
-  const { deps, waits, lives, current, gone, save, say, traced, record, call } = r
+  const {
+    deps,
+    waits,
+    lives,
+    builderOf,
+    current,
+    gone,
+    save,
+    say,
+    traced,
+    record,
+    call,
+  } = r
   const { store, sessions } = deps
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
@@ -119,15 +129,16 @@ export function modelSessions(r: Rounding) {
   /** The session a leg works on: the one it has, or another. */
   async function start(live: Live): Promise<Ending | null> {
     const d = detail(live)
+    const { limits } = builderOf(live)
     // A try of our own may come hours after its session began. One about to end is renewed for what is
-    // left of its $2, never asked about: they were told they need press nothing. What is left is kept
+    // left of its cap, never asked about: they were told they need press nothing. What is left is kept
     // with the round before the old one ends, since the next may take more than one try to start.
     const old = live.session
     if (
       live.trying &&
       old !== null &&
       deps.now().getTime() - old.startedAt >
-        SESSION.durationMinutes * 60_000 - SESSION_LEFT_MS
+        limits.durationMinutes * 60_000 - SESSION_LEFT_MS
     ) {
       const listed = await sessions.list(live.token, live.projectId)
       const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
@@ -136,7 +147,7 @@ export function modelSessions(r: Rounding) {
         return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
       const left = old.capUsd - spentUsd
       if (left <= 0)
-        return needs({ kind: 'checkpoint', capUsd: SESSION.capUsd, monthLeftUsd: null })
+        return needs({ kind: 'checkpoint', capUsd: limits.capUsd, monthLeftUsd: null })
       d.capLeftUsd = left
       store.saveRun(live.run)
       await endSession(live)
@@ -150,7 +161,7 @@ export function modelSessions(r: Rounding) {
             sessions.end(live.token, id),
           ).catch(() => undefined)
         }
-      const capUsd = d.capLeftUsd ?? SESSION.capUsd
+      const capUsd = d.capLeftUsd ?? limits.capUsd
       const budget = await sessions.budget(live.token)
       if (budget.remainingUsd !== null && budget.remainingUsd <= 0)
         return needs(
@@ -161,7 +172,7 @@ export function modelSessions(r: Rounding) {
         live.token,
         live.projectId,
         current(live).title.slice(0, 64),
-        { ...SESSION, capUsd },
+        { ...limits, capUsd },
       )
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]

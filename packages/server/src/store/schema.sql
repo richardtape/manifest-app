@@ -81,7 +81,9 @@ create table if not exists runs (
   same_refusal text,                   -- JSON { reason, count }
   created_at text not null,
   updated_at text not null,
-  detail text                          -- JSON: the round's own facts (F3 Task 8); null before version 3
+  detail text,                         -- JSON: the round's own facts (F3 Task 8); null before version 3
+  builder text not null default 'ours', -- who writes the app in it, from its start to its end (version 16)
+  place text                           -- the builder's own: where it works; null for ours
 );
 create index if not exists runs_by_conversation on runs (conversation_id, round);
 

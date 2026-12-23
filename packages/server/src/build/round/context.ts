@@ -1,6 +1,8 @@
 import { publishState } from '../../api/events.js'
 import { problem } from '../../api/problems.js'
 import type { RoundSaid } from '../../api/round-state.js'
+import type { Builder } from '../../builders/builder.js'
+import { builderNamed } from '../../builders/index.js'
 import type { Source } from '../../platform/source.js'
 import type { Trace, TraceEntry } from '../../runtime/trace.js'
 import type { Conversation } from '../../store/db.js'
@@ -37,6 +39,8 @@ export interface Rounding {
   source: Source
   waits: NonNullable<RoundDeps['waits']>
   lives: Map<string, Live>
+  /** The builder of this round: its run's, whatever the setting is now. */
+  builderOf(live: Live): Builder
   current(live: Live): Conversation
   gone(live: Live): boolean
   publish(live: Live): void
@@ -65,6 +69,7 @@ export function rounding(deps: RoundDeps): Rounding {
   const waits = deps.waits ?? WAITS
   const lives = new Map<string, Live>()
 
+  const builderOf = (live: Live) => (deps.builderNamed ?? builderNamed)(live.run.builder)
   const current = (live: Live) =>
     store.getConversation(live.conversation.id, live.conversation.personId) ??
     live.conversation
@@ -141,6 +146,7 @@ export function rounding(deps: RoundDeps): Rounding {
     source,
     waits,
     lives,
+    builderOf,
     current,
     gone,
     publish,

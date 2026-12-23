@@ -956,3 +956,51 @@ describe('Who gets in, rewritten, where students need not sign in', () => {
       })
   })
 })
+
+describe('a plan for a builder that wants no detail', () => {
+  const LIST: Story[] = [
+    { id: 'S1', about: 'you', text: 'Read them all.', from: null, instead: null },
+  ]
+  const SHORT = { ...ANSWERED, detail: undefined }
+
+  it.each([
+    ['with no list', null, {}],
+    ['from the list they agreed to', LIST, { storyChanges: [] }],
+  ])(
+    '%s: the word is nowhere in what is asked, and the rest is as ever',
+    async (_, stories, more) => {
+      const ask = async (over: object, answer: object) => {
+        const { model, fields } = shaped({ plan: [{ ...answer, ...more }] })
+        const seen: string[] = []
+        const plan = await writePlan(
+          {
+            complete(agent, schema, messages, check) {
+              seen.push(...messages.map(({ content }) => content))
+              return model.complete(agent, schema, messages, check)
+            },
+          },
+          {
+            ...INPUT,
+            stories,
+            said: { lines: [], removed: ['Email everyone.'], wrong: [] },
+            previous: { ...ANSWERED, changed: [], stories },
+            correction: 'Shorter.',
+            ...over,
+          },
+        )
+        return { plan, fields: fields[0]!, seen: seen.join('\n').replace(/,$/gm, '') }
+      }
+      const without = await ask({ wantsDetail: false }, SHORT)
+      const whole = await ask({}, ANSWERED)
+      expect(without.seen).not.toMatch(/detail/i)
+      expect(without.seen).toContain('Never put any of it back')
+      expect(without.plan).not.toHaveProperty('detail')
+      expect(without.fields).toEqual(whole.fields.filter((name) => name !== 'detail'))
+      expect(whole.fields).toContain('detail')
+      // Every line it is not told is one about the detail.
+      const lines = without.seen.split('\n')
+      for (const line of whole.seen.split('\n'))
+        if (!lines.includes(line)) expect(line).toMatch(/detail/)
+    },
+  )
+})

@@ -1094,3 +1094,27 @@ describe('an owner of an app with sign-in installed', () => {
     expect(model.calls[1]!.messages[1]!.content).not.toMatch(/owner/)
   })
 })
+
+describe('a change for a builder that wants no detail', () => {
+  const OLD = '### Before\n\nWhat it did.'
+  const SHORT = { ...ANSWER, detail: undefined }
+
+  it.each([
+    ['on a plan that has one', { current: { ...CURRENT, detail: OLD } }],
+    ['on an app with no plan written down', { current: null, currentText: '' }],
+  ])('%s: it is neither shown nor asked for, and not marked', async (_, over) => {
+    const model = scripted({ change: [SHORT] })
+    const change = await writeChange(model, {
+      ...INPUT,
+      ...over,
+      previous: { ...CURRENT, detail: OLD, title: 'So far' },
+      correction: 'Shorter.',
+      wantsDetail: false,
+    })
+    expect(change).not.toHaveProperty('detail')
+    expect(change).not.toHaveProperty('detailChanged')
+    const [system, user] = model.calls[0]!.messages
+    expect(system!.content).not.toMatch(/"detail"|in detail/i)
+    expect(user!.content).not.toMatch(/"detail"|in detail|### Before/i)
+  })
+})

@@ -4,7 +4,7 @@ import { Refused } from '../../api/work.js'
 import { AWAY_MS, waitFor as againIn } from '../../model/again.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import { SESSION, type modelSessions } from '../session.js'
+import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import { needs, STOPPED, type Ending, type NeedsThem } from './endings.js'
 import { detail, type Live } from './live.js'
@@ -20,7 +20,7 @@ export function legEnding(
     begin: (live: Live, trying: boolean) => void
   },
 ) {
-  const { deps, waits, lives, gone, say, reference } = r
+  const { deps, waits, lives, builderOf, gone, say, reference } = r
   const { store, hub, sessions } = deps
   const { closeWatch } = parts.signals
   const { refreshCost, end: endSession } = parts.sessions
@@ -99,7 +99,7 @@ export function legEnding(
           )
         return needs({
           kind: 'checkpoint',
-          capUsd: SESSION.capUsd,
+          capUsd: builderOf(live).limits.capUsd,
           monthLeftUsd: budget?.remainingUsd ?? null,
         })
       }

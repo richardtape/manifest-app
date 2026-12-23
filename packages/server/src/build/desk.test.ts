@@ -568,6 +568,8 @@ describe('once the leg closes', () => {
       const going = held<void>()
       const builder: Builder = {
         name: 'late',
+        limits: { capUsd: 2, durationMinutes: 240 },
+        wantsDetail: true,
         open(_job, desk) {
           desks.push(desk)
           if (desks.length === 1) desk.remember('mine')

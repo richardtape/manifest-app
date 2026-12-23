@@ -24,6 +24,13 @@ export interface Run {
   sameRefusal: { reason: string; count: number } | null
   /** The round's own facts (F3 Task 8): null for a run saved before version 3. */
   detail: RunDetail | null
+  /**
+   * Who writes the app in it, by name: `ours` for a run kept from before there was another. Said once,
+   * as the run is made, and never changed: a later save leaves it as it was.
+   */
+  builder: string
+  /** The builder's own: where it works. Null for ours. */
+  place: string | null
 }
 
 /**
@@ -68,7 +75,7 @@ export interface RunDetail {
    */
   away?: { since: string; tries: number } | null
   /**
-   * What is left of the round's $2, from the end of a session a wait outlasted until the next has
+   * What is left of the round's cap, from the end of a session a wait outlasted until the next has
    * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.
    */
   capLeftUsd?: number | null
@@ -206,6 +213,8 @@ interface RunRow {
   last: string | null
   same_refusal: string | null
   detail: string | null
+  builder: string
+  place: string | null
 }
 
 const orNull = (json: string | null): unknown => (json === null ? null : JSON.parse(json))
@@ -224,6 +233,8 @@ function runOf(row: RunRow): Run {
     last: orNull(row.last) as Run['last'],
     sameRefusal: orNull(row.same_refusal) as Run['sameRefusal'],
     detail: orNull(row.detail) as Run['detail'],
+    builder: row.builder,
+    place: row.place,
   }
 }
 
@@ -240,13 +251,14 @@ export function runStatements(db: DatabaseSync, now: () => string) {
       const at = now()
       db.prepare(
         `insert into runs (id, conversation_id, round, step, moves, tries, status, session_ids, model,
-                           last, same_refusal, created_at, updated_at, detail)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           last, same_refusal, created_at, updated_at, detail,
+                           builder, place)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          on conflict (id) do update set
            step = excluded.step, moves = excluded.moves, tries = excluded.tries,
            status = excluded.status, session_ids = excluded.session_ids, model = excluded.model,
            last = excluded.last, same_refusal = excluded.same_refusal, updated_at = excluded.updated_at,
-           detail = excluded.detail`,
+           detail = excluded.detail, place = excluded.place`,
       ).run(
         run.id,
         run.conversationId,
@@ -262,6 +274,8 @@ export function runStatements(db: DatabaseSync, now: () => string) {
         at,
         at,
         run.detail === null ? null : JSON.stringify(run.detail),
+        run.builder,
+        run.place,
       )
     },
 

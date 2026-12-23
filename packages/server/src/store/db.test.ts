@@ -215,6 +215,8 @@ describe("a round's run and its trace (F3 Decision 10)", () => {
     model: 'default-chat-large',
     last: { kind: 'read', report: 'read server.js' },
     sameRefusal: null,
+    builder: 'ours',
+    place: null,
     detail: null,
   }
   const DETAIL = {
@@ -593,8 +595,12 @@ describe('the migration (F4 Decision 14: the line)', () => {
       updatedAt: '2026-09-28T01:00:00.000Z',
     })
     const after = dumpAll(file)
-    for (const table of ['messages', 'runs', 'questions'])
+    for (const table of ['messages', 'questions'])
       expect(after[table]).toBe(before[table])
+    // Version 16's `builder` and `place`: a run kept before is ours, and has no place.
+    expect(JSON.parse(after['runs']!)).toEqual([
+      { ...JSON.parse(before['runs']!)[0], builder: 'ours', place: null },
+    ])
     // Version 12's `written_by`: a plan kept before says nothing of who wrote it.
     expect(JSON.parse(after['plans']!)).toEqual([
       { ...JSON.parse(before['plans']!)[0], written_by: null },
@@ -706,6 +712,8 @@ describe('conversations on an app (F4 Task 6)', () => {
         model: null,
         last: null,
         sameRefusal: null,
+        builder: 'ours',
+        place: null,
         detail: { instanceId } as never,
       })
     run('run-a', mine.id, 'instance-a')
@@ -1021,8 +1029,12 @@ describe('the migration (F6 Decision 3: what the keeper keeps)', () => {
     cleanups.push(() => store.close())
     expect(pragmaOf(file, 'user_version')).toBe(VERSION)
     const after = dumpAll(file)
-    for (const table of ['conversations', 'messages', 'runs', 'trace', 'questions'])
+    for (const table of ['conversations', 'messages', 'trace', 'questions'])
       expect(after[table]).toBe(before[table])
+    // Version 16's `builder` and `place`: a run kept before is ours, and has no place.
+    expect(JSON.parse(after['runs']!)).toEqual([
+      { ...JSON.parse(before['runs']!)[0], builder: 'ours', place: null },
+    ])
     // Version 12's `written_by`: a plan kept before says nothing of who wrote it.
     expect(JSON.parse(after['plans']!)).toEqual([
       { ...JSON.parse(before['plans']!)[0], written_by: null },
@@ -1491,10 +1503,6 @@ describe('the migration (version 15: the list to agree)', () => {
     return file
   }
 
-  it('is version 15', () => {
-    expect(VERSION).toBe(15)
-  })
-
   it('a conversation may be at its list, and one waiting its turn keeps its place in the line', () => {
     const file = v14File()
     const before = dumpAll(file)
@@ -1539,5 +1547,73 @@ describe('the migration (version 15: the list to agree)', () => {
     expect(() => openStore(file)).toThrow('broke a reference')
     expect(dumpAll(file)).toEqual(before)
     expect(pragmaOf(file, 'user_version')).toBe(14)
+  })
+})
+
+describe('the migration (version 16: each piece of work has its builder)', () => {
+  it('a store at version 15 opens at 16, its runs ours', () => {
+    expect(VERSION).toBe(16)
+    const { dir, remove } = scratchDir()
+    cleanups.push(remove)
+    const file = join(dir, 'app.sqlite')
+    openStore(file).close()
+    execOn(
+      file,
+      `alter table runs drop column builder;
+       alter table runs drop column place;
+       insert into persons (id, display_name, seen_at) values ('${ALICE.id}', 'Alice Instructor', 't');
+       insert into conversations values ('c-1', '${ALICE.id}', 'p-1', 'Word count', 'building', 'the words', 't', 't', null);
+       insert into runs values ('run-1', 'c-1', 1, 'pages', 2, '{}', 'needs-you', '["s-1"]', 'm', null, null, 't', 't', null);
+       pragma user_version = 15;`,
+    )
+    const before = dumpAll(file)
+    const store = openStore(file)
+    cleanups.push(() => store.close())
+    expect(pragmaOf(file, 'user_version')).toBe(VERSION)
+    const after = dumpAll(file)
+    for (const table of Object.keys(before))
+      if (table !== 'runs') expect(after[table]).toBe(before[table])
+    expect(store.getRun('run-1')).toEqual({
+      id: 'run-1',
+      conversationId: 'c-1',
+      round: 1,
+      step: 'pages',
+      moves: 2,
+      tries: {},
+      status: 'needs-you',
+      sessionIds: ['s-1'],
+      model: 'm',
+      last: null,
+      sameRefusal: null,
+      detail: null,
+      builder: 'ours',
+      place: null,
+    })
+  })
+
+  it('a run keeps its builder and its place, and a second save changes the place alone', () => {
+    const { store } = fresh()
+    store.rememberPerson(ALICE)
+    const { id: conversationId } = store.createConversation(ALICE.id, WORDS)
+    const run = {
+      id: 'run-1',
+      conversationId,
+      round: 1,
+      step: 'pages',
+      moves: 0,
+      tries: {},
+      status: 'working' as const,
+      sessionIds: [],
+      model: null,
+      last: null,
+      sameRefusal: null,
+      detail: null,
+      builder: 'pi',
+      place: null,
+    }
+    store.saveRun(run)
+    expect(store.getRun('run-1')).toEqual(run)
+    store.saveRun({ ...run, builder: 'ours', place: 'a place of its own' })
+    expect(store.getRun('run-1')).toEqual({ ...run, place: 'a place of its own' })
   })
 })

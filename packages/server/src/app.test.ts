@@ -143,6 +143,21 @@ describe('readConfig', () => {
       'capable-chat',
     )
   })
+  it('says whose apps which builder makes only when told, and refuses to start on what it cannot follow', () => {
+    expect(readConfig({ MANIFEST_APP_PI_DETAIL: '0' })).toEqual(readConfig({}))
+    expect(
+      readConfig({
+        MANIFEST_APP_BUILDER_PEOPLE: 'instructor@example.ca=pi',
+        MANIFEST_APP_PI_DETAIL: '1',
+      }),
+    ).toMatchObject({
+      builderChoice: { everybody: 'ours', people: { 'instructor@example.ca': 'pi' } },
+      piDetail: true,
+    })
+    expect(() => readConfig({ MANIFEST_APP_BUILDER: 'pi' })).toThrow(
+      /MANIFEST_APP_BUILDER /,
+    )
+  })
   it('refuses a mode it does not know, loudly', () => {
     expect(() => readConfig({ MANIFEST_APP_MODE: 'production' })).toThrow(
       /MANIFEST_APP_MODE/,
@@ -261,6 +276,8 @@ function storeWithOneWaiting(): Store {
     model: null,
     last: null,
     sameRefusal: null,
+    builder: 'ours',
+    place: null,
     detail: null,
   })
   return store
@@ -469,5 +486,29 @@ describe('/v1 and /auth are never ours to answer', () => {
       (await fetch(`${base}/auth/login?returnTo=/`, { redirect: 'manual' })).status,
     ).toBe(404)
     expect(webSaw).toEqual([])
+  })
+})
+
+describe('whose apps which builder makes', () => {
+  it('is given to the rounds: a run made as our server starts is its person’s builder’s', async () => {
+    const store = openStore(':memory:')
+    const alice = { id: 'alice', displayName: 'Alice', email: 'Alice@example.test' }
+    store.rememberPerson(alice)
+    const { id } = store.createConversation(alice.id, 'A word count.')
+    store.setState(id, 'agreed')
+    const app = buildServer(
+      {
+        ...mock('http://127.0.0.1:9'),
+        builderChoice: { everybody: 'ours', people: { 'alice@example.test': 'pi' } },
+      },
+      () => undefined,
+      { store },
+    )
+    closers.push(async () => {
+      await app.close()
+      store.close()
+    })
+    await app.listen({ host: '127.0.0.1', port: 0 })
+    expect(store.latestRun(id)?.builder).toBe('pi')
   })
 })

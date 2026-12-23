@@ -21,13 +21,21 @@ export interface Turn {
 export function pretend(
   go: (turn: Turn) => Promise<Went> | Went,
   /** What its `open` and its `close` do besides: wait, or throw. */
-  over: { open?: () => Promise<void>; close?: () => Promise<void> } = {},
+  over: {
+    open?: () => Promise<void>
+    close?: () => Promise<void>
+    /** Its name, and what it is given, where they are not these. */
+    is?: Partial<Pick<Builder, 'name' | 'limits' | 'wantsDetail'>>
+  } = {},
 ) {
   const did: string[] = []
   const turns: Turn[] = []
   let legs = 0
   const builder: Builder = {
     name: 'pretend',
+    limits: { capUsd: 2, durationMinutes: 240 },
+    wantsDetail: true,
+    ...over.is,
     open(job, desk) {
       const leg = ++legs
       did.push(`open ${leg}`)

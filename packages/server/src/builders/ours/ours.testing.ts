@@ -90,7 +90,11 @@ export function roundContext(over: Over = {}) {
       questions.map((q) => ({ ...q, answer: q.fallback, answered: false })),
   } as unknown as Store
   const conversation = { id: 'c-1', projectId: 'p-1', personId } as Conversation
-  const live = liveOf(newRun(store, conversation, 'working'), conversation, 'mft_test_x')
+  const live = liveOf(
+    newRun(store, conversation, 'working', 'ours'),
+    conversation,
+    'mft_test_x',
+  )
   live.base = SHA
   live.paths = paths ?? [...Object.keys(FILES), 'package.json', 'package-lock.json']
   live.packageJson = packageJson ?? PACKAGE

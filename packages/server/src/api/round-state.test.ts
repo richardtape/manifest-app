@@ -37,6 +37,8 @@ const run = (conversationId: string, round: number, patch: Partial<Run> = {}): R
   model: null,
   last: null,
   sameRefusal: null,
+  builder: 'ours',
+  place: null,
   detail: NO_DETAIL,
   ...patch,
 })

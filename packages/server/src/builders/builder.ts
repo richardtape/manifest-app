@@ -26,6 +26,16 @@ export interface Builder {
   /** What `builderNamed` finds it by. Never shown to the person. */
   name: string
   /**
+   * What its model session may cost, in US dollars, and how long it may last. When either is used up the
+   * person is asked, and Carry on begins another as large.
+   */
+  limits: { capUsd: number; durationMinutes: number }
+  /**
+   * Whether the plan it builds from holds the long half too, *In detail* in docs/plan.md. False: the
+   * planner writes none, and a change it plans leaves out the one there was.
+   */
+  wantsDetail: boolean
+  /**
    * Gets ready to work; the work itself starts at `go`. A promise only when there is something to
    * wait for. What it throws, the round says to the person, as what `go` throws.
    */

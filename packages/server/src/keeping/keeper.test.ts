@@ -1623,6 +1623,8 @@ describe('your work is waiting (Decision 14)', () => {
     model: null,
     last: null,
     sameRefusal: null,
+    builder: 'ours',
+    place: null,
     detail: null,
   })
 
