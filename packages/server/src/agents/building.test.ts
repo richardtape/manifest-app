@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
@@ -7,13 +8,14 @@ import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { walkthroughModel } from '../model/walkthrough.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
+import { packageWith } from '../platform/optional.testing.js'
 import type { Change, Source } from '../platform/source.js'
 import { askAgent } from '../runtime/agent.js'
 import { run, type RunState } from '../runtime/run.js'
 import { movesOf } from '../runtime/tool.js'
 import { storeTrace } from '../runtime/trace.js'
 import { openStore } from '../store/db.js'
-import { cwl, type CwlBrief } from './cwl.js'
+import { cwl, CWL_PROMPT, type CwlBrief } from './cwl.js'
 import { explaining } from './explaining.js'
 import {
   CAPABLE_VIEW_CAP,
@@ -212,6 +214,36 @@ describe("the lead's prompt", () => {
     expect(CHANGE_PARAGRAPH).toMatch(/read .* before you (re)?write/i)
     expect(CHANGE_PARAGRAPH).toMatch(/only what the (agreed )?change needs/i)
     expect(machineryIn(CHANGE_PARAGRAPH)).toEqual([])
+  })
+})
+
+describe('what an app has installed (better apps, Task 8)', () => {
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+  const SIGN_IN =
+    'Sign-in and roles are installed: use them, and never write your own staff check.'
+  const LIVE = 'Use live updates: never write a page that asks again every few seconds.'
+  const told = (packages: string[]) => lead.told!({ packages } as LeadView)
+
+  it('an app without any of it: both prompts are what they were, byte for byte', () => {
+    expect(sha(LEAD_PROMPT)).toBe(
+      'f690780cbe72b0460a3556c12549e067c8b17cf9e49899645b9d997671a49766',
+    )
+    expect(sha(CWL_PROMPT)).toBe(
+      '17375760de7abc2cdf9f8a7b9abf3c43d5131d1e6889c00d4f92e1508e3fc0a0',
+    )
+    expect(told(['express', 'passport-ubcshib'])).toBe(LEAD_PROMPT)
+    expect(cwl.told!({ signin: false } as CwlBrief)).toBe(CWL_PROMPT)
+  })
+
+  it.each([
+    [['ubc-manifest-signin'], [SIGN_IN]],
+    [['ubc-manifest-live'], [LIVE]],
+    [
+      ['express', 'ubc-manifest-live', 'ubc-manifest-signin'],
+      [SIGN_IN, LIVE],
+    ],
+  ])('the lead of an app with %j is told of those alone', (packages, lines) => {
+    expect(told(packages)).toBe([LEAD_PROMPT, ...lines].join('\n'))
   })
 })
 
@@ -473,6 +505,7 @@ describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)'
           studentsSee: brief.studentsSee,
         },
         staff: { instructorPuid: 'ins000001', emails: ['sam.lee@ubc.ca'] },
+        signin: false,
         files: [
           'auth/ubcshib.js',
           'auth/attributes.js',
@@ -503,6 +536,55 @@ describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)'
     ])
     expect(result.report).not.toContain('"puids"')
   })
+
+  it.each([
+    [
+      'without the installed sign-in',
+      PACKAGE,
+      false,
+      ['auth/ubcshib.js', 'auth/attributes.js', 'server.js', 'manifest.yaml'],
+    ],
+    [
+      'with it: never auth/',
+      packageWith('ubc-manifest-signin'),
+      true,
+      ['server.js', 'manifest.yaml'],
+    ],
+  ])(
+    'shows the staff as they are, for an app %s (Task 8)',
+    async (_, has, signin, paths) => {
+      const r = roundContext({ packageJson: () => has })
+      r.files['config/staff.json'] = '{"puids":[],"emails":[]}'
+      const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
+      await runOf('ask_cwl', { brief }, r.context)
+      expect(r.briefs[0]!.signin).toBe(signin)
+      expect(r.briefs[0]!.files.map(({ path }) => path)).toEqual([
+        ...paths,
+        'config/staff.json',
+      ])
+    },
+  )
+
+  it.each([
+    [PACKAGE, 'Ask it again, or write it yourself.'],
+    [
+      packageWith('ubc-manifest-signin'),
+      'Ask it again, or do it yourself with the sign-in that is installed.',
+    ],
+  ])(
+    'a specialist that could not: what to do instead is true of the app (Task 8)',
+    async (has, said) => {
+      const { context } = roundContext({
+        packageJson: () => has,
+        askCwl: () => Promise.reject(new ModelError('MODEL_ANSWER_INVALID')),
+      })
+      const brief = { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c', namedEmails: [] }
+      const { report } = await runOf('ask_cwl', { brief }, context)
+      expect(report).toBe(
+        `The sign-in specialist could not propose a change that held. ${said}`,
+      )
+    },
+  )
 
   it('is guarded: an email the person never wrote is sent back before the specialist is asked', () => {
     const { context } = roundContext()
@@ -697,6 +779,7 @@ describe("the lead's view (Decision 3)", () => {
     pack: `# node-ts-mongo@1 — knowledge pack\n${'The stack is fixed. '.repeat(575)}`,
     paths: ['server.js', 'routes/a.js', 'routes/b.js', 'routes/c.js'],
     files,
+    packages: [],
     cap: VIEW_CAP,
     step: 'pages',
     tries: { build: 0, draft: 0, conflict: 0 },
@@ -1097,6 +1180,27 @@ describe("the lead's view (Decision 3)", () => {
     expect(user).toContain('Committed 23ed148')
   })
 
+  it('what an app has installed is counted: a file has that much less room, to the character (Task 8)', () => {
+    /** The longest file shown whole. */
+    const room = (packages: string[]) => {
+      const shown = (size: number) => {
+        const input = { ...view([{ path: 'a.js', content: 'y'.repeat(size) }]), packages }
+        return lead.brief(input)[0]!.content.includes('--- a.js')
+      }
+      let [least, most] = [0, VIEW_CAP]
+      while (least < most) {
+        const size = Math.ceil((least + most) / 2)
+        if (shown(size)) least = size
+        else most = size - 1
+      }
+      return least
+    }
+    const packages = ['ubc-manifest-signin', 'ubc-manifest-live']
+    const told = lead.told!({ ...view([]), packages })
+    expect(room([])).toBeGreaterThan(0)
+    expect(room([]) - room(packages)).toBe(told.length - LEAD_PROMPT.length)
+  })
+
   it('the capable model’s view holds an app’s working set whole (sitting 6’s real walk: ~65,000 characters of files); 48,000 names what it leaves out, every one (Rich)', () => {
     const files = [
       'server.js',
@@ -1431,6 +1535,7 @@ describe('the CWL specialist (Decision 13)', () => {
     },
     staff: { instructorPuid: 'ins000001', emails: ['sam.lee@ubc.ca'] },
     files: [{ path: 'server.js', content: FILES['server.js']! }],
+    signin: false,
   }
   const answer = (staff: unknown) => ({
     changes: [
@@ -1485,6 +1590,96 @@ describe('the CWL specialist (Decision 13)', () => {
     expect(user?.content).toContain('ins000001')
     expect(user?.content).toContain('sam.lee@ubc.ca')
     expect(user?.content).toContain(FILES['server.js'])
+  })
+})
+
+describe('the CWL specialist, for an app with sign-in installed (Task 8)', () => {
+  const SERVER = [
+    "import { createSignin } from 'ubc-manifest-signin'",
+    'const signin = createSignin({ client, staff })',
+    'signin.mount(app)',
+    '',
+  ].join('\n')
+  const brief: CwlBrief = {
+    plan: { whoGetsIn: 'Anyone with a CWL.', youSee: 'All.', studentsSee: 'Theirs.' },
+    staff: { instructorPuid: 'ins000001', emails: ['sam.lee@ubc.ca'] },
+    files: [{ path: 'server.js', content: SERVER }],
+    signin: true,
+  }
+  const STAFF = {
+    op: 'write' as const,
+    path: 'config/staff.json',
+    content: '{"puids":["ins000001"],"emails":["sam.lee@ubc.ca"]}',
+  }
+  const write = (path: string, content: string) => ({
+    op: 'write' as const,
+    path,
+    content,
+  })
+  const answer = (...changes: Change[]) => ({
+    changes: [STAFF, ...changes],
+    summary: 's',
+  })
+  const GUARDED = answer(
+    write('server.js', `${SERVER}app.get('/all', signin.requireStaff, all)\n`),
+  )
+
+  it('is told to use it, and nothing of how an app without it signs people in', async () => {
+    const model = scripted({ cwl: [GUARDED] })
+    expect(await askAgent(cwl, model, brief)).toEqual(GUARDED)
+    const system = model.calls[0]!.messages[0]!.content
+    for (const said of [
+      'createSignin',
+      'signin.mount(app)',
+      'signin.requireStaff',
+      'signin.requireOwner',
+      'signin.helpers',
+      'config/staff.json',
+      'ubcEduCwlPuid and mail',
+      'lower-case',
+      '/healthz',
+    ])
+      expect(system).toContain(said)
+    expect(system).toMatch(/never write a staff check, a session or a sign-in route/i)
+    expect(system).toMatch(/never compare emails/i)
+    expect(system).not.toMatch(/req\.user|passport|bridge|readFileSync|middleware/)
+    expect(system).not.toContain('ubc-manifest-live')
+  })
+
+  it.each<[string, Change, RegExp]>([
+    ['writes under auth/', write('auth/staff.js', 'x'), /auth\//],
+    [
+      'no longer mounts sign-in',
+      write('server.js', SERVER.replace('signin.mount(app)', '')),
+      /signin\.mount\(app\)/,
+    ],
+    [
+      'comments it out',
+      write('server.js', SERVER.replace('signin.mount', '// signin.mount')),
+      /signin\.mount\(app\)/,
+    ],
+    ['deletes server.js', { op: 'delete', path: 'server.js' }, /signin\.mount\(app\)/],
+  ])('one that %s is sent back once, with the reason', async (_, change, reason) => {
+    const model = scripted({ cwl: [answer(change), GUARDED] })
+    // The first is refused, and the second is what is answered.
+    expect(await askAgent(cwl, model, brief)).toEqual(GUARDED)
+    expect(cwl.check!(brief)(answer(change))).toMatch(reason)
+    // An app without it is held to neither.
+    expect(cwl.check!({ ...brief, signin: false })(answer(change))).toBeNull()
+  })
+
+  it('a server.js that never mounted it by that name is not judged', () => {
+    const other = SERVER.replaceAll('signin.mount', 'who.mount')
+    expect(
+      cwl.check!({ ...brief, files: [{ path: 'server.js', content: other }] })(
+        answer(write('server.js', `${other}// more\n`)),
+      ),
+    ).toBeNull()
+  })
+
+  it('is still held to the staff it was given', () => {
+    const more = { ...STAFF, content: '{"puids":["ins000001"],"emails":["x@y.ca"]}' }
+    expect(cwl.check!(brief)({ changes: [more], summary: 's' })).toMatch(/emails/)
   })
 })
 
@@ -1576,6 +1771,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         pack: '# pack\n',
         paths: r.context.paths(),
         files: r.kept,
+        packages: [],
         cap: VIEW_CAP,
         step: 'pages' as const,
         tries: { build: 0, draft: 0, conflict: 0 },
@@ -1630,6 +1826,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
         pack: '# pack\n',
         paths: r.context.paths(),
         files: kept,
+        packages: [],
         cap: VIEW_CAP,
         step: 'pages' as const,
         tries: { build: 0, draft: 0, conflict: 0 },
@@ -1673,6 +1870,7 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       plan: { whoGetsIn: 'a', youSee: 'b', studentsSee: 'c' },
       staff: { instructorPuid: 'ins000001', emails: ['sam.lee@ubc.ca'] },
       files: [],
+      signin: false,
     }
     const proposed = await askAgent(cwl, walkthroughModel(), brief)
     const staff = proposed.changes.find((c) => c.path === 'config/staff.json')
@@ -1680,6 +1878,9 @@ describe('mock mode: the walk-through answers the three (F2 Decision 7)', () => 
       puids: ['ins000001'],
       emails: ['sam.lee@ubc.ca'],
     })
+    // And for an app with sign-in installed, the staff alone (Task 8).
+    const installed = await askAgent(cwl, walkthroughModel(), { ...brief, signin: true })
+    expect(installed.changes).toEqual([staff])
     const said = await askAgent(explaining, walkthroughModel(), {
       what: 'build',
       words: ['x'],

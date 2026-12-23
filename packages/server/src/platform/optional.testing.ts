@@ -1,4 +1,4 @@
-import type { Optional } from './optional.js'
+import type { Guided, Optional } from './optional.js'
 
 /** AN OPTIONAL PIECE AS THE PLATFORM WILL SERVE IT (better apps, Task 7), for the tests. */
 export const PLAIN = {
@@ -43,3 +43,23 @@ export const LIVE_FILES = [
   { path: 'optional/live/package.json', content: PACKAGE_TEXT },
   { path: 'optional/live/package-lock.json', content: LOCK_TEXT },
 ]
+
+/** A PIECE EVERY NEW APP HAS (Task 8), as the platform serves it: its guide alone. */
+export const SIGNIN: Guided = {
+  name: 'signin',
+  guide: '# Sign-in and roles\n\nGuard a route with `signin.requireStaff`.',
+}
+export const SIGNIN_FILES = [
+  {
+    path: 'pieces/signin/SKILL.md',
+    content: `---\nname: signin\ndescription: Use when people sign in.\n---\n\n${SIGNIN.guide}\n`,
+  },
+]
+/** package.json of an app with these packages, beside the plain one's. */
+export const packageWith = (...packages: string[]) => ({
+  ...PLAIN,
+  dependencies: {
+    ...PLAIN.dependencies,
+    ...Object.fromEntries(packages.map((name) => [name, '0.1.0'])),
+  },
+})

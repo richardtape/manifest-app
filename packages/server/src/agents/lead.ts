@@ -1,5 +1,6 @@
 import type { BuildStep } from '../api/progress.js'
 import { leadMoves } from '../build/moves.js'
+import { LIVE_PACKAGE, SIGNIN_PACKAGE } from '../platform/optional.js'
 import type { Change } from '../platform/source.js'
 import { defineAgent } from '../runtime/agent.js'
 import { movesOf } from '../runtime/tool.js'
@@ -20,8 +21,10 @@ export interface LeadView {
   stories: string | null
   /** What they first wrote, in their words, on a first build; else null. */
   description: string | null
-  /** The blueprint's knowledge pack, whole. */
+  /** The blueprint's knowledge pack, whole, then the guide of each piece this app has. */
   pack: string
+  /** The packages its package.json has. */
+  packages: string[]
   paths: string[]
   /** The files it last read or wrote, as they are now, NEWEST FIRST: they fill the cap's rest. */
   files: { path: string; content: string }[]
@@ -228,6 +231,23 @@ export const LEAD_PROMPT = [
   'For who may sign in and who is staff, ask the sign-in specialist (ask_cwl), then commit what it proposes. Its proposal stays in your view until you commit it: never ask it again for the same thing.',
   'When what we agreed is committed (the pages of a new app, or what a change or a fix asks for), answer done: never commit the same change again.',
 ].join('\n')
+
+/** WHAT THE LEAD IS TOLD OF WHAT ITS APP HAS INSTALLED, after its prompt: a line a package (Task 8). */
+const INSTALLED: [string, string][] = [
+  [
+    SIGNIN_PACKAGE,
+    'Sign-in and roles are installed: use them, and never write your own staff check.',
+  ],
+  [
+    LIVE_PACKAGE,
+    'Use live updates: never write a page that asks again every few seconds.',
+  ],
+]
+const toldOf = (prompt: string, { packages }: LeadView) =>
+  [
+    prompt,
+    ...INSTALLED.flatMap(([name, line]) => (packages.includes(name) ? [line] : [])),
+  ].join('\n')
 
 const STEPS: Record<BuildStep, string> = {
   pages: 'Writing the pages',
@@ -504,7 +524,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
   // never "read it alone", which sent the lead round its files in a loop).
   const leftOutRoom = 200 + view.files.reduce((n, file) => n + file.path.length + 2, 0)
   const over = isCapable(view) ? Math.max(0, agreedLength(view) - AGREED_ROOM) : 0
-  const room = view.cap + over - LEAD_PROMPT.length - 1 - leftOutRoom
+  const room = view.cap + over - toldOf(LEAD_PROMPT, view).length - 1 - leftOutRoom
   // Theirs is sized from what the rest leaves, and the newest file when that can be shown at all.
   const bare = headOf(view, [])
   const spare = room - bare.length
@@ -536,6 +556,7 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
 export const lead = defineAgent({
   name: 'lead',
   instructions: LEAD_PROMPT,
+  told: (view) => toldOf(LEAD_PROMPT, view),
   brief,
   answer: movesOf(leadMoves),
 })

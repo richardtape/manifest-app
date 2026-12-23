@@ -9,8 +9,10 @@ import type { Check, Message, Model } from '../model/client.js'
 export interface AgentDef<In, Out> {
   /** The `json_schema`'s name, and the trace's agent. */
   name: string
-  /** The system message, the same every call. */
+  /** The system message, the same every call, but for an agent that has `told`. */
   instructions: string
+  /** The system message for this call's input, where what it is told depends on the app (Task 8). */
+  told?: (input: In) => string
   /** What it is shown, rebuilt before every call from this call's input (Vercel's `prepareStep`). */
   brief: (input: In) => Message[]
   answer: z.ZodType<Out>
@@ -34,7 +36,10 @@ export function askAgent<In, Out>(
   return model.complete(
     agent.name,
     agent.answer,
-    [{ role: 'system', content: agent.instructions }, ...agent.brief(input)],
+    [
+      { role: 'system', content: agent.told?.(input) ?? agent.instructions },
+      ...agent.brief(input),
+    ],
     agent.check?.(input),
   )
 }

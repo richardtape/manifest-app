@@ -115,6 +115,7 @@ const signIn: Ask = (model) =>
     plan: { whoGetsIn: theirs, youSee: theirs, studentsSee: theirs },
     staff: { instructorPuid: `puid-${THEIRS}`, emails: [`${THEIRS}@ubc.ca`] },
     files: [],
+    signin: false,
   })
 const explain: Ask = (model) =>
   askAgent(explaining, model, {

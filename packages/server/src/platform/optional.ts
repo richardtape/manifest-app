@@ -1,15 +1,19 @@
+/** A piece's guide, by its folder's name: read by the builder of an app that has its package. */
+export interface Guided {
+  name: string
+  /** SKILL.md without its front matter, as the lead reads it. */
+  guide: string
+}
+
 /**
  * PIECES AN APP HAS ONLY IF IT NEEDS THEM (better apps, Task 7). The lead may never add a package,
  * and nothing here can work out a lockfile (FE-32), so each piece comes from the platform with both
  * package files made beforehand, and our server, never a model, commits them. An app's own
  * package.json says whether it has one.
  */
-export interface Optional {
-  name: string
+export interface Optional extends Guided {
   /** What it is for, as the planner reads it. */
   description: string
-  /** SKILL.md without its front matter, as the lead reads it. */
-  guide: string
   /** The blueprint's own package.json with this piece's package added, and its lockfile. */
   packageJson: string
   /** Ours to commit, whole: never a model's, a log's or the page's. */
@@ -20,8 +24,15 @@ export const PACKAGE_FILE = 'package.json'
 export const LOCK_FILE = 'package-lock.json'
 const FOLDER = 'optional/'
 
+/** THE PIECES EVERY NEW APP HAS (Task 8): the platform serves the guide of each here, and no more. */
+const INSTALLED = /^pieces\/([^/]+)\/SKILL\.md$/
+
+export const SIGNIN_PACKAGE = 'ubc-manifest-signin'
+export const LIVE_PACKAGE = 'ubc-manifest-live'
+/** The pieces whose package is not `ubc-manifest-` and their name, a line each. */
+const PACKAGES = new Map<string, string>([])
 /** The package a piece installs: *live* is `ubc-manifest-live`. */
-const packageOf = (name: string) => `ubc-manifest-${name}`
+const packageOf = (name: string) => PACKAGES.get(name) ?? `ubc-manifest-${name}`
 
 type Data = Record<string, unknown>
 const isData = (value: unknown): value is Data =>
@@ -71,6 +82,13 @@ function valueOf(front: string, key: string): string | null {
   return (quoted?.[2] ?? said).trim() || null
 }
 
+/** SKILL.md's front matter and what follows it; null when either is missing. */
+function skillOf(skill: string): { front: string; guide: string } | null {
+  const [, front, body] = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(skill) ?? []
+  const guide = body?.trim() ?? ''
+  return front === undefined || guide === '' ? null : { front, guide }
+}
+
 /** One piece, or null when any part of it is missing or cannot be read. */
 function pieceFrom(folder: string, files: Map<string, string>): Optional | null {
   const skill = files.get('SKILL.md')
@@ -78,24 +96,36 @@ function pieceFrom(folder: string, files: Map<string, string>): Optional | null 
   const lockfile = files.get(LOCK_FILE)
   if (skill === undefined || packageJson === undefined || lockfile === undefined)
     return null
-  const [, front, body] = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(skill) ?? []
-  if (front === undefined || body === undefined || body.trim() === '') return null
-  const description = valueOf(front, 'description')
-  if (valueOf(front, 'name') !== folder || description === null) return null
+  const read = skillOf(skill)
+  if (read === null) return null
+  const description = valueOf(read.front, 'description')
+  if (valueOf(read.front, 'name') !== folder || description === null) return null
   const dependencies = parsed(packageJson)?.['dependencies']
   if (!isData(dependencies) || !(packageOf(folder) in dependencies)) return null
   if (parsed(lockfile) === null) return null
-  return { name: folder, description, guide: body.trim(), packageJson, lockfile }
+  return { name: folder, description, guide: read.guide, packageJson, lockfile }
 }
 
 /** Whether a file of the knowledge pack belongs to a piece, so is no part of the pack's text. */
-export const isOptional = (path: string) => path.startsWith(FOLDER)
+export const isPiece = (path: string) =>
+  path.startsWith(FOLDER) || path.startsWith('pieces/')
+
+/** The guides of the pieces every new app has. One we cannot read is left out, and said by its name alone. */
+export const installedIn = (files: { path: string; content: string }[]): Guided[] =>
+  files.flatMap(({ path, content }) => {
+    const name = INSTALLED.exec(path)?.[1]
+    if (name === undefined) return []
+    const guide = skillOf(content)?.guide
+    if (guide !== undefined) return [{ name, guide }]
+    console.warn(`An installed piece's guide cannot be read, and is left out: ${name}`)
+    return []
+  })
 
 /** The pack's pieces. One that is not whole is left out, and said by its name alone. */
 export function optionalIn(files: { path: string; content: string }[]): Optional[] {
   const folders = new Map<string, Map<string, string>>()
   for (const { path, content } of files) {
-    if (!isOptional(path)) continue
+    if (!path.startsWith(FOLDER)) continue
     const [name = '', ...rest] = path.slice(FOLDER.length).split('/')
     const its = folders.get(name) ?? new Map<string, string>()
     folders.set(name, its.set(rest.join('/'), content))
@@ -108,6 +138,16 @@ export function optionalIn(files: { path: string; content: string }[]): Optional
   })
 }
 
+/** The names of the packages an app has, by its own package.json; none when we cannot read it. */
+export function packagesOf(packageJson: unknown): string[] {
+  const dependencies = isData(packageJson) ? packageJson['dependencies'] : null
+  return isData(dependencies) ? Object.keys(dependencies) : []
+}
+
+/** package.json, from its text; null for none, or not JSON. */
+export const packageFrom = (text: string | null): unknown =>
+  text === null ? null : parsed(text)
+
 /**
  * WHETHER AN APP HAS A PIECE, by its own package.json: `has` it, at whatever version; `plain`, so it
  * can be given it: exactly the piece's own dependencies without the piece; or `other`, whose
@@ -119,8 +159,7 @@ export function stateOf(
 ): 'has' | 'plain' | 'other' {
   if (!isData(packageJson)) return 'other'
   const its = packageOf(piece.name)
-  const dependencies = packageJson['dependencies']
-  if (isData(dependencies) && its in dependencies) return 'has'
+  if (packagesOf(packageJson).includes(its)) return 'has'
   const known = parsed(piece.packageJson)!
   const without = Object.fromEntries(
     Object.entries(known['dependencies'] as Data).filter(([name]) => name !== its),
@@ -132,7 +171,7 @@ export function stateOf(
 
 /** `stateOf`, for package.json as text; none, or not JSON, is `other`. */
 export const stateOfText = (piece: Optional, packageJson: string | null) =>
-  stateOf(piece, packageJson === null ? null : parsed(packageJson))
+  stateOf(piece, packageFrom(packageJson))
 
 /**
  * The two files that give a plain app a piece: its own package.json, everything in it kept but its
@@ -153,11 +192,15 @@ export const filesOf = (
   ]
 }
 
-/** The knowledge pack as the lead reads it: then the guide of each piece this app has. */
-export const withGuides = (pack: string, optional: Optional[], packageJson: unknown) =>
-  [
+/** The knowledge pack, then these guides. */
+export const withAll = (pack: string, pieces: Guided[]) =>
+  [pack, ...pieces.map(({ name, guide }) => `## ${name}\n\n${guide}`)].join('\n\n')
+
+/** The knowledge pack as an app's builder reads it: then the guide of each piece this app has. */
+export function withGuides(pack: string, pieces: Guided[], packageJson: unknown) {
+  const has = packagesOf(packageJson)
+  return withAll(
     pack,
-    ...optional
-      .filter((piece) => stateOf(piece, packageJson) === 'has')
-      .map(({ name, guide }) => `## ${name}\n\n${guide}`),
-  ].join('\n\n')
+    pieces.filter(({ name }) => has.includes(packageOf(name))),
+  )
+}

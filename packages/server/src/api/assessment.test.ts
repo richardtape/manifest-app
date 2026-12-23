@@ -166,6 +166,7 @@ function fakes(
       return Promise.resolve({
         text: '## AGENTS.md\n\nHow apps on this blueprint are built.',
         optional: [],
+        installed: [],
       })
     },
   }

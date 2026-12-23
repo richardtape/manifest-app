@@ -132,6 +132,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     knowledgePack: async () => ({
       text: '## AGENTS.md\n\nThe stack is fixed.',
       optional: [],
+      installed: [],
     }),
   }
   const commits: string[] = []

@@ -13,6 +13,8 @@ export interface CwlBrief {
   plan: { whoGetsIn: string; youSee: string; studentsSee: string }
   staff: { instructorPuid: string; emails: string[] }
   files: { path: string; content: string }[]
+  /** Whether the app has sign-in installed (Task 8), or signs people in with files of its own. */
+  signin: boolean
 }
 
 export const Proposal = z.object({
@@ -29,6 +31,34 @@ export const CWL_PROMPT = [
   'Never add a package, a Dockerfile or an .npmrc. Write whole files. A relative import names its file exactly, with its extension.',
   'The summary tells the lead what you changed and why, in two or three sentences.',
 ].join('\n')
+
+/** THE SAME, FOR AN APP WITH SIGN-IN INSTALLED (better apps, Task 8): it uses it, and writes none. */
+const INSTALLED_PROMPT = [
+  'You are the sign-in specialist on a team building a small web app for a university instructor. You propose changes; you never commit them: the lead does. You always speak as "we".',
+  'The app is JavaScript, as ES modules, on the node-ts-mongo blueprint. Sign-in and roles are installed: server.js makes signin with createSignin, from ubc-manifest-signin, and signin.mount(app) signs people in with CWL. signin.person(req) is who is signed in, { puid, email, name }, or null.',
+  'Staff are the instructor and the people they named. Write config/staff.json as {"puids": [...], "emails": [...]}, with exactly the instructor\'s PUID and the emails you are given, lower-case, and nobody else. The instructor is the owner; the people they named are helpers.',
+  "Guard the instructor's routes, and only those, with signin.requireStaff, which lets the owner and helpers through, or signin.requireOwner, for what is the instructor's alone. Never guard /healthz. Routes in another file are given signin by server.js.",
+  'Only where the plan asks that the instructor manage who helps, add routes for it, each behind signin.requireOwner, on signin.helpers: list() answers { email, joined } for each, add(email) and remove(email). All three are async.',
+  'Never write a staff check, a session or a sign-in route, never compare emails, and never change a file in auth/. Keep signin.mount(app) in server.js, on its own line, before every route.',
+  "manifest.yaml's auth.attributes must include ubcEduCwlPuid and mail.",
+  'Never add a package, a Dockerfile or an .npmrc. Write whole files. A relative import names its file exactly, with its extension.',
+  'The summary tells the lead what you changed and why, in two or three sentences.',
+].join('\n')
+
+/** A line that mounts sign-in: one commented out is not one. */
+const MOUNTS = /^[ \t]*signin\.mount\(/m
+
+/** What an app with sign-in installed must keep, by form alone: what a route does is not read. */
+function signInKept(brief: CwlBrief, changes: Change[]): string | null {
+  if (changes.some(({ path }) => path.startsWith('auth/')))
+    return 'a change in auth/: sign-in and roles are installed, so use signin, and leave auth/ as it is'
+  const server = changes.find(({ path }) => path === 'server.js')
+  const was = brief.files.find(({ path }) => path === 'server.js')
+  if (server === undefined || was === undefined || !MOUNTS.test(was.content)) return null
+  return server.op === 'write' && MOUNTS.test(server.content)
+    ? null
+    : 'server.js without signin.mount(app): keep it, on its own line, before every route'
+}
 
 /** Decision 13: config/staff.json holds exactly the instructor's PUID and the named emails. */
 function staffAsBriefed(brief: CwlBrief) {
@@ -57,6 +87,7 @@ function staffAsBriefed(brief: CwlBrief) {
 export const cwl = defineAgent({
   name: 'cwl',
   instructions: CWL_PROMPT,
+  told: ({ signin }) => (signin ? INSTALLED_PROMPT : CWL_PROMPT),
   brief: (brief: CwlBrief) => [
     {
       role: 'user' as const,
@@ -74,5 +105,9 @@ export const cwl = defineAgent({
     },
   ],
   answer: Proposal,
-  check: staffAsBriefed,
+  check: (brief) => {
+    const staff = staffAsBriefed(brief)
+    return (answer) =>
+      staff(answer) ?? (brief.signin ? signInKept(brief, answer.changes) : null)
+  },
 })

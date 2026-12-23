@@ -32,7 +32,7 @@ import type { Builds } from '../platform/builds.js'
 import type { Details } from '../platform/details.js'
 import type { Instances } from '../platform/instances.js'
 import type { Members } from '../platform/members.js'
-import { withGuides, type Optional } from '../platform/optional.js'
+import { packagesOf, withGuides, type Guided } from '../platform/optional.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PLATFORM_TIMEOUT_MS, PlatformRefusal } from '../platform/refusal.js'
 import type { Releases, Sandbox } from '../platform/releases.js'
@@ -262,8 +262,8 @@ interface Live {
   /** docs/stories.md, as the tree holds it: null for an app that has none. */
   stories: string | null
   pack: string | null
-  /** The pieces an app may have: the lead is shown the guide of one this app has. */
-  optional: Optional[]
+  /** The pieces an app may have: the lead is shown the guide of each this app has. */
+  pieces: Guided[]
   sandbox: Sandbox | null
   /** The agent whose answer the gateway is sending: the trace's. */
   agent: string
@@ -797,7 +797,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (live.pack === null) {
       const known = await deps.projects.knowledgePack(live.token, project.blueprint)
       live.pack = known.text
-      live.optional = known.optional
+      live.pieces = [...known.installed, ...known.optional]
     }
     // F4 Decision 8: the agreement as the tree holds it, for every round; the store's plan
     // only when the file cannot be read.
@@ -1194,7 +1194,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
         pieceOf(store, live.conversation.id).kind === 'first'
           ? current(live).description
           : null,
-      pack: withGuides(live.pack ?? '', live.optional, live.packageJson),
+      pack: withGuides(live.pack ?? '', live.pieces, live.packageJson),
+      packages: packagesOf(live.packageJson),
       paths: live.paths,
       files: live.files,
       // The capable model sees more at once (Rich, sitting 6); any other keeps Decision 3's cap.
@@ -2073,7 +2074,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       plan: '',
       stories: null,
       pack: null,
-      optional: [],
+      pieces: [],
       sandbox: null,
       agent: 'lead',
       costAt: 0,

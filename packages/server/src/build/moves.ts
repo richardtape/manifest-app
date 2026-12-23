@@ -3,6 +3,7 @@ import type { CwlBrief } from '../agents/cwl.js'
 import { partAsked, partsOf } from '../agents/parts.js'
 import { ModelError } from '../model/client.js'
 import type { Members } from '../platform/members.js'
+import { packagesOf, SIGNIN_PACKAGE } from '../platform/optional.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Source } from '../platform/source.js'
 import { defineTool, type MoveResult, type ToolDef } from '../runtime/tool.js'
@@ -101,13 +102,10 @@ const ANSWERABLE: Record<string, string> = {
   REQUEST_BODY_TOO_LARGE: 'too much in one commit: split it',
 }
 
-/** The files the CWL specialist is shown: the blueprint's sign-in, and where the app mounts it (M6). */
-const SIGN_IN_FILES = [
-  'auth/ubcshib.js',
-  'auth/attributes.js',
-  'server.js',
-  'manifest.yaml',
-]
+/** The files the CWL specialist is shown: where the app mounts sign-in (M6), and its staff as they are. */
+const SIGN_IN_FILES = ['server.js', 'manifest.yaml', 'config/staff.json']
+/** And first, for an app without sign-in installed (Task 8): the blueprint's, its own to use. */
+const OWN_SIGN_IN = ['auth/ubcshib.js', 'auth/attributes.js']
 
 /** Every staff email a change writes into config/staff.json, for the staff guard. */
 function staffEmails(changes: Change[]): string[] {
@@ -264,7 +262,8 @@ const askCwl = defineTool({
       }
     const base = context.base.get()
     const files: { path: string; content: string }[] = []
-    for (const path of SIGN_IN_FILES) {
+    const signin = packagesOf(context.packageJson()).includes(SIGNIN_PACKAGE)
+    for (const path of [...(signin ? [] : OWN_SIGN_IN), ...SIGN_IN_FILES]) {
       const file = await context.source.file(context.token, context.projectId, path, base)
       if ('content' in file) files.push({ path, content: file.content })
     }
@@ -278,6 +277,7 @@ const askCwl = defineTool({
         },
         staff: { instructorPuid: instructor.puid, emails: brief.namedEmails },
         files,
+        signin,
       })
     } catch (error) {
       // FE-34: a request the provider refused (422) is the round's refusal, never "ask it again".
@@ -287,8 +287,11 @@ const askCwl = defineTool({
         error.status !== 422
       )
         return {
-          report:
-            'The sign-in specialist could not propose a change that held. Ask it again, or write it yourself.',
+          report: `The sign-in specialist could not propose a change that held. Ask it again, or ${
+            signin
+              ? 'do it yourself with the sign-in that is installed'
+              : 'write it yourself'
+          }.`,
           refused: 'CWL_ANSWER_INVALID',
         }
       if (error instanceof ModelError)

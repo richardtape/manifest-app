@@ -16,8 +16,15 @@ import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
-import type { Optional } from '../platform/optional.js'
-import { GUIDE, LIVE, LOCK_MARK, PLAIN } from '../platform/optional.testing.js'
+import type { Guided, Optional } from '../platform/optional.js'
+import {
+  GUIDE,
+  LIVE,
+  LOCK_MARK,
+  packageWith,
+  PLAIN,
+  SIGNIN,
+} from '../platform/optional.testing.js'
 import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { openStore, type Store } from '../store/db.js'
@@ -91,6 +98,8 @@ function fakes(
     pack?: () => Promise<string>
     /** The pieces an app may be given (better apps, Task 7); none, by default. */
     optional?: Optional[]
+    /** The guides of the pieces every new app has (Task 8); none, by default. */
+    installed?: Guided[]
     /** The app's package.json as the tree holds it, each time it is read. */
     packageFile?: (n: number) => string | null
     commit?: () => Promise<Awaited<ReturnType<Authoring['commitPlan']>>>
@@ -147,7 +156,11 @@ function fakes(
       calls.push(['knowledgePack', token, blueprint])
       return (
         options.pack?.() ?? Promise.resolve('## AGENTS.md\n\nHow it is built.')
-      ).then((text) => ({ text, optional: options.optional ?? [] }))
+      ).then((text) => ({
+        text,
+        optional: options.optional ?? [],
+        installed: options.installed ?? [],
+      }))
     },
   }
   let packageReads = 0
@@ -2357,6 +2370,34 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
       expect(JSON.stringify(frames)).not.toMatch(/"pieces"|ubc-manifest|THE-LOCKFILES/)
     expect(JSON.stringify(dumpAll(s.file))).not.toContain(LOCK_MARK)
   })
+
+  it('a first plan is written from the guides of the installed pieces, and asks nothing of the app for them (Task 8)', async () => {
+    const { s, model } = await first(PLAN, { installed: [SIGNIN] })
+    expect(model.calls[0]!.messages[1]!.content).toContain(
+      `How it is built.\n\n## signin\n\n${SIGNIN.guide}`,
+    )
+    expect(s.named('readPackage')).toEqual([])
+  })
+
+  it.each([
+    ['one that has it', packageWith('ubc-manifest-signin'), true],
+    ['one made before it', PLAIN, false],
+  ])(
+    'a change to %s: its plan has the guide only when the app has the piece (Task 8)',
+    async (_, packageJson, has) => {
+      const { s, model } = await change(CHANGED, {
+        installed: [SIGNIN],
+        optional: [LIVE],
+        packageFile: () => JSON.stringify(packageJson),
+      })
+      const sent = JSON.stringify(model.calls)
+      expect(sent.includes('## signin')).toBe(has)
+      expect(/requireStaff|ubc-manifest/.test(sent)).toBe(has)
+      expect(sent).not.toContain('Publish a change once it is saved')
+      // Read once for the plan, and once for the yes.
+      expect(s.named('readPackage').length).toBeLessThanOrEqual(2)
+    },
+  )
 
   it('an older app is given it by a change, in the change’s own commit, with everything else in its package.json kept', async () => {
     const own = {

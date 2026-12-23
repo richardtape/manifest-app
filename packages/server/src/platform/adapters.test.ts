@@ -27,7 +27,7 @@ import {
   intakeKeyFrom,
   intakeModelFor,
 } from './intake.js'
-import { LIVE, LIVE_FILES } from './optional.testing.js'
+import { LIVE, LIVE_FILES, SIGNIN, SIGNIN_FILES } from './optional.testing.js'
 import { platformProjects } from './project.js'
 import { PlatformRefusal } from './refusal.js'
 
@@ -271,14 +271,48 @@ describe('platformProjects.knowledgePack: how apps like this are built (moment 5
     expect(fake.seen[0]!.headers.cookie).toBeUndefined()
   })
 
-  it('a pack longer than a small model can read is cut, and says so', async () => {
+  it('a pack of exactly 60,000 characters is whole; one more is cut to that, says so, and is logged once', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    closers.push(() => void warned.mockRestore())
+    const heading = '## AGENTS.md\n\n'
+    const least = 'x'.repeat(60_000 - heading.length)
+    let content = least
     const fake = await fakePlatform(() => ({
       status: 200,
-      body: { blueprint: 'b@1', files: [file('AGENTS.md', 'x'.repeat(50_000))] },
+      body: { blueprint: 'b@1', files: [file('AGENTS.md', content)] },
     }))
-    const { text } = await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')
-    expect(text.length).toBeLessThanOrEqual(24_000)
-    expect(text.endsWith('(The rest is left out.)')).toBe(true)
+    const projects = platformProjects(fake.origin)
+    const whole = await projects.knowledgePack(TOKEN, 'b@1')
+    expect(whole.text).toBe(heading + least)
+    expect(whole.text).toHaveLength(60_000)
+    expect(warned).not.toHaveBeenCalled()
+    content = `${least}x`
+    for (let n = 0; n < 2; n++) {
+      const { text } = await projects.knowledgePack(TOKEN, 'b@1')
+      expect(text).toHaveLength(60_000)
+      expect(text.endsWith('(The rest is left out.)')).toBe(true)
+    }
+    expect(warned.mock.calls).toEqual([
+      ['The knowledge pack of b@1 is 60001 characters, and is cut to 60000'],
+    ])
+  })
+
+  it('an installed piece’s guide is answered apart, and none of it is in the text (Task 8)', async () => {
+    const fake = await fakePlatform(() => ({
+      status: 200,
+      body: {
+        blueprint: 'b@1',
+        files: [
+          file('AGENTS.md', 'Read me first.'),
+          ...SIGNIN_FILES.map(({ path, content }) => file(path, content)),
+        ],
+      },
+    }))
+    expect(await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')).toEqual({
+      text: '## AGENTS.md\n\nRead me first.',
+      optional: [],
+      installed: [SIGNIN],
+    })
   })
 
   it('better apps, Task 7: an optional piece is answered apart, and none of it is in the text, nor counted in its length', async () => {
@@ -296,6 +330,7 @@ describe('platformProjects.knowledgePack: how apps like this are built (moment 5
     expect(await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')).toEqual({
       text: `## AGENTS.md\n\n${'x'.repeat(23_000)}\n\n## z.md\n\nThe last.`,
       optional: [LIVE],
+      installed: [],
     })
   })
 

@@ -18,7 +18,14 @@ import { ModelError, modelFor, type Hearing, type Model } from '../model/client.
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import { PLAN_FILE, STORIES_FILE, type Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
-import { filesOf, stateOfText, type Optional } from '../platform/optional.js'
+import {
+  filesOf,
+  packageFrom,
+  stateOfText,
+  withAll,
+  withGuides,
+  type Optional,
+} from '../platform/optional.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
@@ -239,10 +246,7 @@ export function registerPlan(
    * makes yet (FE-32): neither is offered, and our log says so.
    */
   async function piecesFor(
-    conversation: Conversation,
-    token: string,
-    projectId: string,
-    commitSha: string,
+    packageFile: () => Promise<string | null>,
     optional: Optional[],
   ): Promise<Pieces> {
     const [piece] = optional
@@ -253,10 +257,7 @@ export function registerPlan(
       )
       return NO_PIECES
     }
-    const packageJson = await asked(conversation, () =>
-      authoring.readPackage(token, projectId, commitSha),
-    )
-    const state = stateOfText(piece, packageJson)
+    const state = stateOfText(piece, await packageFile())
     // Its name and what it is for, and nothing else of it: the rest never reaches a planner.
     const known = [{ name: piece.name, description: piece.description }]
     return {
@@ -492,7 +493,11 @@ export function registerPlan(
       }
       const keep = (plan: Plan) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
-      const { text: knowledgePack, optional } = await asked(conversation, () =>
+      const {
+        text: pack,
+        optional,
+        installed,
+      } = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
       const { commitSha, paths } = await asked(conversation, () =>
@@ -501,11 +506,19 @@ export function registerPlan(
       const previous = planOf(store, conversation.id)
       const correction = pendingCorrection(store, conversation.id)
       const piece = pieceOf(store, conversation.id)
+      let packageRead: Promise<string | null> | undefined
+      const packageFile = () =>
+        (packageRead ??= asked(conversation, () =>
+          authoring.readPackage(token, project.id, commitSha),
+        ))
+      // The guides of the pieces every new app has; an app that exists, those it has (Task 8).
+      const knowledgePack =
+        piece.kind === 'first' || installed.length === 0
+          ? withAll(pack, installed)
+          : withGuides(pack, installed, packageFrom(await packageFile()))
       // A fix of ours never gives an app more than it had.
       const pieces =
-        piece.kind === 'fix'
-          ? NO_PIECES
-          : await piecesFor(conversation, token, project.id, commitSha, optional)
+        piece.kind === 'fix' ? NO_PIECES : await piecesFor(packageFile, optional)
       if (piece.kind !== 'first') {
         // F4 Decision 7: the agreement as it stands is the file in the tree, read back.
         const text = await asked(conversation, () =>

@@ -281,19 +281,29 @@ function lead(user: string): unknown {
   }
 }
 
-/** F3's CWL specialist in mock mode: staff exactly as briefed, and the check in front of the instructor's pages. */
-function cwl(user: string): unknown {
+/**
+ * F3's CWL specialist in mock mode: staff exactly as briefed, and the check in front of the
+ * instructor's pages; for an app with sign-in installed (Task 8), the staff alone.
+ */
+function cwl(user: string, system: string): unknown {
   const staff = JSON.parse(/^Staff: (\{.*\})$/m.exec(user)?.[1] ?? '{}') as {
     instructorPuid?: string
     emails?: string[]
   }
+  const staffFile = {
+    op: 'write',
+    path: 'config/staff.json',
+    content: `${JSON.stringify({ puids: [staff.instructorPuid], emails: staff.emails ?? [] }, null, 2)}\n`,
+  }
+  if (system.includes('createSignin'))
+    return {
+      changes: [staffFile],
+      summary:
+        'Staff are the instructor and the people they named, kept in config/staff.json.',
+    }
   return {
     changes: [
-      {
-        op: 'write',
-        path: 'config/staff.json',
-        content: `${JSON.stringify({ puids: [staff.instructorPuid], emails: staff.emails ?? [] }, null, 2)}\n`,
-      },
+      staffFile,
       {
         op: 'write',
         path: 'auth/staff.js',
@@ -342,7 +352,7 @@ function explaining(): unknown {
 }
 
 export function walkthroughModel(): Model {
-  const answers: Record<string, (user: string) => unknown> = {
+  const answers: Record<string, (user: string, system: string) => unknown> = {
     understanding,
     'worth-asking': worthAsking,
     stories,
@@ -359,7 +369,8 @@ export function walkthroughModel(): Model {
   return {
     complete(agent, schema, messages: Message[], check) {
       const user = messages.find((m) => m.role === 'user')?.content ?? ''
-      return answered(async () => answers[agent]?.(user), schema, check)
+      const system = messages.find((m) => m.role === 'system')?.content ?? ''
+      return answered(async () => answers[agent]?.(user, system), schema, check)
     },
   }
 }

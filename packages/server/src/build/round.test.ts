@@ -29,8 +29,14 @@ import { storeTrace } from '../runtime/trace.js'
 import { openStore, type Conversation, type RunDetail, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createLine, type Line } from './line.js'
-import type { Optional } from '../platform/optional.js'
-import { LIVE, LOCK_MARK, PLAIN } from '../platform/optional.testing.js'
+import type { Guided, Optional } from '../platform/optional.js'
+import {
+  LIVE,
+  LOCK_MARK,
+  packageWith,
+  PLAIN,
+  SIGNIN,
+} from '../platform/optional.testing.js'
 import { createRounds, WAITS, type RoundDeps } from './round.js'
 
 /**
@@ -244,6 +250,8 @@ interface Options {
   files?: Record<string, string>
   /** The pieces an app may have, as the pack answers them (better apps, Task 7). */
   optional?: Optional[]
+  /** The guides of the pieces every new app has (Task 8); none, by default. */
+  installed?: Guided[]
   /** The incident a fix names, where it happened, as our token reads it (F4 Task 8; F5 Decision 13). */
   incident?: (
     environment: 'staging' | 'production',
@@ -496,6 +504,7 @@ function harness(options: Options, file?: string, store0?: Store) {
     knowledgePack: async () => ({
       text: '## AGENTS.md\n\nThe stack is fixed.',
       optional: options.optional ?? [],
+      installed: options.installed ?? [],
     }),
   }
 
@@ -2073,6 +2082,37 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     expect(JSON.stringify(h.frames)).not.toContain(LOCK_MARK)
     expect(JSON.stringify(dumpAll(h.file))).not.toContain(LOCK_MARK)
   })
+
+  it.each([
+    [[]],
+    [['ubc-manifest-signin']],
+    [['ubc-manifest-live']],
+    [['ubc-manifest-signin', 'ubc-manifest-live']],
+  ])(
+    'an app with %j: all the lead is sent names those alone, by guide and by prompt (Task 8)',
+    async (packages) => {
+      const { h, id } = await startedRound({
+        script: { lead: [commit(), done()] },
+        autoBuild: true,
+        optional: [LIVE],
+        installed: [SIGNIN],
+        files: { 'package.json': JSON.stringify(packageWith(...packages)) },
+      })
+      await untilStatus(h, id, 'done')
+      const calls = h.model.calls.filter(({ agent }) => agent === 'lead')
+      expect(calls).toHaveLength(2)
+      for (const { messages } of calls) {
+        const sent = messages.map(({ content }) => content).join('\n')
+        const signin = packages.includes('ubc-manifest-signin')
+        const live = packages.includes('ubc-manifest-live')
+        expect(sent.includes('## signin')).toBe(signin)
+        expect(/roles are installed|requireStaff|manifest-signin/.test(sent)).toBe(signin)
+        expect(sent.includes('## live')).toBe(live)
+        expect(sent.includes('Use live updates: never')).toBe(live)
+        expect(/live updates|manifest-live/i.test(sent)).toBe(live)
+      }
+    },
+  )
 
   it('an app without it: what the lead is sent is what it is sent when no piece exists', async () => {
     const sent = async (optional: Optional[]) => {

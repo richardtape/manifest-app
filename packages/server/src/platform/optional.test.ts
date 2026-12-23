@@ -1,6 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { filesOf, optionalIn, stateOf, stateOfText, withGuides } from './optional.js'
-import { LIVE, LIVE_FILES, LOCK_TEXT, PLAIN } from './optional.testing.js'
+import {
+  filesOf,
+  installedIn,
+  optionalIn,
+  packagesOf,
+  stateOf,
+  stateOfText,
+  withGuides,
+} from './optional.js'
+import {
+  LIVE,
+  LIVE_FILES,
+  LOCK_TEXT,
+  packageWith,
+  PLAIN,
+  SIGNIN,
+  SIGNIN_FILES,
+} from './optional.testing.js'
 
 /**
  * PIECES AN APP HAS ONLY IF IT NEEDS THEM (better apps, Task 7): which an app has is what its own
@@ -107,7 +123,52 @@ describe('stateOf: whether an app has a piece, and whether it can be given it', 
   })
 })
 
+describe('installedIn: the guides of the pieces every new app has (Task 8)', () => {
+  it('each by its folder, without its front matter; nothing else of the pack', () => {
+    const files = [
+      { path: 'AGENTS.md', content: 'x' },
+      ...LIVE_FILES,
+      ...SIGNIN_FILES,
+      { path: 'pieces/signin/more.md', content: 'x' },
+    ]
+    expect(installedIn(files)).toEqual([SIGNIN])
+  })
+
+  it.each([
+    ['no front matter', '# Sign-in\n'],
+    ['nothing after it', '---\nname: signin\n---\n\n'],
+  ])('a guide with %s: left out, with one log line that names it alone', (_, content) => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(installedIn([{ path: 'pieces/signin/SKILL.md', content }])).toEqual([])
+    expect(warned.mock.calls).toEqual([
+      ["An installed piece's guide cannot be read, and is left out: signin"],
+    ])
+  })
+})
+
+describe('packagesOf', () => {
+  it('the names in dependencies; none for what we cannot read', () => {
+    expect(packagesOf(PLAIN)).toEqual(['express', 'mongodb'])
+    for (const none of [null, 'x', {}, { dependencies: [] }])
+      expect(packagesOf(none)).toEqual([])
+  })
+})
+
 describe('filesOf and withGuides', () => {
+  it.each([
+    [[], ''],
+    [['ubc-manifest-signin'], `\n\n## signin\n\n${SIGNIN.guide}`],
+    [['ubc-manifest-live'], `\n\n## live\n\n${LIVE.guide}`],
+    [
+      ['ubc-manifest-signin', 'ubc-manifest-live'],
+      `\n\n## signin\n\n${SIGNIN.guide}\n\n## live\n\n${LIVE.guide}`,
+    ],
+  ])('an app with %j is shown the guides of those alone', (packages, guides) => {
+    expect(withGuides('The pack.', [SIGNIN, LIVE], packageWith(...packages))).toBe(
+      `The pack.${guides}`,
+    )
+  })
+
   it("the app's own package.json, everything kept but its dependencies; the lockfile byte for byte", () => {
     const app = {
       name: 'seminar-board',

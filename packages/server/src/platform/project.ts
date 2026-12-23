@@ -1,5 +1,11 @@
 import { createManifestClient, unwrap } from '@manifest/contract'
-import { isOptional, optionalIn, type Optional } from './optional.js'
+import {
+  installedIn,
+  isPiece,
+  optionalIn,
+  type Guided,
+  type Optional,
+} from './optional.js'
 import { PLATFORM_TIMEOUT_MS, refusalFrom } from './refusal.js'
 
 export type { Optional } from './optional.js'
@@ -39,17 +45,18 @@ export interface Projects {
   launched(token: string, projectId: string): Promise<boolean>
   /**
    * `getKnowledgePack`: how apps on this blueprint are built (D25), as text, each file under
-   * its path, `AGENTS.md` first as the platform sends it. Cut at a length a small model can
-   * read, and said so. `optional`: the pieces an app may be given, apart, and never in the text.
+   * its path, `AGENTS.md` first as the platform sends it. Cut at PACK_CHARS, and
+   * said so. Apart, and never in the text: `optional`, the pieces an app may be given; `installed`,
+   * the guides of those every new app has.
    */
   knowledgePack(
     token: string,
     blueprint: string,
-  ): Promise<{ text: string; optional: Optional[] }>
+  ): Promise<{ text: string; optional: Optional[]; installed: Guided[] }>
 }
 
-/** The most of a pack a plan is written from: the laptop's model is small (M3). */
-const PACK_CHARS = 24_000
+/** The most of a pack we use, the guides of pieces not counted. One this long is never cut (Task 8). */
+const PACK_CHARS = 60_000
 const CUT = '\n\n(The rest is left out.)'
 
 export function platformProjects(origin: string): Projects {
@@ -60,6 +67,8 @@ export function platformProjects(origin: string): Projects {
       fetch: (request) =>
         globalThis.fetch(request, { signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS) }),
     })
+  /** The blueprints whose cut pack our log has named. */
+  const saidCut = new Set<string>()
   return {
     async knowledgePack(token, blueprint) {
       try {
@@ -70,15 +79,22 @@ export function platformProjects(origin: string): Projects {
           'getKnowledgePack',
         )
         const text = pack.files
-          .filter((file) => !isOptional(file.path))
+          .filter((file) => !isPiece(file.path))
           .map((file) => `## ${file.path}\n\n${file.content.trim()}`)
           .join('\n\n')
+        if (text.length > PACK_CHARS && !saidCut.has(blueprint)) {
+          saidCut.add(blueprint)
+          console.warn(
+            `The knowledge pack of ${blueprint} is ${text.length} characters, and is cut to ${PACK_CHARS}`,
+          )
+        }
         return {
           text:
             text.length <= PACK_CHARS
               ? text
               : text.slice(0, PACK_CHARS - CUT.length) + CUT,
           optional: optionalIn(pack.files),
+          installed: installedIn(pack.files),
         }
       } catch (error) {
         throw refusalFrom(error)
