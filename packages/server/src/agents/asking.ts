@@ -37,29 +37,24 @@ const SOMEBODY_ELSE = /\b(?:tas?|assistants?|colleagues?|co ?instructors?)\b/
 
 /**
  * WHETHER SOMEBODY SIGNS IN is a question (better apps, Task 3): how they do, and which account,
- * is known, but a page anyone can use is another app. Its forms: an alternative or nobody need,
- * however it is asked; and, unless it asks how, which or what, whether signing in is needed, or is
- * the way to get at something. Where unsure it is let through, for the second reader.
+ * is known, but a page anyone can use is another app. So a question about signing in is let
+ * through unless it asks how, which or what; one that names CWL alone, only when it asks whether
+ * it is needed; and either when it sets an alternative beside it. The second reader judges those.
  */
-const NEED_NOT = [
-  /\b(?:sign|log) in\b.*\bor\b|\bor\b.*\b(?:sign|log) in\b/,
-  /\bcwl\b.*\bor (?:just|only)\b/,
-  /\b(?:without|anyone|anonymous|anonymously|guests?)\b.*\b(?:cwl|sign in|log in)\b/,
-  /\b(?:cwl|sign in|log in)\b.*\b(?:without|anyone|anonymous|anonymously|guests?)\b/,
-]
+const SIGNING_IN = /\b(?:sign|log) in\b/
+const CWL = /\bcwl\b/
 const ASKS_HOW = /^(?:how|which|what)\b/
-const SIGNING_IN = /\b(?:cwl|sign in|log in)\b/
-const WHETHER = [
-  /\b(?:need|needs|needed|require|requires|required|must|have to|has to)\b/,
-  /\b(?:cwl|sign in|log in) to (?:see|view|open|join|read|use|take|answer|vote)\b/,
-]
+const NEEDED = /\b(?:need|needs|needed|require|requires|required|must|have to|has to)\b/
+const OTHERWISE =
+  /\b(?:without|instead of|rather than|anyone|anonymous|anonymously|guests?|or only|or (?:\w+ ){0,3}(?:code|name|nothing))\b/
 
 /** Whether this asks if somebody need sign in at all. */
-const needTheySignIn = (words: string) =>
-  NEED_NOT.some((form) => form.test(words)) ||
-  (!ASKS_HOW.test(words) &&
-    SIGNING_IN.test(words) &&
-    WHETHER.some((form) => form.test(words)))
+function needTheySignIn(words: string): boolean {
+  const signingIn = SIGNING_IN.test(words)
+  if (!signingIn && !CWL.test(words)) return false
+  if (OTHERWISE.test(words)) return true
+  return !ASKS_HOW.test(words) && (signingIn || NEEDED.test(words))
+}
 
 /** The plainest questions we know the answer to, by form alone: the second reader judges the rest. */
 export function alreadyKnown(ask: string): boolean {

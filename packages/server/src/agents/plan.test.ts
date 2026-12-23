@@ -96,6 +96,7 @@ describe('writePlan (moment 5)', () => {
     'Only the presenter signs in; your students join from their phones with a code.',
     'Only presenters sign in, and the students join with a code.',
     'Just the presenter signs in, while your class joins without signing in.',
+    'No class list is needed: anyone with the code can join.',
   ])('who need not sign in is kept as written: "%s"', async (true_) => {
     const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: true_ }] })
     expect((await writePlan(model, INPUT)).whoGetsIn).toBe(true_)
@@ -112,6 +113,16 @@ describe('writePlan (moment 5)', () => {
     'Just the students in your section can sign in.',
     'You and only your students sign in.',
     'Only logged in members of your class can see it.',
+    'Only you, your TAs and your students can get in.',
+    'Only you, your TAs, and the students in your course can sign in.',
+    'Sign-in is just for you, and your class.',
+    'Only one group can get in: your students.',
+    'Only people who sign in from your class get in.',
+    'Only those who join your course can see it.',
+    'Only people who can sign in are your students.',
+    'Only those who log in and are in your class can vote.',
+    // True, and replaced all the same, as it always was: *only* reaches the class in one sentence.
+    'Only you can see the results, and your students vote from their phones.',
   ])(
     'FE-20: "%s" promises a sign-in we cannot give, and is rewritten to the honest sentence',
     async (promise) => {

@@ -138,13 +138,15 @@ export const PLAN_FROM_LIST_PROMPT = [
 ].join('\n')
 
 /**
- * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* must
- * govern the class in its own clause: *"Only the presenter signs in; your students join with a
- * code"* promises no such thing, and is true.
+ * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* reaches
+ * the class within one sentence, unless somebody else signs in or joins on the way: *"Only the
+ * presenter signs in; your students join with a code"* promises no such thing. *"Only people who
+ * sign in from your class"* does. *"Only you can see the results, and your students vote"* is true
+ * and replaced all the same: accepted, as it was before.
  */
 const CLASS_ONLY = [
-  /\b(only|just)\b(?:(?!\s-{1,2}\s|\b(?:(?:sign|log)s? in|joins?)\b)[^.;,:—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
-  /\b(enrolled|enrolment|enrollment|class list|roster)\b/i,
+  /\b(only|just)\b(?:(?!\s-{1,2}\s|(?<!\bwho (?:can )?)\b(?:(?:sign|log)s? in|joins?)\b)[^.;—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
+  /\b(enrolled|enrolment|enrollment)\b|(?<!\bno )\b(class list|roster)\b/i,
   /\brestrict\w*\b[^.]{0,40}\b(class|course|section)\b/i,
 ]
 
