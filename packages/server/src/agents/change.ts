@@ -59,7 +59,7 @@ export const CHANGE_PROMPT = [
   'You are given the plan we agreed with them, in five parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI; and, where we wrote one, in detail. You are also given what they asked for now.',
   'Answer the whole plan as it would read after the change. Change only the parts the change needs, and keep every other part word for word.',
   ...DETAIL_IS,
-  'In "detail" too, keep word for word what the change does not touch; where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app, whatever is said above.',
+  'In "detail" too, keep word for word what the change does not touch; where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app, whatever is said above. A detail that covers only part of the app stays so: keep it, add only what this change makes true, and never write the rest.',
   'Describe the finished thing, not how to build it.',
   WHO_GETS_IN_IS,
   SIGN_IN_IS,
@@ -298,12 +298,26 @@ export async function writeChange(
     // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
     ...(input.attribute === undefined ? [] : [input.attribute]),
   ])
-  const plan = honestly({
-    ...answer,
-    ...piecesNamed(pieces, answer.pieces),
-    title: answer.title.trim(),
-    onlyYouKnow: answer.onlyYouKnow.filter((q) => !alreadyKnown(q.ask)),
-  })
+  const plan = honestly(
+    {
+      ...answer,
+      ...piecesNamed(pieces, answer.pieces),
+      title: answer.title.trim(),
+      onlyYouKnow: answer.onlyYouKnow.filter((q) => !alreadyKnown(q.ask)),
+    },
+    // The change so far, then the agreement, which never says itself whether they sign in.
+    [
+      ...(input.previous === undefined ? [] : [input.previous]),
+      ...(input.current === null
+        ? []
+        : [
+            {
+              whoGetsIn: input.current.whoGetsIn,
+              studentsSignIn: input.studentsSignIn,
+            },
+          ]),
+    ],
+  )
   // m135: a part it left as we don't know, spacing and apostrophes aside, reads in our words exactly
   // (and so is never marked against a plan that held them: the review's M7).
   for (const key of ROWS) if (notWrittenDown(plan[key])) plan[key] = NOT_WRITTEN_DOWN

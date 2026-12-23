@@ -99,7 +99,6 @@ describe('writePlan (moment 5)', () => {
     'Only presenters sign in, and the students join with a code.',
     'Just the presenter signs in, while your class joins without signing in.',
     'No class list is needed: anyone with the code can join.',
-    'You just share the code and your class joins.',
   ])('who need not sign in is kept as written: "%s"', async (true_) => {
     const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: true_ }] })
     expect((await writePlan(model, INPUT)).whoGetsIn).toBe(true_)
@@ -127,6 +126,7 @@ describe('writePlan (moment 5)', () => {
     'Only people who will join your section can see it.',
     'Only those who may sign in from your class get in.',
     'It is just your class that joins.',
+    'You just let your class in.',
     // True, and replaced all the same, as it always was: *only* reaches the class in one sentence.
     'Only you can see the results, and your students vote from their phones.',
   ])(
@@ -903,14 +903,39 @@ describe('Who gets in, rewritten, where students need not sign in', () => {
 
   it.each([
     ['promised to a class', coded],
-    ['the honest sentence itself', HONEST_WHO_GETS_IN],
-    ['that sentence, spaced otherwise', ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `],
-    ['that sentence, with a curly apostrophe', HONEST_WHO_GETS_IN.replace("'", '’')],
+    ['promised otherwise', 'Only your class can use it, without signing in.'],
   ])('%s: Rich’s sentence for it, and that they need not is kept', async (_, row) => {
     const plan = await written(row, false)
     expect(plan.whoGetsIn).toBe(OPEN)
     expect(plan.studentsSignIn).toBe(false)
     expect(planMarkdown('X', plan, {})).toContain(`## Who gets in\n\n${OPEN}\n`)
+  })
+
+  it.each([
+    HONEST_WHO_GETS_IN,
+    ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `,
+    HONEST_WHO_GETS_IN.replace("'", '’'),
+  ])(
+    'a first plan that says "%s" never opens the app: what was said of signing in goes',
+    async (row) => {
+      const plan = await written(row, false)
+      expect(plan.whoGetsIn).toBe(row)
+      expect(plan).not.toHaveProperty('studentsSignIn')
+    },
+  )
+
+  it.each([
+    ['a sign-in stays', HONEST_WHO_GETS_IN, true, false],
+    ['an open app stays open', OPEN, false, true],
+  ])('a correction of something else: %s', async (_, whoGetsIn, was, slip) => {
+    const previous = await written(whoGetsIn, was)
+    const answer = { ...ANSWERED, youSee: 'Shorter.', whoGetsIn, studentsSignIn: slip }
+    const plan = await writePlan(scripted({ plan: [answer] }), {
+      ...INPUT,
+      previous,
+      correction: 'Shorter.',
+    })
+    expect(plan).toMatchObject({ whoGetsIn, studentsSignIn: was, changed: ['youSee'] })
   })
 
   it('where they sign in, as before: the honest sentence, and nothing said of signing in', async () => {

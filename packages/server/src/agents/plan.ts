@@ -198,11 +198,11 @@ export const PLAN_FROM_LIST_PROMPT = [
  * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* reaches
  * the class within one sentence, unless somebody else signs in or joins on the way: *"Only the
  * presenter signs in; your students join with a code"* promises no such thing. *"Only people who
- * sign in from your class"* does. *"You just share the code"* is no *only*. *"Only you can see the
- * results, and your students vote"* is true and replaced all the same: accepted, as it was before.
+ * sign in from your class"* does. *"Only you can see the results, and your students vote"* is true
+ * and replaced all the same: accepted, as it was before.
  */
 const CLASS_ONLY = [
-  /\b(only|(?<!\byou )just)\b(?:(?!\s-{1,2}\s|(?<!\bwho (?:(?:can|may|will) )?)\b(?:(?:sign|log)s? in|joins?)\b)[^.;—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
+  /\b(only|just)\b(?:(?!\s-{1,2}\s|(?<!\bwho (?:(?:can|may|will) )?)\b(?:(?:sign|log)s? in|joins?)\b)[^.;—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
   /\b(enrolled|enrolment|enrollment)\b|(?<!\bno )\b(class list|roster)\b/i,
   /\brestrict\w*\b[^.]{0,40}\b(class|course|section)\b/i,
 ]
@@ -214,25 +214,50 @@ export function honestWhoGetsIn(text: string): string {
   return CLASS_ONLY.some((promise) => promise.test(text)) ? HONEST_WHO_GETS_IN : text
 }
 
+/** A row's words, spacing and apostrophes aside. */
+const said = (row: string) => plainly(row).replace(/’/g, "'")
+/** A row whose first sentence is that anyone with a CWL signs in. */
+const SIGNS_IN = /^anyone with a CWL can sign in\./i
+
+/** What a plan says of who gets in, and whether students sign in when it says. */
+interface GetsIn {
+  whoGetsIn: string
+  studentsSignIn?: boolean | undefined
+}
+
 /**
- * THE ANSWER, HONEST ABOUT WHO GETS IN. Where students need not sign in, a row FE-20 rewrites, or
- * one that is the honest sentence already, says that anyone with the link can use it, and that they
- * need not is kept. Else, where the row is rewritten, what was said of signing in goes. Both
- * planners'.
+ * THE ANSWER, HONEST ABOUT WHO GETS IN. Both planners'; `before` is what the answer was written
+ * from, latest first: none, for a first plan.
+ * - **A row left as it was keeps what was agreed with it**, whatever the planner answered of signing
+ *   in: a change of something else never opens an app, nor closes one. Where nothing was agreed of
+ *   it, a *false* the row contradicts goes.
+ * - **A row that promises a class** (FE-20) is rewritten: where students need not sign in, that
+ *   anyone with the link can use it; else the honest sentence, and what was said of signing in goes.
+ * - **The honest sentence beside *false*** is the first of those where a change wrote it, and in a
+ *   first plan loses the *false*: we never open an app on a contradiction.
  */
-export function honestly<T extends { whoGetsIn: string; studentsSignIn?: boolean }>(
-  answer: T,
-): T {
-  const whoGetsIn = honestWhoGetsIn(answer.whoGetsIn)
-  if (
-    answer.studentsSignIn === false &&
-    plainly(whoGetsIn).replace(/’/g, "'") === HONEST_WHO_GETS_IN
-  )
-    return { ...answer, whoGetsIn: HONEST_WITHOUT_SIGN_IN }
-  if (whoGetsIn === answer.whoGetsIn) return answer
-  const plan = { ...answer, whoGetsIn }
-  delete plan.studentsSignIn
-  return plan
+export function honestly<T extends GetsIn>(answer: T, before: GetsIn[] = []): T {
+  const same = before.find((was) => said(was.whoGetsIn) === said(answer.whoGetsIn))
+  const row = same?.whoGetsIn ?? answer.whoGetsIn
+  const promised = honestWhoGetsIn(row) !== row
+  const contradicted = promised || SIGNS_IN.test(said(row))
+  const signIn =
+    same === undefined
+      ? answer.studentsSignIn
+      : (same.studentsSignIn ??
+        (answer.studentsSignIn === false && contradicted
+          ? undefined
+          : answer.studentsSignIn))
+  const kept = (whoGetsIn: string, studentsSignIn?: boolean): T => {
+    const plan = { ...answer, whoGetsIn }
+    delete plan.studentsSignIn
+    return studentsSignIn === undefined ? plan : { ...plan, studentsSignIn }
+  }
+  const own = same === undefined && said(row) === HONEST_WHO_GETS_IN
+  if (signIn === false && (promised || (own && before.length > 0)))
+    return kept(HONEST_WITHOUT_SIGN_IN, false)
+  if (promised) return kept(HONEST_WHO_GETS_IN)
+  return kept(row, signIn === false && own ? undefined : signIn)
 }
 
 /** The rows whose words differ from `before`'s: a mark is a promise to the person. */
@@ -371,11 +396,11 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   ]
   /** The rows marked are the rows whose words changed: a mark is a promise to the person. */
   const kept = <T extends Record<Row, string> & { pieces?: string[] }>(answer: T) => {
-    const plan = honestly<T & { pieces?: string[]; studentsSignIn?: boolean }>({
-      ...answer,
-      ...piecesNamed(pieces, answer.pieces),
-    })
     const previous = input.previous
+    const plan = honestly<T & { pieces?: string[]; studentsSignIn?: boolean }>(
+      { ...answer, ...piecesNamed(pieces, answer.pieces) },
+      previous === undefined ? [] : [previous],
+    )
     return { ...plan, changed: previous === undefined ? [] : changedRows(plan, previous) }
   }
   if (list === null) {

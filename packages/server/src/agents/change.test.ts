@@ -844,6 +844,10 @@ describe('a change’s detail', () => {
     expect(CHANGE_PROMPT).toContain(
       'where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app',
     )
+    // And at the change after that, whose agreement has that much and no more.
+    expect(CHANGE_PROMPT).toContain(
+      'A detail that covers only part of the app stays so: keep it, add only what this change makes true, and never write the rest.',
+    )
     const model = scripted({ change: [ANSWER] })
     const change = await writeChange(model, INPUT)
     expect(change.detail).toBe(ANSWER.detail)
@@ -927,8 +931,9 @@ describe('PIECES (better apps, Task 7)', () => {
 
 describe('whether students must sign in, on a change', () => {
   it('is answered afresh, the file it was planned from having none', async () => {
-    const model = scripted({ change: [{ ...ANSWER, studentsSignIn: false }] })
-    const current = readPlanMarkdown(INPUT.currentText)!.plan
+    const whoGetsIn = 'Students join with a code, without signing in.'
+    const model = scripted({ change: [{ ...ANSWER, whoGetsIn, studentsSignIn: false }] })
+    const current = { ...readPlanMarkdown(INPUT.currentText)!.plan, whoGetsIn }
     expect(current).not.toHaveProperty('studentsSignIn')
     expect((await writeChange(model, { ...INPUT, current })).studentsSignIn).toBe(false)
   })
@@ -982,21 +987,84 @@ describe('Who gets in, where students need not sign in', () => {
     'Students join with a code, without signing in. Only your class gets the code.',
     HONEST_WHO_GETS_IN,
     HONEST_WHO_GETS_IN.replace("'", '’'),
-  ])('"%s" becomes Rich’s sentence, and that they need not is kept', async (row) => {
-    const answer = { ...ANSWER, whoGetsIn: row, studentsSignIn: false }
-    const change = await writeChange(scripted({ change: [answer] }), INPUT)
-    expect(change).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
-    // Kept again by the next change, and not marked.
-    const current = { ...CURRENT, whoGetsIn: OPEN }
-    const next = await writeChange(
-      scripted({ change: [{ ...answer, whoGetsIn: OPEN }] }),
+  ])(
+    'a row the change rewrote as "%s" becomes Rich’s sentence, and that they need not is kept',
+    async (row) => {
+      const answer = { ...ANSWER, whoGetsIn: row, studentsSignIn: false }
+      const change = await writeChange(scripted({ change: [answer] }), INPUT)
+      expect(change).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
+    },
+  )
+
+  /** A change of something else, on an app agreed so: its planner kept the row and answered this. */
+  const unrelated = async (
+    agreed: { row: string; signIn?: boolean },
+    answered: { row: string; signIn: boolean },
+    more: Partial<ChangeInput> = {},
+  ) =>
+    writeChange(
+      scripted({
+        change: [{ ...ANSWER, whoGetsIn: answered.row, studentsSignIn: answered.signIn }],
+      }),
       {
         ...INPUT,
-        current,
+        asked: ['Make the buttons blue.'],
+        current: { ...CURRENT, whoGetsIn: agreed.row },
+        ...(agreed.signIn === undefined ? {} : { studentsSignIn: agreed.signIn }),
+        ...more,
       },
     )
-    expect(next).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
-    expect(next.changed).not.toContain('whoGetsIn')
+  const LOOSE = ` ${HONEST_WHO_GETS_IN.replace("'", '’').replace('. ', '.  ')} `
+
+  it.each([HONEST_WHO_GETS_IN, LOOSE])(
+    'a change of something else never takes a sign-in off: "%s"',
+    async (row) => {
+      const change = await unrelated(
+        { row: HONEST_WHO_GETS_IN, signIn: true },
+        { row, signIn: false },
+      )
+      expect(change).toMatchObject({
+        whoGetsIn: HONEST_WHO_GETS_IN,
+        studentsSignIn: true,
+      })
+      expect(change.changed).not.toContain('whoGetsIn')
+    },
+  )
+
+  it.each([HONEST_WHO_GETS_IN, CURRENT.whoGetsIn, 'Only your class can sign in.'])(
+    'nor where nothing was agreed of signing in: the false goes ("%s")',
+    async (row) => {
+      const change = await unrelated({ row }, { row, signIn: false })
+      expect(change.whoGetsIn).toMatch(/^Anyone with a CWL can sign in\./)
+      expect(change).not.toHaveProperty('studentsSignIn')
+    },
+  )
+
+  it('an open app stays open through a change of something else', async () => {
+    for (const signIn of [true, false]) {
+      const change = await unrelated({ row: OPEN, signIn: false }, { row: OPEN, signIn })
+      expect(change).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
+      expect(change.changed).not.toContain('whoGetsIn')
+    }
+  })
+
+  it('a correction follows the same rule, against the change so far first', async () => {
+    const so = (whoGetsIn: string, studentsSignIn: boolean) => ({
+      previous: { ...CURRENT, whoGetsIn, studentsSignIn, title: 'So far' },
+      correction: 'Shorter.',
+    })
+    const agreed = { row: HONEST_WHO_GETS_IN, signIn: true }
+    expect(
+      await unrelated(
+        agreed,
+        { row: HONEST_WHO_GETS_IN, signIn: false },
+        so(HONEST_WHO_GETS_IN, true),
+      ),
+    ).toMatchObject({ whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true })
+    // The change so far opened it, as they asked: its correction keeps that.
+    expect(
+      await unrelated(agreed, { row: OPEN, signIn: true }, so(OPEN, false)),
+    ).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
   })
 
   it('where they do, the honest sentence is kept', async () => {
