@@ -216,13 +216,25 @@ export const agreedList = (intake: Intake): Story[] | null =>
 export function planOf(
   store: Store,
   conversationId: string,
-): { version: number; plan: PlanView; smaller: boolean } | null {
+): { version: number; plan: Plan; smaller: boolean } | null {
   const latest = store.latestPlan(conversationId)
   if (latest === undefined) return null
   const parsed = Plan.safeParse(latest.plan)
   return parsed.success
     ? { version: latest.version, plan: parsed.data, smaller: latest.by === 'smaller' }
     : null
+}
+
+/** The latest plan as the page is sent it: never the pieces it names, which are our server's. */
+export function shownPlanOf(
+  store: Store,
+  conversationId: string,
+): { version: number; plan: PlanView; smaller: boolean } | null {
+  const latest = planOf(store, conversationId)
+  if (latest === null) return null
+  const plan = { ...latest.plan }
+  delete plan.pieces
+  return { ...latest, plan }
 }
 
 /** A correction not yet written into a plan: the last one, if it follows the latest plan. */

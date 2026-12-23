@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
-import { planMarkdown, readPlanMarkdown, tooLong, writePlan } from '../agents/plan.js'
+import {
+  NO_PIECES,
+  planMarkdown,
+  readPlanMarkdown,
+  tooLong,
+  writePlan,
+  type Pieces,
+  type Plan,
+} from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
@@ -10,6 +18,7 @@ import { ModelError, modelFor, type Hearing, type Model } from '../model/client.
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import { PLAN_FILE, STORIES_FILE, type Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
+import { filesOf, stateOfText, type Optional } from '../platform/optional.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
@@ -224,6 +233,65 @@ export function registerPlan(
       : { stories, hash: createHash('sha256').update(text!).digest('hex') }
   }
 
+  /**
+   * THE PIECES THIS APP MAY BE GIVEN (better apps, Task 7), by its own package.json; read only when
+   * the blueprint has one. Two at once would each need a lockfile with the other in it, which nothing
+   * makes yet (FE-32): neither is offered, and our log says so.
+   */
+  async function piecesFor(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+    commitSha: string,
+    optional: Optional[],
+  ): Promise<Pieces> {
+    const [piece] = optional
+    if (piece === undefined) return NO_PIECES
+    if (optional.length > 1) {
+      console.warn(
+        `We offer one optional piece at a time, and there are ${optional.length}, so none: ${optional.map(({ name }) => name).join(', ')}`,
+      )
+      return NO_PIECES
+    }
+    const packageJson = await asked(conversation, () =>
+      authoring.readPackage(token, projectId, commitSha),
+    )
+    const state = stateOfText(piece, packageJson)
+    // Its name and what it is for, and nothing else of it: the rest never reaches a planner.
+    const known = [{ name: piece.name, description: piece.description }]
+    return {
+      offered: state === 'plain' ? known : [],
+      without: state === 'other' ? known : [],
+    }
+  }
+
+  /** The package files of what the plan named, for the app as it is now; none when it has it already. */
+  async function packageFilesFor(
+    conversation: Conversation,
+    token: string,
+    project: { id: string; blueprint: string },
+    commitSha: string,
+    names: string[],
+  ): Promise<{ path: string; content: string }[]> {
+    // Never more than one is offered, so never more than one is named.
+    const [name] = names
+    if (name === undefined) return []
+    const { optional } = await asked(conversation, () =>
+      projects.knowledgePack(token, project.blueprint),
+    )
+    const packageJson = await asked(conversation, () =>
+      authoring.readPackage(token, project.id, commitSha),
+    )
+    const piece = optional.find((one) => one.name === name)
+    const state = piece === undefined ? 'other' : stateOfText(piece, packageJson)
+    if (piece !== undefined && packageJson !== null && state === 'plain')
+      return filesOf(piece, packageJson)
+    // It changed since the plan was written: agreed without it, and the lead says what it cannot do.
+    if (state === 'other')
+      console.warn(`An agreed plan names a piece its app can no longer be given: ${name}`)
+    return []
+  }
+
   /** What the page is told of a plan being written; `answering`, that a model began to answer. */
   type Steps = {
     next: (key: StepKey) => void
@@ -420,9 +488,9 @@ export function registerPlan(
         next('writing')
         by(fellBack(model))
       }
-      const keep = (plan: PlanView) =>
+      const keep = (plan: Plan) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
-      const knowledgePack = await asked(conversation, () =>
+      const { text: knowledgePack, optional } = await asked(conversation, () =>
         projects.knowledgePack(token, project.blueprint),
       )
       const { commitSha, paths } = await asked(conversation, () =>
@@ -431,6 +499,11 @@ export function registerPlan(
       const previous = planOf(store, conversation.id)
       const correction = pendingCorrection(store, conversation.id)
       const piece = pieceOf(store, conversation.id)
+      // A fix of ours never gives an app more than it had.
+      const pieces =
+        piece.kind === 'fix'
+          ? NO_PIECES
+          : await piecesFor(conversation, token, project.id, commitSha, optional)
       if (piece.kind !== 'first') {
         // F4 Decision 7: the agreement as it stands is the file in the tree, read back.
         const text = await asked(conversation, () =>
@@ -455,6 +528,7 @@ export function registerPlan(
             settled: settledOf(read),
             asked: piece.asked,
             knowledge: knowledgePack,
+            pieces,
             stories: list?.stories ?? null,
             since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
             ...(printed === null ? {} : { printed }),
@@ -488,6 +562,7 @@ export function registerPlan(
           answers: intake.answers,
           skipped: intake.skipped,
           knowledgePack,
+          pieces,
           tree: paths,
           stories: agreed,
           ...(intake.understood === null ? {} : { audience: intake.understood.audience }),
@@ -585,7 +660,7 @@ export function registerPlan(
     },
   )
 
-  /** Yes, build that: docs/plan.md, with their answers, and the list it keeps to, in one commit (D6). */
+  /** Yes, build that: docs/plan.md, with their answers, the list it keeps to, and the piece it needs, in one commit (D6). */
   app.post<{ Params: { id: string } }>(
     '/api/conversations/:id/plan/agree',
     { errorHandler: (_error, _request, reply) => refuse(reply, 400, 'AGREE_INVALID') },
@@ -640,6 +715,16 @@ export function registerPlan(
         ]
         if (tooLong(...files.map(({ content }) => content)) !== null)
           throw new Refused('PLAN_TOO_LONG')
+        // In the same commit: an app never has a plan that needs a piece without the piece.
+        files.push(
+          ...(await packageFilesFor(
+            conversation,
+            token,
+            project,
+            commitSha,
+            latest.plan.pieces ?? [],
+          )),
+        )
         const committed = await asked(conversation, () =>
           authoring.commitPlan(token, project.id, commitSha, files, message),
         )

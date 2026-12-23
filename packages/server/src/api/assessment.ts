@@ -248,7 +248,7 @@ export function registerAssessment(
       const file = await source.file(token, made.id, path, tree.commitSha)
       if ('content' in file) data.push({ path, content: file.content })
     }
-    const knowledge = await projects.knowledgePack(token, made.blueprint)
+    const { text: knowledge } = await projects.knowledgePack(token, made.blueprint)
     let n = 0
     return {
       gaps: draft.sections.flatMap((section) =>

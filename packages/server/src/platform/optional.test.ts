@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { filesOf, optionalIn, stateOf, stateOfText, withGuides } from './optional.js'
+import { LIVE, LIVE_FILES, LOCK_TEXT, PLAIN } from './optional.testing.js'
+
+/**
+ * PIECES AN APP HAS ONLY IF IT NEEDS THEM (better apps, Task 7): which an app has is what its own
+ * package.json says, and what we write into it keeps everything else.
+ */
+afterEach(() => void vi.restoreAllMocks())
+
+describe('optionalIn: the pieces in a knowledge pack', () => {
+  const without = (path: string) => LIVE_FILES.filter((file) => !file.path.endsWith(path))
+  const instead = (path: string, content: string) => [
+    ...without(path),
+    { path: `optional/live/${path}`, content },
+  ]
+
+  it('one, whole: its name and description from the front matter, its guide without it', () => {
+    expect(optionalIn([{ path: 'AGENTS.md', content: 'x' }, ...LIVE_FILES])).toEqual([
+      LIVE,
+    ])
+    expect(LIVE.guide).not.toContain('description:')
+  })
+
+  it('none, for a pack with none, and nothing is logged', () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(optionalIn([{ path: 'AGENTS.md', content: 'x' }])).toEqual([])
+    expect(warned).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no guide', without('SKILL.md')],
+    ['no package.json', without('/package.json')],
+    ['no lockfile', without('package-lock.json')],
+    ['a guide with no front matter', instead('SKILL.md', '# Live\n')],
+    ['no description', instead('SKILL.md', '---\nname: live\n---\n# Live\n')],
+    [
+      'the name of another',
+      instead('SKILL.md', '---\nname: other\ndescription: x\n---\n# Live\n'),
+    ],
+    [
+      'a description we cannot read',
+      instead('SKILL.md', '---\nname: live\ndescription: >\n  x\n---\n# Live\n'),
+    ],
+    [
+      'a package.json without its package',
+      instead('package.json', '{"dependencies":{}}'),
+    ],
+    ['a lockfile that is not JSON', instead('package-lock.json', LOCK_TEXT.slice(1))],
+  ])('%s: left out, with one log line that names the piece alone', (_, files) => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(optionalIn(files)).toEqual([])
+    expect(warned.mock.calls).toEqual([
+      ['An optional piece is not whole, and is left out: live'],
+    ])
+  })
+})
+
+describe('stateOf: whether an app has a piece, and whether it can be given it', () => {
+  const dependencies = PLAIN.dependencies
+  it.each([
+    ['the plain one', PLAIN, 'plain'],
+    [
+      'another name, and its keys in another order',
+      {
+        dependencies: Object.fromEntries(Object.entries(dependencies).reverse()),
+        name: 'seminar-board',
+      },
+      'plain',
+    ],
+    [
+      'fields npm installs nothing by',
+      { ...PLAIN, scripts: { start: 'node .' } },
+      'plain',
+    ],
+    ['the piece', JSON.parse(LIVE.packageJson), 'has'],
+    [
+      'the piece at an older version',
+      {
+        ...PLAIN,
+        dependencies: { ...dependencies, 'ubc-manifest-live': '0.0.1' },
+      },
+      'has',
+    ],
+    [
+      'another version',
+      { ...PLAIN, dependencies: { ...dependencies, express: '4.0.0' } },
+      'other',
+    ],
+    [
+      'a package more',
+      { ...PLAIN, dependencies: { ...dependencies, marked: '1.0.0' } },
+      'other',
+    ],
+    ['a package fewer', { ...PLAIN, dependencies: { express: '4.22.3' } }, 'other'],
+    ['overrides', { ...PLAIN, overrides: { express: '5.0.0' } }, 'other'],
+    ['workspaces', { ...PLAIN, workspaces: ['parts/*'] }, 'other'],
+    ['a devDependency', { ...PLAIN, devDependencies: { marked: '1.0.0' } }, 'other'],
+    ['nothing we could read', null, 'other'],
+  ])('%s', (_, packageJson, state) => {
+    expect(stateOf(LIVE, packageJson)).toBe(state)
+  })
+
+  it('package.json that is not there, or not JSON, is neither', () => {
+    expect(stateOfText(LIVE, null)).toBe('other')
+    expect(stateOfText(LIVE, '{')).toBe('other')
+  })
+})
+
+describe('filesOf and withGuides', () => {
+  it("the app's own package.json, everything kept but its dependencies; the lockfile byte for byte", () => {
+    const app = {
+      name: 'seminar-board',
+      type: 'module',
+      imports: { '#lib/*': './lib/*' },
+      scripts: { start: 'node server.js' },
+      dependencies: PLAIN.dependencies,
+      engines: { node: '>=22.0.0' },
+    }
+    const live = JSON.parse(LIVE.packageJson) as typeof PLAIN
+    expect(filesOf(LIVE, JSON.stringify(app))).toEqual([
+      {
+        path: 'package.json',
+        content: `${JSON.stringify({ ...app, dependencies: live.dependencies }, null, 2)}\n`,
+      },
+      { path: 'package-lock.json', content: LOCK_TEXT },
+    ])
+  })
+
+  it('the guide comes after the pack for an app that has the piece, and never otherwise', () => {
+    expect(withGuides('The pack.', [LIVE], JSON.parse(LIVE.packageJson))).toBe(
+      `The pack.\n\n## live\n\n${LIVE.guide}`,
+    )
+    expect(withGuides('The pack.', [LIVE], PLAIN)).toBe('The pack.')
+    expect(withGuides('The pack.', [], JSON.parse(LIVE.packageJson))).toBe('The pack.')
+  })
+})

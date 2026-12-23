@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
-import { ModelError } from '../model/client.js'
+import { ModelError, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import {
   CHANGE_PROMPT,
@@ -837,5 +838,70 @@ describe('a change’s detail', () => {
       'In "detail", write the whole plan for the person who will build it:',
     )
     expect(CHANGE_PROMPT).toContain('Say each of the five short parts in as few words')
+  })
+})
+
+describe('PIECES (better apps, Task 7)', () => {
+  const PIECES = {
+    offered: [{ name: 'live', description: 'Everybody sees a change as it happens.' }],
+    without: [],
+  }
+  /** The scripted model, and the fields each call's answer must have. */
+  function shaped(answers: Record<string, unknown[]>) {
+    const model = scripted(answers)
+    const fields: string[][] = []
+    const seen: Model = {
+      complete(agent, schema, messages, check) {
+        const json = z.toJSONSchema(schema) as { required?: string[] }
+        fields.push(json.required ?? [])
+        return model.complete(agent, schema, messages, check)
+      },
+    }
+    return {
+      model: seen,
+      fields,
+      prompt: (n = 0) => model.calls[n]!.messages[1]!.content,
+    }
+  }
+  const LIST: Story[] = [
+    {
+      id: 'S1',
+      about: 'students',
+      text: 'A student posts.',
+      from: null,
+      instead: null,
+    },
+  ]
+
+  it.each([
+    ['with no list', null, {}],
+    ['on an app with a list', LIST, { storyChanges: [] }],
+  ])(
+    '%s: offered, named and kept, an invented one dropped; nothing offered, nothing said',
+    async (_, stories, more) => {
+      const answer = { ...ANSWER, ...more, pieces: ['maps', 'live'] }
+      const m = shaped({ change: [answer, answer] })
+      const change = await writeChange(m.model, { ...INPUT, stories, pieces: PIECES })
+      expect(change.pieces).toEqual(['live'])
+      expect(m.fields[0]).toContain('pieces')
+      expect(m.prompt()).toContain(
+        'Name a piece only if the app cannot do what they asked without it.',
+      )
+      const without = await writeChange(m.model, { ...INPUT, stories })
+      expect(without).not.toHaveProperty('pieces')
+      expect(m.fields[1]).not.toContain('pieces')
+      expect(m.prompt(1)).not.toMatch(/pieces/i)
+    },
+  )
+
+  it('an app that cannot be given it: the change is planned without, and says plainly what we can’t do yet', async () => {
+    const m = shaped({ change: [ANSWER] })
+    await writeChange(m.model, {
+      ...INPUT,
+      pieces: { offered: [], without: PIECES.offered },
+    })
+    expect(m.prompt()).toMatch(
+      /cannot be given[^\n]*"assumed"[^\n]*can't do yet:\n- Everybody/,
+    )
   })
 })

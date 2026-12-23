@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type { Config } from '../config.js'
 import type { Conversation, Store } from '../store/db.js'
 import { guard } from './guard.js'
-import { intakeOf, planOf } from './intake-state.js'
+import { intakeOf, shownPlanOf } from './intake-state.js'
 import { lineOf, type Doing } from './line-state.js'
 import { pieceOf } from './piece-state.js'
 import { problem } from './problems.js'
@@ -125,7 +125,7 @@ export function stateFrame(
     kind: 'state',
     conversation: { ...conversation, byName: store.personName(conversation.personId) },
     intake: intakeOf(store, conversation.id),
-    plan: planOf(store, conversation.id),
+    plan: shownPlanOf(store, conversation.id),
     round: roundOf(store, conversation.id),
     thread: threadOf(store, conversation.id),
     piece:

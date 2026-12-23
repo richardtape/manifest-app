@@ -29,6 +29,8 @@ import { storeTrace } from '../runtime/trace.js'
 import { openStore, type Conversation, type RunDetail, type Store } from '../store/db.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createLine, type Line } from './line.js'
+import type { Optional } from '../platform/optional.js'
+import { LIVE, LOCK_MARK, PLAIN } from '../platform/optional.testing.js'
 import { createRounds, WAITS, type RoundDeps } from './round.js'
 
 /**
@@ -240,6 +242,8 @@ interface Options {
   ended?: (conversation: Conversation) => void
   /** Files of the tree's own beside FILES: docs/plan.md, as committed (F4 Task 8). */
   files?: Record<string, string>
+  /** The pieces an app may have, as the pack answers them (better apps, Task 7). */
+  optional?: Optional[]
   /** The incident a fix names, where it happened, as our token reads it (F4 Task 8; F5 Decision 13). */
   incident?: (
     environment: 'staging' | 'production',
@@ -489,7 +493,10 @@ function harness(options: Options, file?: string, store0?: Store) {
           : options.launchedAt()) !== null
       )
     },
-    knowledgePack: async () => '## AGENTS.md\n\nThe stack is fixed.',
+    knowledgePack: async () => ({
+      text: '## AGENTS.md\n\nThe stack is fixed.',
+      optional: options.optional ?? [],
+    }),
   }
 
   const watches: {
@@ -2043,6 +2050,64 @@ describe('FE-32: a piece we cannot install', () => {
       kind: 'built',
       cannot: 'the formatted text box',
     })
+  })
+})
+
+describe('a piece the app has only if it needs it (better apps, Task 7)', () => {
+  const HAS = { 'package.json': LIVE.packageJson, 'package-lock.json': LIVE.lockfile }
+
+  it("the lead reads the piece's guide after the pack when the app's package.json has it, and never its lockfile", async () => {
+    const { h, id } = await startedRound({
+      script: { lead: [commit(), done()] },
+      autoBuild: true,
+      optional: [LIVE],
+      files: HAS,
+    })
+    await untilStatus(h, id, 'done')
+    for (const prompt of leadPrompts(h))
+      expect(prompt).toContain(`The stack is fixed.\n\n## live\n\n${LIVE.guide}`)
+    expect(leadPrompts(h)).toHaveLength(2)
+    expect(JSON.stringify(h.model.calls)).not.toContain(LOCK_MARK)
+    expect(JSON.stringify(h.frames)).not.toContain(LOCK_MARK)
+    expect(JSON.stringify(dumpAll(h.file))).not.toContain(LOCK_MARK)
+  })
+
+  it('an app without it: what the lead is sent is what it is sent when no piece exists', async () => {
+    const sent = async (optional: Optional[]) => {
+      const { h, id } = await startedRound({
+        script: { lead: [commit(), done()] },
+        autoBuild: true,
+        optional,
+      })
+      await untilStatus(h, id, 'done')
+      return leadPrompts(h)
+    }
+    const prompts = await sent([LIVE])
+    expect(prompts).toEqual(await sent([]))
+    expect(prompts.join()).not.toMatch(/ubc-manifest-live|Live updates/)
+  })
+
+  it('on an app that has it, the lead still may not write either package file: each is sent back, and nothing of them is committed', async () => {
+    const older = LIVE.packageJson.replace('"0.1.0"', '"0.0.9"')
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          commit([write('package-lock.json', '{}')]),
+          commit([write('package.json', older)]),
+          commit(),
+          commit([write('package.json', JSON.stringify(PLAIN))]),
+          done(),
+        ],
+      },
+      autoBuild: true,
+      optional: [LIVE],
+      files: HAS,
+    })
+    await untilStatus(h, id, 'done')
+    for (const n of [1, 2, 4]) expect(leadPrompts(h)[n]).toMatch(/cannot add a package/i)
+    expect(h.attempts.map((a) => a.changes.map((c) => c.path))).toEqual([
+      ['public/weeks.html'],
+    ])
   })
 })
 

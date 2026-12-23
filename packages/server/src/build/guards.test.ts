@@ -155,6 +155,10 @@ describe('commit: no dependency may be added (FE-32)', () => {
       (p: Record<string, unknown>) => (p['devDependencies'] = { vitest: '2.1.9' }),
     ],
     ['changing the overrides', (p: Record<string, unknown>) => (p['overrides'] = {})],
+    [
+      'gaining workspaces',
+      (p: Record<string, unknown>) => (p['workspaces'] = ['parts/*']),
+    ],
     // minors m26: npm ci reads these against the lock too, and a change there fails the build.
     [
       'gaining a peerDependency',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
-import { ModelError } from '../model/client.js'
+import { ModelError, type Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { WHAT_WE_KNOW } from './asking.js'
 import { CHANGE_PROMPT } from './change.js'
@@ -715,5 +716,117 @@ describe('the detail: the long half of the plan, for whoever builds it', () => {
   it('a kept plan from before there was one still parses', () => {
     expect(Plan.parse({ ...WALKTHROUGH, changed: [] })).not.toHaveProperty('detail')
     expect(Plan.parse(PLAN).detail).toBe(FENCED)
+  })
+})
+
+describe('PIECES (better apps, Task 7)', () => {
+  const PIECES = {
+    offered: [{ name: 'live', description: 'Everybody sees a change as it happens.' }],
+    without: [],
+  }
+  /** The scripted model, and the fields each call's answer must have. */
+  function shaped(answers: Record<string, unknown[]>) {
+    const model = scripted(answers)
+    const fields: string[][] = []
+    const seen: Model = {
+      complete(agent, schema, messages, check) {
+        const json = z.toJSONSchema(schema) as { required?: string[] }
+        fields.push(json.required ?? [])
+        return model.complete(agent, schema, messages, check)
+      },
+    }
+    return {
+      model: seen,
+      fields,
+      prompt: (n = 0) => model.calls[n]!.messages[1]!.content,
+    }
+  }
+  const LIST: Story[] = [
+    {
+      id: 'S1',
+      about: 'students',
+      text: 'A student posts.',
+      from: null,
+      instead: null,
+    },
+  ]
+
+  it.each([
+    ['with no list', null, {}],
+    ['from the list they agreed to', LIST, { storyChanges: [] }],
+  ])(
+    '%s: offered, named and kept; the brief’s own sentence said',
+    async (_, stories, more) => {
+      const m = shaped({ plan: [{ ...ANSWERED, ...more, pieces: ['live'] }] })
+      const plan = await writePlan(m.model, { ...INPUT, stories, pieces: PIECES })
+      expect(plan.pieces).toEqual(['live'])
+      expect(m.fields[0]).toContain('pieces')
+      expect(m.prompt()).toContain(
+        'Name a piece only if the app cannot do what they asked without it.',
+      )
+      expect(m.prompt()).toContain('- live: Everybody sees a change as it happens.')
+      // An instructor may read docs/plan.md: it never says one.
+      expect(planMarkdown('App', plan, {})).toBe(
+        planMarkdown('App', { ...plan, pieces: undefined }, {}),
+      )
+    },
+  )
+
+  it('a name that was not offered is dropped, never a refusal; one said twice is once', async () => {
+    const m = shaped({ plan: [{ ...ANSWERED, pieces: ['maps', 'live', 'live'] }] })
+    const plan = await writePlan(m.model, { ...INPUT, pieces: PIECES })
+    expect(plan.pieces).toEqual(['live'])
+    expect(m.fields).toHaveLength(1)
+  })
+
+  it.each([
+    ['with no list', null, {}],
+    ['from the list they agreed to', LIST, { storyChanges: [] }],
+  ])(
+    '%s, nothing offered: neither the schema nor the prompt says a word of pieces, nor does the plan',
+    async (_, stories, more) => {
+      const m = shaped({ plan: [{ ...ANSWERED, ...more, pieces: ['live'] }] })
+      const plan = await writePlan(m.model, { ...INPUT, stories })
+      expect(plan).not.toHaveProperty('pieces')
+      expect(m.fields[0]).not.toContain('pieces')
+      expect(m.prompt()).not.toMatch(/pieces/i)
+      expect(m.prompt().endsWith('src/app.js')).toBe(true)
+    },
+  )
+
+  it('a correction is told what the plan so far names, and answers again', async () => {
+    const m = shaped({
+      plan: [
+        { ...ANSWERED, pieces: ['live'] },
+        { ...ANSWERED, pieces: [] },
+      ],
+    })
+    const previous = await writePlan(m.model, { ...INPUT, pieces: PIECES })
+    const plan = await writePlan(m.model, {
+      ...INPUT,
+      pieces: PIECES,
+      previous,
+      correction: 'No need for it to change by itself.',
+    })
+    expect(m.prompt(1)).toContain('The plan so far names: live.')
+    expect(m.prompt(1)).not.toContain('"pieces": [')
+    expect(plan.pieces).toEqual([])
+  })
+
+  it('a piece the app cannot be given: never offered, and never to be promised', async () => {
+    const m = shaped({ plan: [ANSWERED] })
+    const plan = await writePlan(m.model, {
+      ...INPUT,
+      pieces: { offered: [], without: PIECES.offered },
+    })
+    expect(plan).not.toHaveProperty('pieces')
+    expect(m.fields[0]).not.toContain('pieces')
+    expect(m.prompt()).toMatch(
+      /cannot be given[^\n]*never promise it[^\n]*"assumed"[^\n]*\n- Everybody sees a change as it happens\./,
+    )
+  })
+
+  it('a plan kept from before there were any still reads', () => {
+    expect(Plan.parse({ ...ANSWERED, changed: [] })).not.toHaveProperty('pieces')
   })
 })

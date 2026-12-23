@@ -1,5 +1,8 @@
 import { createManifestClient, unwrap } from '@manifest/contract'
+import { isOptional, optionalIn, type Optional } from './optional.js'
 import { PLATFORM_TIMEOUT_MS, refusalFrom } from './refusal.js'
+
+export type { Optional } from './optional.js'
 
 /**
  * THE CONVERSATION'S PROJECT AND ITS TOKEN (F2 Task 8). The browser makes the project and
@@ -37,9 +40,12 @@ export interface Projects {
   /**
    * `getKnowledgePack`: how apps on this blueprint are built (D25), as text, each file under
    * its path, `AGENTS.md` first as the platform sends it. Cut at a length a small model can
-   * read, and said so.
+   * read, and said so. `optional`: the pieces an app may be given, apart, and never in the text.
    */
-  knowledgePack(token: string, blueprint: string): Promise<string>
+  knowledgePack(
+    token: string,
+    blueprint: string,
+  ): Promise<{ text: string; optional: Optional[] }>
 }
 
 /** The most of a pack a plan is written from: the laptop's model is small (M3). */
@@ -64,11 +70,16 @@ export function platformProjects(origin: string): Projects {
           'getKnowledgePack',
         )
         const text = pack.files
+          .filter((file) => !isOptional(file.path))
           .map((file) => `## ${file.path}\n\n${file.content.trim()}`)
           .join('\n\n')
-        return text.length <= PACK_CHARS
-          ? text
-          : text.slice(0, PACK_CHARS - CUT.length) + CUT
+        return {
+          text:
+            text.length <= PACK_CHARS
+              ? text
+              : text.slice(0, PACK_CHARS - CUT.length) + CUT,
+          optional: optionalIn(pack.files),
+        }
       } catch (error) {
         throw refusalFrom(error)
       }

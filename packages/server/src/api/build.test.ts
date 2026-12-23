@@ -128,7 +128,10 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
   const projects: Projects = {
     read: async () => PROJECT,
     launched: async () => false,
-    knowledgePack: async () => '## AGENTS.md\n\nThe stack is fixed.',
+    knowledgePack: async () => ({
+      text: '## AGENTS.md\n\nThe stack is fixed.',
+      optional: [],
+    }),
   }
   const commits: string[] = []
   const authoring: Authoring = {
@@ -139,6 +142,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     },
     readPlan: async () => null,
     readStories: async () => null,
+    readPackage: async () => null,
   }
   const stream: ProjectStream = {
     watch: () => ({ ready: Promise.resolve(), close: () => undefined }),

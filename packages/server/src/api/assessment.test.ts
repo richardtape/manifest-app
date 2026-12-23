@@ -163,12 +163,16 @@ function fakes(
     launched: () => Promise.resolve(false),
     knowledgePack: (token, blueprint) => {
       calls.push(['knowledgePack', token, blueprint])
-      return Promise.resolve('## AGENTS.md\n\nHow apps on this blueprint are built.')
+      return Promise.resolve({
+        text: '## AGENTS.md\n\nHow apps on this blueprint are built.',
+        optional: [],
+      })
     },
   }
   const authoring: Authoring = {
     tree: () => Promise.reject(new Error('not asked')),
     commitPlan: () => Promise.reject(new Error('not asked')),
+    readPackage: () => Promise.reject(new Error('not asked')),
     readStories: () => Promise.reject(new Error('not asked')),
     readPlan: (token, projectId, ref) => {
       calls.push(['readPlan', token, projectId, ref])

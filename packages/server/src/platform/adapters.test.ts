@@ -27,6 +27,7 @@ import {
   intakeKeyFrom,
   intakeModelFor,
 } from './intake.js'
+import { LIVE, LIVE_FILES } from './optional.testing.js'
 import { platformProjects } from './project.js'
 import { PlatformRefusal } from './refusal.js'
 
@@ -257,10 +258,11 @@ describe('platformProjects.knowledgePack: how apps like this are built (moment 5
         ],
       },
     }))
-    const text = await platformProjects(fake.origin).knowledgePack(
+    const { text, optional } = await platformProjects(fake.origin).knowledgePack(
       TOKEN,
       'node-ts-mongo@1',
     )
+    expect(optional).toEqual([])
     expect(text).toBe(
       '## AGENTS.md\n\nRead me first.\n\n## manifest.md\n\nPages and a database.',
     )
@@ -274,9 +276,27 @@ describe('platformProjects.knowledgePack: how apps like this are built (moment 5
       status: 200,
       body: { blueprint: 'b@1', files: [file('AGENTS.md', 'x'.repeat(50_000))] },
     }))
-    const text = await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')
+    const { text } = await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')
     expect(text.length).toBeLessThanOrEqual(24_000)
     expect(text.endsWith('(The rest is left out.)')).toBe(true)
+  })
+
+  it('better apps, Task 7: an optional piece is answered apart, and none of it is in the text, nor counted in its length', async () => {
+    const fake = await fakePlatform(() => ({
+      status: 200,
+      body: {
+        blueprint: 'b@1',
+        files: [
+          file('AGENTS.md', 'x'.repeat(23_000)),
+          ...LIVE_FILES.map(({ path, content }) => file(path, content)),
+          file('z.md', 'The last.'),
+        ],
+      },
+    }))
+    expect(await platformProjects(fake.origin).knowledgePack(TOKEN, 'b@1')).toEqual({
+      text: `## AGENTS.md\n\n${'x'.repeat(23_000)}\n\n## z.md\n\nThe last.`,
+      optional: [LIVE],
+    })
   })
 
   it('a refusal is its code, never its message', async () => {
@@ -443,6 +463,47 @@ describe('platformAuthoring: the plan’s first commit (Decision 9)', () => {
       path: 'docs/stories.md',
       ref: 'b'.repeat(40),
     })
+  })
+
+  describe('with package files (better apps, Task 7)', () => {
+    const files = [
+      { path: 'docs/plan.md', content: '# plan\n' },
+      { path: 'package.json', content: LIVE.packageJson },
+      { path: 'package-lock.json', content: LIVE.lockfile },
+    ]
+    /** Main moved once; each package file reads as `at` says, by the commit asked for. */
+    const moved = (at: (path: string, ref: string) => string) =>
+      fakePlatform((seen, count) => {
+        if (seen.url?.endsWith('/tree')) return TREE('b'.repeat(40))
+        const url = new URL(seen.url!, 'http://x')
+        if (url.pathname.endsWith('/file'))
+          return {
+            status: 200,
+            body: {
+              content: at(url.searchParams.get('path')!, url.searchParams.get('ref')!),
+            },
+          }
+        if (count === 1) return refusal(409, 'SOURCE_CONFLICT')
+        return COMMITTED((seen.body as { dryRun?: boolean }).dryRun === true)
+      })
+    const send = (origin: string) =>
+      platformAuthoring(origin).commitPlan(TOKEN, PROJECT, 'a'.repeat(40), files)
+
+    it('main moved, and they are as they were: tried once more', async () => {
+      const fake = await moved((path) => path)
+      await send(fake.origin)
+      expect(received(fake.seen).map((r) => r.baseCommit[0])).toEqual(['a', 'b', 'b'])
+    })
+
+    it.each(['package.json', 'package-lock.json'])(
+      'main moved, and somebody changed %s: theirs is never written over, and it is a conflict',
+      async (theirs) => {
+        const fake = await moved((path, ref) => (path === theirs ? ref : path))
+        const error = await failure(send(fake.origin))
+        expect((error as PlatformRefusal).code).toBe('SOURCE_CONFLICT')
+        expect(commits(fake.seen)).toHaveLength(1)
+      },
+    )
   })
 
   it("the first plan's commit says 'The plan we agreed'; a change's says what it was given (F4 M7)", async () => {

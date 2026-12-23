@@ -1,4 +1,5 @@
 import { createManifestClient, unwrap } from '@manifest/contract'
+import { LOCK_FILE, PACKAGE_FILE } from './optional.js'
 import { PLATFORM_TIMEOUT_MS, refusalFrom } from './refusal.js'
 import { platformSource, type Sent } from './source.js'
 
@@ -26,6 +27,8 @@ export interface Authoring {
   readPlan(token: string, projectId: string, ref: string): Promise<string | null>
   /** docs/stories.md at `ref`, as `readPlan` reads the plan: null for an app that has none. */
   readStories(token: string, projectId: string, ref: string): Promise<string | null>
+  /** The app's package.json at `ref`, as `readPlan` reads the plan: which pieces it has. */
+  readPackage(token: string, projectId: string, ref: string): Promise<string | null>
 }
 
 export const PLAN_FILE = 'docs/plan.md'
@@ -87,6 +90,7 @@ export function platformAuthoring(origin: string): Authoring {
     tree,
     async commitPlan(token, projectId, baseCommit, files, message = MESSAGE) {
       const sent: Sent[] = []
+      let conflict: Error
       try {
         return {
           ...(await attempt(token, projectId, baseCommit, files, message, sent)),
@@ -95,10 +99,19 @@ export function platformAuthoring(origin: string): Authoring {
       } catch (error) {
         const refusal = refusalFrom(error)
         if (refusal.code !== 'SOURCE_CONFLICT') throw refusal
+        conflict = refusal
       }
       // Someone moved main: read it again, and try once more from where it is now.
       const { commitSha } = await tree(token, projectId)
       try {
+        // The package files were chosen for the app as it was: never written over somebody's own.
+        for (const path of [PACKAGE_FILE, LOCK_FILE])
+          if (
+            files.some((file) => file.path === path) &&
+            (await text(token, projectId, path, baseCommit)) !==
+              (await text(token, projectId, path, commitSha))
+          )
+            throw conflict
         return {
           ...(await attempt(token, projectId, commitSha, files, message, sent)),
           sent,
@@ -109,5 +122,6 @@ export function platformAuthoring(origin: string): Authoring {
     },
     readPlan: (token, projectId, ref) => text(token, projectId, PLAN_FILE, ref),
     readStories: (token, projectId, ref) => text(token, projectId, STORIES_FILE, ref),
+    readPackage: (token, projectId, ref) => text(token, projectId, PACKAGE_FILE, ref),
   }
 }

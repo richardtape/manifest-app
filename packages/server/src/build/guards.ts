@@ -2,6 +2,7 @@ import { alreadyKnown } from '../agents/asking.js'
 import { partAsked } from '../agents/parts.js'
 import { MACHINERY } from '../../../web/src/screens/machinery.js'
 import { STORIES_FILE } from '../platform/authoring.js'
+import { sameDependencies } from '../platform/optional.js'
 import type { Change } from '../platform/source.js'
 
 /**
@@ -92,21 +93,6 @@ function nameOf(yaml: string): string | undefined {
   return /^name:[ \t]*(["']?)([^"'#\s]+)\1[ \t]*(?:#.*)?\r?$/m.exec(yaml)?.[2]
 }
 
-/**
- * What the lockfile depends on: every one of these must stay exactly as it was. `npm ci` reads
- * the peer and bundled ones against the lock too (minors m26); npm takes either spelling of the
- * last.
- */
-const LOCKED = [
-  'dependencies',
-  'devDependencies',
-  'optionalDependencies',
-  'peerDependencies',
-  'bundleDependencies',
-  'bundledDependencies',
-  'overrides',
-] as const
-
 function packagesChanged(before: unknown, content: string): 'unreadable' | boolean {
   let after: unknown
   try {
@@ -120,14 +106,7 @@ function packagesChanged(before: unknown, content: string): 'unreadable' | boole
     unknown
   >
   const is = after as Record<string, unknown>
-  return LOCKED.some(
-    (key) => JSON.stringify(sorted(was[key])) !== JSON.stringify(sorted(is[key])),
-  )
-}
-
-function sorted(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null) return value ?? null
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+  return !sameDependencies(was, is)
 }
 
 /**

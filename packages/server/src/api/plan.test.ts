@@ -16,6 +16,8 @@ import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { DraftOutput } from '../platform/instances.js'
+import type { Optional } from '../platform/optional.js'
+import { GUIDE, LIVE, LOCK_MARK, PLAIN } from '../platform/optional.testing.js'
 import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { openStore, type Store } from '../store/db.js'
@@ -86,6 +88,10 @@ function fakes(
     budget?: () => Promise<Awaited<ReturnType<AgentSessions['budget']>>>
     start?: () => Promise<Awaited<ReturnType<AgentSessions['start']>>>
     pack?: () => Promise<string>
+    /** The pieces an app may be given (better apps, Task 7); none, by default. */
+    optional?: Optional[]
+    /** The app's package.json as the tree holds it, each time it is read. */
+    packageFile?: (n: number) => string | null
     commit?: () => Promise<Awaited<ReturnType<Authoring['commitPlan']>>>
     /** docs/plan.md as the tree holds it (F4 Task 7): F2's, agreed, by default. */
     planFile?: () => Promise<string | null>
@@ -138,10 +144,18 @@ function fakes(
     launched: () => Promise.resolve(false),
     knowledgePack: (token, blueprint) => {
       calls.push(['knowledgePack', token, blueprint])
-      return options.pack?.() ?? Promise.resolve('## AGENTS.md\n\nHow it is built.')
+      return (
+        options.pack?.() ?? Promise.resolve('## AGENTS.md\n\nHow it is built.')
+      ).then((text) => ({ text, optional: options.optional ?? [] }))
     },
   }
+  let packageReads = 0
   const authoring: Authoring = {
+    readPackage: (token, projectId, ref) => {
+      calls.push(['readPackage', token, projectId, ref])
+      const text = options.packageFile?.(++packageReads)
+      return Promise.resolve(text === undefined ? JSON.stringify(PLAIN) : text)
+    },
     tree: (token, projectId) => {
       calls.push(['tree', token, projectId])
       return Promise.resolve({
@@ -2202,5 +2216,201 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     await post(s, conversation.id, 'plan/agree', { version: 1, answers: {} })
     expect(s.named('readPlan')).toEqual([])
     expect(s.named('commitPlan')[0]?.[4]).toBeUndefined()
+  })
+})
+
+describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
+  type Options = Parameters<typeof fakes>[0]
+  type Files = { path: string; content: string }[]
+  const NEEDS = { ...PLAN, pieces: ['live'] }
+  const committed = (s: Setup) => s.named('committed').map(([files]) => files as Files)
+  const paths = (s: Setup) => committed(s).map((files) => files.map(({ path }) => path))
+  const LIVE_DEPENDENCIES = { ...PLAIN.dependencies, 'ubc-manifest-live': '0.1.0' }
+
+  function warnings() {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    cleanups.push(() => warned.mockRestore())
+    return warned.mock.calls
+  }
+
+  /** A first plan written, then agreed. */
+  async function first(answer: unknown, options: Options) {
+    const model = scripted({ plan: [answer] })
+    const s = await setUp(model, options)
+    const { id } = made(s)
+    const written = await post(s, id, 'plan')
+    const agreed = await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    return { s, id, model, written, agreed }
+  }
+
+  /** The same, of a change to an app that exists. */
+  async function change(answer: unknown, options: Options) {
+    const model = scripted({ change: [answer] })
+    const s = await setUp(model, options)
+    s.store.rememberPerson(ALICE)
+    const words = 'Show new posts to everybody at once.'
+    const { id } = s.store.createChange(ALICE.id, PROJECT.id, words, words)
+    s.store.addMessage(id, 'we', { kind: 'project', project: PROJECT })
+    s.store.addMessage(id, 'person', { kind: 'asked', change: 1, words, fix: null })
+    s.tokens.put(id, TOKEN)
+    s.store.setState(id, 'planning')
+    const written = await post(s, id, 'plan')
+    const agreed = await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    return { s, id, model, written, agreed }
+  }
+  const CHANGED = {
+    ...NEEDS,
+    youSee: `${PLAN.youSee} New ones appear by themselves.`,
+    onlyYouKnow: [],
+    title: 'New posts at once',
+  }
+
+  it('a plan that needs it: the plan and both package files in one commit, then the round', async () => {
+    const { s, agreed } = await first(NEEDS, { optional: [LIVE] })
+    expect(agreed.state?.conversation.state).toBe('agreed')
+    expect(paths(s)).toEqual([['docs/plan.md', 'package.json', 'package-lock.json']])
+    const [plan, packageJson, lockfile] = committed(s)[0]!
+    expect(plan!.content).not.toMatch(/pieces|ubc-manifest-live/)
+    expect(packageJson!.content).toBe(LIVE.packageJson)
+    expect(lockfile!.content).toBe(LIVE.lockfile)
+    expect(s.calls.map(([name]) => name).slice(-2)).toEqual(['committed', 'roundStarted'])
+  })
+
+  it('the list they agreed to goes in the same commit too', async () => {
+    const model = scripted({ plan: [{ ...NEEDS, storyChanges: [] }] })
+    const s = await setUp(model, { optional: [LIVE] })
+    const { id } = made(s)
+    s.store.savePlan(id, {
+      ...NEEDS,
+      changed: [],
+      stories: [
+        {
+          id: 'S1',
+          about: 'students',
+          text: 'A student posts.',
+          from: null,
+          instead: null,
+        },
+      ],
+    })
+    s.store.setState(id, 'plan-ready')
+    const agreed = await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect(agreed.refusal).toBeUndefined()
+    expect(paths(s)).toEqual([
+      ['docs/plan.md', 'docs/stories.md', 'package.json', 'package-lock.json'],
+    ])
+  })
+
+  it.each([
+    ['that names none', { ...PLAN, pieces: [] }],
+    ['that names one we never offered', { ...PLAN, pieces: ['maps'] }],
+  ])(
+    'a plan %s: docs/plan.md alone, and the app has no trace of a piece',
+    async (_, answer) => {
+      const { s, agreed } = await first(answer, { optional: [LIVE] })
+      expect(agreed.state?.conversation.state).toBe('agreed')
+      expect(paths(s)).toEqual([['docs/plan.md']])
+      expect(JSON.stringify(committed(s))).not.toMatch(/live/i)
+    },
+  )
+
+  it('a blueprint with none: nothing more is read, and nothing of pieces is said', async () => {
+    const { s, model } = await first(PLAN, {})
+    expect(s.named('readPackage')).toEqual([])
+    expect(s.named('knowledgePack')).toHaveLength(1)
+    expect(model.calls[0]!.messages[1]!.content).not.toMatch(/pieces/i)
+    expect(paths(s)).toEqual([['docs/plan.md']])
+  })
+
+  it('the planner reads its name and what it is for alone: never its guide, its package.json or its lockfile; the page none of it', async () => {
+    const { s, id, model, written, agreed } = await first(NEEDS, { optional: [LIVE] })
+    const sent = JSON.stringify(model.calls)
+    expect(sent).toContain(`- live: ${LIVE.description}`)
+    for (const never of [LOCK_MARK, 'ubc-manifest-live', GUIDE.split('\n')[0]!])
+      expect(sent).not.toContain(never)
+    // Kept for our server, and never in a frame, nor to a page that opens later.
+    expect(s.store.latestPlan(id)?.plan).toMatchObject({ pieces: ['live'] })
+    const opened = stateFrame(s.store, s.store.conversationById(id)!, s.hub.busy)
+    expect(written.state?.plan?.plan.studentsSee).toBe(PLAN.studentsSee)
+    for (const frames of [written.frames, agreed.frames, opened])
+      expect(JSON.stringify(frames)).not.toMatch(/"pieces"|ubc-manifest|THE-LOCKFILES/)
+    expect(JSON.stringify(dumpAll(s.file))).not.toContain(LOCK_MARK)
+  })
+
+  it('an older app is given it by a change, in the change’s own commit, with everything else in its package.json kept', async () => {
+    const own = {
+      ...PLAIN,
+      name: 'seminar-board',
+      imports: { '#lib/*': './lib/*' },
+      scripts: { start: 'node server.js' },
+    }
+    const { s, agreed } = await change(CHANGED, {
+      optional: [LIVE],
+      packageFile: () => JSON.stringify(own),
+    })
+    expect(agreed.state?.conversation.state).toBe('agreed')
+    expect(paths(s)).toEqual([['docs/plan.md', 'package.json', 'package-lock.json']])
+    expect(s.named('commitPlan')[0]![4]).toBe('The change we agreed: New posts at once')
+    const [, packageJson, lockfile] = committed(s)[0]!
+    expect(packageJson!.content).toBe(
+      `${JSON.stringify({ ...own, dependencies: LIVE_DEPENDENCIES }, null, 2)}\n`,
+    )
+    expect(lockfile!.content).toBe(LIVE.lockfile)
+  })
+
+  it('an app that has it already: not offered again, and naming it does nothing', async () => {
+    const { s, model } = await change(CHANGED, {
+      optional: [LIVE],
+      packageFile: () => LIVE.packageJson,
+    })
+    expect(model.calls[0]!.messages[1]!.content).not.toMatch(/pieces/i)
+    expect(paths(s)).toEqual([['docs/plan.md']])
+  })
+
+  it('given it between the plan and the yes: the yes commits no package file, and says nothing', async () => {
+    const warned = warnings()
+    const { s } = await change(CHANGED, {
+      optional: [LIVE],
+      packageFile: (n) => (n === 1 ? JSON.stringify(PLAIN) : LIVE.packageJson),
+    })
+    expect(paths(s)).toEqual([['docs/plan.md']])
+    expect(warned).toEqual([])
+  })
+
+  it('an app whose package.json is neither we know (its overrides differ): planned without it, its planner told to say so plainly, and its package files untouched', async () => {
+    const { s, model, agreed } = await change(CHANGED, {
+      optional: [LIVE],
+      packageFile: () => JSON.stringify({ ...PLAIN, overrides: { express: '5.0.0' } }),
+    })
+    const prompt = model.calls[0]!.messages[1]!.content
+    expect(prompt).toMatch(/cannot be given/)
+    expect(prompt).toContain(`- ${LIVE.description}`)
+    expect(prompt).not.toContain('- live:')
+    expect(agreed.state?.conversation.state).toBe('agreed')
+    expect(paths(s)).toEqual([['docs/plan.md']])
+  })
+
+  it('its package.json changed by hand between the plan and the yes: never written over, and our log says so by the piece’s name', async () => {
+    const warned = warnings()
+    const { s } = await change(CHANGED, {
+      optional: [LIVE],
+      packageFile: (n) => (n === 1 ? JSON.stringify(PLAIN) : '{}'),
+    })
+    expect(paths(s)).toEqual([['docs/plan.md']])
+    expect(warned).toEqual([
+      ['An agreed plan names a piece its app can no longer be given: live'],
+    ])
+  })
+
+  it('two at once: neither is offered, since only one package.json could win, and our log says so', async () => {
+    const warned = warnings()
+    const { s, model } = await first(NEEDS, {
+      optional: [LIVE, { ...LIVE, name: 'maps' }],
+    })
+    expect(model.calls[0]!.messages[1]!.content).not.toMatch(/pieces/i)
+    expect(paths(s)).toEqual([['docs/plan.md']])
+    expect(warned).toEqual([
+      ['We offer one optional piece at a time, and there are 2, so none: live, maps'],
+    ])
   })
 })

@@ -10,7 +10,12 @@ import {
   DETAIL_IS,
   honestWhoGetsIn,
   NEVER_PAD,
+  NO_PIECES,
+  PIECES,
   PlanAnswer,
+  type Pieces,
+  piecesNamed,
+  piecesPart,
   planMarkdown,
   ROWS,
   type Plan,
@@ -41,7 +46,10 @@ const ListedAnswer = z.object({
   storyChanges: z.array(StoryChange),
   ...ChangeAnswer.shape,
 })
-type Answer = z.infer<typeof ChangeAnswer> & { storyChanges?: StoryChange[] }
+type Answer = z.infer<typeof ChangeAnswer> & {
+  storyChanges?: StoryChange[]
+  pieces?: string[]
+}
 
 export const CHANGE_PROMPT = [
   'You write what we would change in a small web app a university instructor already has. You are one of a team, and you always speak as "we".',
@@ -81,6 +89,8 @@ export interface ChangeInput {
   asked: string[]
   /** How apps like this are built: the blueprint's knowledge pack, as text. */
   knowledge: string
+  /** The pieces it may be given, and those it cannot be; none, when absent. */
+  pieces?: Pieces
   /**
    * A1: what the draft printed last, oldest first, and why the platform's read of it stopped
    * early, if it did; absent when nothing was read (a first plan, a fix, a draft with none, a
@@ -192,6 +202,7 @@ export async function writeChange(
   input: ChangeInput,
 ): Promise<Plan & { title: string }> {
   const list = input.stories
+  const pieces = input.pieces ?? NO_PIECES
   const unwritten = input.current === null && input.currentText.trim() === ''
   // The review of m135 (M7): a plan agreed on such an app holds our words, and the next change keeps them.
   const unseen =
@@ -225,6 +236,7 @@ export async function writeChange(
       : `The detail they asked us to stop asking UBC for, by the name it goes by in how apps like this are built (for you to know which one they mean, never to be written): ${input.attribute}`,
     input.printed === undefined ? '' : printedPart(input.printed),
     `How apps like this are built:\n${input.knowledge}`,
+    piecesPart(pieces, input.previous?.pieces),
   ]
   if (input.previous !== undefined && input.correction !== undefined)
     parts.push(
@@ -249,10 +261,21 @@ export async function writeChange(
       ...input.asked,
     ].join('\n').length,
   )
+  const none = pieces.offered.length === 0
   const ask = (): Promise<Answer> =>
     list === null
-      ? model.complete('change', ChangeAnswer, messages, check)
-      : model.complete('change', ListedAnswer, messages, check)
+      ? model.complete(
+          'change',
+          none ? ChangeAnswer : ChangeAnswer.extend(PIECES),
+          messages,
+          check,
+        )
+      : model.complete(
+          'change',
+          none ? ListedAnswer : ListedAnswer.extend(PIECES),
+          messages,
+          check,
+        )
   const { storyChanges, ...answer } = await askAgainForSlips(await ask(), ask, input, [
     ...(input.printed?.lines ?? []),
     // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
@@ -260,6 +283,7 @@ export async function writeChange(
   ])
   const plan = {
     ...answer,
+    ...piecesNamed(pieces, answer.pieces),
     title: answer.title.trim(),
     onlyYouKnow: answer.onlyYouKnow.filter((q) => !alreadyKnown(q.ask)),
     whoGetsIn: honestWhoGetsIn(answer.whoGetsIn),

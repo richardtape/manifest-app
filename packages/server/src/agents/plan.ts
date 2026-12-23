@@ -59,6 +59,53 @@ export const PlanAnswer = z.object({
   detail: z.string().min(1),
 })
 
+/**
+ * THE PIECES AN APP MAY BE GIVEN (better apps, Task 7), by name and what each is for: `offered`, those
+ * this app lacks and can take; `without`, those it cannot, so nothing of theirs is promised. With
+ * neither, the prompt and the schema say nothing of pieces. The change planner's too.
+ */
+export interface Pieces {
+  offered: { name: string; description: string }[]
+  without: { name: string; description: string }[]
+}
+export const NO_PIECES: Pieces = { offered: [], without: [] }
+
+/** The answer's own field, asked for only when a piece is offered; last, as `detail` was. */
+export const PIECES = { pieces: z.array(z.string()) }
+
+/** The names answered that were offered, each once: any other is dropped. Nothing when none was. */
+export const piecesNamed = (
+  { offered }: Pieces,
+  answered: string[] | undefined,
+): { pieces?: string[] } =>
+  offered.length === 0
+    ? {}
+    : {
+        pieces: offered
+          .map(({ name }) => name)
+          .filter((name) => answered?.includes(name) === true),
+      }
+
+/** What the planner is told of them; `before`, those the plan it corrects named. */
+export function piecesPart({ offered, without }: Pieces, before: string[] = []): string {
+  const named = before.filter((name) => offered.some((piece) => piece.name === name))
+  return [
+    ...(offered.length === 0
+      ? []
+      : [
+          'Pieces an app like this can be given. In "pieces", answer the names of those this app needs, or none. Name a piece only if the app cannot do what they asked without it. Never write a piece\'s name in any other part.',
+          ...offered.map(({ name, description }) => `- ${name}: ${description}`),
+          ...(named.length === 0 ? [] : [`The plan so far names: ${named.join(', ')}.`]),
+        ]),
+    ...(without.length === 0
+      ? []
+      : [
+          'This app cannot be given what is listed here, whatever is said above, so never promise it in any part. If what they asked for needs it, plan the rest, and say in "assumed", in plain words, what they asked for that we can\'t do yet:',
+          ...without.map(({ description }) => `- ${description}`),
+        ]),
+  ].join('\n')
+}
+
 /** What it is asked for when they have agreed a list: its changes first, and nothing to ask. */
 const FromListAnswer = z.object({
   storyChanges: z.array(StoryChange),
@@ -73,6 +120,8 @@ const FromListAnswer = z.object({
 export const Plan = PlanAnswer.extend({
   /** Absent only on a plan kept from before there was one. */
   detail: z.string().optional(),
+  /** The pieces it needs, by name: our server's to commit, never the page's. Absent when none was offered. */
+  pieces: z.array(z.string()).optional(),
   changed: z.array(z.enum(ROWS)),
   stories: z.array(Story).nullable().optional(),
   storyMarks: StoryMarks.optional(),
@@ -190,6 +239,8 @@ export interface PlanInput {
   skipped: string[]
   /** The blueprint's knowledge pack, as text. */
   knowledgePack: string
+  /** The pieces it may be given; none, when absent. */
+  pieces?: Pieces
   /** The paths the app starts with. */
   tree: string[]
   /** What we agreed the app does, a line each; null when there is no list. */
@@ -224,6 +275,7 @@ const audienceLine = ({ scale, burst, from }: Understood['audience']) =>
 
 export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   const answered = Object.entries(input.answers)
+  const pieces = input.pieces ?? NO_PIECES
   const theirs = (title: string, lines: string[] = []) =>
     lines.length === 0 ? '' : `${title}\n${lines.map((words) => `- ${words}`).join('\n')}`
   // A correction works on the list as the plan it corrects left it.
@@ -253,6 +305,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     ),
     `How apps like this are built:\n${input.knowledgePack}`,
     `The files it starts with:\n${input.tree.join('\n')}`,
+    piecesPart(pieces, input.previous?.pieces),
   ]
   const correction = input.previous === undefined ? undefined : input.correction
   if (correction !== undefined) {
@@ -260,6 +313,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     const ours = [
       'storiesFrom',
       'changed',
+      'pieces',
       'stories',
       'storyMarks',
       ...(list === null ? [] : ['onlyYouKnow']),
@@ -276,15 +330,19 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     { role: 'user', content: parts.filter((part) => part !== '').join('\n\n') },
   ]
   /** The rows marked are the rows whose words changed: a mark is a promise to the person. */
-  const kept = <T extends Record<Row, string>>(answer: T) => {
-    const plan = { ...answer, whoGetsIn: honestWhoGetsIn(answer.whoGetsIn) }
+  const kept = <T extends Record<Row, string> & { pieces?: string[] }>(answer: T) => {
+    const plan = {
+      ...answer,
+      ...piecesNamed(pieces, answer.pieces),
+      whoGetsIn: honestWhoGetsIn(answer.whoGetsIn),
+    }
     const previous = input.previous
     return { ...plan, changed: previous === undefined ? [] : changedRows(plan, previous) }
   }
   if (list === null) {
     const answer = await model.complete(
       'plan',
-      PlanAnswer,
+      pieces.offered.length === 0 ? PlanAnswer : PlanAnswer.extend(PIECES),
       messages,
       (plan) => checked(plan) ?? tooLong(planMarkdown('', { ...plan, changed: [] }, {})),
     )
@@ -293,7 +351,7 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
   }
   const { storyChanges, ...answer } = await model.complete(
     'plan',
-    FromListAnswer,
+    pieces.offered.length === 0 ? FromListAnswer : FromListAnswer.extend(PIECES),
     messages,
     (plan) =>
       checked(plan) ??
