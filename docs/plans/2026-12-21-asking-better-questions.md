@@ -51,7 +51,7 @@ each time is one more round. It replaces today's *"That's not it"*, which sends 
 **Never ask**: what they said, or anything whose answer would undo it; what we know (who the instructor is, that people sign in with CWL, the address); what we cannot do; how it looks; anything technical. A second reader, a short separate model call, drops these: a model is a poor judge of the questions it has just written. That is our expectation, and Task 8 takes the reader out if it earns nothing. Code drops the plainest cases itself.
 **When no choice fits**, *Something else* opens a box: every question with choices has it, from our page, never from the model. **A blank means "you decide"**: each question says beforehand what we would go with, and that guess comes back as a line marked *Our guess*. It is never silent.
 
-**3. The stories.** Plain sentences, not *"As a user I want…"*, which says the same with more words. Four to ten, usually six or seven, each one sentence about something somebody could watch happen, under three headings: your students, you, when things don't go to plan. One button confirms them all: a tick for each would be tedium. Any line can be changed, left out or added to. **Their words are kept exactly as typed.** If an edit forces another line to change, we show the list again with that line marked; otherwise we go straight on. A line that departs from something they first wrote shows both.
+**3. The stories.** Plain sentences, not *"As a user I want…"*, which says the same with more words. **As few as say what they asked, usually six or seven, and more only when what they wrote needs it** (Rich, 2026-12-22; it was *four to ten*), each one sentence about something somebody could watch happen, under three headings: your students, you, when things don't go to plan. One button confirms them all: a tick for each would be tedium. Any line can be changed, left out or added to. **Their words are kept exactly as typed.** If an edit forces another line to change, we show the list again with that line marked; otherwise we go straight on. A line that departs from something they first wrote shows both.
 
 **4. What they become.** `docs/stories.md`, committed with the plan. They **feed** the plan: it keeps its five parts, because the change planner and the note to students read them, but **it asks nothing**. The builder gets the list and is told to check each line before it says *done*. **I agree this link is the most valuable part**: it is the first list, in the instructor's own terms, of what "works" means for *this* app. The planned *agent tries its own app* step should walk it.
 **One limit.** In the benchmark the list never replaces a request's own checks: an app can satisfy a list that is itself wrong. It answers two other questions: did we find out what mattered, and did the app do what was agreed.
@@ -130,7 +130,7 @@ THE PLAN (changed): no "things only you know" on a new app. After a correction, 
 
 ## Global Constraints
 - **Nothing changes what a person said without their seeing it change.** Their typed words are stored and shown exactly.
-- Ceilings: 3 questions a screen, 6 rounds, 15 questions in all; then 3 more for each *That's not it*. **After the eighth, a question the second reader has not passed is not asked.** The prompt asks for 4 to 10 lines of at most 25 words; the schema allows 3 to 10 of 500 characters, because a tight ceiling cuts a sentence as it is written (m189).
+- Ceilings: 3 questions a screen, 6 rounds, 15 questions in all; then 3 more for each *That's not it*. **After the eighth, a question the second reader has not passed is not asked.** **No working limit on the plan or the list** (Rich, 2026-12-22; it was 4 to 10 lines, and 500 characters a line): a `max` in a strict schema cuts a sentence as it is written, and nobody is told. The prompt keeps a short request short. One hard check, by code, refuses and says why: 128,000 characters for the plan and its list as committed, of which the list has at most half.
 - **A quotation is checked by code**: words said to be theirs must be in what they wrote (case, spaces and apostrophes aside). One that is not makes the line a guess. **It never refuses the answer**: a strict check here would stop intake.
 - Every model answer is structured output; no code reads intent from free text (`agents.md` rule 3). A second reader that fails leaves the questions standing, up to the eighth.
 - The platform pays for everything up to *"Yes, that's it"*, on the intake key (0.25 USD, 30 minutes, ten a person a day). Nothing here raises those. **Six rounds may outlast thirty minutes**: a key that ends is renewed as today, and Task 1 checks that a long conversation does not use up a person's ten.
@@ -218,7 +218,7 @@ export function understand(model: Model, input: { description: string; asked: As
 **Interfaces — Produces:**
 ```ts
 export const Story = z.object({
-  id: z.string().regex(/^S\d+$/), about: z.enum(['students', 'you', 'edges']), text: z.string().min(1).max(500),
+  id: z.string().regex(/^S\d+$/), about: z.enum(['students', 'you', 'edges']), text: z.string().min(1),   // no limit: Rich, 2026-12-22
   from: z.string().nullable(),      // their words it comes from; null: our guess
   instead: z.string().nullable(),   // their earlier words it departs from
 })
@@ -239,7 +239,7 @@ export function readStoriesMarkdown(markdown: string): Story[] | null
 - `reviseStories` refuses, by `Check`, a change to an id in `theirs`. A line in `cannot` leaves the list and is said on the page.
 - The writing prompt, exactly:
 
-> Write what people will be able to do in this app, as four to ten lines the instructor will check. Each line is one thing somebody could watch happen, in one plain sentence of at most 25 words: "Sign up for one field trip." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.
+> Write what people will be able to do in this app, as lines the instructor will check: as few as say what they asked, usually six or seven, and more only when what they wrote needs it. Never pad. Each line is one thing somebody could watch happen, in one plain sentence, usually of 25 words or fewer: "Add one song to the class playlist." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.
 
 - `docs/stories.md`: `# <title>: what we agreed it does`, a blank line, *"Each line is something a person can do or see, and can be checked. Where a later change in docs/plan.md says otherwise, the later words win."*, then a `##` for each heading in *The words* that has lines, each `- S3. <text>`, with ` (our guess)` when `from` is null. Read back like `readPlanMarkdown`: anything not ours byte for byte is `null`. Neither `instead` nor the words of `from` are written: read back, `instead` is `null`, and `from` is the line's own text, or `null` for a guess.
 - [x] **Step 1: Write the tests:**
@@ -258,7 +258,7 @@ export function readStoriesMarkdown(markdown: string): Story[] | null
 - `Intake`: `round: number | null`; `asked: Asked[]`; `stories: { version: number; list: Story[]; changed: string[]; cannot: string[]; agreed: boolean } | null`. `answers` and `skipped` stay as they are.
 - `POST /api/conversations/:id/intake` also takes `{ enough: true, answers }`: *That's enough*, keeping what they had typed. `{ skip: true }` keeps today's meaning, *Name it yourself*: straight to `naming`, no list.
 - `POST /api/conversations/:id/stories { version, changed, removed, added }`, only in `stories`. All empty is yes.
-- `POST /api/conversations/:id/stories/wrong { version, words, changed, removed, added }`: *That's not it*. Their edits so far are kept. 1 to 2,000 characters, else `400 STORIES_INVALID`. It runs `understand`; questions left → `questions`, none → the list again. Refusals of both: `409 STORIES_CHANGED` for another version; `400 STORIES_INVALID` for an unknown id, over 500 characters, more than ten added, or nothing left.
+- `POST /api/conversations/:id/stories/wrong { version, words, changed, removed, added }`: *That's not it*. Their edits so far are kept. 1 to 2,000 characters, else `400 STORIES_INVALID`. It runs `understand`; questions left → `questions`, none → the list again. Refusals of both: `409 STORIES_CHANGED` for another version; `400 STORIES_INVALID` for an unknown id, a list too long to keep, or nothing left *(over 500 characters and more than ten added until 2026-12-22)*.
 - `Said` gains `{ kind: 'stories'; version; stories; changed; cannot }`, `{ kind: 'stories-answer'; version; edits }` and `{ kind: 'stories-wrong'; version; words; edits }`.
 
 Decided:
@@ -334,10 +334,14 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 
 **The twelve are not the benchmark's four, nor worded like them**: a lab equipment log, field-trip sign-up, a vocabulary drill, a seminar's reading order, an anonymous question box, a group-project tracker; then *"something for my class"*, 600 words with one real request inside, one that contradicts itself, one asking for email and Canvas, one that needs nothing asked, and one in halting English.
 - [x] **Step 1: Self-test** first: `stopAt` creates no project; edits are posted; a fourth round is answered; *That's not it* with words is posted once and its round answered. FAIL → implement → `ALL PASS`.
-- [ ] **Step 2: Ask `manifest-coord` for the platform window**, then run it. An intake key is spent each time and a person has ten a day: ask for a test setting of `MANIFEST_INTAKE_DAILY_KEYS`, never a change to `.env`.
+- [x] **Step 2: Ask `manifest-coord` for the platform window**, then run it. An intake key is spent each time and a person has ten a day: ask for a test setting of `MANIFEST_INTAKE_DAILY_KEYS`, never a change to `.env`.
 - [ ] **Step 3: The bar**, over 36 runs: no question that undoes what they said, asks what we know, or offers what we cannot do; at most one run in twelve with a question that does not matter; median questions 6 or fewer, and **of the questions after the eighth, none that does not matter**; the clear request asks none; every list marks as a guess what nobody said; median wait from a press to the next screen under 15 seconds.
-- [ ] **Step 4: Read what was dropped.** If a good question was dropped in more than two runs, loosen the second reader. **If it dropped nothing in 36, take it out**: it is a call and a wait for nothing.
-- [ ] **Step 5: Change words, not code**, until the bar holds; at most three rounds of tuning, then take it to Rich. **He reads six of the lists.** Commit — `test(walk): twelve descriptions, and what we ask about each`
+- [x] **Step 4: Read what was dropped.** If a good question was dropped in more than two runs, loosen the second reader. **If it dropped nothing in 36, take it out**: it is a call and a wait for nothing.
+- [x] **Step 5: Change words, not code**, until the bar holds; at most three rounds of tuning, then take it to Rich. **He reads six of the lists.** Commit — `test(walk): twelve descriptions, and what we ask about each`
+  - **Done 2026-12-22.** 36 runs, 36 lists. A median of 5 questions; the clear request was asked nothing, three times of three; a median wait of 11.6 s; 4 questions dropped, all by the second reader, so it stays; $1.26. **Rich read six lists** (tracker 2, question-box 1, vocabulary 1, cannot 1, contradicts 1, halting 2): *"they're good"*.
+  - **The three field-trip lists prove nothing**: the writer's example at the time, *"Sign up for one field trip."*, matched their description.
+  - **8 of the 36 lists had exactly ten lines, the most the form then allowed**, so some may have been cut short. It cannot be told from what was kept.
+  - **Open, and not to be tuned now** (`manifest-coord`): a request that contradicts itself is not asked which of the two it means (contradicts, 3 of 3); what the instructor wants to see was not asked in 1 of 3 vocabulary runs; *"more than one homework at a time"* was asked in 3 of 3 halting runs, and does not matter.
 
 ### Task 9: Did it make better apps? And close
 **Files:** Modify `packages/bench/src/{types,persona,run,report}.ts` and tests; `docs/{walkthrough,agents,ORIENTATION}.md`, `docs/plans/roadmap.md`
@@ -394,7 +398,7 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - *"This list changed in another window. Read it again, then say yes."* (on the list; the plan's own sentence, said of the list) **Approved by Rich, 2026-12-22.**
 - *"Taken out"* is his, for the plan. It is also on the list now, beside a line **we** took out to fit an edit: without it, a line would vanish with nothing said.
 - Added to the prompts, which nobody sees: the form of a question and its guess; *never offer "something else"*; the whole prompt that works out what an edit changes; how a plan and a change say which lines they alter.
-- **One approved prompt has a benchmark app's words in it:** the list's writer is shown *"Post one reflection for each week's reading."* as an example of a line. It is built word for word, as approved. But *reflections* is one of the benchmark's four requests, so an example from none of them would be fairer. **Settled 2026-12-22: Rich approved *"Sign up for one field trip."* in its place, before any measuring.**
+- **One approved prompt has a benchmark app's words in it:** the list's writer is shown *"Post one reflection for each week's reading."* as an example of a line. It is built word for word, as approved. But *reflections* is one of the benchmark's four requests, so an example from none of them would be fairer. **Settled 2026-12-22: Rich approved *"Sign up for one field trip."* in its place. That matched the trial's own field-trip description, so he chose another the same day: *"Add one song to the class playlist."* No description, request or test is about music.**
 
 **Where the plan was departed from, and why:**
 - `worthAsking` is also given how many were asked (its own rule needs it), and a question dropped because the reader could not be had is recorded as `unread`.
@@ -430,5 +434,28 @@ readStories(token: string, projectId: string, ref: string): Promise<string | nul
 - **It leaves a question blank when its facts do not say and the page offers a guess**, as a person would. Before, it typed *"You decide."*, which would have been taken for their words.
 - `AppResult.asking` also holds `facts`, how many there were: *found 2* means nothing without it. `storiesFile` is null when the code could not be kept, and `usd` when no list was agreed.
 - **Nothing that decides a verdict was touched**: `checksSha` is the same as on `main`, so a calibration still holds. The reading of facts is in `persona.ts`, so that `platform.ts` is left alone.
+
+### 2026-12-22, the plan's limits lifted (Rich: no working limit on a plan, only a hard check at about 128K)
+**Why.** `row(400)` was a `maxLength` in the strict form, so a detailed brief was cut in the middle of a sentence as it was written, and the builder never saw the rest.
+
+**Lifted:** the plan's five parts; what we assumed, each and how many; a line of the list, and how many; the changes to a list; how many things we say we cannot do; a line the instructor types, and how many they add. **Kept**, because they are short things: ids, titles, names, a question, a choice, a guess. The instructor's own boxes keep theirs too, and say so: 4,000 characters to describe it, 500 for an answer or a correction, 2,000 for *That's not it*.
+
+**The hard check:** 128,000 characters (`PLAN_MOST`), counted by code, on the plan and the list together. A model that passes it is told by how much and asked once more; then it is refused. At *Yes, build that* it is counted again on the very files, and refused `PLAN_TOO_LONG`. The list alone may have half, or a list at the limit would leave no room for any plan.
+
+**Where the words went, and what was cutting them:**
+- **The builder's view.** The plan and the list were always whole there, but a long one took the room of the app's own files, which were then named as left out; past the view's size, the prompt itself was too long. On the capable model the view now grows by what the agreement is over 8,000 characters, so the files keep their room. **A smaller model** (an app at *high* is built on the on-campus one) cannot grow: it is shown the first part of each file, told that it is part 1 of so many, and reads the rest by its part (`docs/plan.md:2`).
+- **The sign-in specialist** was given the plan's *Who gets in*, *What you see* and *What students see* through three fields of 500 characters in the builder's own form: the same silent cut. Lifted.
+- **A change's long part** was cut at 4,000 in the builder's view, marked *(cut)*. It is now named, and read where the plan is.
+- **Privacy answers** read the plan's first 32 KiB and were not told so. The capable model reads it whole; a smaller one still 32 KiB, and is told to answer null where the rest could matter.
+- **The note to students** takes *What students see* whole. A long part gives it the first whole sentences, up to 400 characters: it is a note, and theirs to change on the page.
+- **Their words while it is built** join `docs/plan.md`. When it is full they are left out of the file, never cut; the builder has read them.
+- **The page:** a list of 30 long lines and a long plan were looked at in Chrome at 375 and 1280 pixels: nothing scrolls sideways. A part's own line breaks are kept there; in `docs/plan.md` a part is still one paragraph.
+- **Time:** a plan, or a change, which is a whole plan written again, now has 10 minutes and 48,000 tokens, where it had 3 minutes. Privacy answers and the questions keep 3.
+
+**Reasoned, not measured:** that the capable model takes the longest view (about 240,000 characters, some 65,000 tokens); that 10 minutes and 48,000 tokens are enough for the longest plan; that a model with no `max` keeps a short request short. **Known to be weak:** a very long plan for an app at *high*. The on-campus model must read it a part at a time, within 40 moves a step, and may not be able to write or change one at all.
+
+**A new sentence for Rich** (`words.plan.tooLong`): *"This plan has grown longer than we can keep in one place, so we haven't saved it. Nothing is lost. Press Not quite, and say what we can leave out."*
+
+**The better-apps plan** (`2026-12-22-better-apps.md`) Task 1 asks for `PLAN_MOST`, `tooLong` and the lifted limits: those are here, with its names. Its `detail`, its page and its measuring of the builder's view are not.
 
 **No gap in the platform's API was met**, so `api-findings.md` has nothing new.

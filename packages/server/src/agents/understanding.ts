@@ -43,7 +43,8 @@ export const Understanding = z.object({
     burst: z.enum(['steady', 'synchronised']),
     from: z.string().max(80),
   }),
-  cannot: z.array(z.string().min(1).max(160)).max(3),
+  // As many as there are (Rich, 2026-12-22): a fourth held out here was never said to anyone.
+  cannot: z.array(z.string().min(1).max(160)),
 })
 type Answer = z.infer<typeof Understanding>
 /** What we made of it: the questions left to ask, and those dropped, with why, for us to learn from. */

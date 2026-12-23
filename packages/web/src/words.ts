@@ -360,6 +360,12 @@ export const words = {
     didntComeOut: "The plan didn't come out right. Try again. Nothing was built.",
     /** Rich's (2026-09-27): the agreed plan could not be committed. */
     couldntSave: "We couldn't save the plan with your app just now. Nothing is lost.",
+    /**
+     * Ours, for Rich: the plan and its list are longer than we can keep together (about 128,000
+     * characters: his hard check, 2026-12-22). Nobody should ever meet it.
+     */
+    tooLong:
+      "This plan has grown longer than we can keep in one place, so we haven't saved it. Nothing is lost. Press Not quite, and say what we can leave out.",
     /** A window behind said yes to a plan corrected in another (a deferred Minor). */
     changedElsewhere: 'The plan changed in another window. Read it again, then say yes.',
   },

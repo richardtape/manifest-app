@@ -16,6 +16,7 @@ import { OurRefusal, type Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
 import { machineryIn } from '../machinery.js'
+import { messageOf } from './students.js'
 
 /**
  * HANDING OVER THE ADDRESS, MOMENT 15 (F5 Task 9, Decision 12): once the app has launched, the
@@ -285,6 +286,21 @@ describe('for your students: the address handed over (moment 15)', () => {
     expect(message(await handOver()).value).toBe(
       `Reading responses is here: ${URL_}. Sign in with your CWL. ${ROWS.studentsSee}`,
     )
+  })
+
+  it('a long part of the plan gives the message its first whole sentences, never a sentence cut', () => {
+    const first = 'You post one a week.'
+    const long = `${first} ${'You see why each one is there. '.repeat(40)}`
+    const said = messageOf('Notes', URL_, { ...ROWS, studentsSee: long })
+    expect(
+      said.startsWith(`Notes is here: ${URL_}. Sign in with your CWL. ${first}`),
+    ).toBe(true)
+    expect(said.length).toBeLessThan(560)
+    expect(said.endsWith('You see why each one is there.')).toBe(true)
+    // With no sentence that fits, ours alone.
+    expect(
+      messageOf('Notes', URL_, { ...ROWS, studentsSee: `${'word '.repeat(200)}.` }),
+    ).toBe(`Notes is here: ${URL_}. Sign in with your CWL.`)
   })
 
   it('the message is theirs to change, and Copy copies what they wrote; nothing is saved', async () => {

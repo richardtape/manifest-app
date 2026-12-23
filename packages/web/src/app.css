@@ -578,8 +578,11 @@ s.stories__text {
   font-weight: 600;
   color: var(--ink);
 }
+/* A part of a plan has no limit: its own line breaks are kept, and a long word never widens the page. */
 .plan__text {
   margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   color: var(--ink-secondary);
   line-height: 1.55;
 }
@@ -599,6 +602,7 @@ s.stories__text {
 }
 .plan__assumed {
   margin: 0;
+  overflow-wrap: anywhere;
   padding-left: var(--space-5);
   color: var(--ink-secondary);
   line-height: 1.6;

@@ -3,13 +3,11 @@ import { Button, Card, FieldCount, StateChip } from '@manifest-app/ui'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { OurRefusal } from '../../ours/api.js'
 import { words } from '../../words.js'
-import { countOf, LIMITS, tooLong } from '../limits.js'
+import { countOf, countOfLength, LIMITS, tooLong } from '../limits.js'
 
 type List = NonNullable<Intake['stories']>
 
 const ABOUT = ['students', 'you', 'edges'] as const
-/** Our server takes ten added lines at once. */
-const MOST_ADDED = 10
 const NO_EDITS: StoryEdits = { changed: {}, removed: [], added: [] }
 
 /**
@@ -96,8 +94,15 @@ export function Stories({
 
   const added = edits.added.filter(({ text }) => text.trim() !== '')
   const left = list.length - edits.removed.length + added.length
-  const typed = [...Object.values(edits.changed), ...added.map(({ text }) => text)]
-  const over = typed.some((text) => tooLong(text, LIMITS.sentence))
+  // No line has a limit, nor how many (Rich, 2026-12-22): the list as a whole has, as they leave it.
+  const size = [
+    ...list
+      .filter(({ id }) => !edits.removed.includes(id))
+      .map(({ id, text }) => edits.changed[id] ?? text),
+    ...added.map(({ text }) => text),
+  ].reduce((sum, text) => sum + text.length, 0)
+  const whole = countOfLength(size, LIMITS.list)
+  const over = size > LIMITS.list
   const blank = Object.values(edits.changed).some((text) => text.trim() === '')
 
   const send = (kind: 'yes' | 'wrong') => {
@@ -138,7 +143,7 @@ export function Stories({
     label: ReactNode,
     value: string,
     onChange: (value: string) => void,
-    limit: number = LIMITS.sentence,
+    limit: number = LIMITS.list,
   ) => {
     const count = countOf(value, limit)
     return (
@@ -302,7 +307,7 @@ export function Stories({
                 </div>
               ),
             )}
-            {working !== null || edits.added.length >= MOST_ADDED ? null : (
+            {working !== null ? null : (
               <div>
                 <Button
                   kind="tertiary"
@@ -320,6 +325,7 @@ export function Stories({
             )}
           </section>
         ))}
+        {whole === undefined ? null : <FieldCount id="list-count" {...whole} />}
         <div className="describe__actions">
           {working !== null ? (
             <StateChip state="working" label={working} />

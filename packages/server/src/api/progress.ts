@@ -17,6 +17,12 @@ export const LIMITS = {
   sentence: 500,
   /** *That's not it*: what we got wrong, in their own words. */
   wrong: 2000,
+  /**
+   * The whole list, and so any line of it: half of what a plan and its list may be together
+   * (`PLAN_MOST`), so there is always room for the plan. No line has a limit of its own (Rich,
+   * 2026-12-22).
+   */
+  list: 64_000,
 } as const
 
 /**

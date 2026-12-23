@@ -89,10 +89,26 @@ export async function handOver(
   }
 }
 
-/** The message to paste, as it first reads: Rich's words, then the plan's *What students see*. */
+/** The most a message takes of the plan: what a part of one held, when it had a limit. */
+const MESSAGE_TAKES = 400
+
+/**
+ * The message to paste, as it first reads: Rich's words, then the plan's *What students see*. A part
+ * of a plan may be long now (Rich, 2026-12-22), and a note to a class is not: it takes the first whole
+ * sentences that fit, never a sentence cut. It is theirs to change, on the page, before it is copied.
+ */
 export function messageOf(name: string, address: string, rows: Handed['rows']): string {
   const first = s.message(name, address)
-  return rows === null ? first : `${first} ${rows.studentsSee}`
+  if (rows === null) return first
+  const said = rows.studentsSee.trim()
+  if (said.length <= MESSAGE_TAKES) return `${first} ${said}`
+  let taken = ''
+  for (const sentence of said.split(/(?<=[.!?])\s+/)) {
+    const more = taken === '' ? sentence : `${taken} ${sentence}`
+    if (more.length > MESSAGE_TAKES) break
+    taken = more
+  }
+  return taken === '' ? first : `${first} ${taken}`
 }
 
 /**

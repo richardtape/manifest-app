@@ -1,5 +1,6 @@
 import { z } from 'zod/v4'
 import type { CwlBrief } from '../agents/cwl.js'
+import { partAsked, partsOf } from '../agents/parts.js'
 import { ModelError } from '../model/client.js'
 import type { Members } from '../platform/members.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
@@ -130,9 +131,19 @@ const read = defineTool({
     const readable: { path: string; content: string }[] = []
     const lines: string[] = []
     for (const path of paths) {
-      const file = await context.source.file(context.token, context.projectId, path, base)
-      if ('content' in file) readable.push({ path, content: file.content })
-      else lines.push(`${path}: ${UNREADABLE[file.unreadable]}`)
+      const asked = partAsked(path)
+      const file = await context.source.file(
+        context.token,
+        context.projectId,
+        asked?.path ?? path,
+        base,
+      )
+      if ('content' in file) {
+        const content =
+          asked === null ? file.content : partsOf(file.content)[asked.part - 1]
+        if (content === undefined) lines.push(`${path}: ${UNREADABLE['not-found']}`)
+        else readable.push({ path, content })
+      } else lines.push(`${path}: ${UNREADABLE[file.unreadable]}`)
     }
     context.keep(readable)
     const heading = `Read ${readable.map((f) => f.path).join(', ') || 'nothing'}.`
@@ -218,9 +229,10 @@ const askCwl = defineTool({
     'ask_cwl { brief }: ask the sign-in specialist to set up who gets in and who is staff; it proposes changes for you to commit.',
   input: z.object({
     brief: z.object({
-      whoGetsIn: z.string().min(1).max(500),
-      youSee: z.string().min(1).max(500),
-      studentsSee: z.string().min(1).max(500),
+      // No most (Rich, 2026-12-22): these are the plan's words, and a `max` cut them for the specialist.
+      whoGetsIn: z.string().min(1),
+      youSee: z.string().min(1),
+      studentsSee: z.string().min(1),
       namedEmails: z.array(z.string().max(254)).max(20),
     }),
   }),

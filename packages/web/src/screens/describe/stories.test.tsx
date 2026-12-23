@@ -310,9 +310,9 @@ describe('the list', () => {
     const box = document.activeElement as HTMLElement
     type(box, ' ')
     expect(yes()).toBe(true)
-    type(box, 'x'.repeat(501))
+    type(box, 'x'.repeat(64_001))
     expect(yes()).toBe(true)
-    expect(screen.getByText(words.limits.over('501', '500'))).toBeTruthy()
+    expect(screen.getAllByText(/^64,1?\d\d of 64,000 characters: more/)).not.toEqual([])
     type(box, 'Post two.')
     expect(yes()).toBe(false)
     await press(/^Put it back/)
@@ -323,6 +323,29 @@ describe('the list', () => {
     expect(yes()).toBe(true)
     type(screen.getByLabelText('What else should people be able to do?'), 'Print them')
     expect(yes()).toBe(false)
+  })
+
+  it('a long line of ours can be opened and changed by a word, and more than ten can be added (Rich, 2026-12-22)', async () => {
+    const long = 'Read why, in as many words as it takes. '.repeat(40).trim()
+    const { sent } = show({ list: [line('S1', 'you', long)] })
+    await press(/^Change it/)
+    type(document.activeElement as HTMLElement, `${long} Now.`)
+    for (let n = 0; n < 12; n++) {
+      await press(/^Add something.*What you can do/)
+      type(document.activeElement as HTMLElement, `Added ${n}.`)
+    }
+    expect((button("Yes, that's it") as HTMLButtonElement).disabled).toBe(false)
+    await press("Yes, that's it")
+    expect(sent[0]!.edits.changed).toEqual({ S1: `${long} Now.` })
+    expect(sent[0]!.edits.added).toHaveLength(12)
+  })
+
+  it('a list too long in all is said under it, though no line is', async () => {
+    show({
+      list: ['a', 'b', 'c'].map((id, n) => line(`S${n}`, 'you', id.repeat(21_400))),
+    })
+    expect((button("Yes, that's it") as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(words.limits.over('64,200', '64,000'))).toBeTruthy()
   })
 
   it('that’s not it asks what we got wrong, waits for words, and sends them with the edits so far', async () => {

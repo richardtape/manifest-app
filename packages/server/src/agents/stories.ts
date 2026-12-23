@@ -1,4 +1,5 @@
 import { z } from 'zod/v4'
+import { LIMITS } from '../api/progress.js'
 import type { Check, Message, Model } from '../model/client.js'
 import { WHAT_WE_KNOW } from './asking.js'
 import { askedLine, bare, listLines, plain, type Asked } from './understanding.js'
@@ -18,10 +19,17 @@ export const STORY_HEADINGS: Record<(typeof ABOUT)[number], string> = {
   edges: "When things don't go to plan",
 }
 
+/**
+ * NO LIMIT ON A LINE, OR ON HOW MANY (Rich, 2026-12-22): strict output holds a `max` as it writes, so
+ * one here would cut a sentence, or drop a line, and nobody would be told. What keeps a list short is
+ * the prompt; what keeps it possible is `LIST_MOST`, checked by code, which refuses and says why.
+ */
+export const LIST_MOST: number = LIMITS.list
+
 export const Story = z.object({
   id: z.string().regex(/^S\d+$/),
   about: z.enum(ABOUT),
-  text: z.string().min(1).max(500),
+  text: z.string().min(1),
   /** Their words it comes from; null: our guess. A line they wrote is its own. */
   from: z.string().nullable(),
   /** Their earlier words it departs from. */
@@ -46,21 +54,28 @@ export const StoryMarks = z.object({
 export const StoryChange = z.object({
   id: z.string().nullable(),
   about: z.enum(ABOUT),
-  text: z.string().min(1).max(500).nullable(),
+  text: z.string().min(1).nullable(),
 })
 export type StoryChange = z.infer<typeof StoryChange>
 
 const LINE = Story.omit({ id: true })
-/** What the prompt asks for is 4 to 10 of 25 words: a tight ceiling cuts a sentence as it is written (m189). */
-const linesFrom = (fewest: number) =>
-  z.object({ stories: z.array(LINE).min(fewest).max(10) })
+const linesFrom = (fewest: number) => z.object({ stories: z.array(LINE).min(fewest) })
+
+/** Why a list is too long to keep, or null. */
+export function listTooLong(lines: { text: string }[]): string | null {
+  const size = lines.reduce((sum, { text }) => sum + text.length, 0)
+  return size <= LIST_MOST
+    ? null
+    : `the list comes to ${thousands(size)} characters, and the most is ${thousands(LIST_MOST)}: say it in fewer words, and leave out nothing they asked for`
+}
+export const thousands = (n: number) => n.toLocaleString('en-CA')
 
 const TEAM = 'You are one of a team, and you always speak as "we".'
 const PLAINLY = 'Never use technical words: say what people see and do.'
 
 export const STORIES_PROMPT = [
   TEAM,
-  'Write what people will be able to do in this app, as four to ten lines the instructor will check. Each line is one thing somebody could watch happen, in one plain sentence of at most 25 words: "Sign up for one field trip." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.',
+  'Write what people will be able to do in this app, as lines the instructor will check: as few as say what they asked, usually six or seven, and more only when what they wrote needs it. Never pad. Each line is one thing somebody could watch happen, in one plain sentence, usually of 25 words or fewer: "Add one song to the class playlist." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.',
   WHAT_WE_KNOW,
   PLAINLY,
 ].join('\n')
@@ -69,7 +84,7 @@ export const REVISE_PROMPT = [
   'A university instructor is checking a list of what people will be able to do in a small web app, a line each, and has changed some of the lines.',
   TEAM,
   'The lines marked as theirs are what they want, exactly as they wrote them: never change one. In "changes", answer only what must change in the other lines so that none goes against theirs: the line by its id with its new words, or null words to take it out. Add a line, with a null id, only when one of theirs cannot happen without it. Most edits change nothing else: then answer no changes.',
-  'Each line is one thing somebody could watch happen, in one plain sentence of at most 25 words.',
+  'Each line is one thing somebody could watch happen, in one plain sentence, usually of 25 words or fewer.',
   'In "cannot", give each line of theirs that asks for something we cannot do, by its id, and what that is in a few words that finish the sentence "One thing we can\'t do yet: ". Leave it empty when there is nothing.',
   WHAT_WE_KNOW,
   PLAINLY,
@@ -151,10 +166,12 @@ export async function writeStories(
   ]
   const { stories } = await model.complete(
     'stories',
-    linesFrom(kept.length > 0 ? 0 : 3),
+    linesFrom(kept.length > 0 ? 0 : 1),
     messages,
     ({ stories }) =>
-      stories.some(({ text }) => text.trim() === '') ? 'a blank line' : null,
+      stories.some(({ text }) => text.trim() === '')
+        ? 'a blank line'
+        : listTooLong([...kept, ...stories]),
   )
   const answers = asked.flatMap(({ answer }) => (answer === null ? [] : [answer]))
   const theirs = [description, ...answers, ...wrong].join('\n')
@@ -219,6 +236,8 @@ export function changesRefused(stories: Story[], changes: StoryChange[]): string
   const out = changes.filter(({ id, text }) => id !== null && text === null).length
   if (out === stories.length && !changes.some(({ id }) => id === null))
     return 'every line taken out'
+  const long = listTooLong(applyChanges(stories, changes).stories)
+  if (long !== null) return long
   return null
 }
 
@@ -254,8 +273,8 @@ export function applyChanges(
 }
 
 const Revised = z.object({
-  changes: z.array(StoryChange).max(20),
-  cannot: z.array(z.object({ id: z.string(), what: z.string().min(1).max(160) })).max(10),
+  changes: z.array(StoryChange),
+  cannot: z.array(z.object({ id: z.string(), what: z.string().min(1).max(160) })),
 })
 
 /** WHAT THEIR EDITS FORCE ON THE OTHER LINES, and which of theirs we cannot do. Never a change to theirs. */

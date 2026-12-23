@@ -4346,6 +4346,30 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
     ])
   })
 
+  it('their words would make docs/plan.md longer than a plan may be: left as it is, not cut, and the round goes on', async () => {
+    const plan = planMarkdown(
+      PROJECT.name,
+      { ...PLAN, changed: [], youSee: 'y'.repeat(127_900) },
+      {},
+    )
+    const heldCommit = held<unknown>()
+    const { h, conversation, id } = started({
+      script: { lead: [read('server.js'), () => heldCommit.promise, done(), done()] },
+      files: { 'docs/plan.md': plan },
+      autoBuild: true,
+    })
+    await until(
+      () => leadPrompts(h).length === 2,
+      () => h.did,
+    )
+    h.rounds.message(conversation, 'Show the count beside each name, please.')
+    heldCommit.resolve(commit())
+    await untilStatus(h, id, 'done')
+    expect(h.commits.flatMap((c) => c.changes).map((c) => c.path)).not.toContain(
+      'docs/plan.md',
+    )
+  })
+
   it("W8 (the review's Minor 2): after our own commit of their words, a docs/plan.md the lead read is no longer shown as it was", async () => {
     const heldCommit = held<unknown>()
     const { h, id, conversation } = started({

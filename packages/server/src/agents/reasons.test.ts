@@ -195,7 +195,8 @@ describe('why an answer was refused holds no word of the answer’s, or of their
       changing,
       change({ onlyYouKnow: [{ id: 'a', ask: `Is ${MODELS}\nin use here?` }] }),
     ],
-    ['stories', listing, { stories: [line(MODELS)] }],
+    ['stories', listing, { stories: [] }],
+    ['stories', listing, { stories: [line(MODELS.repeat(9_000))] }],
     ['stories', listing, { stories: [line(MODELS), line(' '), line(MODELS)] }],
     [
       'stories-revise',

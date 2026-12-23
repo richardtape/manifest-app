@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod/v4'
+import { PLAN_MOST } from '../agents/plan.js'
 import { ANSWER, suggestAnswers, type PrivacyInput } from '../agents/privacy.js'
 import type { Config } from '../config.js'
 import type { Keeper } from '../keeping/keeper.js'
-import { ModelError, modelFor, type Model } from '../model/client.js'
+import { CAPABLE_MODEL, ModelError, modelFor, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
 import type { Made, Projects } from '../platform/project.js'
@@ -104,8 +105,18 @@ const ANSWERING = z.object({ draft: MOMENT, key: KEY, answer: z.string() }).stri
 /** S1: M5's cap on what our agent reads of the app: 20 files, 64 KiB, none read past it. */
 const MOST_FILES = 20
 const MOST_BYTES = 64 * 1024
-/** The whole-branch review's M1 (Review Focus 5): the plan, read up to 32 KiB, never whole. */
+/**
+ * The whole-branch review's M1 (Review Focus 5): the plan is bounded. Rich, 2026-12-22: a plan has no
+ * working limit, so the capable model reads it whole, up to the most one may be; a smaller one, whose
+ * context is small, 32 KiB. **What is left out is said**, so nothing is answered as if it were not there.
+ */
 const MOST_PLAN = 32 * 1024
+const planFor = (plan: string, model: string) => {
+  const most = model === CAPABLE_MODEL ? PLAN_MOST : MOST_PLAN
+  return plan.length <= most
+    ? plan
+    : `${plan.slice(0, most)}\n\n(The rest of the plan is not shown to you, for want of room: answer null wherever it could change the answer.)`
+}
 /**
  * A lockfile or Markdown is never read (Markdown's plan is read as the plan); **nor a committed
  * `.env`, nor anything named like a key or a credential** (MINORS m161: a secret an app's own
@@ -216,6 +227,7 @@ export function registerAssessment(
     token: string,
     made: Made,
     draft: DraftView,
+    model: string,
   ): Promise<PrivacyInput> {
     // The review's Minor 8: a commit the platform no longer finds is read as the newest, as before.
     const tree = await source
@@ -245,7 +257,7 @@ export function registerAssessment(
       facts: draft.sections.flatMap((section) =>
         section.facts.map((said) => ({ section: section.title, said })),
       ),
-      plan: (plan ?? '').slice(0, MOST_PLAN),
+      plan: planFor(plan ?? '', model),
       data,
       knowledge,
     }
@@ -268,7 +280,7 @@ export function registerAssessment(
       // The review of m154: our own, as the plan's PLAN_MODEL_NONE and the round's BUILD_MODEL_NONE:
       // the platform's or the gateway's MODEL_NOT_AVAILABLE, passed on, is another thing.
       if (model === undefined) throw new Refusal(409, 'SUGGEST_MODEL_NONE')
-      const input = await inputOf(token, made, draft)
+      const input = await inputOf(token, made, draft, model)
       const said = await suggestAnswers(planModel(session.key, model), input)
       const keys = draft.sections.flatMap((section) => section.gaps.map((gap) => gap.key))
       store.keepSuggestions(

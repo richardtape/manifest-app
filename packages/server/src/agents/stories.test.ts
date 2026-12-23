@@ -199,11 +199,11 @@ describe('writeStories', () => {
     )
   })
 
-  it('two lines are too few, and eleven too many', async () => {
-    for (const stories of [WRITTEN.slice(1), Array(11).fill(WRITTEN[0])]) {
-      const model = scripted({ stories: [{ stories }, { stories }] })
-      expect(await refused(writeStories(model, input()))).toContain('stories')
-    }
+  it('no line at all is no list, unless they wrote some themselves', async () => {
+    const none = { stories: [] }
+    expect(
+      await refused(writeStories(scripted({ stories: [none, none] }), input())),
+    ).toContain('stories')
   })
 })
 

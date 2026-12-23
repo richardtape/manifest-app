@@ -7,6 +7,7 @@ import {
   ABOUT,
   applyChanges,
   applyEdits,
+  listTooLong,
   reviseStories,
   writeStories,
   type Edits,
@@ -75,10 +76,9 @@ function intakeBodyOf(body: unknown): IntakeBody | undefined {
   return { kind: 'answers', round, answers, enough }
 }
 
-/** The most lines a person may add to a list at once. */
-const MOST_ADDED = 10
+/** A line has no limit of its own, nor how many (Rich, 2026-12-22): the list as a whole has (`fits`). */
 const isLine = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim() !== '' && value.length <= LIMITS.sentence
+  typeof value === 'string' && value.trim() !== ''
 
 /** `{ version, changed, removed, added }`, and `words` with *That's not it*; or undefined. */
 function editsOf(
@@ -94,7 +94,7 @@ function editsOf(
   if (!isObject(changed) || !Object.values(changed).every(isLine)) return undefined
   if (!Array.isArray(removed) || !removed.every((id) => typeof id === 'string'))
     return undefined
-  if (!Array.isArray(added) || added.length > MOST_ADDED) return undefined
+  if (!Array.isArray(added)) return undefined
   const lines: Edits['added'] = []
   for (const line of added) {
     if (!isObject(line) || Object.keys(line).length !== 2 || !isLine(line['text']))
@@ -110,8 +110,10 @@ function editsOf(
   }
 }
 
-/** Every line an edit names is in the list, and is changed or taken out, never both. */
-function fits(list: Story[], { changed, removed }: Edits): boolean {
+/** Every line an edit names is in the list, changed or taken out, never both; and it is not too long. */
+function fits(list: Story[], edits: Edits): boolean {
+  if (listTooLong(applyEdits(list, edits).stories) !== null) return false
+  const { changed, removed } = edits
   const ids = [...Object.keys(changed), ...removed]
   return (
     new Set(ids).size === ids.length &&

@@ -1054,13 +1054,33 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
     })
   })
 
-  it("the plan's model waits 60 s for a first word", async () => {
+  it("the plan's model waits 120 s for a first word, as a round's does: a plan may be long (Rich, 2026-12-22)", async () => {
     expect(
       await firstWordWait(() => planModelFor(config)('sk-test-plan', 'default-chat')),
     ).toEqual({
-      abortedAt: 60_000,
+      abortedAt: 120_000,
       code: 'MODEL_STALLED',
     })
+  })
+
+  it('Privacy answers, for which the page waits four minutes, keep the 60 s and the 3 min', async () => {
+    expect(
+      await firstWordWait(() =>
+        planModelFor(config, undefined, 'privacy')('sk-test', 'default-chat'),
+      ),
+    ).toEqual({ abortedAt: 60_000, code: 'MODEL_STALLED' })
+  })
+
+  it("a plan's answer is stopped at 48,000 tokens, never cut and kept", async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string))
+      return Promise.reject(new Error('closed'))
+    })
+    await planModelFor(config)('sk-test', 'default-chat-large')
+      .complete('plan', z.object({ said: z.string() }), [])
+      .catch(() => undefined)
+    expect(sent).toEqual([expect.objectContaining({ max_completion_tokens: 48_000 })])
   })
 
   it("a round's answers are limited to 24,000 tokens", async () => {

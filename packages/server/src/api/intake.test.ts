@@ -836,16 +836,19 @@ describe('the list, to agree or put right', () => {
     },
   )
 
-  const LONG = 'x'.repeat(501)
+  const LONG = 'x'.repeat(64_001)
   it.each([
     ['a line that is not there', { changed: { S9: 'Read.' } }],
     ['a line taken out that is not there', { removed: ['S9'] }],
     ['a line changed and taken out', { changed: { S1: 'Read.' }, removed: ['S1'] }],
     ['a line of nothing', { changed: { S1: '  ' } }],
-    ['over 500 characters', { changed: { S1: LONG } }],
-    ['an added line over 500', { added: [{ about: 'you', text: LONG }] }],
+    ['a line longer than a list may be', { changed: { S1: LONG } }],
+    ['an added one', { added: [{ about: 'you', text: LONG }] }],
     ['an added line under no heading', { added: [{ about: 'x', text: 'Read.' }] }],
-    ['eleven added', { added: Array(11).fill({ about: 'you', text: 'Read.' }) }],
+    [
+      'a list too long with what is added',
+      { added: Array(3).fill({ about: 'you', text: 'x'.repeat(30_000) }) },
+    ],
     ['nothing left', { removed: ['S1', 'S2', 'S3'] }],
     ['no version', { version: undefined }],
     ['a key we do not know', { also: true }],
@@ -856,6 +859,27 @@ describe('the list, to agree or put right', () => {
       400,
       { error: { code: 'STORIES_INVALID' } },
     ])
+  })
+
+  it('no working limit on a line, or on how many (Rich, 2026-12-22): kept as typed', async () => {
+    const { s } = await atTheList({ 'stories-revise': [revised()] })
+    const long = 'It says why, in as many words as it takes. '.repeat(40).trim()
+    const added = Array.from({ length: 25 }, (_, n) => ({
+      about: 'you' as const,
+      text: `${n}. ${long}`,
+    }))
+    const answer = await post(s, 'stories', {
+      version: 1,
+      changed: { S1: long },
+      removed: [],
+      added,
+    })
+    const list = answer.state!.intake.stories!.list
+    expect(list).toHaveLength(28)
+    expect(list[0]!.text).toBe(long)
+    expect(list.map((one) => one.text)).toEqual(
+      expect.arrayContaining(added.map((one) => one.text)),
+    )
   })
 
   it.each([

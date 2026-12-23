@@ -3,6 +3,7 @@ import { leadMoves } from '../build/moves.js'
 import type { Change } from '../platform/source.js'
 import { defineAgent } from '../runtime/agent.js'
 import { movesOf } from '../runtime/tool.js'
+import { partsOf } from './parts.js'
 
 /**
  * THE LEAD (F3): builds the app from the agreed plan, one move a turn (Decisions 1–3), on the
@@ -127,6 +128,30 @@ export const VIEW_CAP = 48_000
  * when the provider fails, gets a cut prompt and may stop the round (Rich accepted).
  */
 export const CAPABLE_VIEW_CAP = 120_000
+/**
+ * THE ROOM THE AGREEMENT HAS IN EITHER VIEW, docs/plan.md and docs/stories.md together, in
+ * characters. A plan has no working limit (Rich, 2026-12-22), so it can be far longer than this.
+ * - **The capable model is always shown all of it**, and its view grows by what is over, so a long
+ *   plan never takes the room of the app's own files. At the most a plan may be, that is about
+ *   240,000 characters, some 65,000 tokens: that it takes as many is reasoned, not measured.
+ * - **Any other model is shown the first part of each**, told that it is not all, and reads the rest
+ *   a part at a time (`parts.ts`): its context is too small for a view that grows.
+ */
+const AGREED_ROOM = 8_000
+const agreedLength = (view: LeadView) => view.plan.length + (view.stories?.length ?? 0)
+const isCapable = (view: LeadView) => view.cap >= CAPABLE_VIEW_CAP
+
+/** One of the two files, whole, or its first part and how to read the rest. */
+function agreed(view: LeadView, path: string, text: string): string[] {
+  const parts = partsOf(text)
+  if (isCapable(view) || agreedLength(view) <= AGREED_ROOM || parts.length <= 1)
+    return [text]
+  return [
+    parts[0]!,
+    `That is part 1 of ${parts.length} of ${path}, which is too long to show whole here. Read the rest before you build what it covers: ${path}:2 to ${path}:${parts.length}, each a path you can read.`,
+  ]
+}
+
 /** A move's report, cut: the specialist's proposal must reach the lead whole enough to commit. */
 const LAST_CAP = 12_000
 /** The specialist's proposal, whole: its four sign-in files come to about 22,000 at most (M6). */
@@ -251,6 +276,13 @@ function committedOf(
   ]
 }
 
+/** A changed part or line; one too long to say a second time is named, and read where it is. */
+const changed = (said: string, path: string) => {
+  if (said.length <= CHANGE_CAP) return said
+  const name = /^(?:S\d+\.|[^:.]{1,40}:)/.exec(said)?.[0] ?? ''
+  return `${name} it is long, and is in ${path} as it now reads`.trim()
+}
+
 const cut = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max)}\n…(cut)`
 
@@ -268,12 +300,12 @@ function pieceOf(view: LeadView): string[] {
             `The detail it stops asking UBC for, by its name in manifest.yaml's auth.attributes: ${view.change.attribute}`,
           ]),
       'The parts of the plan it changed, as they now read:',
-      ...view.change.parts.map((part) => `- ${cut(part, CHANGE_CAP)}`),
+      ...view.change.parts.map((part) => `- ${changed(part, 'docs/plan.md')}`),
       ...(view.change.lines.length === 0
         ? []
         : [
             'The lines of docs/stories.md it changed, as they now read:',
-            ...view.change.lines.map((line) => `- ${cut(line, CHANGE_CAP)}`),
+            ...view.change.lines.map((line) => `- ${changed(line, 'docs/stories.md')}`),
           ]),
       CHANGE_PARAGRAPH,
     ]
@@ -371,12 +403,12 @@ function pieceOf(view: LeadView): string[] {
 function brief(view: LeadView): { role: 'user'; content: string }[] {
   const head = [
     'The plan we agreed (docs/plan.md, committed):',
-    view.plan,
+    ...agreed(view, 'docs/plan.md', view.plan),
     ...(view.stories === null
       ? []
       : [
           "What it must do, a line each (docs/stories.md). Before you answer done, check that the code does each one. Where the person's later words differ, the later words win.",
-          view.stories,
+          ...agreed(view, 'docs/stories.md', view.stories),
         ]),
     '',
     'How an app on this blueprint is written (its knowledge pack):',
@@ -427,7 +459,8 @@ function brief(view: LeadView): { role: 'user'; content: string }[] {
   // Room for the line that names each file left out (sitting 6: never dropped without a word, and
   // never "read it alone", which sent the lead round its files in a loop).
   const leftOutRoom = 200 + view.files.reduce((n, file) => n + file.path.length + 2, 0)
-  let left = view.cap - LEAD_PROMPT.length - head.length - 1 - leftOutRoom
+  const over = isCapable(view) ? Math.max(0, agreedLength(view) - AGREED_ROOM) : 0
+  let left = view.cap + over - LEAD_PROMPT.length - head.length - 1 - leftOutRoom
   const shown: string[] = []
   const notShown: string[] = []
   for (const file of view.files) {

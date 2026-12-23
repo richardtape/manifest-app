@@ -4,6 +4,8 @@ import { alreadyKnown, WHAT_WE_KNOW } from './asking.js'
 import {
   applyChanges,
   changesRefused,
+  storiesMarkdown,
+  thousands,
   Story,
   StoryChange,
   storyLine,
@@ -19,16 +21,35 @@ import {
 export const ROWS = ['studentsSee', 'youSee', 'itKeeps', 'whoGetsIn', 'ai'] as const
 export type Row = (typeof ROWS)[number]
 
-const row = (max: number) => z.string().min(1).max(max)
+/**
+ * THE MOST A PLAN AND ITS LIST MAY BE TOGETHER, as they are committed, in characters (Rich,
+ * 2026-12-22: no working limit on a plan, only a hard check at about 128K). Refused and said, never
+ * cut: about 32,000 tokens.
+ */
+export const PLAN_MOST = 128_000
+
+/** Why these files are too long to keep together, or null. Never a word of them (`ModelError.reason`). */
+export function tooLong(...files: string[]): string | null {
+  const size = files.reduce((sum, file) => sum + file.length, 0)
+  return size <= PLAN_MOST
+    ? null
+    : `the plan and its list come to ${thousands(size)} characters, and the most is ${thousands(PLAN_MOST)}: say it in fewer words, and leave out nothing they asked for`
+}
+
+/**
+ * A row has no `max`: strict output holds one as it writes, and `row(400)` cut a sentence in the
+ * middle that the builder never saw the rest of (Rich, 2026-12-22). The prompt keeps it short.
+ */
+const row = z.string().min(1)
 
 /** What the model is asked for. Every field is required, for gateways that hold a schema strictly. */
 export const PlanAnswer = z.object({
-  studentsSee: row(400),
-  youSee: row(400),
-  itKeeps: row(400),
-  whoGetsIn: row(400),
-  ai: row(300),
-  assumed: z.array(z.string().min(1).max(160)).max(3),
+  studentsSee: row,
+  youSee: row,
+  itKeeps: row,
+  whoGetsIn: row,
+  ai: row,
+  assumed: z.array(z.string().min(1)),
   onlyYouKnow: z
     .array(z.object({ id: z.string().min(1).max(40), ask: z.string().min(1).max(200) }))
     .max(2),
@@ -36,7 +57,7 @@ export const PlanAnswer = z.object({
 
 /** What it is asked for when they have agreed a list: its changes first, and nothing to ask. */
 const FromListAnswer = z.object({
-  storyChanges: z.array(StoryChange).max(20),
+  storyChanges: z.array(StoryChange),
   ...PlanAnswer.omit({ onlyYouKnow: true }).shape,
 })
 
@@ -67,7 +88,14 @@ const PLAN_IS = [
   'Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
 ]
+/** What keeps a short request short, now that nothing cuts a long one. The change planner's too. */
+export const NEVER_PAD =
+  'Say each part in as few words as hold what they asked for, usually two to four sentences, and more only when what they asked for needs it. Never pad, and never leave out something they told us to keep it short.'
+/** How many assumptions: as many as there are, which is few. */
+export const ASSUMED_FEW = 'one short line each, usually three or fewer'
+
 const PLAN_KEEPS = [
+  NEVER_PAD,
   WHAT_WE_KNOW,
   'You are also given the guide to how apps like this are built, and the files it starts with. They are for you to know what we build on: never name a file, a tool or any code.',
   'When they correct the plan, change only what their correction asks for, and keep every other part word for word.',
@@ -77,7 +105,7 @@ const PLAN_KEEPS = [
 /** With no list: they named it themselves, or began before there was one. */
 export const PLAN_PROMPT = [
   ...PLAN_IS,
-  'In "assumed", say at most three things we assumed, one short line each, including an answer for each question they skipped.',
+  `In "assumed", say what we assumed, ${ASSUMED_FEW}, including an answer for each question they skipped.`,
   'In "onlyYouKnow", ask at most two questions only the instructor can answer, each one short sentence ending in a question mark. Ask nothing we could decide ourselves.',
   ...PLAN_KEEPS,
 ].join('\n')
@@ -86,7 +114,7 @@ export const PLAN_PROMPT = [
 export const PLAN_FROM_LIST_PROMPT = [
   ...PLAN_IS,
   'You are given what we agreed the app does, line by line. Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
-  'In "assumed", say at most three things we assumed that no line says, one short line each.',
+  `In "assumed", say what we assumed that no line says, ${ASSUMED_FEW}.`,
   'In "storyChanges", answer nothing, unless they correct the plan. Then give each line their correction alters, by its id with its new words, or null words to take it out, and each line it adds, with a null id; leave every other line alone. Never write a line\'s id anywhere else.',
   ...PLAN_KEEPS,
 ].join('\n')
@@ -205,7 +233,12 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     return { ...plan, changed: previous === undefined ? [] : changedRows(plan, previous) }
   }
   if (list === null) {
-    const answer = await model.complete('plan', PlanAnswer, messages, checked)
+    const answer = await model.complete(
+      'plan',
+      PlanAnswer,
+      messages,
+      (plan) => checked(plan) ?? tooLong(planMarkdown('', { ...plan, changed: [] }, {})),
+    )
     const onlyYouKnow = answer.onlyYouKnow.filter(({ ask }) => !alreadyKnown(ask))
     return kept({ ...answer, onlyYouKnow })
   }
@@ -217,7 +250,11 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
       checked(plan) ??
       (correction === undefined && plan.storyChanges.length > 0
         ? 'a change to the lines they agreed to, which nobody asked for'
-        : changesRefused(list, plan.storyChanges)),
+        : changesRefused(list, plan.storyChanges)) ??
+      tooLong(
+        planMarkdown('', { ...plan, onlyYouKnow: [], changed: [] }, {}),
+        storiesMarkdown('', applyChanges(list, plan.storyChanges).stories),
+      ),
   )
   const { stories, ...storyMarks } = applyChanges(list, storyChanges, correction)
   return { ...kept({ ...answer, onlyYouKnow: [] }), stories, storyMarks }

@@ -374,6 +374,9 @@ export function PlanScreen({
       )
       return
     }
+    // Nothing failed, and the same again would meet it again: they say what to leave out.
+    if (refusal.code === 'PLAN_TOO_LONG')
+      return setNotice({ words: words.plan.tooLong, tone: 'attention' })
     const said =
       context === 'agree'
         ? COULDNT_SAVE

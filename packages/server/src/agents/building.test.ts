@@ -23,6 +23,7 @@ import {
   lead,
   type LeadView,
 } from './lead.js'
+import { partsOf } from './parts.js'
 
 /**
  * F3 TASK 7: THE LEAD, THE CWL SPECIALIST AND THE EXPLAINING AGENT, and the lead's five moves
@@ -57,12 +58,13 @@ function roundContext(over: Partial<RoundContext> = {}) {
   const proposals: { changes: Change[]; summary: string }[] = []
   const briefs: CwlBrief[] = []
   const commits: { baseCommit: string; message: string; changes: Change[] }[] = []
+  const files: Record<string, string> = { ...FILES }
   const source: Source = {
     tree: () => Promise.reject(new Error('the moves never read the tree')),
     file: async (_token, _project, path, ref) => {
       did.push(`file ${path}@${ref.slice(0, 7)}`)
       if (path === 'big.bin') return { unreadable: 'too-large' }
-      const content = FILES[path]
+      const content = files[path]
       return content === undefined ? { unreadable: 'not-found' } : { content }
     },
     commit: async (_token, _project, body) => {
@@ -135,6 +137,7 @@ function roundContext(over: Partial<RoundContext> = {}) {
     ...over,
   }
   return {
+    files,
     context,
     proposals,
     did,
@@ -291,6 +294,41 @@ describe('read', () => {
     ])
     expect(r.kept).toEqual([{ path: 'server.js', content: FILES['server.js'] }])
     expect(result.stop).toBeUndefined()
+  })
+})
+
+describe('read, a part of what we agreed (when it is too long to be shown whole)', () => {
+  const LONG = Array.from({ length: 200 }, (_, n) => `Rule ${n}, and why it is.`).join(
+    '\n',
+  )
+
+  it('answers that part of the file, under the path it was asked by; a part that is not there is one line', async () => {
+    const r = roundContext()
+    r.files['docs/plan.md'] = LONG
+    const result = await runOf(
+      'read',
+      { paths: ['docs/plan.md:2', 'docs/plan.md:99', 'docs/plan.md:0'] },
+      r.context,
+    )
+    expect(r.kept).toEqual([{ path: 'docs/plan.md:2', content: partsOf(LONG)[1] }])
+    expect(result.report).toMatch(/docs\/plan\.md:99: there is no such file/)
+    expect(result.report).toMatch(/docs\/plan\.md:0: there is no such file/)
+    expect(r.did[0]).toBe('file docs/plan.md@169f00c')
+  })
+
+  it('and only of those two files: any other path is a path', async () => {
+    const r = roundContext()
+    await runOf('read', { paths: ['server.js:2'] }, r.context)
+    expect(r.did).toEqual(['file server.js:2@169f00c'])
+  })
+})
+
+describe('what the sign-in specialist is told', () => {
+  it('has no most: the plan’s words are the lead’s to pass on whole', () => {
+    const long = 'Only you can see it. '.repeat(400)
+    const brief = { whoGetsIn: long, youSee: long, studentsSee: long, namedEmails: [] }
+    const move = { kind: 'ask_cwl', brief }
+    expect(movesOf(leadMoves).safeParse({ move }).success).toBe(true)
   })
 })
 
@@ -699,6 +737,85 @@ describe("the lead's view (Decision 3)", () => {
       .join('')
     expect(user).toContain(stories)
     expect(user).toContain('not shown for want of room: routes/a.js.')
+  })
+
+  describe('a long plan (Rich, 2026-12-22: no working limit on one)', () => {
+    const LONG = Array.from(
+      { length: 400 },
+      (_, n) => `Rule ${n}: ${'a student sees why. '.repeat(5)}`,
+    ).join('\n')
+    const stories = Array.from(
+      { length: 90 },
+      (_, n) => `- S${n + 1}. ${'Somebody can see it happen. '.repeat(4)}`,
+    ).join('\n')
+    const sent = (input: LeadView) => lead.brief(input).map((m) => m.content)[0]!
+    /** Files as a real app's working set (sitting 6): about 65,000 characters. */
+    const files = Array.from({ length: 5 }, (_, n) => ({
+      path: `routes/${n}.js`,
+      content: String(n).repeat(13_000),
+    }))
+
+    it('is whole on the capable model, and takes no room from the app’s own files', () => {
+      expect(LONG.length).toBeGreaterThan(40_000)
+      const input = { ...view(files), plan: LONG, stories, cap: CAPABLE_VIEW_CAP }
+      const user = sent(input)
+      expect(user).toContain(LONG)
+      expect(user).toContain(stories)
+      for (const file of files) expect(user).toContain(file.content)
+      expect(user).not.toContain('not shown for want of room')
+    })
+
+    it('on a smaller model shows the first part of each, says it is not all, and how to read the rest', () => {
+      const user = sent({ ...view(files.slice(0, 1)), plan: LONG, stories })
+      const [plans, lists] = [partsOf(LONG), partsOf(stories)]
+      expect(user).toContain(plans[0]!)
+      expect(user).not.toContain(plans[1]!)
+      expect(user).toContain(lists[0]!)
+      expect(user).toContain(
+        `That is part 1 of ${plans.length} of docs/plan.md, which is too long to show whole here. Read the rest before you build what it covers: docs/plan.md:2 to docs/plan.md:${plans.length}, each a path you can read.`,
+      )
+      expect(user).toContain('docs/stories.md:2')
+      expect(user.length + lead.instructions.length).toBeLessThanOrEqual(VIEW_CAP)
+    })
+
+    it('and leaves room for a part it read, which is shown', () => {
+      const part = { path: 'docs/plan.md:2', content: partsOf(LONG)[1]! }
+      expect(sent({ ...view([part]), plan: LONG, stories })).toContain(part.content)
+    })
+
+    it('its parts are the whole of it, none longer than a view has room for, cut between lines', () => {
+      const parts = partsOf(LONG)
+      expect(parts.join('')).toBe(LONG)
+      expect(Math.max(...parts.map((p) => p.length))).toBeLessThanOrEqual(4_000)
+      expect(parts.slice(0, -1).every((p) => p.endsWith('\n'))).toBe(true)
+      // One line longer than a part is cut between words.
+      const one = 'word '.repeat(3_000)
+      expect(partsOf(one).join('')).toBe(one)
+      expect(partsOf(one)[0]!.endsWith(' ')).toBe(true)
+      expect(partsOf('x'.repeat(9_000)).join('')).toBe('x'.repeat(9_000))
+    })
+
+    it('a change’s long part is named, and read where the plan is: never said cut', () => {
+      const user = sent({
+        ...view([]),
+        plan: LONG,
+        cap: CAPABLE_VIEW_CAP,
+        change: {
+          asked: ['Also a count.'],
+          parts: [`What you see: ${'z'.repeat(5_000)}`, 'AI: None.'],
+          lines: [`S2. ${'w'.repeat(5_000)}`],
+          attribute: null,
+        },
+      })
+      expect(user).toContain(
+        '- What you see: it is long, and is in docs/plan.md as it now reads',
+      )
+      expect(user).toContain('- AI: None.')
+      expect(user).toContain(
+        '- S2. it is long, and is in docs/stories.md as it now reads',
+      )
+      expect(user).not.toContain('zzz')
+    })
   })
 
   it("is told the app's fixed name, which manifest.yaml must keep", () => {

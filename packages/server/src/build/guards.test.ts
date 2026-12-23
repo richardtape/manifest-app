@@ -62,6 +62,7 @@ describe('commit: what we agreed with them is never the lead’s to change', () 
   it.each([
     ['written', write('docs/stories.md', '# Ours')],
     ['deleted', { op: 'delete', path: 'docs/stories.md' } as const],
+    ['written by a part of it', write('docs/stories.md:2', '# Ours')],
   ])('docs/stories.md %s is sent back', (_, change) => {
     expect(guard([write('routes/posts.js'), change])).toBe(
       'docs/stories.md is what we agreed with them: build to it, never change it',

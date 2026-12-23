@@ -1247,6 +1247,28 @@ describe('the plan of an app whose list they agreed to', () => {
       expect(user).toContain(words)
   })
 
+  it('the plan and the list too long to keep: refused by its own code at the agreement, and nothing committed or cut', async () => {
+    const s = await setUp()
+    const conversation = agreedList(s)
+    const stories = [{ ...LIST[0]!, text: 'x'.repeat(63_000) }]
+    s.store.savePlan(conversation.id, {
+      ...PLAN,
+      onlyYouKnow: [],
+      changed: [],
+      youSee: 'y'.repeat(70_000),
+      stories,
+      storyMarks: { changed: [], removed: [] },
+    })
+    s.store.setState(conversation.id, 'plan-ready')
+    const answer = await post(s, conversation.id, 'plan/agree', {
+      version: 1,
+      answers: {},
+    })
+    expect(answer.refusal).toMatchObject({ code: 'PLAN_TOO_LONG' })
+    expect(s.named('committed')).toEqual([])
+    expect(s.store.getConversation(conversation.id, ALICE.id)?.state).toBe('plan-ready')
+  })
+
   it('a list they never agreed to is not one: the plan is written as before, and its file is not made', async () => {
     const s = await setUp()
     const conversation = agreedList(s, false)

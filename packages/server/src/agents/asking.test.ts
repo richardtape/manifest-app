@@ -271,6 +271,14 @@ describe('understand: which questions reach the person', () => {
   })
 })
 
+describe('what we cannot do', () => {
+  it('is said however many there are', async () => {
+    const cannot = ['a', 'b', 'c', 'd', 'e'].map((one) => `send ${one}`)
+    const model = scripted({ understanding: [answer([], { cannot })] })
+    expect((await understand(model, input())).cannot).toEqual(cannot)
+  })
+})
+
 describe('the words', () => {
   it('leaves "something else" to our page, which opens a box for it', () => {
     expect(UNDERSTANDING_PROMPT).toMatch(/Never offer a choice like "something else"/)

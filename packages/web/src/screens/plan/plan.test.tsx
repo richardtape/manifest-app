@@ -663,6 +663,19 @@ describe('the plan (moment 5)', () => {
     expect(machineryIn(text())).toEqual([])
   })
 
+  it('too long to keep: said in its own words, with what they can do, and nothing to try again', async () => {
+    const s = stage()
+    await planReady(s)
+    await press(screen.getByRole('button', { name: words.plan.yes }))
+    s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+    s.say({ kind: 'refusal', code: 'PLAN_TOO_LONG', reference: '0000-00A9' })
+    const notice = await screen.findByRole('alert')
+    expect(notice.textContent).toBe(words.plan.tooLong)
+    expect(within(notice).queryByRole('button')).toBeNull()
+    expect(screen.getByRole('button', { name: words.plan.notQuite })).toBeTruthy()
+    expect(machineryIn(text())).toEqual([])
+  })
+
   it('a correction past 500 characters: said, and it waits to be sent (deferred Minor, Rich: say the limits)', async () => {
     const s = stage()
     await planReady(s)

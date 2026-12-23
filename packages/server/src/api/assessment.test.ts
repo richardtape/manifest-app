@@ -209,6 +209,17 @@ function fakes(
   return { calls, sessions, projects, authoring, source, planModel, used, model }
 }
 
+/** Said to the model when it is not shown the whole plan. */
+const LEFT_OUT = 'The rest of the plan is not shown to you'
+const CAPABLE_SESSION = {
+  sessionId: 'session-privacy',
+  key: KEY,
+  baseUrl: GATEWAY,
+  models: ['default-chat-large'],
+  expiresAt: '2026-10-03T18:00:00.000Z',
+  capUsd: 2,
+}
+
 function setUp(
   options: Parameters<typeof fakes>[0] & {
     kept?: boolean
@@ -811,7 +822,29 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
 
   // THE WHOLE-BRANCH REVIEW'S M1, raised by Review Focus 5 (what the agent reads is huge: the read is
   // bounded): the plan is read up to 32 KiB, as the files are capped, never whole into the prompt.
-  it('a plan of 100 KiB: its first 32 KiB alone reach the model', async () => {
+  // Rich, 2026-12-22: no working limit on a plan. Whole on the capable model, up to the most a plan
+  // may be; on a smaller one 32 KiB still, and said, so it never answers from what it was not shown.
+  it('a long plan reaches the capable model whole', async () => {
+    const model = scripted({ privacy: [SUGGESTED] })
+    const plan = `# The plan\n${'x'.repeat(100 * 1024)}\nTHE PLAN'S LAST LINE`
+    const { app } = setUp({ model, plan, start: () => Promise.resolve(CAPABLE_SESSION) })
+    expect((await suggest(app, BODY)).statusCode).toBe(200)
+    const said = model.calls[0]!.messages[1]!.content
+    expect(said).toContain("THE PLAN'S LAST LINE")
+    expect(said).not.toContain(LEFT_OUT)
+  })
+
+  it('one past the most a plan may be is not, on any model, and it is told so', async () => {
+    const model = scripted({ privacy: [SUGGESTED] })
+    const plan = `# The plan\n${'x'.repeat(200_000)}\nTHE PLAN'S LAST LINE`
+    const { app } = setUp({ model, plan, start: () => Promise.resolve(CAPABLE_SESSION) })
+    expect((await suggest(app, BODY)).statusCode).toBe(200)
+    const said = model.calls[0]!.messages[1]!.content
+    expect(said).not.toContain("THE PLAN'S LAST LINE")
+    expect(said).toContain(LEFT_OUT)
+  })
+
+  it('a plan of 100 KiB on a smaller model: its first 32 KiB alone, and it is told so', async () => {
     const model = scripted({ privacy: [SUGGESTED] })
     const plan = `# The plan\n${'x'.repeat(100 * 1024)}\nTHE PLAN'S LAST LINE`
     const { app } = setUp({ model, plan })
@@ -822,6 +855,7 @@ describe('the files our agent reads (S1: M5’s rule and cap: 20 files, 64 KiB; 
     const run = Math.max(...said.match(/x+/g)!.map((xs) => xs.length))
     expect(run).toBeGreaterThan(30 * 1024)
     expect(run).toBeLessThanOrEqual(32 * 1024)
+    expect(said).toContain(LEFT_OUT)
   })
 })
 

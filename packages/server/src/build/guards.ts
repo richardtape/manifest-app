@@ -1,4 +1,5 @@
 import { alreadyKnown } from '../agents/asking.js'
+import { partAsked } from '../agents/parts.js'
 import { MACHINERY } from '../../../web/src/screens/machinery.js'
 import { STORIES_FILE } from '../platform/authoring.js'
 import type { Change } from '../platform/source.js'
@@ -176,7 +177,8 @@ export function guards(): Guards {
         const name = basename(change.path)
         if (name === 'Dockerfile' || name === '.npmrc') return BUILD
         if (change.path === 'package-lock.json') return PACKAGES
-        if (change.path === STORIES_FILE) return AGREED
+        // Nor a part of it, or of the plan (`docs/plan.md:2`): a path to read, never one to write.
+        if (change.path === STORIES_FILE || partAsked(change.path) !== null) return AGREED
         if (change.op === 'delete') {
           if (change.path === 'package.json') return 'package.json is never deleted'
           if (!tree.paths.includes(change.path))

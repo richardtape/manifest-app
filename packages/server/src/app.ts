@@ -24,6 +24,8 @@ import {
   notAvailable,
   ASKING_DEADLINES,
   openAiCompatible,
+  PLAN_DEADLINES,
+  PLAN_MAX_TOKENS,
   ROUND_DEADLINES,
   ROUND_MAX_TOKENS,
   type Answered,
@@ -105,7 +107,7 @@ export function buildServer(
     onModel = () => undefined,
     fellBack = () => false,
     again,
-    planModel = planModelFor(config, onModel),
+    planModel: givenPlanModel,
     rounds: roundsOf,
     keeper = idleKeeper,
   }: {
@@ -142,6 +144,7 @@ export function buildServer(
     keeper?: Keeper
   },
 ): FastifyInstance {
+  const planModel = givenPlanModel ?? planModelFor(config, onModel)
   const app = Fastify({
     serverFactory: (handler) =>
       createServer((request, response) => {
@@ -292,7 +295,7 @@ export function buildServer(
     sessions,
     authoring,
     source,
-    planModel,
+    planModel: givenPlanModel ?? planModelFor(config, onModel, 'privacy'),
     keeper,
   })
 
@@ -396,6 +399,8 @@ export function roundSignInFor(config: Config): SignIn {
 export function planModelFor(
   config: Config,
   onModel: OnModel = () => undefined,
+  /** Privacy answers are written on the same model, while the page waits four minutes and no more. */
+  use: 'plan' | 'privacy' = 'plan',
 ): (key: string, model: string, heard?: Hearing) => Model {
   if (config.mode === 'mock') {
     const walkthrough = walkthroughModel()
@@ -415,6 +420,8 @@ export function planModelFor(
       baseUrl: config.modelGateway,
       key,
       model,
-      deadlines: ASKING_DEADLINES,
+      ...(use === 'plan'
+        ? { deadlines: PLAN_DEADLINES, maxTokens: PLAN_MAX_TOKENS }
+        : { deadlines: ASKING_DEADLINES }),
     })
 }

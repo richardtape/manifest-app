@@ -292,7 +292,21 @@ export const ROUND_DEADLINES: Deadlines = {
 export const ROUND_MAX_TOKENS = 24_000
 
 /**
- * THE INTAKE'S AND THE PLAN'S (S1: M2): `default-chat`'s first word came at 3.5 s cold, 0.14 s warm.
+ * A PLAN'S, OR A CHANGE'S, WHICH IS A PLAN WRITTEN WHOLE AGAIN (Rich, 2026-12-22: no working limit on
+ * one). Reasoned, not measured: the longest plan we keep is about 32,000 tokens, and the capable
+ * model wrote 51,107 in 9 minutes, so it needs about 6, and its thinking more; three cut it off. A
+ * first word may wait as long as a round's, for a brief as long. A short plan ends as soon as it did.
+ */
+export const PLAN_DEADLINES: Deadlines = {
+  firstWordMs: 120_000,
+  quietMs: 120_000,
+  ceilingMs: 10 * 60_000,
+}
+/** The longest plan and its list, and half as much again to think: about 0.50 USD. Past it, refused. */
+export const PLAN_MAX_TOKENS = 48_000
+
+/**
+ * THE INTAKE'S AND PRIVACY ANSWERS' (S1: M2): `default-chat`'s first word came at 3.5 s cold, 0.14 s warm.
  * W8: the plan is written on the capable model now, which may pause as a round's does: quiet as long
  * as the wait for the first word, so a silent death mid-answer is said 30 s later, while they wait.
  */

@@ -7,6 +7,7 @@ import {
   modelFor,
   notAvailable,
   openAiCompatible,
+  PLAN_DEADLINES,
   ROUND_DEADLINES,
   type Answered,
   type Message,
@@ -913,6 +914,12 @@ describe('openAiCompatible: three deadlines, never one total (F5 Decision 14, Re
       firstWordMs: 120_000,
       quietMs: 120_000,
       ceilingMs: 15 * 60_000,
+    })
+    // A plan may be long since 2026-12-22 (Rich), and is written while they wait on the page.
+    expect(PLAN_DEADLINES).toEqual({
+      firstWordMs: 120_000,
+      quietMs: 120_000,
+      ceilingMs: 10 * 60_000,
     })
     expect(ASKING_DEADLINES).toEqual({
       firstWordMs: 60_000,

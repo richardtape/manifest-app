@@ -11,6 +11,8 @@ export const LIMITS = {
   sentence: 500,
   /** *That's not it*: what we got wrong, in their own words. */
   wrong: 2000,
+  /** The whole list, and so any line of it: a line has no limit of its own (Rich, 2026-12-22). */
+  list: 64_000,
 } as const
 
 /** From here, a quiet count: near the limit, never before. */
@@ -25,9 +27,17 @@ export function countOf(
   value: string,
   limit: number,
 ): { text: string; over: boolean } | undefined {
-  if (value.length < limit * NEAR) return undefined
-  const [typed, most] = [value.length, limit].map((n) => n.toLocaleString('en-CA'))
-  return value.length > limit
+  return countOfLength(value.length, limit)
+}
+
+/** The same, of several fields together: a list's. */
+export function countOfLength(
+  length: number,
+  limit: number,
+): { text: string; over: boolean } | undefined {
+  if (length < limit * NEAR) return undefined
+  const [typed, most] = [length, limit].map((n) => n.toLocaleString('en-CA'))
+  return length > limit
     ? { text: words.limits.over(typed!, most!), over: true }
     : { text: words.limits.count(typed!, most!), over: false }
 }

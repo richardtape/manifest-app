@@ -3,7 +3,14 @@ import { cwl } from '../agents/cwl.js'
 import { explaining } from '../agents/explaining.js'
 import { CAPABLE_VIEW_CAP, lead, VIEW_CAP, type LeadView } from '../agents/lead.js'
 import { dayOf } from '../agents/change.js'
-import { HEADINGS, planMarkdown, readPlanMarkdown, type Plan } from '../agents/plan.js'
+import { partAsked } from '../agents/parts.js'
+import {
+  HEADINGS,
+  planMarkdown,
+  readPlanMarkdown,
+  tooLong,
+  type Plan,
+} from '../agents/plan.js'
 import { publishRefusal, publishState, type Hub } from '../api/events.js'
 import { intakeOf, listTalkOf, planOf } from '../api/intake-state.js'
 import { pieceOf } from '../api/piece-state.js'
@@ -1321,6 +1328,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
         plan.answers,
         [...plan.changes, ...fresh.map((words) => ({ at, words }))],
       )
+      // The most a plan may be (Rich, 2026-12-22): left as it is, never cut. The lead has read them.
+      const long = tooLong(markdown, live.stories ?? '')
+      if (long !== null) {
+        console.warn(`Their words were not added to a plan: ${long}`)
+        return
+      }
       try {
         const made = await tracedSource(live).commit(live.token, live.projectId, {
           baseCommit: live.base,
@@ -1333,7 +1346,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.plan = markdown
         live.known.delete(PLAN_FILE)
         // W8 (the review's Minor 2): nor shown as it was.
-        live.files = live.files.filter((file) => file.path !== PLAN_FILE)
+        live.files = live.files.filter(
+          (file) => (partAsked(file.path)?.path ?? file.path) !== PLAN_FILE,
+        )
         break
       } catch (error) {
         // Someone moved main: read it again, and add their words once more on it.

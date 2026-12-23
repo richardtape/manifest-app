@@ -17,9 +17,10 @@ const EDGE = 'https://app.manifest.internal'
  * Intake or planning with nothing new for this long has lost its work: nothing says so. It must
  * stay above six times our server's ASKING_DEADLINES ceiling (3 minutes,
  * packages/server/src/model/client.ts), or a slower model could be called lost: one press can be a
- * reading, the second reader and the list, each asked twice.
+ * reading, the second reader and the list, each asked twice. And above twice PLAN_DEADLINES' (10): a
+ * long plan, asked twice.
  */
-const LOST_MS = 20 * 60_000
+const LOST_MS = 25 * 60_000
 /** Reads failing for this long on end are a fault, not a restart of ours. */
 const SILENT_MS = 5 * 60_000
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

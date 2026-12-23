@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
-import { planMarkdown, readPlanMarkdown, writePlan } from '../agents/plan.js'
+import { planMarkdown, readPlanMarkdown, tooLong, writePlan } from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/round.js'
 import type { Config } from '../config.js'
@@ -624,24 +624,17 @@ export function registerPlan(
               : await listAt(conversation, token, project.id, commitSha, paths)
           if (file === null || file.hash !== latest.plan.storiesFrom) stories = null
         }
+        // The one hard check on a plan (Rich, 2026-12-22): on the very files, before either is sent.
+        const files = [
+          { path: PLAN_FILE, content: markdown },
+          ...(stories === null
+            ? []
+            : [{ path: STORIES_FILE, content: storiesMarkdown(project.name, stories) }]),
+        ]
+        if (tooLong(...files.map(({ content }) => content)) !== null)
+          throw new Refused('PLAN_TOO_LONG')
         const committed = await asked(conversation, () =>
-          authoring.commitPlan(
-            token,
-            project.id,
-            commitSha,
-            [
-              { path: PLAN_FILE, content: markdown },
-              ...(stories === null
-                ? []
-                : [
-                    {
-                      path: STORIES_FILE,
-                      content: storiesMarkdown(project.name, stories),
-                    },
-                  ]),
-            ],
-            message,
-          ),
+          authoring.commitPlan(token, project.id, commitSha, files, message),
         )
         say(conversation, 'person', {
           kind: 'agreed',
