@@ -1052,7 +1052,7 @@ describe("the lead's view (Decision 3)", () => {
 
   describe('what they first wrote, on a first build', () => {
     const HEADING =
-      'What they first wrote, in their words. Where the plan differs, the plan wins:'
+      'What they first wrote, in their words. Where the plan differs, the plan wins, and what the plan leaves out was left out on purpose:'
     const NOT_ALL =
       'That is not all of what they wrote: the rest is not shown here, and the plan holds what was agreed.'
     const list = '# X: what we agreed it does\n\n- S1. Post one response a week.\n'

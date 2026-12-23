@@ -33,7 +33,7 @@ import { createHub, stateFrame, type Hub } from './events.js'
 import type { Progress } from './progress.js'
 import { chipOf } from './apps.js'
 import { lineOf } from './line-state.js'
-import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
+import { ALICE, AS_ALICE, BOB, fakeControlPlane } from './testing.js'
 
 /**
  * MOMENT 5 ON OUR SERVER (F2 Task 9): the plan written on the person's agent session, with the
@@ -1276,6 +1276,37 @@ describe('the plan of an app whose list they agreed to', () => {
       expect(user).toContain(words)
   })
 
+  it('a line they took out of a list they then agreed to reaches the plan, and its correction, though their first words ask for it', async () => {
+    const model = scripted({ plan: [listed(), listed()] })
+    const s = await setUp(model)
+    const conversation = made(s)
+    const gone = { ...LIST[1]!, id: 'S3', text: 'See a leaderboard of the quickest.' }
+    const version = (n: number, stories: object[], agreed: object) =>
+      s.store.addMessage(conversation.id, 'we', {
+        kind: 'stories',
+        version: n,
+        stories,
+        changed: [],
+        removed: [],
+        cannot: [],
+        ...agreed,
+      })
+    version(1, [...LIST, gone], {})
+    s.store.addMessage(conversation.id, 'person', {
+      kind: 'stories-answer',
+      version: 1,
+      edits: { changed: {}, removed: ['S3'], added: [] },
+    })
+    version(2, LIST, { agreed: true })
+    await post(s, conversation.id, 'plan')
+    await post(s, conversation.id, 'plan/correction', { correction: 'Shorter.' })
+    expect(model.calls).toHaveLength(2)
+    for (const { messages } of model.calls)
+      expect(messages[1]!.content).toMatch(
+        /What they took out\.[^\n]*:\n- See a leaderboard of the quickest\.\n\n/,
+      )
+  })
+
   it('the plan and the list too long to keep: refused by its own code at the agreement, and nothing committed or cut', async () => {
     const s = await setUp()
     const conversation = agreedList(s)
@@ -1760,6 +1791,33 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     s.store.setState(built.id, 'built')
     const change = changing(s)
     await post(s, change.id, 'plan')
+    expect(model.calls[0]!.messages[1]!.content).toContain(
+      'as last agreed: "studentsSignIn" is false.',
+    )
+  })
+
+  it('as last agreed by anybody: a colleague’s later yes counts', async () => {
+    const model = scripted({ change: [CHANGE] })
+    const s = await setUp(model)
+    s.store.rememberPerson(ALICE)
+    s.store.rememberPerson(BOB)
+    for (const [person, studentsSignIn] of [
+      [ALICE, true],
+      [BOB, false],
+    ] as const) {
+      const theirs = s.store.createChange(person.id, PROJECT.id, 'Before', ASKED)
+      s.store.savePlan(theirs.id, { ...PLAN, studentsSignIn, changed: [] })
+      s.store.addMessage(theirs.id, 'person', {
+        kind: 'agreed',
+        version: 1,
+        answers: {},
+        commitSha: 'abc123',
+        sent: [],
+      })
+      s.store.setState(theirs.id, 'built')
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    await post(s, changing(s).id, 'plan')
     expect(model.calls[0]!.messages[1]!.content).toContain(
       'as last agreed: "studentsSignIn" is false.',
     )
@@ -2394,6 +2452,8 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
       expect(sent.includes('## pieces/signin/SKILL.md')).toBe(has)
       expect(/requireStaff|ubc-manifest/.test(sent)).toBe(has)
       expect(sent).not.toContain('Publish a change once it is saved')
+      // Only where there are owners to take off.
+      expect(sent.includes('take an owner off this app yet')).toBe(has)
       // Read once for the plan, and once for the yes.
       expect(s.named('readPackage').length).toBeLessThanOrEqual(2)
     },
@@ -2439,17 +2499,20 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
     expect(warned).toEqual([])
   })
 
-  it('an app whose package.json is neither we know (its overrides differ): planned without it, its planner told to say so plainly, and its package files untouched', async () => {
+  it('an app whose package.json is neither we know (its overrides differ): planned as where there is no piece, word for word, and our log says so', async () => {
+    const warned = warnings()
+    const other = JSON.stringify({ ...PLAIN, overrides: { express: '5.0.0' } })
     const { s, model, agreed } = await change(CHANGED, {
       optional: [LIVE],
-      packageFile: () => JSON.stringify({ ...PLAIN, overrides: { express: '5.0.0' } }),
+      packageFile: () => other,
     })
-    const prompt = model.calls[0]!.messages[1]!.content
-    expect(prompt).toMatch(/cannot be given/)
-    expect(prompt).toContain(`- ${LIVE.description}`)
-    expect(prompt).not.toContain('- live:')
+    const none = await change(CHANGED, { packageFile: () => other })
+    expect(model.calls[0]!.messages).toEqual(none.model.calls[0]!.messages)
     expect(agreed.state?.conversation.state).toBe('agreed')
     expect(paths(s)).toEqual([['docs/plan.md']])
+    expect(warned).toEqual([
+      ['We planned without a piece this app cannot be given: live'],
+    ])
   })
 
   it('its package.json changed by hand between the plan and the yes: never written over, and our log says so by the piece’s name', async () => {

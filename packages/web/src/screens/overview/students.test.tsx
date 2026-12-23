@@ -359,6 +359,15 @@ describe('for your students: the address handed over (moment 15)', () => {
     )
   })
 
+  it('an app nobody signs in to: Rich’s sentence for it, alone', async () => {
+    const whoGetsIn =
+      "Anyone with the link can use it. We can't limit it to your class yet."
+    await open(stage({ rows: { ...ROWS, whoGetsIn, studentsSignIn: false } }))
+    expect(
+      (await handOver()).querySelector('.overview__students-honest')!.textContent,
+    ).toBe(whoGetsIn)
+  })
+
   it('students who sign in: the page as it was', async () => {
     await open(stage({ rows: { ...ROWS, studentsSignIn: true } }))
     const region = await handOver()

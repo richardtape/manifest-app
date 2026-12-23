@@ -852,7 +852,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (piece.kind === 'change')
       live.change = {
         asked: piece.asked,
-        parts: (plan?.changed ?? []).map((row) => `${HEADINGS[row]}: ${plan![row]}`),
+        parts: [
+          ...(plan?.changed ?? []).map((row) => `${HEADINGS[row]}: ${plan![row]}`),
+          ...(plan?.detailChanged === true
+            ? ['In detail: read it in docs/plan.md, under that heading']
+            : []),
+        ],
         lines: [
           ...(plan?.stories ?? [])
             .filter(({ id }) => plan?.storyMarks?.changed.includes(id))

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import { NO_DETAIL, roundOf } from '../api/round-state.js'
+import { shownPlanOf } from '../api/intake-state.js'
 import { holderOf, waitsOnOthersOf, waitsOnPerson } from '../api/line-state.js'
 import { createHub, type Hub } from '../api/events.js'
 import type { Progress, RoundView } from '../api/progress.js'
@@ -1296,7 +1297,7 @@ describe('three tries, then ask (Decision 7)', () => {
     expect(after).toMatch(/trying a different way/i)
     // A later round of a first build still shows what they first wrote.
     expect(after).toContain(
-      `What they first wrote, in their words. Where the plan differs, the plan wins:\n${WORDS}\n`,
+      `What they first wrote, in their words. Where the plan differs, the plan wins, and what the plan leaves out was left out on purpose:\n${WORDS}\n`,
     )
     expect(after.match(/could not be put together/g)?.length).toBeGreaterThanOrEqual(3)
     expect(h.sessionStarts).toHaveLength(1)
@@ -4093,7 +4094,7 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
   }
 
   const THEIRS =
-    'What they first wrote, in their words. Where the plan differs, the plan wins:'
+    'What they first wrote, in their words. Where the plan differs, the plan wins, and what the plan leaves out was left out on purpose:'
 
   it('a first build shows the lead what they first wrote, at every move', async () => {
     const { h } = started({ script: STRAIGHT })
@@ -4202,6 +4203,26 @@ describe('the lead on an app that exists (F4 Task 8)', () => {
         '- Taken out: Read them as a list.',
       ].join('\n'),
     )
+  })
+
+  it('a change of the detail alone is told to the lead, and never the page', async () => {
+    const { h, id } = started(
+      { script: STRAIGHT, files: { 'docs/plan.md': TREE_PLAN } },
+      (h) => {
+        const change = agreedChange(h)
+        h.store.savePlan(change.id, {
+          ...PLAN,
+          onlyYouKnow: [],
+          detail: '### Words',
+          detailChanged: true,
+        })
+        return change
+      },
+    )
+    expect(await firstPrompt(h)).toContain(
+      'The parts of the plan it changed, as they now read:\n- In detail: read it in docs/plan.md, under that heading\n',
+    )
+    expect(JSON.stringify(shownPlanOf(h.store, id))).not.toContain('detailChanged')
   })
 
   it("a docs/plan.md it cannot read falls back to the store's plan", async () => {

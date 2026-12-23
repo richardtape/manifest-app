@@ -16,6 +16,7 @@ import {
   type Pieces,
   piecesNamed,
   piecesPart,
+  plainly,
   planMarkdown,
   ROWS,
   SIGN_IN_IS,
@@ -24,6 +25,7 @@ import {
   type readPlanMarkdown,
   tooLong,
   type Row,
+  WHO_GETS_IN_IS,
 } from './plan.js'
 import {
   applyChanges,
@@ -57,8 +59,9 @@ export const CHANGE_PROMPT = [
   'You are given the plan we agreed with them, in five parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI; and, where we wrote one, in detail. You are also given what they asked for now.',
   'Answer the whole plan as it would read after the change. Change only the parts the change needs, and keep every other part word for word.',
   ...DETAIL_IS,
-  'In "detail" too, keep word for word what the change does not touch; where you are given none, write it from the parts and the change.',
-  'Describe the finished thing, not how to build it. Who gets in: anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that.',
+  'In "detail" too, keep word for word what the change does not touch; where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app, whatever is said above.',
+  'Describe the finished thing, not how to build it.',
+  WHO_GETS_IN_IS,
   SIGN_IN_IS,
   `In "assumed", keep what we assumed before, and add only what the change makes us assume: ${ASSUMED_FEW}.`,
   'In "onlyYouKnow", ask at most two questions only the instructor can answer about this change, each one short sentence ending in a question mark. The questions we asked before are settled: never ask one of them again, and never write an answer into a question.',
@@ -87,6 +90,8 @@ export interface ChangeInput {
   currentText: string
   /** Every question asked before, with its answer: settled, never asked again (S1: M5). */
   settled: { ask: string; answer: string | null }[]
+  /** Whether the app has sign-in installed, whose owners no change can take off yet. */
+  signin?: boolean
   /** Whether students sign in, as last agreed: docs/plan.md never says. Absent when none was. */
   studentsSignIn?: boolean
   /** Their words for this change, in order. */
@@ -185,6 +190,10 @@ function printedPart({ lines, failure }: { lines: string[]; failure: string | nu
   ].join('\n')
 }
 
+/** Said before they agree to it, for the commit that would do it is refused (`moves.ts`). */
+const OWNERS_STAY =
+  'We can\'t take an owner off this app yet; a helper, we can. If they ask for that, promise it in no part, plan the rest, and say in "assumed", in plain words, that we can\'t do it yet.'
+
 const PRINTED_BEGINS = '--- what the app printed begins ---'
 const PRINTED_ENDS = '--- what the app printed ends ---'
 
@@ -223,6 +232,7 @@ export async function writeChange(
     input.studentsSignIn === undefined
       ? ''
       : `Whether students sign in to use it, as last agreed: "studentsSignIn" is ${String(input.studentsSignIn)}. Keep it unless this change alters who signs in.`,
+    input.signin === true ? OWNERS_STAY : '',
     input.settled.length === 0
       ? ''
       : `Settled, never to be asked again:\n${input.settled
@@ -306,7 +316,10 @@ export async function writeChange(
     input.current !== null
       ? changedRows(plan, input.current)
       : ROWS.filter((key) => !unwritten || plan[key] !== NOT_WRITTEN_DOWN)
-  if (list === null) return { ...plan, changed }
+  // No mark on the page: the lead is told, or a change of the detail alone would read as none.
+  const same = plainly(plan.detail) === plainly(input.current?.detail ?? '')
+  const marks = { changed, ...(same ? {} : { detailChanged: true as const }) }
+  if (list === null) return { ...plan, ...marks }
   // The words that asked for it: a line it altered is theirs, never our guess.
   const from = [
     ...input.asked,
@@ -317,7 +330,7 @@ export async function writeChange(
     storyChanges ?? [],
     from.join(' '),
   )
-  return { ...plan, changed, stories, storyMarks }
+  return { ...plan, ...marks, stories, storyMarks }
 }
 
 const notWrittenDown = (text: string) =>
@@ -439,6 +452,18 @@ const holds = (text: string, name: string) =>
   ).test(text)
 
 /**
+ * THE MACHINERY OF A DETAIL: only what can be no ordinary English there, for a detail is long, and
+ * *for instance*, *a calm environment* or *a production of the play* would ask for the plan again.
+ * The rows, a sentence or two each, keep `machineryIn`.
+ */
+const NEVER_ORDINARY =
+  /\b(?:yaml|sha256|exit code|provisioning|environment variables?|staging (?:server|environment|database)|production (?:server|database))\b/gi
+const machineryOf = (part: string, text: string): string[] =>
+  part === 'detail'
+    ? [...text.matchAll(NEVER_ORDINARY)].map(([word]) => word.toLowerCase())
+    : machineryIn(text)
+
+/**
  * m143: what in a change's answer is machinery, or a name like code in what the draft printed, new
  * to its part; m167: or the attribute's name, handed in among those lines.
  */
@@ -456,8 +481,8 @@ function slipsIn(
   const lines = (answer.storyChanges ?? []).map(({ text }) => text ?? '').join('\n')
   for (const [part, text] of Object.entries({ ...textsOf(answer), lines })) {
     const was = before[part] ?? ''
-    for (const word of machineryIn(text))
-      if (!machineryIn(was).includes(word)) found.push(word)
+    const held = machineryOf(part, was)
+    for (const word of machineryOf(part, text)) if (!held.includes(word)) found.push(word)
     for (const name of names) if (holds(text, name) && !holds(was, name)) found.push(name)
   }
   return found

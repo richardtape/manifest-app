@@ -62,15 +62,14 @@ export const PlanAnswer = z.object({
 })
 
 /**
- * THE PIECES AN APP MAY BE GIVEN (better apps, Task 7), by name and what each is for: `offered`, those
- * this app lacks and can take; `without`, those it cannot, so nothing of theirs is promised. With
- * neither, the prompt and the schema say nothing of pieces. The change planner's too.
+ * THE PIECES AN APP MAY BE GIVEN (better apps, Task 7), by name and what each is for: those this app
+ * lacks and can take. With none, the prompt and the schema say nothing of pieces. The change
+ * planner's too.
  */
 export interface Pieces {
   offered: { name: string; description: string }[]
-  without: { name: string; description: string }[]
 }
-export const NO_PIECES: Pieces = { offered: [], without: [] }
+export const NO_PIECES: Pieces = { offered: [] }
 
 /** The answer's own field, asked for only when a piece is offered; last, as `detail` was. */
 export const PIECES = { pieces: z.array(z.string()) }
@@ -89,22 +88,13 @@ export const piecesNamed = (
       }
 
 /** What the planner is told of them; `before`, those the plan it corrects named. */
-export function piecesPart({ offered, without }: Pieces, before: string[] = []): string {
+export function piecesPart({ offered }: Pieces, before: string[] = []): string {
+  if (offered.length === 0) return ''
   const named = before.filter((name) => offered.some((piece) => piece.name === name))
   return [
-    ...(offered.length === 0
-      ? []
-      : [
-          'Pieces an app like this can be given. In "pieces", answer the names of those this app needs, or none. Name a piece only if the app cannot do what they asked without it. Never write a piece\'s name in any other part.',
-          ...offered.map(({ name, description }) => `- ${name}: ${description}`),
-          ...(named.length === 0 ? [] : [`The plan so far names: ${named.join(', ')}.`]),
-        ]),
-    ...(without.length === 0
-      ? []
-      : [
-          'This app cannot be given what is listed here, whatever is said above, so never promise it in any part. If what they asked for needs it, plan the rest, and say in "assumed", in plain words, what they asked for that we can\'t do yet:',
-          ...without.map(({ description }) => `- ${description}`),
-        ]),
+    'Pieces an app like this can be given. In "pieces", answer the names of those this app needs, or none. Name a piece only if the app cannot do what they asked without it. Never write a piece\'s name in any other part.',
+    ...offered.map(({ name, description }) => `- ${name}: ${description}`),
+    ...(named.length === 0 ? [] : [`The plan so far names: ${named.join(', ')}.`]),
   ].join('\n')
 }
 
@@ -127,6 +117,8 @@ export const Plan = PlanAnswer.extend({
   /** The pieces it needs, by name: our server's to commit, never the page's. Absent when none was offered. */
   pieces: z.array(z.string()).optional(),
   changed: z.array(z.enum(ROWS)),
+  /** A change's, when its detail differs from the agreement's: the lead's to know, never the page's. */
+  detailChanged: z.literal(true).optional(),
   stories: z.array(Story).nullable().optional(),
   storyMarks: StoryMarks.optional(),
   /** A change's: which docs/stories.md it was planned from, by its hash. Our server's to read. */
@@ -140,13 +132,16 @@ export type Plan = z.infer<typeof Plan>
  */
 export const HONEST_WHO_GETS_IN =
   "Anyone with a CWL can sign in. We can't limit it to your class yet."
+/** The same, for an app students use without signing in (Rich, 2026-12-22, word for word). */
+const HONEST_WITHOUT_SIGN_IN =
+  "Anyone with the link can use it. We can't limit it to your class yet."
 
 /**
  * THE DETAIL (better apps, Task 1): the whole plan, for whoever builds it. The five rows stay the
  * short version the instructor reads; `NEVER_PAD` is about them, never this. The change planner's too.
  */
 export const DETAIL_IS = [
-  'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice.',
+  'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
   '"detail" is plain Markdown, and may use headings of level 3 and below. It may name screens, never files or code.',
   'Sign-in cannot be limited to one class, course or section, so "detail" never promises that either.',
   '"detail" is not one of the short parts: write it as long as it needs. Answer it whole every time, in step with the five parts.',
@@ -156,10 +151,14 @@ export const DETAIL_IS = [
 export const SIGN_IN_IS =
   'In "studentsSignIn", answer true when students sign in with their CWL to use it, false when they use it without signing in, even if the instructor signs in; if some of what students do needs a sign-in and some does not, answer true. If you are not sure, answer true.'
 
+/** What *Who gets in* says. The change planner's too, so a change asks no sign-in of an app without one. */
+export const WHO_GETS_IN_IS =
+  'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.'
+
 const PLAN_IS = [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
-  'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.',
+  WHO_GETS_IN_IS,
   SIGN_IN_IS,
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
   ...DETAIL_IS,
@@ -199,16 +198,16 @@ export const PLAN_FROM_LIST_PROMPT = [
  * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* reaches
  * the class within one sentence, unless somebody else signs in or joins on the way: *"Only the
  * presenter signs in; your students join with a code"* promises no such thing. *"Only people who
- * sign in from your class"* does. *"Only you can see the results, and your students vote"* is true
- * and replaced all the same: accepted, as it was before.
+ * sign in from your class"* does. *"You just share the code"* is no *only*. *"Only you can see the
+ * results, and your students vote"* is true and replaced all the same: accepted, as it was before.
  */
 const CLASS_ONLY = [
-  /\b(only|just)\b(?:(?!\s-{1,2}\s|(?<!\bwho (?:can )?)\b(?:(?:sign|log)s? in|joins?)\b)[^.;—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
+  /\b(only|(?<!\byou )just)\b(?:(?!\s-{1,2}\s|(?<!\bwho (?:(?:can|may|will) )?)\b(?:(?:sign|log)s? in|joins?)\b)[^.;—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
   /\b(enrolled|enrolment|enrollment)\b|(?<!\bno )\b(class list|roster)\b/i,
   /\brestrict\w*\b[^.]{0,40}\b(class|course|section)\b/i,
 ]
 
-const plainly = (text: string) => text.replace(/\s+/g, ' ').trim()
+export const plainly = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** FE-20: a sign-in promised to one class becomes the honest sentence. */
 export function honestWhoGetsIn(text: string): string {
@@ -216,19 +215,21 @@ export function honestWhoGetsIn(text: string): string {
 }
 
 /**
- * THE ANSWER, HONEST ABOUT WHO GETS IN. Where FE-20 rewrote the row, what was said of students
- * signing in goes too: the honest sentence says anyone signs in, and the hand-over would contradict
- * itself. So too where the planner wrote that sentence and answered that they need not. Both
+ * THE ANSWER, HONEST ABOUT WHO GETS IN. Where students need not sign in, a row FE-20 rewrites, or
+ * one that is the honest sentence already, says that anyone with the link can use it, and that they
+ * need not is kept. Else, where the row is rewritten, what was said of signing in goes. Both
  * planners'.
  */
 export function honestly<T extends { whoGetsIn: string; studentsSignIn?: boolean }>(
   answer: T,
 ): T {
   const whoGetsIn = honestWhoGetsIn(answer.whoGetsIn)
-  // The planner's own copy of that sentence contradicts a hand-over that asks no sign-in too.
-  const contradicted =
-    answer.studentsSignIn === false && plainly(whoGetsIn) === HONEST_WHO_GETS_IN
-  if (whoGetsIn === answer.whoGetsIn && !contradicted) return answer
+  if (
+    answer.studentsSignIn === false &&
+    plainly(whoGetsIn).replace(/’/g, "'") === HONEST_WHO_GETS_IN
+  )
+    return { ...answer, whoGetsIn: HONEST_WITHOUT_SIGN_IN }
+  if (whoGetsIn === answer.whoGetsIn) return answer
   const plan = { ...answer, whoGetsIn }
   delete plan.studentsSignIn
   return plan
@@ -274,8 +275,9 @@ export interface PlanInput {
   /** What we agreed the app does, a line each; null when there is no list. */
   stories: Story[] | null
   /**
-   * Their own words on a list they went on without: the lines they typed, those they took out, and
-   * what they said we got wrong. Never that list itself, which they did not agree to.
+   * Their own words on the list: the lines they took out, whether or not they then agreed to it; and
+   * on one they went on without, the lines they typed and what they said we got wrong. Never that
+   * list itself, which they did not agree to.
    */
   said?: { lines: string[]; removed: string[]; wrong: string[] }
   /** Who we guess it is for, and from which of their words. */
@@ -308,6 +310,13 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
     lines.length === 0 ? '' : `${title}\n${lines.map((words) => `- ${words}`).join('\n')}`
   // A correction works on the list as the plan it corrects left it.
   const list = input.previous?.stories ?? input.stories
+  // With the lines a correction took out since, and without any that is there again.
+  const tookOut = [
+    ...(input.said?.removed ?? []),
+    ...(input.stories ?? [])
+      .filter(({ id }) => list?.some((line) => line.id === id) === false)
+      .map(({ text }) => text),
+  ].filter((text) => list?.some((line) => line.text === text) !== true)
   const parts = [
     `What they wrote:\n${input.description}`,
     list === null
@@ -326,7 +335,10 @@ export async function writePlan(model: Model, input: PlanInput): Promise<Plan> {
       input.cannot,
     ),
     theirs('What they wrote themselves that the app does:', input.said?.lines),
-    theirs('What they said to leave out:', input.said?.removed),
+    theirs(
+      'What they took out. Never put any of it back, unless a line we agreed says it, in any part, "detail" included, even where what they first wrote asks for it:',
+      tookOut,
+    ),
     theirs(
       'They read what we understood and said it is wrong, in these words. They are right: where these words differ from anything above, these win.',
       input.said?.wrong,

@@ -99,6 +99,7 @@ describe('writePlan (moment 5)', () => {
     'Only presenters sign in, and the students join with a code.',
     'Just the presenter signs in, while your class joins without signing in.',
     'No class list is needed: anyone with the code can join.',
+    'You just share the code and your class joins.',
   ])('who need not sign in is kept as written: "%s"', async (true_) => {
     const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: true_ }] })
     expect((await writePlan(model, INPUT)).whoGetsIn).toBe(true_)
@@ -123,6 +124,9 @@ describe('writePlan (moment 5)', () => {
     'Only those who join your course can see it.',
     'Only people who can sign in are your students.',
     'Only those who log in and are in your class can vote.',
+    'Only people who will join your section can see it.',
+    'Only those who may sign in from your class get in.',
+    'It is just your class that joins.',
     // True, and replaced all the same, as it always was: *only* reaches the class in one sentence.
     'Only you can see the results, and your students vote from their phones.',
   ])(
@@ -318,9 +322,53 @@ describe('writePlan from the list they agreed to', () => {
     const plan = await writePlan(model, { ...LISTED, previous, correction: 'Shorter.' })
     expect(plan.stories).toEqual(stories)
     expect(model.calls[0]!.messages[1]!.content).toContain('Post two responses a week.')
-    expect(model.calls[0]!.messages[1]!.content).not.toContain(LIST[2]!.text)
+    // Out of the list, though said to be taken out.
+    expect(model.calls[0]!.messages[1]!.content).not.toContain(
+      `(edges): ${LIST[2]!.text}`,
+    )
     // Its marks were the last correction's.
     expect(plan.storyMarks).toEqual({ changed: [], removed: [] })
+  })
+
+  const TOOK_OUT =
+    'What they took out. Never put any of it back, unless a line we agreed says it, in any part, "detail" included, even where what they first wrote asks for it:'
+
+  it('is told what they took out of the list, though their first words ask for it', async () => {
+    const said = { lines: [], removed: ['A leaderboard of the quickest.'], wrong: [] }
+    const model = scripted({ plan: [answer()] })
+    await writePlan(model, { ...LISTED, said })
+    const [system, user] = model.calls[0]!.messages
+    expect(user!.content).toContain(`${TOOK_OUT}\n- A leaderboard of the quickest.\n\n`)
+    expect(system!.content).toContain(
+      'Leave out nothing they told us, except what they took out.',
+    )
+  })
+
+  it('a correction is told it too, with every line a correction took out, and never a line that is there again', async () => {
+    const said = {
+      lines: [],
+      removed: ['A leaderboard of the quickest.', LIST[0]!.text],
+      wrong: [],
+    }
+    const previous = {
+      ...ANSWERED,
+      onlyYouKnow: [],
+      changed: [],
+      stories: LIST.slice(0, 2),
+      // The correction before this one took nothing out: an earlier one did.
+      storyMarks: { changed: [], removed: [] },
+    }
+    const model = scripted({ plan: [answer()] })
+    await writePlan(model, { ...LISTED, said, previous, correction: 'Shorter.' })
+    expect(model.calls[0]!.messages[1]!.content).toContain(
+      `${TOOK_OUT}\n- A leaderboard of the quickest.\n- ${LIST[2]!.text}\n\n`,
+    )
+  })
+
+  it('nothing taken out: nothing said of it', async () => {
+    const model = scripted({ plan: [answer()] })
+    await writePlan(model, LISTED)
+    expect(model.calls[0]!.messages[1]!.content).not.toContain('What they took out')
   })
 
   it.each([
@@ -699,7 +747,7 @@ describe('the detail: the long half of the plan, for whoever builds it', () => {
   it('is asked for in every prompt, and never held to the short rows’ length', () => {
     for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT]) {
       expect(prompt).toContain(
-        'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice.',
+        'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
       )
       expect(prompt).toContain('headings of level 3 and below')
       expect(prompt).toContain('Say each of the five short parts in as few words')
@@ -723,7 +771,6 @@ describe('the detail: the long half of the plan, for whoever builds it', () => {
 describe('PIECES (better apps, Task 7)', () => {
   const PIECES = {
     offered: [{ name: 'live', description: 'Everybody sees a change as it happens.' }],
-    without: [],
   }
   const LIST: Story[] = [
     {
@@ -797,19 +844,6 @@ describe('PIECES (better apps, Task 7)', () => {
     expect(plan.pieces).toEqual([])
   })
 
-  it('a piece the app cannot be given: never offered, and never to be promised', async () => {
-    const m = shaped({ plan: [ANSWERED] })
-    const plan = await writePlan(m.model, {
-      ...INPUT,
-      pieces: { offered: [], without: PIECES.offered },
-    })
-    expect(plan).not.toHaveProperty('pieces')
-    expect(m.fields[0]).not.toContain('pieces')
-    expect(m.prompt()).toMatch(
-      /cannot be given[^\n]*never promise it[^\n]*"assumed"[^\n]*\n- Everybody sees a change as it happens\./,
-    )
-  })
-
   it('a plan kept from before there were any still reads', () => {
     expect(Plan.parse({ ...ANSWERED, changed: [] })).not.toHaveProperty('pieces')
   })
@@ -858,48 +892,42 @@ describe('whether students must sign in (Rich: the hand-over says when they need
   })
 })
 
-describe('a rewritten Who gets in says nothing of signing in', () => {
+/** Rich, 2026-12-22, word for word: an app nobody need sign in to. */
+const OPEN = "Anyone with the link can use it. We can't limit it to your class yet."
+
+describe('Who gets in, rewritten, where students need not sign in', () => {
   const coded =
     'Students join with a code, without signing in. Only your class gets the code.'
+  const written = async (whoGetsIn: string, studentsSignIn: boolean) =>
+    writePlan(scripted({ plan: [{ ...ANSWERED, whoGetsIn, studentsSignIn }] }), INPUT)
 
-  it('drops what the model said of it: the honest sentence would contradict it', async () => {
-    const model = scripted({
-      plan: [{ ...ANSWERED, whoGetsIn: coded, studentsSignIn: false }],
-    })
-    const plan = await writePlan(model, INPUT)
+  it.each([
+    ['promised to a class', coded],
+    ['the honest sentence itself', HONEST_WHO_GETS_IN],
+    ['that sentence, spaced otherwise', ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `],
+    ['that sentence, with a curly apostrophe', HONEST_WHO_GETS_IN.replace("'", '’')],
+  ])('%s: Rich’s sentence for it, and that they need not is kept', async (_, row) => {
+    const plan = await written(row, false)
+    expect(plan.whoGetsIn).toBe(OPEN)
+    expect(plan.studentsSignIn).toBe(false)
+    expect(planMarkdown('X', plan, {})).toContain(`## Who gets in\n\n${OPEN}\n`)
+  })
+
+  it('where they sign in, as before: the honest sentence, and nothing said of signing in', async () => {
+    const plan = await written(coded, true)
     expect(plan.whoGetsIn).toBe(HONEST_WHO_GETS_IN)
     expect(plan).not.toHaveProperty('studentsSignIn')
-  })
-
-  it('keeps it where the row stands as written', async () => {
-    const whoGetsIn = 'Students join with a code, without signing in.'
-    const model = scripted({
-      plan: [{ ...ANSWERED, whoGetsIn, studentsSignIn: false }],
-    })
-    expect(await writePlan(model, INPUT)).toMatchObject({
-      whoGetsIn,
-      studentsSignIn: false,
+    expect(await written(HONEST_WHO_GETS_IN, true)).toMatchObject({
+      whoGetsIn: HONEST_WHO_GETS_IN,
+      studentsSignIn: true,
     })
   })
-})
 
-describe('the honest sentence, written by the planner itself', () => {
-  const spaced = ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `
-
-  it.each([HONEST_WHO_GETS_IN, spaced])(
-    'drops that students need not sign in: "%s"',
-    async (whoGetsIn) => {
-      const model = scripted({
-        plan: [{ ...ANSWERED, whoGetsIn, studentsSignIn: false }],
+  it('kept as written where nothing is promised, Rich’s sentence too', async () => {
+    for (const row of ['Students join with a code, without signing in.', OPEN])
+      expect(await written(row, false)).toMatchObject({
+        whoGetsIn: row,
+        studentsSignIn: false,
       })
-      expect(await writePlan(model, INPUT)).not.toHaveProperty('studentsSignIn')
-    },
-  )
-
-  it('keeps that they do', async () => {
-    const model = scripted({
-      plan: [{ ...ANSWERED, whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true }],
-    })
-    expect((await writePlan(model, INPUT)).studentsSignIn).toBe(true)
   })
 })

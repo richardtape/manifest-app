@@ -178,7 +178,7 @@ function theirsOf(view: LeadView, spare: number): string[] {
   if (!words?.trim() || view.change !== null || view.fix !== null) return []
   const heading = [
     '',
-    'What they first wrote, in their words. Where the plan differs, the plan wins:',
+    'What they first wrote, in their words. Where the plan differs, the plan wins, and what the plan leaves out was left out on purpose:',
   ]
   const left = spare - lengthOf(heading) - 1
   if (isCapable(view) || words.length <= Math.min(THEIR_ROOM, left))

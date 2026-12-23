@@ -13,6 +13,7 @@ import {
 import { WHAT_WE_KNOW } from './asking.js'
 import {
   HONEST_WHO_GETS_IN,
+  PLAN_PROMPT,
   planMarkdown,
   readPlanMarkdown,
   ROWS,
@@ -92,6 +93,7 @@ describe('writeChange', () => {
     expect(change).toEqual({
       ...ANSWER,
       changed: ['studentsSee', 'youSee'],
+      detailChanged: true,
     })
     const [system, user] = model.calls[0]!.messages
     expect(system?.content).toBe(CHANGE_PROMPT)
@@ -817,6 +819,49 @@ describe('a change’s detail', () => {
     expect((await writeChange(twice, given)).detail).toBe(slipped.detail)
   })
 
+  it('ordinary words that are machinery only in a row ask nothing in the detail', async () => {
+    const detail =
+      'For instance, each production has its own cast list. We keep a calm environment: a healthy snack, a weekly digest, a container garden, staging notes.'
+    const model = scripted({ change: [{ ...ANSWER, detail }] })
+    expect((await writeChange(model, given)).detail).toBe(detail)
+    expect(model.calls).toHaveLength(1)
+  })
+
+  it.each([
+    'Set in the YAML.',
+    'It stops with exit code 1.',
+    'Its sha256 is kept.',
+    'After provisioning, it opens.',
+    'Read from the environment variables.',
+    'Kept in the production database.',
+  ])('one that can only be machinery asks once more: "%s"', async (detail) => {
+    const model = scripted({ change: [{ ...ANSWER, detail }, ANSWER] })
+    await writeChange(model, given)
+    expect(model.calls).toHaveLength(2)
+  })
+
+  it('where the present plan has none, only what this change makes true is asked for, and kept', async () => {
+    expect(CHANGE_PROMPT).toContain(
+      'where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app',
+    )
+    const model = scripted({ change: [ANSWER] })
+    const change = await writeChange(model, INPUT)
+    expect(change.detail).toBe(ANSWER.detail)
+    expect(model.calls[0]!.messages[1]!.content).not.toContain('"detail"')
+    const read = readPlanMarkdown(INPUT.currentText)
+    const file = changedPlanMarkdown('X', read, change, {}, { at: 'a', words: 'b' })
+    expect(file.endsWith(`## In detail\n\n${ANSWER.detail}\n`)).toBe(true)
+  })
+
+  it('whether it changed is kept, for the lead', async () => {
+    const kept = async (detail: string, input: ChangeInput) =>
+      (await writeChange(scripted({ change: [{ ...ANSWER, detail }] }), input))
+        .detailChanged
+    expect(await kept(ANSWER.detail, given)).toBe(true)
+    expect(await kept(ANSWER.detail, INPUT)).toBe(true)
+    expect(await kept(`${OLD}\n`, given)).toBeUndefined()
+  })
+
   it('a name the draft printed, only in the detail, is asked about once more', async () => {
     const slipped = { ...ANSWER, detail: 'We fix getCourseCode.' }
     const model = scripted({ change: [slipped, ANSWER] })
@@ -829,7 +874,7 @@ describe('a change’s detail', () => {
 
   it.each([
     ['a row', { youSee: 'The staging list.' }],
-    ['the detail', { detail: 'The staging list.' }],
+    ['the detail', { detail: 'The staging server.' }],
   ])('a word %s already held, kept, asks nothing', async (_, held) => {
     const model = scripted({ change: [{ ...ANSWER, ...held }] })
     await writeChange(model, { ...given, current: { ...current, ...held } })
@@ -847,7 +892,6 @@ describe('a change’s detail', () => {
 describe('PIECES (better apps, Task 7)', () => {
   const PIECES = {
     offered: [{ name: 'live', description: 'Everybody sees a change as it happens.' }],
-    without: [],
   }
   const LIST: Story[] = [
     {
@@ -879,17 +923,6 @@ describe('PIECES (better apps, Task 7)', () => {
       expect(m.prompt(1)).not.toMatch(/pieces/i)
     },
   )
-
-  it('an app that cannot be given it: the change is planned without, and says plainly what we can’t do yet', async () => {
-    const m = shaped({ change: [ANSWER] })
-    await writeChange(m.model, {
-      ...INPUT,
-      pieces: { offered: [], without: PIECES.offered },
-    })
-    expect(m.prompt()).toMatch(
-      /cannot be given[^\n]*"assumed"[^\n]*can't do yet:\n- Everybody/,
-    )
-  })
 })
 
 describe('whether students must sign in, on a change', () => {
@@ -940,34 +973,56 @@ describe('whether students sign in, as last agreed', () => {
     await writeChange(model, INPUT)
     expect(model.calls[0]!.messages[1]!.content).not.toContain('studentsSignIn')
   })
+})
 
-  it('is dropped where the change’s Who gets in was rewritten', async () => {
-    const whoGetsIn =
-      'Students join with a code, without signing in. Only your class gets the code.'
-    const model = scripted({
-      change: [{ ...ANSWER, whoGetsIn, studentsSignIn: false }],
+describe('Who gets in, where students need not sign in', () => {
+  const OPEN = "Anyone with the link can use it. We can't limit it to your class yet."
+
+  it.each([
+    'Students join with a code, without signing in. Only your class gets the code.',
+    HONEST_WHO_GETS_IN,
+    HONEST_WHO_GETS_IN.replace("'", '’'),
+  ])('"%s" becomes Rich’s sentence, and that they need not is kept', async (row) => {
+    const answer = { ...ANSWER, whoGetsIn: row, studentsSignIn: false }
+    const change = await writeChange(scripted({ change: [answer] }), INPUT)
+    expect(change).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
+    // Kept again by the next change, and not marked.
+    const current = { ...CURRENT, whoGetsIn: OPEN }
+    const next = await writeChange(
+      scripted({ change: [{ ...answer, whoGetsIn: OPEN }] }),
+      {
+        ...INPUT,
+        current,
+      },
+    )
+    expect(next).toMatchObject({ whoGetsIn: OPEN, studentsSignIn: false })
+    expect(next.changed).not.toContain('whoGetsIn')
+  })
+
+  it('where they do, the honest sentence is kept', async () => {
+    const answer = { ...ANSWER, whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true }
+    expect(await writeChange(scripted({ change: [answer] }), INPUT)).toMatchObject({
+      whoGetsIn: HONEST_WHO_GETS_IN,
+      studentsSignIn: true,
     })
-    const change = await writeChange(model, INPUT)
-    expect(change.whoGetsIn).toBe(HONEST_WHO_GETS_IN)
-    expect(change).not.toHaveProperty('studentsSignIn')
+  })
+
+  it('the change planner is told, as the first is, who signs in and who need not', () => {
+    const line = PLAN_PROMPT.split('\n').find((said) => said.startsWith('Who gets in:'))!
+    expect(line).toContain('say who signs in and who need not')
+    expect(CHANGE_PROMPT.split('\n')).toContain(line)
   })
 })
 
-describe('the honest sentence, written or kept by the change planner', () => {
-  it.each([HONEST_WHO_GETS_IN, ` ${HONEST_WHO_GETS_IN.replace('. ', '.  ')} `])(
-    'drops that students need not sign in: "%s"',
-    async (whoGetsIn) => {
-      const model = scripted({
-        change: [{ ...ANSWER, whoGetsIn, studentsSignIn: false }],
-      })
-      expect(await writeChange(model, INPUT)).not.toHaveProperty('studentsSignIn')
-    },
-  )
+describe('an owner of an app with sign-in installed', () => {
+  const SAID =
+    'We can\'t take an owner off this app yet; a helper, we can. If they ask for that, promise it in no part, plan the rest, and say in "assumed", in plain words, that we can\'t do it yet.'
 
-  it('keeps that they do', async () => {
-    const model = scripted({
-      change: [{ ...ANSWER, whoGetsIn: HONEST_WHO_GETS_IN, studentsSignIn: true }],
-    })
-    expect((await writeChange(model, INPUT)).studentsSignIn).toBe(true)
+  it('cannot be taken off yet: its planner is told so, and any other is told nothing', async () => {
+    const model = scripted({ change: [ANSWER, ANSWER] })
+    await writeChange(model, { ...INPUT, signin: true })
+    await writeChange(model, INPUT)
+    expect(model.calls[0]!.messages[1]!.content).toContain(SAID)
+    expect(model.calls[1]!.messages[1]!.content).not.toMatch(/owner/)
   })
 })

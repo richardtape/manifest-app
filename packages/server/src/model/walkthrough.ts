@@ -229,7 +229,10 @@ function change(user: string): unknown {
     ai: current.ai,
     assumed: current.assumed,
     onlyYouKnow: [],
-    detail: `${current.detail ?? PLAN.detail}\n\n### What you asked for\n\n${words}`,
+    // Of an app whose plan has none, only what they asked for.
+    detail: [current.detail, `### What you asked for\n\n${words}`]
+      .filter((part) => part !== undefined)
+      .join('\n\n'),
     title,
   }
 }

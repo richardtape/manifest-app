@@ -21,6 +21,8 @@ import type { DraftOutput } from '../platform/instances.js'
 import {
   filesOf,
   packageFrom,
+  packagesOf,
+  SIGNIN_PACKAGE,
   stateOfText,
   withAll,
   withGuides,
@@ -258,12 +260,12 @@ export function registerPlan(
       return NO_PIECES
     }
     const state = stateOfText(piece, await packageFile())
+    // An app that can take none is planned and built as it was before there were any.
+    if (state === 'other')
+      console.warn(`We planned without a piece this app cannot be given: ${piece.name}`)
+    if (state !== 'plain') return NO_PIECES
     // Its name and what it is for, and nothing else of it: the rest never reaches a planner.
-    const known = [{ name: piece.name, description: piece.description }]
-    return {
-      offered: state === 'plain' ? known : [],
-      without: state === 'other' ? known : [],
-    }
+    return { offered: [{ name: piece.name, description: piece.description }] }
   }
 
   /** The package files of what the plan named, for the app as it is now; none when it has it already. */
@@ -516,6 +518,10 @@ export function registerPlan(
         piece.kind === 'first' || installed.length === 0
           ? withAll(pack, installed)
           : withGuides(pack, installed, packageFrom(await packageFile()))
+      const signin =
+        piece.kind === 'change' &&
+        installed.length > 0 &&
+        packagesOf(packageFrom(await packageFile())).includes(SIGNIN_PACKAGE)
       // A fix of ours never gives an app more than it had.
       const pieces =
         piece.kind === 'fix' ? NO_PIECES : await piecesFor(packageFile, optional)
@@ -536,8 +542,9 @@ export function registerPlan(
             : null
         begin()
         const read = text === null ? null : readPlanMarkdown(text)
-        // The file never says whether students sign in: the plan last agreed here does, if any.
-        const agreed = store.agreedPlanOn(project.id, conversation.personId) as
+        // The file never says whether students sign in: the plan last agreed on the app does, if
+        // any, whoever agreed to it, as the file is everybody's.
+        const agreed = store.agreedPlanOn(project.id, null) as
           { studentsSignIn?: unknown } | undefined
         const signIn = agreed?.studentsSignIn
         const change = await spending(token, () =>
@@ -548,6 +555,7 @@ export function registerPlan(
             asked: piece.asked,
             ...(typeof signIn === 'boolean' ? { studentsSignIn: signIn } : {}),
             knowledge: knowledgePack,
+            signin,
             pieces,
             stories: list?.stories ?? null,
             since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
@@ -587,15 +595,13 @@ export function registerPlan(
           stories: agreed,
           ...(intake.understood === null ? {} : { audience: intake.understood.audience }),
           cannot: [...cannot],
-          ...(agreed !== null
-            ? {}
-            : {
-                said: {
-                  lines: talk.kept.map(({ text }) => text),
-                  removed: talk.removed,
-                  wrong: talk.wrong,
-                },
-              }),
+          // What they took out is theirs whether or not they agreed to the rest: their first words,
+          // given whole, still ask for it. An agreed list holds the other two already.
+          said: {
+            lines: agreed === null ? talk.kept.map(({ text }) => text) : [],
+            removed: talk.removed,
+            wrong: agreed === null ? talk.wrong : [],
+          },
           ...(previous !== null && correction !== undefined
             ? { previous: previous.plan, correction }
             : {}),

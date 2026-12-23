@@ -225,7 +225,7 @@ export function planOf(
     : null
 }
 
-/** The latest plan as the page is sent it: never the pieces it names, which are our server's. */
+/** The latest plan as the page is sent it: never the pieces it names, nor the lead's mark, which are our server's. */
 export function shownPlanOf(
   store: Store,
   conversationId: string,
@@ -234,6 +234,7 @@ export function shownPlanOf(
   if (latest === null) return null
   const plan = { ...latest.plan }
   delete plan.pieces
+  delete plan.detailChanged
   return { ...latest, plan }
 }
 

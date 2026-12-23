@@ -886,6 +886,9 @@ describe('the plan agreed on an app (F5 Task 9, the hand-over)', () => {
     store.savePlan(bobs.id, plan('bob'))
     agree(store, bobs.id, 1)
     expect(store.agreedPlanOn(PROJECT, ALICE.id)).toBeUndefined()
+    // Anybody's, when nobody is named: our server's own question, never a page's.
+    expect(store.agreedPlanOn(PROJECT, null)).toEqual(plan('bob'))
+    expect(store.agreedPlanOn(OTHER, null)).toBeUndefined()
     const elsewhere = onApp(store, ALICE.id, OTHER)
     store.savePlan(elsewhere.id, plan('elsewhere'))
     agree(store, elsewhere.id, 1)

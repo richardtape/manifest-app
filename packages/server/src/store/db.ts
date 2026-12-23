@@ -374,14 +374,14 @@ export function openStore(file: string): Store {
            join conversations on conversations.id = messages.conversation_id
            join plans on plans.conversation_id = messages.conversation_id
              and plans.version = json_extract(messages.body, '$.version')
-           where conversations.project_id = ? and conversations.person_id = ?
+           where conversations.project_id = ? and (? is null or conversations.person_id = ?)
              and json_extract(messages.body, '$.kind') = 'agreed'
              and (? is null or messages.at <= ?)
            order by messages.at desc, conversations.created_at desc, conversations.rowid desc,
              messages.seq desc
            limit 1`,
         )
-        .get(projectId, personId, before ?? null, before ?? null) as
+        .get(projectId, personId, personId, before ?? null, before ?? null) as
         { body: string } | undefined
       return row === undefined ? undefined : JSON.parse(row.body)
     },

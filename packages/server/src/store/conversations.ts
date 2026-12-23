@@ -159,10 +159,15 @@ export interface Store
   ): { version: number; plan: unknown; by: PlanBy } | undefined
   /**
    * THE PLAN AGREED ON AN APP (F5 Task 9): the version the person's latest *Yes* named, on any of
-   * their conversations on it (a first build's, or a change's since). Theirs alone. `before` (an
+   * their conversations on it (a first build's, or a change's since). Theirs alone, or anybody's
+   * where `personId` is null: for our server's own use, never to be shown. `before` (an
    * ISO moment, as `toISOString` writes one) keeps to the agreements made at or before it.
    */
-  agreedPlanOn(projectId: string, personId: string, before?: string): unknown | undefined
+  agreedPlanOn(
+    projectId: string,
+    personId: string | null,
+    before?: string,
+  ): unknown | undefined
   /** False, and nothing written, when the reference is already recorded. */
   recordProblem(problem: Problem): boolean
   /** F3 Decision 10: a round's run, saved after every move. A second save replaces the first. */
