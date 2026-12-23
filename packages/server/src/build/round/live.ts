@@ -53,6 +53,8 @@ export interface Live {
   slug: string
   /** The builder's work, open from the leg's first writing to the leg's end. */
   working: Working | null
+  /** Whether this leg's desk still takes anything: see `Working.close`. Null until one is lent. */
+  lent: { shut: 'closing' | 'closed' | null } | null
   /** The builder's own, between legs (`Desk.memory`): never stored. */
   memory: unknown
   /** Somebody else changed the app since the builder was last told. */
@@ -104,6 +106,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     staffFile: null,
     slug: '',
     working: null,
+    lent: null,
     memory: undefined,
     moved: false,
     plan: '',

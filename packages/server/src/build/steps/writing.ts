@@ -5,7 +5,7 @@ import { heardIn } from '../../api/round-state.js'
 import type { Builder, Working } from '../../builders/builder.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import { said, type desks } from '../desk.js'
+import { heardOf, said, type desks } from '../desk.js'
 import { TRIES, type failures } from '../failures.js'
 import type { Rounding } from '../round/context.js'
 import { needs, STOPPED, type Outcome } from '../round/endings.js'
@@ -53,12 +53,14 @@ export function writingStep(
         report: d.unfixed ?? null,
         failures: d.failures,
       })
+      // Whatever it answered: nothing of a builder's is acted on after Stop.
+      if (live.stopped) return STOPPED
       switch (went.kind) {
         case 'done':
           // Nothing was written for it to be done with: never built, and never said.
           if (!d.landed) return needs({ kind: 'moves' }, 'ROUND_MOVES')
           said(live, went)
-          d.heard = went.heard
+          d.heard = heardOf(store, live, went.heard)
           d.failures = []
           await noteTheirWords(live, live.working)
           return next(live, 'holds')
@@ -86,12 +88,17 @@ export function writingStep(
 
   /** The leg is over, however it ended: its ending is never lost to a builder that could not close. */
   async function close(live: Live) {
-    const working = live.working
+    const { working, lent } = live
     live.working = null
+    live.lent = null
+    // Two moments: no save lands during a slow close, and a builder may keep its state as it closes.
+    if (lent !== null) lent.shut = 'closing'
     try {
       await working?.close()
     } catch (error) {
       console.error(error)
+    } finally {
+      if (lent !== null) lent.shut = 'closed'
     }
   }
 

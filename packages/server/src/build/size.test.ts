@@ -24,24 +24,17 @@ const testsIn = (...folders: string[]) =>
 const linesOf = (file: string) =>
   readFileSync(SOURCE + file, 'utf8').split('\n').length - 1
 
-/** A static `import` or `export … from` a relative path: `type`, its names in braces, the path. */
+/**
+ * A static `import` or `export … from` a relative path: `type`, and the path. Only a whole statement
+ * of types is dropped as it is compiled (`verbatimModuleSyntax`): `import { type A }` loads the file.
+ */
 const FROM =
-  /^(?:import|export)\s+(type\s+)?(?:[\w$\s,*]*(\{[^}]*\})?\s*from\s+)?'(\.[^']+)'/gm
-/** Every name in the braces is a type, and there is no name outside them. */
-const typesAlone = (statement: string, names: string | undefined) =>
-  names !== undefined &&
-  /^(?:import|export)\s*\{/.test(statement) &&
-  names
-    .slice(1, -1)
-    .split(',')
-    .map((name) => name.trim())
-    .filter((name) => name !== '')
-    .every((name) => name.startsWith('type '))
-/** The files this one loads by a relative path, wherever they are: none for a type's sake alone. */
+  /^(?:import|export)\s+(type\s+)?(?:[\w$\s,*]*(?:\{[^}]*\})?\s*from\s+)?'(\.[^']+)'/gm
+/** The files this one loads by a relative path, wherever they are: none by `import type`. */
 const loadedBy = (file: string) =>
   [...readFileSync(SOURCE + file, 'utf8').matchAll(FROM)]
-    .filter(([statement, type, names]) => !type && !typesAlone(statement, names))
-    .map(([, , , path]) => join(dirname(file), path!.replace(/\.js$/, '.ts')))
+    .filter(([, type]) => !type)
+    .map(([, , path]) => join(dirname(file), path!.replace(/\.js$/, '.ts')))
     .filter((loaded) => loaded.endsWith('.ts') && existsSync(SOURCE + loaded))
 /** The shortest way from a file back to itself, each file loading the next; null when there is none. */
 const cycleOf = (file: string) => {

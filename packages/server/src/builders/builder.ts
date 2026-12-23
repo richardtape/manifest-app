@@ -45,8 +45,8 @@ export interface Working {
    * The app is not at the commit you knew: no file you read or wrote is sure to be as it was.
    * Somebody else changed it, or a save of ours landed and its answer was lost. `desk.base()` and
    * `desk.paths()` are already the new ones: bring the new files in at the next `go`.
-   * After a restart of our server nobody can say whether it changed, so a builder that keeps files of
-   * its own compares their commit with `base()`.
+   * After a restart of our server, or a Stop, nobody can say whether it changed: the round is forgotten
+   * at both. So a builder that keeps files of its own compares their commit with `base()`.
    */
   forget(): void
   /**
@@ -58,6 +58,9 @@ export interface Working {
    * Lets go of what this leg held. The next leg opens again, with the same `desk.memory()`. The
    * person waits while it does: they are told how the leg ended only after it. What it throws is
    * logged, and changes nothing.
+   * The desk shuts in two moments. From when this is called, `save`, `ask` and `say` are refused, so
+   * finish or give up a save before the `go` ends; `keep`, `remember` and `trace` still work, to keep
+   * your state as you close. Once it has returned, or thrown, those do nothing either.
    */
   close(): Promise<void>
 }
@@ -78,7 +81,7 @@ export type Went =
    * What was asked is saved. With nothing landed (`Standing.landed`) it is taken as `limit`.
    * `line` says it is written. `account` is the one sentence for *What changed*. `cannot` is what
    * they asked for that we cannot do, in their words, or null. `heard` is how many of
-   * `desk.messages()` you had read: the rest bring another `go`.
+   * `desk.messages()` you had read: the rest bring another `go`. It is taken as `Kept.heard` is.
    * The person reads the first three as they are, so check each with `saidRefused`
    * (build/checks/words.ts). The round does too: a refused line is not shown, a refused account gives
    * way to your last commit's, and a refused `cannot` is dropped.
@@ -169,7 +172,10 @@ export interface Kept {
   last: { kind: string; report: string } | null
   /** The same refusal again and again. The round clears it whenever the work starts afresh. */
   sameRefusal: { reason: string; count: number } | null
-  /** How many of `desk.messages()` you have read. */
+  /**
+   * How many of `desk.messages()` you have read. Never taken as more than there are, nor as fewer
+   * than you had read.
+   */
   heard: number
 }
 
@@ -204,7 +210,10 @@ export interface Standing {
 /**
  * WHAT OUR SERVER LENDS A BUILDER while it works, and its only way to the app and to the person. It
  * holds no token, no session's id and no secret's value: the model's key is the one credential here.
- * It is this leg's: use nothing of it after `close`.
+ * It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
+ * refused (`save` with the code `CLOSED`) and `say` shows nothing and answers null; once it has
+ * returned, `keep`, `remember` and `trace` do nothing. So it is too when `open` threw. A commit already
+ * sent to the platform finishes.
  */
 export interface Desk {
   /** The run's id: names your trace rows, and anything of yours that outlives a leg. */

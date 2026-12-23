@@ -265,6 +265,90 @@ describe('a round, whoever its builder is', () => {
   })
 })
 
+describe('what it answers after Stop, and how much of theirs it says it read', () => {
+  it.each([
+    ['done', finished({ line: 'All of it is written.', heard: 1 })],
+    ['limit', { kind: 'limit', reason: 'no line' }],
+  ] as const)('%s, answered after Stop, is not acted on', async (_, went) => {
+    const { builder, did } = pretend(async ({ desk }) => {
+      await saves(desk, PAGES)
+      await until(
+        () => desk.stopped(),
+        () => 'not stopped',
+      )
+      return went
+    })
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      builder,
+      files: { 'docs/plan.md': TREE_PLAN },
+    })
+    await until(
+      () => h.commits.length === 1,
+      () => h.did,
+    )
+    h.rounds.message(conversation, 'And the count, please.')
+    h.rounds.stop(conversation)
+    await until(
+      () => !h.hub.busy(id),
+      () => did,
+    )
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+    expect(h.commits.map((c) => c.changes)).toEqual([[PAGES]])
+    expect(viewOf(h, id)).toMatchObject({
+      status: 'stopped',
+      line: SAID.line,
+      needs: null,
+      messageWaiting: true,
+    })
+    expect(JSON.parse(dumpAll(h.file)['problems'] ?? '[]')).toEqual([])
+  })
+
+  it('done with more read than there is: a later message still starts another go', async () => {
+    const { builder, turns } = pretend(async ({ turn, desk }) => {
+      await saves(desk, write('public/weeks.html', `${PAGE}${turn}`))
+      return finished({ heard: 99 })
+    })
+    const { h, id, conversation } = await startedRound({ script: {}, builder })
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    expect(h.store.latestRun(id)?.detail?.heard).toBe(0)
+    h.rounds.message(conversation, 'And the count, please.')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await until(
+      () => h.started.length === 2,
+      () => h.did,
+    )
+    h.emit('build.succeeded', { buildId: 'build-2' })
+    await untilStatus(h, id, 'done')
+    expect(turns).toHaveLength(2)
+    expect(h.store.latestRun(id)?.detail?.heard).toBe(1)
+  })
+
+  it('done with fewer read than it had: what it read stays read', async () => {
+    const { builder, turns } = pretend(async ({ desk }) => {
+      await until(
+        () => desk.messages().length === 1,
+        () => 'no message',
+      )
+      await saves(desk, PAGES)
+      desk.keep({ ...desk.kept(), heard: 1 })
+      return finished({ heard: 0 })
+    })
+    const { h, id, conversation } = await startedRound({
+      script: {},
+      builder,
+      autoBuild: true,
+    })
+    h.rounds.message(conversation, 'And the count, please.')
+    await untilStatus(h, id, 'done')
+    expect(turns).toHaveLength(1)
+    expect(h.store.latestRun(id)?.detail?.heard).toBe(1)
+  })
+})
+
 describe('its answer, while it closes', () => {
   const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
   /** It asks once, waits, and takes 100 ms to close. */

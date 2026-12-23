@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Desk, Saved } from '../builders/builder.js'
+import type { Builder, Desk, Saved } from '../builders/builder.js'
+import { ModelError } from '../model/client.js'
 import { packageWith } from '../platform/optional.testing.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { Change } from '../platform/source.js'
@@ -12,6 +13,7 @@ import {
   PAGE,
   TOKEN,
   startedRound,
+  held,
   until,
   untilStatus,
   viewOf,
@@ -287,6 +289,32 @@ describe('what a builder keeps', () => {
     })
   })
 
+  it('how much of theirs it read is never more than there is, nor less than it was', async () => {
+    const heard: number[] = []
+    const written = held<void>()
+    const { builder } = pretend(async ({ desk }) => {
+      const keeps = (n: number) => {
+        desk.keep({ ...desk.kept(), heard: n })
+        heard.push(desk.kept().heard)
+      }
+      keeps(5)
+      await written.promise
+      for (const n of [1, 0, 5, 1]) keeps(n)
+      return { kind: 'limit', reason: null }
+    })
+    const { h, id, conversation } = await startedRound({ script: {}, builder })
+    await until(
+      () => heard.length === 1,
+      () => heard,
+    )
+    for (const words of ['And the count.', 'And the week.'])
+      h.rounds.message(conversation, words)
+    written.resolve()
+    await untilStatus(h, id, 'needs-you')
+    expect(heard).toEqual([0, 1, 1, 2, 2])
+    expect(h.store.latestRun(id)?.detail?.heard).toBe(2)
+  })
+
   it('what it remembers is there after a pause and a Carry on, is gone after a Stop, and is never stored', async () => {
     const found: unknown[] = []
     const { builder } = pretend(({ turn, desk }) => {
@@ -444,6 +472,120 @@ describe('after Stop', () => {
       status: 'stopped',
       detail: { landed: true },
     })
+  })
+})
+
+describe('once the leg closes', () => {
+  const CLOSED = expect.stringContaining('closed')
+  const KEPT = { moves: 7, last: null, sameRefusal: null, heard: 0 }
+
+  it('from the moment close is called nothing is saved, asked or said; what it keeps and remembers is taken', async () => {
+    const answers: unknown[] = []
+    let desk: Desk | undefined
+    const { builder } = pretend(
+      (turn) => {
+        desk = turn.desk
+        return { kind: 'limit', reason: null }
+      },
+      {
+        close: async () => {
+          answers.push(await saves(desk!, PAGES))
+          answers.push(desk!.ask('Who marks them?', null, null), desk!.asked())
+          answers.push(desk!.say('Making the page your students see.'))
+          desk!.keep(KEPT)
+          desk!.remember('mine')
+        },
+      },
+    )
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'needs-you')
+    expect(answers).toEqual([
+      { refused: CLOSED, code: 'CLOSED' },
+      { refused: CLOSED },
+      [],
+      null,
+    ])
+    expect(h.attempts).toEqual([])
+    expect(viewOf(h, id)).toMatchObject({ line: null, questions: [] })
+    expect(h.store.latestRun(id)?.moves).toBe(7)
+    expect(desk!.memory()).toBe('mine')
+  })
+
+  it.each([
+    ['closed', false],
+    ['would not open', true],
+  ])(
+    'after a leg that %s, nothing of its desk is written, stored or sent, in the next leg too',
+    async (_, throws) => {
+      const desks: Desk[] = []
+      const going = held<void>()
+      const builder: Builder = {
+        name: 'late',
+        open(_job, desk) {
+          desks.push(desk)
+          if (desks.length === 1) desk.remember('mine')
+          if (throws && desks.length === 1) throw new ModelError('MODEL_STALLED')
+          return {
+            async go() {
+              if (desks.length === 2) await going.promise
+              return { kind: 'limit', reason: null }
+            },
+            forget: () => undefined,
+            agreed: () => undefined,
+            close: async () => undefined,
+          }
+        },
+      }
+      const { h, id } = await startedRound({ script: {}, builder })
+      const late = async () => {
+        const before = [dumpAll(h.file), h.frames.length]
+        const [desk] = desks
+        expect(await saves(desk!, PAGES)).toEqual({ refused: CLOSED, code: 'CLOSED' })
+        expect(desk!.ask('Who marks them?', null, null)).toEqual({ refused: CLOSED })
+        expect(desk!.say('Making the page your students see.')).toBeNull()
+        desk!.keep(KEPT)
+        desk!.remember('theirs')
+        desk!.trace({ kind: 'move', move: 'read', verdict: 'ran' })
+        expect(desk!.memory()).toBe('mine')
+        expect(desk!.kept().moves).toBe(0)
+        expect([dumpAll(h.file), h.frames.length]).toEqual(before)
+        expect(h.attempts).toEqual([])
+      }
+      await untilStatus(h, id, 'needs-you')
+      await late()
+      h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+      await until(
+        () => desks.length === 2,
+        () => desks.length,
+      )
+      await late()
+      expect(desks[1]!.say('Making the page your students see.')).toBeNull()
+      expect(viewOf(h, id)?.line).toBe('Making the page your students see.')
+      going.resolve()
+      await untilStatus(h, id, 'needs-you')
+    },
+  )
+
+  it('a save still being checked as the leg closes is never sent', async () => {
+    const reading = held<void>()
+    let late: Promise<Saved> | undefined
+    const { builder } = pretend(({ desk }) => {
+      const read = desk.instructor
+      desk.instructor = async () => {
+        await reading.promise
+        return read()
+      }
+      late = saves(
+        desk,
+        write('config/staff.json', '{"puids":["ins000001"],"emails":[]}'),
+      )
+      return { kind: 'limit', reason: null }
+    })
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'needs-you')
+    reading.resolve()
+    expect(await late).toEqual({ refused: CLOSED, code: 'CLOSED' })
+    expect(h.attempts).toEqual([])
   })
 })
 

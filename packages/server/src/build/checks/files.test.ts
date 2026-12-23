@@ -3,7 +3,7 @@ import type { Change } from '../../platform/source.js'
 import { filesRefused, nameRefused } from './files.js'
 
 /**
- * F3 TASK 6: THE LEAD'S GUARDS (Review Focus 1). A move the lead proposes that would harm the
+ * F3 TASK 6: THE GUARDS (Review Focus 1). A move the lead proposes that would harm the
  * app, or say machinery to the person, is sent back with its reason before any request is made.
  * Each harm is its own case.
  */

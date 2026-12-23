@@ -4,6 +4,7 @@ import { unionOf } from '../api/sensitive.js'
 import type { Desk, Saved } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Committed, Sent, Source } from '../platform/source.js'
+import type { Store } from '../store/db.js'
 import { filesRefused, nameRefused, parsed } from './checks/files.js'
 import {
   newStaff,
@@ -33,6 +34,7 @@ const ANSWERABLE: Record<string, string> = {
 }
 
 const STOPPED = 'they stopped the work: start nothing more, and end it here'
+const CLOSED = 'this part of the work has closed: nothing more of it is taken'
 
 /** What a round lends its builder, whichever it is (`Desk`), and the source its commits go through. */
 export function desks(
@@ -126,6 +128,9 @@ export function desks(
     const d = detail(live)
     const from = tracedSource(live)
     const { token, projectId } = live
+    /** This leg's own: the next one's desk is another, and this one stays shut. */
+    const lent: NonNullable<Live['lent']> = { shut: null }
+    live.lent = lent
 
     /** What a commit refused, or not known to have landed, comes to; anything else is thrown. */
     function notMade(error: unknown, changes: Change[], account: string): Saved {
@@ -175,6 +180,7 @@ export function desks(
         (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
 
       async save(changes, { message, line, account }) {
+        if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
         const why = desk.check(changes, { line, account })
         if (why !== null) return { refused: why, code: why }
@@ -189,6 +195,8 @@ export function desks(
           instructor: () => desk.instructor(),
         })
         if (owners !== null) return { refused: owners, code: owners }
+        // The leg may have closed while we asked.
+        if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         let made: Committed
         try {
           made = await from.commit(token, projectId, {
@@ -205,8 +213,8 @@ export function desks(
       },
 
       say(line) {
-        // Stopped: what they read is that it stopped, and nothing more is said.
-        if (live.stopped) return null
+        // Stopped: what they read is that it stopped, and nothing more is said. Closed: how it ended.
+        if (live.stopped || lent.shut !== null) return null
         const why = saidRefused('line', line)
         if (why === null) {
           d.line = line
@@ -215,7 +223,12 @@ export function desks(
         return why
       },
       ask(ask, fallback, secret) {
-        const refused = live.stopped ? STOPPED : askRefused(ask, fallback, secret)
+        const refused =
+          lent.shut !== null
+            ? CLOSED
+            : live.stopped
+              ? STOPPED
+              : askRefused(ask, fallback, secret)
         if (refused !== null) return { refused }
         const goOnWith = secret === null ? fallback : null
         store.addQuestion({
@@ -264,29 +277,43 @@ export function desks(
         heard: d.heard,
       }),
       keep(kept, done) {
+        if (lent.shut === 'closed') return
         live.run.moves = kept.moves
         live.run.last = kept.last
         live.run.sameRefusal = kept.sameRefusal
-        d.heard = kept.heard
+        d.heard = heardOf(store, live, kept.heard)
         // Nothing landed is nothing done, as the round takes `Went`'s.
         if (done !== undefined && d.landed) said(live, done)
         save(live)
       },
       memory: () => live.memory,
-      remember: (what) => void (live.memory = what),
+      remember(what) {
+        if (lent.shut !== 'closed') live.memory = what
+      },
 
       get model() {
         if (live.session === null) throw new Error('the model session has ended')
         const { key, baseUrl, model: client } = live.session
         return { name: live.run.model ?? '', key, baseUrl, client }
       },
-      trace: (entry) => traced(live, entry),
+      trace(entry) {
+        if (lent.shut !== 'closed') traced(live, entry)
+      },
       stopped: () => live.stopped,
     }
     return desk
   }
 
   return { tracedSource, deskFor }
+}
+
+/**
+ * How many of their words a builder says it has read: never more than there are, or the next would
+ * count as read before it came; and never fewer than it had read.
+ */
+export function heardOf(store: Store, live: Live, heard: number): number {
+  const there = heardIn(store, live.conversation.id, live.run.round).length
+  return Math.max(detail(live).heard, Math.min(heard, there))
 }
 
 /**
