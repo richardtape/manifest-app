@@ -73,9 +73,18 @@ export const thousands = (n: number) => n.toLocaleString('en-CA')
 const TEAM = 'You are one of a team, and you always speak as "we".'
 const PLAINLY = 'Never use technical words: say what people see and do.'
 
+/**
+ * A RULE ABOUT NAMES OR PRIVACY STANDS ALONE (Rich, 2026-12-23): taking out "Hide an unsuitable
+ * response …, where names are never shown" took the rule out with the feature, and nobody was told.
+ * In the words of everyone who writes a line of the list.
+ */
+export const RULES_ALONE =
+  'A rule about names, or about what stays private and from whom, is always a line of its own, never part of a line about something else: "Nobody sees who added a song." So when what somebody can do is taken out, the rule stays.'
+
 export const STORIES_PROMPT = [
   TEAM,
   'Write what people will be able to do in this app, as lines the instructor will check: as few as say what they asked, usually six or seven, and more only when what they wrote needs it. Never pad. Each line is one thing somebody could watch happen, in one plain sentence, usually of 25 words or fewer: "Add one song to the class playlist." Say who sees what and when wherever it matters, and what somebody is told when they cannot do something. Put it under students, you (the instructor), or edges, for when something is late, done twice, full, cancelled or changed. Cover everything they told us. In "from", copy the few words of theirs it comes from, exactly; when it is our guess, or a question they left to us, answer null. If an answer of theirs goes against what they wrote at first, follow the answer, and copy the earlier words into "instead". Never add a feature they did not ask for, and never promise anything we cannot do.',
+  RULES_ALONE,
   WHAT_WE_KNOW,
   PLAINLY,
 ].join('\n')
@@ -85,6 +94,7 @@ export const REVISE_PROMPT = [
   TEAM,
   'The lines marked as theirs are what they want, exactly as they wrote them: never change one. In "changes", answer only what must change in the other lines so that none goes against theirs: the line by its id with its new words, or null words to take it out. Add a line, with a null id, only when one of theirs cannot happen without it. Most edits change nothing else: then answer no changes.',
   'Each line is one thing somebody could watch happen, in one plain sentence, usually of 25 words or fewer.',
+  RULES_ALONE,
   'In "cannot", give each line of theirs that asks for something we cannot do, by its id, and what that is in a few words that finish the sentence "One thing we can\'t do yet: ". Leave it empty when there is nothing.',
   WHAT_WE_KNOW,
   PLAINLY,

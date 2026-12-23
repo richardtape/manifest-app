@@ -4,6 +4,7 @@ import { alreadyKnown, WHAT_WE_KNOW } from './asking.js'
 import {
   applyChanges,
   changesRefused,
+  RULES_ALONE,
   storiesMarkdown,
   thousands,
   Story,
@@ -191,6 +192,7 @@ export const PLAN_FROM_LIST_PROMPT = [
   'You are given what we agreed the app does, line by line. Never say anything that goes against a line. Ask nothing: put what is still undecided in assumed.',
   `In "assumed", say what we assumed that no line says, ${ASSUMED_FEW}.`,
   'In "storyChanges", answer nothing, unless they correct the plan. Then give each line their correction alters, by its id with its new words, or null words to take it out, and each line it adds, with a null id; leave every other line alone. Never write a line\'s id anywhere else.',
+  RULES_ALONE,
   ...PLAN_KEEPS,
 ].join('\n')
 
