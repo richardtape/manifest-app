@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: written 2026-12-22 for Rich to hand on. The order is agreed with him (his message of that afternoon). Corrected to his answers that evening: live updates only where an app needs them, components in plain web components with a plan of their own, and a comparison of three apps. The decisions below are NOT yet his: put them to him first, one at a time.**
+> **Status: written 2026-12-22 for Rich to hand on. The order is agreed with him (his message of that afternoon). Corrected to his answers that evening: live updates only where an app needs them, components in plain web components with a plan of their own, and a comparison of three apps. The decisions below are his, given one at a time that evening.**
 
 **Goal:** Faculty get apps that do what they asked, look finished, and hold up in a full classroom; and we learn, fairly, whether to move the builder to pi in a sandbox.
 
@@ -28,14 +28,18 @@
 
 **Blueprint** = the stack only. **Service** = what the platform runs (Mongo). **Toolkit** = our facade, real code, no screens. **Component** = a piece people see. **Skill** = guidance; each toolkit and component brings one. **Starter** = a whole app, copied once. **Toolkits and components are installed as versioned packages, never copied.** Components are standard web components in TypeScript, shipped as plain JavaScript. Picture: https://claude.ai/artifact/KtBaXsmrS2Xx7oqY7siMS4
 
-## Decisions to put to Rich first
+## Decided by Rich, 2026-12-22
 
-| | Question | Recommended |
+Put to him one at a time by `manifest-betterapps`. He took the recommendation each time but the last, where he chose more money.
+
+| | Question | His answer |
 |---|---|---|
-| **D1** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-web-components` |
-| **D2** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
-| **D3** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
-| **D4** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 10 USD hard stop; Rich renews the key before Part 4 |
+| **D1** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are. **Rich publishes; an agent never does.** Names: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-web-components` |
+| **D2** | The new request limits, **and the spec's words for them** | Yes to both. Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000. The words: *"per address, per minute: 600 for solo, 6,000 for a class or the public, 12,000 for a large course; 6,000 in sandbox and staging. A class may share one address."* |
+| **D3** | The button that opens the detailed plan | *"Read the whole plan"* |
+| **D4** | Part 4's money, and the gateway key, which **expires 2027-01-01** | **20 USD** hard stop; Rich renews the key before Part 4 |
+
+The check on a plan's length is 128,000 **characters** (Rich, the same day).
 
 ## Global Constraints
 
@@ -248,7 +252,7 @@ pieces: z.array(z.string())     // names from the list offered, or none
 - [ ] **Step 1: Make it fair.** Both get **the same agreed `docs/plan.md` and list**, made once by Part 1's planner, the same skeleton, `AGENTS.md`, model and level. Copy into pi's `SYSTEM.md` the lead's rules on staff, secrets, data level and words. pi keeps what is its own: running the app, `sign-in-as`, a browser. **The app's AI in pi's workspace must be the one its data level allows** (`default-chat-onprem`): the trial's kit offered another, and pi's summaries then failed on Manifest.
 - [ ] **Step 2: Handle what tripped the trial**: fonts and images are committed with `encoding: 'base64'`; Manifest's refusal of a build or a start goes back into the same pi session, at most three times, as our own round does.
 - [ ] **Step 3: Write the rule here before the first app, and do not edit it after.** Three pairs cannot measure a rate, so Rich's own judgement leads. **Recommend the sandbox if** he prefers pi's app in at least two of three, pi has no safety failure that ours lacks, and pi's three apps do what was asked at least as often as ours. Otherwise recommend improving today's builder, and ask again when either changes.
-- [ ] **Step 4: Make them**, in an agreed window, with a 10 USD stop. Record time, cost, tries and refusals for each.
+- [ ] **Step 4: Make them**, in an agreed window, with a 20 USD stop. Record time, cost, tries and refusals for each.
 - [ ] **Step 5: Check them**: the quiz and booking with the benchmark's `recheck`, its calibration at its bar; Live Poll with the trial's 18 points. An app with files `recheck` cannot carry is reported, not dropped.
 - [ ] **Step 6: Rich compares the three pairs** without knowing which is which. A script names each pair *A* and *B* at random and keeps the key closed until he is done.
 - [ ] **Step 7: Report** the counts, the pairs, cost and time, and what the rule says. **He decides.** Commit the results.
