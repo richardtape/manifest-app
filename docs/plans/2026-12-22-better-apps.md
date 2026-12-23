@@ -263,4 +263,56 @@ pieces: z.array(z.string())     // names from the list offered, or none
 
 ## What executing this plan found
 
-*(filled in as it runs)*
+### Where it stands *(2026-12-22, ~21:30, by `manifest-betterapps`)*
+
+Built in worktrees, reviewed task by task and then branch by branch. **Nothing is merged, pushed or published.**
+
+| Branch | Holds | Waits for |
+|---|---|---|
+| `manifest-app` `better-apps` | Tasks 1, 2, 3; our half of 7; of 8, sign-in and live updates; the hand-over's words | `mani-calib`'s measuring run; the mock acceptance scripts (they use 7105 and 7102); Rich's word |
+| `manifest` `better-apps` | Tasks 4, 5, 6, 9; the platform's half of 7; of 8, the builder's guide and the proof app; three fixes to things that could stop the control plane | both packages published and in the mirror |
+| `manifest` `better-apps-rc` | the same, naming `0.1.0-rc.1` | Rich publishing the candidates. **Never merged** |
+
+**Task 8 is not finished:** `ubc-web-components` is being built by its own plan. When it is ready: pin it, serve it at `/ui`, put its guide at `agents/pieces/components/SKILL.md`, and add its one line to `platform/optional.ts`.
+
+### Landing, in this order
+
+1. `manifest-app` goes live first. The old server would put an optional piece's lockfile into a prompt.
+2. Rich publishes the candidates; prove them; he publishes `0.1.0`, and its hash is compared with the lockfile's (`manifest`'s `packages/kits/README.md`, *Releasing*).
+3. `npm ci` through the platform's mirror, from the worktree, for the skeleton and for `optional/live`. `make seed` only warns when an install fails.
+4. Merge `manifest`; `make seed`; restart the control plane. Never restart between the merge and a passing step 3.
+
+**To undo: the platform first, then `manifest-app`.** Once people have agreed plans on the new version, fix forward: the old server cannot read a `docs/plan.md` that has *In detail*, and rewrites it without.
+
+### Still to prove, in this order
+
+1. The mock acceptance scripts. 2. Task 2's Step 1, at 120,000, 240,000 and 280,000 characters. 3. Task 3's Step 5, with a line struck out that must stay out; Rich reads that plan. 4. A small change to an app made before this, and to one with sign-in: *Who gets in* must not move. 5. The Docker tier, whose new and changed files have never run. 6. With the candidates: a real sign-in and sign-out; live updates through the edge for 10 minutes, across a redeploy, and with the app switched off while pages are open. 7. Task 9's Step 7, **with votes arriving all the while**. 8. Task 7's Step 6, then Task 8's Step 6. A phone follows within 1 second after 2 seconds of quiet, so rest between moves. 9. The benchmark's three apps after each part.
+
+### What changed from the plan, and why
+
+- **`detail` holds only what a change makes true** on an app that has none yet. Asked for everything, the planner invented rules for an app it had not seen.
+- **Pages refresh at once after a quiet spell, then at most every 2 seconds or so.** Without that, about 20 phones behind one address used up a class's limit; now it is about 220.
+- **The page is sent an event every 25 seconds, not a comment.** A browser never shows a page the comments, so it could not tell a dead stream from a quiet one.
+- **An installed piece's guide is shown only to an app that has it.** An app made before keeps its prompts, byte for byte.
+- **Cross-site forms are refused for the whole app**, not only at the staff guards: §20 promises it to every app.
+- **A change never drops an owner, nor a helper already there, and nobody becomes staff whom the instructor did not name.**
+- **When a change leaves *Who gets in* as it was, neither those words nor whether students sign in may move.**
+
+### Known limits
+
+- An app made before the installed sign-in cannot be given live updates (Review Focus 5 promised it). It is planned and built as today.
+- The edge sets aside memory for each address's whole limit, and has no bound of its own (Task 9). Decide one before the first public launch.
+- Switching an app off waits 5 seconds for each copy, so a longer answer is cut short.
+- The hand-over reads the asker's own agreed plan, so a co-instructor's change to who signs in may not show there.
+- A first plan's `detail` is not checked for infrastructure words.
+
+### For Rich to decide
+
+1. How an owner is taken off an app. No change can do it today.
+2. The proof app keeps names in its sessions, so by our own rule its data is *high*, not *medium*; and its page says it keeps nothing that identifies a person.
+3. The words for an app where the instructor signs in and students do not.
+4. Asked of others: whether phones on campus Wi-Fi share one address (the network team); whether a person can change the email CWL releases (UBC IAM), since helpers are invited by email.
+
+### For whoever merges `trying-its-own-app`
+
+It meets this branch in `agents/lead.ts` and `build/round.test.ts`. `leadWith` needs `told`, and must size the view by `toldOf()`; keep `headOf` and `theirsOf`; its fakes need `staffFile`, `packages` and `description`, and `knowledgePack` answers an object. Make `off-as-it-was.txt` again from `main`, with its switch off.
