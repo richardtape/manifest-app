@@ -17,7 +17,10 @@ import {
  * on it.
  */
 
-/** The blueprint's skeleton, by name: a test holds this to the skeleton's own package.json. */
+/**
+ * The packages of the blueprint's skeleton that are not a piece of ours, by name: `pinnedIn` finds those
+ * in the app itself, since an older app may have none. A test holds both to the skeleton's package.json.
+ */
 export const SKELETON_PACKAGES = [
   'connect-mongo',
   'express',

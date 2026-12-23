@@ -392,11 +392,13 @@ describe('a package is added with its lockfile', () => {
       'utf8',
     )
 
-  it('our list of the skeleton’s packages is the skeleton’s own', () => {
-    const { dependencies } = JSON.parse(skeleton('package.json')) as {
+  it('every package a new app starts with is pinned, and we name none the skeleton has not', () => {
+    const packageJson = JSON.parse(skeleton('package.json')) as {
       dependencies: Record<string, string>
     }
-    expect([...SKELETON_PACKAGES].sort()).toEqual(Object.keys(dependencies).sort())
+    const names = Object.keys(packageJson.dependencies)
+    expect(pinnedIn(packageJson)).toEqual(expect.arrayContaining(names))
+    expect(names).toEqual(expect.arrayContaining(SKELETON_PACKAGES))
   })
 
   it('the skeleton’s own two files, as npm wrote them, pass', () => {
