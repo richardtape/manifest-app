@@ -282,8 +282,9 @@ export function desks(
         live.run.last = kept.last
         live.run.sameRefusal = kept.sameRefusal
         d.heard = heardOf(store, live, kept.heard)
-        // Nothing landed is nothing done, as the round takes `Went`'s.
-        if (done !== undefined && d.landed) said(live, done)
+        // Nothing landed is nothing done, as the round takes `Went`'s; nor is it once stopped or closing.
+        const over = live.stopped || lent.shut !== null
+        if (done !== undefined && d.landed && !over) said(live, done)
         save(live)
       },
       memory: () => live.memory,

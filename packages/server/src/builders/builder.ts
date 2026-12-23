@@ -285,8 +285,8 @@ export interface Desk {
    * Saves it, and tells the page. Call it after every move, and always after a `save`: that a commit
    * landed is itself stored with the next `keep`, or the round's next save, and a restart before it
    * forgets. With your last move give `done` too, what `Went` is about to say, so that both are saved
-   * at once. It is checked as `Went`'s is, and not taken while nothing has landed. A `cannot` is of at
-   * most 120 characters. Trim them first.
+   * at once. It is checked as `Went`'s is, and not taken while nothing has landed, after Stop, or once
+   * `close` is called; `kept` still is. A `cannot` is of at most 120 characters. Trim them first.
    */
   keep(kept: Kept, done?: { account: string; cannot: string | null }): void
   /**

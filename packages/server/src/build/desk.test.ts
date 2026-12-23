@@ -446,6 +446,53 @@ describe('after Stop', () => {
     expect(viewOf(h, id)).toMatchObject({ status: 'stopped', line: null, questions: [] })
   })
 
+  it.each(['after Stop', 'while it closes'])(
+    'what it says of the work is not taken %s; what it keeps is',
+    async (when) => {
+      const keeps = (desk: Desk) =>
+        desk.keep(
+          { moves: 7, last: null, sameRefusal: null, heard: 0 },
+          { account: 'Two pages.', cannot: 'the text box' },
+        )
+      let desk: Desk | undefined
+      const { builder, did } = pretend(
+        async (turn) => {
+          desk = turn.desk
+          await saves(desk, PAGES)
+          if (when === 'while it closes') return { kind: 'limit', reason: null }
+          await until(
+            () => desk!.stopped(),
+            () => 'not stopped',
+          )
+          keeps(desk)
+          return { kind: 'stopped' }
+        },
+        {
+          close: async () => {
+            if (when === 'while it closes') keeps(desk!)
+          },
+        },
+      )
+      const { h, id, conversation } = await startedRound({ script: {}, builder })
+      await until(
+        () => h.commits.length === 1,
+        () => did,
+      )
+      if (when === 'after Stop') h.rounds.stop(conversation)
+      await until(
+        () => did.includes('close 1') && !h.hub.busy(id),
+        () => did,
+      )
+      expect(h.store.latestRun(id)).toMatchObject({
+        moves: 7,
+        detail: { landed: true, account: null, cannot: null },
+      })
+      expect(JSON.stringify([dumpAll(h.file), h.frames])).not.toMatch(
+        /Two pages\.|the text box/,
+      )
+    },
+  )
+
   it('a save already under way finishes', async () => {
     const round: { h?: H } = {}
     const answers: Saved[] = []

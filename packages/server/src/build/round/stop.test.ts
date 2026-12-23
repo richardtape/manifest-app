@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { openAiCompatible } from '../../model/client.js'
+import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Instance } from '../../platform/releases.js'
 import { dumpAll } from '../../store/testing.js'
 import {
@@ -11,6 +12,7 @@ import {
   done,
   ask,
   held,
+  leadPrompts,
   until,
   viewOf,
   stateOf,
@@ -86,6 +88,37 @@ describe('Stop (Review Focus 4)', () => {
     expect(h.did).toContain('getBuild build-1')
     expect(h.started).toHaveLength(1)
     expect(h.releasesMade).toEqual([{ buildId: 'build-1', summary: expect.any(String) }])
+  })
+
+  it('pressed while a commit is out, and someone else had changed the app: counted, the app read again, and the lead told on Carry on', async () => {
+    let stop = () => undefined as void
+    const { h, id, conversation } = await startedRound({
+      script: { lead: [read('server.js'), commit(), commit(), done()] },
+      commit: (n) => {
+        if (n > 1) return
+        stop()
+        throw new PlatformRefusal('SOURCE_CONFLICT', 409)
+      },
+    })
+    stop = () => h.rounds.stop(conversation)
+    await until(
+      () => h.attempts.length === 1 && !h.hub.busy(id),
+      () => h.did,
+    )
+    const told = 'Someone else changed the app while we worked'
+    expect(viewOf(h, id)?.status).toBe('stopped')
+    expect(h.trees()).toBe(2)
+    expect(h.store.latestRun(id)).toMatchObject({
+      status: 'stopped',
+      tries: { conflict: 1 },
+      last: { kind: 'commit', report: expect.stringContaining(told) },
+    })
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+    )
+    expect(leadPrompts(h)[2]).toContain(told)
   })
 
   it('pressed while we read whether the last build still answers: no second build is started', async () => {

@@ -53,10 +53,10 @@ export function writingStep(
         report: d.unfixed ?? null,
         failures: d.failures,
       })
-      // Whatever it answered: nothing of a builder's is acted on after Stop.
-      if (live.stopped) return STOPPED
       switch (went.kind) {
         case 'done':
+          // Done after Stop: its words are not said, and theirs are not added to the plan.
+          if (live.stopped) return STOPPED
           // Nothing was written for it to be done with: never built, and never said.
           if (!d.landed) return needs({ kind: 'moves' }, 'ROUND_MOVES')
           said(live, went)
