@@ -566,6 +566,41 @@ describe('commit: nobody becomes staff by a PUID the instructor did not name (Ta
     )
   })
 
+  const TWO = `{"puids":["${OWN}","${CO}"],"emails":[]}`
+  const DROPS = [
+    [
+      'the owner, for a co-instructor',
+      'person-2',
+      staffMove({ puids: [CO], emails: [] }),
+    ],
+    ['another owner', 'person-1', staffMove({ puids: [OWN], emails: [] })],
+    ['every owner', 'person-1', staffMove({ puids: [], emails: [] })],
+    [
+      'the file itself',
+      'person-1',
+      commitMove({ changes: [{ op: 'delete', path: 'config/staff.json' }] }),
+    ],
+  ] as const
+
+  it.each(DROPS)(
+    'a commit that takes off %s is refused with sign-in installed, and says a change never does that; an older app’s is as today',
+    async (_, personId, move) => {
+      for (const signin of [true, false]) {
+        const r = roundContext({
+          personId,
+          members: BOTH,
+          packageJson: () => (signin ? packageWith('ubc-manifest-signin') : PACKAGE),
+        })
+        r.files['config/staff.json'] = TWO
+        const result = await runOf('commit', move, r.context)
+        expect(r.commits).toHaveLength(signin ? 0 : 1)
+        if (!signin) continue
+        expect(result.refused).toMatch(/a change never takes an owner off/)
+        expect(result.report).not.toMatch(/ins0/)
+      }
+    },
+  )
+
   it('a commit that writes no staff file asks nobody', async () => {
     const r = roundContext({
       members: { instructor: () => Promise.reject(new Error('not asked')) },
@@ -1817,12 +1852,54 @@ describe('the CWL specialist, for an app with sign-in installed (Task 8)', () =>
     ['adds one nobody named', WITH_JO, staffed([SAM, 'x@y.ca']), /neither named/],
     ['keeps one who is not there', brief, staffed([SAM, JO]), /neither named/],
     ['has a present file it cannot read', present('{'), staffed([SAM, JO]), /neither/],
-    ['changes the PUID', WITH_JO, staffed([SAM, JO], ['stu000009']), /PUIDs/],
+    [
+      'changes the PUID',
+      WITH_JO,
+      staffed([SAM, JO], ['stu000009']),
+      /takes an owner off/,
+    ],
     ['is of an older app', { ...WITH_JO, signin: false }, staffed([SAM, JO]), /emails/],
   ])('staff: one that %s', (_, its, answered, reason) => {
     const said = cwl.check!(its)(answered as never)
     if (reason === null) expect(said).toBeNull()
     else expect(said).toMatch(reason)
+  })
+
+  const OWNER = 'ins000009'
+  const OWNED = present(`{"puids":["${OWNER}"],"emails":[]}`)
+  it.each<[string, CwlBrief, unknown, RegExp | null]>([
+    ['keeps the first instructor and adds who asks', OWNED, [OWNER, 'ins000001'], null],
+    ['drops an owner', OWNED, ['ins000001'], /a change never takes an owner off/],
+    ['leaves out who asks', OWNED, [OWNER], /the instructor's PUID/],
+    ['adds a stranger', OWNED, [OWNER, 'ins000001', 'stu000009'], /PUIDs other than/],
+    ['hides one in a list', OWNED, [[OWNER], 'ins000001'], /list of strings/],
+    ['is a first build', present('{"puids":[],"emails":[]}'), ['ins000001'], null],
+    [
+      'is a first build, with a stranger',
+      brief,
+      ['ins000001', OWNER],
+      /PUIDs other than/,
+    ],
+    [
+      'is of an older app, and keeps one',
+      { ...OWNED, signin: false },
+      [OWNER, 'ins000001'],
+      /PUIDs other than the instructor's alone/,
+    ],
+    ['is of an older app', { ...OWNED, signin: false }, ['ins000001'], null],
+  ])('owners: one that %s', (_, its, puids, reason) => {
+    const said = cwl.check!(its)(staffed([SAM], puids as string[]) as never)
+    if (reason === null) expect(said).toBeNull()
+    else {
+      expect(said).toMatch(reason)
+      expect(said).not.toMatch(/ins0|stu0/)
+    }
+  })
+
+  it('is told to keep the owners already there', () => {
+    expect(cwl.told!(brief)).toContain(
+      "in puids, the instructor's PUID and every one already there, since a change never takes an owner off;",
+    )
   })
 
   it('is told what the staff file cannot do, and to say who the owner must add or remove in the app', () => {

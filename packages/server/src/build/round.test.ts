@@ -2192,6 +2192,47 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     expect(h.attempts.map((a) => a.changes)).toEqual([[staff()]])
   })
 
+  it('a co-instructor’s change keeps the first instructor and adds themselves; a commit that drops one is sent back (Task 8)', async () => {
+    const staff = (...puids: string[]) =>
+      write('config/staff.json', JSON.stringify({ puids, emails: [] }))
+    const both = staff('ins000009', 'ins000001')
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          {
+            move: {
+              kind: 'ask_cwl',
+              brief: {
+                whoGetsIn: 'Anyone.',
+                youSee: 'All.',
+                studentsSee: 'Theirs.',
+                namedEmails: [],
+              },
+            },
+          },
+          read('config/staff.json'),
+          commit([staff('ins000001')]),
+          commit([both]),
+          done(),
+        ],
+        // The first drops the first instructor, and is sent back to the specialist.
+        cwl: [
+          { changes: [staff('ins000001')], summary: 'You run it.' },
+          { changes: [both], summary: 'You both run it.' },
+        ],
+      },
+      autoBuild: true,
+      files: {
+        'package.json': JSON.stringify(packageWith('ubc-manifest-signin')),
+        'config/staff.json': '{"puids":["ins000009"],"emails":[]}',
+      },
+    })
+    await untilStatus(h, id, 'done')
+    expect(leadPrompts(h)[1]).toContain('You both run it.')
+    expect(leadPrompts(h)[3]).toMatch(/a change never takes an owner off/)
+    expect(h.attempts.map((a) => a.changes)).toEqual([[both]])
+  })
+
   it('a PUID nobody named never lands: sent back in the round, and the instructor’s own does (Task 8)', async () => {
     const staff = (...puids: string[]) =>
       write('config/staff.json', JSON.stringify({ puids, emails: [] }))
