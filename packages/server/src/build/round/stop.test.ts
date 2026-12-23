@@ -59,6 +59,36 @@ describe('Stop (Review Focus 4)', () => {
     expect(stateOf(h, id)).toBe('building')
   })
 
+  it('while startBuild is on its way: the build it answers is never waited for', async () => {
+    const starting = held<void>()
+    const buildMs = 61_234
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    try {
+      const { h, id, conversation } = await startedRound({
+        script: STRAIGHT,
+        startBuild: () => starting.promise,
+        waits: { pollMs: 30_000, buildMs, draftMs: 60_000 },
+      })
+      await until(
+        () => h.started.length === 1,
+        () => h.did,
+      )
+      h.rounds.stop(conversation)
+      starting.resolve()
+      await until(
+        () => !h.hub.busy(id),
+        () => h.did,
+      )
+      // A wait for a build sets its ceiling, `buildMs`, as it begins.
+      expect(timers.mock.calls.filter(([, ms]) => ms === buildMs)).toEqual([])
+      expect(viewOf(h, id)?.status).toBe('stopped')
+      expect(h.ended).toEqual(['session-1'])
+      expect(h.releasesMade).toEqual([])
+    } finally {
+      timers.mockRestore()
+    }
+  })
+
   it('pressed while deploy is in flight: the run is still stopped when deploy answers, and nothing after it runs', async () => {
     const deploy = held<Instance>()
     const { h, id, conversation } = await startedRound({

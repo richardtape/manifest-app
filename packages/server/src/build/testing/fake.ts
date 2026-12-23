@@ -14,7 +14,7 @@ import type { ProjectStream } from '../../platform/stream.js'
 import { storeTrace } from '../../runtime/trace.js'
 import { openStore, type Store } from '../../store/db.js'
 import { scratchDir } from '../../store/testing.js'
-import { createRounds } from '../round.js'
+import { createRounds } from '../round/index.js'
 import {
   GATEWAY,
   PROJECT,
@@ -153,6 +153,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
       }
       started.push(build)
       did.push(`startBuild ${commitSha.slice(0, 7)}`)
+      if (options.startBuild !== undefined) await options.startBuild()
       if (options.autoBuild === true)
         setTimeout(() => emit('build.succeeded', { buildId: build.id }), 1)
       return build

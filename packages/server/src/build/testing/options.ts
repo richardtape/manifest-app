@@ -11,6 +11,8 @@ export interface Options {
   fallback?: (agent: string, n: number) => boolean
   remainingUsd?: number | null
   spent?: (number | null)[]
+  /** What startBuild waits for before it answers. */
+  startBuild?: () => Promise<void>
   deploy?: (releaseId: string, n: number) => Promise<Instance> | Instance
   commit?: (n: number, body: { baseCommit: string; changes: Change[] }) => void
   /** The sensitive fields each landed commit (its nth) changes, as the platform names them (F6b Task 8). */

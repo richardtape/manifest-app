@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 const SOURCE = fileURLToPath(new URL('..', import.meta.url))
 
 /** Still over 400 lines: an entry goes as soon as its file is short enough. */
-const STILL_TO_SPLIT = ['build/round.ts', 'build/moves.ts']
+const STILL_TO_SPLIT = ['build/moves.ts']
 
 /** The .ts files under these folders, however deep; a folder that is not there has none. */
 const filesIn = (...folders: string[]) =>

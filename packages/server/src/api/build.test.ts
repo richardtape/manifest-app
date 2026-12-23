@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { buildServer } from '../app.js'
-import { createRounds } from '../build/round.js'
+import { createRounds } from '../build/round/index.js'
 import type { Rounds } from '../build/rounds.js'
 import { idleKeeper, type Keeper } from '../keeping/keeper.js'
 import type { Config } from '../config.js'
