@@ -451,3 +451,41 @@ Faults of the apps':
 - **booking 2 and 3:** a student can hold two bookings. Nobody asked.
 
 The code and server logs of every app but reflections 1 are in `.data/bench/2026-12-22T16-48-52-668Z/apps/`, on this laptop only.
+
+## With better questions
+
+**2026-12-23, `gpt-6.2-sol`, our server at `edac7bb`: _Works_ 1 of 12 as scored, against the baseline's 6.** 12 of 12 built, none void. Results: `results/2026-12-23T08-57-55-333Z.json`, label `asking`, the
+checker at its bar, `checksSha` the same as the baseline's. 01:57 to 03:37, 4.12 USD, 230 to 358 s to make an app. The load average was 2.5 at the mean and 5.2 at the most: no miss is slowness, and nothing was checked again.
+
+| Request       | Run 1   | Run 2     | Run 3      |
+| ------------- | ------- | --------- | ---------- |
+| reflections   | 0 of 10 | 0 of 10 ? | 9 of 10 \* |
+| booking       | 3 of 10 | **works** | 9 of 10 \* |
+| peer-feedback | 0 of 10 | 0 of 10 ? | 1 of 10 ?  |
+| quiz          | 0 of 11 | 0 of 11 ? | 0 of 11    |
+
+Every miss was read by hand in the app's code. **The score was not changed.** Read so, 3 work, 5 do not, and 4 cannot be told:
+
+- **\* Works, and the checker could not tell** (reflections 3, booking 3): `staff-actions-closed` was `unclear`, a 403 that might have been for a stale form token. In the code `requireStaff` comes before the token is looked at.
+- **Does not work:**
+  - reflections 1: shut to everyone until a file on the server holds exactly 25 students' ids. No page asks for them.
+  - peer-feedback 1: shut until the instructor pastes exactly 60 lines of persistent id, tab, name. Any other number is refused.
+  - booking 1: a student can hold two slots.
+  - quiz 1: no download. (The checker stopped earlier, at a form that wants all five questions at once; its step should have let that pass.)
+  - quiz 3: the draft's page crashes, `next` is not handed on by the app's own route wrapper. It is the same mistake as the baseline's reflections 3 (`next is not a function`). No download either.
+- **? Cannot be told: the app is laid out in a way our steps do not walk.**
+  - reflections 2: the instructor approves each student first, as the stand-in chose. No step approves anyone.
+  - quiz 2: students come by a link the instructor shares. No step gives it to them.
+  - peer-feedback 2 and 3: every draft gets two reviewers, as asked, but they are given out as drafts come in. Of four students the first three have three each and the last none. The check wants exactly two each, and the later steps want everyone to comment. Whether that is a fault of the app is for Rich.
+
+**What was asked, and what it did:**
+
+- **Bookings:** where we asked how many slots a student may hold (runs 2 and 3), the app holds them to one. Where we did not (run 1), it does not. Run 1's results say the first list held that fact; it did not (below), and so the stand-in never added it.
+- **Quizzes:** all three now keep first answers and have a page of results for each question, because we asked what the instructor wants to see. That is read in the code: no check reached it. Only quiz 2 has a download, and there the stand-in added it.
+- **Class sizes did harm.** The stand-in adds each fact it was not asked about, at most three. _25 students_ and _60 students_ became, in the plan, a list of people the instructor will provide, and in two apps a lock on the door. The baseline never heard those facts.
+
+**Facts on the first list: 15 of 51** in the run, and 14, 15 and 14 in three more readings. **The baseline's plans held 20, 23 and 21** in three readings by the same model (`factsHeld`; the void entry left out). A plan says more than a list, so some of that gap is the form. The reader is not steady on single facts: in the run it counted _one booking each at a time_ for booking 1, and in three later readings it did not.
+
+**Questions:** median 5 an app, 7 at most (2, 2, 2, 2, 4, 5, 5, 5, 5, 6, 7, 7), and none while planning or building.
+
+**What this cannot show.** Twelve apps each only separate a gap of about six, and the fair figures (3 to 7, against 6 of 13) are inside it. More than the questions changed since the baseline: a plan is no longer cut at 400 characters a part, and the stand-in leaves blank what it does not know, where it used to say _you decide_. The steps were calibrated on apps that let anyone sign in and start, so they mark down any app that asks who is in the class.
