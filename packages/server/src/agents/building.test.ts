@@ -488,6 +488,94 @@ describe('commit', () => {
   })
 })
 
+describe('commit: nobody becomes staff by a PUID the instructor did not name (Task 8)', () => {
+  const OWN = 'ins000001'
+  const CO = 'ins000002'
+  const STRANGER = 'stu000009'
+  const staffMove = (staff: unknown) =>
+    commitMove({
+      changes: [
+        { op: 'write', path: 'config/staff.json', content: JSON.stringify(staff) },
+      ],
+    })
+  const members = (byPerson: Record<string, string>) => ({
+    instructor: async (_t: string, _p: string, personId: string) => {
+      const puid = byPerson[personId]
+      return puid === undefined ? undefined : { puid, email: 'x@ubc.ca' }
+    },
+  })
+  const BOTH = members({ 'person-1': OWN, 'person-2': CO })
+
+  it.each<[string, string, string | null, string[], boolean]>([
+    ['the instructor alone, on a first build', 'person-1', '{"puids":[]}', [OWN], true],
+    ['the instructor, with no file yet', 'person-1', null, [OWN], true],
+    [
+      'the instructor again, on a change',
+      'person-1',
+      `{"puids":["${OWN}"]}`,
+      [OWN],
+      true,
+    ],
+    ['nobody', 'person-1', null, [], true],
+    ['a co-instructor making the change', 'person-2', null, [CO], true],
+    [
+      'them, and the owner already there',
+      'person-2',
+      `{"puids":["${OWN}"]}`,
+      [OWN, CO],
+      true,
+    ],
+    ['a stranger', 'person-1', null, [STRANGER], false],
+    [
+      'the instructor and a stranger',
+      'person-1',
+      `{"puids":["${OWN}"]}`,
+      [OWN, STRANGER],
+      false,
+    ],
+    ['another member, whom the file does not have', 'person-1', null, [OWN, CO], false],
+    ['a stranger beside a file we cannot read', 'person-1', '{', [STRANGER], false],
+    ['anyone new, when we cannot tell who is asking', 'person-9', null, [OWN], false],
+    ['one there, when we cannot', 'person-9', `{"puids":["${OWN}"]}`, [OWN], true],
+  ])('%s', async (_, personId, present, puids, passes) => {
+    // An older app and one with sign-in installed alike.
+    for (const has of [PACKAGE, packageWith('ubc-manifest-signin')]) {
+      const r = roundContext({ personId, members: BOTH, packageJson: () => has })
+      if (present !== null) r.files['config/staff.json'] = present
+      const move = staffMove({ puids, emails: [] })
+      expect(guardOf('commit', move, r.context)).toBeNull()
+      const result = await runOf('commit', move, r.context)
+      expect(r.commits).toHaveLength(passes ? 1 : 0)
+      expect(r.written).toHaveLength(passes ? 1 : 0)
+      if (passes) expect(result.refused).toBeUndefined()
+      else {
+        expect(result.refused).toMatch(/only the instructor's own PUID/)
+        expect(result.report).not.toMatch(/ins0|stu0/)
+      }
+    }
+  })
+
+  it.each([
+    ['no puids', { emails: [] }],
+    ['one that is not a list', { puids: OWN, emails: [] }],
+    ['one that is not a string', { puids: [OWN, 7], emails: [] }],
+    ['one inside another', { puids: [[STRANGER]], emails: [] }],
+  ])('a file with %s is sent back with its reason', (_, staff) => {
+    expect(guardOf('commit', staffMove(staff), roundContext().context)).toMatch(
+      /puids must be a list of strings/,
+    )
+  })
+
+  it('a commit that writes no staff file asks nobody', async () => {
+    const r = roundContext({
+      members: { instructor: () => Promise.reject(new Error('not asked')) },
+    })
+    await runOf('commit', commitMove(), r.context)
+    expect(r.commits).toHaveLength(1)
+    expect(r.did).toEqual([])
+  })
+})
+
 describe('ask_cwl: the specialist proposes, the lead commits (agents.md rule 2)', () => {
   it("asks with the brief, the instructor's PUID, and the app's sign-in files; reports the proposal, commits nothing", async () => {
     const r = roundContext()

@@ -143,6 +143,45 @@ function staffEmails(changes: Change[]): string[] {
   }
 }
 
+/** The PUIDs a text of config/staff.json has, as they are compared; null when they are no list of strings. */
+function puidsIn(staff: string): string[] | null {
+  try {
+    const { puids } = JSON.parse(staff) as { puids?: unknown }
+    return Array.isArray(puids) && puids.every((puid) => typeof puid === 'string')
+      ? puids.map((puid) => puid.trim())
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** The PUIDs a commit writes into config/staff.json; none when it does not write it. */
+function staffPuids(changes: Change[]): string[] | null {
+  const staff = changes.find((c) => c.op === 'write' && c.path === STAFF_FILE)
+  return staff === undefined || staff.op !== 'write' ? [] : puidsIn(staff.content)
+}
+const PUIDS_UNREADABLE = 'config/staff.json: puids must be a list of strings'
+/** Never which PUID: it is somebody's. */
+const PUID_UNNAMED =
+  "config/staff.json: puids may have only the instructor's own PUID and those already there. Ask the sign-in specialist (ask_cwl) who is staff"
+
+/**
+ * WHETHER A COMMIT GIVES THE APP TO A PUID NOBODY NAMED (Task 8): an app's own staff check and the
+ * installed one read the same list. Whose PUID the instructor's is, the platform says (listMembers),
+ * and who is there already, the file at the commit's base: each asked only when it is needed.
+ */
+async function strangerIn(changes: Change[], context: RoundContext): Promise<boolean> {
+  const puids = staffPuids(changes) ?? []
+  if (puids.length === 0) return false
+  const { token, projectId, personId, base, source } = context
+  const own = (await context.members.instructor(token, projectId, personId))?.puid
+  const others = puids.filter((puid) => puid !== own)
+  if (others.length === 0) return false
+  const file = await source.file(token, projectId, STAFF_FILE, base.get())
+  const present = 'content' in file ? (puidsIn(file.content) ?? []) : []
+  return others.some((puid) => !present.includes(puid))
+}
+
 /**
  * The lockfile, by any path that names it: its text never reaches a model (better apps, Task 7). Said
  * in a read's first line, the only one of its report the lead's view keeps.
@@ -211,8 +250,12 @@ const commit = defineTool({
     ) ??
     context.guards.words(line) ??
     context.guards.words(account) ??
-    context.guards.staff(newStaff(staffEmails(changes), context), context.theirWords()),
+    context.guards.staff(newStaff(staffEmails(changes), context), context.theirWords()) ??
+    (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
   async run({ message, changes }, context: RoundContext): Promise<MoveResult> {
+    // Here and not in the guard, which cannot wait for the platform's answer.
+    if (await strangerIn(changes, context))
+      return { report: PUID_UNNAMED, refused: PUID_UNNAMED }
     try {
       const made = await context.source.commit(context.token, context.projectId, {
         baseCommit: context.base.get(),

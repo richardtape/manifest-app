@@ -2169,6 +2169,47 @@ describe('a piece the app has only if it needs it (better apps, Task 7)', () => 
     },
   )
 
+  it('a helper our own commit took off is not there any more: a second commit with them is refused (Task 8)', async () => {
+    const staff = (...emails: string[]) =>
+      write('config/staff.json', JSON.stringify({ puids: ['ins000001'], emails }))
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          read('config/staff.json'),
+          commit([staff()]),
+          commit([staff('jo.park@ubc.ca')]),
+          done(),
+        ],
+      },
+      autoBuild: true,
+      files: {
+        'package.json': JSON.stringify(packageWith('ubc-manifest-signin')),
+        'config/staff.json': '{"puids":["ins000001"],"emails":["jo.park@ubc.ca"]}',
+      },
+    })
+    await untilStatus(h, id, 'done')
+    expect(leadPrompts(h)[3]).toMatch(/nobody wrote jo\.park@ubc\.ca/)
+    expect(h.attempts.map((a) => a.changes)).toEqual([[staff()]])
+  })
+
+  it('a PUID nobody named never lands: sent back in the round, and the instructor’s own does (Task 8)', async () => {
+    const staff = (...puids: string[]) =>
+      write('config/staff.json', JSON.stringify({ puids, emails: [] }))
+    const { h, id } = await startedRound({
+      script: {
+        lead: [
+          commit([staff('ins000001', 'stu000009')]),
+          commit([staff('ins000001')]),
+          done(),
+        ],
+      },
+      autoBuild: true,
+    })
+    await untilStatus(h, id, 'done')
+    expect(leadPrompts(h)[1]).toMatch(/only the instructor's own PUID/)
+    expect(h.attempts.map((a) => a.changes)).toEqual([[staff('ins000001')]])
+  })
+
   it('the lead asks to read a guide by its path: told it is already shown', async () => {
     const { h, id } = await startedRound({
       script: { lead: [read('optional/live/SKILL.md'), commit(), done()] },
