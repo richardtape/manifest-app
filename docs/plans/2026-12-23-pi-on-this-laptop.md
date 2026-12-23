@@ -54,6 +54,9 @@
 - **Finding a builder (Tasks 1, 6):** the round and the planner are given a lookup, `(name: string) => Builder`, which is `builderNamed` unless a test gives another. `builders/choice.ts` knows the names there may be. pi itself arrives in Task 6.
 - **A change planned for pi (Task 1)** writes no *In detail*, and an older one is dropped from `docs/plan.md`: it would be stale. Ours writes it whole again at its next change.
 - **`pinned` (Task 2)** is the packages of the blueprint's skeleton, by name, and every `ubc-manifest-*` the app has. A test compares our list with the skeleton itself.
+- **A third installed piece is coming**, `ubc-web-components`, from the platform's unmerged `better-apps`: it is pinned too, when the app has it. Its guide is two files, `SKILL.md` and `GUIDE.md`, written beside each other (Task 3). Nothing here waits for it.
+- **Pages (Task 3):** in new apps from that branch a page is in `pages/` and sent by a route, and `public/` is for everybody. The pack says so; `SYSTEM.md` says nothing against it, and points to the pack.
+- **The mirror on 7108 is not yet locked against publishing.** That comes with the same branch. Task 5's test of a refused publish runs against a throwaway mirror with the new settings (`manifest-betterapps/infra/verdaccio/config.yaml`, read only). **Nobody tries a publish against 7108.** Until it is locked, *"the mirror takes no package from pi"* does not hold on this laptop, and Rich is told so before Task 7.
 - **The kit's extensions (Task 3)** import pi's own packages, which our server does not have. They are left out of our typecheck, stay thin, and what they decide is in plain modules with tests.
 - **Images are named by digest (Tasks 3, 5)**, the base and the database: a tag is not exact.
 - **`Place.up` (Task 5)** also takes `stopped: () => boolean`, and gives up when it is true: a third piece of work waiting its turn must still stop at once.
