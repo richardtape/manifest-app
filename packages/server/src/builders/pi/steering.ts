@@ -49,10 +49,9 @@ export function steering(ask: (type: string, more?: object) => Promise<boolean>)
      */
     async takeBack(patience: number) {
       const answers = Promise.all(sent.map(({ answered }) => answered))
-      await inTime(
-        answers.then(() => (sent.length > 0 ? ask('clear_queue') : null)),
-        patience,
-      )
+      // An answer may be lost: then the message is taken back all the same.
+      await inTime(answers, patience)
+      if (sent.length > 0) await inTime(ask('clear_queue'), patience)
       none()
     },
     /** pi has gone, and they with it. */

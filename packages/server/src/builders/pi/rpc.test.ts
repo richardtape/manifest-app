@@ -1,24 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  answers,
+  assistant,
+  byHand,
+  events,
+  LINE,
+  QUESTION,
+  request,
+  SECRET,
+  settled,
+  SETTLED,
+  theirs,
+  until,
+  wait,
+} from './by-hand.testing.js'
 import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { pretendPi, type PretendPi } from './pretend-pi.testing.js'
-import { linesOf, talk, type Pipe, type PiEvents } from './rpc.js'
-
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
-/** For what another process does, however busy the machine is. */
-const until = (so: () => boolean) =>
-  vi.waitFor(() => expect(so()).toBe(true), { timeout: 4_000, interval: 5 })
-const settled = { ended: 'settled', error: null }
-
-/** What our server answers, unless a test says otherwise. */
-const events = ({ say, ask, busy }: Partial<PiEvents> = {}) => ({
-  say: vi.fn<PiEvents['say']>(say ?? (() => null)),
-  ask: vi.fn<PiEvents['ask']>(
-    ask ??
-      (async (_question, fallback) =>
-        fallback === null ? 'wait' : { goOnWith: fallback }),
-  ),
-  busy: vi.fn<PiEvents['busy']>(busy ?? (() => undefined)),
-})
+import { DROPPED, linesOf, talk, type PiEvents } from './rpc.js'
 
 const started: PretendPi[] = []
 /** Our side, and a pretend pi in a process of its own at the other end. */
@@ -36,100 +34,9 @@ afterEach(async () => {
   await Promise.all(started.splice(0).map((pi) => pi.kill()))
 })
 
-/** Our side, and the test itself at the other end: every line by hand. */
-function byHand(over: Partial<PiEvents> = {}, options = {}) {
-  const sent: Record<string, unknown>[] = []
-  const waiting: string[] = []
-  let wake = () => {}
-  let gone = false
-  let close: (code: number | null) => void = () => undefined
-  const end = vi.fn()
-  const pipe: Pipe = {
-    write: (line) => void sent.push(JSON.parse(line) as Record<string, unknown>),
-    lines: (async function* () {
-      for (;;) {
-        while (waiting.length > 0) yield waiting.shift()!
-        if (gone) return
-        await new Promise<void>((go) => (wake = go))
-      }
-    })(),
-    closed: new Promise((done) => (close = done)),
-    end,
-  }
-  const on = events(over)
-  const line = async (...records: (object | string)[]) => {
-    for (const one of records)
-      waiting.push(typeof one === 'string' ? one : JSON.stringify(one))
-    wake()
-    await wait(5)
-  }
-  const last = (type: string) => sent.filter((record) => record['type'] === type).at(-1)
-  return {
-    ...talk(pipe, on, options),
-    on,
-    sent,
-    line,
-    end,
-    /** Answers our latest command of this kind. */
-    ok: (type: string, data: object = {}) =>
-      line({
-        id: last(type)?.['id'],
-        type: 'response',
-        command: type,
-        success: true,
-        data,
-      }),
-    async finish() {
-      gone = true
-      wake()
-      close(0)
-      await wait(5)
-    },
-  }
-}
-const SETTLED = { type: 'agent_settled', aborted: false }
-const assistant = (text: string, stopReason = 'stop', more = {}) => ({
-  type: 'message_end',
-  message: {
-    role: 'assistant',
-    content: [{ type: 'text', text }],
-    stopReason,
-    ...more,
-  },
-})
-const theirs = (text: string) => ({
-  type: 'message_start',
-  message: { role: 'user', content: [{ type: 'text', text }] },
-})
-const request = (id: unknown, title: string, asked: unknown, method = 'input') => ({
-  type: 'extension_ui_request',
-  id,
-  method,
-  title,
-  placeholder: typeof asked === 'string' ? asked : JSON.stringify(asked),
-})
-const LINE = { line: 'Writing the page of the week.' }
-const QUESTION = {
-  question: 'Which day does a week begin?',
-  default: 'Monday',
-  secret: null,
-}
-const SECRET = {
-  question: 'We need the key of the library.',
-  default: null,
-  secret: 'LIBRARY_KEY',
-}
 const ui = (title: string, asked: object) => ({
   ask: { title, placeholder: JSON.stringify(asked) },
 })
-/** The answers pi was given to its dialogs, as its tools read them. */
-const answers = (records: Record<string, unknown>[]) =>
-  records
-    .filter(({ type }) => type === 'extension_ui_response')
-    .map(({ value, cancelled }) =>
-      cancelled === true ? 'cancelled' : (JSON.parse(value as string) as unknown),
-    )
-
 describe('the lines from pi', () => {
   const read = async (chunks: (Buffer | string)[], most?: number) => {
     const lines: string[] = []
@@ -157,9 +64,9 @@ describe('the lines from pi', () => {
     const each = [...bytes].map((byte) => Buffer.from([byte]))
     expect(await read(each)).toEqual(['"é 漢 🌲"'])
   })
-  it('longer than the most are dropped, and the next one is read', async () => {
+  it('longer than the most are dropped, which is said in their place, and the next one is read', async () => {
     expect(await read(['12345\n', '1234', '56\n', '123456', '789', '\nok\n'], 5)).toEqual(
-      ['12345', 'ok'],
+      ['12345', DROPPED, DROPPED, 'ok'],
     )
   })
   it('never ended are not lines', async () => {
@@ -583,11 +490,11 @@ describe('the signs that pi is at work', () => {
     args: {},
   }
 
-  it('are words, thinking and a tool; not an answer to us, nor pi trying again', async () => {
+  it('are words, thinking, a tool and a conversation made shorter; not an answer to us, nor pi trying again', async () => {
     const { prompt, line, ok, on } = byHand()
     void prompt('Go.')
     await ok('prompt')
-    await line({ type: 'auto_retry_start' }, { type: 'turn_start' }, { type: 'x' }, 'x')
+    await line({ type: 'auto_retry_start' }, { type: 'turn_start' }, { type: 'x' }, '[1]')
     expect(on.busy).not.toHaveBeenCalled()
     for (const type of ['text_delta', 'thinking_delta', 'toolcall_delta'])
       await line({ type: 'message_update', assistantMessageEvent: { type } })
@@ -595,6 +502,8 @@ describe('the signs that pi is at work', () => {
     await line(start, { ...start, type: 'tool_execution_update' })
     await line({ ...start, type: 'tool_execution_end' })
     expect(on.busy).toHaveBeenCalledTimes(6)
+    await line({ type: 'compaction_start' }, { type: 'compaction_end' })
+    expect(on.busy).toHaveBeenCalledTimes(8)
   })
   it('come again and again while a command runs and says nothing, and stop with it', async () => {
     const { prompt, line, ok, on } = byHand({}, { pulse: 10 })
@@ -606,6 +515,11 @@ describe('the signs that pi is at work', () => {
     const after = on.busy.mock.calls.length
     await wait(40)
     expect(on.busy).toHaveBeenCalledTimes(after)
+    // A line or a question of ours is no command: pi waits for us, and that is not work.
+    await line({ ...start, toolName: 'say' })
+    const asking = on.busy.mock.calls.length
+    await wait(40)
+    expect(on.busy).toHaveBeenCalledTimes(asking)
     // One whose end never came is over when pi's next turn begins, or the prompt ends.
     await line(start, { type: 'turn_start' })
     const lost = on.busy.mock.calls.length

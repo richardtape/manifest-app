@@ -1,12 +1,14 @@
 /** The longest line kept, in bytes. pi's own may carry pictures; `agent_end` carries a whole run. */
 const MOST_BYTES = 32 * 1024 * 1024
+/** What `linesOf` gives in the place of a line it dropped. It is no JSON: whoever reads it knows one is lost. */
+export const DROPPED = 'a line too long to keep'
 const SMALL = 64 * 1024
 
 /**
  * WHOLE LINES, CUT AT A LINE FEED ALONE, from the bytes of a pipe: never by readline, which cuts at
  * U+2028 too, and that may stand inside a JSON string. The bytes are cut before they are read as text,
  * so a character that came in two pieces is whole. A line over `most` is dropped as it comes, and not
- * held; what is left with no line feed at the end was never a whole line, and is dropped too.
+ * held, and `DROPPED` is given in its place; what is left with no line feed at the end was never a whole line, and is dropped too.
  */
 export async function* linesOf(
   chunks: AsyncIterable<Uint8Array>,
@@ -39,10 +41,10 @@ export async function* linesOf(
     for (let at = chunk.indexOf(10); at !== -1; at = chunk.indexOf(10, from)) {
       hold(chunk.subarray(from, at))
       from = at + 1
-      const line = dropping ? null : block.toString('utf8', 0, held)
+      const line = dropping ? DROPPED : block.toString('utf8', 0, held)
       dropping = false
       forget()
-      if (line !== null) yield line.endsWith('\r') ? line.slice(0, -1) : line
+      yield line.endsWith('\r') ? line.slice(0, -1) : line
     }
     hold(chunk.subarray(from))
   }

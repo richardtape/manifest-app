@@ -23,6 +23,40 @@ export function fieldsIn(text: unknown): Fields | null {
     return null
   }
 }
+/** How pi begins a record: an event, or the answer to a command. */
+const BEGINNING = /\{"(?:type|id)":/g
+/** Tries at one line, and the characters they may read: a stranger can write a million beginnings. */
+const MOST_TRIES = 16
+const MOST_READ = 64 * 1024 * 1024
+/**
+ * The record in one line of pi's output. What the app wrote with no line feed stands in front of pi's next
+ * record, on its line: so a line that does not read is tried again from each beginning in it. That gives a
+ * stranger nothing new, who can write whole lines as well. `lost`: something was in it that did not read,
+ * a record of pi's perhaps, though another did.
+ */
+export function recordIn(line: string): { record: Fields | null; lost: boolean } {
+  const read = (from: number): { value: unknown } | null => {
+    try {
+      return { value: JSON.parse(line.slice(from)) as unknown }
+    } catch {
+      return null
+    }
+  }
+  if (line.trim() === '') return { record: null, lost: false }
+  const whole = read(0)
+  if (whole !== null)
+    return { record: isFields(whole.value) ? whole.value : null, lost: false }
+  let tries = 0
+  let characters = 0
+  for (const { index } of line.matchAll(BEGINNING)) {
+    characters += line.length - index
+    if (++tries > MOST_TRIES || characters > MOST_READ) break
+    const found = read(index)
+    if (found !== null && isFields(found.value))
+      return { record: found.value, lost: true }
+  }
+  return { record: null, lost: true }
+}
 /** An id of pi's, which is kept: so never a long one. */
 export const idIn = (value: unknown) =>
   typeof value === 'string' && value !== '' && value.length <= 200 ? value : null

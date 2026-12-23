@@ -1,27 +1,29 @@
 import { randomUUID } from 'node:crypto'
-import type { AskAnswer, SayAnswer } from './kit/agent/lib/asks.js'
+import { dialogs } from './dialogs.js'
 import { inTime } from './in-time.js'
 import {
   asWords,
-  fieldsIn,
   idIn,
   isFields,
-  requestIn,
+  recordIn,
   short,
   textOf,
   type Fields,
 } from './records.js'
+import { isAsking, LOST, recovery } from './recovery.js'
 import { steering } from './steering.js'
 
-export { linesOf } from './lines.js'
+export { DROPPED, linesOf } from './lines.js'
+export { LOST } from './recovery.js'
 
 /**
  * HOW WE TALK TO pi, over its RPC mode (`pi --mode rpc`, 1.10.0): JSON, a line each, both ways. pi's own
  * rpc.md, rpc-commands.md and json.md say what each line is.
  *
  * EVERY LINE FROM pi IS A STRANGER'S. The app pi builds runs as the same user, and can write into pi's
- * output. So a line that is not what we expect is dropped: it throws nothing, and ends and holds up
- * nothing. A forged line in the right shape cannot be told from a real one, `agent_settled` least of
+ * output, before pi's own words on a line of pi's too. So a line that is not what we expect is dropped: it
+ * throws nothing, and ends and holds up nothing; and when pi's own may be lost with it, pi is asked how it
+ * is (recovery.ts). A forged line in the right shape cannot be told from a real one, `agent_settled` least of
  * all, and does what a real one does and no more: it ends the prompt we wait for, and what pi wrote is
  * then checked by the desk as ever.
  *
@@ -57,8 +59,9 @@ export interface PiEvents {
   /**
    * A sign that pi itself is at work, for whoever counts how long it has been quiet. Called at each
    * piece of its text, thinking or tool call that arrives; when a tool of its starts, says something and
-   * ends; and every 30 seconds while one runs, since a long `npm install` may print nothing. Not called
-   * while pi waits for a first word, waits to try again, or shortens its conversation.
+   * ends; every 30 seconds while one runs, since a long `npm install` may print nothing; and when pi begins
+   * and ends to shorten its conversation. Not called while pi waits for a first word, or to try again; nor
+   * every 30 seconds while it waits for our answer to a line or a question.
    */
   busy(): void
 }
@@ -73,14 +76,14 @@ export interface Ended {
   ended: 'settled' | 'error' | 'closed'
   /** The words of its last message; null when it had none, as one that only used a tool. */
   last: string | null
-  /** With `error`: why, in pi's words, at most 300 characters. For telling which: never a log or a page. */
+  /**
+   * With `error`: why, in pi's words, at most 300 characters, or one of `LOST`, which is ours. For telling
+   * which: never a log or a page.
+   */
   error: string | null
 }
 
-/** pi waits for an answer to these, for ever; to its other requests it wants none. */
-const DIALOGS = ['select', 'confirm', 'input', 'editor']
-/** Past so many requests, or tools at once, more are a stranger's: not remembered, and called off. */
-const MANY_REQUESTS = 10_000
+/** Past so many tools at once, more are a stranger's. */
 const MANY_TOOLS = 100
 
 interface Answer {
@@ -96,6 +99,8 @@ interface Prompt {
   begun: boolean
   /** We told pi to stop. */
   stopping: boolean
+  /** Why, when it was not for the caller: then the prompt is an error. */
+  stuck: string | null
   last: string | null
   failed: string | null
   /** How it ended, once pi has settled; its promise waits until no message is left in pi's queue. */
@@ -113,7 +118,6 @@ export function talk(
   let over = false
   let current: Prompt | null = null
   const commands = new Map<string, (answer: Answer | null) => void>()
-  const requests = new Set<string>()
   const tools = new Set<string>()
 
   function send(record: object) {
@@ -161,13 +165,14 @@ export function talk(
 
   async function settle(prompt: Prompt, error: string | null) {
     if (prompt.outcome !== null) return
-    const failed = prompt.stopping ? null : error
+    const failed = prompt.stuck ?? (prompt.stopping ? null : error)
     prompt.outcome = {
       ended: failed === null ? 'settled' : 'error',
       last: prompt.last,
       error: failed,
     }
     tools.clear()
+    lost.asked()
     if (messages.waiting()) await messages.takeBack(patience)
     finish(prompt, prompt.outcome)
   }
@@ -184,6 +189,8 @@ export function talk(
     tools.clear()
     const stopped = halt()
     if ((await inTime(prompt?.ended ?? stopped, patience)) || over) return
+    // It has stopped, and only gives back what was left in its queue.
+    if (prompt !== null && prompt.outcome !== null) return
     // Still at work, and nobody listens to it any more: closing its input is what is left to us.
     try {
       pipe.end()
@@ -193,14 +200,49 @@ export function talk(
     gone()
   }
 
-  function busy() {
-    if (
-      current === null ||
-      !current.taken ||
-      current.stopping ||
-      current.outcome !== null
+  /** pi has the prompt: it said so, or what it does says so. */
+  function took(prompt: Prompt) {
+    if (prompt.taken) return
+    prompt.taken = true
+    // It was told to stop before it had begun, when there was nothing to stop.
+    if (prompt.stopping) void halt()
+  }
+  const underWay = () => (current === null || current.outcome !== null ? null : current)
+  /** pi's own account of how it is; null when none came in time. */
+  async function state(): Promise<Fields | null> {
+    let said: Fields | null = null
+    await inTime(
+      answerTo('get_state').then((answer) => (said = answer?.data ?? null)),
+      patience,
     )
-      return
+    return said
+  }
+  const lost = recovery(patience, {
+    prompt: underWay,
+    state,
+    took: () => current !== null && took(current),
+    settled: (why) => current !== null && void settle(current, why ?? current.failed),
+    stuck() {
+      if (current === null || current.stopping) return
+      current.stuck = LOST.dialog
+      void stop()
+    },
+  })
+
+  /** The prompt pi is at, and was not told to stop: only then does what it does count. */
+  const working = () => {
+    const prompt = underWay()
+    return prompt?.taken && !prompt.stopping ? prompt : null
+  }
+  const requested = dialogs(events, {
+    send,
+    working,
+    read: () => lost.asked(),
+    waits: (prompt) => void (current === prompt && stop()),
+  })
+
+  function busy() {
+    if (working() === null) return
     try {
       events.busy()
     } catch {
@@ -208,44 +250,13 @@ export function talk(
     }
   }
 
-  /** pi asks something of us. Each id once; a dialog is always answered, or pi would wait for ever. */
-  async function requested(record: Fields) {
-    const id = idIn(record['id'])
-    if (id === null || requests.has(id) || !DIALOGS.includes(record['method'] as string))
-      return
-    const answer = (value: SayAnswer | AskAnswer | null) =>
-      send({
-        type: 'extension_ui_response',
-        id,
-        ...(value === null ? { cancelled: true } : { value: JSON.stringify(value) }),
-      })
-    const many = requests.size >= MANY_REQUESTS
-    if (!many) requests.add(id)
-    const request = requestIn(record)
-    const prompt = current
-    // After a stop pi may go on for a moment: nothing it says then is shown, and nothing asked.
-    const working =
-      prompt !== null && prompt.taken && !prompt.stopping && prompt.outcome === null
-    if (many || request === null || !working) return answer(null)
-    try {
-      if ('line' in request) {
-        const why = events.say(request.line)
-        return answer(why === null ? { shown: true } : { shown: false, why })
-      }
-      const { question, default: fallback, secret } = request
-      const answered = await events.ask(question, fallback, secret)
-      if (answered !== 'wait') return answer(answered)
-    } catch {
-      return answer(null)
-    }
-    answer({ wait: true })
-    // pi stops by itself only when every tool of the same message says so: `say` beside it does not.
-    if (current === prompt) await stop()
-  }
-
   function receive(line: string) {
-    const record = over ? null : fieldsIn(line)
-    if (record === null) return
+    if (over) return
+    const { record, lost: unread } = recordIn(line)
+    if (record !== null) act(record)
+    if (unread) void lost.look()
+  }
+  function act(record: Fields) {
     const prompt = current
     const tool = idIn(record['toolCallId'])
     switch (record['type']) {
@@ -264,7 +275,7 @@ export function talk(
         if (words === null) return
         if (prompt !== null && !prompt.begun && words === prompt.words) {
           prompt.begun = true
-          return
+          return took(prompt)
         }
         return void messages.read(words)
       }
@@ -281,16 +292,22 @@ export function talk(
       case 'message_update':
         return busy()
       case 'tool_execution_start':
-        if (tool !== null && tools.size < MANY_TOOLS) tools.add(tool)
+        // One that asks us is no work of pi's: it waits for our answer.
+        if (isAsking(record['toolName'])) lost.asks()
+        else if (tool !== null && tools.size < MANY_TOOLS) tools.add(tool)
         return busy()
       case 'tool_execution_update':
+      case 'compaction_start':
+      case 'compaction_end':
         return busy()
       case 'tool_execution_end':
+        if (isAsking(record['toolName'])) lost.asked()
         if (tool !== null) tools.delete(tool)
         return busy()
       // No tool runs over either: one whose end we never read (too long a line) is over too.
       case 'turn_start':
       case 'agent_end':
+        lost.asked()
         return tools.clear()
       // THE END, and never `agent_end`: after that pi may try again, shorten its conversation, or go
       // on with a message. It says it took a prompt before it does anything with it.
@@ -318,6 +335,7 @@ export function talk(
         taken: false,
         begun: false,
         stopping: false,
+        stuck: null,
         last: null,
         failed: null,
         outcome: null,
@@ -335,9 +353,7 @@ export function talk(
           // `handled`: pi took it for something else, and will never settle.
           if (!answer.success || answer.data['disposition'] === 'handled')
             return void settle(prompt, short(answer.error))
-          prompt.taken = true
-          // It was told to stop before it had begun, when there was nothing to stop.
-          if (prompt.stopping) void halt()
+          took(prompt)
         },
         { message: prompt.words },
       )
@@ -364,12 +380,10 @@ export function talk(
 
     /** The file pi keeps this conversation in, for its `--session`. */
     async session(): Promise<string> {
-      let file: unknown
-      // It is asked as pi starts, which may be slow.
-      await inTime(
-        answerTo('get_state').then((answer) => (file = answer?.data['sessionFile'])),
-        patience * 10,
-      )
+      let said: Fields | null = null
+      // It is asked as pi starts, which may be slow; and an answer may be lost.
+      for (let n = 0; n < 10 && said === null && !over; n += 1) said = await state()
+      const file = said?.['sessionFile']
       if (typeof file === 'string' && /^\/.{1,1000}\.jsonl$/.test(file)) return file
       throw new Error('pi did not say where it keeps this conversation')
     },
