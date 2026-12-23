@@ -347,9 +347,16 @@ describe('commit: a builder that may add a package sends it with its lockfile', 
     lockfileVersion: 3,
     packages: {
       '': { dependencies: next.dependencies },
-      'node_modules/marked': {
-        resolved: 'https://registry.npmjs.org/marked/-/marked-14.1.0.tgz',
-      },
+      ...Object.fromEntries(
+        Object.entries(next.dependencies).map(([name, version]) => [
+          `node_modules/${name}`,
+          {
+            version,
+            resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
+            integrity: 'sha512-x',
+          },
+        ]),
+      ),
     },
   })
   const pkg = write('package.json', JSON.stringify(next))
@@ -386,5 +393,47 @@ describe('commit: a builder that may add a package sends it with its lockfile', 
     expect(pi([write('package.json', JSON.stringify(range)), locked])).toMatch(
       /one exact version/,
     )
+  })
+})
+
+describe('commit: what npm installs is only what the two files say, for every builder', () => {
+  const tree = {
+    paths: [...TREE.paths, 'node_modules/passport/lib/index.js', 'npm-shrinkwrap.json'],
+  }
+  const both = (change: Change) =>
+    [false, true].map((may) => filesRefused([change], tree, PACKAGE, may))
+
+  it.each([
+    'node_modules/passport/lib/index.js',
+    'Node_Modules/passport/index.js',
+    'parts/node_modules/x.js',
+    'node_modules',
+  ])('%s is never written or deleted', (path) => {
+    for (const why of [
+      ...both(write(path)),
+      ...both({ op: 'delete', path: 'node_modules/passport/lib/index.js' }),
+    ])
+      expect(why).toMatch(/^node_modules is what npm installs/)
+    expect(guard([write(path)])).toContain(path)
+  })
+
+  it('a file only named like it passes', () => {
+    expect(
+      guard([write('docs/node_modules.md'), write('my_node_modules/a.js')]),
+    ).toBeNull()
+  })
+
+  it.each(['npm-shrinkwrap.json', 'NPM-Shrinkwrap.JSON', 'parts/npm-shrinkwrap.json'])(
+    '%s is never written: npm would install from it',
+    (path) => {
+      const [ours, pi] = both(write(path, '{}'))
+      expect(ours).toMatch(/cannot add a package.*package-lock\.json/)
+      expect(pi).toMatch(/npm-shrinkwrap\.json.*package-lock\.json/)
+    },
+  )
+
+  it('nor deleted', () => {
+    for (const why of both({ op: 'delete', path: 'npm-shrinkwrap.json' }))
+      expect(why).toMatch(/package-lock\.json/)
   })
 })

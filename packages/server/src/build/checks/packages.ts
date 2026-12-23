@@ -39,6 +39,11 @@ const SECTIONS = [
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/
 /** An override's `$name`: the version the app's own dependency of that name has. */
 const SAME_AS = /^\$(@[\w.-]+\/)?[\w.-]+$/
+/** A package's name, scoped or not: never a part that is `.` or `..`, which an address would follow. */
+const NAME = '(?:@[\\w~-][\\w.~-]*/)?[\\w~-][\\w.~-]*'
+const A_NAME = new RegExp(`^${NAME}$`)
+/** Where an entry goes: under node_modules/, and nowhere a path leads back out of. */
+const A_PLACE = new RegExp(`^node_modules/${NAME}(?:/node_modules/${NAME})*$`)
 const UNREADABLE = `${LOCK_FILE} cannot be read: send the whole file as npm writes it (lockfile version 2 or 3)`
 
 type Data = Record<string, unknown>
@@ -108,6 +113,61 @@ function pinnedRefused(before: Data, after: Data, pinned: string[]): string | nu
     : `package.json: ${moved} came with the app and stays as it was: put it back in dependencies at ${String(had[moved])}, and name it nowhere else`
 }
 
+const AS_WRITTEN = `run npm install, and send ${LOCK_FILE} as npm wrote it`
+
+/**
+ * One entry, or null when it is what npm writes: the tarball of its own name at its own version
+ * from npm, with its hash. The name is the folder's, unless the entry says another (an alias).
+ */
+function entryRefused(key: string, entry: Data): string | null {
+  const from = entry['resolved']
+  // npm writes no address for a package that comes inside another's tarball, and only then.
+  const bundled = entry['inBundle'] === true && key.lastIndexOf('node_modules/') > 0
+  if (
+    entry['link'] === true ||
+    !A_PLACE.test(key) ||
+    (from === undefined
+      ? !bundled
+      : typeof from !== 'string' || !from.startsWith(REGISTRY))
+  )
+    return `${LOCK_FILE}: ${key} does not come from npm: every package's "resolved" address must start with ${REGISTRY}, with no link or file`
+  if (from === undefined) return null
+  const name =
+    entry['name'] ?? key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length)
+  const version = entry['version']
+  if (
+    typeof name !== 'string' ||
+    !A_NAME.test(name) ||
+    typeof version !== 'string' ||
+    !EXACT.test(version) ||
+    // The whole address, so it cannot be another package's or another version's.
+    from !== `${REGISTRY}${name}/-/${name.slice(name.indexOf('/') + 1)}-${version}.tgz`
+  )
+    return `${LOCK_FILE}: ${key} is not the address of that package at that version: ${AS_WRITTEN}`
+  const hash = entry['integrity']
+  return typeof hash === 'string' && hash !== ''
+    ? null
+    : `${LOCK_FILE}: ${key} has no "integrity": ${AS_WRITTEN}`
+}
+
+/**
+ * The version npm puts at the top for each name package.json lists: the dev one where there are
+ * two, and nothing for a peer it may go without (measured, npm 11).
+ */
+function installedOf(pkg: Data): [string, unknown][] {
+  const meta = dataIn(pkg['peerDependenciesMeta'])
+  const peers = Object.entries(dataIn(pkg['peerDependencies'])).filter(
+    ([name]) => dataIn(meta[name])['optional'] !== true,
+  )
+  return Object.entries({
+    ...Object.fromEntries(peers),
+    ...dataIn(pkg['dependencies']),
+    ...dataIn(pkg['devDependencies']),
+    // Every platform's, this one's or not: npm writes them all.
+    ...dataIn(pkg['optionalDependencies']),
+  })
+}
+
 /** `npm ci` installs what the lockfile says, so each entry is held, not only the root. */
 function lockRefused(pkg: Data, text: string): string | null {
   const lock = read(text)
@@ -125,17 +185,15 @@ function lockRefused(pkg: Data, text: string): string | null {
   for (const [key, entry] of Object.entries(packages)) {
     if (key === '') continue
     if (!isData(entry)) return UNREADABLE
-    const from = entry['resolved']
-    // npm writes no address for a package that comes inside another's tarball, and only then.
-    const bundled = entry['inBundle'] === true && key.lastIndexOf('node_modules/') > 0
-    const fine =
-      entry['link'] !== true &&
-      key.startsWith('node_modules/') &&
-      (from === undefined
-        ? bundled
-        : typeof from === 'string' && from.startsWith(REGISTRY))
-    if (!fine)
-      return `${LOCK_FILE}: ${key} does not come from npm: every package's "resolved" address must start with ${REGISTRY}, with no link or file`
+    const why = entryRefused(key, entry)
+    if (why !== null) return why
+  }
+  for (const [name, wanted] of installedOf(pkg)) {
+    const key = `node_modules/${name}`
+    const entry = dataIn(packages[key])
+    // An alias is for what other packages depend on; under a name the app lists, it is another package.
+    if (entry['version'] !== wanted || (entry['name'] ?? name) !== name)
+      return `${LOCK_FILE}: ${key} must be ${name} ${String(wanted)}, as package.json says: ${AS_WRITTEN}`
   }
   return null
 }
@@ -146,9 +204,12 @@ export function packagesRefused(
   after: { packageJson: string; lockfile: string | null },
   pinned: string[],
 ): string | null {
-  const was = dataIn(before.packageJson)
   const is = read(after.packageJson)
   if (is === null) return 'package.json must stay valid JSON'
+  // Unread, we know nothing it came with, so nothing could be held to it.
+  if (!isData(before.packageJson))
+    return `we cannot read the app’s package.json as it is, so cannot tell what it came with: leave package.json and ${LOCK_FILE} as they are`
+  const was = before.packageJson
   // Scripts and the like change nothing npm installs, and need no lockfile.
   if (after.lockfile === null && sameDependencies(was, is)) return null
   if (after.lockfile === null)

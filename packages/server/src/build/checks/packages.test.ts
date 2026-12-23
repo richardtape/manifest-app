@@ -16,18 +16,23 @@ const added = (more: Data = {}, over: Data = {}) => ({
   ...more,
   ...over,
 })
+/** An entry as npm writes one: the name's own tarball at that version, and its hash. */
 const entry = (name: string, version: string) => ({
   version,
-  resolved: `${REGISTRY}${name}/-/${name}-${version}.tgz`,
+  resolved: `${REGISTRY}${name}/-/${name.split('/').at(-1)}-${version}.tgz`,
+  integrity: `sha512-${name}`,
 })
 /** The lockfile npm would write for a package.json, with these entries besides. */
 function lockOf(pkg: Data, entries: Data = {}, over: Data = {}) {
   const { dependencies, devDependencies, optionalDependencies, peerDependencies } = pkg
+  const listed = {
+    ...(peerDependencies as Record<string, string>),
+    ...(dependencies as Record<string, string>),
+    ...(devDependencies as Record<string, string>),
+    ...(optionalDependencies as Record<string, string>),
+  }
   const direct = Object.fromEntries(
-    Object.entries((dependencies ?? {}) as Record<string, string>).map(([name, v]) => [
-      `node_modules/${name}`,
-      entry(name, v),
-    ]),
+    Object.entries(listed).map(([name, v]) => [`node_modules/${name}`, entry(name, v)]),
   )
   const root = {
     name: 'app',
@@ -229,6 +234,116 @@ describe('a package is added with its lockfile', () => {
         },
       }),
     ).toEqual([...SKELETON_PACKAGES, 'ubc-manifest-live', 'ubc-web-components'])
+  })
+
+  it.each([
+    [
+      'another package’s tarball, and no hash',
+      { version: '4.22.3', resolved: `${REGISTRY}is-odd/-/is-odd-3.0.1.tgz` },
+    ],
+    ['another package’s tarball', { ...entry('is-odd', '4.22.3') }],
+    ['another version’s tarball', { ...entry('express', '5.1.0'), version: '4.22.3' }],
+    [
+      'a tarball by another way',
+      {
+        ...entry('express', '4.22.3'),
+        resolved: `${REGISTRY}is-odd/../express/-/express-4.22.3.tgz`,
+      },
+    ],
+    ['another package by its own name', { ...entry('is-odd', '4.22.3'), name: 'is-odd' }],
+  ])('a pinned name that installs %s is refused', (_, value) => {
+    const why = refused(added(), lockOf(added(), { 'node_modules/express': value }))
+    expect(why).toContain('node_modules/express')
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['at another version', entry('express', '5.1.0')],
+  ])('a direct dependency whose entry is %s is refused', (_, value) => {
+    const why = refused(added(), lockOf(added(), { 'node_modules/express': value }))
+    expect(why).toMatch(/express.*4\.22\.3/)
+  })
+
+  it.each(['devDependencies', 'optionalDependencies', 'peerDependencies'])(
+    'each of the %s has its entry too',
+    (section) => {
+      const pkg = added({ [section]: { qs: '6.14.0' } })
+      const lockfile = lockOf(pkg, { 'node_modules/qs': undefined })
+      expect(refused(pkg, lockfile)).toMatch(/qs.*6\.14\.0/)
+    },
+  )
+
+  it('a peer npm may go without has no entry, and a dev version is the one installed', () => {
+    const pkg = added({
+      peerDependencies: { ms: '2.1.3' },
+      peerDependenciesMeta: { ms: { optional: true } },
+    })
+    expect(refused(pkg, lockOf(pkg, { 'node_modules/ms': undefined }))).toBeNull()
+    const twice = added({ devDependencies: { marked: '14.0.0' } })
+    expect(refused(twice)).toBeNull()
+  })
+
+  it.each([
+    ['none', undefined],
+    ['an empty one', ''],
+    ['not text', 7],
+  ])('an entry whose hash is %s is refused', (_, integrity) => {
+    const value = { ...entry('qs', '6.14.0'), integrity }
+    const why = refused(added(), lockOf(added(), { 'node_modules/qs': value }))
+    expect(why).toMatch(/node_modules\/qs.*integrity/)
+  })
+
+  it.each([
+    [
+      'a key that leads elsewhere',
+      'node_modules/x/../express',
+      { ...entry('is-odd', '3.0.1'), name: 'is-odd' },
+    ],
+    [
+      'a name that leads elsewhere',
+      'node_modules/qs',
+      {
+        ...entry('is-odd', '3.0.1'),
+        name: 'x/../is-odd',
+        resolved: `${REGISTRY}x/../is-odd/-/x/../is-odd-3.0.1.tgz`,
+      },
+    ],
+    ['no version', 'node_modules/qs', { ...entry('qs', '6.14.0'), version: undefined }],
+  ])('an entry with %s is refused', (_, key, value) => {
+    expect(refused(added(), lockOf(added(), { [key]: value }))).toContain(key)
+  })
+
+  it('what npm writes passes: scoped packages, other platforms’ and a deeper alias', () => {
+    const pkg = added({
+      devDependencies: { '@types/node': '22.0.0' },
+      optionalDependencies: {
+        fsevents: '2.3.3',
+        '@rollup/rollup-win32-x64-msvc': '4.30.0',
+      },
+    })
+    const lockfile = lockOf(pkg, {
+      'node_modules/fsevents': {
+        ...entry('fsevents', '2.3.3'),
+        optional: true,
+        os: ['darwin'],
+      },
+      'node_modules/string-width-cjs': {
+        ...entry('string-width', '4.2.3'),
+        name: 'string-width',
+      },
+      'node_modules/marked/node_modules/@scope/deep': entry('@scope/deep', '1.0.0-rc.1'),
+    })
+    expect(refused(pkg, lockfile)).toBeNull()
+  })
+
+  it.each([
+    ['nothing', null],
+    ['not an object', '{ broken'],
+  ])('where what the app had is %s, no change to its packages is taken', (_, had) => {
+    const after = { packageJson: JSON.stringify(added()), lockfile: lockOf(added()) }
+    expect(packagesRefused({ packageJson: had }, after, pinnedIn(had))).toMatch(
+      /cannot read the app’s package\.json/,
+    )
   })
 
   /** The platform's own, beside this repository: read, and never changed. */

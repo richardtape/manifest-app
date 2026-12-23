@@ -19,6 +19,10 @@ const PACKAGES =
 const agreed = (file: string) =>
   `${file} is what we agreed with them: build to it, never change it`
 const TOGETHER = `${PACKAGE_FILE} and ${LOCK_FILE} must come in the same commit: run npm install, and send both whole`
+const INSTALLED =
+  'node_modules is what npm installs from package.json: never write or delete anything in it'
+const SHRINKWRAP = 'npm-shrinkwrap.json'
+const SHRINKWRAPPED = `${SHRINKWRAP} is never written or deleted: npm would install from it, and not from what we check. Keep ${LOCK_FILE}, and send it with ${PACKAGE_FILE}`
 const SECRET =
   'a value shaped like a secret: never put one in a file. Declare it in manifest.yaml and ask the person for its value'
 
@@ -174,6 +178,10 @@ export function filesRefused(
     return `${changes.length} files are too many for one commit, which takes at most ${MOST_FILES}: send them in several commits`
   for (const change of changes) {
     if (outside(change.path)) return `${OUTSIDE} (${change.path})`
+    // The build copies the app over what `npm ci` installed, so a file there replaces a package.
+    const folded = change.path.toLowerCase().split('/')
+    if (folded.includes('node_modules')) return `${INSTALLED} (${change.path})`
+    if (folded.at(-1) === SHRINKWRAP) return mayAddPackages ? SHRINKWRAPPED : PACKAGES
     const name = basename(change.path)
     if (name === 'Dockerfile' || name === '.npmrc') return BUILD
     if (change.path === LOCK_FILE && !mayAddPackages) return PACKAGES

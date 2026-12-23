@@ -234,7 +234,22 @@ describe('what a commit may carry', () => {
     write('package.json', JSON.stringify({ type: 'module', dependencies })),
     write(
       'package-lock.json',
-      JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies } } }),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { dependencies },
+          ...Object.fromEntries(
+            Object.entries(dependencies).map(([name, version]) => [
+              `node_modules/${name}`,
+              {
+                version,
+                resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
+                integrity: 'sha512-x',
+              },
+            ]),
+          ),
+        },
+      }),
     ),
   ]
 
