@@ -17,7 +17,7 @@
 | Fact | Where |
 |---|---|
 | On a detailed brief (Live Poll), today's builder on `gpt-6.2-sol` passed 18 of 18 checks in 10 min for 0.97 USD; pi passed 16 in 24 min for 2.06 USD. **Rich: pi's app is "substantially better"**, for how it looks and works. One app each | trial folder |
-| The schema's `row(400)` cut two plan rows mid-sentence. Strict output stops at a `max`; it does not make the model write less | `agents/plan.ts` |
+| The schema's `row(400)` cut two plan rows mid-sentence. Strict output stops at a `max`; it does not make the model write less. **Lifted since**, on `asking-better-questions` | `agents/plan.ts` |
 | The understanding agent said we cannot use CWL. The new branch's `WHAT_WE_KNOW` says *"Everyone signs in with CWL"*, which is also wrong: Live Poll's phones join with no sign-in, on the platform as it is | `agents/asking.ts` |
 | All 12 saved Sol apps wrote their own staff check, `auth/staff.js` | bench run `2026-12-22T16-48-52-668Z` |
 | Our build scan refused `pptxgenjs@4.0.1` and `exceljs@4.4.0` for what they bring in. Overrides that passed: `image-size` 2.4.0; `unzipper` 0.12.5, `uuid` 11.1.1 | pi's `package.json`, `runs/pi2/workspace` |
@@ -32,20 +32,20 @@
 
 | | Question | Recommended |
 |---|---|---|
-| **D1** | He said a hard check at *"like 128k"*. Characters or tokens? | 128,000 characters (about 32,000 tokens). Over it: refused and asked again, never cut |
-| **D2** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-web-components` |
-| **D3** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
-| **D4** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
-| **D5** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 10 USD hard stop; Rich renews the key before Part 4 |
+| **D1** | Where the packages are published | Public npm, as `passport-ubcshib` and `ubc-genai-toolkit-llm` are, so the mirror and every build work unchanged. Rich publishes. Free on 2026-12-22: `ubc-manifest-signin`, `ubc-manifest-live`, `ubc-web-components` |
+| **D2** | The new request limits, and the spec action in Task 9 | Requests a minute per address: production solo 600, class 6,000, large course 12,000, public 6,000; sandbox and staging 6,000 |
+| **D3** | Words a faculty member reads: the button that opens the detailed plan | *"Read the whole plan"* |
+| **D4** | Part 4's money, and the gateway key, which **expires 2027-01-01** | 10 USD hard stop; Rich renews the key before Part 4 |
 
 ## Global Constraints
 
 - **Read both repositories' `CLAUDE.md` and `docs/ORIENTATION.md` first.** Stage by name, never `git add -A`. Nothing is pushed. Passwords are Rich's to type.
 - **Never edit the platform's spec** (`2026-08-29-manifest-platform-design.md`): draft the words, and Rich decides.
-- **Agree with `mani-calib` before starting** (`ListAgents`, `SendMessage`): it holds `manifest-app-questions`, `manifest-app-trying`, 7105, and the platform window. Part 1 changes files in its branch. If it is gone, ask Rich.
+- **Nothing about quizzes, bookings, reflections or peer feedback goes into a prompt, a fact or a guide**: those are the benchmark's requests, and it would stop measuring anything.
+- **Agree with `mani-calib` before starting** (`ListAgents`, `SendMessage`): it holds `manifest-app-questions`, `manifest-app-trying`, 7105, and the platform window. Part 1 starts from its merge. If it is gone, ask Rich.
 - Never run `pnpm test` in `manifest` while anyone uses 7100: it empties the control plane's tables.
 - A faculty member never sees infrastructure words. *We*, everywhere. New words on a page are Rich's.
-- **No length cap on a plan or an agreed list, except D1's check. Never truncate one.**
+- **No length cap on a plan or an agreed list, except the 128,000 character check (`PLAN_MOST`). Never truncate one.**
 - Package versions are exact. A Critical or High finding with a fix blocks a build, ours included.
 
 ## Order
@@ -64,48 +64,43 @@
 
 ## Part 1: the plan carries everything
 
-*Repository `manifest-app`. Work on `asking-better-questions` if it is unmerged, by agreement with its holder; else on `main`. Paths are under `packages/server/src`. Run tests with `pnpm test <path>`.*
+*Repository `manifest-app`. Paths are under `packages/server/src`. Run tests with `pnpm test <path>`.*
 
-### Task 1: A full plan, checked and never cut
+> **Much of this part was built the same evening, by `mani-calib`, on `asking-better-questions` at `47dc044`. Start only when that branch is merged into `main`, and work from `main`.** Built there: `PLAN_MOST` (128,000 characters) and `tooLong`; no working limit on the plan's rows, what we assumed, the list or its lines; a plan over the check is asked for once more and then refused; the capable model's view grows by the length of the plan, and a smaller model is shown the first part and reads the rest by `docs/plan.md:2`. **Do not rebuild any of it.** Tasks 1 to 3 below are what was left when it was read.
+>
+> `trying-its-own-app` also changes `agents/lead.ts` and `build/round.ts`, and merges later: agree with its holder before touching either.
 
-**Files:** Modify `agents/plan.ts`, `agents/change.ts`, `agents/stories.ts`, `api/plan.ts`, `app.ts`; `packages/web/src/screens/plan/plan.tsx`, `packages/web/src/words.ts`. Test beside each.
+### Task 1: The detail the builder works from
 
-**Interfaces — Produces:**
+**Files:** Modify `agents/plan.ts`, `agents/change.ts`, `agents/understanding.ts`; `packages/web/src/screens/plan/plan.tsx`, `packages/web/src/words.ts`. Test beside each
+
+**Interfaces — Consumes:** `PLAN_MOST`, `tooLong(...files)`, `planMarkdown`, `readPlanMarkdown`. **Produces:** `PlanAnswer.detail: string`; `Plan.detail?: string`, absent only on a plan kept from before.
+
+- The five rows stay, as the short version the instructor reads. **`detail` is everything the builder needs**, in plain Markdown.
+- Add to `PLAN_IS`: *"In \"detail\", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice."* It may use headings of level 3 and below, and may name screens, never files or code.
+- `planMarkdown` writes it last, verbatim, under `## In detail`. `readPlanMarkdown` takes everything after that heading. A correction or a change answers it whole again, in step with the rows.
+- `Understanding.restatement` still has `.max(400)`, which cuts: the trial's ended *"with no names shown; you and,8"*. Lift it, as the rows' was, and ask for one sentence in the prompt.
+
+- [ ] **Step 1: Failing tests**
 ```ts
-export const PLAN_MOST = 128_000                       // D1, characters of planMarkdown()
-export type Plan = /* as now, plus */ { detail?: string }   // Markdown for the builder; absent on older plans
-export function tooLong(markdown: string): string | null     // the reason, or null
-```
-- The five rows stay, as the short version the instructor reads. **`detail` is new**: everything the builder needs, in plain Markdown. `PlanAnswer` requires it; only a plan kept from before may lack it.
-- Remove `.max()` from the rows, `assumed`, `onlyYouKnow[].ask`, `Story.text`, `StoryChange.text`, `stories` (10) and `storyChanges` (20). Counts and lengths become advice in the prompts: rows about 60 words each; *"as many lines as the app needs"* in place of *"four to ten lines"*.
-- Add to `PLAN_IS`: *"In \"detail\", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us. Say which things are your own choice."* `detail` may use headings of level 3 and below, and may name screens, never files or code.
-- `planMarkdown` writes `detail` last, verbatim, under `## In detail`. `readPlanMarkdown` takes everything after that heading as `detail`.
-- A correction or a change answers `detail` whole again, consistent with the rows.
-- `writePlan` and the change planner use `ROUND_DEADLINES` and `maxTokens: 48_000`.
-
-- [ ] **Step 1: Write the failing tests**
-```ts
-it('keeps a 5,000 character row whole')                       // through writePlan with a scripted model
-it('refuses a plan over PLAN_MOST and asks again, never cutting')  // 2 calls; the second is told the limit
 it('round-trips detail with headings, lists and a code fence') // readPlanMarkdown(planMarkdown(p)).plan.detail === p.detail
 it('reads a plan.md written before detail existed')           // plan.detail === undefined, rows intact
-it('no schema sent for a plan has a maxLength or maxItems')    // JSON schema of PlanAnswer, FromListAnswer, ChangeAnswer
-it('takes a list of 25 lines')
+it('counts detail in the check')                              // tooLong refuses rows + detail over PLAN_MOST
+it('a change answers detail whole, and the old one is gone')
+it('no schema sent for an understanding cuts the restatement')
 ```
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `tooLong` runs inside the existing `checked` step, so the present ask-once-more path carries it.
-- [ ] **Step 4: The page** shows the rows, and D4's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
-- [ ] **Step 5: Run** the server and web tests, `pnpm typecheck` and the acceptance scripts in mock mode. Expected: PASS.
-- [ ] **Step 6: Commit** — `feat: a plan holds everything, for the builder to read, and is never cut`
+- [ ] **Step 2: Run them** — FAIL. **Step 3: Implement.**
+- [ ] **Step 4: The page** shows the rows, and D3's button opens `detail`, rendered as text with headings and lists only. Test: a `<script>` in `detail` is shown as words; it fits at 375 px.
+- [ ] **Step 5: Run** the server and web tests, `pnpm typecheck` and the acceptance scripts in mock mode — PASS.
+- [ ] **Step 6: Commit** — `feat: a plan has a detailed half, for whoever builds it`
 
-### Task 2: The builder can read it
+### Task 2: Their own words, and a long view measured
 
-**Files:** Modify `agents/lead.ts`, `build/round.ts:1184`; Test `build/round.test.ts`, `agents/building.test.ts`
+**Files:** Modify `agents/lead.ts`, `build/round.ts`; Test `agents/building.test.ts`
 
-- [ ] **Step 1: Measure** what the capable model takes: one call each at 120,000, 240,000 and 400,000 characters through LiteLLM on 7106, asking for a word placed near the start. Record tokens, seconds and cost in this file. Needs the platform window.
-- [ ] **Step 2: Failing tests**: a 60,000-character plan appears whole in the brief on the capable model, with at least 100,000 characters left for files; on the on-campus model a plan over 12,000 characters is shown as its rows, its list and as much of `detail` as fits, **followed by a line saying it is not all shown and that `docs/plan.md` can be read**; the brief also carries the instructor's first description, under *"What they first wrote, in their words:"*.
-- [ ] **Step 3: Implement**, `CAPABLE_VIEW_CAP` being the largest size from Step 1 that found the word and answered within 60 s, at most 400,000.
-- [ ] **Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the lead sees the whole plan, and their own words`
+- [ ] **Step 1: Measure** what the code says is *"reasoned, not measured"*: the capable model, one call each at 120,000 and 240,000 characters through LiteLLM on 7106, asked for a word placed near the start. Record tokens, seconds and cost here. Needs the platform window. If the longer one fails or takes over 60 s to its first word, tell Rich before going on.
+- [ ] **Step 2: Failing test**: the brief carries the instructor's first description, whole, under *"What they first wrote, in their words. Where the plan differs, the plan wins:"*, on a first build only.
+- [ ] **Step 3: Implement. Step 4: Run** — PASS. **Step 5: Commit** — `feat(server): the lead sees what they first wrote`
 
 ### Task 3: True facts, for every agent that asks or plans
 
@@ -209,7 +204,7 @@ pieces: z.array(z.string())     // names from the list offered, or none
 
 **Files:** `manifest`: `blueprints/node-ts-mongo/{blueprint.yaml,agents/AGENTS.md,skeleton/server.js,skeleton/package*.json}`, the proof-app starter, `docs/superpowers/plans/2026-12-21-skills-and-toolkits.md`. `manifest-app`: `agents/lead.ts`, `agents/cwl.ts`, `platform/project.ts`; tests beside each
 
-- [ ] **Step 1: Rich publishes both at `0.1.0`** (D2), and `ubc-web-components` is published by its own plan. Until then, test against a throwaway mirror, never the platform's own.
+- [ ] **Step 1: Rich publishes both at `0.1.0`** (D1), and `ubc-web-components` is published by its own plan. Until then, test against a throwaway mirror, never the platform's own.
 - [ ] **Step 2: Pin `ubc-manifest-signin` and `ubc-web-components`** in `blueprint.yaml` and the skeleton, and make Task 7's files again; the skeleton serves the components at `/ui`, as their plan's *Files* says; `make seed` warms the mirror; the skeleton's front page becomes a `<ubc-app>` page.
 - [ ] **Step 3: `AGENTS.md`** gains *The pieces you build with*: sign-in's guide and the components' `SKILL.md`, and *how a good page works* (one main thing a page; the most used control first; say what an empty page, a save and a failure mean; a projector page fits its screen). Raise `PACK_CHARS` to 60,000 and test that the pack is never cut. **Remove its two instructions the builder cannot follow**: how to add a dependency, and reading `GET /v1/docs/agents`.
 - [ ] **Step 4: The prompts.** The lead: *"Sign-in, roles and the page pieces are installed: use them, and never write your own staff check."*, and, when the app has live updates, *"Use live updates: never write a page that asks again every few seconds."* The sign-in specialist writes `config/staff.json` and guards routes with `requireStaff`. Test that the prompts name only packages the app has.
@@ -233,7 +228,7 @@ pieces: z.array(z.string())     // names from the list offered, or none
 
 - [ ] **Step 1: Draft the spec action for Rich** (§24's table, *Edge rate limiting*; §20): *"per address, per minute: 600 for solo, 6,000 for a class or the public, 12,000 for a large course; 6,000 in sandbox and staging. A class may share one address."* **Stop until he says yes.**
 - [ ] **Step 2: Ask Rich to find out from UBC's network team** whether phones on campus Wi-Fi reach an app from one shared address. The numbers assume the worst.
-- [ ] **Step 3: Failing tests**: each D3 number by kind and scale; no audience recorded gives solo's; a route re-applied at boot keeps its limit; a load rehearsal still exempts its one address and puts back the same limit; changing the audience takes effect at the next deploy.
+- [ ] **Step 3: Failing tests**: each D2 number by kind and scale; no audience recorded gives solo's; a route re-applied at boot keeps its limit; a load rehearsal still exempts its one address and puts back the same limit; changing the audience takes effect at the next deploy.
 - [ ] **Step 4: Run** — FAIL. **Step 5: Implement. Step 6: Run** `pnpm test` in an agreed window, then `pnpm test:docker` for `routing/`. Expected: PASS.
 - [ ] **Step 7: Prove it**: 100 people from one address on the sandbox Live Poll for 5 minutes, following as its phones do. Expected: no `429`. Then 6,001 requests in a minute from one address do meet a `429`.
 - [ ] **Step 8: Commit** — `feat(routing): the request limit fits the audience`
