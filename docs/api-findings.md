@@ -1886,7 +1886,7 @@ at `701d882` (contract 1.8.0).*
   through express 4.22.2's `~2.0.7`), copied into every app at its creation. The build runs `npm ci`, so clearing it needs a
   regenerated lockfile entry (the fixed version, its `resolved` and its `integrity`), which only npm or the registry gives.
   No operation lets an agent refresh a dependency, and the knowledge pack's *"committing the regenerated package-lock.json"*
-  is nothing an agent that writes files can do. **Our lead is held off dependencies by design** (`agents/lead.ts`: the
+  is nothing an agent that writes files can do. **Our lead is held off dependencies by design** (`builders/ours/prompt.ts`: the
   stack is fixed, FE-32), so the build's own hint names an act nobody can take, and every app's next build fails the same way.
 - **Why it matters:** one advisory in a shared pin stops every faculty member's app from building, or being changed, until
   the platform acts; the person reads a true sentence and cannot do anything about it.

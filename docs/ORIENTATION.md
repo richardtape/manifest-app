@@ -747,8 +747,16 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       `ASKING_DEADLINES`: a first word, words or reasoning arriving, a ceiling); an answer is counted (`received`), never
       kept. `agents/` are the agents, each a schema and a prompt: the three intake agents, the plan, the change planner,
       the lead, the CWL specialist and the explaining agent.
-    - **`runtime/` is our own agent framework**: it knows no platform. `build/` holds the lead's guards and moves,
-      `round.ts`, the round of work (it renews a session the platform withdrew, once a leg), and `line.ts`, the line.
+    - **`runtime/`** asks an agent for one structured answer (`agent.ts`) and keeps the trace (`trace.ts`). It knows no platform.
+    - **`build/` is the round of work, whichever builder writes the app** (the split, 2026-12-23): `round/` its order, Stop,
+      Carry on and restarts (`round/index.ts` is the way in; it renews a session the platform withdrew, once a leg);
+      `steps/` one file a step; `session.ts` the model session, its cap and cost; `failures.ts` the tries; `checks/` what
+      every commit and every word is held to; `desk.ts` what a builder is lent; `line.ts` the line.
+    - **`builders/` is who writes the app.** `builder.ts` is the interface, and its comments are the contract: read it before
+      writing one. `ours/` is the lead: its loop, moves, view, prompt and the sign-in specialist. **A builder can be
+      swapped**: another is a folder beside `ours/` and a name in `builders/index.ts`, and nothing else imports it.
+    - **No source file in `build/` or `builders/` is over 400 lines, no test over 800, and none is in an import cycle**:
+      `build/size.test.ts` holds it. Split by what a file is for; do not raise the number.
     - `platform/` is every call our server makes, **always with the conversation's token or a model key**, never
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
       `/login` to the IdP.

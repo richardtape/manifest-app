@@ -34,14 +34,17 @@
 - **`desk.model` is read at each `go`**, never at `open`: a renewed session has another key, and the proxy must be given it. After Stop, reading it throws.
 - **Nothing calls the builder** when they press Stop or write: the adapter looks at `desk.stopped()` and `desk.messages()` itself, often enough for the 5 seconds of Task 6.
 - **`moved` ends the `go`** with `conflict`. The round reads the app again, calls `forget`, then `go`: `bringIn` belongs at the start of that `go`. Within the old one the desk has the old app and every save is `moved`. The round counts the conflicts, three at most.
-- **After a restart nobody calls `forget`:** compare the commit pi's workspace is on with `desk.base()` at each `go`.
+- **After a restart, or a Stop, nobody calls `forget`:** compare the commit pi's workspace is on with `desk.base()` at each `go`.
 - **`agreed(plan)`:** our own commit put their words in `docs/plan.md` after a `go` that was done. pi's workspace must take that file and that commit before its next save.
 - **A failure of our own import check is not counted** in the round's three tries: the adapter needs a limit of its own, or pi goes on until its money is spent.
 - **Went `refused`:** pi asks its model through the proxy, not `desk.model.client`, so the adapter makes the `ModelError` itself, by the codes listed at `Refusal`. `MODEL_BUDGET_EXHAUSTED` is what becomes the card at the cap.
-- **`Desk.heard` must end our wait** (Task 6 adds it). While no model answers, the round waits and tries again by itself, and only an answer through `desk.model.client` ends that today. For pi it is `heard` that must: what `answering` does as an answer begins, and `heard` when it is whole (build/session.ts). Without it the page goes on saying that no model answers while pi works, and a stall is taken for the same wait and tried again, each try paid for, for a day. Two tests: *"after a wait, pi's first answer is the round at work again, and a built round needs nothing"*, and *"after a wait, an answer and then a stall is told, and not tried again by itself"*.
+- **`Desk.modelAnswered` must end our wait** (Task 6 adds it; called `heard` in the design, but `heard` on this interface is how many of their messages were read). While no model answers, the round waits and tries again by itself, and only an answer through `desk.model.client` ends that today. For pi it is `modelAnswered` that must: what `answering` does as an answer begins, and `heard` when it is whole (build/session.ts). Without it the page goes on saying that no model answers while pi works, and a stall is taken for the same wait and tried again, each try paid for, for a day. Two tests: *"after a wait, pi's first answer is the round at work again, and a built round needs nothing"*, and *"after a wait, an answer and then a stall is told, and not tried again by itself"*.
 - **Words have a most:** a line and an account 200 characters, a question and its fallback 300, `cannot` 120 (`MOST`, build/checks/words.ts). Trim what pi says first. The desk refuses more, and an empty one, and the round never shows a refused word at `done`; but a refused `cannot` is dropped, so have pi say it again first.
 - **Who is staff:** `desk.instructor()` and `desk.mayBeStaff(emails)`. `briefOf`'s `staff` comes from the first.
-- **Some refusals are in our lead's words**, and name a specialist pi does not have (`ask_cwl`, build/checks/staff.ts). The adapter says them to pi in pi's.
+- **Some reports are in our lead's words:** the staff refusals name a specialist pi does not have (`ask_cwl`, build/checks/staff.ts), and a failure ends *"Fix it with a commit, then answer done"* (build/failures.ts, build/steps/holds.ts, `CONFLICT` in build/steps/writing.ts). The adapter says them to pi in pi's own terms.
+- **A null report is not "the first time".** It also follows new words of theirs, a conflict, an answer and a Carry on. And a report comes again at each `go` until a commit lands. The adapter knows by its own place whether pi has the brief, and which report pi has had.
+- **A cap of its own** (Task 1) is said in two places: `SESSION` in build/session.ts, and the card at the cap, in build/round/ending.ts.
+- **After Stop and after `close`** nothing a builder does is acted on: the round and the desk refuse it.
 - **`close` holds the person up:** they are told how a leg ended only after it. Stop the container without waiting for more than it needs.
 
 ## Review Focus
@@ -69,7 +72,7 @@
 
 ### Task 1: Which builder, and what it is given
 
-**Files:** Create `builders/choice.ts`; Modify `store/{schema.sql,migrate.ts,runs.ts}`, `config.ts`, `build/round/{index,live}.ts`, `build/session.ts`, `agents/plan.ts`, `api/plan.ts`; Test beside each
+**Files:** Create `builders/choice.ts`; Modify `store/{schema.sql,migrate.ts,runs.ts}`, `config.ts`, `build/round/{index,live,ending}.ts`, `build/session.ts`, `agents/plan.ts`, `api/plan.ts`; Test beside each
 
 **Interfaces — Produces:**
 ```ts
@@ -199,9 +202,9 @@ export function workspace(place: Place, run: string): {
 
 **Files:** Create `builders/pi/index.ts`; Modify `builders/index.ts`, `build/round/index.ts` (keeping and clearing), `main.ts`; Test `builders/pi/pi.test.ts`, with the pretend pi and a pretend `Place`
 
-**Interfaces — Consumes:** Tasks 1 to 5. **Produces:** `pi(place: Place): Builder`. `Desk` gains `heard(answer: ModelHeard): void`, `place(): string | null` and `keepPlace(place: string | null): void`.
+**Interfaces — Consumes:** Tasks 1 to 5. **Produces:** `pi(place: Place): Builder`. `Desk` gains `modelAnswered(answer: ModelHeard): void`, `place(): string | null` and `keepPlace(place: string | null): void`.
 
-- `go(null report)` sends the brief; a report goes into the same conversation as *"Manifest could not take it as it is. Fix this, then finish as SYSTEM.md defines done:"* and the report.
+- The first `go` of a piece of work sends the brief, by pi's own place and not by a null report; a report goes into the same conversation as *"Manifest could not take it as it is. Fix this, then finish as SYSTEM.md defines done:"* and the report.
 - When pi settles: `changes()`, then one `save`, with pi's last account as `account`. `refused` goes back as a report, inside the same `go`, three times at most, then `limit`. `moved`: end the `go` with `conflict`; at the next one, `bringIn`, tell pi which files overlap, and save again.
 - An account or line our words check refuses is asked for once more, then replaced by the last `say` that passed. **What pi says never stops the work.**
 - `say` shows as the line now. One that is refused is dropped, and pi is told why.

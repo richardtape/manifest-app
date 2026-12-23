@@ -240,6 +240,12 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 |---|---|---|---|---|---|
 | m300 | MIN12's final suite (found) | **A test reads the assessment card's *"Every question needs an answer…"* before it is said.** *Held, and said why, while any question has no answer* reads it with `getByText` as soon as the fields appear, but since m155 the sentence is said only once our agent's suggestions are in (the test after it, *once suggestions are in…*, waits with `settle()` first). Under load it lost once in two whole-suite runs (58 ms, 21:22); the file alone 10/10 green across `898aeb3` and `e32ddb4`, and the round touched neither the card nor its test. **A tracked-defect candidate** (`manifest-coord6`'s decision 17: filed, not relaxed): wait for it (`findByText`, or `settle()` first), then run the file under load with the wait removed to see it red. | `packages/web/src/screens/going-live/assessment.test.tsx:937`. | S | tests-only |
 
+**From the split** (`mani-split`, 2026-12-23; [`plans/2026-12-23-the-split.md`](./plans/2026-12-23-the-split.md)). Older than it, and left as it was
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m301 | The split's Task 4, its review | **Stop pressed at one moment still starts a build.** Before a build, the round waits for the project's stream to answer; a Stop during that wait is not looked at until `startBuild` has been sent. The round stops then, and nothing of the build is used | `packages/server/src/build/steps/build.ts`, between `streamReady` and `builds.start`: one more look at `live.stopped`, and a test | S | A build of the app nobody will use; the person sees *stopped*, correctly |
+
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
 ## Already fixed

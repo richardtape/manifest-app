@@ -354,7 +354,7 @@ fi
 
 # 7. No credential anywhere: not the mock's token, not a model key, in any table (runs, trace,
 #    messages among them), nor in any frame the page was sent. The prompts themselves are never
-#    kept (F3 Decision 10): round.test.ts and plan.test.ts read every prompt sent.
+#    kept (F3 Decision 10): build/round/credentials.test.ts and plan.test.ts read every prompt sent.
 DUMP=$(node -e "
   const { DatabaseSync } = require('node:sqlite')
   const db = new DatabaseSync(process.argv[1], { readOnly: true })

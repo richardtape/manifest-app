@@ -302,7 +302,7 @@ fi
 
 # 10. No credential anywhere: not the mock's token, not a model key, in any table (runs, trace
 #     and questions among them), nor in any frame the page was sent. The prompts themselves are
-#     never kept (Decision 10), so the round's own test reads every prompt sent (round.test.ts).
+#     never kept (Decision 10), so the round's own test reads every prompt sent (build/round/credentials.test.ts).
 DUMP=$(node -e "
   const { DatabaseSync } = require('node:sqlite')
   const db = new DatabaseSync(process.argv[1], { readOnly: true })

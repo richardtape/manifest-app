@@ -35,6 +35,10 @@ context."*
      run before a commit.
    - A prompt-injected specialist (course material is exactly where injection arrives, spec §3.5) can propose,
      and cannot act.
+   - **The lead is one builder of several that could be** (Rich, 2026-12-23): it works for our server's round through
+     one interface, `packages/server/src/builders/builder.ts`, and holds no token either. The round makes its commits,
+     checks them, builds, counts the tries and says everything the person reads. Another builder, such as pi, takes its
+     place there, and the rules on staff, secrets and words hold for it as they do for ours.
 3. **Every model answer that is shown or acted on is structured output**, as the platform already requires of
    its own model calls (the D5 plan's Decision 22). A free-text answer is never parsed for intent.
 4. **Knowledge comes from the platform where the platform decides**:
