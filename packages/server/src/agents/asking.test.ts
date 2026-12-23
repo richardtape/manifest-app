@@ -69,14 +69,16 @@ describe('alreadyKnown: the plainest cases, by form', () => {
   it.each([
     'Which CWL account should have the instructor view?',
     "What is this project's exact slug?",
-    'Do you want to require students to log in before posting?',
     'Should we use their NetID or email address as their name?',
-    'Is a sign-in needed?',
     // How somebody signs in is known; whether they must is not (better apps, Task 3).
     'How should presenters sign in?',
     'What is your CWL?',
     'Should the address be the slug or something shorter?',
     'Should we use their CWL or their NetID to tell them apart?',
+    // HOW and WHICH are not WHETHER, whatever they need.
+    'How must students log in?',
+    'How do students sign in to see their marks?',
+    'Which sign-in do they need?',
   ])('"%s" is one', (ask) => expect(alreadyKnown(ask)).toBe(true))
 
   it.each([
@@ -88,6 +90,13 @@ describe('alreadyKnown: the plainest cases, by form', () => {
     // Whole words: a design inside another word is none of ours.
     'Should the design influence who goes first?',
     // Whether people sign in or need not: two different apps.
+    'Is a sign-in needed?',
+    'Do you want to require students to log in before posting?',
+    'Is CWL required to see it?',
+    'Does a phone need a CWL?',
+    'Must voters log in first?',
+    'Do they have to sign in?',
+    'Will the app require sign-in?',
     'Should students sign in, or join with just a name?',
     'Should students log in or stay anonymous?',
     'Should phones join with a code, or sign in with CWL?',

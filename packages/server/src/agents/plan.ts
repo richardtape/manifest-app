@@ -137,9 +137,13 @@ export const PLAN_FROM_LIST_PROMPT = [
   ...PLAN_KEEPS,
 ].join('\n')
 
-/** A sign-in promised to one class, course or section: FE-20 says we cannot give it. */
+/**
+ * A sign-in promised to one class, course or section: FE-20 says we cannot give it. *Only* must
+ * govern the class in its own clause: *"Only the presenter signs in; your students join with a
+ * code"* promises no such thing, and is true.
+ */
 const CLASS_ONLY = [
-  /\b(only|just)\b[^.]{0,40}\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
+  /\b(only|just)\b(?:(?!\s-{1,2}\s|\b(?:(?:sign|log)s? in|joins?)\b)[^.;,:—–]){0,40}?\b(your|the|their)\s+(own\s+)?(class|course|section|students|seminar|group)\b/i,
   /\b(enrolled|enrolment|enrollment|class list|roster)\b/i,
   /\brestrict\w*\b[^.]{0,40}\b(class|course|section)\b/i,
 ]

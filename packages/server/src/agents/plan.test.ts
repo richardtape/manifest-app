@@ -93,6 +93,9 @@ describe('writePlan (moment 5)', () => {
   it.each([
     'Presenters sign in with their CWL; anyone with the link can join without signing in.',
     'You and the TAs you name sign in to present. Students join from their phones with a code, without signing in.',
+    'Only the presenter signs in; your students join from their phones with a code.',
+    'Only presenters sign in, and the students join with a code.',
+    'Just the presenter signs in, while your class joins without signing in.',
   ])('who need not sign in is kept as written: "%s"', async (true_) => {
     const model = scripted({ plan: [{ ...ANSWERED, whoGetsIn: true_ }] })
     expect((await writePlan(model, INPUT)).whoGetsIn).toBe(true_)
@@ -103,6 +106,12 @@ describe('writePlan (moment 5)', () => {
     'Just your enrolled students get in.',
     'Access is restricted to your course section.',
     'Only your students can open it.',
+    'Only your students can sign in.',
+    'Sign-in is only for your class.',
+    'Only people in your course can get in.',
+    'Just the students in your section can sign in.',
+    'You and only your students sign in.',
+    'Only logged in members of your class can see it.',
   ])(
     'FE-20: "%s" promises a sign-in we cannot give, and is rewritten to the honest sentence',
     async (promise) => {

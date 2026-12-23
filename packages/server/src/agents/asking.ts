@@ -36,26 +36,35 @@ const KNOWN = /\b(?:cwl|netid|slug|sign in|log in)\b/
 const SOMEBODY_ELSE = /\b(?:tas?|assistants?|colleagues?|co ?instructors?)\b/
 
 /**
- * WHETHER SOMEBODY SIGNS IN is a question (better apps, Task 3): how they do is known, but a page
- * anyone can use is another app. Its forms: nobody need, an alternative, or signing in to get at
- * something. Where unsure it is let through, for the second reader.
+ * WHETHER SOMEBODY SIGNS IN is a question (better apps, Task 3): how they do, and which account,
+ * is known, but a page anyone can use is another app. Its forms: an alternative or nobody need,
+ * however it is asked; and, unless it asks how, which or what, whether signing in is needed, or is
+ * the way to get at something. Where unsure it is let through, for the second reader.
  */
 const NEED_NOT = [
   /\b(?:sign|log) in\b.*\bor\b|\bor\b.*\b(?:sign|log) in\b/,
   /\bcwl\b.*\bor (?:just|only)\b/,
   /\b(?:without|anyone|anonymous|anonymously|guests?)\b.*\b(?:cwl|sign in|log in)\b/,
   /\b(?:cwl|sign in|log in)\b.*\b(?:without|anyone|anonymous|anonymously|guests?)\b/,
+]
+const ASKS_HOW = /^(?:how|which|what)\b/
+const SIGNING_IN = /\b(?:cwl|sign in|log in)\b/
+const WHETHER = [
+  /\b(?:need|needs|needed|require|requires|required|must|have to|has to)\b/,
   /\b(?:cwl|sign in|log in) to (?:see|view|open|join|read|use|take|answer|vote)\b/,
 ]
+
+/** Whether this asks if somebody need sign in at all. */
+const needTheySignIn = (words: string) =>
+  NEED_NOT.some((form) => form.test(words)) ||
+  (!ASKS_HOW.test(words) &&
+    SIGNING_IN.test(words) &&
+    WHETHER.some((form) => form.test(words)))
 
 /** The plainest questions we know the answer to, by form alone: the second reader judges the rest. */
 export function alreadyKnown(ask: string): boolean {
   const words = gist(ask)
-  return (
-    KNOWN.test(words) &&
-    !SOMEBODY_ELSE.test(words) &&
-    !NEED_NOT.some((form) => form.test(words))
-  )
+  return KNOWN.test(words) && !SOMEBODY_ELSE.test(words) && !needTheySignIn(words)
 }
 
 /** Why a question was not asked. `unread`: the second reader could not be, and enough were asked. */
