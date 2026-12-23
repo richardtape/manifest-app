@@ -10,6 +10,11 @@
           "name": "default-chat-large",
           "reasoning": true,
           "input": ["text", "image"],
+          "inputLimits": {
+            "images": {
+              "resize": { "maxWidth": 1568, "maxHeight": 1568, "maxBytes": 524288 }
+            }
+          },
           "contextWindow": 400000,
           "maxTokens": 32768,
           "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }

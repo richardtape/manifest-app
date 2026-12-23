@@ -138,6 +138,17 @@ describe('what pi is set to', () => {
     expect(its.apiKey).toBe('the-proxy-holds-the-key')
   })
 
+  it('keeps each picture small, since pi sends every one again each time', () => {
+    const { providers } = json('agent/models.json') as {
+      providers: { manifest: { models: { inputLimits?: unknown }[] } }
+    }
+    expect(providers.manifest.models[0]!.inputLimits).toEqual({
+      images: { resize: { maxWidth: 1568, maxHeight: 1568, maxBytes: 524288 } },
+    })
+    // Off, pi would send a picture as it is, whatever the model's limits.
+    expect(json('agent/settings.json')).toMatchObject({ images: { autoResize: true } })
+  })
+
   it('thinks hard, and trusts nothing it finds in the app', () => {
     expect(json('agent/settings.json')).toMatchObject({
       defaultProvider: 'manifest',

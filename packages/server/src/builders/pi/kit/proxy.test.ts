@@ -589,6 +589,31 @@ describe('how much it holds', () => {
     expect((await ask('pi', picture(15 * MB))).status).toBe(200)
   })
 
+  it('uploads of the app’s that never end take no room of pi’s', async () => {
+    manifest('low')
+    const hanging = [1, 2].map(() => {
+      const one = request({
+        port: proxy.ports.app,
+        method: 'POST',
+        path: '/v1/chat/completions',
+        headers: { 'content-length': 9 * MB },
+      })
+      one.on('error', () => {})
+      one.write(' '.repeat(6 * MB - 10))
+      return one
+    })
+    await wait(150)
+    const apps = { ...picture(1 * MB), model: 'default-chat' }
+    expect((await ask('app', apps)).status).toBe(503)
+    expect((await ask('pi', picture(19 * MB))).status).toBe(200)
+    for (const one of hanging) one.destroy()
+    await wait(50)
+    expect((await ask('app', apps)).status).toBe(200)
+    // One request of the app's may not be as large as one of pi's.
+    const over = { ...picture(11 * MB), model: 'default-chat' }
+    expect((await ask('app', over)).status).toBe(413)
+  })
+
   it('one that goes away part-way holds nothing', async () => {
     for (let n = 0; n < 3; n += 1) {
       const gone = request({

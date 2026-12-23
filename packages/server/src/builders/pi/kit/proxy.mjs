@@ -25,13 +25,17 @@ const GATEWAY = 'http://host.docker.internal:7106/v1'
 const MANIFEST = '/workspace/manifest.yaml'
 
 const MB = 1024 * 1024
-/** pi sends its whole conversation each time, its pictures too. The trial's longest was 0.7 MB, without. */
-const MOST_ASKED = 20 * MB
 /**
- * All requests together, on both ports, each from its first byte until it is sent on. Reading one takes
- * several times its size, but only one is read at a time.
+ * The most of one request, and of all of them on that port together, each from its first byte until it is
+ * sent on. pi sends its whole conversation each time, its pictures too (agent/models.json keeps each
+ * small); the trial's longest was 0.7 MB, without any. Each port has its own room, so that an app whose
+ * uploads never end leaves pi's as it was. Reading one takes several times its size, but only one is read
+ * at a time.
  */
-const MOST_HELD = 24 * MB
+const ROOM = {
+  pi: { one: 20 * MB, all: 24 * MB },
+  app: { one: 10 * MB, all: 12 * MB },
+}
 /** One over the most is read to its end, and dropped as it comes, so that its answer is heard. */
 const MOST_DROPPED = 200 * MB
 const MOST_REFUSED = 64 * 1024
@@ -44,15 +48,15 @@ function answer(res, status, body) {
   res.end(body)
 }
 
-/** How much of requests is held now. `free` lets go of one, once however often it is called. */
-function holding() {
+/** How much one port holds now. `free` lets go of a request, once however often it is called. */
+function holding(most) {
   let all = 0
   return () => {
     let its = 0
     return {
       /** False when there is no room for more. */
       take(size) {
-        if (all + size > MOST_HELD) return false
+        if (all + size > most) return false
         all += size
         its += size
         return true
@@ -66,14 +70,14 @@ function holding() {
 }
 
 /** A request's body whole; or why it is not taken, once it has been read to its end. */
-async function bodyOf(req, hold) {
+async function bodyOf(req, hold, most) {
   let parts = []
   let size = 0
   let why = null
   for await (const part of req) {
     size += part.length
     if (why === null) {
-      if (size > MOST_ASKED) why = 413
+      if (size > most) why = 413
       else if (!hold.take(part.length)) why = 503
       else parts.push(part)
     }
@@ -186,7 +190,7 @@ function forward({ key, gateway, print, quietMs }, asked, res, hold) {
     })
     from.on('end', () => {
       if (!finish(status)) return
-      // How long to wait before asking again is the one header of the gateway's that pi uses.
+      // How long to wait before asking again: for the app's toolkit. pi has waits of its own, and ignores it.
       const after = from.headers['retry-after']
       if (/^\d{1,6}$/.test(after ?? '')) res.setHeader('retry-after', after)
       answer(res, status, refusalOf(status, text, key))
@@ -205,12 +209,13 @@ async function serve(options, port, allowed, req, res) {
   }
   if (what !== 'POST /v1/chat/completions')
     return answer(res, 403, problem('only chat completions may be asked here'))
-  const hold = options.hold()
+  const hold = options.hold[port]()
   let sending = false
   try {
-    const body = await bodyOf(req, hold)
+    const body = await bodyOf(req, hold, ROOM[port].one)
     if (body === 413) return answer(res, 413, problem(TOO_LARGE))
     if (body === 503) {
+      // For the app: pi asks again after 2, 4 and 8 seconds, whatever is said here, and then gives up.
       res.setHeader('retry-after', '5')
       return answer(
         res,
@@ -251,7 +256,8 @@ export async function startProxy({
   quietMs = QUIET_MS,
   print,
 }) {
-  const options = { key, gateway, print, quietMs, hold: holding() }
+  const hold = { pi: holding(ROOM.pi.all), app: holding(ROOM.app.all) }
+  const options = { key, gateway, print, quietMs, hold }
   const pi = await listen(options, 'pi', () => BUILDING, ports.pi)
   const app = await listen(options, 'app', () => modelsOf(manifest), ports.app)
   return {

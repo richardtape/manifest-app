@@ -10,6 +10,7 @@
     "-builtin:codemode",
     "-builtin:tool-search"
   ],
+  "images": { "autoResize": true },
   "quietStartup": true,
   "cacheWarming": "off",
   "httpIdleTimeoutMs": 1200000
