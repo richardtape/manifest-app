@@ -66,18 +66,22 @@ export const VIEW_CAP = 48_000
  * THE CAPABLE MODEL'S CAP (Rich, F5 sitting 6): the real walk's first round read in a loop to the
  * move limit, its app's files (~65,000 characters) never fitting beside the plan and the pack at
  * once. 120,000 then. A live poll of 2026-12-23 did the same at 120,000: about 135,000 characters of
- * its own files, beside 45,000 of instructions, guides and plan. 240,000 is ~67,000 tokens: measured
- * that day, its first word comes as soon as at 120,000. A view this full costs about twice as much,
- * and only an app this large fills it. Its fallback, when the provider fails, gets a cut prompt and
- * may stop the round (Rich accepted).
+ * its own files, beside 45,000 of instructions, guides and plan. Rich, that day: 512,000 tokens, which
+ * is about 1,840,000 characters at the 3.59 a token measured. The model takes 922,000: a
+ * call of this size was answered rightly in 4 s, for 2.58 USD.
+ * WHAT IT COSTS: only what is shown is paid for, so a small app pays nothing for the room. But this
+ * view is rebuilt every move, and the model's cache keeps the system message and a conversation that
+ * only grows (measured that day), so each move pays for all of it again; and beyond 272,000 tokens the
+ * price doubles. Its fallback, when the provider fails, gets a cut
+ * prompt and may stop the round (Rich accepted).
  */
-export const CAPABLE_VIEW_CAP = 240_000
+export const CAPABLE_VIEW_CAP = 1_840_000
 /**
  * THE ROOM THE AGREEMENT HAS IN EITHER VIEW, docs/plan.md and docs/stories.md together, in
  * characters. A plan has no working limit (Rich, 2026-12-22), so it can be far longer than this.
  * - **The capable model is always shown all of it**, and its view grows by what is over, so a long
  *   plan never takes the room of the app's own files. At the most a plan may be, that is about
- *   360,000 characters, some 100,000 tokens: measured to 280,000, and reasoned beyond. On a
+ *   120,000 characters more, some 33,000 tokens, well within what the model takes. On a
  *   first build their first description (theirsOf), at most 40,000 characters, is over that too.
  * - **Any other model is shown the first part of each**, told that it is not all, and reads the rest
  *   a part at a time (`parts.ts`): its context is too small for a view that grows.

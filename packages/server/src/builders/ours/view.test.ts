@@ -466,7 +466,7 @@ describe("the lead's view (Decision 3)", () => {
       .brief(capable)
       .map((m) => m.content)
       .join('\n')
-    expect(CAPABLE_VIEW_CAP).toBe(240_000)
+    expect(CAPABLE_VIEW_CAP).toBe(1_840_000)
     for (const file of files) expect(whole).toContain(file.content)
     expect(whole).not.toMatch(/not shown for want of room/)
     expect(sent(capable)).toBeLessThanOrEqual(CAPABLE_VIEW_CAP)

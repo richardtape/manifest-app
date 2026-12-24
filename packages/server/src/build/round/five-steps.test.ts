@@ -148,7 +148,7 @@ describe('the five steps, each on its own signal (Decision 5)', () => {
     expect(viewOf(h, id)?.line).toBe('The pages are written.')
   })
 
-  it('the lead’s view is the capable model’s, 240,000, when its session lists default-chat-large, and 48,000 on any other (Rich, sitting 6)', async () => {
+  it('the lead’s view is the capable model’s, 512,000 tokens, when its session lists default-chat-large, and 48,000 on any other (Rich, sitting 6 and 2026-12-23)', async () => {
     const BIG = {
       'routes/a.js': `// a\n${'a'.repeat(30_000)}\n`,
       'routes/b.js': `// b\n${'b'.repeat(30_000)}\n`,
