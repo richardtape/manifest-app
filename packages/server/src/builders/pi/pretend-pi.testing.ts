@@ -12,15 +12,36 @@ export interface PretendPi {
   kill: () => Promise<void>
 }
 
-/** The pretend pi as a child process. `runs`: the steps of each prompt, as pretend-pi.mjs has them. */
-export function pretendPi(runs: object[][] = []): PretendPi {
-  const child = spawn(process.execPath, [SCRIPT, JSON.stringify(runs)])
+/** Its second argument, as pretend-pi.mjs has it. */
+export interface PretendHas {
+  app: string
+  sessions: string
+  turns: string
+  session: string | null
+}
+
+/**
+ * The pretend pi as a child process. `runs`: the steps of each prompt, as pretend-pi.mjs has them. `proxy`: told
+ * of each answer the proxy would have a line for.
+ */
+export function pretendPi(
+  runs: object[][] = [],
+  has?: PretendHas,
+  proxy: (line: unknown) => void = () => undefined,
+): PretendPi {
+  const child = spawn(process.execPath, [
+    SCRIPT,
+    JSON.stringify(runs),
+    ...(has === undefined ? [] : [JSON.stringify(has)]),
+  ])
   const heard: Record<string, unknown>[] = []
   /** Its lines, without those that say what it heard. */
   async function* lines() {
     for await (const line of linesOf(child.stdout)) {
       if (line.startsWith('{"type":"pretend_heard"'))
         heard.push((JSON.parse(line) as { heard: Record<string, unknown> }).heard)
+      else if (line.startsWith('{"type":"pretend_proxy"'))
+        proxy((JSON.parse(line) as { line: unknown }).line)
       else yield line
     }
   }

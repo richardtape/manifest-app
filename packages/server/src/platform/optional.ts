@@ -43,7 +43,8 @@ export const COMPONENTS_PACKAGE = 'ubc-web-components'
 /** The pieces whose package is not `ubc-manifest-` and their name, a line each. */
 const PACKAGES = new Map([['components', COMPONENTS_PACKAGE]])
 /** The package a piece installs: *live* is `ubc-manifest-live`. */
-const packageOf = (name: string) => PACKAGES.get(name) ?? `ubc-manifest-${name}`
+export const packageOfPiece = (name: string) =>
+  PACKAGES.get(name) ?? `ubc-manifest-${name}`
 
 type Data = Record<string, unknown>
 const isData = (value: unknown): value is Data =>
@@ -112,7 +113,7 @@ function pieceFrom(folder: string, files: Map<string, string>): Optional | null 
   const description = valueOf(read.front, 'description')
   if (valueOf(read.front, 'name') !== folder || description === null) return null
   const dependencies = parsed(packageJson)?.['dependencies']
-  if (!isData(dependencies) || !(packageOf(folder) in dependencies)) return null
+  if (!isData(dependencies) || !(packageOfPiece(folder) in dependencies)) return null
   if (parsed(lockfile) === null) return null
   const path = `${FOLDER}${folder}/SKILL.md`
   return { name: folder, path, description, guide: read.guide, packageJson, lockfile }
@@ -177,7 +178,7 @@ export function stateOf(
   packageJson: unknown,
 ): 'has' | 'plain' | 'other' {
   if (!isData(packageJson)) return 'other'
-  const its = packageOf(piece.name)
+  const its = packageOfPiece(piece.name)
   if (packagesOf(packageJson).includes(its)) return 'has'
   const known = parsed(piece.packageJson)!
   const without = Object.fromEntries(
@@ -218,11 +219,12 @@ export const forPlanner = (pieces: Guided[]) => pieces.filter(({ builder }) => !
 export const withAll = (pack: string, pieces: Guided[]) =>
   [pack, ...pieces.map(({ path, guide }) => `## ${path}\n\n${guide}`)].join('\n\n')
 
-/** The knowledge pack as an app's builder reads it: then the guide of each piece this app has. */
-export function withGuides(pack: string, pieces: Guided[], packageJson: unknown) {
+/** The guides of the pieces this app has. */
+export function piecesOf(pieces: Guided[], packageJson: unknown): Guided[] {
   const has = packagesOf(packageJson)
-  return withAll(
-    pack,
-    pieces.filter(({ name }) => has.includes(packageOf(name))),
-  )
+  return pieces.filter(({ name }) => has.includes(packageOfPiece(name)))
 }
+
+/** The knowledge pack as an app's builder reads it: then the guide of each piece this app has. */
+export const withGuides = (pack: string, pieces: Guided[], packageJson: unknown) =>
+  withAll(pack, piecesOf(pieces, packageJson))

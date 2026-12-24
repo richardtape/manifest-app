@@ -1,0 +1,279 @@
+import { describe, expect, it, vi } from 'vitest'
+import { PlatformRefusal } from '../../platform/refusal.js'
+import { storeTrace } from '../../runtime/trace.js'
+import { BASE, EXPLAINED, until, viewOf } from '../../build/testing/harness.js'
+import {
+  DONE_WORDS,
+  LINE,
+  made,
+  piRound,
+  restarted,
+  say,
+  works,
+} from './pi-round.testing.js'
+
+const OTHERS = 'dddd'.padEnd(40, '0')
+
+describe('what our checks send back', () => {
+  const secret = (n: number) => [
+    { write: `routes/a${n}.js`, text: "const key = 'sk-abcdef'\n" },
+    { say: DONE_WORDS },
+  ]
+
+  it('goes to pi as a report in the same go, and what it mends is saved', async () => {
+    const { h, id, its, reaches } = await piRound([
+      secret(1),
+      [{ remove: 'routes/a1.js' }, ...made()],
+    ])
+    await reaches('done')
+    expect(its.prompts()[1]).toMatch(
+      /^Manifest could not take it as it is\.[^]*a value shaped like a secret[^]*routes\/a1\.js/,
+    )
+    expect(h.commits).toHaveLength(1)
+    // In one go: the round read the app once.
+    expect(h.trees()).toBe(1)
+    const rows = storeTrace(h.store).list(h.store.latestRun(id)!.id)
+    expect(rows).toContainEqual(
+      expect.objectContaining({ kind: 'move', move: 'save', verdict: 'guarded' }),
+    )
+  })
+
+  it('to pi whose conversation has gone meanwhile, with the brief before it', async () => {
+    const { its, reaches } = await piRound(
+      [secret(1), [{ remove: 'routes/a1.js' }, ...made()]],
+      {},
+      {
+        onPlace: (place) => {
+          const { run } = place.place
+          place.place.run = (id, command) => {
+            if (command.includes('list'))
+              for (const one of place.conversations(id))
+                place.remove(id, `/home/agent/sessions/${one}`)
+            return run(id, command)
+          }
+        },
+      },
+    )
+    await reaches('done')
+    expect(its.prompts()[1]).toMatch(
+      /^Read \/job\/brief\.md, whole\. We have worked on this before[^]*Manifest could not take it/,
+    )
+    expect(its.resumed()).toEqual([null, null])
+  })
+
+  it('three times at most, the same or another; then the person is asked, and why is kept', async () => {
+    const { h, id, its, reaches } = await piRound([
+      secret(1),
+      [{ say: DONE_WORDS }],
+      secret(1),
+      [{ say: DONE_WORDS }],
+      made(),
+    ])
+    await reaches('needs-you', 'moves')
+    expect(its.prompts()).toHaveLength(4)
+    expect(h.attempts).toEqual([])
+    expect(viewOf(h, id)?.reference).not.toBeNull()
+    expect(its.alive()).toBe(0)
+  })
+
+  it('a link, which no commit can hold, is said too', async () => {
+    const { its, reaches, told } = await piRound([
+      [{ pause: 60 }, ...made()],
+      [{ remove: 'link.js' }, { say: DONE_WORDS }],
+    ])
+    await told(1)
+    const { symlinkSync } = await import('node:fs')
+    symlinkSync('/etc/hosts', `${its.folder(its.ups[0]!.run)}/link.js`)
+    await reaches('done')
+    expect(its.prompts()[1]).toContain('is a link')
+  })
+
+  it('a file of the app’s that could not be brought whole is not taken for deleted, nor written over', async () => {
+    const { h, its, reaches } = await piRound(
+      [
+        [{ write: 'public/film.txt', text: 'mine' }, ...made()],
+        [{ remove: 'public/film.txt' }, { say: DONE_WORDS }],
+      ],
+      { files: { 'public/film.txt': 'x' }, unreadable: ['public/film.txt'] },
+    )
+    await reaches('done')
+    expect(its.prompts()[0]).toMatch(/too large to be here[^]*"public\/film\.txt"/)
+    expect(its.prompts()[1]).toContain('"public/film.txt"')
+    expect(h.commits.flatMap(({ changes }) => changes.map(({ path }) => path))).toEqual([
+      'public/weeks.html',
+    ])
+  })
+})
+
+describe('when nothing has changed', () => {
+  it('pi is told so once, and may still do it', async () => {
+    const { h, its, reaches } = await piRound([[{ say: DONE_WORDS }], made()])
+    await reaches('done')
+    expect(its.prompts()[1]).toContain('there is nothing to save')
+    expect(h.commits).toHaveLength(1)
+  })
+
+  it('and the second time the person is asked', async () => {
+    const { h, its, reaches } = await piRound([
+      [{ say: DONE_WORDS }],
+      [{ say: DONE_WORDS }],
+      made(),
+    ])
+    await reaches('needs-you', 'moves')
+    expect(its.prompts()).toHaveLength(2)
+    expect(h.attempts).toEqual([])
+  })
+
+  it('though something had failed: the same', async () => {
+    const { h, its, reaches } = await piRound(
+      [made(), [{ say: DONE_WORDS }], [{ say: DONE_WORDS }], made('y')],
+      { autoBuild: false, script: { explaining: [EXPLAINED] } },
+    )
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+      30_000,
+    )
+    h.buildStatus.set('build-1', 'failed')
+    h.emit('build.failed', { buildId: 'build-1', reason: 'npm ci failed' })
+    await reaches('needs-you', 'moves')
+    expect(its.prompts()).toHaveLength(3)
+    expect(its.prompts()[1]).toContain('Building it failed')
+    expect(its.prompts()[2]).toContain('there is nothing to save')
+  })
+})
+
+describe('somebody else changed the app first', () => {
+  /** The first save meets theirs, which has this in it. */
+  const meeting = (
+    theirs: Record<string, string>,
+    turns: Parameters<typeof piRound>[0],
+  ) => {
+    const files: Record<string, string> = {}
+    let moved = false
+    return piRound(turns, {
+      files,
+      commit: (n) => {
+        if (n > 1) return
+        moved = true
+        Object.assign(files, theirs)
+        throw new PlatformRefusal('SOURCE_CONFLICT', 409)
+      },
+      tree: () => ({ commitSha: moved ? OTHERS : BASE }),
+    })
+  }
+
+  it('the go ends as a conflict; at the next their commit is brought in, and pi’s work is saved on it', async () => {
+    const { h, its, reaches, run } = await meeting({ 'public/theirs.html': 'theirs\n' }, [
+      made(),
+    ])
+    await reaches('done')
+    expect(h.attempts.map(({ baseCommit }) => baseCommit)).toEqual([BASE, OTHERS])
+    expect(h.commits[0]!.changes).toMatchObject([
+      { op: 'write', path: 'public/weeks.html', content: '<h1>Weeks</h1>\n' },
+    ])
+    expect(its.did).toContain(`run node merge.mjs apply ${BASE} ${OTHERS}`)
+    // Nothing overlapped, so there was nothing to say to pi, nor to pay for.
+    expect(its.prompts()).toHaveLength(1)
+    expect(run()).toBe(its.ups[0]!.run)
+  })
+
+  it('pi is told which files overlap, and what it settles is saved', async () => {
+    const { h, its, reaches } = await meeting({ 'public/weeks.html': 'theirs\n' }, [
+      made('ours\n'),
+      made('both\n'),
+    ])
+    await reaches('done')
+    expect(its.prompts()[1]).toMatch(
+      /Somebody else changed the app[^]*"public\/weeks\.html"/,
+    )
+    expect(h.commits[0]!.changes).toMatchObject([{ content: 'both\n' }])
+  })
+})
+
+describe('a save whose answer was lost', () => {
+  it('that landed is learned of at the next go: nothing is made twice', async () => {
+    const files: Record<string, string> = {}
+    let lost = false
+    const { h, its, reaches, carryOn } = await piRound([made(), [{ say: DONE_WORDS }]], {
+      files,
+      commit: (n) => {
+        if (n === 1) {
+          lost = true
+          files['public/weeks.html'] = '<h1>Weeks</h1>\n'
+          throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+        }
+        throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+      },
+      tree: () => ({ commitSha: lost ? OTHERS : BASE }),
+    })
+    await reaches('needs-you', 'unreachable')
+    expect(JSON.parse(h.store.runsWithPlace()[0]!.place)).toMatchObject({ saving: true })
+    carryOn()
+    await reaches('done')
+    expect(h.attempts).toHaveLength(2)
+    expect(h.attempts[1]!.changes).toHaveLength(1)
+    expect(its.prompts()).toHaveLength(2)
+  })
+})
+
+describe('a workspace that did not take our own commit', () => {
+  it('stops nothing: the work is saved, and is done', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { h, reaches } = await piRound(
+        [made()],
+        {},
+        {
+          onPlace: ({ place }) => {
+            const { run } = place
+            place.run = (id, command) => ({
+              ...run(id, command),
+              ...(command.includes('base') && command.length > 3
+                ? { closed: Promise.resolve(1) }
+                : {}),
+            })
+          },
+        },
+      )
+      await reaches('done')
+      expect(h.commits).toHaveLength(1)
+      expect(warned).toHaveBeenCalledWith(expect.stringContaining('our own commit'))
+    } finally {
+      warned.mockRestore()
+    }
+  })
+})
+
+describe('our own check that the code holds together', () => {
+  const broken = (n: number) => [
+    say(LINE),
+    { write: 'server.js', text: `import './routes/not-here.js'\n// ${n}\n` },
+    { say: DONE_WORDS },
+  ]
+  it('ends at its third failure in a row: the person is asked, and pi is not paid for a fourth', async () => {
+    const { h, its, reaches, carryOn } = await piRound([broken(1), broken(2), broken(3)])
+    await reaches('needs-you', 'moves')
+    expect(its.prompts()).toHaveLength(3)
+    expect(its.prompts()[1]).toContain('server.js loads ./routes/not-here.js')
+    expect(h.commits).toHaveLength(3)
+    // Carry on tells pi what failed, and counts from the beginning.
+    its.add([{ write: 'server.js', text: 'export default 1\n' }, { say: DONE_WORDS }])
+    carryOn()
+    await reaches('done')
+    expect(its.prompts()).toHaveLength(4)
+    expect(its.prompts()[3]).toContain('server.js loads ./routes/not-here.js')
+  })
+
+  it('counts across a restart of our server', async () => {
+    const round = await piRound([broken(1), broken(2), [works], broken(3)])
+    await round.told(3)
+    round.stop()
+    await round.reaches('stopped')
+    const after = restarted(round, {
+      files: { 'server.js': "import './routes/not-here.js'\n// 2\n" },
+    })
+    await after.reaches('needs-you', 'moves')
+    expect(round.its.prompts()).toHaveLength(4)
+  })
+})

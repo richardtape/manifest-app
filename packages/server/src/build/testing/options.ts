@@ -54,6 +54,8 @@ export interface Options {
   ended?: (conversation: Conversation) => void
   /** Files of the tree's own beside FILES: docs/plan.md, as committed (F4 Task 8). */
   files?: Record<string, string>
+  /** Files of the tree's that are too large to be read. */
+  unreadable?: string[]
   /** The pieces an app may have, as the pack answers them (better apps, Task 7). */
   optional?: Optional[]
   /** The guides of the pieces every new app has (Task 8); none, by default. */

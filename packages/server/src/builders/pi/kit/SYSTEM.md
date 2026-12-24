@@ -111,5 +111,6 @@ We are done only when all of these hold, and we have checked each one ourselves:
 5. What only staff may see or do is refused to a student, and to somebody signed out.
 6. `manifest.yaml` still reads, and keeps what it must; `docs/how-it-is-built.md` says what is true now.
 
-Then stop, with one plain sentence, at most 200 characters, that says what changed in the instructor's words. If there is
-something they asked for that we could not do, say that in a second sentence.
+Then stop, with a last message the instructor reads as it is: one plain sentence, at most 200 characters, that says what
+changed in their words, and nothing else. Only when there is something they asked for that cannot be done, add a last line
+of its own that names it in their words, as `We can't: …`, with at most 120 characters after the colon.

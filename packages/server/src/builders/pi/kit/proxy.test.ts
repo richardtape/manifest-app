@@ -387,6 +387,33 @@ describe('what comes back', () => {
     expect(heard().map(({ status }) => status)).toEqual([400, 429])
   })
 
+  it('the line names the kind of a refusal, which tells a spent budget from too many at once: never its words, nor the key', async () => {
+    const refuse = async (status: number, body: string) => {
+      answering = (res) => {
+        res.writeHead(status, { 'content-type': 'application/json' })
+        res.end(body)
+      }
+      await (await ask('pi', large())).text()
+    }
+    const words = 'the words of the gateway'
+    const of = (type: string) => JSON.stringify({ error: { message: words, type } })
+    await refuse(429, of('budget_exceeded'))
+    await refuse(429, of('throttling_error'))
+    await refuse(403, of('key_model_access_denied'))
+    await refuse(429, of(`x_${KEY}`))
+    await refuse(500, 'no JSON')
+    await until(() => lines.length === 5)
+    expect(heard().map(({ refused }) => refused)).toEqual([
+      'budget_exceeded',
+      'throttling_error',
+      'key_model_access_denied',
+      undefined,
+      undefined,
+    ])
+    expect(lines.join('\n')).not.toContain(words)
+    expect(lines.join('\n')).not.toContain(KEY)
+  })
+
   it('no header of the gateway’s, and what kind of answer it is in our words', async () => {
     answering = (res) => {
       res.writeHead(200, { 'content-type': `application/json; x=${KEY}` })

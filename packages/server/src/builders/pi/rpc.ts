@@ -379,6 +379,14 @@ export function talk(
     /** Tells pi to stop. It ends when pi has settled or its pipe has closed, after `patience` at most. */
     abort: stop,
 
+    /** Whether pi does nothing now, by its own word; null when it gave none, as when it has gone. */
+    async idle(): Promise<boolean | null> {
+      const { isStreaming, isCompacting } = (await state()) ?? {}
+      return typeof isStreaming === 'boolean'
+        ? !isStreaming && isCompacting !== true
+        : null
+    },
+
     /** The file pi keeps this conversation in, for its `--session`. */
     async session(): Promise<string> {
       let said: Fields | null = null

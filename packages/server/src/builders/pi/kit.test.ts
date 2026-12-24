@@ -159,6 +159,21 @@ describe('what pi is set to', () => {
     expect(json('agent/settings.json')).toMatchObject({ images: { autoResize: true } })
   })
 
+  it('shortens its conversation before 272,000 tokens, past which what we send costs double', () => {
+    const { providers } = json('agent/models.json') as {
+      providers: { manifest: { models: { contextWindow: number }[] } }
+    }
+    const { compaction } = json('agent/settings.json') as {
+      compaction: { enabled: boolean; reserveTokens: number }
+    }
+    expect(compaction.enabled).toBe(true)
+    const shortensAt =
+      providers.manifest.models[0]!.contextWindow - compaction.reserveTokens
+    // It looks between two answers: what the tools of one say comes on top, so there is room for that.
+    expect(shortensAt).toBeLessThanOrEqual(272_000 - 16_000)
+    expect(shortensAt).toBeGreaterThan(200_000)
+  })
+
   it('thinks hard, and trusts nothing it finds in the app', () => {
     expect(json('agent/settings.json')).toMatchObject({
       defaultProvider: 'manifest',
@@ -197,6 +212,10 @@ describe('SYSTEM.md', () => {
       /one screen at a time, never one picture of a whole long page/i,
     ],
     ['each page and browser is closed', /close each page and browser you open/i],
+    [
+      'what could not be done is a last line of its own, of the length we take',
+      new RegExp(`last line[^]*\`We can't: …\`[^]*at most ${MOST.cannot} characters`),
+    ],
     ['its own checks before it is done', /## Done/],
   ])('says %s', (_, words) => expect(text).toMatch(words))
 

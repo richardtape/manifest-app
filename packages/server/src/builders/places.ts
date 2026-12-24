@@ -1,0 +1,18 @@
+/**
+ * WHAT A BUILDER KEEPS OUTSIDE OUR SERVER, a place for each run, by the run's id: pi's containers. A place
+ * outlives a leg, so that Carry on goes on in it. Which are still wanted is the round's to say
+ * (build/places.ts); how one goes is the builder's.
+ */
+export interface Places {
+  /**
+   * Whether a save from there may have landed without our knowing, by what `Desk.keepPlace` was given:
+   * such a place is never taken away, since only it may have that work.
+   */
+  unsaved(place: string): boolean
+  /** Takes away every place that `keep` says false for, and answers whose went. One in use stays. */
+  sweep(keep: (run: string) => boolean): Promise<string[]>
+  /** Stops what still runs there, and keeps it. One in use goes on. */
+  rest(run: string): Promise<void>
+  /** Takes it away, with all that is in it. */
+  down(run: string): Promise<void>
+}

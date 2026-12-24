@@ -2,7 +2,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // The scripts load our server, which reads two plain .mjs files of pi's kit (packages/server/tsconfig.json).
+    "allowJs": true
   },
   "include": ["scripts", "vitest.workspace.ts"]
 }

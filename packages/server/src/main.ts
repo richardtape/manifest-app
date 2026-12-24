@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { createServer as createVite } from 'vite'
 import { buildServer } from './app.js'
+import { placeKeeper } from './build/places.js'
 import { readConfig } from './config.js'
 import { createHub } from './api/events.js'
 import { createKeeper } from './keeping/keeper.js'
@@ -105,12 +106,19 @@ console.log(
 
 // Only once the port is ours (m133): an idle watcher refused 7105 sends nothing.
 modelWatch.start()
+// Nor does it stop or clear what a live server's work is in. Nothing here waits for it.
+const places = placeKeeper({
+  store,
+  ...(config.builderChoice === undefined ? {} : { choice: config.builderChoice }),
+})
+places.start()
 
 // The keeper's streams closed with the server. A ceiling, so an open EventSource never holds a
 // restart (tsx watch's, or a stop).
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
   process.once(signal, () => {
     keeper.stop()
+    places.stop()
     setTimeout(() => process.exit(0), 1_000).unref()
     void app.close().then(
       () => process.exit(0),

@@ -1,6 +1,5 @@
 import { networkInterfaces } from 'node:os'
 import { posix } from 'node:path'
-import { z } from 'zod/v4'
 import { ModelError } from '../../model/client.js'
 import type { ModelHeard } from '../builder.js'
 import {
@@ -28,6 +27,7 @@ import {
   type Part,
 } from './containers.js'
 import { dockerCommand, type Docker, type Said } from './docker.js'
+import { heardFrom } from './heard.js'
 import { AGENT } from './images.js'
 import { linesOf } from './lines.js'
 import { program } from './programs.js'
@@ -97,15 +97,6 @@ const AT_ONCE = 2
 const A_RUN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/
 /** As the proxy takes one (kit/proxy.mjs). */
 const A_KEY = /^[\w.~+/=-]{8,4096}$/
-
-const HEARD = z.object({
-  model: z.string(),
-  costUsd: z.number().nullable(),
-  fallback: z.boolean(),
-  firstWordMs: z.number().nullable(),
-  longestQuietMs: z.number().nullable(),
-  status: z.number(),
-})
 
 /** The laptop's addresses, as other machines and its own containers may reach it. */
 const laptopsOwn = () =>
@@ -256,14 +247,8 @@ export function dockerPlace({
     proxy.write(`${key}\n`)
     proxy.end()
     for await (const line of linesOf(proxy.out)) {
-      let said: unknown
-      try {
-        said = JSON.parse(line)
-      } catch {
-        continue
-      }
-      const heard = HEARD.safeParse(said)
-      if (heard.success) for (const on of listeners.get(run) ?? []) on(heard.data)
+      const heard = heardFrom(line)
+      if (heard !== null) for (const on of listeners.get(run) ?? []) on(heard)
     }
   }
 

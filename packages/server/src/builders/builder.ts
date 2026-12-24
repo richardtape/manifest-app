@@ -5,6 +5,7 @@ import type { Model } from '../model/client.js'
 import type { Guided } from '../platform/optional.js'
 import type { Change, Committed, Unreadable } from '../platform/source.js'
 import type { TraceEntry } from '../runtime/trace.js'
+import type { Places } from './places.js'
 
 /**
  * A BUILDER WRITES THE APP: the first of a round's five steps, and nothing else. The round checks
@@ -46,6 +47,8 @@ export interface Builder {
    * wait for. What it throws, the round says to the person, as what `go` throws.
    */
   open(job: Job, desk: Desk): Working | Promise<Working>
+  /** For one that keeps a place for a run between its legs (`Desk.place`); absent, it keeps none. */
+  places?: Places
 }
 
 /** One leg's work, open. */
@@ -134,11 +137,9 @@ export type Went =
  * - `MODEL_NOT_AVAILABLE`: this key may not use this model. The same as withdrawn, if it was; else a
  *   fault, with a reference.
  *
- * WHAT IS MISSING. While no model answers, the round waits and tries again by itself, and only an
- * answer through `desk.model.client` ends that wait. A builder that asks the model some other way has
- * no member here to say that a model answered. Until the desk has one, such a builder must not be used
- * after a wait: the page would go on saying that no model answers, and a `MODEL_STALLED` would be
- * taken for the same wait and tried again by itself.
+ * While no model answers, the round waits and tries again by itself, and only an answer ends that wait:
+ * one through `desk.model.client`, or one the builder tells of (`Desk.modelAnswered`). Untold, the page
+ * would go on saying that no model answers, and a `MODEL_STALLED` be tried again by itself.
  */
 export type Refusal = Error
 
@@ -165,6 +166,11 @@ export interface ModelHeard {
    * null) or an answer broke off; 504, quiet for 15 minutes; 499, whoever asked went away.
    */
   status: number
+  /**
+   * For a refusal, the gateway's one word for its kind, where it gave one: only `budget_exceeded` tells a
+   * spent cap from too many requests at once, since both are 429.
+   */
+  refused?: string
 }
 
 /** What is to be made, read once a leg. Nothing in it is a credential. */
@@ -253,8 +259,8 @@ export interface Standing {
  * holds no token, no session's id and no secret's value: the model's key is the one credential here.
  * It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
  * refused (`save` with the code `CLOSED`) and `say` shows nothing and answers null; once it has
- * returned, `keep`, `remember` and `trace` do nothing. So it is too when `open` threw. A commit already
- * sent to the platform finishes.
+ * returned, `keep`, `keepPlace`, `modelAnswered`, `remember` and `trace` do nothing. So it is too when
+ * `open` threw. A commit already sent to the platform finishes.
  */
 export interface Desk {
   /** The run's id: names your trace rows, and anything of yours that outlives a leg. */
@@ -349,10 +355,22 @@ export interface Desk {
    * The model to build with. `client` asks it, and traces and counts each answer; `key` and `baseUrl`
    * are for a builder that asks it some other way. Never log the key, or put it in a file, a prompt, a
    * trace row or `remember`. Take it at each `go`, and keep it no longer: another leg may have another
-   * key, and after Stop there is none, and reading it throws. Only `client` tells the round that a
-   * model answered: see what is missing, at `Refusal`.
+   * key, and after Stop there is none, and reading it throws.
    */
   readonly model: { name: string; key: string; baseUrl: string; client: Model }
+  /**
+   * For a builder that asks the model without `client`: each answer the building model gave it, as it
+   * ends. One that began ends our wait and is traced and counted, whole or broken off; a refusal, or
+   * nobody answering, does nothing here (hand that back as `refused`).
+   */
+  modelAnswered(answer: ModelHeard): void
+  /**
+   * Where the builder works on this run, in words of its own, as `keepPlace` last had it: stored with the
+   * run, so it is there after a pause, a Stop and a restart. Null until it is kept.
+   */
+  place(): string | null
+  /** Stored at once. Nothing shaped like a credential: that is thrown back. */
+  keepPlace(place: string | null): void
   /**
    * Adds a row to this run's trace. Rows say what happened, never what was said: no prompt, no file's
    * content, no key. A row with anything shaped like a credential is thrown back.

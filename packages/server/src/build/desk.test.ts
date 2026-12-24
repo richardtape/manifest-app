@@ -370,6 +370,16 @@ describe('the model', () => {
         memory: desk.memory(),
         remember: desk.remember('mine'),
         trace: desk.trace(row),
+        modelAnswered: desk.modelAnswered({
+          model: 'default-chat-large',
+          costUsd: null,
+          fallback: false,
+          firstWordMs: 900,
+          longestQuietMs: 20,
+          status: 200,
+        }),
+        place: desk.place(),
+        keepPlace: desk.keepPlace('there'),
         stopped: desk.stopped(),
       }
       expect(Object.keys(rest).sort()).toEqual(Object.keys(reached).sort())

@@ -191,8 +191,9 @@ const OURS = new Set([
  * `429 budget_exceeded` for a session's cap or a spent month alike (the caller asks
  * `getAgentBudget` which); `401 expired_key` or `token_not_found_in_db` for a key that has
  * ended; `403 key_model_access_denied` or `400` for a model this key cannot use.
+ * For pi's too, which asks without our client (builders/pi/heard.ts).
  */
-function refusal(status: number, body: unknown): ModelError {
+export function refusal(status: number, body: unknown): ModelError {
   const type = (body as { error?: { type?: unknown } } | undefined)?.error?.type
   /** A route denial, or a body we cannot read, names no type: taken as our key's, as it was. */
   const providers = typeof type === 'string' && !OURS.has(type)

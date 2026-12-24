@@ -10,6 +10,7 @@
     "-builtin:codemode",
     "-builtin:tool-search"
   ],
+  "compaction": { "enabled": true, "reserveTokens": 16384 },
   "images": { "autoResize": true },
   "quietStartup": true,
   "cacheWarming": "off",

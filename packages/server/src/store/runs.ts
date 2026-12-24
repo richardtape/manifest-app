@@ -308,6 +308,26 @@ export function runStatements(db: DatabaseSync, now: () => string) {
       return rows.map(runOf)
     },
 
+    /**
+     * Every run whose builder keeps a place for it, whoever's, and when each was last saved: which are
+     * still wanted is for whoever clears them to say.
+     */
+    runsWithPlace(): (Run & { place: string; updatedAt: string })[] {
+      const rows = db
+        .prepare('select * from runs where place is not null order by updated_at')
+        .all() as unknown as (RunRow & { place: string; updated_at: string })[]
+      return rows.map((row) => ({
+        ...runOf(row),
+        place: row.place,
+        updatedAt: row.updated_at,
+      }))
+    },
+
+    /** Its builder's place has gone. That is no use of the run: when it was last saved stays. */
+    forgetPlace(id: string): void {
+      db.prepare('update runs set place = null where id = ?').run(id)
+    },
+
     /** The default, if any, is its answer until they give one. */
     addQuestion(question: Omit<AskedQuestion, 'answer' | 'answered'>): void {
       db.prepare(

@@ -125,6 +125,7 @@ export function roundContext(over: Over = {}) {
         'A page where students post. My TA, sam.lee@ubc.ca, sees everything.',
       ],
     },
+    sessions: { modelAnswered: () => undefined },
   }).deskFor(live)
   return {
     files,

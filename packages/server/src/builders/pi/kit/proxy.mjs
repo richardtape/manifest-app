@@ -16,7 +16,7 @@
  */
 import http from 'node:http'
 import https from 'node:https'
-import { listening, problem, refusalOf } from './proxy-answer.mjs'
+import { kindOf, listening, problem, refusalOf } from './proxy-answer.mjs'
 import { BUILDING, modelsOf } from './proxy-models.mjs'
 import { passedOn, TOO_LARGE } from './proxy-request.mjs'
 
@@ -120,10 +120,10 @@ function forward({ key, gateway, print, quietMs }, asked, res, hold) {
   const to = new URL(`${gateway.replace(/\/+$/, '')}/chat/completions`)
   let ear = listening(asked.model, {})
   let over = false
-  const finish = (status) => {
+  const finish = (status, refused = null) => {
     if (over) return false
     over = true
-    print(JSON.stringify(ear.heard(status, started)))
+    print(JSON.stringify(ear.heard(status, started, refused)))
     return true
   }
   /** Nobody answered, or an answer broke off: whoever asked sees it break too, never a whole answer. */
@@ -195,7 +195,7 @@ function forward({ key, gateway, print, quietMs }, asked, res, hold) {
       if (text.length < MOST_REFUSED) text += part
     })
     from.on('end', () => {
-      if (!finish(status)) return
+      if (!finish(status, kindOf(text, key))) return
       // How long to wait before asking again: for the app's toolkit. pi has waits of its own, and ignores it.
       const after = from.headers['retry-after']
       if (/^\d{1,6}$/.test(after ?? '')) res.setHeader('retry-after', after)

@@ -1,0 +1,224 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Places } from '../builders/places.js'
+import type { Run } from '../store/db.js'
+import {
+  ALICE,
+  PAGE,
+  TOKEN,
+  agreed,
+  harness,
+  startedRound,
+  until,
+  untilStatus,
+  write,
+} from './testing/harness.js'
+import { finished, pretend, saves } from './testing/pretend.js'
+import { placeKeeper } from './places.js'
+
+const DAY = 24 * 60 * 60_000
+const PAGES = write('public/weeks.html', PAGE)
+
+/** Places that only record what they are asked, over these runs' own. */
+function recording(there: string[] = [], over: Partial<Places> = {}) {
+  const did: string[] = []
+  const places: Places = {
+    unsaved: (place) => place === 'unsaved',
+    async sweep(keep) {
+      did.push('sweep')
+      return there.filter((run) => !keep(run))
+    },
+    rest: async (run) => void did.push(`rest ${run}`),
+    down: async (run) => void did.push(`down ${run}`),
+    ...over,
+  }
+  const { builder } = pretend(() => finished(), { is: { name: 'pi' } })
+  const asked: string[] = []
+  const builderNamed = (name: string) => {
+    asked.push(name)
+    return name === 'pi'
+      ? { ...builder, places }
+      : pretend(() => finished(), { is: { name } }).builder
+  }
+  return { did, places, builderNamed }
+}
+
+/** A store with a run of pi's for each of these, by its id. */
+function withRuns(runs: Record<string, Partial<Run> & { state?: 'set-aside' }>) {
+  const h = harness({ script: {} })
+  for (const [id, { state, ...run }] of Object.entries(runs)) {
+    const conversation = agreed(h)
+    h.rounds.withoutToken(conversation)
+    const made = h.store.latestRun(conversation.id)!
+    h.store.saveRun({ ...made, id, builder: 'pi', place: 'there', ...run })
+    if (state !== undefined) h.store.setState(conversation.id, state)
+  }
+  return h
+}
+const PI_FOR_ALICE = { everybody: 'ours', people: { [ALICE.email]: 'pi' } }
+
+describe('as our server starts, and once an hour', () => {
+  it('keeps each run that may go on, stops what still runs of it, and lets the others go', async () => {
+    const h = withRuns({
+      waits: { status: 'interrupted' },
+      stopped: { status: 'stopped' },
+      done: { status: 'done' },
+      aside: { status: 'stopped', state: 'set-aside' },
+    })
+    const { did, builderNamed } = recording([
+      'waits',
+      'stopped',
+      'done',
+      'aside',
+      'nobody’s',
+    ])
+    const keeper = placeKeeper({ store: h.store, builderNamed })
+    await keeper.tidy(true)
+    expect(did).toEqual(['sweep', 'rest waits', 'rest stopped'])
+    expect(h.store.runsWithPlace().map(({ id }) => id)).toEqual(['waits', 'stopped'])
+    did.length = 0
+    await keeper.tidy(false)
+    expect(did).toEqual(['sweep'])
+  })
+
+  it('7 days after its last use a place goes; before that it stays', async () => {
+    const h = withRuns({ old: { status: 'stopped' } })
+    const { builderNamed } = recording(['old'])
+    const after = (ms: number) =>
+      placeKeeper({
+        store: h.store,
+        builderNamed,
+        now: () => new Date(Date.now() + ms),
+      }).tidy(false)
+    await after(7 * DAY - 60_000)
+    expect(h.store.runsWithPlace()).toHaveLength(1)
+    await after(7 * DAY + 60_000)
+    expect(h.store.runsWithPlace()).toEqual([])
+  })
+
+  it('one whose last save may have landed without our knowing is never let go', async () => {
+    const h = withRuns({
+      old: { status: 'stopped', place: 'unsaved' },
+      aside: { status: 'stopped', place: 'unsaved', state: 'set-aside' },
+    })
+    const { builderNamed } = recording(['old', 'aside'])
+    const now = () => new Date(Date.now() + 100 * DAY)
+    await placeKeeper({ store: h.store, builderNamed, now }).tidy(false)
+    expect(h.store.runsWithPlace()).toHaveLength(2)
+  })
+
+  it('with nobody on such a builder, and no place left of one, none is ever asked', async () => {
+    const h = harness({ script: {} })
+    const { did, builderNamed } = recording()
+    await placeKeeper({ store: h.store, builderNamed }).tidy(true)
+    expect(did).toEqual([])
+    // Somebody has it, or somebody had: then what is left over is looked for.
+    await placeKeeper({ store: h.store, builderNamed, choice: PI_FOR_ALICE }).tidy(true)
+    expect(did).toEqual(['sweep'])
+  })
+
+  it('a failure is logged, without its words, and the rest goes on', async () => {
+    const h = withRuns({ one: { status: 'stopped' }, two: { status: 'stopped' } })
+    const did: string[] = []
+    const { builderNamed } = recording([], {
+      rest: async (run) => {
+        did.push(run)
+        throw new Error('sk-not-for-a-log')
+      },
+    })
+    const log = vi.fn()
+    await placeKeeper({ store: h.store, builderNamed, log }).tidy(true)
+    expect(did).toEqual(['one', 'two'])
+    const away = recording([], { sweep: () => Promise.reject(new Error('no Docker')) })
+    await placeKeeper({
+      store: h.store,
+      builderNamed: away.builderNamed,
+      log,
+    }).tidy(true)
+    expect(log).toHaveBeenCalledTimes(3)
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/sk-|Docker/)
+  })
+
+  it('looks again each hour, until our server stops', async () => {
+    const { did, builderNamed } = recording()
+    const store = {
+      runsWithPlace: () => [],
+      forgetPlace: () => {},
+      conversationById: () => undefined,
+    }
+    const keeper = placeKeeper({ store, builderNamed, choice: PI_FOR_ALICE, everyMs: 5 })
+    keeper.start()
+    await vi.waitFor(() => expect(did.length).toBeGreaterThan(2))
+    keeper.stop()
+    const seen = did.length
+    await new Promise((done) => setTimeout(done, 30))
+    expect(did).toHaveLength(seen)
+  })
+})
+
+describe('as a round ends', () => {
+  const round = async (ends: 'done' | 'limit', place = 'there') => {
+    const { did, places } = recording()
+    const { builder } = pretend(async ({ desk }) => {
+      desk.keepPlace(place)
+      await saves(desk, PAGES)
+      return ends === 'done' ? finished() : { kind: 'limit', reason: null }
+    })
+    const begun = await startedRound({
+      script: {},
+      builder: { ...builder, places },
+      autoBuild: true,
+    })
+    await untilStatus(begun.h, begun.id, ends === 'done' ? 'done' : 'needs-you')
+    await until(
+      () => !begun.h.hub.busy(begun.id),
+      () => did,
+    )
+    return { ...begun, did, run: begun.h.store.latestRun(begun.id)! }
+  }
+
+  it('done: its place is taken away, and forgotten', async () => {
+    const { did, run, h, id } = await round('done')
+    await until(
+      () => h.store.latestRun(id)?.place === null,
+      () => did,
+    )
+    expect(did).toEqual([`down ${run.id}`])
+  })
+
+  it('at a limit it stays, for Carry on', async () => {
+    const { did, run } = await round('limit')
+    expect(did).toEqual([])
+    expect(run.place).toBe('there')
+  })
+
+  it('done with a save not known to have landed: it stays', async () => {
+    expect((await round('done', 'unsaved')).did).toEqual([])
+  })
+})
+
+describe('where a builder works, as the desk keeps it', () => {
+  it('is there after a pause and a restart; and never holds what is shaped like a credential', async () => {
+    const seen: (string | null)[] = []
+    const { builder } = pretend(({ desk }) => {
+      seen.push(desk.place())
+      expect(() => desk.keepPlace('{"key":"sk-abc"}')).toThrow('credential')
+      desk.keepPlace(`leg ${seen.length}`)
+      return { kind: 'limit', reason: null }
+    })
+    const { h, id } = await startedRound({ script: {}, builder })
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => seen.length === 2 && !h.hub.busy(id),
+      () => seen,
+    )
+    const after = harness({ script: {}, builder, sessionIds: 'after' }, h.file)
+    after.rounds.interruptedOnBoot()
+    after.rounds.carryOn(after.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => seen.length === 3,
+      () => seen,
+    )
+    expect(seen).toEqual([null, 'leg 1', 'leg 2'])
+  })
+})

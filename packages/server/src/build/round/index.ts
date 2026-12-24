@@ -7,6 +7,7 @@ import type { Conversation, Run } from '../../store/db.js'
 import { desks } from '../desk.js'
 import { failures } from '../failures.js'
 import type { RoundDeps, Rounds } from '../rounds.js'
+import { placesOver } from '../places.js'
 import { modelSessions } from '../session.js'
 import { answersStep } from '../steps/answers.js'
 import { buildStep } from '../steps/build.js'
@@ -42,7 +43,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })
   const { writing, close } = writingStep(r, {
-    desks: desks(r, { piece }),
+    desks: desks(r, { piece, sessions: modelled }),
     jobs: jobs(r, { piece }),
     starting: started,
     failures: failing,
@@ -51,6 +52,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { build } = buildStep(r, { signals: heardBy, failures: failing })
   const drafting = draftStep(r, { signals: heardBy, failures: failing })
   const { draft } = drafting
+  const { placeOver } = placesOver(r)
   const { answers } = answersStep(r, { failures: failing, draft: drafting })
   const { fromError, noLater, end } = legEnding(r, {
     signals: heardBy,
@@ -134,6 +136,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
           }
         }
         await end(live, ending)
+        placeOver(live)
       } finally {
         live.running = false
         live.trying = false

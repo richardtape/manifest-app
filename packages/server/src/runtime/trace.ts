@@ -5,6 +5,7 @@ import {
   type Model,
   type Received,
 } from '../model/client.js'
+import type { ModelHeard } from '../builders/builder.js'
 import type { Store } from '../store/db.js'
 
 /**
@@ -24,8 +25,11 @@ export type TraceEntry =
       /** Whether 9b's fallback answered (`x-litellm-attempted-fallbacks`, Decision 4). */
       fallback: boolean | null
       usage: { in: number; out: number } | null
-      /** How much of the answer came, and when (F5 Decision 14): counted, never its text. */
-      received: Received
+      /**
+       * How much of the answer came, and when (F5 Decision 14): counted, never its text. A builder that asks
+       * through a proxy of ours is told neither its length nor its whole time (`ModelHeard`).
+       */
+      received: Received | Pick<Received, 'firstWordMs' | 'longestQuietMs'>
       /**
        * Why it ended before a whole answer came: its words stopped, went on too long, or the
        * stream broke mid-answer (minors m35).
@@ -48,7 +52,9 @@ export type TraceEntry =
  * `received`, so a reader is made to say what it does without one.
  */
 export type ListedEntry =
-  | (Omit<Extract<TraceEntry, { kind: 'model' }>, 'received'> & { received?: Received })
+  | (Omit<Extract<TraceEntry, { kind: 'model' }>, 'received'> & {
+      received?: Extract<TraceEntry, { kind: 'model' }>['received']
+    })
   | Exclude<TraceEntry, { kind: 'model' }>
 
 export interface Trace {
@@ -79,6 +85,22 @@ export function answerEntry(
     fallback: answer.fallback,
     usage: answer.usage,
     received: answer.received,
+  }
+}
+
+/** An answer a builder had through a proxy of ours: whole, broken off, or quiet too long. */
+export function heardEntry(answer: ModelHeard): Extract<TraceEntry, { kind: 'model' }> {
+  const { model, fallback, firstWordMs, longestQuietMs, status } = answer
+  return {
+    kind: 'model',
+    agent: 'builder',
+    asked: model,
+    // The proxy says only whether another answered, and not which.
+    answered: status === 200 && !fallback ? model : null,
+    fallback,
+    usage: null,
+    received: { firstWordMs, longestQuietMs },
+    ...(status === 200 ? {} : { stalled: status === 504 ? 'quiet' : 'broken' }),
   }
 }
 

@@ -1,0 +1,176 @@
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { TREE_PLAN } from '../../build/testing/changes.js'
+import {
+  ALICE,
+  startedRound,
+  TOKEN,
+  until,
+  viewOf,
+  type H,
+} from '../../build/testing/harness.js'
+import { aRun, docker, KEY, pretendGateway, ran, testPlace } from './docker.testing.js'
+import { pi } from './index.js'
+import { DONE_WORDS, headOf, LINE, made, say, works } from './pi-round.testing.js'
+import type { Place } from './place.js'
+import type { Step } from './pretend-place.testing.js'
+import { talk } from './rpc.js'
+import { BEGIN, HAS_THE_BRIEF } from './telling.js'
+
+/**
+ * A WHOLE ROUND IN REAL CONTAINERS, with the pretend pi in the place of the real one: no model is asked. The
+ * gateway its proxy is given is one of ours, on this laptop alone.
+ */
+const PI = '/home/agent/.pi/agent'
+const SCRIPT = readFileSync(new URL('./pretend-pi.mjs', import.meta.url))
+const { place: real, log } = testPlace()
+let gateway: Awaited<ReturnType<typeof pretendGateway>>
+let run = ''
+beforeAll(async () => {
+  gateway = await pretendGateway()
+})
+afterAll(async () => {
+  if (run !== '') await real.down(run)
+  await gateway.close()
+}, 60_000)
+
+/** Each `go` begins with an `up`, which clears pi's folder: so each is given its own prompts then. */
+function withPretendPi(goes: Step[][][]): { place: Place; told: () => string[] } {
+  const heard: string[] = []
+  const place: Place = {
+    ...real,
+    async up(id, given) {
+      const is = await real.up(id, { ...given, baseUrl: gateway.baseUrl })
+      if (is === 'stopped') return is
+      const turns = goes.shift() ?? []
+      await real.put(id, [
+        { path: `${PI}/pretend-pi.mjs`, bytes: SCRIPT },
+        ...turns.map((steps, n) => ({
+          path: `${PI}/turns/${n}.json`,
+          bytes: Buffer.from(JSON.stringify(steps)),
+        })),
+      ])
+      return is
+    },
+    run(id, command) {
+      if (command[0] !== 'pi') return real.run(id, command)
+      const at = command.indexOf('--session')
+      const has = {
+        app: '/workspace',
+        sessions: '/home/agent/sessions',
+        turns: `${PI}/turns`,
+        session: at === -1 ? null : command[at + 1],
+      }
+      const pipe = real.run(id, [
+        'node',
+        `${PI}/pretend-pi.mjs`,
+        '[]',
+        JSON.stringify(has),
+      ])
+      return {
+        ...pipe,
+        write(line) {
+          const { type, message } = JSON.parse(line) as { type: string; message?: string }
+          if (type === 'prompt') heard.push(message!)
+          pipe.write(line)
+        },
+      }
+    },
+  }
+  return { place, told: () => heard }
+}
+const agentOf = (id: string) =>
+  docker('ps', '-a', '--no-trunc', '-q', '--filter', `name=^/?mfa-pi-${id}-agent$`)
+
+it('a whole round: a line, a small change, and it is saved; then Carry on in the same container', async () => {
+  const { place, told } = withPretendPi([
+    [made()],
+    [[say('Adding the word count.'), works]],
+    [[{ write: 'public/count.html', text: '<p>Words</p>\n' }, { say: DONE_WORDS }]],
+  ])
+  const its: { h?: H } = {}
+  const begun = await startedRound({
+    script: {},
+    builder: pi(place),
+    files: { 'docs/plan.md': TREE_PLAN },
+    tree: () => ({ commitSha: headOf(its.h) }),
+  })
+  const { h, id, conversation } = begun
+  its.h = h
+  run = h.store.latestRun(id)!.id
+  const seen = () => ({ view: viewOf(h, id), did: h.did, told: told(), log })
+  await until(() => h.started.length === 1, seen, 60_000)
+  expect(viewOf(h, id)?.line).toBe(LINE)
+  expect(h.commits[0]!.changes).toEqual([
+    { op: 'write', path: 'public/weeks.html', content: '<h1>Weeks</h1>\n' },
+  ])
+  const agent = await agentOf(run)
+  expect(agent).toMatch(/^[0-9a-f]{64}$/)
+
+  // They write as it builds, so pi goes on; then they stop it, and carry on.
+  h.rounds.message(conversation, 'And a word count.')
+  h.emit('build.succeeded', { buildId: 'build-1' })
+  await until(() => viewOf(h, id)?.line === 'Adding the word count.', seen, 60_000)
+  const pressed = Date.now()
+  h.rounds.stop(conversation)
+  await until(() => !h.hub.busy(id), seen, 10_000)
+  expect(Date.now() - pressed).toBeLessThan(5_500)
+  h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+  await until(() => h.started.length === 2, seen, 60_000)
+  expect(await agentOf(run)).toBe(agent)
+  expect(told()).toEqual([
+    expect.stringContaining('/job/brief.md'),
+    'They have written to us:\n\n> And a word count.',
+    expect.stringContaining('Go on from where we were'),
+  ])
+  expect(h.commits.flatMap(({ changes }) => changes.map(({ path }) => path))).toEqual([
+    'public/weeks.html',
+    'public/count.html',
+    // Their words, by our own commit, which pi's place took as its base.
+    'docs/plan.md',
+  ])
+  h.emit('build.succeeded', { buildId: 'build-2' })
+  await until(() => viewOf(h, id)?.status === 'done', seen, 20_000)
+  // Done: its containers go.
+  let left = agent
+  for (let n = 0; n < 60 && left !== ''; n += 1) {
+    await new Promise((done) => setTimeout(done, 500))
+    left = await agentOf(run)
+  }
+  expect(left).toBe('')
+  expect(gateway.asked).toEqual([])
+}, 240_000)
+
+it('the real pi keeps the brief’s prompt in its conversation’s file as we look for it, and begins a new one where the file has gone', async () => {
+  const id = aRun()
+  const events = { say: () => null, ask: async () => 'wait' as const, busy: () => {} }
+  const piOn = (...more: string[]) => {
+    const pipe = real.run(id, [
+      ...['pi', '--mode', 'rpc', '--no-approve', '-nc'],
+      ...['--session-dir', '/home/agent/sessions', ...more],
+    ])
+    return { pipe, ...talk(pipe, events) }
+  }
+  const has = async (session: string) =>
+    (await ran(real, id, 'grep', '-qF', `"${HAS_THE_BRIEF}`, session)).code === 0
+  try {
+    await real.up(id, { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false })
+    const first = piOn()
+    const session = await first.session()
+    expect(await has(session)).toBe(false)
+    await first.prompt(BEGIN)
+    first.pipe.end()
+    await first.pipe.closed
+    expect(await has(session)).toBe(true)
+
+    await ran(real, id, 'rm', session)
+    const again = piOn('--session', session)
+    // No error, and the same name: only the file tells.
+    expect(await again.session()).toBe(session)
+    again.pipe.end()
+    await again.pipe.closed
+    expect(await has(session)).toBe(false)
+  } finally {
+    await real.down(id)
+  }
+}, 120_000)

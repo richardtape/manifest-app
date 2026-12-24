@@ -1,5 +1,6 @@
 import { ModelError, modelFor as mostCapable, type Answered } from '../model/client.js'
-import { answerEntry, cutShortEntry } from '../runtime/trace.js'
+import type { ModelHeard } from '../builders/builder.js'
+import { answerEntry, cutShortEntry, heardEntry } from '../runtime/trace.js'
 import { SETTLE_MS } from './rounds.js'
 import type { Rounding } from './round/context.js'
 import { needs, type Ending } from './round/endings.js'
@@ -88,6 +89,21 @@ export function modelSessions(r: Rounding) {
   function heard(live: Live, answer: Answered) {
     detail(live).away = null
     traced(live, answerEntry(live.agent, live.run.model ?? '', answer))
+    void refreshCost(live)
+  }
+
+  /**
+   * AN ANSWER A BUILDER HAD WITHOUT OUR CLIENT (`Desk.modelAnswered`): what `answering` and `heard` do for one
+   * through it. One that broke off had begun, so a model was reached, and it is paid for. What brought no
+   * word was no answer: a refusal, or nobody there.
+   */
+  function modelAnswered(live: Live, answer: ModelHeard) {
+    const whole = answer.status === 200
+    if (!whole && answer.firstWordMs === null) return
+    // Stopped: nothing more is said to them, but it is paid for all the same.
+    if (!live.stopped) answering(live, answer)
+    if (whole) detail(live).away = null
+    traced(live, heardEntry(answer))
     void refreshCost(live)
   }
 
@@ -253,5 +269,5 @@ export function modelSessions(r: Rounding) {
     return null
   }
 
-  return { start, end: endSession, refreshCost, working }
+  return { start, end: endSession, refreshCost, working, modelAnswered }
 }

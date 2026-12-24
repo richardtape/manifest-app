@@ -5,6 +5,7 @@ import type { Desk, Saved } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Committed, Sent, Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
+import { CREDENTIAL } from '../store/runs.js'
 import { LOCK_FILE } from '../platform/optional.js'
 import { filesRefused, nameRefused, parsed, requestRefused } from './checks/files.js'
 import { keptRefused } from './checks/lockfile.js'
@@ -22,6 +23,7 @@ import type { Rounding } from './round/context.js'
 import { codeOf } from './round/endings.js'
 import { detail, type Live } from './round/live.js'
 import type { pieces } from './round/piece.js'
+import type { modelSessions } from './session.js'
 
 /** What a builder can put right itself, each in a few words; anything else is thrown. */
 const ANSWERABLE: Record<string, string> = {
@@ -41,9 +43,12 @@ const CLOSED = 'this part of the work has closed: nothing more of it is taken'
 /** What a round lends its builder, whichever it is (`Desk`), and the source its commits go through. */
 export function desks(
   r: Rounding,
-  parts: { piece: Pick<ReturnType<typeof pieces>, 'theirWords'> },
+  parts: {
+    piece: Pick<ReturnType<typeof pieces>, 'theirWords'>
+    sessions: Pick<ReturnType<typeof modelSessions>, 'modelAnswered'>
+  },
 ) {
-  const { deps, source, publish, save, record, traced, builderOf } = r
+  const { deps, source, gone, publish, save, record, traced, builderOf } = r
   const { store, members } = deps
   const { theirWords } = parts.piece
 
@@ -312,6 +317,19 @@ export function desks(
         if (live.session === null) throw new Error('the model session has ended')
         const { key, baseUrl, model: client } = live.session
         return { name: live.run.model ?? '', key, baseUrl, client }
+      },
+      modelAnswered(answer) {
+        if (lent.shut !== 'closed' && !gone(live))
+          parts.sessions.modelAnswered(live, answer)
+      },
+      place: () => live.run.place,
+      keepPlace(place) {
+        if (place !== null && CREDENTIAL.test(place))
+          throw new Error('a place may never carry a credential')
+        if (lent.shut === 'closed' || place === live.run.place || gone(live)) return
+        live.run.place = place
+        // Nothing the person sees: no frame is sent.
+        store.saveRun(live.run)
       },
       trace(entry) {
         if (lent.shut !== 'closed') traced(live, entry)

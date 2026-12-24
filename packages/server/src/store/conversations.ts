@@ -178,6 +178,10 @@ export interface Store
   latestRun(conversationId: string): Run | undefined
   /** Every run in one of these states (a restart marks them, Review Focus 3). */
   runsIn(statuses: RunStatus[]): Run[]
+  /** Every run whose builder keeps a place for it, and when each was last saved. */
+  runsWithPlace(): (Run & { place: string; updatedAt: string })[]
+  /** Its place has gone. */
+  forgetPlace(id: string): void
   /** F3 Decision 10: a question a round asked; its default is its answer until they give one. */
   addQuestion(question: Omit<AskedQuestion, 'answer' | 'answered'>): void
   /** Their answer. A secret's is null: it never reaches this store. */

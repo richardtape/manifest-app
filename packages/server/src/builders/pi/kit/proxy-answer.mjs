@@ -46,8 +46,11 @@ export function listening(model, headers, now = () => performance.now()) {
     },
     ended: () => ended,
     whole: () => ended && !failed,
-    /** The answer's one line: `ModelHeard` (builders/builder.ts), which says what each part means. */
-    heard(status, asked) {
+    /**
+     * The answer's one line: `ModelHeard` (builders/builder.ts), which says what each part means.
+     * `refused`: the kind of a refusal (`kindOf`).
+     */
+    heard(status, asked, refused = null) {
       if (began.last !== null) longest = Math.max(longest, now() - began.last)
       const cost = Number.parseFloat(headers['x-litellm-response-cost'])
       return {
@@ -57,6 +60,7 @@ export function listening(model, headers, now = () => performance.now()) {
         firstWordMs: began.at === null ? null : Math.round(began.at - asked),
         longestQuietMs: began.at === null ? null : Math.round(longest),
         status,
+        ...(refused === null ? {} : { refused }),
       }
     },
   }
@@ -69,20 +73,31 @@ const MOST_SAID = 2_000
 export const problem = (message, type = 'refused_here') =>
   JSON.stringify({ error: { message, type } })
 
+function errorIn(text) {
+  try {
+    return JSON.parse(text)?.error ?? {}
+  } catch {
+    // Not JSON: a page of some proxy's. The status says enough.
+    return {}
+  }
+}
+
+/** What kind of refusal it is, in the gateway's one word for it; null when it gives none, or the key is in it. */
+export function kindOf(text, key) {
+  const { type } = errorIn(text)
+  return typeof type === 'string' && /^[a-z_]{1,64}$/i.test(type) && !type.includes(key)
+    ? type
+    : null
+}
+
 /**
  * A refusal of the gateway's, in its own words, because pi acts on them: it makes its conversation
  * shorter when told that it is too long. Not for a refused key, whose words are about the key. A spent
  * budget is said in words pi takes as final: it would otherwise ask again, three times.
  */
 export function refusalOf(status, text, key) {
-  let error = {}
-  try {
-    error = JSON.parse(text)?.error ?? {}
-  } catch {
-    // Not JSON: a page of some proxy's. The status says enough.
-  }
-  const named = /^[a-z_]{1,64}$/i.test(error.type ?? '') && !error.type.includes(key)
-  const type = named ? error.type : 'refused'
+  const error = errorIn(text)
+  const type = kindOf(text, key) ?? 'refused'
   if (type === 'budget_exceeded') return problem(`${type}: out of budget`, type)
   if (status === 401 || status === 403)
     return problem(`${type}: the gateway refused us`, type)
