@@ -497,7 +497,7 @@ describe('a change with nothing to do', () => {
     instead: null,
   }
   const written = (answer: object, over: Partial<ChangeInput> = {}) =>
-    writeChange(scripted({ change: [answer] }), { ...input, ...over })
+    writeChange(scripted({ change: [answer, answer] }), { ...input, ...over })
 
   it('says why, when the plan alters nothing', async () => {
     const change = await written({ ...SAME, nothing: ` ${WHY} ` })
@@ -543,6 +543,58 @@ describe('a change with nothing to do', () => {
     const change = await written({ ...SAME, ...more, nothing: WHY }, over)
     expect(change).not.toHaveProperty('nothing')
     expect(change.title).toBe('A larger model')
+  })
+
+  // The two a real planner wrote (2026-12-24) where the agreed plan had none, for the schema wants one.
+  it.each([['\u200b'], ["We're keeping the current model."]])(
+    'a detail made up where we agreed none (%j) is no change: why is kept, and the plan is the agreed one whole',
+    async (detail) => {
+      const answer = { ...SAME, detail, assumed: ['No larger model'], nothing: WHY }
+      const model = scripted({ change: [answer] })
+      const change = await writeChange(model, { ...input, current: CURRENT })
+      expect(change.nothing).toBe(WHY)
+      expect(change).not.toHaveProperty('detail')
+      expect(change).not.toHaveProperty('detailChanged')
+      expect(change.assumed).toEqual(CURRENT.assumed)
+      expect(model.calls).toHaveLength(1)
+      // So a correction after it starts from what was agreed.
+      const next = scripted({ change: [ANSWER] })
+      await writeChange(next, {
+        ...input,
+        current: CURRENT,
+        previous: change,
+        correction: 'Then make the heading bigger.',
+      })
+      const user = next.calls[0]!.messages[1]!.content
+      const soFar = user.slice(user.indexOf('The change so far'))
+      expect(soFar).not.toContain('"detail"')
+      expect(soFar).not.toContain(detail)
+    },
+  )
+
+  it('a detail made up where we agreed none, with no word of there being nothing to do, is kept for the lead as ever', async () => {
+    const change = await written(SAME, { current: CURRENT })
+    expect(change).toMatchObject({ detail: DETAIL, detailChanged: true })
+    expect(change).not.toHaveProperty('nothing')
+  })
+
+  it('the agreed detail, but for its spacing, is kept as we agreed it', async () => {
+    const change = await written({ ...SAME, detail: `${DETAIL}\n\n`, nothing: WHY })
+    expect(change).toMatchObject({ nothing: WHY, detail: DETAIL })
+  })
+
+  it('only the agreed detail written otherwise, beside a why: asked once more, and told so', async () => {
+    const reworded = { ...SAME, detail: 'One page of weeks.', nothing: WHY }
+    const model = scripted({ change: [reworded, { ...SAME, nothing: WHY }] })
+    const change = await writeChange(model, input)
+    expect(change).toMatchObject({ nothing: WHY, detail: DETAIL })
+    expect(model.calls[1]!.messages.at(-1)!.content).toMatch(
+      /keep "detail" word for word/,
+    )
+    // Again: the Yes stays, and there is no third ask.
+    const again = scripted({ change: [reworded, reworded] })
+    expect(await writeChange(again, input)).not.toHaveProperty('nothing')
+    expect(again.calls).toHaveLength(2)
   })
 
   it('no words for why is no reason: the plan is as any other', async () => {
@@ -616,6 +668,15 @@ describe('a larger model, where there is none', () => {
     expect(second!.at(-1)!.content).toMatch(/there is no larger AI model for this app/)
     // Never "nothing" for one who asked for something else as well.
     expect(second!.at(-1)!.content).toContain('in "assumed" if they ask for more besides')
+  })
+
+  it('promised, with a detail made up where we agreed none: asked once more too', async () => {
+    const model = scripted({
+      change: [{ ...PROMISED, detail: 'A larger model.' }, REFUSED],
+    })
+    const change = await writeChange(model, { ...input, current: CURRENT })
+    expect(change.nothing).toBe(REFUSED.nothing)
+    expect(model.calls).toHaveLength(2)
   })
 
   it('promised again: the plan is kept as it wrote it, never a third ask', async () => {

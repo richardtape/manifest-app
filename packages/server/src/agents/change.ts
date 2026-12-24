@@ -398,11 +398,19 @@ export async function writeChange(
   const marks = { changed, ...(same ? {} : { detailChanged: true as const }) }
   // Counted only when the plan bears it out: one that alters anything at all has something to do.
   const why = nothing?.trim() ?? ''
-  const counts = why !== '' && input.fix !== true
-  const alters = changed.length > 0 || !same || (plan.pieces ?? []).length > 0
-  const nothingToDo = (altersLines: boolean) =>
-    counts && !alters && !altersLines ? { nothing: why } : {}
-  if (list === null) return { ...plan, ...marks, ...nothingToDo(false) }
+  const counts =
+    why !== '' &&
+    input.fix !== true &&
+    changed.length === 0 &&
+    !altersDetail(plan, input.current) &&
+    (plan.pieces ?? []).length === 0
+  /** The agreed plan whole, so a correction starts from it: never a detail made up beside the why. */
+  const unaltered = (): Plan & { title: string } => {
+    const kept = { ...plan, ...input.current, onlyYouKnow: [], changed, nothing: why }
+    if (input.current?.detail === undefined) delete kept.detail
+    return kept
+  }
+  if (list === null) return counts ? unaltered() : { ...plan, ...marks }
   // The words that asked for it: a line it altered is theirs, never our guess.
   const from = [
     ...input.asked,
@@ -414,7 +422,8 @@ export async function writeChange(
     from.join(' '),
   )
   const altersLines = storyMarks.changed.length + storyMarks.removed.length > 0
-  return { ...plan, ...marks, ...nothingToDo(altersLines), stories, storyMarks }
+  const written = counts && !altersLines ? unaltered() : { ...plan, ...marks }
+  return { ...written, stories, storyMarks }
 }
 
 const notWrittenDown = (text: string) =>
@@ -478,8 +487,8 @@ export function dayOf(at: Date): string {
  * once more, the same words, as a refused answer is re-asked. Only what is new to a part counts:
  * a word the agreement already held there, kept word for word, asks nothing (a theatre app's
  * *production*). The lines of the list it alters are a part too. That answer is kept as it wrote it, never asked a third time; one the model
- * refuses keeps the first, never lost to it. A larger model promised where there is none is a slip
- * too, and the one it is told of: it had the fact, and went against it.
+ * refuses keeps the first, never lost to it. Two more are slips, and it is told of those: a larger
+ * model promised where there is none, and nothing to do beside a detail written otherwise.
  */
 async function askAgainForSlips(
   first: Answer,
@@ -487,10 +496,14 @@ async function askAgainForSlips(
   was: ChangeInput,
   named: string[],
 ): Promise<Answer> {
-  const promised = promisesLarger(first, was)
-  if (!promised && slipsIn(first, was, named).length === 0) return first
+  const why = promisesLarger(first, was)
+    ? NO_LARGER
+    : rewordsDetail(first, was)
+      ? SAME_DETAIL
+      : undefined
+  if (why === undefined && slipsIn(first, was, named).length === 0) return first
   try {
-    return await ask(promised ? NO_LARGER : undefined)
+    return await ask(why)
   } catch (error) {
     if (error instanceof ModelError) return first
     throw error
@@ -506,16 +519,36 @@ const largerOf = ({ largerModel = false, ownModel }: ChangeInput): Larger => ({
 const NO_LARGER =
   'In your last answer to this, only "AI" reads differently, and there is no larger AI model for this app. If "AI" promises one, or another in place of the one it has, keep "AI" as we agreed it, and say why there is none: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides. Otherwise answer as you did.'
 
+const SAME_DETAIL =
+  'In your last answer to this, "nothing" says there is nothing to do, but "detail" reads differently from the one we agreed. If there is nothing to do, keep "detail" word for word. Otherwise answer null in "nothing".'
+
+/** Only against a detail we agreed: where there was none, one is written because the schema wants it. */
+const altersDetail = (plan: Pick<Plan, 'detail'>, current: Plan | null): boolean => {
+  const agreed = plainly(current?.detail ?? '')
+  return agreed !== '' && plainly(plan.detail ?? '') !== agreed
+}
+
+/** What an answer alters of the agreement, by name. */
+const alteredIn = (answer: Answer, current: Plan): string[] => [
+  ...changedRows(answer, current),
+  ...(altersDetail(answer, current) ? ['detail'] : []),
+  ...((answer.storyChanges ?? []).length > 0 ? ['lines'] : []),
+  ...((answer.pieces ?? []).length > 0 ? ['pieces'] : []),
+]
+
+/** Nothing to do, it says, and the agreed detail alone is written otherwise. */
+const rewordsDetail = (answer: Answer, { current }: ChangeInput): boolean =>
+  (answer.nothing ?? '').trim() !== '' &&
+  current !== null &&
+  alteredIn(answer, current).join() === 'detail'
+
 /** "AI" alone altered, where there is no larger model: most likely one promised all the same. */
 const promisesLarger = (answer: Answer, was: ChangeInput): boolean =>
   !largerOf(was).largerModel &&
   was.fix !== true &&
   was.current !== null &&
   answer.nothing === null &&
-  changedRows(answer, was.current).join() === 'ai' &&
-  plainly(answer.detail ?? '') === plainly(was.current.detail ?? '') &&
-  (answer.storyChanges ?? []).length === 0 &&
-  (answer.pieces ?? []).length === 0
+  alteredIn(answer, was.current).join() === 'ai'
 
 /** Each part of a plan as the person reads it: its five rows, what we assumed, its questions, its detail. */
 const textsOf = (
