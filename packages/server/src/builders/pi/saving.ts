@@ -72,8 +72,9 @@ export function savesOf({
         : { account: sayings.account, cannot: sayings.cannot },
     )
 
-  const landed = () =>
-    where.set({ saving: null, report: null, told: false, overlaps: [], met: false })
+  /** `saving`: one that we still do not know of. */
+  const landed = (saving: Sent | null = null) =>
+    where.set({ saving, report: null, told: false, overlaps: [], met: false })
 
   /**
    * A save whose answer never came, and now nothing differs from the app. Only the platform can say that it landed, and
@@ -150,19 +151,21 @@ export function savesOf({
       look()
       if (changes.length === 0) {
         const before = where.is.saving
-        const { landed: has, committed } = desk.standing()
-        if (has) {
-          landed()
-          // What pi says now is of nothing: the account is the one of what did land.
-          const account = committed.at(-1)?.account ?? sayings.account
-          return { landed: { ...sayings, account }, behind: false }
-        }
+        // First: an earlier save of this round may have landed too, and is not the one that they are to read of.
         const unseen = before === null ? null : await landedUnseen(before, sayings)
         if (unseen === 'moved') return 'moved'
         if (unseen !== null) {
           keep(unseen)
           landed()
           return { landed: unseen, behind: false }
+        }
+        const { landed: has, committed } = desk.standing()
+        if (has) {
+          // One that we still do not know of stays so, and its place is kept for it.
+          landed(where.is.saving)
+          // What pi says now is of nothing: the account is the one of what did land.
+          const account = committed.at(-1)?.account ?? sayings.account
+          return { landed: { ...sayings, account }, behind: false }
         }
         if (saidNothing)
           return { limit: 'nothing was changed, though it was asked for twice' }

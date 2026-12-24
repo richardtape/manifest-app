@@ -23,11 +23,11 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
     open(job, desk) {
       const { run } = desk
       const leg = working(place, job, desk, { ...TIMING, ...timing })
-      let isUp = false
+      let hasPlace = false
       /** Nobody need wait for it: the next `up` of this run waits its turn. */
       const rest = () => {
-        if (!isUp) return
-        isUp = false
+        if (!hasPlace) return
+        hasPlace = false
         void place
           .rest(run)
           .catch(() => console.warn('pi’s containers could not be stopped.'))
@@ -35,7 +35,7 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
       return {
         ...leg,
         async go(instruction) {
-          isUp = true
+          hasPlace = true
           inUse.add(run)
           const went = await leg.go(instruction)
           // The app is built and put on its address now, which may take minutes: somebody else's work may have the

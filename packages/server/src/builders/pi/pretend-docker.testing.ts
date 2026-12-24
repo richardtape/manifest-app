@@ -1,5 +1,8 @@
 import type { Docker, Said } from './docker.js'
 
+/** The kit our server has, in these tests, and what the image was made from unless a test says otherwise. */
+export const KIT_HERE = 'kit-here'
+
 type State = 'running' | 'exited'
 interface Kept {
   state: State
@@ -9,6 +12,8 @@ interface Kept {
   /** Which server of ours it says it is of; the one under test, where a test does not say. */
   store?: string
   exitCode: number
+  /** The kit of the image it was made from; that of now, where a test does not say. */
+  kit?: string
   /** What our server marks last, in the agent's container. */
   whole: boolean
 }
@@ -34,6 +39,7 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
     ended: boolean
     go(code: number): void
   }[] = []
+  const image = { kit: KIT_HERE }
   const say = (code: number | null, out = '', why = ''): Said => ({ code, out, why })
   const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1]!
   const add = (args: string[]) =>
@@ -66,7 +72,7 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       )
       const fields = (
         name: string,
-        { state, run, ours, store = 'store-1' }: Kept,
+        { state, run, ours, store = 'store-1', kit = KIT_HERE }: Kept,
       ): Record<string, string> => ({
         '.ID': `id-${name}`,
         '.Names': name,
@@ -74,6 +80,7 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
         '.Label "manifest-app.run"': run,
         '.Label "manifest-app.store"': store,
         '.Label "manifest-app.builder"': ours ? 'pi' : '',
+        '.Label "manifest-app.kit"': kit,
       })
       const lines = matching.map(([name, kept]) =>
         after(args, '--format').replace(
@@ -83,6 +90,7 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       )
       return say(0, lines.map((line) => `${line}\n`).join(''))
     }
+    if (verb === 'image') return say(0, `${image.kit}\n`)
     if (verb === 'run') {
       if (containers.has(after(args, '--name')))
         return say(125, '', 'Conflict. The container name is already in use')
@@ -184,5 +192,5 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       }
     },
   }
-  return { docker, asked, containers, proxies, programs, say, inside }
+  return { docker, asked, containers, proxies, programs, say, inside, image }
 }

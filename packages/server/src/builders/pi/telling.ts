@@ -16,9 +16,10 @@ const named = (paths: string[]) => listed(paths.map((path) => JSON.stringify(pat
 export const together = (parts: string[]) => parts.join('\n\n')
 
 const FINISH = 'finish as SYSTEM.md defines done'
+/** pi once ended with "We can't: complete a live sign-in here", and they were told that something could not be done. */
+const UNTRIED = 'What could not be tried here is never told to them.'
 /** It is all that the instructor reads of the work, and pi's own way is to tell the last thing it did. */
-const ITS_SENTENCE =
-  'Our last message is then still one sentence on the whole piece of work, as they asked for it, and never on this correction.'
+const ITS_SENTENCE = `Our last message is then still one sentence on the whole piece of work, as they asked for it, and never on this correction. ${UNTRIED}`
 
 /** How a conversation that has the brief begins, and no other. */
 export const HAS_THE_BRIEF = 'Read /job/brief.md, whole'
@@ -57,9 +58,9 @@ export const PLAN_IS_THEIRS =
 
 /** A sentence for the instructor, once more; `why` is our check's. */
 export const sayAgain = (why: string, most: number) =>
-  `The instructor could not be shown our last sentence: ${why}. Answer with one plain sentence alone, of at most ${most} characters, that says what changed in the whole piece of work, as they asked for it, and never on the last correction, in words they would use: no code, no file, no path. Change no file, and use no tool.`
+  `The instructor could not be shown our last sentence: ${why}. Answer with one plain sentence alone, of at most ${most} characters, that says what changed in the whole piece of work, as they asked for it, and never on the last correction, in words they would use: no code, no file, no path. ${UNTRIED} Change no file, and use no tool.`
 export const sayCannotAgain = (why: string, most: number) =>
-  `The instructor could not be shown what we can't do: ${why}. Answer with that line alone, as \`We can't: …\`, of at most ${most} characters after the colon, in words they would use: no code, no file, no path. Change no file, and use no tool.`
+  `The instructor could not be shown what we can't do: ${why}. Answer with that line alone, as \`We can't: …\`, of at most ${most} characters after the colon, in words they would use: no code, no file, no path. It is only for something they asked for that the app will not do. ${UNTRIED} If there is no such thing, answer with the one word None. Change no file, and use no tool.`
 
 /** Ours, for when none of pi's may be shown: true of any piece of work that was saved. */
 export const OUR_OWN: Record<Job['kind'], string> = {

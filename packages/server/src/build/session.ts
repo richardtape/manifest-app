@@ -182,7 +182,11 @@ export function modelSessions(r: Rounding) {
         return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
       const left = old.capUsd - spentUsd
       if (left <= 0)
-        return needs({ kind: 'checkpoint', capUsd: limits.capUsd, monthLeftUsd: null })
+        return needs({
+          kind: 'checkpoint',
+          capUsd: live.givenUsd ?? limits.capUsd,
+          monthLeftUsd: null,
+        })
       d.capLeftUsd = left
       store.saveRun(live.run)
       await endSession(live)
@@ -209,6 +213,7 @@ export function modelSessions(r: Rounding) {
         current(live).title.slice(0, 64),
         { ...limits, capUsd },
       )
+      if (d.capLeftUsd == null) live.givenUsd = started.capUsd
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
       const name = mostCapable(started.models)
@@ -259,7 +264,7 @@ export function modelSessions(r: Rounding) {
         key: started.key,
         baseUrl: started.baseUrl,
         startedAt: deps.now().getTime(),
-        capUsd,
+        capUsd: started.capUsd,
         model: {
           complete(agent, schema, messages, check) {
             live.agent = agent

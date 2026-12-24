@@ -133,6 +133,30 @@ describe('what pi changed', () => {
   }, 30_000)
 })
 
+describe('a begin, again and again on a busy machine', () => {
+  it('works each time at its first try: git of ours leaves nothing at work behind it', async () => {
+    // Two of the agent's own to keep its processors busy, beside whatever the other tests do.
+    const busy = [1, 2].map(() => place.run(id, ['node', '-e', 'for (;;) Math.random()']))
+    let begins = 0
+    const counting: Place = {
+      ...place,
+      run(run, command) {
+        if (command.includes('begin')) begins += 1
+        return place.run(run, command)
+      },
+    }
+    try {
+      for (let n = 0; n < 40; n += 1) await workspace(counting, id).begin(files(app), ONE)
+      expect(begins).toBe(40)
+      expect(await does('find .git -name "*.lock"')).toEqual([])
+      expect(await does('git status --porcelain')).toEqual([])
+    } finally {
+      for (const one of busy) one.end()
+      await Promise.all(busy.map(({ closed }) => closed))
+    }
+  }, 150_000)
+})
+
 describe('what is made to mislead us', () => {
   it('git’s own settings, hooks and history say nothing, and run nothing', async () => {
     await does(`printf '#!/bin/sh\\ntouch /tmp/ran\\n' > .git/hooks-x && chmod +x .git/hooks-x

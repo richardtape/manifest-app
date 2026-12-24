@@ -8,9 +8,11 @@ import {
   viewOf,
   WORDS,
 } from '../../build/testing/harness.js'
-import { builderNamed } from '../index.js'
+import { buildersOf } from '../index.js'
 import { asks, DONE_WORDS, LINE, made, piRound, say, works } from './pi-round.testing.js'
 import { OUR_OWN } from './telling.js'
+
+const builderNamed = buildersOf('tests')
 
 describe('pi, as one of our builders', () => {
   it('is found by its name, with Rich’s limits; and may add a package', () => {

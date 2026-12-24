@@ -41,7 +41,10 @@ export const inTheImage = () => ({
 /** Nothing here waits for ever on what pi left. */
 export const PATIENT = { timeout: 30_000, killSignal: 'SIGKILL' }
 
-/** None of pi's settings, nor anybody's: only what is written here. */
+/**
+ * None of pi's settings, nor anybody's: only what is written here. And no work of git's own in the background: it
+ * begins after a commit and goes on after git has ended, and its lock comes and goes as we copy what git made.
+ */
 export const ENV = {
   PATH: process.env.PATH,
   HOME: '/nonexistent',
@@ -51,6 +54,11 @@ export const ENV = {
   GIT_AUTHOR_EMAIL: 'manifest@example.invalid',
   GIT_COMMITTER_NAME: 'Manifest',
   GIT_COMMITTER_EMAIL: 'manifest@example.invalid',
+  GIT_CONFIG_COUNT: '2',
+  GIT_CONFIG_KEY_0: 'maintenance.auto',
+  GIT_CONFIG_VALUE_0: 'false',
+  GIT_CONFIG_KEY_1: 'gc.auto',
+  GIT_CONFIG_VALUE_1: '0',
 }
 export const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const listOf = ({ job }, commit) =>
@@ -99,8 +107,29 @@ function historyIn(where, folder, commits) {
   return join(tree, '.git')
 }
 
+/** How often a folder is removed again when something in it was made meanwhile, and how long between. */
+const AGAIN = 40
+const A_MOMENT_MS = 25
+const moment = () =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, A_MOMENT_MS)
+
+/**
+ * A folder of pi's gone, or a file. pi's own git may still be at some work of its own in there, which it began by
+ * itself after a commit: what it makes or takes away as we remove the rest is no failure, and it ends soon.
+ */
+function gone(path) {
+  for (let n = 1; ; n += 1)
+    try {
+      return rmSync(path, { recursive: true, force: true })
+    } catch (error) {
+      if (n === AGAIN || !['ENOTEMPTY', 'ENOENT', 'EEXIST'].includes(error.code))
+        throw error
+      moment()
+    }
+}
+
 function replaceGit({ app }, made) {
-  rmSync(join(app, '.git'), { recursive: true, force: true })
+  gone(join(app, '.git'))
   cpSync(made, join(app, '.git'), { recursive: true })
 }
 
@@ -122,10 +151,7 @@ export function begin(to, where = inTheImage()) {
   const list = listOf(where, to)
   // By its bytes: a name pi gave need not be text, and would be left behind.
   for (const name of readdirSync(where.app, { encoding: 'buffer' }))
-    rmSync(Buffer.concat([Buffer.from(`${where.app}/`), name]), {
-      recursive: true,
-      force: true,
-    })
+    gone(Buffer.concat([Buffer.from(`${where.app}/`), name]))
   lay(where, where.app, list)
   within(where, (folder) => replaceGit(where, historyIn(where, folder, [[list, GIVEN]])))
 }

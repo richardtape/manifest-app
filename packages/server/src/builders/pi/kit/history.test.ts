@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -88,6 +88,49 @@ describe('begin', () => {
     write('server.js', 'two\n')
     expect(git('diff', '--stat')).toContain('server.js')
     expect(readdirSync(join(folder, 'tmp'))).toEqual([])
+  })
+})
+
+describe('git of our own', () => {
+  /** The real one, telling a file of each command it starts by itself. */
+  function traced() {
+    const [log, git] = [join(folder, 'trace'), join(folder, 'traced-git')]
+    writeFileSync(log, '')
+    writeFileSync(git, `#!/bin/sh\nGIT_TRACE='${log}' exec git "$@"\n`, { mode: 0o755 })
+    return { where: { ...at(), git }, log: () => readFileSync(log, 'utf8') }
+  }
+
+  it('starts no work in the background after a commit: it would take its lock as we copy what it made', () => {
+    const { where, log } = traced()
+    commit(OLD, { 'a.js': 'a\n' })
+    begin(OLD, where)
+    commit(NEW, { 'a.js': 'b\n' })
+    base(OLD, NEW, where)
+    expect(log()).toMatch(/built-in: git commit/)
+    expect(log()).not.toMatch(/maintenance|\bgc\b/)
+  })
+
+  it('and pi’s own, still at it in the workspace, does not keep us from putting ours there', async () => {
+    commit(OLD, { 'a.js': 'a\n' })
+    begin(OLD, at())
+    // It takes and lets go of its lock, in a folder it makes again when that has gone.
+    const busy = spawn(
+      'sh',
+      [
+        '-c',
+        'while [ ! -e ../stop ]; do mkdir -p .git/objects/x; : > .git/objects/x/maintenance.lock; rm -f .git/objects/x/maintenance.lock; done',
+      ],
+      { cwd: app, stdio: 'ignore' },
+    )
+    try {
+      await new Promise((done) => setTimeout(done, 100))
+      for (let n = 0; n < 15; n += 1) begin(OLD, at())
+    } finally {
+      // Told to stop, and not killed: what it had begun itself would go on.
+      writeFileSync(join(folder, 'stop'), '')
+      await new Promise((done) => busy.on('close', done))
+    }
+    expect(read('a.js')).toBe('a\n')
   })
 })
 

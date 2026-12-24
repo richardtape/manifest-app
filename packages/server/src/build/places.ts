@@ -1,6 +1,5 @@
 import type { Builder } from '../builders/builder.js'
 import { OURS_FOR_EVERYBODY, type BuilderChoice } from '../builders/choice.js'
-import { builderNamed } from '../builders/index.js'
 import type { Conversation, Store } from '../store/db.js'
 import type { Rounding } from './round/context.js'
 import type { Live } from './round/live.js'
@@ -22,7 +21,7 @@ const why = (error: unknown) => (error instanceof Error ? error.name : 'unknown'
 /** For a round: its place goes when its work is over for good, done or set aside. Nobody waits for that. */
 export function placesOver(r: Rounding, log = aloud) {
   const { store } = r.deps
-  const named = r.deps.builderNamed ?? builderNamed
+  const { builderNamed } = r.deps
 
   /** `deleted`: with its app, so there is no row to say what is there. */
   function letGo(id: string, { places }: Builder, deleted: boolean) {
@@ -40,7 +39,7 @@ export function placesOver(r: Rounding, log = aloud) {
     /** A change that will not be built: there is no work under way on it. */
     setAside(conversation: Conversation) {
       const run = store.latestRun(conversation.id)
-      if (run !== undefined) letGo(run.id, named(run.builder), false)
+      if (run !== undefined) letGo(run.id, builderNamed(run.builder), false)
     },
     placeOver(live: Live) {
       const { id, status } = live.run
@@ -55,14 +54,14 @@ export function placesOver(r: Rounding, log = aloud) {
 export function placeKeeper({
   store,
   choice = OURS_FOR_EVERYBODY,
-  builderNamed: named = builderNamed,
+  builderNamed: named,
   now = () => new Date(),
   log = aloud,
   everyMs = EVERY_MS,
 }: {
   store: Pick<Store, 'runsWithPlace' | 'forgetPlace' | 'conversationById'>
   choice?: BuilderChoice
-  builderNamed?: (name: string) => Builder
+  builderNamed: (name: string) => Builder
   now?: () => Date
   log?: Log
   everyMs?: number

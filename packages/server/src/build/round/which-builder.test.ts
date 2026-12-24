@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Builder } from '../../builders/builder.js'
 import type { BuilderChoice } from '../../builders/choice.js'
-import { builderNamed } from '../../builders/index.js'
+import { buildersOf } from '../../builders/index.js'
 import { ModelError } from '../../model/client.js'
 import { execOn } from '../../store/testing.js'
 import {
@@ -25,6 +25,8 @@ import {
 } from '../testing/harness.js'
 import { agreedChange } from '../testing/changes.js'
 import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
+
+const builderNamed = buildersOf('tests')
 
 const PAGES = write('public/weeks.html', PAGE)
 /** The setting, as our server was started with it: pi for Alice. */
@@ -194,6 +196,20 @@ describe('what a builder may spend', () => {
     })
   })
 
+  it('says the cap the platform gave, where that is less than was asked for', async () => {
+    const { builderNamed } = withPi(spent)
+    const { h, id } = await startedRound({
+      script: {},
+      choice: PI_FOR_ALICE(),
+      builderNamed,
+      remainingUsd: 30,
+      gives: () => 3,
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(starts(h)).toEqual([{ capUsd: 5, durationMinutes: 240 }])
+    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'checkpoint', capUsd: 3 })
+  })
+
   describe('while no model answers', () => {
     /** A round that waits, its session then `minutes` old at the next try. */
     async function waiting(minutes: number, options: Partial<Options>) {
@@ -231,6 +247,22 @@ describe('what a builder may spend', () => {
         { capUsd: 5, durationMinutes: 90 },
         { capUsd: 3.5, durationMinutes: 90 },
       ])
+    })
+
+    it('counts what is left from what the platform gave, and still says the whole of it', async () => {
+      const gives = (n: number) => (n === 0 ? 4 : undefined)
+      const { h, pi } = await waiting(80, { spent: [1.5], gives })
+      await until(
+        () => pi.did.includes('go 2'),
+        () => pi.did,
+      )
+      expect(starts(h)[1]).toMatchObject({ capUsd: 2.5 })
+      const all = await waiting(80, { spent: [4], gives })
+      await until(
+        () => viewOf(all.h, all.id)?.needs?.kind === 'checkpoint',
+        () => viewOf(all.h, all.id),
+      )
+      expect(viewOf(all.h, all.id)?.needs).toMatchObject({ capUsd: 4 })
     })
 
     it('asks when none of its own cap is left, and says that cap', async () => {

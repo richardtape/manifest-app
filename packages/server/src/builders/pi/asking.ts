@@ -13,6 +13,8 @@ export interface One {
   name: string
   run: string
   state: string
+  /** The kit it was made from. */
+  kit: string
 }
 export const runs = (one: One) => !/^(exited|created)$/.test(one.state)
 
@@ -20,14 +22,21 @@ export function asking({
   docker,
   whose,
   log,
+  nobodyWaits = false,
 }: {
   docker: Docker
   /** The id of our server's store, or it throws. */
   whose: () => string
   log: (line: string) => void
+  /** Asked only to tidy: no work waits for the answer, and our log does not say that any does. */
+  nobodyWaits?: boolean
 }) {
   function away(why: string): ModelError {
-    log(`pi cannot work, and we wait: ${why}`)
+    log(
+      nobodyWaits
+        ? `pi’s containers could not be looked at, and are the next time: ${why}`
+        : `pi cannot work, and we wait: ${why}`,
+    )
     return new ModelError('MODEL_UNREACHABLE')
   }
   /** What a command that failed means, and a line in the log. No key was in it, so none is in what it says. */
@@ -54,8 +63,8 @@ export function asking({
       .split('\n')
       .filter((line) => line !== '')
       .map((line) => {
-        const [id = '', name = '', state = '', run = ''] = line.split('\t')
-        return { id, name, run, state }
+        const [id = '', name = '', state = '', run = '', kit = ''] = line.split('\t')
+        return { id, name, run, state, kit }
       })
   const standing = async (run?: string) =>
     read(await must('looking for its containers', oursArgs(whose(), run)))

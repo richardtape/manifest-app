@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { dockerPlace } from './place.js'
-import { pretendDocker } from './pretend-docker.testing.js'
+import { KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
 
 /** What our server's own log and its sweep hold to. Two of our servers on one laptop, each with a store of its own, clear only what is theirs. */
 const given = () => ({
@@ -11,7 +11,12 @@ const given = () => ({
 const make = (fail?: Parameters<typeof pretendDocker>[0]) => {
   const pretend = pretendDocker(fail)
   const log = vi.fn<(line: string) => void>()
-  const place = dockerPlace({ owner: 'store-1', docker: pretend.docker, log })
+  const place = dockerPlace({
+    owner: 'store-1',
+    docker: pretend.docker,
+    log,
+    kit: () => KIT_HERE,
+  })
   return { ...pretend, place, log }
 }
 
@@ -89,7 +94,7 @@ it('nor the half of a key, where what the proxy said was cut off', async () => {
 
 it('a server with no store’s id has no place: nothing is asked of Docker', async () => {
   const pretend = pretendDocker()
-  const place = dockerPlace({ docker: pretend.docker })
+  const place = dockerPlace({ owner: '', docker: pretend.docker })
   await expect(place.up('r1', given())).rejects.toThrow('no name')
   await expect(place.sweep(() => false)).rejects.toThrow('no name')
   await expect(place.down('r1')).rejects.toThrow('no name')

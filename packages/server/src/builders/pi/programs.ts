@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { KIT, USER, WORKSPACE } from './containers.js'
+import { USER } from './containers.js'
 import type { Docker } from './docker.js'
 import { inTime } from './in-time.js'
 import { linesOf } from './lines.js'
+import { KIT, WORKSPACE } from './paths.js'
 import type { Pipe } from './rpc.js'
 
 /**

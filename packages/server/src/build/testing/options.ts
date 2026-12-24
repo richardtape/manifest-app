@@ -17,6 +17,8 @@ export interface Options {
   choice?: RoundDeps['choice']
   fallback?: (agent: string, n: number) => boolean
   remainingUsd?: number | null
+  /** The cap each session is given (its index), when it is not what was asked for. */
+  gives?: (n: number) => number | undefined
   spent?: (number | null)[]
   /** What startBuild waits for before it answers. */
   startBuild?: () => Promise<void>

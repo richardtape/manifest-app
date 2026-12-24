@@ -46,8 +46,9 @@ const PACKAGES = new Map([['components', COMPONENTS_PACKAGE]])
 export const packageOfPiece = (name: string) =>
   PACKAGES.get(name) ?? `ubc-manifest-${name}`
 
-type Data = Record<string, unknown>
-const isData = (value: unknown): value is Data =>
+/** An object of a JSON text: neither a list nor null. */
+export type Data = Record<string, unknown>
+export const isData = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parsed(text: string): Data | null {

@@ -95,8 +95,8 @@ export interface RoundDeps {
   onModel: OnModel
   /** Whose apps which builder makes, read as each run is made: ours for everybody, unless told. */
   choice?: BuilderChoice
-  /** Each builder by its name: `builderNamed`, unless a test gives another. */
-  builderNamed?: (name: string) => Builder
+  /** Each builder by its name: the one set of this server (`buildersOf`). */
+  builderNamed: (name: string) => Builder
   /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */
   fellBack?: (model: string) => boolean
   projects: Projects

@@ -444,6 +444,40 @@ describe('a save whose answer was lost, and that is not learned of at once', () 
     )
   })
 
+  it('though an earlier one of the round had landed: the later is what they read, with its own files', async () => {
+    const files: Record<string, string> = {}
+    let landed = false
+    const second = 'Each week now has a word count.'
+    const round = await piRound(
+      [
+        made(),
+        [{ write: 'public/count.html', text: 'n\n' }, { say: second }],
+        [{ say: 'Nothing was left to do.' }],
+      ],
+      {
+        files,
+        commit: (n) => {
+          if (n === 1) {
+            files['public/weeks.html'] = '<h1>Weeks</h1>\n'
+            round.h.rounds.message(round.conversation, 'And a word count.')
+          } else if (n === 2) {
+            landed = true
+            files['public/count.html'] = 'n\n'
+            throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+          } else throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+        },
+        tree: () => ({ commitSha: landed ? OTHERS : BASE }),
+      },
+    )
+    await round.reaches('needs-you', 'unreachable')
+    round.carryOn()
+    await round.reaches('done')
+    expect(viewOf(round.h, round.id)!.steps[0]).toMatchObject({
+      changed: second,
+      exact: [DONE_WORDS, 'public/weeks.html', second, 'public/count.html'],
+    })
+  })
+
   it('a later save sent back does not make us forget it', async () => {
     const round = await lost(() => {})
     round.its.add(

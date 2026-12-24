@@ -99,7 +99,7 @@ export function legEnding(
           )
         return needs({
           kind: 'checkpoint',
-          capUsd: builderOf(live).limits.capUsd,
+          capUsd: live.givenUsd ?? builderOf(live).limits.capUsd,
           monthLeftUsd: budget?.remainingUsd ?? null,
         })
       }

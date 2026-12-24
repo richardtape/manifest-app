@@ -10,6 +10,8 @@ export interface Sayings {
 }
 
 const CANNOT = /^\W*we can(?:['’]t|not)\W*:\W*(.*)$/i
+/** What cannot be done, when that is nothing: pi may say so in a word. */
+const NONE = /^\W*(?:none|nothing)?\W*$/i
 const oneLine = (words: string) => words.replace(/\s+/g, ' ').trim()
 
 /** pi's last message: what it says changed, and apart, what it says we can't do (SYSTEM.md, *Done*). */
@@ -19,7 +21,7 @@ export function partsOf(last: string | null): { account: string; cannot: string 
   const cannot = at === -1 ? '' : oneLine(CANNOT.exec(lines[at]!)![1]!)
   return {
     account: oneLine(lines.filter((_, n) => n !== at).join('\n')),
-    cannot: cannot === '' ? null : cannot,
+    cannot: NONE.test(cannot) ? null : cannot,
   }
 }
 
@@ -57,7 +59,7 @@ export async function sayingsOf(
     const again = await ask(sayCannotAgain(whyNot, MOST.cannot), 'cannot')
     const its = partsOf(again)
     cannot = its.cannot ?? its.account
-    if (saidRefused('cannot', cannot) !== null) cannot = null
+    if (NONE.test(cannot) || saidRefused('cannot', cannot) !== null) cannot = null
   }
   return { line: shown() ?? ourOwn, account, cannot }
 }

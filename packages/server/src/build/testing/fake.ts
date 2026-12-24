@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { createHub, type Hub } from '../../api/events.js'
 import type { Progress } from '../../api/progress.js'
 import { createWork } from '../../api/work.js'
+import { buildersOf } from '../../builders/index.js'
 import type { AgentSessions } from '../../platform/agent-sessions.js'
 import type { Build, Builds } from '../../platform/builds.js'
 import type { Incident, Instances } from '../../platform/instances.js'
@@ -73,7 +74,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
         models: options.modelsOf?.(sessionsStarted - 1) ??
           options.models ?? ['default-chat', 'default-chat-large', 'default-embed'],
         expiresAt: '2026-09-28T23:00:00.000Z',
-        capUsd: 2,
+        capUsd: options.gives?.(sessionsStarted - 1) ?? opts?.capUsd ?? 2,
       }
     },
     end: async (_token, sessionId) => {
@@ -334,8 +335,11 @@ export function harness(options: Options, file?: string, store0?: Store) {
     },
     trace: storeTrace(store),
     now: options.now ?? (() => new Date()),
-    ...(options.builder === undefined ? {} : { builderNamed: () => options.builder! }),
-    ...(options.builderNamed === undefined ? {} : { builderNamed: options.builderNamed }),
+    builderNamed:
+      options.builderNamed ??
+      (options.builder === undefined
+        ? buildersOf(store.ownId())
+        : () => options.builder!),
     ...(options.choice === undefined ? {} : { choice: options.choice }),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
     onModel: options.onModel ?? (() => undefined),

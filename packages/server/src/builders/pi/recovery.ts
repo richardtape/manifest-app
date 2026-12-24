@@ -37,7 +37,7 @@ export interface UnderWay {
  * `patience` apart, the request is lost. We do not know its id, so nobody can answer it: pi is told to
  * stop. A command is never cut by this, however long: its tool is another.
  * WHAT THIS CANNOT END: a dialog lost together with its `tool_execution_start`. Nothing then tells it from
- * a long command whose start was lost. Only the limit on quiet of whoever calls us ends it (Task 6): no
+ * a long command whose start was lost. Only the limit on quiet of whoever calls us ends it (work.ts): no
  * `busy` comes meanwhile.
  *
  * AN ANSWER IS ABOUT WHEN WE ASKED. By the time it is judged, lines behind it have been read: pi may have

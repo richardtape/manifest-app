@@ -33,7 +33,7 @@ export { LOST } from './recovery.js'
  * NOTHING pi OR THE PERSON SAID IS EVER IN AN ERROR WE THROW, and nothing here writes a log.
  */
 
-/** The two ends of a running pi, as whoever started it hands them over (Task 5). */
+/** The two ends of a running pi, as whoever started it hands them over (programs.ts). */
 export interface Pipe {
   /** One record, without its line feed: the pipe adds it. */
   write(line: string): void

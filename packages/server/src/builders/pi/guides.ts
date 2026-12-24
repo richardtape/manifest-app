@@ -1,12 +1,13 @@
 import { packageOfPiece, piecesOf } from '../../platform/optional.js'
 import type { Job } from '../builder.js'
+import { PI } from './paths.js'
 
 /**
  * THE GUIDES, AS pi's SKILLS: each in a folder of its own, ~/.pi/agent/skills/<name>/SKILL.md, begun with its name and
  * what it is for, which are all pi is shown until it reads one (pi's docs/skills.md). They are in pi's system
  * prompt, so the same app gives the same words each time: the gateway keeps what does not change.
  */
-const SKILLS = '/home/agent/.pi/agent/skills'
+const SKILLS = `${PI}/skills`
 /** As pi takes a name. */
 const A_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

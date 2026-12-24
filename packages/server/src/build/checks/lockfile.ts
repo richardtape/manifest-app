@@ -1,4 +1,10 @@
-import { LOCK_FILE, PACKAGE_FILE, sameDependencies } from '../../platform/optional.js'
+import {
+  isData,
+  LOCK_FILE,
+  PACKAGE_FILE,
+  sameDependencies,
+  type Data,
+} from '../../platform/optional.js'
 import type { Change, Unreadable } from '../../platform/source.js'
 
 /**
@@ -24,9 +30,6 @@ const A_NAME = new RegExp(`^${NAME}$`)
 const A_PLACE = new RegExp(`^node_modules/${NAME}(?:/node_modules/${NAME})*$`)
 const UNREADABLE = `${LOCK_FILE} cannot be read: send the whole file as npm writes it (lockfile version 2 or 3)`
 
-export type Data = Record<string, unknown>
-export const isData = (value: unknown): value is Data =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 export const dataIn = (value: unknown): Data => (isData(value) ? value : {})
 
 export function read(text: string): Data | null {

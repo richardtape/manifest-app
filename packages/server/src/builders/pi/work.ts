@@ -1,6 +1,7 @@
 import type { Desk, ModelHeard } from '../builder.js'
 import { ModelError } from '../../model/client.js'
 import { brokeOff, isFailed, refusedBy, stalled } from './heard.js'
+import { SESSIONS } from './paths.js'
 import type { Place } from './place.js'
 import { inPisTerms } from './reports.js'
 import { LOST, talk, type Ended, type Pipe } from './rpc.js'
@@ -19,7 +20,7 @@ export interface Timing {
 
 const PI = [
   ...['pi', '--mode', 'rpc', '--no-approve', '-nc'],
-  ...['--session-dir', '/home/agent/sessions'],
+  ...['--session-dir', SESSIONS],
 ]
 /** How often one prompt is said again, when it was lost or broke off for no reason of the model's. */
 const MOST_AGAIN = 3

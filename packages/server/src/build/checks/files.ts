@@ -172,6 +172,23 @@ function addedRefused(changes: Change[], packageJson: unknown): string | null {
   )
 }
 
+/** Why no commit of a builder's may change this path, whatever is done to it; null when one may. */
+export function pathRefused(path: string, mayAddPackages: boolean): string | null {
+  if (outside(path)) return `${OUTSIDE} (${path})`
+  if (HALF.test(path)) return halved(`the name ${JSON.stringify(path)}`)
+  // The build copies the app over what `npm ci` installed, so a file there replaces a package.
+  const folded = path.toLowerCase().split('/')
+  if (folded.includes('node_modules')) return `${INSTALLED} (${path})`
+  if (folded.at(-1) === SHRINKWRAP) return mayAddPackages ? SHRINKWRAPPED : PACKAGES
+  const name = basename(path)
+  if (name === 'Dockerfile' || name === '.npmrc') return BUILD
+  if (path === LOCK_FILE && !mayAddPackages) return PACKAGES
+  // Nor a part of it, or of the plan (`docs/plan.md:2`): a path to read, never one to write.
+  // Their words join the plan by a commit of ours, which is no builder's (`noteTheirWords`).
+  const named = partAsked(path)?.path ?? path
+  return named === STORIES_FILE || named === PLAN_FILE ? agreed(named) : null
+}
+
 /** A commit's changes, against the tree they are made on and `package.json` as last read. */
 export function filesRefused(
   changes: Change[],
@@ -182,23 +199,14 @@ export function filesRefused(
   if (changes.length > MOST_FILES)
     return `${changes.length} files are too many for one commit, which takes at most ${MOST_FILES}: send them in several commits`
   const seen = new Set<string>()
+  /** The two files of packages are held together, so once for both. */
+  let held = false
   for (const change of changes) {
-    if (outside(change.path)) return `${OUTSIDE} (${change.path})`
-    if (HALF.test(change.path)) return halved(`the name ${JSON.stringify(change.path)}`)
+    const whyNot = pathRefused(change.path, mayAddPackages)
+    if (whyNot !== null) return whyNot
     if (seen.has(change.path))
       return `${change.path} is here twice: change each file once, whole`
     seen.add(change.path)
-    // The build copies the app over what `npm ci` installed, so a file there replaces a package.
-    const folded = change.path.toLowerCase().split('/')
-    if (folded.includes('node_modules')) return `${INSTALLED} (${change.path})`
-    if (folded.at(-1) === SHRINKWRAP) return mayAddPackages ? SHRINKWRAPPED : PACKAGES
-    const name = basename(change.path)
-    if (name === 'Dockerfile' || name === '.npmrc') return BUILD
-    if (change.path === LOCK_FILE && !mayAddPackages) return PACKAGES
-    // Nor a part of it, or of the plan (`docs/plan.md:2`): a path to read, never one to write.
-    // Their words join the plan by a commit of ours, which is no builder's (`noteTheirWords`).
-    const named = partAsked(change.path)?.path ?? change.path
-    if (named === STORIES_FILE || named === PLAN_FILE) return agreed(named)
     const packages = change.path === PACKAGE_FILE || change.path === LOCK_FILE
     if (change.op === 'delete') {
       if (packages) return `${change.path} is never deleted`
@@ -221,7 +229,8 @@ export function filesRefused(
       return `${SECRET} (${change.path})`
     if (change.path === 'manifest.yaml' && runtimeBuild(change.content)) return BUILD
     if (mayAddPackages) {
-      if (!packages) continue
+      if (!packages || held) continue
+      held = true
       const why = addedRefused(changes, packageJson)
       if (why !== null) return why
     } else if (change.path === PACKAGE_FILE) {

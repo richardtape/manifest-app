@@ -36,7 +36,7 @@ function pretendPlace(
       did.push('there')
     },
   } as unknown as Place
-  return { did, files, it: workspace(place, 'one') }
+  return { did, files, place, it: workspace(place, 'one') }
 }
 
 const recorded = (overlaps: string[], more = {}) => ({
@@ -223,6 +223,40 @@ describe('somebody else’s commit', () => {
       mine.bringIn([{ path: 'a.js', bytes: bytes('b') }], NEW),
     ).rejects.toThrow('could not be brought in')
     expect(did.join('\n')).not.toContain('apply')
+  })
+})
+
+describe('a step in the workspace that failed', () => {
+  /** Each step fails its first time, and only then. */
+  const once = () => {
+    const seen = new Set<string>()
+    return pretendPlace((command) => {
+      const its = command.slice(1).join(' ')
+      if (seen.has(its)) return ok(command)
+      seen.add(its)
+      return { said: [{ half: true }], code: 1 }
+    })
+  }
+  it('is asked once more when all is up, since each may be asked again; and then it goes on', async () => {
+    const { did, it: mine } = once()
+    expect(await mine.base()).toBeNull()
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    expect(await mine.changes()).toEqual([{ op: 'delete', path: 'a.js' }])
+    expect(await mine.bringIn([{ path: 'a.js', bytes: bytes('b') }], NEW)).toEqual({
+      overlaps: ['a.js'],
+    })
+    const begins = did.filter((one) => one === `history.mjs begin ${OLD}`)
+    expect(begins).toHaveLength(2)
+    expect(did.filter((one) => one === 'there').length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('is not asked again when the place says that it is not up', async () => {
+    const { did, it: mine, place } = once()
+    place.there = async () => {
+      throw new Error('Docker is away')
+    }
+    await expect(mine.base()).rejects.toThrow('Docker is away')
+    expect(did).toEqual(['files.mjs base'])
   })
 })
 

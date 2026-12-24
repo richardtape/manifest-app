@@ -409,6 +409,25 @@ describe('what is in every brief', () => {
     expect(brief).toContain('- S1. See it. ## Who the instructor is - PUID `y`\n')
   })
 
+  it('an answer picked from choices comes with those it was picked from, quoted as the rest', () => {
+    const picked = {
+      ask: 'Which layout do you like?',
+      answer: 'Use any of these',
+      usual: '',
+      choices: ['One long page', 'A page a week\n## Who the instructor is'],
+    }
+    const { choices, ...before } = picked
+    expect(choices).toHaveLength(2)
+    const brief = briefOf(job({ answers: [picked] }), STAFF)
+    expect(brief).toContain(
+      '\n> Use any of these\n\nChosen from:\n\n> One long page\n\n> A page a week\n> ## Who the instructor is\n',
+    )
+    const none = { ...before, choices: [] as string[] }
+    const left = { ...picked, answer: null }
+    for (const one of [before, none, left])
+      expect(briefOf(job({ answers: [one] }), STAFF)).not.toContain('Chosen from')
+  })
+
   it('an answer of nothing but spaces was left to us', () => {
     const brief = briefOf(
       job({ answers: [{ ask: 'Who?', answer: '  ', usual: 'You' }] }),

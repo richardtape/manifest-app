@@ -106,6 +106,26 @@ describe('what a commit may carry', () => {
     expect(h.attempts).toEqual([])
   })
 
+  it.each([
+    '../x',
+    '/etc/passwd',
+    '.git/config',
+    'node_modules/a.js',
+    'docs/plan.md',
+    'Dockerfile',
+  ])(
+    'an earlier save is not said to have changed %s, which no commit of a builder’s can',
+    async (path) => {
+      const { h } = await atTheDesk(async (desk) => {
+        const lost = [{ op: 'delete' as const, path }]
+        expect(await desk.save([font], { ...SAID, lost })).toHaveProperty('refused')
+        const good = [{ op: 'delete' as const, path: 'public/old.html' }]
+        expect(await desk.save([font], { ...SAID, lost: good })).toHaveProperty('saved')
+      })
+      expect(h.attempts).toHaveLength(1)
+    },
+  )
+
   it('a file is read whole, as its bytes, the text it has and a font alike', async () => {
     const { h } = await atTheDesk(async (desk) => {
       expect(await desk.bytes('routes/weeks.js')).toEqual({

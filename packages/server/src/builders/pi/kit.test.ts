@@ -236,6 +236,14 @@ describe('SYSTEM.md', () => {
       new RegExp(`last line[^]*\`We can't: …\`[^]*at most ${MOST.cannot} characters`),
     ],
     [
+      'that such a line is only for what they asked for and the app will not do',
+      /only when there is something they asked for that the app will not do/i,
+    ],
+    [
+      'that what could not be tried here is never told to them, there or in the sentence',
+      /could not be tried here[^.]*never tell them of it, neither in that line nor in the sentence/,
+    ],
+    [
       'a command that gets nowhere is ended',
       new RegExp(
         `prints nothing and does nothing for ${(LIMITS.every * LIMITS.idle) / 60_000} minutes is ended`,
@@ -243,6 +251,10 @@ describe('SYSTEM.md', () => {
     ],
     ['its own checks before it is done', /## Done/],
   ])('says %s', (_, words) => expect(text).toMatch(words))
+
+  it('has pi tell nobody at the end that something could not be tried', () => {
+    expect(text).not.toMatch(/cannot be tried: say so/)
+  })
 
   it('gives the limits our checks hold', () => {
     expect(text).toContain(`at most ${MOST.line} characters`)

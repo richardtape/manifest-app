@@ -4,6 +4,7 @@ import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'
 import { hasTheBrief } from './conversation.js'
 import { guideFiles } from './guides.js'
+import { JOB } from './paths.js'
 import type { Place } from './place.js'
 import { sayingsOf, type Sayings } from './sayings.js'
 import { savesOf } from './saving.js'
@@ -43,8 +44,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   let unsaved: Sayings | null = null
   let brief: Buffer | null = null
   let unheard: (() => void) | null = null
-  /** Whether the containers run: an `end` may have stopped them, or may not have ended pi. */
-  let isUp: 'yes' | 'look' | 'no' = 'no'
+  /** The containers, as we last saw them: an `end` may have stopped them, or may not have ended pi. */
+  let containers: 'run' | 'look' | 'unknown' = 'unknown'
 
   /** The containers, with the key of now; and what pi reads before it begins, since pi's own folder is made afresh. */
   async function up(): Promise<'new' | 'as-it-was'> {
@@ -56,7 +57,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     })
     const is = await place.up(run, { key, baseUrl, stopped: () => desk.stopped() })
     if (is === 'stopped') throw STOPPED
-    isUp = 'yes'
+    containers = 'run'
     if (brief === null) {
       const instructor = await desk.instructor()
       const { puid, email } = instructor ?? {}
@@ -65,17 +66,17 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     }
     pi.look()
     await place.put(run, [
-      { path: '/job/brief.md', bytes: brief },
+      { path: `${JOB}/brief.md`, bytes: brief },
       ...guideFiles(job.guides, desk.packageJson()),
     ])
     return is
   }
   async function ready() {
-    if (isUp === 'yes') return
+    if (containers === 'run') return
     try {
-      if (isUp === 'no') throw new Error('pi was not seen to be gone')
+      if (containers === 'unknown') throw new Error('pi was not seen to be gone')
       await place.there(run)
-      isUp = 'yes'
+      containers = 'run'
     } catch {
       // Stopped as pi was ended, or by Docker: `up` says which, and stops whatever still runs first.
       if ((await up()) === 'new') {
@@ -87,7 +88,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       }
     }
   }
-  const ended = (sure: boolean) => void (isUp = sure ? 'look' : 'no')
+  const ended = (sure: boolean) => void (containers = sure ? 'look' : 'unknown')
   async function conversationIsThere() {
     const { session } = where.is
     return session !== null && hasTheBrief(place, run, session)

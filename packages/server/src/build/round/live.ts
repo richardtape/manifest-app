@@ -25,6 +25,11 @@ export interface Live {
     startedAt: number
     capUsd: number
   } | null
+  /**
+   * What the platform let this piece of work cost, as its first session was given it: one renewed for what is left
+   * has less. Null before one, and after a restart.
+   */
+  givenUsd: number | null
   /** Our own next try, while no model answers. */
   again: ReturnType<typeof setTimeout> | null
   /** A try of our own is under way, and no model has answered it: what is shown is still the wait. */
@@ -88,6 +93,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     token,
     run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
     session: null,
+    givenUsd: null,
     again: null,
     trying: false,
     cut: null,

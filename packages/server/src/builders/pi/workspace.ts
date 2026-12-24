@@ -2,8 +2,8 @@ import { z } from 'zod/v4'
 import type { Change } from '../../platform/source.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
 import { MIRROR } from './kit/mirror.mjs'
+import { JOB, KIT } from './paths.js'
 import type { Place } from './place.js'
-import type { Pipe } from './rpc.js'
 import { changesIn, hashOf } from './stranger.js'
 
 /**
@@ -16,9 +16,8 @@ type Files = { path: string; bytes: Buffer }[]
 /** The app at a commit: each file's path, and its bytes by their hash. */
 type App = { commit: string; files: Record<string, string> }
 
-const KIT = '/opt/manifest-pi'
-const MERGE = '/job/merge.json'
-const TAKEN = '/job/taken.json'
+const MERGE = `${JOB}/merge.json`
+const TAKEN = `${JOB}/taken.json`
 const MOST_MS = 120_000
 const A_COMMIT = /^[0-9a-f]{7,64}$/
 const A_HASH = /^[0-9a-f]{64}$/
@@ -73,7 +72,7 @@ function mergeIn(said: unknown[], old: App, next: App) {
   if (!bytes.every((one) => hashOf(one.bytes) === one.hash)) return null
   return {
     record,
-    bytes: bytes.map((one) => ({ path: `/job/files/${one.hash}`, bytes: one.bytes })),
+    bytes: bytes.map((one) => ({ path: `${JOB}/files/${one.hash}`, bytes: one.bytes })),
   }
 }
 
@@ -83,35 +82,50 @@ export function workspace(place: Place, run: string) {
   let app: App | null | undefined
 
   /** A program of our image, ended when it does not come back: whoever reads it then sees it broke off. */
-  function started(script: string, ...args: string[]): Pipe {
+  function started(script: string, ...args: string[]) {
     const pipe = place.run(run, ['node', `${KIT}/${script}`, ...args])
-    const late = setTimeout(() => pipe.end(), MOST_MS)
+    let isLate = false
+    const late = setTimeout(() => {
+      isLate = true
+      pipe.end()
+    }, MOST_MS)
     void pipe.closed.then(() => clearTimeout(late))
-    return pipe
+    return { pipe, late: () => isLate }
   }
-  /** What one answers, each line of it JSON. */
-  async function answers(
+  /**
+   * One step, to its answer. Each is written to be asked again, after a stop anywhere in it: so one that failed is,
+   * once, when the place says that all is up. Not one that did not come back: that would be as long again.
+   */
+  async function step<T>(
     what: string,
-    script: string,
-    ...args: string[]
-  ): Promise<unknown[]> {
-    const pipe = started(script, ...args)
-    const said: unknown[] = []
-    let broken = false
-    for await (const line of pipe.lines)
-      try {
-        said.push(JSON.parse(line))
-      } catch {
-        broken = true
-      }
-    if ((await pipe.closed) !== 0 || broken) await failed(what)
-    return said
-  }
-  /** Docker may be what went: then the place says so. */
-  async function failed(what: string): Promise<never> {
+    once: () => Promise<{ said: T } | 'failed' | 'late'>,
+  ): Promise<T> {
+    let its = await once()
+    if (its === 'failed') {
+      // Docker may be what went: then the place says so.
+      await place.there(run)
+      console.warn('A step in pi’s workspace failed, and is asked once more.')
+      its = await once()
+    }
+    if (typeof its === 'object') return its.said
     await place.there(run)
     throw new Error(what)
   }
+  /** What one answers, each line of it JSON. */
+  const answers = (what: string, script: string, ...args: string[]) =>
+    step<unknown[]>(what, async () => {
+      const { pipe, late } = started(script, ...args)
+      const said: unknown[] = []
+      let broken = false
+      for await (const line of pipe.lines)
+        try {
+          said.push(JSON.parse(line))
+        } catch {
+          broken = true
+        }
+      if ((await pipe.closed) === 0 && !broken) return { said }
+      return late() ? 'late' : 'failed'
+    })
 
   async function now(): Promise<App | null> {
     if (app === undefined)
@@ -137,15 +151,15 @@ export function workspace(place: Place, run: string) {
     await place.put(run, [
       ...[...bytes]
         .filter(([hash]) => !there.has(hash))
-        .map(([hash, its]) => ({ path: `/job/files/${hash}`, bytes: its })),
-      { path: `/job/apps/${commit}.json`, bytes: Buffer.from(JSON.stringify(files)) },
+        .map(([hash, its]) => ({ path: `${JOB}/files/${hash}`, bytes: its })),
+      { path: `${JOB}/apps/${commit}.json`, bytes: Buffer.from(JSON.stringify(files)) },
     ])
     return { commit, files }
   }
   /** What was recorded on the way is done, and is not to be found by a step that begins from the same commits. */
   async function isNow(next: App) {
     await place.put(run, [
-      { path: '/job/app', bytes: Buffer.from(next.commit) },
+      { path: `${JOB}/app`, bytes: Buffer.from(next.commit) },
       { path: MERGE, bytes: Buffer.from('null') },
       { path: TAKEN, bytes: Buffer.from('null') },
     ])
@@ -230,19 +244,20 @@ export function workspace(place: Place, run: string) {
      */
     async changes(): Promise<Change[]> {
       const { commit, files } = await begun()
-      const pipe = started('files.mjs', 'list', commit)
-      let made: Change[]
-      try {
-        made = await changesIn(pipe.lines, files, mirror)
-      } catch (error) {
-        pipe.end()
-        await pipe.closed
-        // Not `Unsendable`: then it may be that Docker went.
-        if (error instanceof Error && error.name === 'Error') await place.there(run)
-        throw error
-      }
-      if ((await pipe.closed) !== 0) await failed('pi’s workspace could not be read')
-      return made
+      return step('pi’s workspace could not be read', async () => {
+        const { pipe, late } = started('files.mjs', 'list', commit)
+        const over = () => (late() ? 'late' : 'failed')
+        try {
+          const said = await changesIn(pipe.lines, files, mirror)
+          return (await pipe.closed) === 0 ? { said } : over()
+        } catch (error) {
+          pipe.end()
+          await pipe.closed
+          // `Unsendable` is an answer. The rest is a list that is not whole.
+          if (error instanceof Error && error.name === 'Error') return over()
+          throw error
+        }
+      })
     },
 
     /**

@@ -7,28 +7,27 @@ import {
   freshArgs,
   gatewayOf,
   howArgs,
+  kitArgs,
   isUnclean,
   isWholeArgs,
-  JOB,
-  KIT,
   mongoArgs,
   nameOf,
   NOT_CLOSED,
   nowWholeArgs,
   oursArgs,
-  PI,
   proxyArgs,
   readyArgs,
   rulesArgs,
   shutdownArgs,
   USER,
-  WORKSPACE,
   type Part,
 } from './containers.js'
 import { dockerCommand, MOST_WHY, type Docker } from './docker.js'
 import { heardFrom } from './heard.js'
 import { AGENT } from './images.js'
+import { hashOfKit } from './kit-hash.mjs'
 import { linesOf } from './lines.js'
+import { JOB, KIT, PI, WORKSPACE } from './paths.js'
 import { program } from './programs.js'
 import { forTheRecord } from './reports.js'
 import type { Pipe } from './rpc.js'
@@ -113,16 +112,19 @@ export function dockerPlace({
   docker = dockerCommand(),
   log = (line) => console.warn(line),
   laptop = laptopsOwn,
+  kit = hashOfKit,
 }: {
   /** The id of our server's own store. Without one it could not tell its containers from another server's. */
-  owner?: string
+  owner: string
   image?: string
   docker?: Docker
   log?: (line: string) => void
   laptop?: () => string[]
-} = {}): Place {
+  /** The hash of the kit our server has: read once, when it is first wanted. */
+  kit?: () => string
+}): Place {
   const whose = () => {
-    if (owner === undefined || !A_RUN.test(owner))
+    if (!A_RUN.test(owner))
       throw new Error('pi’s place: this server has no name for its containers')
     return owner
   }
@@ -136,17 +138,30 @@ export function dockerPlace({
     return agent
   }
   const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
-  const { away, meaning, must, read, standing, nobodyElses } = asking({
-    docker,
-    whose,
-    log,
-  })
+  const working = asking({ docker, whose, log })
+  const { away, meaning, must, read, standing, nobodyElses } = working
+  /** For what nobody waits for: a run stopped, taken away or swept. */
+  const tidying = asking({ docker, whose, log, nobodyWaits: true })
+
+  let ours: string | undefined
+  /**
+   * An image made from another kit than our server has is as no image: the two would not know each other's words.
+   * Containers made from another are gone on with, since pi's work is in them, and its conversations.
+   */
+  async function sameKit() {
+    ours ??= kit()
+    const its = (await must('looking at its image', kitArgs(image))).trim()
+    if (its !== ours)
+      throw away(
+        'its image was made from another kit than our server has. Run scripts/pi-image.sh',
+      )
+  }
 
   /**
    * Stops all of a run, the database in its own way. `quiet`: after something failed, when that is what is
    * said: it does what it can, and is silent.
    */
-  async function halt(run: string, all: One[], quiet = false) {
+  async function halt(run: string, all: One[], by = working, quiet = false) {
     isUp.delete(run)
     const part = (one: Part) => all.find(({ name }) => name === nameOf(run, one))
     // One that will not stop does not keep the others running: it is said once they have.
@@ -154,7 +169,7 @@ export function dockerPlace({
     const step = (what: string, args: string[]) =>
       quiet
         ? docker.ask(args, { within: 15_000 })
-        : must(what, args).catch((error: unknown) => failed.push(error))
+        : by.must(what, args).catch((error: unknown) => failed.push(error))
     const [agent, mongo] = [part('agent'), part('mongo')]
     if (mongo !== undefined && runs(mongo)) {
       // How this ends tells nothing: the container ends with the database, and takes the command with it.
@@ -176,14 +191,14 @@ export function dockerPlace({
   }
 
   /** The agent's last: the workspace is a volume of its own, and goes only when nobody else has it. */
-  async function remove(run: string) {
+  async function remove(run: string, by = working) {
     isUp.delete(run)
-    const all = await standing(run)
+    const all = await by.standing(run)
     const ids = (which: (name: string) => boolean) =>
       all.filter(({ name }) => which(name)).map(({ id }) => id)
     const agent = nameOf(run, 'agent')
     for (const its of [ids((name) => name !== agent), ids((name) => name === agent)])
-      if (its.length > 0) await must('removing it', ['rm', '-f', '-v', ...its])
+      if (its.length > 0) await by.must('removing it', ['rm', '-f', '-v', ...its])
   }
 
   /** Starts the run's own agent again: its id, and its database's. Null: none was ever whole. */
@@ -192,6 +207,8 @@ export function dockerPlace({
     const idOf = (part: Part) => all.find(({ name }) => name === nameOf(run, part))?.id
     const agent = idOf('agent')
     if (agent !== undefined) {
+      if (all.some(({ id, kit }) => id === agent && kit !== ours))
+        log(`pi's place: ${run} goes on in containers made from another kit`)
       await halt(run, all)
       await must('starting it again', ['start', agent])
       const is = (await must('looking whether it is whole', isWholeArgs(run))).trim()
@@ -228,6 +245,7 @@ export function dockerPlace({
   }
 
   async function start(run: string, key: string, gateway: string, goOn: () => void) {
+    await sameKit()
     await nobodyElses(run)
     const again = await woken(run)
     goOn()
@@ -267,7 +285,7 @@ export function dockerPlace({
   }
 
   const down = (run: string) =>
-    after(run, () => remove(run)).finally(() => seats.give(run))
+    after(run, () => remove(run, tidying)).finally(() => seats.give(run))
 
   const STOPPED = Symbol('stopped')
   return {
@@ -286,7 +304,7 @@ export function dockerPlace({
           })
         } catch (error) {
           const its = await docker.ask(oursArgs(whose(), run), { within: 15_000 })
-          await halt(run, read(its.out), true)
+          await halt(run, read(its.out), working, true)
           seats.give(run)
           if (error === STOPPED) return 'stopped'
           throw error
@@ -341,21 +359,21 @@ export function dockerPlace({
     },
 
     rest: (run) =>
-      after(run, async () => halt(run, await standing(run))).finally(() =>
-        seats.give(run),
+      after(run, async () => halt(run, await tidying.standing(run), tidying)).finally(
+        () => seats.give(run),
       ),
 
     down,
 
     async sweep(keep) {
-      const runs = new Set((await standing()).map(({ run }) => run))
+      const runs = new Set((await tidying.standing()).map(({ run }) => run))
       const [gone, left]: [string[], string[]] = [[], []]
       for (const run of [...runs].filter((one) => A_RUN.test(one) && !keep(one)))
         try {
           // Asked again in its own turn, just before it goes: it may have come into use since the sweep began.
           const goes = await after(run, async () => {
             if (keep(run)) return false
-            await remove(run)
+            await remove(run, tidying)
             return true
           })
           if (!goes) continue

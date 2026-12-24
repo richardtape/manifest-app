@@ -5,7 +5,7 @@ import { planMarkdown, readPlanMarkdown } from '../agents/plan.js'
 import { storiesMarkdown, type Story } from '../agents/stories.js'
 import type { Rounds } from '../build/rounds.js'
 import { pretend } from '../build/testing/pretend.js'
-import { builderNamed } from '../builders/index.js'
+import { buildersOf } from '../builders/index.js'
 import { readConfig, type Config } from '../config.js'
 import {
   ModelError,
@@ -38,6 +38,8 @@ import type { Progress } from './progress.js'
 import { chipOf } from './apps.js'
 import { lineOf } from './line-state.js'
 import { ALICE, AS_ALICE, BOB, fakeControlPlane } from './testing.js'
+
+const builderNamed = buildersOf('tests')
 
 /**
  * MOMENT 5 ON OUR SERVER (F2 Task 9): the plan written on the person's agent session, with the

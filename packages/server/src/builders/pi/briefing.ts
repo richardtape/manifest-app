@@ -40,19 +40,36 @@ const firstWords = ({ kind, words, change }: Job): string | null =>
     ? null
     : words[0]
 
+/** What an answer was picked from, where it was: "Use any of these" says nothing alone. */
+const choicesOf = (one: Job['answers'][number]): string[] =>
+  'choices' in one && Array.isArray(one.choices)
+    ? one.choices.filter((choice): choice is string => typeof choice === 'string')
+    : []
+
 const asked = ({ answers }: Job) =>
   answers.length === 0
     ? []
     : [
         '## What we asked, and what they said',
-        ...answers.flatMap(({ ask, answer, usual }) => [
-          `We asked: ${oneLine(ask)}`,
-          answer !== null && answer.trim() !== ''
-            ? quoted(answer)
-            : usual.trim() === ''
-              ? 'They left it to us. Choose the plainest answer that serves the app.'
-              : `They left it to us, and we go on with this: ${oneLine(usual)}`,
-        ]),
+        ...answers.flatMap((one) => {
+          const { ask, answer, usual } = one
+          const choices = choicesOf(one)
+          return [
+            `We asked: ${oneLine(ask)}`,
+            ...(answer !== null && answer.trim() !== ''
+              ? [
+                  quoted(answer),
+                  ...(choices.length === 0
+                    ? []
+                    : ['Chosen from:', ...choices.map(quoted)]),
+                ]
+              : [
+                  usual.trim() === ''
+                    ? 'They left it to us. Choose the plainest answer that serves the app.'
+                    : `They left it to us, and we go on with this: ${oneLine(usual)}`,
+                ]),
+          ]
+        }),
       ]
 
 /** The list's own headings speak to the instructor as "you", and here that would be pi. */

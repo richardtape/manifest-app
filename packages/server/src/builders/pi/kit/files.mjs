@@ -24,6 +24,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, normalize, sep } from 'node:path'
+import { ENV } from './history.mjs'
 
 const JOB = '/job'
 /** The most the platform takes of one file: a larger one is told by its size. */
@@ -49,14 +50,7 @@ function ignored(app, paths, git, none, patience) {
     maxBuffer: 512 * 1024 * 1024,
     timeout: patience,
     killSignal: 'SIGKILL',
-    env: {
-      PATH: process.env.PATH,
-      HOME: '/nonexistent',
-      GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_DIR: none,
-      GIT_WORK_TREE: app,
-    },
+    env: { ...ENV, GIT_DIR: none, GIT_WORK_TREE: app },
   })
   if (asked.error?.code === 'ETIMEDOUT') return null
   // 1 is "none of them".
@@ -70,7 +64,7 @@ function ignored(app, paths, git, none, patience) {
   )
 }
 
-/** One file, never through a link, and never waiting for a pipe's other end. */
+/** One file, never through a link, and never waiting for a pipe's other end. Null when it has gone since it was seen. */
 function fileAt(app, path) {
   let from
   try {
@@ -88,8 +82,8 @@ function fileAt(app, path) {
     return read > MOST_BYTES
       ? { path, size: Math.max(read, fstatSync(from).size) }
       : { path, bytes: bytes.toString('base64', 0, read) }
-  } catch {
-    return { path, kind: 'unreadable' }
+  } catch (error) {
+    return error.code === 'ENOENT' ? null : { path, kind: 'unreadable' }
   } finally {
     if (from !== undefined) closeSync(from)
   }
@@ -145,8 +139,9 @@ export function* listing(
           withFileTypes: true,
           encoding: 'buffer',
         })
-      } catch {
-        yield { path: folder, kind: 'unreadable' }
+      } catch (error) {
+        if (error.code !== 'ENOENT' || folder === '')
+          yield { path: folder, kind: 'unreadable' }
         continue
       }
       for (const entry of entries) {
@@ -178,8 +173,10 @@ export function* listing(
       count += 1
       if (count > most) return void (yield { kind: 'many' })
       if (entry.isSymbolicLink()) yield { path, kind: 'link' }
-      else if (entry.isFile()) yield fileAt(app, path)
-      else yield { path, kind: 'other' }
+      else if (entry.isFile()) {
+        const its = fileAt(app, path)
+        if (its !== null) yield its
+      } else yield { path, kind: 'other' }
     }
   }
 }

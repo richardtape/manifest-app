@@ -1,3 +1,4 @@
+import { buildersOf } from '../builders/index.js'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { buildServer } from '../app.js'
@@ -178,6 +179,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     rounds: (base) => {
       rounds = createRounds({
         onModel: () => undefined,
+        builderNamed: buildersOf('tests'),
         ...base,
         sessions,
         projects,

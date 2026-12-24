@@ -1,5 +1,6 @@
 import { AGENT, DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
+import { JOB, KIT, WORKSPACE } from './paths.js'
 
 /**
  * WHAT pi's CONTAINERS ARE STARTED WITH: the arguments alone, for place.ts and what it is made of. No folder of the
@@ -11,17 +12,19 @@ export const LABEL = 'manifest-app.builder=pi'
 export const RUN_LABEL = 'manifest-app.run'
 /** Whose it is: the id of one server's own store. Two of our servers may run on one laptop. */
 export const STORE_LABEL = 'manifest-app.store'
+/** Which kit an image was made from (kit-hash.mjs); each container of it has the label too. */
+const KIT_LABEL = 'manifest-app.kit'
 export type Part = 'agent' | 'proxy' | 'mongo' | 'rules'
 export const nameOf = (run: string, part: Part) => `mfa-pi-${run}-${part}`
 
-/** pi's user, and its folders. */
 export const USER = 'agent'
-export const WORKSPACE = '/workspace'
-export const JOB = '/job'
-export const PI = '/home/agent/.pi/agent'
-export const KIT = '/opt/manifest-pi'
 /** Root's, and written last: a set without it was never whole. */
 const WHOLE = `${JOB}/whole`
+
+/** The kit an image was made from; nothing for one that does not say. */
+export const kitArgs = (image: string) => [
+  ...['image', 'inspect', '--format', `{{index .Config.Labels "${KIT_LABEL}"}}`, image],
+]
 
 const labels = (run: string, owner: string) => [
   LABEL,
@@ -176,7 +179,10 @@ export const oursArgs = (owner: string, run?: string) => [
   ...['ps', '-a', '--filter', `label=${LABEL}`],
   ...['--filter', `label=${STORE_LABEL}=${owner}`],
   ...(run === undefined ? [] : ['--filter', `label=${RUN_LABEL}=${run}`]),
-  ...['--format', fields('.ID', '.Names', '.State', `.Label "${RUN_LABEL}"`)],
+  ...[
+    '--format',
+    fields('.ID', '.Names', '.State', `.Label "${RUN_LABEL}"`, `.Label "${KIT_LABEL}"`),
+  ],
 ]
 /** Whoever has a name this run's containers are to have, with their labels: ours, or another's. */
 export const namesakesArgs = (run: string) => [

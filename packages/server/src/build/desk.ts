@@ -7,7 +7,13 @@ import type { Change, Committed, Sent, Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
 import { CREDENTIAL } from '../store/runs.js'
 import { LOCK_FILE } from '../platform/optional.js'
-import { filesRefused, nameRefused, parsed, requestRefused } from './checks/files.js'
+import {
+  filesRefused,
+  nameRefused,
+  parsed,
+  pathRefused,
+  requestRefused,
+} from './checks/files.js'
 import { keptRefused } from './checks/lockfile.js'
 import {
   newStaff,
@@ -214,6 +220,10 @@ export function desks(
         const why =
           desk.check(changes, { line, account }) ?? requestRefused(changes, message)
         if (why !== null) return { refused: why, code: why }
+        // It is shown as what changed: nothing a commit of a builder's could not have.
+        const odd = said.lost?.map(({ path }) => pathRefused(path, mayAddPackages))
+        const whyOdd = odd?.find((one) => one !== null)
+        if (whyOdd != null) return { refused: whyOdd, code: whyOdd }
         // MOMENT 6'S LINE NOW (the whole-branch review's I1): the builder's own, for the commit
         // it is making, checked with it; done's replaces it.
         d.line = line

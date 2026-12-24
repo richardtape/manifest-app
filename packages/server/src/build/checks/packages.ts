@@ -1,13 +1,11 @@
-import { LOCK_FILE, packagesOf, sameDependencies } from '../../platform/optional.js'
 import {
-  dataIn,
-  EXACT,
   isData,
-  lockRefused,
-  read,
-  SECTIONS,
+  LOCK_FILE,
+  packagesOf,
+  sameDependencies,
   type Data,
-} from './lockfile.js'
+} from '../../platform/optional.js'
+import { dataIn, EXACT, lockRefused, read, SECTIONS } from './lockfile.js'
 
 /**
  * A PACKAGE ADDED, BY A BUILDER THAT CAN RUN npm (`Builder.mayAddPackages`). The build runs

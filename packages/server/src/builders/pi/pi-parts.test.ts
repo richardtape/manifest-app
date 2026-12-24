@@ -8,7 +8,14 @@ import { brokeOff, heardFrom, isFailed, refusedBy } from './heard.js'
 import { pi } from './index.js'
 import { answer, pretendPlace, refusal } from './pretend-place.testing.js'
 import { partsOf, sayingsOf } from './sayings.js'
-import { isNotHere, NOTHING, OUR_OWN, reportOf, sayAgain } from './telling.js'
+import {
+  isNotHere,
+  NOTHING,
+  OUR_OWN,
+  reportOf,
+  sayAgain,
+  sayCannotAgain,
+} from './telling.js'
 import { hashOfWords, remembering, whereFrom } from './where.js'
 
 describe('what the proxy says of an answer', () => {
@@ -159,6 +166,15 @@ describe('pi’s words for the person', () => {
     expect(await never.said).toMatchObject({ cannot: null })
     expect(never.ask).toHaveBeenCalledOnce()
   })
+  it('that there is none after all is an answer, and is not shown to them', async () => {
+    const long = `Weeks have pages.\nWe can't: ${'sign in for real '.repeat(20)}`
+    for (const none of ['None', 'None.', "We can't: none", ''])
+      expect(await say(long, [none]).said).toMatchObject({
+        account: 'Weeks have pages.',
+        cannot: null,
+      })
+    expect(partsOf("Weeks have pages.\nWe can't: none.").cannot).toBeNull()
+  })
   it('a last message with no words is asked about too', async () => {
     const { said, ask } = say(null, ['Weeks have pages.'], 'Writing.')
     expect(await said).toEqual({
@@ -185,6 +201,23 @@ describe('what we send back to pi', () => {
   ])('%s: its sentence is still on the whole piece of work', (_, told) => {
     expect(told).toMatch(/the whole piece of work, as they asked for it/)
     expect(told).toMatch(/never on (?:this|the last) correction/)
+  })
+})
+
+describe('how pi is asked for its ending', () => {
+  it.each([
+    ['after a report', reportOf('Building it failed.')],
+    ['when nothing changed', NOTHING],
+    ['a sentence again', sayAgain('it names a file', 200)],
+    ['what cannot be done again', sayCannotAgain('it is too long', 120)],
+  ])('%s: never what could not be tried here', (_, told) => {
+    expect(told).toMatch(/could not be tried here/)
+    expect(told).toMatch(/never told to them/)
+  })
+  it('and what cannot be done is only what they asked for', () => {
+    expect(sayCannotAgain('it is too long', 120)).toMatch(
+      /only for something they asked for that the app will not do/,
+    )
   })
 })
 
