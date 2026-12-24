@@ -291,7 +291,7 @@ On 7100, through a server of our own, as the test account `instructor`, with `de
 - **The model's key** was nowhere in pi's environment, processes or files. **The secret** was asked for by name; its value was in nothing pi could see, in 24 looks through the build, nor in our database or log.
 - **Memory:** pi's container used at most 750 MB of its 4 GB, the proxy 31 MB, the database 126 MB.
 
-What it found, each mended but for the last two:
+What it found. The first three are mended, and no real model has yet read the new words for the third:
 
 - pi wrote the instructor's own email among the staff, since the brief gives it, and the desk refused it, in 3 of 5 runs. The brief says which of the two makes them staff.
 - *What changed* told pi's last correction, and not the work.
@@ -306,11 +306,16 @@ What it found, each mended but for the last two:
 | **A command of pi's goes on while it prints, works or receives**; it is ended after 10 minutes of none, and after 60 whatever it does | A command that never returns showed *working* for ever. Rich, 2026-12-23: look at progress, no hard limit |
 | **What the app has in its lockfile keeps its hash and its name** (`build/checks/lockfile.ts`) | npm finds a package by its hash before its address: another package could be installed as `passport` |
 | **No builder writes under `node_modules`, or `npm-shrinkwrap.json`** | The first lands over what npm installed, and npm prefers the second to the lockfile we check |
-| **The laptop and the platform are closed to pi**, by rules in its own network that it cannot undo | From Docker's default network it reached the platform's database and identity provider |
+| **The laptop and the platform are closed to pi**, but for the npm mirror, by rules in its own network that it cannot undo | From Docker's default network it reached the platform's database and identity provider |
 | **Each server clears only its own containers**, by a second label, its store's | Two servers may have pi at once |
 | **pi's place is given back as soon as its work is saved** | The build and the draft need no pi, and there are two places |
 | **pi compacts before 272,000 tokens** | Input costs double beyond it |
 | **A second look before a save** for the marks of our own merge | Twice they would have been saved as finished work |
+| **Our server takes only an image made from its own kit** | An older one would have been used without a word |
+| **A step inside the container that failed is asked once more** | git's own housekeeping got in its way, 2 times in 40 on a busy laptop |
+| **The card at the cap names what the platform really gave** | It named the builder's own limit, whatever the platform's was |
+| **A place whose last save is not known to have landed is never cleared** | It may hold the only copy |
+| **For our own builder too:** one path twice in a commit, half a character, and a NUL anywhere in a text are refused by us first | The platform refuses them, but for the last, where it looks at a file's beginning alone |
 
 ### Known, and accepted for Rich and the test accounts alone
 
@@ -321,4 +326,9 @@ What it found, each mended but for the last two:
 - What the app writes into pi's output is heard as pi's. It can do no more than pi could.
 - The lockfile's rules hold while **the platform's builds start with an empty npm cache**. A cache kept between builds needs another look.
 - The builder is chosen by who starts the work: a change by somebody listed, on somebody else's app, is pi's.
+- A server that is killed and not started again leaves pi at work, up to its cap.
+- Two of our servers have two places each, about 20 GB of containers at the most.
+- After a return to the code before this, pi's containers stay until somebody removes them by their label.
 - Not tried for real: a message that arrives just as pi finishes.
+
+*The mirror on 7108 is locked against publishing since the platform's `fb1b2006`: what "Settled before Task 1" says of it was true when it was written.*

@@ -760,13 +760,16 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       `MANIFEST_APP_BUILDER_PEOPLE=<email>=pi,…`; our server refuses to start with `MANIFEST_APP_BUILDER=pi`.
       `MANIFEST_APP_PI_DETAIL=1` has the long plan written for it too. The builder is written on the run when it begins (store
       version 17), so a setting changed later never changes it part-way.
-      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. `place.ts` and the files only
-        it imports are all that know of Docker.
+      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. Our server takes only an image
+        made from its own kit. Without one, a person on pi sees the wait for our models, and our log says what to run.
+        `place.ts` and the files only it imports are all that know of Docker.
       - Its tests with real containers: `pnpm --filter @manifest-app/server test:docker`. `pnpm test` uses no Docker.
-      - Its containers and volumes are named `mfa-pi-<run>-{agent,proxy,mongo}`, with two labels: `manifest-app.builder=pi`, and
-        `manifest-app.store`, whose they are. **Touch none without the first, and none of another store's.** A server that is
+        Both need the image, and the platform's npm mirror on 7108.
+      - Its containers are named `mfa-pi-<run>-{agent,proxy,mongo}`, and `-rules` for a moment as they start. They and their
+        volumes have two labels: `manifest-app.builder=pi`, and `manifest-app.store`, whose they are. **Touch none without the first, and none of another store's.** A server that is
         gone for good leaves its own behind: list them by its store's label, and remove those.
-      - It needs 7100 started with `MANIFEST_AGENT_SESSION_CAP_USD=5 MANIFEST_AGENT_MONTHLY_USD=40`, and Docker with 12 GB or more.
+      - It is meant to have 5 USD a piece of work: start 7100 with `MANIFEST_AGENT_SESSION_CAP_USD=5
+        MANIFEST_AGENT_MONTHLY_USD=40`. At the platform's own 2 it works too, and stops there. Docker needs 12 GB or more.
     - **No source file in `build/` or `builders/` is over 400 lines, no test over 800, and none is in an import cycle**:
       `build/size.test.ts` holds it. Split by what a file is for; do not raise the number.
     - `platform/` is every call our server makes, **always with the conversation's token or a model key**, never
