@@ -11,7 +11,7 @@ import {
   testPlace,
 } from './docker.testing.js'
 import { dockerCommand } from './docker.js'
-import { AGENT } from './images.js'
+import { kitHere } from './kit-hash.mjs'
 import { dockerPlace } from './place.js'
 import { talk } from './rpc.js'
 
@@ -79,7 +79,7 @@ describe('what pi can reach', () => {
     const neighbour = await docker(
       ...['run', '-d', '--init', '--name', `mfa-pi-${id}-neighbour`],
       ...['--label', 'manifest-app.builder=pi', '--memory', '128m', '--cap-drop', 'ALL'],
-      ...[AGENT, 'node', '-e', serve],
+      ...[kitHere().image, 'node', '-e', serve],
     )
     try {
       const address = await docker(
@@ -420,7 +420,7 @@ describe('many legs', () => {
     const name = `mfa-pi-${run}-mongo`
     const theirs = await docker(
       ...['create', '--name', name, '--label', 'manifest-app.builder=pi'],
-      ...['--label', 'manifest-app.run=somebody-else', AGENT],
+      ...['--label', 'manifest-app.run=somebody-else', kitHere().image],
     )
     try {
       log.length = 0
@@ -491,7 +491,7 @@ describe('Docker’s own words, when it cannot', () => {
     const said: string[] = []
     const none = dockerPlace({
       owner: OWNER,
-      image: 'manifest-app-pi:0.0.0',
+      kit: () => ({ hash: 'none', image: 'manifest-app-pi:0.0.0' }),
       log: (line) => said.push(line),
     })
     await expect(none.up(aRun(), given)).rejects.toMatchObject(wanted)

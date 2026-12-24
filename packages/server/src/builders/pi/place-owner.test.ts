@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { dockerPlace } from './place.js'
-import { KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
+import { imageOf, KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
 
 /** What our server's own log and its sweep hold to. Two of our servers on one laptop, each with a store of its own, clear only what is theirs. */
 const given = () => ({
@@ -15,7 +15,7 @@ const make = (fail?: Parameters<typeof pretendDocker>[0]) => {
     owner: 'store-1',
     docker: pretend.docker,
     log,
-    kit: () => KIT_HERE,
+    kit: () => ({ hash: KIT_HERE, image: imageOf(KIT_HERE) }),
   })
   return { ...pretend, place, log }
 }

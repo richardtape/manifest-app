@@ -28,7 +28,11 @@ COPY files.mjs fresh.mjs history.mjs merge.mjs mirror.mjs ended.mjs closed-netwo
 # pi's own folder as each piece of work begins with it: copied to ~/.pi/agent, since pi writes there. The
 # guides are not here: they are put in ~/.pi/agent/skills/<name>/ as the work starts, a piece's SKILL.md and
 # GUIDE.md beside each other. Our prompt is added to pi's own, which says how its tools are used.
-COPY agent/ /opt/manifest-pi/agent/
+# Each by its name, here as above, and never a folder: what else stands in one is not the kit's (kit-hash.mjs).
+COPY agent/models.json agent/settings.json /opt/manifest-pi/agent/
+COPY agent/extensions/ask.ts agent/extensions/bash.ts agent/extensions/guard.ts agent/extensions/say.ts \
+     /opt/manifest-pi/agent/extensions/
+COPY agent/lib/asks.ts agent/lib/guarding.ts agent/lib/progress.ts /opt/manifest-pi/agent/lib/
 COPY SYSTEM.md /opt/manifest-pi/agent/APPEND_SYSTEM.md
 
 # What the app under trial needs to start, and nobody needs to keep: made here, so never in our repository.

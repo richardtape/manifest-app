@@ -250,13 +250,68 @@ describe('a step in the workspace that failed', () => {
     expect(did.filter((one) => one === 'there').length).toBeGreaterThanOrEqual(4)
   })
 
+  it.each([
+    [
+      'one with an answer',
+      'files.mjs base',
+      (mine: ReturnType<typeof workspace>) => mine.base(),
+    ],
+    [
+      'the list of what changed',
+      'files.mjs list',
+      async (mine: ReturnType<typeof workspace>) => {
+        await mine.begin([], OLD)
+        return mine.changes()
+      },
+    ],
+  ])(
+    'is ended, with what it left running, before the next is asked: %s',
+    async (_, fails, asks) => {
+      const did: string[] = []
+      let failed = false
+      const place = {
+        run(_run: string, [, script, command]: string[]) {
+          const its = `${script!.split('/').at(-1)} ${command}`
+          const fails = !failed && its !== 'history.mjs begin'
+          if (fails && (its === 'files.mjs list' || did.length === 0)) failed = true
+          const breaks = fails && failed
+          did.push(its)
+          let ending = Promise.resolve()
+          return {
+            lines: (async function* () {
+              yield JSON.stringify(
+                its === 'files.mjs list' ? { end: 0 } : { commit: null },
+              )
+            })(),
+            get closed() {
+              return ending.then(() => (breaks ? 1 : 0))
+            },
+            end() {
+              // It had gone by itself, and what it started had not.
+              ending = new Promise((done) =>
+                setTimeout(() => {
+                  did.push('gone')
+                  done()
+                }, 20),
+              )
+            },
+          }
+        },
+        put: async () => undefined,
+        there: async () => void did.push('there'),
+      } as unknown as Place
+      await asks(workspace(place, 'one'))
+      expect(did.slice(-4)).toEqual([fails, 'gone', 'there', fails])
+    },
+  )
+
   it('is not asked again when the place says that it is not up', async () => {
     const { did, it: mine, place } = once()
     place.there = async () => {
       throw new Error('Docker is away')
     }
     await expect(mine.base()).rejects.toThrow('Docker is away')
-    expect(did).toEqual(['files.mjs base'])
+    expect(did).toEqual(['files.mjs base', 'end'])
   })
 })
 

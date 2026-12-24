@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import {
   createServer,
   request,
+  type ClientRequest,
   type IncomingMessage,
   type Server,
   type ServerResponse,
@@ -15,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelHeard } from '../../builder.js'
 import { listening } from './proxy-answer.mjs'
 import { startProxy } from './proxy.mjs'
@@ -589,6 +590,15 @@ describe('how much it holds', () => {
       ],
     })
 
+  /**
+   * Part of a request, sent, and time for the last of it to be read. Not a fixed wait alone: on a busy machine some of
+   * it was still on its way as the next was asked, and then the room may run out for this one, and not for the next.
+   */
+  const sent = async (one: ClientRequest, text: string) => {
+    await new Promise<void>((done) => one.write(text, () => done()))
+    await wait(150)
+  }
+
   it('a request over the most is read to its end and then told, in words pi shortens its conversation for', async () => {
     const answer = await ask('pi', picture(21 * MB))
     expect(answer.status).toBe(413)
@@ -609,9 +619,7 @@ describe('how much it holds', () => {
     const answered = new Promise<number>((done) =>
       first.on('response', (res) => done(res.resume().statusCode!)),
     )
-    first.write(head)
-    first.write(' '.repeat(15 * MB - head.length - tail.length))
-    await wait(100)
+    await sent(first, head + ' '.repeat(15 * MB - head.length - tail.length))
     const second = await ask('pi', picture(15 * MB))
     expect(second.status).toBe(503)
     expect(second.headers.get('retry-after')).toBe('5')
@@ -630,16 +638,14 @@ describe('how much it holds', () => {
         headers: { 'content-length': 9 * MB },
       })
       one.on('error', () => {})
-      one.write(' '.repeat(6 * MB - 10))
       return one
     })
-    await wait(150)
+    await Promise.all(hanging.map((one) => sent(one, ' '.repeat(6 * MB - 10))))
     const apps = { ...picture(1 * MB), model: 'default-chat' }
     expect((await ask('app', apps)).status).toBe(503)
     expect((await ask('pi', picture(19 * MB))).status).toBe(200)
     for (const one of hanging) one.destroy()
-    await wait(50)
-    expect((await ask('app', apps)).status).toBe(200)
+    await vi.waitFor(async () => expect((await ask('app', apps)).status).toBe(200), 5_000)
     // One request of the app's may not be as large as one of pi's.
     const over = { ...picture(11 * MB), model: 'default-chat' }
     expect((await ask('app', over)).status).toBe(413)

@@ -7,7 +7,6 @@ import {
   freshArgs,
   gatewayOf,
   howArgs,
-  kitArgs,
   isUnclean,
   isWholeArgs,
   mongoArgs,
@@ -24,8 +23,7 @@ import {
 } from './containers.js'
 import { dockerCommand, MOST_WHY, type Docker } from './docker.js'
 import { heardFrom } from './heard.js'
-import { AGENT } from './images.js'
-import { hashOfKit } from './kit-hash.mjs'
+import { kitHere } from './kit-hash.mjs'
 import { linesOf } from './lines.js'
 import { JOB, KIT, PI, WORKSPACE } from './paths.js'
 import { program } from './programs.js'
@@ -108,20 +106,18 @@ function goesTo(path: string): { folder: string; path: string } | null {
 
 export function dockerPlace({
   owner,
-  image = AGENT,
   docker = dockerCommand(),
   log = (line) => console.warn(line),
   laptop = laptopsOwn,
-  kit = hashOfKit,
+  kit = kitHere,
 }: {
   /** The id of our server's own store. Without one it could not tell its containers from another server's. */
   owner: string
-  image?: string
   docker?: Docker
   log?: (line: string) => void
   laptop?: () => string[]
-  /** The hash of the kit our server has: read once, when it is first wanted. */
-  kit?: () => string
+  /** The kit of this checkout, and its image: read at each `up`, since either may be made again while we run. */
+  kit?: typeof kitHere
 }): Place {
   const whose = () => {
     if (!A_RUN.test(owner))
@@ -142,20 +138,6 @@ export function dockerPlace({
   const { away, meaning, must, read, standing, nobodyElses } = working
   /** For what nobody waits for: a run stopped, taken away or swept. */
   const tidying = asking({ docker, whose, log, nobodyWaits: true })
-
-  let ours: string | undefined
-  /**
-   * An image made from another kit than our server has is as no image: the two would not know each other's words.
-   * Containers made from another are gone on with, since pi's work is in them, and its conversations.
-   */
-  async function sameKit() {
-    ours ??= kit()
-    const its = (await must('looking at its image', kitArgs(image))).trim()
-    if (its !== ours)
-      throw away(
-        'its image was made from another kit than our server has. Run scripts/pi-image.sh',
-      )
-  }
 
   /**
    * Stops all of a run, the database in its own way. `quiet`: after something failed, when that is what is
@@ -201,8 +183,11 @@ export function dockerPlace({
       if (its.length > 0) await by.must('removing it', ['rm', '-f', '-v', ...its])
   }
 
-  /** Starts the run's own agent again: its id, and its database's. Null: none was ever whole. */
-  async function woken(run: string) {
+  /**
+   * Starts the run's own agent again: its id, and its database's. Null: none was ever whole. One made from another kit
+   * than `ours` is gone on with, since pi's work is in it, and its conversations.
+   */
+  async function woken(run: string, ours: string) {
     const all = await standing(run)
     const idOf = (part: Part) => all.find(({ name }) => name === nameOf(run, part))?.id
     const agent = idOf('agent')
@@ -224,7 +209,12 @@ export function dockerPlace({
    * Listens until it goes, which is when its container is removed. Answers what it, or Docker for it, has said of a
    * fault: a few plain words, and never the key.
    */
-  function startProxy(run: string, key: string, gateway: string): () => string {
+  function startProxy(
+    run: string,
+    key: string,
+    gateway: string,
+    image: string,
+  ): () => string {
     const proxy = docker.open(proxyArgs(run, whose(), gateway, image))
     proxy.write(`${key}\n`)
     proxy.end()
@@ -245,9 +235,9 @@ export function dockerPlace({
   }
 
   async function start(run: string, key: string, gateway: string, goOn: () => void) {
-    await sameKit()
+    const { hash, image } = kit()
     await nobodyElses(run)
-    const again = await woken(run)
+    const again = await woken(run, hash)
     goOn()
     const agent =
       again?.agent ??
@@ -266,7 +256,7 @@ export function dockerPlace({
       'starting the database',
       mongo ? ['start', mongo] : mongoArgs(run, whose()),
     )
-    const saidOfIt = startProxy(run, key, gateway)
+    const saidOfIt = startProxy(run, key, gateway, image)
     const ready = await docker.ask(readyArgs(run))
     if (ready.code !== 0 && saidOfIt() !== '')
       log(`pi's place: the proxy said: ${saidOfIt()}`)

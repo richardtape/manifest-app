@@ -1,7 +1,8 @@
 import type { Docker, Said } from './docker.js'
 
-/** The kit our server has, in these tests, and what the image was made from unless a test says otherwise. */
+/** The kit our server has, in these tests; and the image of a kit, by its name. */
 export const KIT_HERE = 'kit-here'
+export const imageOf = (kit: string) => `manifest-app-pi:test-${kit}`
 
 type State = 'running' | 'exited'
 interface Kept {
@@ -39,7 +40,8 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
     ended: boolean
     go(code: number): void
   }[] = []
-  const image = { kit: KIT_HERE }
+  /** The images there are, by their names: that of our server's kit, unless a test says otherwise. */
+  const images = [imageOf(KIT_HERE)]
   const say = (code: number | null, out = '', why = ''): Said => ({ code, out, why })
   const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1]!
   const add = (args: string[]) =>
@@ -48,6 +50,8 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       run: args.find((one) => one.startsWith('manifest-app.run='))!.split('=')[1]!,
       ours: args.includes('manifest-app.builder=pi'),
       exitCode: 0,
+      kit:
+        args.find((one) => one.startsWith(imageOf('')))?.slice(imageOf('').length) ?? '',
       whole: false,
     })
   /** Docker takes a name or an id: these ids are `id-` and the name. */
@@ -90,8 +94,10 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       )
       return say(0, lines.map((line) => `${line}\n`).join(''))
     }
-    if (verb === 'image') return say(0, `${image.kit}\n`)
     if (verb === 'run') {
+      const its = args.find((one) => one.startsWith('manifest-app-pi:'))
+      if (its !== undefined && !images.includes(its))
+        return say(125, '', `docker: Error response from daemon: No such image: ${its}`)
       if (containers.has(after(args, '--name')))
         return say(125, '', 'Conflict. The container name is already in use')
       if (!args.includes('--rm')) add(args)
@@ -192,5 +198,5 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       }
     },
   }
-  return { docker, asked, containers, proxies, programs, say, inside, image }
+  return { docker, asked, containers, proxies, programs, say, inside, images }
 }

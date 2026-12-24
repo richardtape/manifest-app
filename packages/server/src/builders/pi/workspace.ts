@@ -94,7 +94,8 @@ export function workspace(place: Place, run: string) {
   }
   /**
    * One step, to its answer. Each is written to be asked again, after a stop anywhere in it: so one that failed is,
-   * once, when the place says that all is up. Not one that did not come back: that would be as long again.
+   * once, when the place says that all is up. Not one that did not come back: that would be as long again. The first
+   * is gone by then, with all it started: two at once would write in one workspace.
    */
   async function step<T>(
     what: string,
@@ -111,20 +112,25 @@ export function workspace(place: Place, run: string) {
     await place.there(run)
     throw new Error(what)
   }
+  /** One that did not answer, ended: which of the two it was. */
+  async function over({ pipe, late }: ReturnType<typeof started>) {
+    pipe.end()
+    await pipe.closed
+    return late() ? 'late' : 'failed'
+  }
   /** What one answers, each line of it JSON. */
   const answers = (what: string, script: string, ...args: string[]) =>
     step<unknown[]>(what, async () => {
-      const { pipe, late } = started(script, ...args)
+      const its = started(script, ...args)
       const said: unknown[] = []
       let broken = false
-      for await (const line of pipe.lines)
+      for await (const line of its.pipe.lines)
         try {
           said.push(JSON.parse(line))
         } catch {
           broken = true
         }
-      if ((await pipe.closed) === 0 && !broken) return { said }
-      return late() ? 'late' : 'failed'
+      return (await its.pipe.closed) === 0 && !broken ? { said } : over(its)
     })
 
   async function now(): Promise<App | null> {
@@ -245,16 +251,14 @@ export function workspace(place: Place, run: string) {
     async changes(): Promise<Change[]> {
       const { commit, files } = await begun()
       return step('pi’s workspace could not be read', async () => {
-        const { pipe, late } = started('files.mjs', 'list', commit)
-        const over = () => (late() ? 'late' : 'failed')
+        const its = started('files.mjs', 'list', commit)
         try {
-          const said = await changesIn(pipe.lines, files, mirror)
-          return (await pipe.closed) === 0 ? { said } : over()
+          const said = await changesIn(its.pipe.lines, files, mirror)
+          return (await its.pipe.closed) === 0 ? { said } : over(its)
         } catch (error) {
-          pipe.end()
-          await pipe.closed
+          const how = await over(its)
           // `Unsendable` is an answer. The rest is a list that is not whole.
-          if (error instanceof Error && error.name === 'Error') return over()
+          if (error instanceof Error && error.name === 'Error') return how
           throw error
         }
       })

@@ -42,7 +42,7 @@ export function asking({
   /** What a command that failed means, and a line in the log. No key was in it, so none is in what it says. */
   async function meaning(what: string, { why }: Said): Promise<Error> {
     if (/no such image|unable to find image/i.test(why))
-      return away('an image is not here. Run scripts/pi-image.sh')
+      return away('an image is not here. Run scripts/pi-image.sh, in this checkout')
     const version = ['version', '--format', '{{.Server.Version}}']
     if ((await docker.ask(version, { within: 10_000 })).code !== 0)
       return away('Docker does not answer. Is it running?')

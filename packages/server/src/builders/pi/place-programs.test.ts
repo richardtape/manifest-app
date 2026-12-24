@@ -85,6 +85,32 @@ describe('a program, both ways', () => {
     expect(of(asked, 'ended.mjs')).toHaveLength(1)
   })
 
+  it('end: one that went before it was ended has not closed again until what it left has gone', async () => {
+    let let_go = () => {}
+    const { place, programs, docker, asked } = make()
+    const { ask } = docker
+    docker.ask = async (args, more) => {
+      if (args.includes('/opt/manifest-pi/ended.mjs'))
+        await new Promise<void>((done) => (let_go = done))
+      return ask(args, more)
+    }
+    await place.up('r1', given())
+    const pipe = place.run('r1', ['node', 'x'])
+    programs[0]!.go(1)
+    expect(await pipe.closed).toBe(1)
+    pipe.end()
+    let over = false
+    const closed = pipe.closed.then((code) => {
+      over = true
+      return code
+    })
+    await wait(50)
+    expect(over).toBe(false)
+    let_go()
+    expect(await closed).toBe(1)
+    expect(of(asked, 'ended.mjs')).toHaveLength(1)
+  })
+
   it('end: when it cannot be seen to be gone, the container is stopped, and all in it', async () => {
     const { place, containers, say } = make((args) =>
       args.includes('/opt/manifest-pi/ended.mjs') ? say(1) : null,

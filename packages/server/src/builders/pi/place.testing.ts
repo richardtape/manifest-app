@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import type { Said } from './docker.js'
 import { dockerPlace } from './place.js'
-import { KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
+import { imageOf, KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
 
 /** WHAT THE TESTS OF THE PLACE SHARE: one over a `docker` that is not one, with a key, and a log that is kept. */
 
@@ -20,7 +20,7 @@ export const make = (fail?: (args: string[]) => Said | null) => {
     owner: 'store-1',
     docker: pretend.docker,
     log,
-    kit: () => KIT_HERE,
+    kit: () => ({ hash: KIT_HERE, image: imageOf(KIT_HERE) }),
     laptop: () => ['142.103.1.2', '192.168.1.150'],
   })
   return { ...pretend, log, place }

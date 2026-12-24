@@ -19,6 +19,7 @@ import { LIMITS } from './kit/agent/lib/progress.js'
 import { PORTS } from './kit/proxy.mjs'
 import { BUILDING } from './kit/proxy-models.mjs'
 import { MIRROR } from './kit/mirror.mjs'
+import { KIT_FILES } from './kit-hash.mjs'
 
 const KIT = fileURLToPath(new URL('./kit/', import.meta.url))
 const read = (file: string) => readFileSync(KIT + file, 'utf8')
@@ -30,36 +31,8 @@ const files = readdirSync(KIT, { recursive: true, withFileTypes: true })
   .sort()
 
 describe('the kit’s own files', () => {
-  it('are these, so that a new one is looked at', () => {
-    expect(files).toEqual([
-      'Dockerfile',
-      'SYSTEM.md',
-      'agent/extensions/ask.ts',
-      'agent/extensions/bash.ts',
-      'agent/extensions/guard.ts',
-      'agent/extensions/say.ts',
-      'agent/lib/asks.ts',
-      'agent/lib/guarding.ts',
-      'agent/lib/progress.ts',
-      'agent/models.json',
-      'agent/settings.json',
-      'app.mjs',
-      'closed-network',
-      'dev.env',
-      'ended.mjs',
-      'files.mjs',
-      'fresh.mjs',
-      'history.mjs',
-      'merge.mjs',
-      'mirror.mjs',
-      'proxy-answer.mjs',
-      'proxy-models.mjs',
-      'proxy-request.mjs',
-      'proxy.mjs',
-      'run-app',
-      'sign-in-as',
-      'signed-in.mjs',
-    ])
+  it('are those we name, so that a new one is looked at, and a stray one seen', () => {
+    expect(files).toEqual([...KIT_FILES].sort())
   })
 
   it.each(files)(

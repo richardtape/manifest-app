@@ -51,10 +51,13 @@ export function program(docker: Docker, agent: string, command: string[]): Pipe 
   return {
     write: (line) => child.write(`${line}\n`),
     lines: linesOf(child.out),
-    closed: child.gone.then(async (code) => {
-      await ending
-      return code
-    }),
+    // Asked anew each time: one that went by itself may be ended after that, and what it left takes a moment to go.
+    get closed() {
+      return child.gone.then(async (code) => {
+        await ending
+        return code
+      })
+    },
     end: () => void (ending ??= end()),
   }
 }

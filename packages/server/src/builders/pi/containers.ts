@@ -1,4 +1,4 @@
-import { AGENT, DATABASE } from './images.js'
+import { DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
 import { JOB, KIT, WORKSPACE } from './paths.js'
 
@@ -20,11 +20,6 @@ export const nameOf = (run: string, part: Part) => `mfa-pi-${run}-${part}`
 export const USER = 'agent'
 /** Root's, and written last: a set without it was never whole. */
 const WHOLE = `${JOB}/whole`
-
-/** The kit an image was made from; nothing for one that does not say. */
-export const kitArgs = (image: string) => [
-  ...['image', 'inspect', '--format', `{{index .Config.Labels "${KIT_LABEL}"}}`, image],
-]
 
 const labels = (run: string, owner: string) => [
   LABEL,
@@ -51,7 +46,7 @@ const most = (memory: string, processes: number) => [
 const SAFE = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges']
 const beside = (run: string) => ['--network', `container:${nameOf(run, 'agent')}`]
 
-export const agentArgs = (run: string, owner: string, image = AGENT) => [
+export const agentArgs = (run: string, owner: string, image: string) => [
   ...['run', '-d', '--init', ...named(run, 'agent', owner)],
   ...volume(run, owner, WORKSPACE),
   // About 20 open pages of Chromium fill 512 processes, and then pi's shell can start nothing.
@@ -64,7 +59,7 @@ export const rulesArgs = (
   run: string,
   owner: string,
   laptop: string[],
-  image = AGENT,
+  image: string,
 ) => [
   ...[
     'run',
@@ -95,7 +90,7 @@ export const mongoArgs = (run: string, owner: string) => [
 ]
 
 /** `gateway` is an address, never a secret. The key is the first line of its standard input. */
-export const proxyArgs = (run: string, owner: string, gateway: string, image = AGENT) => [
+export const proxyArgs = (run: string, owner: string, gateway: string, image: string) => [
   // Without `--sig-proxy=false` a Ctrl-C at our server's terminal would be passed on to it.
   ...['run', '-i', '--init', '--sig-proxy=false', ...named(run, 'proxy', owner)],
   ...[...most('512m', 64), ...SAFE, '--user', 'node', '--read-only', ...beside(run)],

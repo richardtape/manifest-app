@@ -39,8 +39,11 @@ export interface Pipe {
   write(line: string): void
   /** pi's standard output, cut by `linesOf`. Read once. It ends when that output does. */
   lines: AsyncIterable<string>
-  /** Its exit code when it has gone, null when there is none. Never rejects. */
-  closed: Promise<number | null>
+  /**
+   * Its exit code when it has gone, null when there is none. Never rejects. Read after `end()`, it waits for what the
+   * program started too, though that had gone before.
+   */
+  readonly closed: Promise<number | null>
   /** Closes its standard input, at which pi shuts down in order. What does not go is the maker's to kill. */
   end(): void
 }

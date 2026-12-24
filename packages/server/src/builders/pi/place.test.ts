@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ModelError } from '../../model/client.js'
 import type { Said } from './docker.js'
-import { AGENT, DATABASE } from './images.js'
+import { DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
 import { dockerPlace } from './place.js'
 import { given, KEY, make, of } from './place.testing.js'
-import { KIT_HERE } from './pretend-docker.testing.js'
+import { imageOf, KIT_HERE } from './pretend-docker.testing.js'
 
 const THREE = [
   'manifest-app.builder=pi',
@@ -40,12 +40,12 @@ describe('the containers of a run', () => {
           '--pids-limit',
           '1024',
         )
-        .concat(SAFE, '--user', 'agent', AGENT, 'sleep', 'infinity'),
+        .concat(SAFE, '--user', 'agent', imageOf(KIT_HERE), 'sleep', 'infinity'),
       ['run', '--rm', '--pull', 'never', '--name', 'mfa-pi-r1-rules', ...LABELS]
         .concat('--memory', '64m', '--pids-limit', '32', SAFE, '--cap-add', 'NET_ADMIN')
         .concat('--user', 'root', '--read-only', '--network', 'container:mfa-pi-r1-agent')
         .concat(
-          AGENT,
+          imageOf(KIT_HERE),
           '/opt/manifest-pi/closed-network',
           '7108',
           '142.103.1.2',
@@ -62,7 +62,7 @@ describe('the containers of a run', () => {
         .concat('--user', 'node', '--read-only', '--network', 'container:mfa-pi-r1-agent')
         .concat('--volumes-from', 'mfa-pi-r1-agent:ro')
         .concat('-e', 'MODEL_GATEWAY=http://host.docker.internal:7106/v1')
-        .concat(AGENT, 'node', '/opt/manifest-pi/proxy.mjs'),
+        .concat(imageOf(KIT_HERE), 'node', '/opt/manifest-pi/proxy.mjs'),
     ])
     const all = runs.flat().join(' ')
     expect(all).not.toMatch(
@@ -158,7 +158,7 @@ describe('one run, many legs', () => {
     await place.up('r1', given())
     asked.length = 0
     const next = dockerPlace({
-      kit: () => KIT_HERE,
+      kit: () => ({ hash: KIT_HERE, image: imageOf(KIT_HERE) }),
       owner: 'store-1',
       docker,
       log: () => undefined,
@@ -272,6 +272,7 @@ describe('one run, many legs', () => {
         run: 'r1',
         ours: true,
         exitCode: 0,
+        kit: KIT_HERE,
         whole: true,
       })
       failing = false
