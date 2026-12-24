@@ -1900,6 +1900,13 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       conversation: { state: 'plan-ready' },
       plan: { version: 1, plan: { changed: [], nothing: why } },
     })
+    // Yes to it, from a page open since before there was such a plan: refused, and no work begun.
+    const yes = await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect([yes.status, yes.body]).toEqual([409, { error: { code: 'NOTHING_TO_DO' } }])
+    expect(yes.frames).toEqual([])
+    expect(s.named('commitPlan')).toEqual([])
+    expect(s.roundsStarted).toEqual([])
+    expect(s.store.getConversation(id, ALICE.id)?.state).toBe('plan-ready')
     const correction = 'Then make the heading bigger.'
     const next = (await post(s, id, 'plan/correction', { correction })).state
     expect(next?.plan).toMatchObject({ version: 2, plan: { changed: [] } })
@@ -1934,14 +1941,23 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       expect(s.named('readManifest')).toEqual([[TOKEN, PROJECT.id, 'a'.repeat(40)]])
     })
 
-    it('a read that fails promises nothing, and the plan is still written', async () => {
-      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      cleanups.push(() => warned.mockRestore())
-      const { user } = await told(() =>
-        Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', 503)),
-      )
-      expect(user).toContain(PRIVATE)
-      expect(warned).toHaveBeenCalledTimes(1)
+    it('a read that fails stops the step, as docs/plan.md’s does: never told as a fact about the app, and carried on by hand', async () => {
+      const model = scripted({ change: [CHANGE] })
+      let reads = 0
+      const s = await setUp(model, {
+        manifestFile: () =>
+          ++reads === 1
+            ? Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', 503))
+            : Promise.resolve(manifest('high', 'ubc-luna')),
+      })
+      const { id } = changing(s)
+      const stopped = await post(s, id, 'plan')
+      expect(stopped.refusal).toMatchObject({ code: 'PLATFORM_UNAVAILABLE' })
+      expect(model.calls).toEqual([])
+      expect(s.store.getConversation(id, ALICE.id)?.state).toBe('planning')
+      expect(s.named('end')).toHaveLength(1)
+      expect((await post(s, id, 'plan')).state?.conversation.state).toBe('plan-ready')
+      expect(model.calls[0]!.messages[1]!.content).toContain(THERE)
     })
   })
 

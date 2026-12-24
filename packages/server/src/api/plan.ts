@@ -240,28 +240,6 @@ export function registerPlan(
     }
   }
 
-  /** The app's manifest.yaml, for its planner; a read that fails is planned without it, as `printedFor`'s is. */
-  async function manifestFor(
-    conversation: Conversation,
-    token: string,
-    projectId: string,
-    commitSha: string,
-  ) {
-    try {
-      return await asked(conversation, () =>
-        authoring.readManifest(token, projectId, commitSha),
-      )
-    } catch (error) {
-      if (error instanceof Refused) throw error
-      const refusal = refusalFrom(error)
-      console.warn(
-        `We planned a change without its manifest.yaml, so with no larger model: ${refusal.message}${refusal.requestId === null ? '' : `, request ${refusal.requestId}`}`,
-        ...(error instanceof PlatformRefusal ? [] : [error]),
-      )
-      return null
-    }
-  }
-
   /** The list the app holds, or null: it has none, or somebody edited it by hand, and it is theirs. */
   async function listAt(
     conversation: Conversation,
@@ -575,10 +553,15 @@ export function registerPlan(
           piece.kind === 'change'
             ? await printedFor(conversation, token, project.id)
             : null
-        // Theirs alone too: a fix of ours is asked for no larger model.
+        // Theirs alone too: a fix of ours is asked for no larger model. A read that fails stops the step, as
+        // docs/plan.md's does: its planner would be told, as a fact, what we could not read.
         const larger =
           piece.kind === 'change'
-            ? largerIn(await manifestFor(conversation, token, project.id, commitSha))
+            ? largerIn(
+                await asked(conversation, () =>
+                  authoring.readManifest(token, project.id, commitSha),
+                ),
+              )
             : {}
         // Their change alone: a fix of ours never alters what they agreed the app does.
         const list =
@@ -750,6 +733,8 @@ export function registerPlan(
       const agreement = agreementOf(request.body, latest)
       if (agreement === undefined) return refuse(reply, 400, 'AGREE_INVALID')
       if (agreement === 'changed') return refuse(reply, 409, 'PLAN_CHANGED')
+      // The page offers no Yes to it; one open since before it could would start a round that builds nothing.
+      if (latest.plan.nothing !== undefined) return refuse(reply, 409, 'NOTHING_TO_DO')
       const { answers } = agreement
       const token = tokenFor(conversation, reply)
       if (token === undefined) return reply
