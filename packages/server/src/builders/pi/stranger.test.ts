@@ -98,6 +98,12 @@ describe('what changed', () => {
     expect(await changesIn(whole(...now), was)).toEqual([])
   })
 
+  it('of another mirror, when it is told which', async () => {
+    const another = 'http://mirror.example:4873/'
+    const lines = whole(file('package-lock.json', lock(another)))
+    expect(await changesIn(lines, {}, another)).toMatchObject([{ content: lock(NPM) }])
+  })
+
   it('another host in the lockfile stays, to be refused', async () => {
     const elsewhere = lock('http://host.docker.internal:7109/')
     const [change] = await changesIn(whole(file('package-lock.json', elsewhere)), {})
@@ -170,6 +176,33 @@ describe('what cannot be sent is told to pi, with its name', () => {
     const big = Buffer.alloc(2 * 1024 * 1024, 1)
     const many = Array.from({ length: 40 }, (_, n) => file(`p${n}.png`, big))
     expect(await why(file('a.js', 'a'), ...many)).toMatch(/together/)
+  })
+
+  it('folders that differ only in case, and a folder and a file: a laptop would make one of them', async () => {
+    expect(await why(file('Routes/a.js', 'x'), file('routes/b.js', 'x'))).toMatch(
+      /"routes" and "Routes" differ only in/,
+    )
+    expect(await why(file('x/Deep/a.js', 'x'), file('x/deep', 'x'))).toMatch(
+      /"x\/deep" and "x\/Deep" differ only in/,
+    )
+    // Once for the two, however many files are in them.
+    const many = ['a', 'b', 'c'].flatMap((n) => [
+      file(`Routes/${n}.js`, 'x'),
+      file(`routes/${n}.js`, 'x'),
+    ])
+    expect((await why(...many))!.split('\n')).toHaveLength(1)
+    expect(
+      await why(file('a.js', 'a'), file('b/a.js', 'x'), file('c/a.js', 'x')),
+    ).toBeNull()
+  })
+
+  it('two such folders the app already has are not pi’s to answer for; a third is', async () => {
+    const was = base({ 'Lib/a.js': 'a', 'lib/b.js': 'b' })
+    const now = [file('Lib/a.js', 'a'), file('lib/b.js', 'new')]
+    expect(await changesIn(whole(...now), was)).toHaveLength(1)
+    await expect(changesIn(whole(...now, file('LIB/c.js', 'x')), was)).rejects.toThrow(
+      'differ only in',
+    )
   })
 
   it('names the app already has are not pi’s to answer for', async () => {

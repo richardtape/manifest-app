@@ -123,6 +123,20 @@ export function savesOf({
   }
 
   return {
+    /**
+     * Whether there is anything to save, asked while pi still runs, so of no more use than that: before pi is asked,
+     * and paid, to word a sentence about it. What cannot be sent goes back to pi first, so that is a no.
+     */
+    async any(): Promise<boolean> {
+      await ready()
+      try {
+        return (await files.changes()).length > 0
+      } catch (error) {
+        look()
+        if (error instanceof Unsendable) return false
+        throw error
+      }
+    },
     async save(sayings: Sayings): Promise<Saving> {
       await ready()
       let changes

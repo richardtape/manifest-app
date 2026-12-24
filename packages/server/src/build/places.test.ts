@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { endWork } from '../api/work-end.js'
 import type { Places } from '../builders/places.js'
 import type { Run } from '../store/db.js'
+import type { Line } from './line.js'
 import {
   ALICE,
   PAGE,
@@ -219,6 +221,32 @@ describe('as a round ends', () => {
 
   it('done with a save not known to have landed: it stays', async () => {
     expect((await round('done', 'unsaved')).did).toEqual([])
+  })
+})
+
+describe('a change set aside', () => {
+  it.each([
+    ['its place goes then, and is forgotten', 'there', ['down aside'], null],
+    ['but not one whose last save may have landed', 'unsaved', [], 'unsaved'],
+  ])('%s', async (_, place, does, left) => {
+    const { did, builderNamed } = recording()
+    const h = harness({ script: {}, builderNamed })
+    const conversation = agreed(h)
+    h.rounds.withoutToken(conversation)
+    const made = h.store.latestRun(conversation.id)!
+    h.store.saveRun({ ...made, id: 'aside', builder: 'pi', place })
+    const waiting = h.store.setState(conversation.id, 'waiting')
+    const line = { released: () => undefined } as unknown as Line
+    endWork({ store: h.store, hub: h.hub, rounds: h.rounds, line }, waiting, {
+      by: ALICE.id,
+      why: 'stopped',
+    })
+    expect(h.store.conversationById(conversation.id)?.state).toBe('set-aside')
+    expect(did).toEqual(does)
+    await until(
+      () => h.store.getRun('aside')?.place === left,
+      () => did,
+    )
   })
 })
 

@@ -25,11 +25,12 @@ import {
   WORKSPACE,
   type Part,
 } from './containers.js'
-import { dockerCommand, type Docker } from './docker.js'
+import { dockerCommand, MOST_WHY, type Docker } from './docker.js'
 import { heardFrom } from './heard.js'
 import { AGENT } from './images.js'
 import { linesOf } from './lines.js'
 import { program } from './programs.js'
+import { forTheRecord } from './reports.js'
 import type { Pipe } from './rpc.js'
 import { inTurn, places } from './turns.js'
 
@@ -43,6 +44,8 @@ import { inTurn, places } from './turns.js'
  * and tries again by itself, and the page says what it says of that wait. Our server's log has the cause.
  */
 export interface Place {
+  /** Where npm installs from in there, as its lockfiles name it, with its last `/`: the platform's mirror, unsaid. */
+  mirror?: string
   /**
    * Makes the run's containers, or starts those it has, and gives the proxy this key: call it at each `go`.
    * What ran there before is stopped first, pi and the app under trial too.
@@ -78,8 +81,8 @@ export interface Place {
   /** Takes them away with all they kept, and gives the place back. */
   down(run: string): Promise<void>
   /**
-   * `down` for every run of ours that `keep` says false for. `left`: those that could not go, which our log names and
-   * the next sweep finds again. Another server's of ours, by its store, is nothing to us.
+   * `down` for every run of ours that `keep` says false for, asked just before each goes. `left`: those that could
+   * not go, which our log names and the next sweep finds again. Another server's of ours, by its store, is nothing to us.
    */
   sweep(keep: (run: string) => boolean): Promise<{ gone: string[]; left: string[] }>
 }
@@ -200,14 +203,27 @@ export function dockerPlace({
     return null
   }
 
-  /** Listens until it goes, which is when its container is removed. */
-  async function startProxy(run: string, key: string, gateway: string) {
+  /**
+   * Listens until it goes, which is when its container is removed. Answers what it, or Docker for it, has said of a
+   * fault: a few plain words, and never the key.
+   */
+  function startProxy(run: string, key: string, gateway: string): () => string {
     const proxy = docker.open(proxyArgs(run, whose(), gateway, image))
     proxy.write(`${key}\n`)
     proxy.end()
-    for await (const line of linesOf(proxy.out)) {
-      const heard = heardFrom(line)
-      if (heard !== null) for (const on of listeners.get(run) ?? []) on(heard)
+    const listening = async () => {
+      for await (const line of linesOf(proxy.out)) {
+        const heard = heardFrom(line)
+        if (heard !== null) for (const on of listeners.get(run) ?? []) on(heard)
+      }
+    }
+    listening().catch(() => log('pi’s place: the proxy’s lines broke off'))
+    return () => {
+      const why = proxy.why()
+      // Cut off at its beginning, its first word may be the half of a key.
+      const whole = why.length < MOST_WHY ? why : why.replace(/^\S*/, '')
+      const plain = whole.replaceAll(key, '…').replace(/[^\x20-\x7e…]+/g, ' ')
+      return forTheRecord(plain).slice(0, 200)
     }
   }
 
@@ -232,10 +248,10 @@ export function dockerPlace({
       'starting the database',
       mongo ? ['start', mongo] : mongoArgs(run, whose()),
     )
-    startProxy(run, key, gateway).catch(() =>
-      log('pi’s place: the proxy’s lines broke off'),
-    )
+    const saidOfIt = startProxy(run, key, gateway)
     const ready = await docker.ask(readyArgs(run))
+    if (ready.code !== 0 && saidOfIt() !== '')
+      log(`pi's place: the proxy said: ${saidOfIt()}`)
     if (ready.code !== 0)
       throw await meaning(
         ready.code === NOT_CLOSED
@@ -336,9 +352,17 @@ export function dockerPlace({
       const [gone, left]: [string[], string[]] = [[], []]
       for (const run of [...runs].filter((one) => A_RUN.test(one) && !keep(one)))
         try {
-          await down(run)
+          // Asked again in its own turn, just before it goes: it may have come into use since the sweep began.
+          const goes = await after(run, async () => {
+            if (keep(run)) return false
+            await remove(run)
+            return true
+          })
+          if (!goes) continue
+          seats.give(run)
           gone.push(run)
         } catch {
+          seats.give(run)
           left.push(run)
           log(
             `pi's place: ${run} could not be swept away, and is tried again the next time`,

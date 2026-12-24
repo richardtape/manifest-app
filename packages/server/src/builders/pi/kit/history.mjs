@@ -23,13 +23,19 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** @typedef {{ app: string, job: string, git: string, scratch: string }} Where */
+/**
+ * `mirror`: where npm installs from here; the platform's, when it is not said.
+ *
+ * @typedef {{ app: string, job: string, git: string, scratch: string, mirror?: string }} Where
+ */
 /** @returns {Where} */
 export const inTheImage = () => ({
   app: '/workspace',
   job: '/job',
   git: '/usr/bin/git',
   scratch: tmpdir(),
+  // As the image was built, which is what npm in it goes by.
+  mirror: process.env.NPM_CONFIG_REGISTRY || undefined,
 })
 
 /** Nothing here waits for ever on what pi left. */

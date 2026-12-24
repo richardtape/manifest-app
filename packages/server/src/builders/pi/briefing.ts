@@ -100,7 +100,7 @@ function detailed({ plan }: Job): string[] {
 const STANDS = /^S\d+\. /
 function changing({ kind, words, list, change }: Job): string[] {
   if (kind !== 'change') return []
-  const lines = change?.lines ?? []
+  const { lines = [], parts = [] } = change ?? {}
   const altered = lines.filter((line) => STANDS.test(line))
   const taken = lines.filter((line) => !STANDS.test(line))
   return [
@@ -115,7 +115,7 @@ function changing({ kind, words, list, change }: Job): string[] {
     ...(altered.length === 0
       ? []
       : [
-          'It alters these lines of the list, which now read:',
+          'It changes or adds these lines of the list, which now read:',
           altered.map((line) => `- ${oneLine(line)}`).join('\n'),
         ]),
     ...(taken.length === 0
@@ -127,6 +127,13 @@ function changing({ kind, words, list, change }: Job): string[] {
             .join('\n'),
         ]),
     ...(lines.length === 0 && list.length > 0 ? ['It alters no line of the list.'] : []),
+    // With no list, nothing above says what it comes to: the plan's own parts do.
+    ...(list.length > 0 || parts.length === 0
+      ? []
+      : [
+          'It changes these parts of what we agreed, which now read:',
+          ...parts.map(quoted),
+        ]),
   ]
 }
 

@@ -1,6 +1,7 @@
 import { z } from 'zod/v4'
 import type { Change } from '../../platform/source.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
+import { MIRROR } from './kit/mirror.mjs'
 import type { Place } from './place.js'
 import type { Pipe } from './rpc.js'
 import { changesIn, hashOf } from './stranger.js'
@@ -17,6 +18,7 @@ type App = { commit: string; files: Record<string, string> }
 
 const KIT = '/opt/manifest-pi'
 const MERGE = '/job/merge.json'
+const TAKEN = '/job/taken.json'
 const MOST_MS = 120_000
 const A_COMMIT = /^[0-9a-f]{7,64}$/
 const A_HASH = /^[0-9a-f]{64}$/
@@ -76,6 +78,7 @@ function mergeIn(said: unknown[], old: App, next: App) {
 }
 
 export function workspace(place: Place, run: string) {
+  const { mirror = MIRROR } = place
   /** Undefined until it is asked for. */
   let app: App | null | undefined
 
@@ -139,11 +142,12 @@ export function workspace(place: Place, run: string) {
     ])
     return { commit, files }
   }
-  /** The merge that was recorded is done, and is not to be found by one that begins from the same commits. */
+  /** What was recorded on the way is done, and is not to be found by a step that begins from the same commits. */
   async function isNow(next: App) {
     await place.put(run, [
       { path: '/job/app', bytes: Buffer.from(next.commit) },
       { path: MERGE, bytes: Buffer.from('null') },
+      { path: TAKEN, bytes: Buffer.from('null') },
     ])
     app = next
   }
@@ -155,15 +159,25 @@ export function workspace(place: Place, run: string) {
 
   /**
    * Another commit brought in, in two steps: what will be done is kept in /job, which pi cannot change, before any
-   * of it is. So when our server dies in the middle, the next asking does the rest, and answers the same.
+   * of it is. So when our server dies in the middle, the next asking does the rest, and answers the same. When the
+   * app has moved on since, the one that was under way is finished first. `first`: that it is that one.
    */
   async function merge(
     next: App,
     old: App,
     told: (overlaps: string[]) => void,
+    first = false,
   ): Promise<{ overlaps: string[] }> {
     const what = 'the new commit could not be brought in'
     const said = await answers(what, 'merge.mjs', 'plan', old.commit, next.commit)
+    const last = said.at(-1)
+    if (!first && isObject(last) && isObject(last['unfinished'])) {
+      const between = appIn(last['unfinished'])
+      if (between === null) throw new Error(what)
+      const before = await merge(between, old, told, true)
+      const after = await merge(next, between, told, true)
+      return { overlaps: [...new Set([...before.overlaps, ...after.overlaps])] }
+    }
     const made = mergeIn(said, old, next)
     if (made === null) throw new Error(what)
     await place.put(run, [
@@ -219,7 +233,7 @@ export function workspace(place: Place, run: string) {
       const pipe = started('files.mjs', 'list', commit)
       let made: Change[]
       try {
-        made = await changesIn(pipe.lines, files)
+        made = await changesIn(pipe.lines, files, mirror)
       } catch (error) {
         pipe.end()
         await pipe.closed
@@ -269,11 +283,16 @@ export function workspace(place: Place, run: string) {
       const { old, next } = await onTop([change], base)
       const what = 'pi’s workspace could not take the agreed plan'
       const said = (
-        await answers(what, 'merge.mjs', 'take', old.commit, base, PLAN_FILE)
+        await answers(what, 'merge.mjs', 'aside', old.commit, base, PLAN_FILE)
       ).at(-1)
       if (!isObject(said) || typeof said['setAside'] !== 'boolean') throw new Error(what)
+      const { setAside } = said
+      // Kept before it is taken, when nobody could tell any more: so asking again has the same answer.
+      const taken = { from: old.commit, to: base, setAside }
+      await place.put(run, [{ path: TAKEN, bytes: Buffer.from(JSON.stringify(taken)) }])
+      await answers(what, 'merge.mjs', 'take', old.commit, base, PLAN_FILE)
       await isNow(next)
-      return { setAside: said['setAside'] }
+      return { setAside }
     },
   }
 }

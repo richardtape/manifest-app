@@ -1,7 +1,7 @@
 import type { Builder } from '../builders/builder.js'
 import { OURS_FOR_EVERYBODY, type BuilderChoice } from '../builders/choice.js'
 import { builderNamed } from '../builders/index.js'
-import type { Store } from '../store/db.js'
+import type { Conversation, Store } from '../store/db.js'
 import type { Rounding } from './round/context.js'
 import type { Live } from './round/live.js'
 
@@ -19,25 +19,34 @@ const aloud: Log = (line) => console.warn(line)
 /** Never the error itself: nobody has said that it holds nothing of the person's. */
 const why = (error: unknown) => (error instanceof Error ? error.name : 'unknown')
 
-/** For a round: its place goes when its work is over for good. Nobody waits for that. */
+/** For a round: its place goes when its work is over for good, done or set aside. Nobody waits for that. */
 export function placesOver(r: Rounding, log = aloud) {
   const { store } = r.deps
+  const named = r.deps.builderNamed ?? builderNamed
+
+  /** `deleted`: with its app, so there is no row to say what is there. */
+  function letGo(id: string, { places }: Builder, deleted: boolean) {
+    if (places === undefined) return
+    const place = store.getRun(id)?.place ?? null
+    if (!deleted && (place === null || places.unsaved(place))) return
+    void places
+      .down(id)
+      .then(() => store.forgetPlace(id))
+      .catch((error: unknown) =>
+        log(`The place of a finished run could not be taken away (${why(error)}).`),
+      )
+  }
   return {
+    /** A change that will not be built: there is no work under way on it. */
+    setAside(conversation: Conversation) {
+      const run = store.latestRun(conversation.id)
+      if (run !== undefined) letGo(run.id, named(run.builder), false)
+    },
     placeOver(live: Live) {
       const { id, status } = live.run
       // Its app was deleted: there is nothing left that its work could be for, nor a row of it.
       const deleted = r.gone(live)
-      if (!deleted && status !== 'done') return
-      const { places } = r.builderOf(live)
-      if (places === undefined) return
-      const place = store.getRun(id)?.place ?? null
-      if (!deleted && (place === null || places.unsaved(place))) return
-      void places
-        .down(id)
-        .then(() => store.forgetPlace(id))
-        .catch((error: unknown) =>
-          log(`The place of a finished run could not be taken away (${why(error)}).`),
-        )
+      if (deleted || status === 'done') letGo(id, r.builderOf(live), deleted)
     },
   }
 }

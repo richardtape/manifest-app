@@ -31,9 +31,7 @@ const ask = `curl -s -m 20 -H 'content-type: application/json' -d '{"model":"def
 
 beforeAll(async () => {
   gateway = await pretendGateway()
-  const from = Date.now()
   expect(await up()).toBe('new')
-  console.log(`up, new: ${Date.now() - from} ms`)
 }, 60_000)
 afterAll(async () => {
   await place.down(id)
@@ -290,7 +288,7 @@ describe('many legs', () => {
         const client = new MongoClient('mongodb://127.0.0.1:27017'); const its = client.db('app').collection('r')
         ${work} })().catch(() => process.exit(9))`,
     ]
-    const times: number[] = []
+    const before = log.length
     for (let n = 1; n <= 5; n += 1) {
       // It writes until everything stops: each number it says was taken by the database.
       const writer = place.run(
@@ -306,9 +304,7 @@ describe('many legs', () => {
       await vi.waitFor(() => expect(last).toBeGreaterThan(20), 10_000)
       await place.rest(id)
       await reading
-      const from = Date.now()
       expect(await up(`another-key-${n}`)).toBe('as-it-was')
-      times.push(Date.now() - from)
       const { lines } = await ran(
         place,
         id,
@@ -318,7 +314,8 @@ describe('many legs', () => {
       )
       expect(Number(lines[0])).toBeGreaterThanOrEqual(last + 1)
     }
-    console.log(`up, as it was: ${times.join(', ')} ms`)
+    // Five stops, each in the middle of its writing, and not one that our log takes for an unclean end.
+    expect(log.slice(before)).toEqual([])
     expect(
       (await sh(place, id, 'cat /home/agent/sessions/kept.jsonl; ls package-lock.json'))
         .lines,

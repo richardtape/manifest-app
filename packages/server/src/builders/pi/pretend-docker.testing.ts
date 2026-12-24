@@ -20,7 +20,13 @@ interface Kept {
 export function pretendDocker(fail: (args: string[]) => Said | null = () => null) {
   const asked: { args: string[]; input?: string }[] = []
   const containers = new Map<string, Kept>()
-  const proxies: { args: string[]; written: string; line(text: string): void }[] = []
+  const proxies: {
+    args: string[]
+    written: string
+    /** What it said on its standard error. */
+    why: string
+    line(text: string): void
+  }[] = []
   /** Programs run in the agent, by their arguments, and how to end each. */
   const programs: {
     args: string[]
@@ -134,18 +140,22 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
         close(code)
       }
       const written: string[] = []
+      let why = () => ''
       if (args[0] === 'run') {
         add(args)
-        proxies.push({
+        const one = {
           args,
+          why: '',
           get written() {
             return written.join('')
           },
-          line(text) {
+          line(text: string) {
             waiting.push(Buffer.from(`${text}\n`))
             wake()
           },
-        })
+        }
+        proxies.push(one)
+        why = () => one.why
       } else {
         const one = {
           args,
@@ -168,6 +178,7 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
           }
         })(),
         gone,
+        why: () => why(),
         end: () => void written.push('<end>'),
         kill: () => finish(null),
       }

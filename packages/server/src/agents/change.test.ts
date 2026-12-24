@@ -1102,6 +1102,13 @@ describe('a change for a builder that wants no detail', () => {
   it.each([
     ['on a plan that has one', { current: { ...CURRENT, detail: OLD } }],
     ['on an app with no plan written down', { current: null, currentText: '' }],
+    [
+      'on a plan somebody edited by hand, shown as it is written',
+      {
+        current: null,
+        currentText: `# Mine\n\nWeeks, a page each.\n\n## In detail\n\n${OLD}\n\n## More\n\nx\n`,
+      },
+    ],
   ])('%s: it is neither shown nor asked for, and not marked', async (_, over) => {
     const model = scripted({ change: [SHORT] })
     const change = await writeChange(model, {
@@ -1116,5 +1123,15 @@ describe('a change for a builder that wants no detail', () => {
     const [system, user] = model.calls[0]!.messages
     expect(system!.content).not.toMatch(/"detail"|in detail/i)
     expect(user!.content).not.toMatch(/"detail"|in detail|### Before/i)
+  })
+
+  it('the rest of a plan edited by hand is still shown; and for one that wants detail, all of it', async () => {
+    const edited = `# Mine\n\nWeeks, a page each.\n\n## In detail\n\n${OLD}\n`
+    const model = scripted({ change: [SHORT, ANSWER] })
+    const input = { ...INPUT, current: null, currentText: edited }
+    await writeChange(model, { ...input, wantsDetail: false })
+    await writeChange(model, input)
+    expect(model.calls[0]!.messages[1]!.content).toContain('Weeks, a page each.')
+    expect(model.calls[1]!.messages[1]!.content).toContain(edited)
   })
 })

@@ -607,6 +607,16 @@ describe('telling pi to stop', () => {
     await line(assistant('Done.'), SETTLED)
     expect(await ended).toEqual({ ...settled, last: 'Done.' })
   })
+  it('nor under pi when one both began and ended since', async () => {
+    const { prompt, abort, ok, line, end } = byHand({}, { patience: 50 })
+    const stopped = abort()
+    const ended = prompt('Go.')
+    await ok('prompt')
+    await line(assistant('Done.'), SETTLED)
+    expect(await ended).toEqual({ ...settled, last: 'Done.' })
+    await stopped
+    expect(end).not.toHaveBeenCalled()
+  })
   it('ends when the process goes', async () => {
     const { prompt, abort, ok, finish, end } = byHand()
     void prompt('Go.')

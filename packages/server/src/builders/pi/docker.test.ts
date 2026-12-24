@@ -49,6 +49,15 @@ describe('the docker command', () => {
     expect((await docker.ask(['much'])).why.length).toBeLessThanOrEqual(2_000)
   })
 
+  it('one that stays can say why it ended, as shortly; and nobody need read it', async () => {
+    const open = docker.open(['much'])
+    expect(await open.gone).toBe(0)
+    await expect.poll(() => open.why().length).toBe(2_000)
+    const said = docker.open(['say', 'a'])
+    await said.gone
+    await expect.poll(() => said.why()).toBe('why\n')
+  })
+
   it('stays open both ways, and may be written to after it went', async () => {
     const open = docker.open(['echo'])
     open.write('hello')

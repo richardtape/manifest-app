@@ -1,10 +1,12 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { filesRefused } from '../../build/checks/files.js'
 import { packagesRefused, pinnedIn } from '../../build/checks/packages.js'
 import type { Change } from '../../platform/source.js'
 import { aRun, docker, KEY, pretendGateway, sh, testPlace } from './docker.testing.js'
+import type { Place } from './place.js'
 import { workspace } from './workspace.js'
 
 const id = aRun()
@@ -190,13 +192,63 @@ describe('what is made to mislead us', () => {
     30_000,
   )
 
-  it('a pipe holds nobody up, and nothing of it comes to the laptop’s disk', async () => {
-    await does('mkfifo wait-for-me')
-    expect(await anew().changes()).toEqual([])
-    expect(existsSync('wait-for-me')).toBe(false)
-    expect(readdirSync(tmpdir()).filter((name) => name.includes('wait-for-me'))).toEqual(
-      [],
-    )
+  it('a pipe holds nobody up, and nothing of the workspace comes to the laptop’s disk', async () => {
+    // A folder of this test's alone for whatever our server would write by the way.
+    const was = process.env['TMPDIR']
+    const folder = mkdtempSync(join(tmpdir(), 'nothing-comes-here-'))
+    process.env['TMPDIR'] = folder
+    try {
+      expect(tmpdir()).toBe(folder)
+      await does('mkfifo wait-for-me && echo new > a.js')
+      const mine = anew()
+      const changes = await mine.changes()
+      expect(changes).toEqual([{ op: 'write', path: 'a.js', content: 'new\n' }])
+      await mine.landed(changes, TWO)
+      await mine.bringIn(files({ ...app, 'a.js': 'theirs\n' }), THREE)
+      expect(readdirSync(folder, { recursive: true })).toEqual([])
+      expect(existsSync('a.js')).toBe(false)
+    } finally {
+      if (was === undefined) delete process.env['TMPDIR']
+      else process.env['TMPDIR'] = was
+      rmSync(folder, { recursive: true })
+    }
+  })
+
+  it('a merge that stopped as our server died, and then another commit: the first is finished, once', async () => {
+    const at = (line: string, last = 'six') =>
+      `${line}\ntwo\nthree\nfour\nfive\n${last}\n`
+    await does(`sed -i 's/^one$/ours/' server.js`)
+    // Our server dies as it is about to do what it has recorded.
+    const dying: Place = {
+      ...place,
+      run(run, command) {
+        if (command.includes('apply')) throw new Error('our server died')
+        return place.run(run, command)
+      },
+    }
+    const next = { ...app, 'server.js': at('theirs') }
+    await expect(workspace(dying, id).bringIn(files(next), TWO)).rejects.toThrow('died')
+    const later = { ...app, 'server.js': at('theirs', 'SIX') }
+    expect(await anew().bringIn(files(later), THREE)).toEqual({ overlaps: ['server.js'] })
+    expect(await anew().base()).toBe(THREE)
+    expect(await does('grep -c "^<<<<<<<" server.js; tail -1 server.js')).toEqual([
+      '1',
+      'SIX',
+    ])
+  })
+
+  it('the agreed plan taken twice, as after our server died before it heard: it answers the same', async () => {
+    await does('echo mine > docs/plan.md')
+    const dying: Place = {
+      ...place,
+      async put(run, given) {
+        if (given.some(({ path }) => path === '/job/app')) throw new Error('died')
+        await place.put(run, given)
+      },
+    }
+    await expect(workspace(dying, id).agreed('# New\n', TWO)).rejects.toThrow('died')
+    expect(await does('cat docs/plan.md')).toEqual(['# New'])
+    expect(await anew().agreed('# New\n', TWO)).toEqual({ setAside: true })
   })
 
   it('/job is not pi’s to change, nor the kit', async () => {

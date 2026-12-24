@@ -214,9 +214,28 @@ describe('a package is added with its lockfile', () => {
       'express',
     ],
     ['overridden', added({ overrides: { express: '5.1.0' } }), 'express'],
+    [
+      'overridden at the version it has',
+      added({ overrides: { 'express@4.22.3': '5.1.0' } }),
+      'express',
+    ],
+    [
+      'overridden at a range, by "."',
+      added({ overrides: { 'express@^4': { '.': '5.1.0' } } }),
+      'express',
+    ],
     ['overridden by "."', added({ overrides: { express: { '.': '5.1.0' } } }), 'express'],
   ])('a package the app came with, %s, is refused by name', (_, pkg, name) => {
     expect(refused(pkg)).toContain(`${name} came with the app`)
+  })
+
+  it('an override of another package, or of what a pinned one depends on, is none of the pinned', () => {
+    for (const overrides of [
+      { '@xmldom/xmldom@0.8.1': '0.8.15' },
+      { 'express@4.22.3': { qs: '6.13.0' } },
+      { 'express-more@1.0.0': '1.0.1' },
+    ])
+      expect(refused(added({ overrides })) ?? '').not.toContain('came with the app')
   })
 
   it('pinned are the skeleton’s, and each piece of ours the app has', () => {

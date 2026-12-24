@@ -13,7 +13,7 @@ import {
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/rounds.js'
 import type { Builder } from '../builders/builder.js'
-import { builderFor, OURS_FOR_EVERYBODY } from '../builders/choice.js'
+import { builderOfPerson } from '../builders/choice.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
@@ -186,8 +186,7 @@ export function registerPlan(
    * it. The builder itself is taken when the round begins, and may be another by then.
    */
   const wantsDetail = ({ personId }: Conversation) => {
-    const choice = config.builderChoice ?? OURS_FOR_EVERYBODY
-    const builder = builderNamed(builderFor(choice, store.personEmail(personId) ?? null))
+    const builder = builderNamed(builderOfPerson(store, personId, config.builderChoice))
     return builder.wantsDetail || (builder.name === 'pi' && config.piDetail === true)
   }
 

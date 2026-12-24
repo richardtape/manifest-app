@@ -180,16 +180,20 @@ export function desks(
       }
     }
 
+    const readAt = (path: string, commit: string) =>
+      from.file(token, projectId, path, commit)
+    async function bytesAt(path: string, commit: string) {
+      const file = await from.file(token, projectId, path, commit, 'base64')
+      return 'content' in file ? { bytes: Buffer.from(file.content, 'base64') } : file
+    }
+
     const desk: Desk = {
       run: live.run.id,
       base: () => live.base,
       paths: () => live.paths,
       packageJson: () => live.packageJson,
-      read: (path) => from.file(token, projectId, path, live.base),
-      async bytes(path) {
-        const file = await from.file(token, projectId, path, live.base, 'base64')
-        return 'content' in file ? { bytes: Buffer.from(file.content, 'base64') } : file
-      },
+      read: (path) => readAt(path, live.base),
+      bytes: (path) => bytesAt(path, live.base),
 
       check: (changes, { line, account }, own) =>
         filesRefused(changes, { paths: live.paths }, live.packageJson, mayAddPackages) ??
@@ -202,6 +206,8 @@ export function desks(
 
       async save(changes, said) {
         const { message, line, account } = said
+        // All that is read for this save, and what it is made on, is one commit's.
+        const base = live.base
         if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
         // The message counts in the request's size, and only here do we have it.
@@ -215,13 +221,13 @@ export function desks(
         // Here and not in `check`, which cannot wait for the platform's answer.
         const owners = await ownersRefused(changes, {
           packageJson: live.packageJson,
-          staffFile: () => desk.read(STAFF_FILE),
+          staffFile: () => readAt(STAFF_FILE, base),
           instructor: () => desk.instructor(),
         })
         if (owners !== null) return { refused: owners, code: owners }
         // And what the app's lockfile has, which is the platform's to answer too.
         if (changes.some(({ path }) => path === LOCK_FILE)) {
-          const kept = await keptRefused(changes, () => desk.bytes(LOCK_FILE))
+          const kept = await keptRefused(changes, () => bytesAt(LOCK_FILE, base))
           if (kept !== null) return { refused: kept, code: kept }
           // Stopped while it was read. A commit of packages is not yet under way.
           if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
@@ -231,7 +237,7 @@ export function desks(
         let made: Committed
         try {
           made = await from.commit(token, projectId, {
-            baseCommit: live.base,
+            baseCommit: base,
             message,
             changes,
           })

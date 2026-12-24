@@ -6,9 +6,11 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
+  type PathLike,
 } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -109,5 +111,68 @@ describe('pi’s conversations', () => {
     expect(readFileSync(join(its, 'cut.jsonl'), 'utf8')).toBe(`${SESSION}{"type":"mess`)
     expect(readFileSync(join(its, 'shut.jsonl'), 'utf8')).toBe(SESSION)
     expect(existsSync(join(outside, 'theirs'))).toBe(true)
+  })
+
+  /** As the container dies at the nth move from here. */
+  const dies = (at: number) => {
+    let moves = 0
+    return (from: PathLike, to: PathLike) => {
+      moves += 1
+      if (moves === at) throw new Error('the container died')
+      renameSync(from, to)
+    }
+  }
+  it.each([1, 2, 3, 4])(
+    'come back when the container died at move %s of them, and died there again',
+    (n) => {
+      const its = join(home, 'sessions')
+      mkdirSync(its)
+      for (const name of ['a.jsonl', 'b.jsonl']) writeFileSync(join(its, name), SESSION)
+      for (let twice = 0; twice < 2; twice += 1)
+        expect(() => fresh({ ...at(), rename: dies(n) })).toThrow('died')
+      fresh(at())
+      expect(readdirSync(its).sort()).toEqual(['a.jsonl', 'b.jsonl'])
+      expect(readdirSync(home).sort()).toEqual(['.pi', 'sessions'])
+    },
+  )
+
+  it('one that pi has gone on with since is not put back as it was before', () => {
+    const its = join(home, 'sessions')
+    mkdirSync(its)
+    writeFileSync(join(its, 'a.jsonl'), SESSION)
+    // Set aside whole, and it died there; then the same name again.
+    expect(() => fresh({ ...at(), rename: dies(2) })).toThrow('died')
+    mkdirSync(its, { recursive: true })
+    writeFileSync(join(its, 'a.jsonl'), `${SESSION}{"type":"more"}\n`)
+    fresh(at())
+    expect(readFileSync(join(its, 'a.jsonl'), 'utf8')).toContain('more')
+  })
+
+  it('stay, and all else goes, when they are kept on another file system', () => {
+    const its = join(home, 'sessions')
+    mkdirSync(join(its, 'folder/deep'), { recursive: true })
+    writeFileSync(join(its, 'folder/deep/x'), 'x')
+    chmodSync(join(its, 'folder/deep'), 0)
+    writeFileSync(join(its, 'a.jsonl'), SESSION)
+    writeFileSync(join(its, 'none.jsonl'), 'hello\n')
+    symlinkSync(outside, join(its, 'link'))
+    execFileSync('mkfifo', [join(its, 'pipe')])
+    const inIts = (path: PathLike) => path.toString().startsWith(`${its}/`)
+    let crossed = 0
+    fresh({
+      ...at(),
+      rename(from, to) {
+        if (inIts(from) !== inIts(to)) {
+          crossed += 1
+          throw Object.assign(new Error('cross-device link'), { code: 'EXDEV' })
+        }
+        renameSync(from, to)
+      },
+    })
+    expect(crossed).toBeGreaterThan(1)
+    expect(readdirSync(its)).toEqual(['a.jsonl'])
+    expect(readFileSync(join(its, 'a.jsonl'), 'utf8')).toBe(SESSION)
+    expect(readdirSync(home).sort()).toEqual(['.pi', 'sessions'])
+    expect(readdirSync(outside)).toEqual(['kept'])
   })
 })

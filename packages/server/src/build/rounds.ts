@@ -57,6 +57,8 @@ export interface Rounds {
    * and carries on, as after any restart. Nothing is started without one.
    */
   withoutToken(conversation: Conversation): void
+  /** It was set aside, and nobody goes on with it: what its builder keeps for it outside goes now. */
+  setAside(conversation: Conversation): void
 }
 
 export interface RoundDeps {

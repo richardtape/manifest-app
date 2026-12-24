@@ -1,7 +1,7 @@
 import { publishRefusal, publishState } from '../../api/events.js'
 import type { BuildStep } from '../../api/progress.js'
 import { NO_DETAIL, type RoundSaid } from '../../api/round-state.js'
-import { builderFor, OURS_FOR_EVERYBODY } from '../../builders/choice.js'
+import { builderOfPerson } from '../../builders/choice.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Conversation, Run } from '../../store/db.js'
 import { desks } from '../desk.js'
@@ -52,7 +52,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { build } = buildStep(r, { signals: heardBy, failures: failing })
   const drafting = draftStep(r, { signals: heardBy, failures: failing })
   const { draft } = drafting
-  const { placeOver } = placesOver(r)
+  const { placeOver, setAside } = placesOver(r)
   const { answers } = answersStep(r, { failures: failing, draft: drafting })
   const { fromError, noLater, end } = legEnding(r, {
     signals: heardBy,
@@ -90,10 +90,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       store,
       conversation,
       status,
-      builderFor(
-        deps.choice ?? OURS_FOR_EVERYBODY,
-        store.personEmail(conversation.personId) ?? null,
-      ),
+      builderOfPerson(store, conversation.personId, deps.choice),
     )
 
   /** One leg of a round, as one piece of work: from a start, a Carry on, or an answer. */
@@ -361,6 +358,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
         store.setState(conversation.id, 'building')
       }
     },
+
+    setAside,
 
     withoutToken(conversation) {
       const saved = store.latestRun(conversation.id)

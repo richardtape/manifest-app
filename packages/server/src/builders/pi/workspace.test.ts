@@ -63,7 +63,7 @@ describe('which commit the workspace is on', () => {
     expect(did).toEqual([
       `put /job/files/# /job/apps/${OLD}.json`,
       `history.mjs begin ${OLD}`,
-      'put /job/app /job/merge.json',
+      'put /job/app /job/merge.json /job/taken.json',
     ])
     expect(files.get('/job/app')).toBe(OLD)
     expect(await mine.base()).toBe(OLD)
@@ -114,10 +114,52 @@ describe('somebody else’s commit', () => {
       // What will be done is kept before any of it is.
       'put /job/merge.json',
       `merge.mjs apply ${OLD} ${NEW}`,
-      'put /job/app /job/merge.json',
+      'put /job/app /job/merge.json /job/taken.json',
     ])
     expect(files.get('/job/merge.json')).toBe('null')
     expect(await mine.base()).toBe(NEW)
+  })
+
+  it('when another merge was under way as our server died, that one is finished first', async () => {
+    const THIRD = 'c'.repeat(40)
+    const files = { 'a.js': createHash('sha256').update('a').digest('hex') }
+    let under = true
+    const { did, it: mine } = pretendPlace((command) => {
+      const [from, to] = command.slice(-2)
+      if (command.includes('apply')) under = false
+      if (!command.includes('plan')) return ok(command)
+      return under && to === THIRD
+        ? { said: [{ unfinished: { commit: NEW, files } }] }
+        : { said: [{ ...recorded([]), from, to, overlaps: to === NEW ? ['a.js'] : [] }] }
+    })
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    did.length = 0
+    const told: string[][] = []
+    const said = await mine.bringIn(
+      [{ path: 'a.js', bytes: bytes('b') }],
+      THIRD,
+      (overlaps) => void told.push(overlaps),
+    )
+    expect(did.filter((one) => one.startsWith('merge.mjs'))).toEqual([
+      `merge.mjs plan ${OLD} ${THIRD}`,
+      `merge.mjs plan ${OLD} ${NEW}`,
+      `merge.mjs apply ${OLD} ${NEW}`,
+      `merge.mjs plan ${NEW} ${THIRD}`,
+      `merge.mjs apply ${NEW} ${THIRD}`,
+    ])
+    expect(told).toEqual([['a.js'], []])
+    expect(said).toEqual({ overlaps: ['a.js'] })
+    expect(await mine.base()).toBe(THIRD)
+  })
+
+  it('one that is said to be unfinished without end is not believed', async () => {
+    const { it: mine } = pretendPlace((command) =>
+      command.includes('plan')
+        ? { said: [{ unfinished: { commit: 'd'.repeat(40), files: {} } }] }
+        : ok(command),
+    )
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
   })
 
   it.each(['plan', 'apply'])(
@@ -205,7 +247,7 @@ describe('a commit of our own', () => {
     expect(did).toEqual([
       `put /job/files/# /job/apps/${NEW}.json`,
       `history.mjs base ${OLD} ${NEW}`,
-      'put /job/app /job/merge.json',
+      'put /job/app /job/merge.json /job/taken.json',
     ])
     expect(
       Object.keys(JSON.parse(files.get(`/job/apps/${NEW}.json`)!) as object),
@@ -216,16 +258,27 @@ describe('a commit of our own', () => {
   it.each([true, false])(
     'the plan is ours whole, and it is said whether pi’s own was set aside: %s',
     async (setAside) => {
+      const kept: unknown[] = []
       const {
         did,
         files,
         it: mine,
-      } = pretendPlace((command) =>
-        command.includes('take') ? { said: [{ setAside }] } : ok(command),
-      )
+      } = pretendPlace((command) => {
+        if (command.includes('take')) kept.push(JSON.parse(files.get('/job/taken.json')!))
+        return command.includes('aside') ? { said: [{ setAside }] } : ok(command)
+      })
       await mine.begin([{ path: 'docs/plan.md', bytes: bytes('old') }], OLD)
       expect(await mine.agreed('new', NEW)).toEqual({ setAside })
-      expect(did).toContain(`merge.mjs take ${OLD} ${NEW} docs/plan.md`)
+      // What is answered is kept before the file is changed: afterwards nobody could tell.
+      expect(did.slice(-5, -1)).toEqual([
+        `put /job/files/# /job/apps/${NEW}.json`,
+        `merge.mjs aside ${OLD} ${NEW} docs/plan.md`,
+        'put /job/taken.json',
+        `merge.mjs take ${OLD} ${NEW} docs/plan.md`,
+      ])
+      expect(kept).toEqual([{ from: OLD, to: NEW, setAside }])
+      // Done, it is forgotten: another from the same commits is not answered by it.
+      expect(files.get('/job/taken.json')).toBe('null')
       expect(files.get(`/job/apps/${NEW}.json`)).toContain(
         createHash('sha256').update('new').digest('hex'),
       )

@@ -258,7 +258,7 @@ export type Needs =
   | { kind: 'tries'; step: 'build' | 'draft'; servingBefore: boolean }
   /** Someone else changed the app three times while we worked. */
   | { kind: 'conflict' }
-  /** The piece of work's $2 is used: Carry on starts another session, if they say so. */
+  /** What the piece of work may cost, `capUsd`, is used: Carry on starts another session, if they say so. */
   | { kind: 'checkpoint'; capUsd: number; monthLeftUsd: number | null }
   /**
    * FE-36: the platform ended the session because the app's data rose to a level its model may

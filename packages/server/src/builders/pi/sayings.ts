@@ -25,7 +25,8 @@ export function partsOf(last: string | null): { account: string; cannot: string 
 
 /**
  * pi's words for the person, or ours. One that our check sends back is asked for once more, and then done
- * without: what pi says never stops the work. `ask` puts a question to pi and answers what it said, or null.
+ * without: what pi says never stops the work. `ask` puts a question to pi and answers what it said, or null, as when
+ * nobody would read the answer; `of` is which of the two it is about.
  */
 export async function sayingsOf(
   last: string | null,
@@ -37,7 +38,7 @@ export async function sayingsOf(
     kind: Job['kind']
     /** The last line of pi's they were shown; null when there was none. */
     shown: () => string | null
-    ask: (question: string) => Promise<string | null>
+    ask: (question: string, of: 'account' | 'cannot') => Promise<string | null>
   },
 ): Promise<Sayings> {
   const first = partsOf(last)
@@ -46,14 +47,14 @@ export async function sayingsOf(
   let account = first.account
   const why = saidRefused('account', account)
   if (why !== null) {
-    account = partsOf(await ask(sayAgain(why, MOST.account))).account
+    account = partsOf(await ask(sayAgain(why, MOST.account), 'account')).account
     if (saidRefused('account', account) !== null) account = shown() ?? ourOwn
   }
 
   let { cannot } = first
   const whyNot = cannot === null ? null : saidRefused('cannot', cannot)
   if (whyNot !== null) {
-    const again = await ask(sayCannotAgain(whyNot, MOST.cannot))
+    const again = await ask(sayCannotAgain(whyNot, MOST.cannot), 'cannot')
     const its = partsOf(again)
     cannot = its.cannot ?? its.account
     if (saidRefused('cannot', cannot) !== null) cannot = null

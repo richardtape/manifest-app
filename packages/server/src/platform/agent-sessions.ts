@@ -19,7 +19,7 @@ export interface AgentSessions {
   ): Promise<{ monthlyUsd: number; remainingUsd: number | null; resetsAt: string | null }>
   /**
    * One `Idempotency-Key` per start. The key is in this answer and never again. F3's round
-   * states its cap and its clock (Decision 9: $2 and 240 minutes, both taken as sent, M1);
+   * states its cap and its clock (its builder's own, `Builder.limits`, both taken as sent, M1);
    * F2's plan step states neither and takes the platform's.
    */
   start(

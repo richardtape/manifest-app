@@ -54,3 +54,10 @@ export function builderFor(choice: BuilderChoice, email: string | null): string 
   const key = email?.toLowerCase() ?? ''
   return Object.hasOwn(choice.people, key) ? choice.people[key]! : choice.everybody
 }
+
+/** The same, by who they are. `choice`: ours for everybody, unless the setting is given. */
+export const builderOfPerson = (
+  store: { personEmail(personId: string): string | undefined },
+  personId: string,
+  choice: BuilderChoice = OURS_FOR_EVERYBODY,
+): string => builderFor(choice, store.personEmail(personId) ?? null)

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { MOST_BYTES } from '../../build/checks/files.js'
 import { LOCK_FILE, PACKAGE_FILE } from '../../platform/optional.js'
 import type { Change } from '../../platform/source.js'
-import { npmsOwn } from './kit/mirror.mjs'
+import { MIRROR, npmsOwn } from './kit/mirror.mjs'
 
 /**
  * WHAT COMES OUT OF THE WORKSPACE, READ AS A STRANGER'S WORD. A program of our image says what is there
@@ -44,6 +44,10 @@ const neverOurs = (path: string) =>
 const oddName = (path: string) =>
   /[\x00-\x1f\x7f\\]/.test(path) ||
   path.split('/').some((part) => part === '' || part === '.' || part === '..')
+
+/** `a/b/c.js`: `a`, `a/b` and itself. */
+const withFolders = (path: string) =>
+  path.split('/').map((_, n, parts) => parts.slice(0, n + 1).join('/'))
 
 const KINDS: Record<string, string> = {
   link: 'is a link, and a link cannot be saved: put the file itself there',
@@ -91,16 +95,22 @@ const broken = () => new Error('pi’s workspace could not be read')
 
 /**
  * What changed, by path, against `base`: the app's files, each by its hash. Throws `Unsendable` for what no
- * commit can hold, once all of it is read; what a commit may not hold, the desk refuses as ever.
+ * commit can hold, once all of it is read; what a commit may not hold, the desk refuses as ever. `mirror`: where
+ * npm installs from in there.
  */
 export async function changesIn(
   lines: AsyncIterable<string>,
   base: Readonly<Record<string, string>>,
+  mirror = MIRROR,
 ): Promise<Change[]> {
   const has = (path: string) => Object.hasOwn(base, path)
+  /** The app's own folders, and its files. */
+  const had = new Set(Object.keys(base).flatMap(withFolders))
   const seen = new Set<string>()
-  /** Each path by how a laptop that does not tell cases apart would read it. */
-  const alike = new Map<string, string>()
+  /** Each path, and each folder, by how a laptop that does not tell cases apart would read it. */
+  const alike = new Map<string, Set<string>>()
+  /** Those said to be two of one: what is in them differs for the same reason, and is not said again. */
+  const told = new Set<string>()
   const changed = new Map<string, Buffer>()
   const wrong: string[] = []
   let packageJson: Buffer | null = null
@@ -109,7 +119,7 @@ export async function changesIn(
   let ended = false
 
   function take(path: string, bytes: Buffer) {
-    if (path === LOCK_FILE) bytes = Buffer.from(npmsOwn(bytes.toString('utf8')))
+    if (path === LOCK_FILE) bytes = Buffer.from(npmsOwn(bytes.toString('utf8'), mirror))
     if (path === PACKAGE_FILE) packageJson = bytes
     if (has(path) && hashOf(bytes) === base[path]) return
     held += bytes.length
@@ -152,13 +162,21 @@ export async function changesIn(
       wrong.push(`${said(path)} ${KINDS['name']}`)
       continue
     }
-    const fold = path.normalize('NFC').toLowerCase()
-    const twin = alike.get(fold)
-    if (twin !== undefined && !(has(path) && has(twin)))
+    for (const one of withFolders(path)) {
+      const fold = one.normalize('NFC').toLowerCase()
+      if (told.has(fold)) break
+      const others = alike.get(fold) ?? new Set()
+      alike.set(fold, others)
+      if (others.has(one)) continue
+      const twin = [...others].find((other) => !(had.has(one) && had.has(other)))
+      others.add(one)
+      if (twin === undefined) continue
       wrong.push(
-        `${said(path)} and ${said(twin)} differ only in capital letters: keep one`,
+        `${said(one)} and ${said(twin)} differ only in capital letters: keep one`,
       )
-    alike.set(fold, path)
+      told.add(fold)
+      break
+    }
     if (typeof size === 'number') {
       wrong.push(
         `${said(path)} is ${size} bytes, and a file may be at most ${MOST_BYTES}: make it smaller, or take it out of the app`,

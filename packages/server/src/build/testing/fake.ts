@@ -349,6 +349,14 @@ export function harness(options: Options, file?: string, store0?: Store) {
     },
   })
 
+  // One that waits for our models tries again by a timer, which must not find the store closed.
+  cleanups.push(() => {
+    for (const { conversationId } of store.runsIn(['needs-you'])) {
+      const conversation = store.conversationById(conversationId)
+      if (conversation !== undefined) rounds.stop(conversation)
+    }
+  })
+
   return {
     store,
     hub,

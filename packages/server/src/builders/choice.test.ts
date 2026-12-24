@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { builderFor, choiceFrom } from './choice.js'
+import { builderFor, builderOfPerson, choiceFrom } from './choice.js'
 
 /** What `choiceFrom` threw, in its own words. */
 function refusal(env: NodeJS.ProcessEnv): string {
@@ -12,6 +12,16 @@ function refusal(env: NodeJS.ProcessEnv): string {
 }
 
 describe('which builder makes a person’s apps', () => {
+  it('is found by who they are: ours when nothing is set, or when we do not know their email', () => {
+    const store = {
+      personEmail: (id: string) => (id === 'alice' ? 'Alice@ubc.ca' : undefined),
+    }
+    const choice = { everybody: 'ours', people: { 'alice@ubc.ca': 'pi' } }
+    expect(builderOfPerson(store, 'alice', choice)).toBe('pi')
+    expect(builderOfPerson(store, 'bob', choice)).toBe('ours')
+    expect(builderOfPerson(store, 'alice')).toBe('ours')
+  })
+
   it('is ours for everybody, with nothing set', () => {
     for (const env of [
       {},

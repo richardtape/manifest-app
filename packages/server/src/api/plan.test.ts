@@ -260,6 +260,7 @@ async function setUp(
       })
     },
     carryOn: () => undefined,
+    setAside: () => undefined,
     withoutToken: () => undefined,
     message: () => undefined,
     answer: () => 'unknown',

@@ -11,41 +11,83 @@ import {
   chmodSync,
   closeSync,
   constants,
+  copyFileSync,
   cpSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,
+  readlinkSync,
   readSync,
   renameSync,
   rmSync,
+  symlinkSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const ASIDE = '.mfa-pi-aside-'
+/** Where pi's conversations are until they are back: what an earlier start left here is theirs still. */
+const TALKS = '.mfa-pi-talks-'
+const OURS = '.mfa-pi-'
 const MOST_BEGINNING = 64 * 1024
 
 const at = (path) => lstatSync(path, { throwIfNoEntry: false })
+/** By its bytes: a name pi gave need not be text. */
+const within = (folder) =>
+  readdirSync(folder, { encoding: 'buffer' }).map((name) => [
+    name,
+    Buffer.concat([Buffer.from(folder), Buffer.from('/'), name]),
+  ])
+
+/** All of it, and nothing that a link leads to. A pipe or a socket holds nothing, and is left behind. */
+function copy(from, to) {
+  const is = at(from)
+  if (is.isSymbolicLink()) symlinkSync(readlinkSync(from, { encoding: 'buffer' }), to)
+  else if (is.isDirectory()) {
+    chmodSync(from, 0o700)
+    mkdirSync(to)
+    for (const [name, child] of within(from))
+      copy(child, Buffer.concat([Buffer.from(to), Buffer.from('/'), name]))
+  } else if (is.isFile()) {
+    chmodSync(from, 0o600)
+    copyFileSync(from, to)
+  }
+}
+
+/**
+ * Moved by its name. Between two file systems it is copied beside its new place first, and then given its name, so
+ * that a stop in the middle leaves the old one, and never half of a new one under that name.
+ */
+function move(from, to, rename) {
+  try {
+    rename(from, to)
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error
+    const half = join(dirname(to.toString()), `${OURS}half`)
+    remove(half)
+    copy(from, half)
+    if (at(half) !== undefined) rename(half, to)
+    remove(from)
+  }
+}
 
 /**
  * What is at a path moved, never what a link leads to; of a folder, what is in it, since Docker cannot move one
  * that came with the image. Answers where it is now, or null when there was nothing.
  */
-function moved(path, aside) {
+function moved(path, aside, rename) {
   const is = at(path)
   if (is === undefined) return null
   const to = join(aside, 'it')
-  if (!is.isDirectory()) renameSync(path, to)
+  if (!is.isDirectory()) move(path, to, rename)
   else {
     chmodSync(path, 0o755)
     mkdirSync(to)
-    // By its bytes: a name pi gave need not be text.
-    for (const name of readdirSync(path, { encoding: 'buffer' })) {
-      const child = Buffer.concat([Buffer.from(`${path}/`), name])
+    for (const [name, child] of within(path)) {
       // A shut folder cannot be moved to another: its own entry for the one above it is written.
       if (at(child)?.isDirectory()) chmodSync(child, 0o700)
-      renameSync(child, Buffer.concat([Buffer.from(`${to}/`), name]))
+      move(child, Buffer.concat([Buffer.from(`${to}/`), name]), rename)
     }
   }
   return to
@@ -55,7 +97,7 @@ function moved(path, aside) {
 function open(path) {
   if (!at(path)?.isDirectory()) return
   chmodSync(path, 0o700)
-  for (const name of readdirSync(path)) open(join(path, name))
+  for (const [, child] of within(path)) open(child)
 }
 
 /** As far as it can be. What cannot is out of the way, and is tried again the next time. */
@@ -63,7 +105,7 @@ function remove(path) {
   try {
     open(path)
   } catch {
-    // A name that is no text, or a path too long to say.
+    // A path too long to say.
   }
   try {
     rmSync(path, { recursive: true, force: true })
@@ -90,31 +132,51 @@ function isConversation(path) {
   }
 }
 
+/** The conversations in a folder of ours, by their names; none in what is no folder, or cannot be opened. */
+function conversationsIn(folder) {
+  try {
+    if (!at(folder)?.isDirectory()) return []
+    chmodSync(folder, 0o700)
+    return readdirSync(folder).filter(
+      (name) => !name.startsWith(OURS) && isConversation(join(folder, name)),
+    )
+  } catch {
+    return []
+  }
+}
+
 export function fresh({
   home = '/home/agent',
   kit = '/opt/manifest-pi/agent',
   workspace = '/workspace',
+  rename = renameSync,
 } = {}) {
   // Neither can be anything but a folder: what each is in is root's. But pi may have shut them.
   chmodSync(home, 0o755)
   chmodSync(workspace, 0o755)
-  for (const name of readdirSync(home))
-    if (name.startsWith(ASIDE)) remove(join(home, name))
+  const left = (which) =>
+    readdirSync(home)
+      .filter((name) => name.startsWith(which))
+      .map((name) => join(home, name))
+  for (const one of left(ASIDE)) remove(one)
 
   const settings = mkdtempSync(join(home, ASIDE))
-  moved(join(home, '.pi'), settings)
+  moved(join(home, '.pi'), settings, rename)
   cpSync(kit, join(home, '.pi/agent'), { recursive: true })
 
-  const conversations = mkdtempSync(join(home, ASIDE))
-  const old = moved(join(home, 'sessions'), conversations)
-  mkdirSync(join(home, 'sessions'), { recursive: true })
-  if (old !== null && at(old).isDirectory())
-    for (const name of readdirSync(old))
-      if (isConversation(join(old, name)))
-        renameSync(join(old, name), join(home, 'sessions', name))
+  // The container may have died here before, with them set aside: none of those goes before they are all back.
+  const sessions = join(home, 'sessions')
+  const before = left(TALKS)
+  const now = mkdtempSync(join(home, TALKS))
+  moved(sessions, now, rename)
+  mkdirSync(sessions, { recursive: true })
+  // Those of now first: one of the same name from before is the older.
+  for (const aside of [now, ...before])
+    for (const name of conversationsIn(join(aside, 'it')))
+      if (at(join(sessions, name)) === undefined)
+        move(join(aside, 'it', name), join(sessions, name), rename)
 
-  remove(settings)
-  remove(conversations)
+  for (const one of [settings, now, ...before]) remove(one)
 }
 
 if (import.meta.main) fresh()

@@ -75,14 +75,22 @@ function versionsRefused(pkg: Data): string | null {
     : overrideRefused(pkg['overrides'], 'overrides')
 }
 
+/** The package an override is of: `express@4.22.3` is `express`, at that version alone. */
+const packageOf = (key: string) => key.replace(/(?!^)@.*$/, '')
+
 /** A pinned package the app had, at the same version and in the same places as before. */
 function pinnedRefused(before: Data, after: Data, pinned: string[]): string | null {
   const given = (pkg: Data, name: string) => {
-    const override = dataIn(pkg['overrides'])[name]
+    // An object under the name is about what it depends on; only "." is about itself.
+    const overrides = Object.entries(dataIn(pkg['overrides'])).flatMap(([key, its]) => {
+      const own = isData(its) ? its['.'] : its
+      return packageOf(key) === name && own !== undefined
+        ? [[key, JSON.stringify(own)]]
+        : []
+    })
     return JSON.stringify([
       ...SECTIONS.map((section) => dataIn(pkg[section])[name] ?? null),
-      // An object under the name is about what it depends on; only "." is about itself.
-      (isData(override) ? override['.'] : override) ?? null,
+      ...overrides.sort(([one], [other]) => (one! < other! ? -1 : 1)),
     ])
   }
   const had = dataIn(before['dependencies'])

@@ -26,6 +26,7 @@ import {
   tooLong,
   type Row,
   WHO_GETS_IN_IS,
+  withoutItsDetail,
 } from './plan.js'
 import {
   applyChanges,
@@ -232,6 +233,7 @@ function withoutDetail(input: ChangeInput): ChangeInput {
   return {
     ...input,
     current: input.current === null ? null : short(input.current),
+    currentText: withoutItsDetail(input.currentText),
     ...(input.previous === undefined ? {} : { previous: short(input.previous) }),
   }
 }

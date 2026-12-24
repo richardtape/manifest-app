@@ -43,7 +43,9 @@ export function endWork(
       change: pieceOf(store, conversation.id).change,
       ...stopped,
     } satisfies SetAside)
-    return store.setState(conversation.id, 'set-aside')
+    const now = store.setState(conversation.id, 'set-aside')
+    rounds.setAside(now)
+    return now
   }
   if (conversation.state === 'waiting') {
     const roundStopped = store.latestRun(conversation.id)?.status === 'stopped'

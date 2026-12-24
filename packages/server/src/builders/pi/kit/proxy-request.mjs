@@ -119,15 +119,42 @@ function message(one) {
 
 /** A schema may point into itself, `#…`, and nowhere else: we do not know who would fetch it. */
 const POINTS = ['$ref', '$dynamicRef', '$recursiveRef']
+/** What it gives as data: a `$ref` in there is a property's name, and points nowhere. */
+const DATA = ['examples', 'default', 'const']
+/** Under these each key is a name somebody chose, `default` too, and what it holds is a schema. */
+const NAMES = [
+  ...['properties', 'patternProperties', 'dependentSchemas'],
+  ...['$defs', 'definitions'],
+]
+/** To the whole schema, or to one of its definitions: never into data. */
+const PLAIN = /^#(?:\/(?:\$defs|definitions)\/[^/]+)?$/
 function isSchema(value) {
-  const inside = (its) =>
+  if (!isObject(value)) return false
+  let plain = true
+  let hasData = []
+  const inside = (its, areNames = false) =>
     typeof its !== 'object' ||
     its === null ||
-    Object.entries(its).every(
-      ([name, held]) =>
-        !(POINTS.includes(name) && isText(held) && !held.startsWith('#')) && inside(held),
-    )
-  return isObject(value) && inside(value)
+    Object.entries(its).every(([name, held]) => {
+      if (POINTS.includes(name) && isText(held)) {
+        plain &&= PLAIN.test(held)
+        return held.startsWith('#')
+      }
+      if (areNames) return inside(held)
+      if (DATA.includes(name)) {
+        hasData.push(held)
+        return true
+      }
+      return inside(held, NAMES.includes(name))
+    })
+  if (!inside(value)) return false
+  // One that points elsewhere in itself may point into its data, which is then a schema like the rest.
+  while (!plain && hasData.length > 0) {
+    const data = hasData
+    hasData = []
+    if (!data.every((its) => inside(its))) return false
+  }
+  return true
 }
 
 /** Only ever a function pi or the app runs: other kinds the gateway runs itself. */

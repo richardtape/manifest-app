@@ -90,6 +90,40 @@ describe('pi, as one of our builders', () => {
     expect(its.started()).toBe(2)
   })
 
+  it('its place is given back as soon as it is done, while the app is built; and the next go brings it up again', async () => {
+    const { h, its, reaches, run, conversation } = await piRound(
+      [made(), made('<h1>Two</h1>\n')],
+      { autoBuild: false, files: { 'docs/plan.md': TREE_PLAN } },
+    )
+    await until(
+      () => h.started.length === 1,
+      () => h.did,
+      30_000,
+    )
+    expect(its.did.filter((one) => /^(up|rest|down)/.test(one))).toEqual([
+      `up ${run()}`,
+      `rest ${run()}`,
+    ])
+    h.rounds.message(conversation, 'And a word count.')
+    h.emit('build.succeeded', { buildId: 'build-1' })
+    await until(
+      () => h.started.length === 2,
+      () => its.did,
+      30_000,
+    )
+    h.emit('build.succeeded', { buildId: 'build-2' })
+    await reaches('done')
+    await until(
+      () => its.did.at(-1) === `down ${run()}`,
+      () => its.did,
+    )
+    // Once for each go: what rests already is not stopped again as the leg closes.
+    expect(its.did.filter((one) => /^(up|rest|down)/.test(one))).toEqual([
+      ...[`up ${run()}`, `rest ${run()}`, `up ${run()}`, `rest ${run()}`],
+      `down ${run()}`,
+    ])
+  })
+
   it('goes on in one conversation from one go to the next', async () => {
     const { h, id, its, reaches, run, conversation } = await piRound(
       [made(), made('<h1>Two</h1>\n')],

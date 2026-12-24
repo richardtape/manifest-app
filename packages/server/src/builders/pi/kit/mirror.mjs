@@ -1,4 +1,7 @@
-/** The platform's own npm mirror, which pi installs from: the image's NPM_CONFIG_REGISTRY, to the letter. */
+/**
+ * The platform's own npm mirror, which pi installs from: the image's NPM_CONFIG_REGISTRY, to the letter. Another
+ * place to run pi has another, and says which (`Place.mirror`, builders/pi/place.ts).
+ */
 export const MIRROR = 'http://host.docker.internal:7108/'
 const NPM = 'https://registry.npmjs.org/'
 
@@ -26,9 +29,10 @@ function isAnAddress(path) {
  * letters change: all else stays as npm wrote it. What is no JSON is left as it is.
  *
  * @param {string} text
+ * @param {string} mirror where whoever wrote it installs from, with its last `/`
  */
-export function npmsOwn(text) {
-  if (!text.includes(MIRROR)) return text
+export function npmsOwn(text, mirror = MIRROR) {
+  if (!text.includes(mirror)) return text
   try {
     JSON.parse(text)
   } catch {
@@ -52,9 +56,9 @@ export function npmsOwn(text) {
     } else if (token === ',') isKey = path.at(-1) !== null
     else if (token === ':') isKey = false
     else if (isKey) path[path.length - 1] = JSON.parse(token)
-    else if (token.startsWith(`"${MIRROR}`) && isAnAddress(path)) {
+    else if (token.startsWith(`"${mirror}`) && isAnAddress(path)) {
       done += text.slice(from, index + 1) + NPM
-      from = index + 1 + MIRROR.length
+      from = index + 1 + mirror.length
     }
   }
   return done + text.slice(from)

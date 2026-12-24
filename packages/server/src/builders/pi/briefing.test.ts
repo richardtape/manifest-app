@@ -197,7 +197,7 @@ The app already works, and people use it. This is the work to do:
 
 > Also show the pages to read.
 
-It alters these lines of the list, which now read:
+It changes or adds these lines of the list, which now read:
 
 - S1. See the chapter for this week, and its pages.
 
@@ -218,6 +218,30 @@ ${WHO}`)
     expect(brief.split('Also show the pages to read.')).toHaveLength(2)
     expect(brief).toContain('> Also show the pages to read.\n\n> And in bold.\n')
     expect(brief).toContain('\nIt alters no line of the list.\n')
+  })
+
+  it('to an app that has no list says what of the plan it alters, in the change’s own words', () => {
+    const parts = [
+      'What students see: The chapter\nand its pages.',
+      'What it keeps: The pages of each week.',
+    ]
+    const brief = briefOf(
+      job({ kind: 'change', list: [], change: change({ lines: [], parts }) }),
+      STAFF,
+    )
+    expect(brief).toContain(`
+It changes these parts of what we agreed, which now read:
+
+> What students see: The chapter
+> and its pages.
+
+> What it keeps: The pages of each week.
+`)
+    expect(brief).not.toContain('of the list')
+    // With a list, its lines say it, and the parts would only say it again.
+    expect(briefOf(job({ kind: 'change', change: change() }), STAFF)).not.toContain(
+      'its pages.\n\n> ',
+    )
   })
 
   it('names the detail of a person it stops asking UBC for', () => {

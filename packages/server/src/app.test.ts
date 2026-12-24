@@ -74,6 +74,15 @@ const json = async (response: Response) =>
   [response.status, await response.json()] as const
 
 describe('readConfig', () => {
+  it('takes MANIFEST_APP_PI_DETAIL as nothing, 0 or 1, and refuses anything else', () => {
+    const detail = (value: string) =>
+      readConfig({ MANIFEST_APP_PI_DETAIL: value }).piDetail
+    expect(detail('1')).toBe(true)
+    for (const no of ['', ' ', '0']) expect(detail(no)).toBeUndefined()
+    for (const odd of ['true', 'yes', '2'])
+      expect(() => detail(odd)).toThrow('MANIFEST_APP_PI_DETAIL is 1, or 0')
+  })
+
   it('is edge by default, served at the app origin, asking the control plane on the host', () => {
     expect(readConfig({})).toEqual({
       mode: 'edge',
@@ -240,6 +249,7 @@ function bootRounds(said: unknown[]): Rounds {
   return {
     start: () => undefined,
     carryOn: () => undefined,
+    setAside: () => undefined,
     withoutToken: (conversation) =>
       void said.push(`without a token: ${conversation.title}`),
     message: () => undefined,

@@ -16,7 +16,7 @@ import { cleanups } from '../../build/testing/fixtures.js'
 import { ModelError } from '../../model/client.js'
 import type { ModelHeard } from '../builder.js'
 import { listing } from './kit/files.mjs'
-import { apply, plan, take } from './kit/merge.mjs'
+import { apply, aside, plan, take, unfinished } from './kit/merge.mjs'
 import type { Place } from './place.js'
 import { pretendPi, type PretendPi } from './pretend-pi.testing.js'
 import type { Pipe } from './rpc.js'
@@ -169,6 +169,8 @@ export function pretendPlace(turns: Step[][] = []) {
       case 'history.mjs base':
         return
       case 'merge.mjs plan': {
+        const first = unfinished(one!, other!, where)
+        if (first !== null) return void (yield { unfinished: first })
         const { record, bytes } = plan(one!, other!, where)
         for (const its of bytes)
           yield { hash: its.hash, bytes: its.bytes.toString('base64') }
@@ -176,6 +178,8 @@ export function pretendPlace(turns: Step[][] = []) {
       }
       case 'merge.mjs apply':
         return void apply(one!, other!, where)
+      case 'merge.mjs aside':
+        return void (yield { setAside: aside(one!, other!, path!, where) })
       case 'merge.mjs take':
         return void (yield take(one!, other!, path!, where))
     }

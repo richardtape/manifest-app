@@ -63,7 +63,7 @@ export interface Config {
   builderChoice?: BuilderChoice
   /**
    * `MANIFEST_APP_PI_DETAIL=1`: the planner writes the long half of a plan for pi too, though pi does
-   * not want it, for the one app made to compare.
+   * not want it, for the one app made to compare. Anything but 1, 0 or nothing is refused.
    */
   piDetail?: boolean
 }
@@ -84,6 +84,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error(`MANIFEST_APP_MODE is 'mock' or 'edge', never '${mode}'`)
   const builderChoice = choiceFrom(env)
   const chosen = env['MANIFEST_APP_BUILDER'] ?? env['MANIFEST_APP_BUILDER_PEOPLE']
+  const detail = env['MANIFEST_APP_PI_DETAIL']?.trim() ?? ''
+  if (!['', '0', '1'].includes(detail))
+    throw new Error('MANIFEST_APP_PI_DETAIL is 1, or 0 as when it is not set')
   const teamEmail = env['MANIFEST_APP_TEAM_EMAIL']?.trim() ?? ''
   return {
     mode,
@@ -98,6 +101,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
       env['MANIFEST_APP_MAIL_FROM'] ?? 'Manifest <manifest@app.manifest.internal>',
     ...(teamEmail === '' ? {} : { teamEmail }),
     ...(chosen === undefined ? {} : { builderChoice }),
-    ...(env['MANIFEST_APP_PI_DETAIL'] === '1' ? { piDetail: true } : {}),
+    ...(detail === '1' ? { piDetail: true } : {}),
   }
 }

@@ -85,6 +85,7 @@ function stoppingRounds(did: string[]): Rounds {
   return {
     start: () => undefined,
     carryOn: () => undefined,
+    setAside: () => undefined,
     withoutToken: () => undefined,
     message: () => undefined,
     answer: () => 'unknown',

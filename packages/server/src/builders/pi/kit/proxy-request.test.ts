@@ -109,6 +109,33 @@ describe('a schema', () => {
   })
 })
 
+describe('what a schema gives as data', () => {
+  const out = { $ref: 'https://a.example/x' }
+  it.each<[string, object]>([
+    ['an example', { type: 'object', examples: [out, { deep: [out] }] }],
+    ['a default', { properties: { a: { type: 'object', default: out } } }],
+    ['the one value it may have', { $defs: { a: { const: out } }, $ref: '#/$defs/a' }],
+  ])('%s may hold a property named $ref, whatever it says', (_, its) => {
+    expect(sent(tool(its))).toMatchObject(tool(its))
+    expect(sent(schema(its))).toMatchObject(schema(its))
+  })
+
+  it.each<[string, object]>([
+    ['a property that is only named default', { properties: { default: out } }],
+    ['a definition that is only named const', { $defs: { const: out } }],
+    ['a pattern that is only named examples', { patternProperties: { examples: out } }],
+    // Pointed at, it is read as a schema, and whoever reads it would fetch what it names.
+    ['data that the schema itself points into', { default: out, $ref: '#/default' }],
+    [
+      'the same, by a longer way',
+      { $defs: { a: { default: out } }, items: { $ref: '#/$defs/a/default' } },
+    ],
+  ])('%s is a schema, and refused', (_, its) => {
+    expect(pass(tool(its)).status).toBe(400)
+    expect(pass(schema(its)).status).toBe(400)
+  })
+})
+
 describe('an app’s own settings', () => {
   const settings = {
     top_p: 0.5,

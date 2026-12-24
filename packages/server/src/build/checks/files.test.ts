@@ -34,6 +34,23 @@ const write = (path: string, content = 'export const x = 1\n'): Change => ({
 const guard = (changes: Change[]) => filesRefused(changes, TREE, PACKAGE)
 
 describe("commit: the app's own files, and only those", () => {
+  it('one path twice is sent back before the platform refuses it', () => {
+    expect(guard([write('a.js', '1'), write('b.js'), write('a.js', '2')])).toMatch(
+      /^a\.js is here twice/,
+    )
+    expect(guard([{ op: 'delete', path: 'server.js' }, write('server.js')])).toMatch(
+      /^server\.js is here twice/,
+    )
+    // Two names to the platform, though not to a laptop.
+    expect(guard([write('a.js'), write('A.js')])).toBeNull()
+  })
+
+  it('half of a character is no text, in a file or in its name; a whole one is', () => {
+    expect(guard([write('a.js', "const x = '\ud83d'")])).toMatch(/^a\.js holds half of/)
+    expect(guard([write('a\udc00.js')])).toMatch(/half of a character/)
+    expect(guard([write('a.js', "const x = '\u{1f600} é'")])).toBeNull()
+  })
+
   it('a plain write to the app passes', () => {
     expect(
       guard([write('routes/posts.js'), write('public/week.html', '<p>A week</p>')]),

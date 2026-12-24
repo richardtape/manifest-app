@@ -13,8 +13,8 @@ import {
 } from './pi-round.testing.js'
 import { refusal } from './pretend-place.testing.js'
 
-/** It has said a line and written a page, and is still at work. */
-const midway = [say(LINE), { write: 'public/weeks.html', text: 'half\n' }, works]
+/** It has written a page and said a line, in that order: who sees the line knows the page is there. It is still at work. */
+const midway = [{ write: 'public/weeks.html', text: 'half\n' }, say(LINE), works]
 
 describe('Stop', () => {
   it('Stop: pi is told to stop, its process is gone within 5 s, and nothing it wrote is saved', async () => {

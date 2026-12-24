@@ -75,6 +75,11 @@ export const NO_PIECES: Pieces = { offered: [] }
 /** The answer's own field, asked for only when a piece is offered; last, as `detail` was. */
 export const PIECES = { pieces: z.array(z.string()) }
 
+type Asked<S extends z.ZodRawShape> = Omit<z.infer<z.ZodObject<S>>, 'detail'> & {
+  detail?: string
+  pieces?: string[]
+}
+
 /**
  * WHAT IS ASKED FOR, of a whole answer's fields: `pieces` too when one is offered, and no `detail` when
  * whoever will build it wants none. It is left out, never asked for empty. The change planner's too.
@@ -83,16 +88,15 @@ export function fieldsAsked<S extends z.ZodRawShape>(
   whole: z.ZodObject<S>,
   wantsDetail: boolean,
   { offered }: Pieces,
-): z.ZodType<
-  Omit<z.infer<z.ZodObject<S>>, 'detail'> & { detail?: string; pieces?: string[] }
-> {
+): z.ZodType<Asked<S>> {
   // In the order they are written in, as an answer is.
   const fields: Record<string, z.ZodRawShape[string]> = {
     ...whole.shape,
     ...(offered.length === 0 ? {} : PIECES),
   }
   if (!wantsDetail) delete fields['detail']
-  return z.object(fields) as never
+  // Made by name, so no type can follow which fields are left.
+  return z.object(fields) as unknown as z.ZodType<Asked<S>>
 }
 
 /** The names answered that were offered, each once: any other is dropped. Nothing when none was. */
@@ -504,6 +508,15 @@ const CHANGES = '## Changes since we first agreed'
 const NOT_ANSWERED = 'Not answered yet.'
 /** The last section: everything after it is the detail, whatever its lines look like. */
 const IN_DETAIL = '## In detail'
+
+/**
+ * A plan edited by hand, without its detail: that is the last section, and holds any line, so nothing after its
+ * heading can be told from it.
+ */
+export function withoutItsDetail(markdown: string): string {
+  const at = markdown.search(/^##[ \t]+In detail[ \t]*\r?$/im)
+  return at === -1 ? markdown : markdown.slice(0, at)
+}
 
 /** One change since the plan was first agreed (F4 Decision 7): when, and their own words. */
 export interface PlanChange {

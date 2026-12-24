@@ -130,6 +130,7 @@ function recordingRounds(store: Store, hub: Hub, did: string[]): Rounds {
   return {
     start: (conversation) => working(conversation, 'start', 'working'),
     carryOn: (conversation) => working(conversation, 'carryOn', 'working'),
+    setAside: () => undefined,
     withoutToken: (conversation) => working(conversation, 'withoutToken', 'interrupted'),
     message: (conversation, words) =>
       void did.push(`message ${conversation.title} ${words}`),

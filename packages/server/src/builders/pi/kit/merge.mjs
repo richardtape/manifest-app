@@ -2,8 +2,10 @@
  * ANOTHER COMMIT BROUGHT IN, for our server (builders/pi/workspace.ts), with pi's unsaved work kept. It runs as
  * pi's user, before pi does. What each commit holds is in /job (history.mjs).
  *
- *   merge.mjs plan <old> <new>            what to write and delete, which our server records in /job/merge.json
+ *   merge.mjs plan <old> <new>            what to write and delete, which our server records in /job/merge.json; or
+ *                                         `unfinished`, another that was recorded, which is to be done first
  *   merge.mjs apply <old> <new>           does what is recorded there
+ *   merge.mjs aside <old> <new> <path>    whether pi's own change to that path would be set aside by the next
  *   merge.mjs take <old> <new> <path>     the new one's file at that path, whatever pi has there
  */
 import { spawnSync } from 'node:child_process'
@@ -99,7 +101,9 @@ function planned(where, was, now) {
   const overlaps = []
   const leaving = new Map()
   const asCompared = (path, bytes) =>
-    path === LOCK_FILE ? Buffer.from(npmsOwn(bytes.toString('utf8'))) : bytes
+    path === LOCK_FILE
+      ? Buffer.from(npmsOwn(bytes.toString('utf8'), where.mirror))
+      : bytes
   const gone = (path) => now[path] === undefined
   // Theirs that went, first: another of theirs may take the place.
   for (const path of paths.filter(gone)) {
@@ -190,11 +194,30 @@ function stateOf({ app }, path, leaving) {
   return is === 'file' ? hashOf(bytes) : is === 'nothing' ? null : 'other'
 }
 
-/** The merge our server recorded last, and has not yet heard to be done; else null. */
-function recorded({ job }, from, to) {
-  const path = join(job, 'merge.json')
+/** What our server recorded of a step, from that commit; else null. */
+function recordOf({ job }, file, from) {
+  const path = join(job, file)
   const its = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
-  return its?.from === from && its.to === to ? its : null
+  return its?.from === from ? its : null
+}
+/** The merge our server recorded last, and has not yet heard to be done; else null. */
+function recorded(where, from, to) {
+  const its = recordOf(where, 'merge.json', from)
+  return its?.to === to ? its : null
+}
+
+/**
+ * Another merge from the same commit, which our server recorded and never heard to be done: it may stand half done in
+ * the workspace, its marks too, and a merge made on top of that would put marks within marks. So it is finished
+ * first. Null when there is none.
+ *
+ * @param {string} from @param {string} to @param {Where} where
+ */
+export function unfinished(from, to, where = inTheImage()) {
+  const its = recordOf(where, 'merge.json', from)
+  return its === null || its.to === to
+    ? null
+    : { commit: its.to, files: listOf(where, its.to) }
 }
 
 /** Whether each file is as it was when that merge was made, or as it leaves it: then it can be gone on with. */
@@ -268,15 +291,27 @@ export function apply(from, to, where = inTheImage()) {
 }
 
 /**
- * One file as the new commit has it, whatever pi has there: for what only we write. Answers whether pi's own
- * change to it was set aside.
+ * Whether pi's own change to a file is set aside when we take the new one's. Once it is taken nobody could tell, so
+ * our server records this answer first (/job/taken.json), and asked again it is the same.
+ *
+ * @param {string} from @param {string} to @param {string} path @param {Where} where
+ */
+export function aside(from, to, path, where = inTheImage()) {
+  const its = recordOf(where, 'taken.json', from)
+  if (its?.to === to && typeof its.setAside === 'boolean') return its.setAside
+  const ours = stateOf(where, path, new Map())
+  return ours !== (listOf(where, from)[path] ?? null) && ours !== listOf(where, to)[path]
+}
+
+/**
+ * One file as the new commit has it, whatever pi has there: for what only we write. Answers as `aside`.
  *
  * @param {string} from @param {string} to @param {string} path @param {Where} where
  */
 export function take(from, to, path, where = inTheImage()) {
   const was = listOf(where, from)
   const now = listOf(where, to)
-  const ours = stateOf(where, path, new Map())
+  const setAside = aside(from, to, path, where)
   withHistory(where, was, now, (last) => {
     const parts = path.split('/')
     for (let n = 1; n <= parts.length; n += 1) {
@@ -292,17 +327,20 @@ export function take(from, to, path, where = inTheImage()) {
       last,
     )
   })
-  return { setAside: ours !== (was[path] ?? null) && ours !== now[path] }
+  return { setAside }
 }
 
 if (import.meta.main) {
   const [command, one, other, path] = process.argv.slice(2)
   const say = (what) => writeSync(1, `${JSON.stringify(what)}\n`)
-  if (command === 'plan') {
+  const first = command === 'plan' ? unfinished(one, other) : null
+  if (first !== null) say({ unfinished: first })
+  else if (command === 'plan') {
     const { record, bytes } = plan(one, other)
     for (const its of bytes) say({ hash: its.hash, bytes: its.bytes.toString('base64') })
     say(record)
   } else if (command === 'apply') apply(one, other)
+  else if (command === 'aside') say({ setAside: aside(one, other, path) })
   else if (command === 'take') say(take(one, other, path))
   else process.exit(2)
 }

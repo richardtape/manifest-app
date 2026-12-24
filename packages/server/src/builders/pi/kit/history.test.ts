@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { base, begin } from './history.mjs'
-import { apply, plan, take } from './merge.mjs'
+import { apply, aside, plan, take, unfinished } from './merge.mjs'
 import { MIRROR } from './mirror.mjs'
 
 const [OLD, NEW] = ['a'.repeat(40), 'b'.repeat(40)]
@@ -202,6 +202,17 @@ describe('somebody else’s commit, brought in', () => {
     expect(read('package-lock.json')).toBe(lock(npm, '\n'))
   })
 
+  it('the mirror may be another, when the image installs from another', () => {
+    const another = 'http://mirror.example:4873/'
+    const lock = (from: string) => `{"packages":{"a":{"resolved":"${from}a.tgz"}}}`
+    commit(OLD, { 'package-lock.json': lock('https://registry.npmjs.org/') })
+    begin(OLD, at())
+    write('package-lock.json', lock(another))
+    commit(NEW, { 'package-lock.json': `${lock('https://registry.npmjs.org/')}\n` })
+    expect(plan(OLD, NEW, { ...at(), mirror: another }).record.overlaps).toEqual([])
+    expect(plan(OLD, NEW, at()).record.overlaps).toEqual(['package-lock.json'])
+  })
+
   it('twice is as once: what a stop in the middle left is finished by the next', () => {
     const before = { 'a.js': lines() }
     const after = { 'a.js': lines([18, 'theirs']), 'n.js': 'n\n' }
@@ -241,6 +252,31 @@ describe('somebody else’s commit, brought in', () => {
     expect(files()).toEqual(['a.js', 'b.js', 'n.js'])
     expect(read('b.js')).toBe('theirs\n')
     expect(read('a.js').match(/<<<<<<</g)).toHaveLength(1)
+  })
+
+  it('a merge that stopped, and then another commit: the first is finished, so its marks are not nested', () => {
+    const THIRD = 'c'.repeat(40)
+    const theirs = lines([1, 'theirs'])
+    const { overlaps } = meet(
+      { 'a.js': lines() },
+      { 'a.js': lines([1, 'ours']) },
+      { 'a.js': theirs },
+    )
+    expect(overlaps).toEqual(['a.js'])
+    expect(unfinished(OLD, NEW, at())).toBeNull()
+    commit(THIRD, { 'a.js': lines([1, 'theirs'], [18, 'later']) })
+    expect(unfinished(OLD, THIRD, at())).toMatchObject({ commit: NEW })
+    // Finished, our server is on it, and only then is the other brought in.
+    expect(bring()).toEqual({ overlaps })
+    writeFileSync(join(job, 'merge.json'), 'null')
+    expect(unfinished(NEW, THIRD, at())).toBeNull()
+    const { record, bytes } = plan(NEW, THIRD, at())
+    for (const one of bytes) writeFileSync(join(job, 'files', one.hash), one.bytes)
+    writeFileSync(join(job, 'merge.json'), JSON.stringify(record))
+    apply(NEW, THIRD, at())
+    expect(record.overlaps).toEqual([])
+    expect(read('a.js').match(/<<<<<<</g)).toHaveLength(1)
+    expect(read('a.js')).toContain('later')
   })
 
   it('what pi wrote since is never written over by an older answer', () => {
@@ -359,5 +395,19 @@ describe('our own commit', () => {
     expect(read('a.js')).toBe('a\n')
     expect(readFileSync(join(folder, 'outside'), 'utf8')).toBe('not ours')
     expect(existsSync(join(folder, 'plan.md'))).toBe(false)
+  })
+
+  it('asked again when our server died before it heard, it answers what it answered first', () => {
+    start()
+    write('docs/plan.md', 'pi’s\n')
+    const setAside = aside(OLD, NEW, 'docs/plan.md', at())
+    expect(setAside).toBe(true)
+    writeFileSync(
+      join(job, 'taken.json'),
+      JSON.stringify({ from: OLD, to: NEW, setAside }),
+    )
+    take(OLD, NEW, 'docs/plan.md', at())
+    expect(aside(OLD, NEW, 'docs/plan.md', at())).toBe(true)
+    expect(take(OLD, NEW, 'docs/plan.md', at())).toEqual({ setAside: true })
   })
 })

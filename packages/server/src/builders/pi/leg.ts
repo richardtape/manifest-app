@@ -245,7 +245,14 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
         telling = newWords()
         if (telling !== null) continue
         const shown = () => where.is.line
-        sayings = await sayingsOf(how.last, { kind: job.kind, shown, ask: sentence })
+        let anything: Promise<boolean> | null = null
+        const ask = async (question: string, of: 'account' | 'cannot') => {
+          const some = await (anything ??= saves.any())
+          // What cannot be done is said of work that is saved already, too.
+          const over = desk.standing().landed || where.is.saving !== null
+          return some || (of === 'cannot' && over) ? sentence(question) : null
+        }
+        sayings = await sayingsOf(how.last, { kind: job.kind, shown, ask })
         await pi.end()
       }
       const out = await saves.save(sayings!)

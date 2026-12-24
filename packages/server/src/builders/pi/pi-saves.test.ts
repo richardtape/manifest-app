@@ -106,6 +106,29 @@ describe('what our checks send back', () => {
 })
 
 describe('when nothing has changed', () => {
+  it('pi is not asked for a better sentence first: there is nothing to say one of', async () => {
+    const { its, reaches } = await piRound([[{ say: 'npm.' }], made()])
+    await reaches('done')
+    expect(its.prompts()).toHaveLength(2)
+    expect(its.prompts()[1]).toMatch(/^Nothing in the app has changed/)
+  })
+
+  it('but what cannot be done is still asked for again, when the work before it is saved', async () => {
+    const long = `Done.\nWe can't: ${'send a text '.repeat(20)}`
+    const round = await piRound(
+      [made(), [{ say: long }], [{ say: "We can't: send texts" }]],
+      {
+        commit: (n) => {
+          if (n === 1) round.h.rounds.message(round.conversation, 'And send a text.')
+        },
+      },
+    )
+    await round.reaches('done')
+    expect(round.its.prompts()[2]).toContain('what we can')
+    expect(viewOf(round.h, round.id)?.needs).toMatchObject({ what: 'send texts' })
+    expect(viewOf(round.h, round.id)?.steps[0]?.changed).toBe(DONE_WORDS)
+  })
+
   it('pi is told so once, and may still do it', async () => {
     const { h, its, reaches } = await piRound([[{ say: DONE_WORDS }], made()])
     await reaches('done')

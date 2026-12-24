@@ -45,6 +45,11 @@ function outside(path: string): boolean {
     )
 }
 
+/** Half of a pair, alone: JSON carries it, and no file can. */
+const HALF = /\p{Surrogate}/u
+const halved = (what: string) =>
+  `${what} holds half of a character, so it is not whole text: write it again`
+
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /**
@@ -176,8 +181,13 @@ export function filesRefused(
 ): string | null {
   if (changes.length > MOST_FILES)
     return `${changes.length} files are too many for one commit, which takes at most ${MOST_FILES}: send them in several commits`
+  const seen = new Set<string>()
   for (const change of changes) {
     if (outside(change.path)) return `${OUTSIDE} (${change.path})`
+    if (HALF.test(change.path)) return halved(`the name ${JSON.stringify(change.path)}`)
+    if (seen.has(change.path))
+      return `${change.path} is here twice: change each file once, whole`
+    seen.add(change.path)
     // The build copies the app over what `npm ci` installed, so a file there replaces a package.
     const folded = change.path.toLowerCase().split('/')
     if (folded.includes('node_modules')) return `${INSTALLED} (${change.path})`
@@ -201,6 +211,8 @@ export function filesRefused(
         ? bytesRefused(change.path, change.content)
         : textRefused(change.path, change.content)
     if (limit !== null) return limit
+    if (change.encoding !== 'base64' && HALF.test(change.content))
+      return halved(change.path)
     // Base64 is not the file's text: the platform reads a binary file's own letters for secrets.
     if (
       change.encoding !== 'base64' &&

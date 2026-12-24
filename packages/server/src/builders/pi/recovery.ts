@@ -44,8 +44,8 @@ export interface UnderWay {
  * taken the prompt since, or that prompt may be over and another begun. So it counts only for the prompt
  * that was under way when we asked, as that prompt then was; else it says nothing, and pi is asked again.
  *
- * ONE QUESTION AT A TIME, and `patience` from judging one answer to the next question, however many lines are bad. A question whose own
- * answer is lost is asked again.
+ * ONE QUESTION AT A TIME, and `patience` from judging one answer to the next question, however many lines are
+ * bad. A question whose own answer is lost is asked again.
  */
 export function recovery(
   patience: number,
