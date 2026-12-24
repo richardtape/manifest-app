@@ -71,8 +71,9 @@ export function gatewayOf(baseUrl: string): string {
   return url.href
 }
 
+/** From `/`, which pi cannot shut: in a folder that is, no program can be started. */
 const inAgent = (run: string, user: string, ...command: string[]) => [
-  ...['exec', '--user', user, nameOf(run, 'agent'), ...command],
+  ...['exec', '--user', user, '-w', '/', nameOf(run, 'agent'), ...command],
 ]
 /** It says which in words: an exit code of 1 may be Docker's own, of a command that never ran. */
 export const isWholeArgs = (run: string) =>
@@ -85,22 +86,16 @@ export const isWholeArgs = (run: string) =>
   )
 export const nowWholeArgs = (run: string) => inAgent(run, 'root', 'touch', WHOLE)
 
-/** pi's own folder as the kit has it, since pi can write there. Its conversations are kept elsewhere. */
-export const freshArgs = (run: string) =>
-  inAgent(
-    run,
-    USER,
-    'sh',
-    '-c',
-    `rm -rf ${PI} && mkdir -p ${PI} && cp -R ${KIT}/agent/. ${PI}`,
-  )
+/** pi's own folder as the kit has it, whatever pi left there, and its conversations kept (kit/fresh.mjs). */
+export const freshArgs = (run: string) => inAgent(run, USER, 'node', `${KIT}/fresh.mjs`)
 
 /** How `readyArgs` ends when the proxy or the database did not come; and when the network is not closed. */
 export const NOT_READY = 3
 export const NOT_CLOSED = 4
 /**
  * Until the proxy and the database answer. Then the rules are tried, as pi's user: with them nothing can even
- * be sent to the laptop's port 9, where nobody listens; without them it goes, and is lost.
+ * be sent to the laptop's port 9, where nobody listens; without them it goes, and is lost. `curl -q`: pi may
+ * have written settings for it.
  */
 export const readyArgs = (run: string) =>
   inAgent(
@@ -109,7 +104,7 @@ export const readyArgs = (run: string) =>
     'bash',
     '-c',
     `for n in $(seq 200); do
-  if curl -sf -m 2 -o /dev/null http://127.0.0.1:4100/v1/models &&
+  if curl -q -sf -m 2 -o /dev/null http://127.0.0.1:4100/v1/models &&
     (exec 3<>/dev/tcp/127.0.0.1/27017) 2>/dev/null; then up=1; break; fi
   sleep 0.1
 done
@@ -119,7 +114,28 @@ laptop=$(getent ahosts host.docker.internal | awk '$1 ~ /^[0-9.]+$/ { print $1; 
 if (echo >"/dev/udp/$laptop/9") 2>/dev/null; then exit ${NOT_CLOSED}; fi`,
   )
 
-/** Its own way to end: it waits until all is on disk. `docker stop` alone was seen to lose a record. */
-export const shutdownArgs = (run: string) => [
-  ...['exec', nameOf(run, 'mongo'), 'mongod', '--shutdown', '--dbpath', '/data/db'],
+/** Its own way to end: it writes all to disk first. `mongo` is the container's id. */
+export const shutdownArgs = (mongo: string) => [
+  ...['exec', mongo, 'mongod', '--shutdown', '--dbpath', '/data/db'],
+]
+/** How a container ended, and what that is for one that ended in its own way. */
+export const howArgs = (id: string) => [
+  ...['inspect', '--format', '{{.State.Status}} {{.State.ExitCode}}', id],
+]
+export const IN_ORDER = 'exited 0'
+
+const fields = (...all: string[]) => all.map((one) => `{{${one}}}`).join('\t')
+/** Ours alone, by the label; of one run, or of all. */
+export const oursArgs = (run?: string) => [
+  ...['ps', '-a', '--filter', `label=${LABEL}`],
+  ...(run === undefined ? [] : ['--filter', `label=${RUN_LABEL}=${run}`]),
+  ...['--format', fields('.ID', '.Names', '.State', `.Label "${RUN_LABEL}"`)],
+]
+/** Whoever has a name this run's containers are to have, with their labels: ours, or another's. */
+export const namesakesArgs = (run: string) => [
+  ...['ps', '-a', '--filter', `name=^/?mfa-pi-${run}-(agent|mongo|proxy|rules)$`],
+  ...[
+    '--format',
+    fields('.Names', '.Label "manifest-app.builder"', `.Label "${RUN_LABEL}"`),
+  ],
 ]

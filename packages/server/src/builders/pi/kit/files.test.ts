@@ -134,6 +134,37 @@ describe('what is in the workspace', () => {
     }
   })
 
+  it.each([
+    ['a pipe', () => execFileSync('mkfifo', [join(app, 'sub/.gitignore')])],
+    ['a link', () => symlinkSync('/dev/zero', join(app, 'sub/.gitignore'))],
+    ['a folder', () => mkdirSync(join(app, 'sub/.gitignore'))],
+  ])('a .gitignore that is %s is named, and git is never asked there', (_, make) => {
+    write('sub/deep/one.js')
+    make()
+    write('other.js')
+    const from = Date.now()
+    expect(list().sort((a, b) => (a.path! < b.path! ? -1 : 1))).toEqual([
+      { path: 'other.js', bytes: 'eA==' },
+      { path: 'sub/.gitignore', kind: 'ignore' },
+    ])
+    expect(Date.now() - from).toBeLessThan(3_000)
+  })
+
+  it('a very large .gitignore is told by its size, and git is not asked', () => {
+    write('.gitignore')
+    truncateSync(join(app, '.gitignore'), 3 * 1024 ** 3)
+    expect(list()).toEqual([{ path: '.gitignore', size: 3 * 1024 ** 3 }])
+  })
+
+  it('git that does not come back is not waited for, and it is said', () => {
+    const slow = join(folder, 'slow-git')
+    writeFileSync(slow, '#!/bin/sh\nexec sleep 20\n', { mode: 0o755 })
+    write('one.js')
+    const from = Date.now()
+    expect(list({}, { git: slow, patience: 200 })).toEqual([{ kind: 'slow' }])
+    expect(Date.now() - from).toBeLessThan(3_000)
+  })
+
   it('stops at too many files, and says so last; ignored ones do not count', () => {
     write('.gitignore', 'many/\n')
     for (let n = 0; n < 30; n += 1) write(`many/${n}`)
@@ -191,17 +222,45 @@ describe('putting files in', () => {
 })
 
 describe('the mirror’s address', () => {
-  const lock = (resolved: string) => `{\n  "resolved": ${JSON.stringify(resolved)}\n}\n`
-  it('becomes npm’s own at the start of a "resolved"', () => {
-    expect(npmsOwn(lock(`${MIRROR}is-odd/-/is-odd-3.0.1.tgz`))).toBe(
-      lock('https://registry.npmjs.org/is-odd/-/is-odd-3.0.1.tgz'),
+  const NPM = 'https://registry.npmjs.org/'
+  const entry = (resolved: string) =>
+    `{ "resolved" : ${JSON.stringify(resolved)}, "x": 1 }`
+  const packages = (its: string, key = 'node_modules/a') =>
+    `{\n  "lockfileVersion": 3,\n  "packages": { "": {}, ${JSON.stringify(key)}: ${its} }\n}\n`
+
+  it('becomes npm’s own at the start of an entry’s "resolved", and all else stays as npm wrote it', () => {
+    expect(npmsOwn(packages(entry(`${MIRROR}is-odd/-/is-odd-3.0.1.tgz`)))).toBe(
+      packages(entry(`${NPM}is-odd/-/is-odd-3.0.1.tgz`)),
+    )
+    // An entry whose place is itself called so.
+    expect(npmsOwn(packages(entry(`${MIRROR}a`), 'resolved'))).toBe(
+      packages(entry(`${NPM}a`), 'resolved'),
     )
   })
+
+  it('in the older half of a lockfile of version 2 too, however deep', () => {
+    const older = (from: string) =>
+      `{"dependencies":{"resolved":{"resolved":"${from}a","dependencies":{"b":{"resolved":"${from}b"}}}}}`
+    expect(npmsOwn(older(MIRROR))).toBe(older(NPM))
+  })
+
   it.each([
-    lock('http://host.docker.internal:7109/is-odd/-/is-odd-3.0.1.tgz'),
-    lock('http://elsewhere.example/?http://host.docker.internal:7108/a'),
-    lock('http://host.docker.internal:71080/a'),
-    `{"homepage": "${MIRROR}a"}`,
-    JSON.stringify({ note: `"resolved": "${MIRROR}a"` }),
-  ])('and no other address is touched: %s', (text) => expect(npmsOwn(text)).toBe(text))
+    ['another port', packages(entry('http://host.docker.internal:7109/a'))],
+    ['further on in it', packages(entry(`http://elsewhere.example/?${MIRROR}a`))],
+    ['a longer host', packages(entry('http://host.docker.internal:71080/a'))],
+    ['another field', packages(`{"homepage": "${MIRROR}a"}`)],
+    [
+      'a dependency of that name',
+      packages(`{"dependencies": {"resolved": "${MIRROR}a"}}`),
+    ],
+    [
+      'one the older half requires',
+      `{"dependencies":{"a":{"requires":{"resolved":"${MIRROR}a"}}}}`,
+    ],
+    ['a field deeper than an entry', packages(`{"w": {"resolved": "${MIRROR}a"}}`)],
+    ['at the top', `{"resolved": "${MIRROR}a"}`],
+    ['said in a text', packages(`{"w": ${JSON.stringify(`"resolved": "${MIRROR}a"`)}}`)],
+    ['in a list', packages(`[{"resolved": "${MIRROR}a"}]`)],
+    ['no JSON', `{"packages": {"a": {"resolved": "${MIRROR}a"`],
+  ])('no other address is touched: %s', (_, text) => expect(npmsOwn(text)).toBe(text))
 })

@@ -133,6 +133,11 @@ describe('what cannot be sent is told to pi, with its name', () => {
       file('A.js', 'x'),
       /"A\.js" and "a\.js" differ only in/,
     ],
+    [
+      'a .gitignore that is no file',
+      { path: 'a/.gitignore', kind: 'ignore' },
+      /"a\/\.gitignore" must be a plain file/,
+    ],
     ['folders without end', { path: 'a/a', kind: 'deep' }, /"a\/a"/],
   ])('%s', async (_, record, words) => {
     expect(await why(file('a.js', 'a'), record)).toMatch(words)
@@ -140,6 +145,10 @@ describe('what cannot be sent is told to pi, with its name', () => {
 
   it('too many files', async () => {
     expect(await why({ kind: 'many' })).toMatch(/too many files/)
+  })
+
+  it('a .gitignore that takes for ever', async () => {
+    expect(await why({ kind: 'slow' })).toMatch(/\.gitignore takes too long/)
   })
 
   it('a pipe or a socket is no file of the app’s, and is left out', async () => {

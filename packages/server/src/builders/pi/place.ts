@@ -7,22 +7,25 @@ import {
   agentArgs,
   freshArgs,
   gatewayOf,
+  howArgs,
+  IN_ORDER,
   isWholeArgs,
   JOB,
   KIT,
-  LABEL,
   mongoArgs,
+  namesakesArgs,
   nameOf,
   NOT_CLOSED,
   nowWholeArgs,
+  oursArgs,
   PI,
   proxyArgs,
   readyArgs,
   rulesArgs,
-  RUN_LABEL,
   shutdownArgs,
   USER,
   WORKSPACE,
+  type Part,
 } from './containers.js'
 import { dockerCommand, type Docker, type Said } from './docker.js'
 import { AGENT } from './images.js'
@@ -45,7 +48,8 @@ export interface Place {
    * Makes the run's containers, or starts those it has, and gives the proxy this key: call it at each `go`.
    * What ran there before is stopped first, pi and the app under trial too.
    * - `new`: nothing of the run was there, or only a part. Give it the app: `workspace(…).begin`.
-   * - `as-it-was`: its files, pi's conversations and the database are as they were left.
+   * - `as-it-was`: its files, pi's conversations and the database are as they were left. Were the database's
+   *   container gone, an empty one is made, and our log says so.
    * - `stopped`: `stopped()` said true while it waited for one of the two places, or as it was made. It has
    *   no place, and nothing of it runs: end the `go` with `stopped`.
    * At most two runs are up at once, and a third waits here, in the order they came.
@@ -68,15 +72,26 @@ export interface Place {
   put(run: string, files: { path: string; bytes: Buffer }[]): Promise<void>
   /** Each answer the proxy has for that run, across its legs. Answers how to stop listening. */
   heard(run: string, on: (answer: ModelHeard) => void): () => void
-  /** Throws that ModelError when the run's containers no longer run: asked when a program ended by itself. */
+  /** Throws that ModelError unless all three containers run: asked when a program ended by itself. */
   there(run: string): Promise<void>
   /** Stops them and keeps them, and gives the place back. Well for a run that is not up, or not there. */
   rest(run: string): Promise<void>
   /** Takes them away with all they kept, and gives the place back. */
   down(run: string): Promise<void>
-  /** `down` for every run of ours that `keep` says false for. Answers which. */
+  /**
+   * `down` for every run of ours that `keep` says false for. Answers which went: one that could not is in our
+   * log, and is found again by the next sweep.
+   */
   sweep(keep: (run: string) => boolean): Promise<string[]>
 }
+
+interface One {
+  id: string
+  name: string
+  run: string
+  state: string
+}
+const runs = (one: One) => !/^(exited|created)$/.test(one.state)
 
 const AT_ONCE = 2
 const A_RUN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/
@@ -120,7 +135,13 @@ export function dockerPlace({
 } = {}): Place {
   const seats = places(AT_ONCE)
   const after = inTurn()
-  const isUp = new Set<string>()
+  /** Each run that is up, and its agent's id. */
+  const isUp = new Map<string, string>()
+  function agentOf(run: string) {
+    const agent = isUp.get(run)
+    if (agent === undefined) throw new Error('this run is not up')
+    return agent
+  }
   const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
 
   function away(why: string): ModelError {
@@ -145,78 +166,88 @@ export function dockerPlace({
     return said.out
   }
 
-  /** Ours alone, by the label: each container's name, state and run. */
-  async function standing(run?: string) {
-    const filters = [LABEL, ...(run === undefined ? [] : [`${RUN_LABEL}=${run}`])]
-    const out = await must('looking for its containers', [
-      ...['ps', '-a', ...filters.flatMap((one) => ['--filter', `label=${one}`])],
-      ...['--format', `{{.Names}}\t{{.State}}\t{{.Label "${RUN_LABEL}"}}`],
-    ])
-    return out
+  /** Ours alone, by the label. Whatever is done to a container is done by the id seen here. */
+  const read = (out: string): One[] =>
+    out
       .split('\n')
       .filter((line) => line !== '')
-      .map((line) => line.split('\t') as [name: string, state: string, run: string])
+      .map((line) => {
+        const [id = '', name = '', state = '', run = ''] = line.split('\t')
+        return { id, name, run, state }
+      })
+  const standing = async (run?: string) =>
+    read(await must('looking for its containers', oursArgs(run)))
+
+  /** Another's with a name of ours is left alone, so this run cannot be up until it has gone. */
+  async function nobodyElses(run: string) {
+    const out = await must('looking for others of its names', namesakesArgs(run))
+    for (const line of out.split('\n').filter((one) => one !== '')) {
+      const [name, builder, its] = line.split('\t')
+      if (builder === 'pi' && its === run) continue
+      log(`pi's place: ${name} is not ours, and has a name we need. We leave it as it is`)
+      throw new Error('pi’s place: another’s container has its name')
+    }
   }
 
-  /** Stops all of a run, the database in its own way and first: all it was told is then on disk. */
-  async function halt(run: string) {
+  /**
+   * Stops all of a run, the database in its own way. `quiet`: after something failed, when that is what is
+   * said: it does what it can, and is silent.
+   */
+  async function halt(run: string, all: One[], quiet = false) {
     isUp.delete(run)
-    const all = await standing(run)
-    const running = (name: string) =>
-      all.some(
-        ([one, state]) => one === name && state !== 'exited' && state !== 'created',
-      )
-    const [agent, mongo] = [nameOf(run, 'agent'), nameOf(run, 'mongo')]
-    if (running(mongo)) {
-      const shut = await docker.ask(shutdownArgs(run), { within: 15_000 })
-      if (shut.code !== 0) log('pi’s place: the database did not shut down by itself')
+    const part = (one: Part) => all.find(({ name }) => name === nameOf(run, one))
+    // One that will not stop does not keep the others running: it is said once they have.
+    const failed: unknown[] = []
+    const step = (what: string, args: string[]) =>
+      quiet
+        ? docker.ask(args, { within: 15_000 })
+        : must(what, args).catch((error: unknown) => failed.push(error))
+    const [agent, mongo] = [part('agent'), part('mongo')]
+    if (mongo !== undefined && runs(mongo)) {
+      // How this ends tells nothing: the container ends with the database, and takes the command with it.
+      await docker.ask(shutdownArgs(mongo.id), { within: 15_000 })
+      await step('stopping the database', ['stop', '-t', '10', mongo.id])
+      const how = await docker.ask(howArgs(mongo.id), { within: 15_000 })
+      if (!quiet && how.out.trim() !== IN_ORDER)
+        log(`pi's place: the database did not shut down by itself (${how.out.trim()})`)
     }
     // The proxy is not kept: with it goes the key.
-    const passing = [nameOf(run, 'proxy'), nameOf(run, 'rules')]
-    const there = passing.filter((name) => all.some(([one]) => one === name))
+    const passing = [part('proxy'), part('rules')].flatMap((one) => one?.id ?? [])
     await Promise.all([
-      running(mongo) && must('stopping the database', ['stop', '-t', '10', mongo]),
-      there.length > 0 && must('removing the proxy', ['rm', '-f', ...there]),
-      running(agent) && must('stopping it', ['stop', '-t', '1', agent]),
+      passing.length > 0 && step('removing the proxy', ['rm', '-f', ...passing]),
+      agent !== undefined &&
+        runs(agent) &&
+        step('stopping it', ['stop', '-t', '1', agent.id]),
     ])
-  }
-
-  /** The same after something failed: what it can, and in silence, since what failed first is what is said. */
-  async function leave(run: string) {
-    isUp.delete(run)
-    const within = 15_000
-    await docker.ask(shutdownArgs(run), { within })
-    await Promise.all([
-      docker.ask(['stop', '-t', '10', nameOf(run, 'mongo')], { within }),
-      docker.ask(['rm', '-f', nameOf(run, 'proxy'), nameOf(run, 'rules')], { within }),
-      docker.ask(['stop', '-t', '1', nameOf(run, 'agent')], { within }),
-    ])
+    if (failed.length > 0) throw failed[0]
   }
 
   /** The agent's last: the workspace is a volume of its own, and goes only when nobody else has it. */
   async function remove(run: string) {
     isUp.delete(run)
-    const names = (await standing(run)).map(([name]) => name)
+    const all = await standing(run)
+    const ids = (which: (name: string) => boolean) =>
+      all.filter(({ name }) => which(name)).map(({ id }) => id)
     const agent = nameOf(run, 'agent')
-    const others = names.filter((name) => name !== agent)
-    if (others.length > 0) await must('removing it', ['rm', '-f', '-v', ...others])
-    if (names.includes(agent)) await must('removing it', ['rm', '-f', '-v', agent])
+    for (const its of [ids((name) => name !== agent), ids((name) => name === agent)])
+      if (its.length > 0) await must('removing it', ['rm', '-f', '-v', ...its])
   }
 
-  /** Starts the run's own agent again. False: there is none that was ever whole. */
+  /** Starts the run's own agent again: its id, and its database's. Null: none was ever whole. */
   async function woken(run: string) {
-    const names = (await standing(run)).map(([name]) => name)
-    if (names.length === 0) return false
-    if (names.includes(nameOf(run, 'agent')) && names.includes(nameOf(run, 'mongo'))) {
-      await halt(run)
-      await must('starting it again', ['start', nameOf(run, 'agent')])
+    const all = await standing(run)
+    const idOf = (part: Part) => all.find(({ name }) => name === nameOf(run, part))?.id
+    const agent = idOf('agent')
+    if (agent !== undefined) {
+      await halt(run, all)
+      await must('starting it again', ['start', agent])
       const is = (await must('looking whether it is whole', isWholeArgs(run))).trim()
-      if (is === 'whole') return true
+      if (is === 'whole') return { agent, mongo: idOf('mongo') }
       // Only a plain no lets go of what pi made.
       if (is !== 'part') throw new Error('pi’s place does not say whether it is whole')
     }
-    await remove(run)
-    return false
+    if (all.length > 0) await remove(run)
+    return null
   }
 
   /** Listens until it goes, which is when its container is removed. */
@@ -237,16 +268,19 @@ export function dockerPlace({
   }
 
   async function start(run: string, key: string, gateway: string, goOn: () => void) {
+    await nobodyElses(run)
     const again = await woken(run)
     goOn()
-    if (!again) await must('making its container', agentArgs(run, image))
+    const agent =
+      again?.agent ?? (await must('making its container', agentArgs(run, image))).trim()
     // Before anything of pi's runs. The rules went with the network, when the agent last stopped.
     await must('closing the private network to it', rulesArgs(run, laptop(), image))
     goOn()
-    await must(
-      'starting the database',
-      again ? ['start', nameOf(run, 'mongo')] : mongoArgs(run),
-    )
+    // pi's files matter more than what it tried the app with.
+    if (again !== null && again.mongo === undefined)
+      log(`pi's place: the database of ${run} had gone, and is made again, empty`)
+    const mongo = again?.mongo
+    await must('starting the database', mongo ? ['start', mongo] : mongoArgs(run))
     startProxy(run, key, gateway).catch(() =>
       log('pi’s place: the proxy’s lines broke off'),
     )
@@ -260,9 +294,9 @@ export function dockerPlace({
       )
     await must('making pi’s own folder afresh', freshArgs(run))
     goOn()
-    if (!again) await must('marking it as whole', nowWholeArgs(run))
-    isUp.add(run)
-    return again ? 'as-it-was' : 'new'
+    if (again === null) await must('marking it as whole', nowWholeArgs(run))
+    isUp.set(run, agent)
+    return again === null ? 'new' : 'as-it-was'
   }
 
   const down = (run: string) =>
@@ -283,7 +317,8 @@ export function dockerPlace({
             if (stopped()) throw STOPPED
           })
         } catch (error) {
-          await leave(run)
+          const its = await docker.ask(oursArgs(run), { within: 15_000 })
+          await halt(run, read(its.out), true)
           seats.give(run)
           if (error === STOPPED) return 'stopped'
           throw error
@@ -291,10 +326,7 @@ export function dockerPlace({
       })
     },
 
-    run(run, command) {
-      if (!isUp.has(run)) throw new Error('this run is not up')
-      return program(docker, run, command)
-    },
+    run: (run, command) => program(docker, agentOf(run), command),
 
     async put(run, files) {
       const going = files.map(({ path, bytes }) => {
@@ -302,6 +334,7 @@ export function dockerPlace({
         if (to === null) throw new Error('not a place for a file of ours')
         return { ...to, bytes }
       })
+      const agent = agentOf(run)
       for (const folder of [JOB, WORKSPACE, PI]) {
         const its = going.filter((one) => one.folder === folder)
         if (its.length === 0) continue
@@ -313,7 +346,7 @@ export function dockerPlace({
         await must(
           'putting files in',
           [
-            ...['exec', '-i', '--user', user, '-w', '/', nameOf(run, 'agent')],
+            ...['exec', '-i', '--user', user, '-w', '/', agent],
             ...['node', `${KIT}/files.mjs`, 'put', folder],
           ],
           { input: `${lines.join('\n')}\n{"end":${its.length}}\n`, within: 120_000 },
@@ -331,19 +364,33 @@ export function dockerPlace({
     },
 
     async there(run) {
-      const args = ['inspect', '--format', '{{.State.Running}}', nameOf(run, 'agent')]
-      if ((await must('looking at its container', args)).trim() !== 'true')
-        throw away('its containers have stopped')
+      const all = await standing(run)
+      const parts = (['agent', 'mongo', 'proxy'] as const).filter(
+        (part) =>
+          !all.some((one) => one.name === nameOf(run, part) && one.state === 'running'),
+      )
+      if (parts.length > 0) throw away(`these have stopped: ${parts.join(', ')}`)
     },
 
-    rest: (run) => after(run, () => halt(run)).finally(() => seats.give(run)),
+    rest: (run) =>
+      after(run, async () => halt(run, await standing(run))).finally(() =>
+        seats.give(run),
+      ),
 
     down,
 
     async sweep(keep) {
-      const runs = new Set((await standing()).map(([, , run]) => run))
-      const gone = [...runs].filter((run) => A_RUN.test(run) && !keep(run))
-      for (const run of gone) await down(run)
+      const runs = new Set((await standing()).map(({ run }) => run))
+      const gone: string[] = []
+      for (const run of [...runs].filter((one) => A_RUN.test(one) && !keep(one)))
+        try {
+          await down(run)
+          gone.push(run)
+        } catch {
+          log(
+            `pi's place: ${run} could not be swept away, and is tried again the next time`,
+          )
+        }
       return gone
     },
   }

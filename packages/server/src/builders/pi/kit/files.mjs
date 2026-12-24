@@ -30,20 +30,25 @@ const JOB = '/job'
 const MOST_BYTES = 2 * 1024 * 1024
 const MOST_FILES = 20_000
 const MOST_DEEP = 64
+/** For git to read .gitignore, each time it is asked: pi may write one that takes for ever. */
+const PATIENCE_MS = 10_000
 /** What npm installs, and pi's own git: never the app's, whatever .gitignore says. */
 const NEVER = new Set(['node_modules', '.git'])
 
 /**
  * Which of these .gitignore leaves out, as git itself reads it. The repository it is asked in is an empty one
  * of the image's, so nothing pi set in its own (excludes, a watcher, a hook) is read or run.
+ * Null: it did not come back in time.
  */
-function ignored(app, paths, git, none) {
+function ignored(app, paths, git, none, patience) {
   if (paths.length === 0) return new Set()
   const asked = spawnSync(git, ['check-ignore', '--no-index', '-z', '--stdin'], {
     cwd: app,
     // `./`, since a name may begin with a colon, which git would read as an instruction.
     input: paths.map((path) => `./${path}\0`).join(''),
     maxBuffer: 512 * 1024 * 1024,
+    timeout: patience,
+    killSignal: 'SIGKILL',
     env: {
       PATH: process.env.PATH,
       HOME: '/nonexistent',
@@ -53,6 +58,7 @@ function ignored(app, paths, git, none) {
       GIT_WORK_TREE: app,
     },
   })
+  if (asked.error?.code === 'ETIMEDOUT') return null
   // 1 is "none of them".
   if (asked.status !== 0 && asked.status !== 1)
     throw new Error('git could not read .gitignore')
@@ -90,6 +96,18 @@ function fileAt(app, path) {
 }
 
 /**
+ * What keeps git from reading a folder's .gitignore: it waits at a pipe, and reads any size to its end. Null
+ * when there is none, or it is a plain file of an app's size.
+ */
+function badIgnore(app, folder) {
+  const path = folder === '' ? '.gitignore' : `${folder}/.gitignore`
+  const is = lstatSync(join(app, path), { throwIfNoEntry: false })
+  if (is === undefined) return null
+  if (!is.isFile()) return { path, kind: 'ignore' }
+  return is.size > MOST_BYTES ? { path, size: is.size } : null
+}
+
+/**
  * Every file of the app, a folder's whole level at a time, so that a folder left out is never looked into.
  * `known`: the app's own files, which stay the app's though .gitignore names them, as in git.
  *
@@ -100,7 +118,12 @@ function fileAt(app, path) {
 export function* listing(
   app,
   known,
-  { git = '/usr/bin/git', none = '/opt/manifest-pi/none/.git', most = MOST_FILES } = {},
+  {
+    git = '/usr/bin/git',
+    none = '/opt/manifest-pi/none/.git',
+    most = MOST_FILES,
+    patience = PATIENCE_MS,
+  } = {},
 ) {
   const above = new Set()
   for (const path of Object.keys(known))
@@ -112,6 +135,12 @@ export function* listing(
     for (const folder of level) {
       let entries
       try {
+        const bad = badIgnore(app, folder)
+        if (bad !== null) {
+          // Nothing in it can be told from what it leaves out: pi mends it first.
+          yield bad
+          continue
+        }
         entries = readdirSync(join(app, folder), {
           withFileTypes: true,
           encoding: 'buffer',
@@ -134,7 +163,9 @@ export function* listing(
       found.map(({ path }) => path),
       git,
       none,
+      patience,
     )
+    if (out === null) return void (yield { kind: 'slow' })
     level = []
     for (const { path, entry } of found) {
       if (entry.isDirectory()) {

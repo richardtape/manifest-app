@@ -14,7 +14,8 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { begin, merge } from './history.mjs'
+import { base, begin } from './history.mjs'
+import { apply, plan, take } from './merge.mjs'
 import { MIRROR } from './mirror.mjs'
 
 const [OLD, NEW] = ['a'.repeat(40), 'b'.repeat(40)]
@@ -57,6 +58,14 @@ const files = () =>
     .sort()
 const git = (...args: string[]) =>
   execFileSync('git', ['-C', app, ...args], { encoding: 'utf8' }).trim()
+/** As our server brings one in (workspace.ts): recorded first, then done. */
+function bring() {
+  const { record, bytes } = plan(OLD, NEW, at())
+  for (const one of bytes) writeFileSync(join(job, 'files', one.hash), one.bytes)
+  writeFileSync(join(job, 'merge.json'), JSON.stringify(record))
+  apply(OLD, NEW, at())
+  return { overlaps: record.overlaps }
+}
 /** pi began on `before`; what it wrote is `mine`; the app is now `after`. */
 function meet(before: Files, mine: (() => void) | Files, after: Files) {
   commit(OLD, before)
@@ -64,7 +73,7 @@ function meet(before: Files, mine: (() => void) | Files, after: Files) {
   if (typeof mine === 'function') mine()
   else for (const [path, text] of Object.entries(mine)) write(path, text)
   commit(NEW, after)
-  return merge(OLD, NEW, at())
+  return bring()
 }
 
 describe('begin', () => {
@@ -182,7 +191,7 @@ describe('somebody else’s commit, brought in', () => {
 
   it('the lockfile is met with npm’s own addresses, so the mirror’s are no overlap', () => {
     const lock = (from: string, more = '') =>
-      `{\n  "a": 1,\n  "resolved": "${from}a.tgz"\n}\n${more}`
+      `{\n  "packages": {\n "a": {\n  "resolved": "${from}a.tgz"\n}}}\n${more}`
     const npm = 'https://registry.npmjs.org/'
     const said = meet(
       { 'package-lock.json': lock(npm) },
@@ -197,8 +206,52 @@ describe('somebody else’s commit, brought in', () => {
     const before = { 'a.js': lines() }
     const after = { 'a.js': lines([18, 'theirs']), 'n.js': 'n\n' }
     meet(before, { 'a.js': lines([1, 'ours']) }, after)
-    expect(merge(OLD, NEW, at())).toEqual({ overlaps: [] })
+    expect(bring()).toEqual({ overlaps: [] })
     expect(read('a.js')).toBe(lines([1, 'ours'], [18, 'theirs']))
+  })
+
+  it('asked again when our server died before it heard: the same answer, and the same files', () => {
+    const said = meet(
+      { 'a.js': 'x\n', 'gone.js': 'g\n', 'left.js': 'l\n' },
+      () => {
+        write('a.js', 'ours\n')
+        rmSync(join(app, 'gone.js'))
+        write('left.js', 'ours\n')
+      },
+      { 'a.js': 'theirs\n', 'gone.js': 'theirs\n' },
+    )
+    expect(said).toEqual({ overlaps: ['a.js', 'gone.js', 'left.js'] })
+    const once = files().map((path) => [path, read(path)])
+    expect(bring()).toEqual(said)
+    expect(files().map((path) => [path, read(path)])).toEqual(once)
+    expect(read('a.js').match(/<<<<<<</g)).toHaveLength(1)
+  })
+
+  it('stopped half-way through its files, it is finished, with the same answer', () => {
+    const said = meet(
+      { 'a.js': 'x\n', 'b.js': 'b\n', 'old.js': 'o\n' },
+      { 'a.js': 'ours\n' },
+      { 'a.js': 'theirs\n', 'b.js': 'theirs\n', 'n.js': 'n\n' },
+    )
+    // As if it had only come to the first.
+    write('b.js', 'b\n')
+    write('old.js', 'o\n')
+    rmSync(join(app, 'n.js'))
+    expect(bring()).toEqual(said)
+    expect(files()).toEqual(['a.js', 'b.js', 'n.js'])
+    expect(read('b.js')).toBe('theirs\n')
+    expect(read('a.js').match(/<<<<<<</g)).toHaveLength(1)
+  })
+
+  it('what pi wrote since is never written over by an older answer', () => {
+    meet(
+      { 'a.js': lines() },
+      { 'a.js': lines([1, 'ours']) },
+      { 'a.js': lines([18, 'theirs']) },
+    )
+    write('a.js', lines([1, 'ours'], [10, 'since'], [18, 'theirs']))
+    expect(bring()).toEqual({ overlaps: [] })
+    expect(read('a.js')).toBe(lines([1, 'ours'], [10, 'since'], [18, 'theirs']))
   })
 
   it('the history shows theirs, and what is ours is still to be saved', () => {
@@ -249,5 +302,62 @@ describe('somebody else’s commit, brought in', () => {
     } finally {
       chmodSync(join(app, 'shut'), 0o755)
     }
+  })
+})
+
+describe('our own commit', () => {
+  const start = () => {
+    commit(OLD, { 'a.js': 'a\n', 'docs/plan.md': 'old\n' })
+    begin(OLD, at())
+    commit(NEW, { 'a.js': 'saved\n', 'docs/plan.md': 'new\n' })
+  }
+
+  it('its history is brought up to it, and no file of the workspace is touched', () => {
+    start()
+    write('a.js', 'later\n')
+    base(OLD, NEW, at())
+    expect(read('a.js')).toBe('later\n')
+    expect(read('docs/plan.md')).toBe('old\n')
+    expect(git('show', 'HEAD:a.js')).toBe('saved')
+  })
+
+  it.each<[string, boolean, () => void]>([
+    ['as it was', false, () => {}],
+    ['as ours already', false, () => write('docs/plan.md', 'new\n')],
+    ['changed', true, () => write('docs/plan.md', 'pi’s\n')],
+    ['deleted', true, () => rmSync(join(app, 'docs/plan.md'))],
+    [
+      'a link',
+      true,
+      () => {
+        rmSync(join(app, 'docs/plan.md'))
+        symlinkSync(join(folder, 'outside'), join(app, 'docs/plan.md'))
+      },
+    ],
+    [
+      'a folder',
+      true,
+      () => {
+        rmSync(join(app, 'docs/plan.md'))
+        write('docs/plan.md/in', 'x')
+      },
+    ],
+    [
+      'in a folder that is a link',
+      true,
+      () => {
+        rmSync(join(app, 'docs'), { recursive: true })
+        symlinkSync(folder, join(app, 'docs'))
+      },
+    ],
+  ])('the plan is taken whole; pi’s, %s, was set aside: %s', (_, setAside, spoil) => {
+    start()
+    writeFileSync(join(folder, 'outside'), 'not ours')
+    spoil()
+    expect(take(OLD, NEW, 'docs/plan.md', at())).toEqual({ setAside })
+    expect(read('docs/plan.md')).toBe('new\n')
+    expect(read('a.js')).toBe('a\n')
+    expect(readFileSync(join(folder, 'outside'), 'utf8')).toBe('not ours')
+    expect(existsSync(join(folder, 'plan.md'))).toBe(false)
   })
 })

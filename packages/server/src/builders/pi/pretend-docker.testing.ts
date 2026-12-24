@@ -4,6 +4,9 @@ type State = 'running' | 'exited'
 interface Kept {
   state: State
   run: string
+  /** Whether it has our label: another's may have a name of ours. */
+  ours: boolean
+  exitCode: number
   /** What our server marks last, in the agent's container. */
   whole: boolean
 }
@@ -29,47 +32,82 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
     containers.set(after(args, '--name'), {
       state: 'running',
       run: args.find((one) => one.startsWith('manifest-app.run='))!.split('=')[1]!,
+      ours: args.includes('manifest-app.builder=pi'),
+      exitCode: 0,
       whole: false,
     })
+  /** Docker takes a name or an id: these ids are `id-` and the name. */
+  const named = (one: string) => containers.get(one.replace(/^id-/, ''))
 
   function does(args: string[]): Said {
     const [verb] = args
     const last = args.at(-1)!
-    const names = args.filter((one) => one.startsWith('mfa-pi-'))
+    const names = args.filter((one) => /^(id-)?mfa-pi-/.test(one))
     if (verb === 'ps') {
-      const only = args.find((one) => one.startsWith('label=manifest-app.run='))
-      const lines = [...containers]
-        .filter(([, { run }]) => only === undefined || only.endsWith(`=${run}`))
-        .map(([name, { state, run }]) => `${name}\t${state}\t${run}\n`)
-      return say(0, lines.join(''))
+      const wanted = args.filter((one) => /^(label|name)=/.test(one))
+      const matching = [...containers].filter(([name, { run, ours }]) =>
+        wanted.every((one) => {
+          if (one.startsWith('name=')) return new RegExp(one.slice(5)).test(name)
+          return one === 'label=manifest-app.builder=pi'
+            ? ours
+            : one === `label=manifest-app.run=${run}`
+        }),
+      )
+      const fields = (
+        name: string,
+        { state, run, ours }: Kept,
+      ): Record<string, string> => ({
+        '.ID': `id-${name}`,
+        '.Names': name,
+        '.State': state,
+        '.Label "manifest-app.run"': run,
+        '.Label "manifest-app.builder"': ours ? 'pi' : '',
+      })
+      const lines = matching.map(([name, kept]) =>
+        after(args, '--format').replace(
+          /\{\{(.*?)\}\}/g,
+          (_, one: string) => fields(name, kept)[one]!,
+        ),
+      )
+      return say(0, lines.map((line) => `${line}\n`).join(''))
     }
     if (verb === 'run') {
+      if (containers.has(after(args, '--name')))
+        return say(125, '', 'Conflict. The container name is already in use')
       if (!args.includes('--rm')) add(args)
-      return say(0)
+      return say(0, `id-${after(args, '--name')}\n`)
     }
-    if (verb === 'rm') for (const name of names) containers.delete(name)
+    if (verb === 'rm')
+      for (const name of names) containers.delete(name.replace(/^id-/, ''))
     if (verb === 'start' || verb === 'stop' || verb === 'kill') {
-      const one = containers.get(last)
+      const one = named(last)
       if (one === undefined) return say(1, '', 'No such container')
       one.state = verb === 'start' ? 'running' : 'exited'
     }
     if (verb === 'inspect')
-      return say(0, `${containers.get(last)?.state === 'running'}\n`)
+      return say(0, `${named(last)?.state} ${named(last)?.exitCode}\n`)
     if (verb === 'exec') {
-      const one = containers.get(names[0]!)
+      const one = named(names[0]!)
       if (one?.state !== 'running') return say(1, '', 'is not running')
       if (last.includes('echo whole')) return say(0, one.whole ? 'whole\n' : 'part\n')
       if (args.includes('touch')) one.whole = true
-      if (args.includes('--shutdown')) one.state = 'exited'
+      // As it is with the real one: the container ends, and takes this command with it.
+      if (args.includes('--shutdown')) {
+        one.state = 'exited'
+        return say(137)
+      }
     }
     return say(0)
   }
+
+  /** What a program does when it is ended from inside: unless a test says otherwise, it goes. */
+  const inside = { ends: true }
 
   const docker: Docker = {
     async ask(args, more = {}) {
       asked.push({ args, ...(more.input === undefined ? {} : { input: more.input }) })
       if (args.includes('/opt/manifest-pi/ended.mjs'))
-        for (const one of programs) if (!one.ended) one.go(137)
+        for (const one of programs) if (!one.ended && inside.ends) one.go(137)
       const answer = fail(args) ?? does(args)
       if (args.includes('put') && answer.code === 0)
         return {
@@ -129,5 +167,5 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       }
     },
   }
-  return { docker, asked, containers, proxies, programs, say }
+  return { docker, asked, containers, proxies, programs, say, inside }
 }

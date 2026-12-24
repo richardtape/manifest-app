@@ -24,7 +24,7 @@ RUN addgroup -g 1001 agent && adduser -u 1001 -G agent -D -h /home/agent -s /bin
 # Root's, so pi can read the kit and never change it.
 COPY proxy.mjs proxy-answer.mjs proxy-models.mjs proxy-request.mjs /opt/manifest-pi/
 COPY app.mjs signed-in.mjs dev.env run-app sign-in-as /opt/manifest-pi/
-COPY files.mjs history.mjs mirror.mjs ended.mjs closed-network /opt/manifest-pi/
+COPY files.mjs fresh.mjs history.mjs merge.mjs mirror.mjs ended.mjs closed-network /opt/manifest-pi/
 # pi's own folder as each piece of work begins with it: copied to ~/.pi/agent, since pi writes there. The
 # guides are not here: they are put in ~/.pi/agent/skills/<name>/ as the work starts, a piece's SKILL.md and
 # GUIDE.md beside each other. Our prompt is added to pi's own, which says how its tools are used.

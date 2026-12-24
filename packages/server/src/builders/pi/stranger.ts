@@ -48,6 +48,8 @@ const oddName = (path: string) =>
 const KINDS: Record<string, string> = {
   link: 'is a link, and a link cannot be saved: put the file itself there',
   unreadable: 'cannot be read: make it readable, or take it out of the app',
+  ignore:
+    'must be a plain file: until it is, we cannot tell what it leaves out. Make it one, or take it away',
   deep: 'is in too many folders, one in another: take it out of the app',
   name: 'has a name we cannot save: use plain letters, digits, dots and dashes',
 }
@@ -128,6 +130,10 @@ export async function changesIn(
       wrong.push(
         'there are too many files in the app: take out what it does not need, or name it in .gitignore',
       )
+      continue
+    }
+    if (kind === 'slow') {
+      wrong.push('.gitignore takes too long to read: make its patterns simpler')
       continue
     }
     if (typeof path !== 'string' || seen.has(path)) throw broken()

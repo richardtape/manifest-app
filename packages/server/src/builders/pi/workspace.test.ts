@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import type { Place } from './place.js'
 import { workspace } from './workspace.js'
@@ -38,11 +39,19 @@ function pretendPlace(
   return { did, files, it: workspace(place, 'one') }
 }
 
+const recorded = (overlaps: string[], more = {}) => ({
+  from: OLD,
+  to: NEW,
+  overlaps,
+  writes: [],
+  leaving: [],
+  ...more,
+})
 const ok = (command: string[]) =>
   command.includes('begin')
     ? { said: [{ begun: OLD }] }
-    : command.includes('merge')
-      ? { said: [{ overlaps: ['a.js'] }] }
+    : command.includes('plan')
+      ? { said: [recorded(['a.js'])] }
       : command.includes('base')
         ? { said: [{ commit: null }] }
         : { said: [{ end: 0 }] }
@@ -54,7 +63,7 @@ describe('which commit the workspace is on', () => {
     expect(did).toEqual([
       `put /job/files/# /job/apps/${OLD}.json`,
       `history.mjs begin ${OLD}`,
-      'put /job/app',
+      'put /job/app /job/merge.json',
     ])
     expect(files.get('/job/app')).toBe(OLD)
     expect(await mine.base()).toBe(OLD)
@@ -82,7 +91,7 @@ describe('which commit the workspace is on', () => {
 
 describe('somebody else’s commit', () => {
   it('sends only what is not there yet, and names what overlaps', async () => {
-    const { did, it: mine } = pretendPlace(ok)
+    const { did, files, it: mine } = pretendPlace(ok)
     await mine.begin(
       [
         { path: 'a.js', bytes: bytes('a') },
@@ -101,40 +110,83 @@ describe('somebody else’s commit', () => {
     expect(said).toEqual({ overlaps: ['a.js'] })
     expect(did).toEqual([
       `put /job/files/# /job/apps/${NEW}.json`,
-      `history.mjs merge ${OLD} ${NEW}`,
-      'put /job/app',
+      `merge.mjs plan ${OLD} ${NEW}`,
+      // What will be done is kept before any of it is.
+      'put /job/merge.json',
+      `merge.mjs apply ${OLD} ${NEW}`,
+      'put /job/app /job/merge.json',
     ])
+    expect(files.get('/job/merge.json')).toBe('null')
     expect(await mine.base()).toBe(NEW)
   })
 
-  it('that could not be merged is said, and the base stays the old one', async () => {
+  it.each(['plan', 'apply'])(
+    'that could not be merged (%s) is said, and the base stays the old one',
+    async (step) => {
+      const { did, it: mine } = pretendPlace((command) =>
+        command.includes(step) ? { code: 1 } : ok(command),
+      )
+      await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+      await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
+      expect(did.filter((one) => one.startsWith('put /job/app '))).toHaveLength(1)
+      // Docker may be what went: the place is asked, and says so in its own way.
+      expect(did).toContain('there')
+      expect(await mine.base()).toBe(OLD)
+    },
+  )
+
+  it('what both sides made together is kept by its hash, and checked', async () => {
+    const both = createHash('sha256').update('both').digest('hex')
+    const write = { path: 'a.js', hash: both, had: null }
+    const plans = (bytes: string) =>
+      pretendPlace((command) =>
+        command.includes('plan')
+          ? {
+              said: [
+                { hash: both, bytes: Buffer.from(bytes).toString('base64') },
+                recorded([], { writes: [write] }),
+              ],
+            }
+          : ok(command),
+      )
+    const good = plans('both')
+    await good.it.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    await good.it.bringIn([{ path: 'a.js', bytes: bytes('t') }], NEW)
+    expect(good.files.get(`/job/files/${both}`)).toBe('both')
+    const forged = plans('another')
+    await forged.it.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    await expect(
+      forged.it.bringIn([{ path: 'a.js', bytes: bytes('t') }], NEW),
+    ).rejects.toThrow('could not be brought in')
+  })
+
+  it.each<[string, object]>([
+    ['an overlap the app never had', recorded(['made up'])],
+    [
+      'a file the app never had',
+      recorded([], { writes: [{ path: '../x', hash: 'a'.repeat(64), had: null }] }),
+    ],
+    [
+      'a hash that is none',
+      recorded([], { writes: [{ path: 'a.js', hash: '../../x', had: null }] }),
+    ],
+    ['another merge', { ...recorded([]), to: OLD }],
+    ['nothing of what we know', {}],
+  ])('%s is not taken, and nothing is done', async (_, said) => {
     const { did, it: mine } = pretendPlace((command) =>
-      command.includes('merge') ? { code: 1 } : ok(command),
+      command.includes('plan') ? { said: [said] } : ok(command),
     )
-    await mine.begin([], OLD)
-    await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
-    expect(did.filter((one) => one === 'put /job/app')).toHaveLength(1)
-    // Docker may be what went: the place is asked, and says so in its own way.
-    expect(did).toContain('there')
-    expect(await mine.base()).toBe(OLD)
+    await mine.begin([{ path: 'a.js', bytes: bytes('a') }], OLD)
+    await expect(
+      mine.bringIn([{ path: 'a.js', bytes: bytes('b') }], NEW),
+    ).rejects.toThrow('could not be brought in')
+    expect(did.join('\n')).not.toContain('apply')
   })
+})
 
-  it('an overlap the app never had is not repeated to anybody', async () => {
-    const { it: mine } = pretendPlace((command) =>
-      command.includes('merge') ? { said: [{ overlaps: ['made up'] }] } : ok(command),
-    )
-    await mine.begin([], OLD)
-    await expect(mine.bringIn([], NEW)).rejects.toThrow('could not be brought in')
-  })
-
-  it('our own save is brought in by its changes alone', async () => {
-    const {
-      did,
-      files,
-      it: mine,
-    } = pretendPlace((command) =>
-      command.includes('merge') ? { said: [{ overlaps: [] }] } : ok(command),
-    )
+describe('a commit of our own', () => {
+  it('moves only the base: no file of the workspace is written', async () => {
+    const { did, files, it: mine } = pretendPlace(ok)
     await mine.begin(
       [
         { path: 'a.js', bytes: bytes('a') },
@@ -150,12 +202,36 @@ describe('somebody else’s commit', () => {
       ],
       NEW,
     )
-    expect(did[0]).toBe(`put /job/files/# /job/apps/${NEW}.json`)
+    expect(did).toEqual([
+      `put /job/files/# /job/apps/${NEW}.json`,
+      `history.mjs base ${OLD} ${NEW}`,
+      'put /job/app /job/merge.json',
+    ])
     expect(
       Object.keys(JSON.parse(files.get(`/job/apps/${NEW}.json`)!) as object),
     ).toEqual(['b.js', 'p.png'])
     expect(await mine.base()).toBe(NEW)
   })
+
+  it.each([true, false])(
+    'the plan is ours whole, and it is said whether pi’s own was set aside: %s',
+    async (setAside) => {
+      const {
+        did,
+        files,
+        it: mine,
+      } = pretendPlace((command) =>
+        command.includes('take') ? { said: [{ setAside }] } : ok(command),
+      )
+      await mine.begin([{ path: 'docs/plan.md', bytes: bytes('old') }], OLD)
+      expect(await mine.agreed('new', NEW)).toEqual({ setAside })
+      expect(did).toContain(`merge.mjs take ${OLD} ${NEW} docs/plan.md`)
+      expect(files.get(`/job/apps/${NEW}.json`)).toContain(
+        createHash('sha256').update('new').digest('hex'),
+      )
+      expect(await mine.base()).toBe(NEW)
+    },
+  )
 })
 
 describe('changes', () => {

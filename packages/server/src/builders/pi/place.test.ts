@@ -146,10 +146,10 @@ describe('one run, many legs', () => {
     expect(await place.up('r1', given({ key: 'another-key' }))).toBe('as-it-was')
     const said = asked.map(({ args }) => args.join(' '))
     const order = [
-      'start mfa-pi-r1-agent',
+      'start id-mfa-pi-r1-agent',
       '[ -e /job/whole ]',
       'closed-network',
-      'start mfa-pi-r1-mongo',
+      'start id-mfa-pi-r1-mongo',
     ]
     const places = order.map((what) => said.findIndex((one) => one.includes(what)))
     expect(places).not.toContain(-1)
@@ -170,7 +170,9 @@ describe('one run, many legs', () => {
     const said = asked.map(({ args }) => args.join(' '))
     const stop = said.findIndex((one) => one.startsWith('stop') && one.endsWith('-agent'))
     expect(stop).toBeGreaterThan(-1)
-    expect(said.findIndex((one) => one === 'start mfa-pi-r1-agent')).toBeGreaterThan(stop)
+    expect(said.findIndex((one) => one === 'start id-mfa-pi-r1-agent')).toBeGreaterThan(
+      stop,
+    )
   })
 
   it.each([
@@ -178,12 +180,6 @@ describe('one run, many legs', () => {
       'made, and our server died before it was whole',
       (one: ReturnType<typeof make>) => {
         one.containers.get('mfa-pi-r1-agent')!.whole = false
-      },
-    ],
-    [
-      'its database is gone',
-      (one: ReturnType<typeof make>) => {
-        one.containers.delete('mfa-pi-r1-mongo')
       },
     ],
     [
@@ -204,6 +200,54 @@ describe('one run, many legs', () => {
     expect(all.containers.get('mfa-pi-r1-agent')?.whole).toBe(true)
   })
 
+  it('the database’s container gone: it alone is made again, and pi’s files stay', async () => {
+    const { place, asked, containers, log } = make()
+    await place.up('r1', given())
+    await place.rest('r1')
+    containers.delete('mfa-pi-r1-mongo')
+    asked.length = 0
+    expect(await place.up('r1', given())).toBe('as-it-was')
+    expect(of(asked, 'run -d').map((args) => args[args.indexOf('--name') + 1])).toEqual([
+      'mfa-pi-r1-mongo',
+    ])
+    expect(
+      asked.some(({ args }) => args[0] === 'rm' && args.at(-1)!.endsWith('-agent')),
+    ).toBe(false)
+    expect(log.mock.calls.join(' ')).toMatch(/database/)
+  })
+
+  it('a healthy stop says nothing in our log', async () => {
+    const { place, log } = make()
+    await place.up('r1', given())
+    await place.rest('r1')
+    await place.up('r1', given())
+    await place.down('r1')
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('a database that will not stop does not leave pi running: the rest is stopped, and then it is said', async () => {
+    const { place, containers, say } = make((args) =>
+      args[0] === 'stop' && args.at(-1) === 'id-mfa-pi-r1-mongo'
+        ? say(1, '', 'busy')
+        : null,
+    )
+    await place.up('r1', given())
+    await expect(place.rest('r1')).rejects.toThrow('stopping the database')
+    expect(containers.get('mfa-pi-r1-agent')!.state).toBe('exited')
+    expect(containers.has('mfa-pi-r1-proxy')).toBe(false)
+  })
+
+  it('a database that had to be ended is said', async () => {
+    const { place, log, say } = make((args) =>
+      args[0] === 'inspect' ? say(0, 'exited 137\n') : null,
+    )
+    await place.up('r1', given())
+    await place.rest('r1')
+    expect(log.mock.calls).toEqual([
+      [expect.stringMatching(/database did not shut down/)],
+    ])
+  })
+
   it.each([null, 1, 126])(
     'a look that failed (%s) is no answer: pi’s work is not thrown away for it',
     async (code) => {
@@ -218,6 +262,8 @@ describe('one run, many legs', () => {
       expect(containers.get('mfa-pi-r1-agent')).toEqual({
         state: 'exited',
         run: 'r1',
+        ours: true,
+        exitCode: 0,
         whole: true,
       })
       failing = false
@@ -246,7 +292,7 @@ describe('one run, many legs', () => {
     expect(containers.size).toBe(0)
     const removed = asked.map(({ args }) => args).filter(([verb]) => verb === 'rm')
     expect(removed.every((args) => args.includes('-v') && args.includes('-f'))).toBe(true)
-    expect(removed.at(-1)).toEqual(['rm', '-f', '-v', 'mfa-pi-r1-agent'])
+    expect(removed.at(-1)).toEqual(['rm', '-f', '-v', 'id-mfa-pi-r1-agent'])
     await place.down('r1')
   })
 
@@ -260,6 +306,72 @@ describe('one run, many legs', () => {
     expect(error).not.toBeInstanceOf(ModelError)
     expect([...containers.values()].some(({ state }) => state === 'running')).toBe(false)
     expect(log.mock.calls.join(' ')).toContain('no nftables')
+  })
+})
+
+describe('another’s container with a name of ours', () => {
+  it.each(['agent', 'mongo', 'proxy', 'rules'])(
+    '%s: up fails and says so, and nothing is done to it',
+    async (part) => {
+      const { place, containers, asked, log } = make()
+      const name = `mfa-pi-r1-${part}`
+      const theirs = {
+        state: 'running' as const,
+        run: '',
+        ours: false,
+        exitCode: 0,
+        whole: false,
+      }
+      containers.set(name, theirs)
+      const error = await place.up('r1', given()).catch((one: unknown) => one)
+      expect(error).toBeInstanceOf(Error)
+      expect(error).not.toBeInstanceOf(ModelError)
+      expect(log.mock.calls.join(' ')).toContain(name)
+      await place.rest('r1')
+      await place.down('r1')
+      expect([...containers]).toEqual([[name, { ...theirs }]])
+      const acted = asked.filter(({ args }) =>
+        /^(stop|rm|kill|start|exec)$/.test(args[0]!),
+      )
+      expect(acted).toEqual([])
+    },
+  )
+
+  it('one that has our label but is another run’s is another’s too', async () => {
+    const { place, containers } = make()
+    containers.set('mfa-pi-r1-agent', {
+      state: 'running',
+      run: 'r9',
+      ours: true,
+      exitCode: 0,
+      whole: true,
+    })
+    await expect(place.up('r1', given())).rejects.toThrow('name')
+    expect(containers.get('mfa-pi-r1-agent')!.state).toBe('running')
+  })
+
+  it('each stop, start, kill and removal is by the id of one we saw has our label', async () => {
+    const { place, asked, inside } = make()
+    await place.up('r1', given())
+    inside.ends = false
+    const pipe = place.run('r1', ['pi'])
+    pipe.end()
+    await pipe.closed
+    await place.up('r1', given())
+    await place.rest('r1')
+    await place.up('r1', given())
+    await place.down('r1')
+    const acted = asked.filter(({ args }) => /^(stop|rm|kill|start)$/.test(args[0]!))
+    expect(new Set(acted.map(({ args }) => args[0]))).toEqual(
+      new Set(['stop', 'rm', 'kill', 'start']),
+    )
+    for (const { args } of acted)
+      expect(
+        args
+          .filter((one) => one.includes('mfa-pi-'))
+          .every((one) => one.startsWith('id-')),
+        args.join(' '),
+      ).toBe(true)
   })
 })
 
@@ -308,6 +420,16 @@ describe('Docker away', () => {
     const { place, containers } = make()
     await place.up('r1', given())
     containers.get('mfa-pi-r1-agent')!.state = 'exited'
+    await expect(place.there('r1')).rejects.toMatchObject(wanted)
+  })
+
+  it.each(['mongo', 'proxy'])('the same when only the %s has stopped', async (part) => {
+    const { place, containers } = make()
+    await place.up('r1', given())
+    await place.there('r1')
+    containers.get(`mfa-pi-r1-${part}`)!.state = 'exited'
+    await expect(place.there('r1')).rejects.toMatchObject(wanted)
+    containers.delete(`mfa-pi-r1-${part}`)
     await expect(place.there('r1')).rejects.toMatchObject(wanted)
   })
 
@@ -408,7 +530,7 @@ describe('a program, both ways', () => {
       '/workspace',
       '-e',
       mark,
-      'mfa-pi-r1-agent',
+      'id-mfa-pi-r1-agent',
       'cat',
       '-',
     ])
@@ -425,7 +547,7 @@ describe('a program, both ways', () => {
     const { args } = programs[0]!
     const mark = args.find((one) => one.startsWith('MFA_PI_PROGRAM='))!.split('=')[1]!
     expect(mark).toMatch(/^pi\./)
-    expect(args.slice(args.indexOf('mfa-pi-r1-agent') + 1)).toEqual([
+    expect(args.slice(args.indexOf('id-mfa-pi-r1-agent') + 1)).toEqual([
       'sh',
       '-c',
       'node /opt/manifest-pi/ended.mjs pi. "$0" && exec "$@"',
@@ -454,7 +576,9 @@ describe('a program, both ways', () => {
         'exec',
         '--user',
         'agent',
-        'mfa-pi-r1-agent',
+        '-w',
+        '/',
+        'id-mfa-pi-r1-agent',
         'node',
         '/opt/manifest-pi/ended.mjs',
         mark,
@@ -483,6 +607,19 @@ describe('a program, both ways', () => {
     expect(containers.get('mfa-pi-r1-agent')!.state).toBe('exited')
   })
 
+  it('end: one that says it is gone and is not takes the container with it', async () => {
+    const { place, containers, inside } = make()
+    await place.up('r1', given())
+    // Without our mark, and without a parent that has it, it is not found: its own exec tells.
+    inside.ends = false
+    const pipe = place.run('r1', ['bash'])
+    const from = Date.now()
+    pipe.end()
+    await pipe.closed
+    expect(containers.get('mfa-pi-r1-agent')!.state).toBe('exited')
+    expect(Date.now() - from).toBeLessThan(5_000)
+  })
+
   it('in a run that is not up there is none', async () => {
     const { place } = make()
     expect(() => place.run('r1', ['pi'])).toThrow('not up')
@@ -506,7 +643,7 @@ describe('files put in', () => {
     const line = (path: string, text: string) =>
       `${JSON.stringify({ path, bytes: Buffer.from(text).toString('base64') })}\n`
     const exec = (user: string, folder: string) =>
-      ['exec', '-i', '--user', user, '-w', '/', 'mfa-pi-r1-agent'].concat(
+      ['exec', '-i', '--user', user, '-w', '/', 'id-mfa-pi-r1-agent'].concat(
         'node',
         '/opt/manifest-pi/files.mjs',
         'put',
@@ -586,7 +723,13 @@ describe('the sweep', () => {
     const { place, asked, containers } = make()
     await place.up('r1', given())
     await place.up('r2', given())
-    containers.set('mfa-pi-odd', { state: 'running', run: '', whole: false })
+    containers.set('mfa-pi-odd', {
+      state: 'running',
+      run: '',
+      ours: true,
+      exitCode: 0,
+      whole: false,
+    })
     asked.length = 0
     expect(await place.sweep((run) => run === 'r2')).toEqual(['r1'])
     expect([...containers.keys()]).toEqual([
@@ -597,5 +740,19 @@ describe('the sweep', () => {
     ])
     expect(asked[0]!.args).toContain('label=manifest-app.builder=pi')
     expect(await place.up('r3', given())).toBe('new')
+  })
+  it('one that cannot be removed does not keep the others: it is said, and tried again the next time', async () => {
+    let failing = true
+    const { place, log, say } = make((args) =>
+      failing && args[0] === 'rm' && args.at(-1) === 'id-mfa-pi-r1-agent'
+        ? say(1, '', 'busy')
+        : null,
+    )
+    await place.up('r1', given())
+    await place.up('r2', given())
+    expect(await place.sweep(() => false)).toEqual(['r2'])
+    expect(log.mock.calls.join(' ')).toMatch(/r1/)
+    failing = false
+    expect(await place.sweep(() => false)).toEqual(['r1'])
   })
 })

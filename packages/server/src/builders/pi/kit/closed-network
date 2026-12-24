@@ -5,8 +5,9 @@
 #   closed-network <the mirror's port> <an address of the laptop's>...
 #
 # It runs once, before pi does, in a container of its own that shares only the network of pi's, as root with
-# NET_ADMIN and nothing else. The rules are for pi's user alone (1001), so that the model proxy, another
-# user, still reaches the gateway. pi's container has no capability, so nothing in it can take them away.
+# NET_ADMIN and nothing else. The rules are for everybody in that network but the model proxy's user (1000), which
+# alone reaches the gateway: the database too, since pi may tell it what to do. pi's container has no
+# capability, so nothing in it can take them away.
 # They go with the network when pi's container stops, so this runs again each time it starts.
 set -eu
 port=$1
@@ -35,7 +36,7 @@ fi
   echo '  }'
   echo '  chain out {'
   echo '    type filter hook output priority 0; policy accept;'
-  echo '    meta skuid != 1001 accept'
+  echo '    meta skuid 1000 accept'
   echo '    oifname "lo" accept'
   echo "    ip daddr $laptop tcp dport $port accept"
   awk -v v4="$v4" '$1 == "nameserver" && $2 ~ v4 { print $2 }' /etc/resolv.conf | while read -r names; do

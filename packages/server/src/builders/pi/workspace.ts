@@ -1,4 +1,6 @@
+import { z } from 'zod/v4'
 import type { Change } from '../../platform/source.js'
+import { PLAN_FILE } from '../../platform/authoring.js'
 import type { Place } from './place.js'
 import type { Pipe } from './rpc.js'
 import { changesIn, hashOf } from './stranger.js'
@@ -14,9 +16,19 @@ type Files = { path: string; bytes: Buffer }[]
 type App = { commit: string; files: Record<string, string> }
 
 const KIT = '/opt/manifest-pi'
+const MERGE = '/job/merge.json'
 const MOST_MS = 120_000
 const A_COMMIT = /^[0-9a-f]{7,64}$/
 const A_HASH = /^[0-9a-f]{64}$/
+const HASH = z.string().regex(A_HASH)
+const PART = z.object({ hash: HASH, bytes: z.string() })
+const MERGES = z.object({
+  from: z.string(),
+  to: z.string(),
+  overlaps: z.array(z.string()),
+  writes: z.array(z.object({ path: z.string(), hash: HASH, had: HASH.nullable() })),
+  leaving: z.array(z.object({ path: z.string(), had: HASH })),
+})
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -35,6 +47,34 @@ function appIn(said: unknown): App | null {
   return { commit, files: files as Record<string, string> }
 }
 
+/**
+ * The merge as merge.mjs planned it, for our server to keep: held here, since it ran as pi's user. Null when it
+ * is not one: another's commits, a path neither has, a hash that is none, or bytes that are not its own.
+ */
+function mergeIn(said: unknown[], old: App, next: App) {
+  const its = MERGES.safeParse(said.at(-1))
+  const parts = z.array(PART).safeParse(said.slice(0, -1))
+  if (!its.success || !parts.success) return null
+  const record = its.data
+  const known = (path: string) =>
+    Object.hasOwn(old.files, path) || Object.hasOwn(next.files, path)
+  const paths = [
+    ...record.overlaps,
+    ...[...record.writes, ...record.leaving].map((one) => one.path),
+  ]
+  if (record.from !== old.commit || record.to !== next.commit || !paths.every(known))
+    return null
+  const bytes = parts.data.map((one) => ({
+    hash: one.hash,
+    bytes: Buffer.from(one.bytes, 'base64'),
+  }))
+  if (!bytes.every((one) => hashOf(one.bytes) === one.hash)) return null
+  return {
+    record,
+    bytes: bytes.map((one) => ({ path: `/job/files/${one.hash}`, bytes: one.bytes })),
+  }
+}
+
 export function workspace(place: Place, run: string) {
   /** Undefined until it is asked for. */
   let app: App | null | undefined
@@ -46,23 +86,23 @@ export function workspace(place: Place, run: string) {
     void pipe.closed.then(() => clearTimeout(late))
     return pipe
   }
-  /** What one answers, in one line of JSON. */
-  async function answer(
+  /** What one answers, each line of it JSON. */
+  async function answers(
     what: string,
     script: string,
     ...args: string[]
-  ): Promise<unknown> {
+  ): Promise<unknown[]> {
     const pipe = started(script, ...args)
-    let last: unknown
+    const said: unknown[] = []
     let broken = false
     for await (const line of pipe.lines)
       try {
-        last = JSON.parse(line)
+        said.push(JSON.parse(line))
       } catch {
         broken = true
       }
     if ((await pipe.closed) !== 0 || broken) await failed(what)
-    return last
+    return said
   }
   /** Docker may be what went: then the place says so. */
   async function failed(what: string): Promise<never> {
@@ -71,7 +111,10 @@ export function workspace(place: Place, run: string) {
   }
 
   async function now(): Promise<App | null> {
-    app ??= appIn(await answer('pi’s workspace could not be asked', 'files.mjs', 'base'))
+    if (app === undefined)
+      app = appIn(
+        (await answers('pi’s workspace could not be asked', 'files.mjs', 'base')).at(-1),
+      )
     return app
   }
   async function begun(): Promise<App> {
@@ -96,8 +139,12 @@ export function workspace(place: Place, run: string) {
     ])
     return { commit, files }
   }
+  /** The merge that was recorded is done, and is not to be found by one that begins from the same commits. */
   async function isNow(next: App) {
-    await place.put(run, [{ path: '/job/app', bytes: Buffer.from(next.commit) }])
+    await place.put(run, [
+      { path: '/job/app', bytes: Buffer.from(next.commit) },
+      { path: MERGE, bytes: Buffer.from('null') },
+    ])
     app = next
   }
   const hashed = (files: Files) => {
@@ -106,22 +153,38 @@ export function workspace(place: Place, run: string) {
     return { bytes, list: Object.fromEntries(list) }
   }
 
-  async function merge(
-    commit: string,
-    files: Record<string, string>,
-    bytes: Map<string, Buffer>,
-  ) {
-    const old = await begun()
-    const next = await keep(commit, files, bytes)
+  /**
+   * Another commit brought in, in two steps: what will be done is kept in /job, which pi cannot change, before any
+   * of it is. So when our server dies in the middle, the next asking does the rest, and answers the same.
+   */
+  async function merge(next: App, old: App): Promise<{ overlaps: string[] }> {
     const what = 'the new commit could not be brought in'
-    const said = await answer(what, 'history.mjs', 'merge', old.commit, commit)
-    const overlaps = isObject(said) ? said['overlaps'] : null
-    const known = (path: unknown): path is string =>
-      typeof path === 'string' &&
-      (Object.hasOwn(files, path) || Object.hasOwn(old.files, path))
-    if (!Array.isArray(overlaps) || !overlaps.every(known)) throw new Error(what)
+    const said = await answers(what, 'merge.mjs', 'plan', old.commit, next.commit)
+    const made = mergeIn(said, old, next)
+    if (made === null) throw new Error(what)
+    await place.put(run, [
+      ...made.bytes,
+      { path: MERGE, bytes: Buffer.from(JSON.stringify(made.record)) },
+    ])
+    await answers(what, 'merge.mjs', 'apply', old.commit, next.commit)
     await isNow(next)
-    return { overlaps }
+    return { overlaps: made.record.overlaps }
+  }
+
+  /** The app at a commit of ours, on top of the one it is on. */
+  async function onTop(changes: Change[], commit: string) {
+    const old = await begun()
+    const files = { ...old.files }
+    const bytes = new Map<string, Buffer>()
+    for (const change of changes) {
+      if (change.op === 'delete') delete files[change.path]
+      else {
+        const its = Buffer.from(change.content, change.encoding ?? 'utf8')
+        files[change.path] = hashOf(its)
+        bytes.set(files[change.path]!, its)
+      }
+    }
+    return { old, next: await keep(commit, files, bytes) }
   }
 
   return {
@@ -137,7 +200,7 @@ export function workspace(place: Place, run: string) {
     async begin(files: Files, base: string): Promise<void> {
       const { bytes, list } = hashed(files)
       const next = await keep(base, list, bytes)
-      await answer('pi’s workspace could not be begun', 'history.mjs', 'begin', base)
+      await answers('pi’s workspace could not be begun', 'history.mjs', 'begin', base)
       await isNow(next)
     },
 
@@ -166,29 +229,40 @@ export function workspace(place: Place, run: string) {
      * Somebody else's commit, all its files, with pi's unsaved work kept. `overlaps`: where both changed the
      * same thing. In a text both are there, between git's markers; else, as for a picture, pi's is there,
      * and `git show HEAD:<path>` has theirs; one that a side deleted is there as the other left it. pi must
-     * settle each. When it throws, no file was changed and the base is the old one; asked again, it finishes.
+     * settle each. When it throws, the base is the old one: ask again, with the same commit, and it goes on from
+     * where it was and answers the same overlaps.
      */
     async bringIn(files: Files, base: string): Promise<{ overlaps: string[] }> {
+      const old = await begun()
       const { bytes, list } = hashed(files)
-      return merge(base, list, bytes)
+      return merge(await keep(base, list, bytes), old)
     },
 
     /**
-     * A commit of our own on top of `base()`: a `save` of these changes, or the plan with their words
-     * (`Working.agreed`). It is the new base, with no need to read the whole app again.
+     * A `save` of these changes landed: it is the new base, with no need to read the whole app again. The
+     * workspace is left as it is, since it holds that work, or something newer.
      */
     async landed(changes: Change[], base: string): Promise<void> {
-      const files = { ...(await begun()).files }
-      const bytes = new Map<string, Buffer>()
-      for (const change of changes) {
-        if (change.op === 'delete') delete files[change.path]
-        else {
-          const its = Buffer.from(change.content, change.encoding ?? 'utf8')
-          files[change.path] = hashOf(its)
-          bytes.set(files[change.path]!, its)
-        }
-      }
-      await merge(base, files, bytes)
+      const { old, next } = await onTop(changes, base)
+      const what = 'pi’s workspace could not take our own commit'
+      await answers(what, 'history.mjs', 'base', old.commit, base)
+      await isNow(next)
+    },
+
+    /**
+     * Our own commit put their words in docs/plan.md (`Working.agreed`): it is the new base, and that file is ours
+     * whole, since no builder may write it. `setAside`: pi had changed it, and that change is gone.
+     */
+    async agreed(plan: string, base: string): Promise<{ setAside: boolean }> {
+      const change: Change = { op: 'write', path: PLAN_FILE, content: plan }
+      const { old, next } = await onTop([change], base)
+      const what = 'pi’s workspace could not take the agreed plan'
+      const said = (
+        await answers(what, 'merge.mjs', 'take', old.commit, base, PLAN_FILE)
+      ).at(-1)
+      if (!isObject(said) || typeof said['setAside'] !== 'boolean') throw new Error(what)
+      await isNow(next)
+      return { setAside: said['setAside'] }
     },
   }
 }

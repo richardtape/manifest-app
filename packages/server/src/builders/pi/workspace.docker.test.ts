@@ -170,6 +170,16 @@ describe('what is made to mislead us', () => {
     ],
     ['two names of one', 'echo x > SERVER.js', /differ only in/],
     ['a 3 GB file', 'truncate -s 3G film.mp4', /"film\.mp4" is 3221225472 bytes/],
+    [
+      'a .gitignore that is a pipe',
+      'rm .gitignore && mkfifo .gitignore',
+      /"\.gitignore" must be a plain file/,
+    ],
+    [
+      'a .gitignore of 3 GB',
+      'truncate -s 3G .gitignore',
+      /"\.gitignore" is 3221225472 bytes/,
+    ],
     ['many files', 'mkdir many && cd many && seq 21000 | xargs touch', /too many files/],
   ])(
     '%s is told to pi, by its name',
@@ -251,6 +261,36 @@ describe('somebody else’s commit', () => {
     expect(await anew().base()).toBe(THREE)
   }, 30_000)
 
+  it('brought in twice, since our server died before it heard: the same answer and files', async () => {
+    await does('sed -i s/two/OURS/ server.js; rm old.js')
+    const theirs = files({
+      ...app,
+      'server.js': app['server.js'].replace('two', 'THEIRS'),
+      'old.js': 'more\n',
+    })
+    // It dies as it is told that all is done: the last thing it would have kept is not.
+    const dying = workspace(
+      {
+        ...place,
+        put: async (run, given) => {
+          if (given.some(({ path }) => path === '/job/app'))
+            throw new Error('we died here')
+          return place.put(run, given)
+        },
+      },
+      id,
+    )
+    await expect(dying.bringIn(theirs, TWO)).rejects.toThrow('we died here')
+    const once = await does('cat server.js old.js')
+    expect(await anew().base()).toBe(ONE)
+    expect(await anew().bringIn(theirs, TWO)).toEqual({
+      overlaps: ['old.js', 'server.js'],
+    })
+    expect(await does('cat server.js old.js')).toEqual(once)
+    expect(once.filter((line) => line.startsWith('<<<<<<<'))).toHaveLength(1)
+    expect(await anew().base()).toBe(TWO)
+  }, 30_000)
+
   it('is there after a stop and a start, with pi’s work', async () => {
     await does('echo ours > ours.js')
     await place.rest(id)
@@ -262,6 +302,28 @@ describe('somebody else’s commit', () => {
       { op: 'write', path: 'ours.js', content: 'ours\n' },
     ])
   }, 60_000)
+})
+
+describe('a commit of our own', () => {
+  it('that landed leaves what pi wrote since as it is, with no markers', async () => {
+    await does('sed -i s/two/FIRST/ server.js')
+    const changes = await anew().changes()
+    await does('sed -i s/FIRST/SECOND/ server.js')
+    await anew().landed(changes, TWO)
+    expect((await does('cat server.js')).slice(0, 3)).toEqual(['one', 'SECOND', 'three'])
+    expect(await anew().base()).toBe(TWO)
+    expect((await anew().changes()).map(({ path }) => path)).toEqual(['server.js'])
+    expect(await does('git show HEAD:server.js | sed -n 2p')).toEqual(['FIRST'])
+  }, 30_000)
+
+  it('the agreed plan is ours whole, and pi’s own change to it is said to be set aside', async () => {
+    expect(await anew().agreed('# Plan\n\nTheirs.\n', TWO)).toEqual({ setAside: false })
+    expect(await anew().changes()).toEqual([])
+    await does('echo mine > docs/plan.md; echo ours > ours.js')
+    expect(await anew().agreed('# Plan\n\nMore.\n', THREE)).toEqual({ setAside: true })
+    expect(await does('tail -1 docs/plan.md')).toEqual(['More.'])
+    expect((await anew().changes()).map(({ path }) => path)).toEqual(['ours.js'])
+  }, 30_000)
 })
 
 it('the containers of these tests are ours by their label', async () => {

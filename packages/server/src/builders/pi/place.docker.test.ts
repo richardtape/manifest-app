@@ -10,6 +10,7 @@ import {
   testPlace,
 } from './docker.testing.js'
 import { dockerCommand } from './docker.js'
+import { AGENT } from './images.js'
 import { dockerPlace } from './place.js'
 import { talk } from './rpc.js'
 
@@ -74,30 +75,55 @@ describe('what pi can reach', () => {
     },
   )
 
-  it('not the platform’s database, nor anything else on Docker’s networks', async () => {
-    const all = await docker('ps', '--format', '{{.Names}}')
-    const theirs = all
-      .split('\n')
-      .filter((name) => /^manifest-(postgres|idp|registry)$/.test(name))
-    const places = await Promise.all(
-      theirs.map((name) =>
-        docker(
+  it('not a neighbour on Docker’s own network, which only the proxy’s user reaches', async () => {
+    const serve = `require('node:http').createServer((q, r) => r.end('hello')).listen(8080)`
+    const neighbour = await docker(
+      ...['run', '-d', '--init', '--name', `mfa-pi-${id}-neighbour`],
+      ...['--label', 'manifest-app.builder=pi', '--memory', '128m', '--cap-drop', 'ALL'],
+      ...[AGENT, 'node', '-e', serve],
+    )
+    try {
+      const address = await docker(
+        ...[
           'inspect',
           '--format',
-          '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}',
-          name,
-        ),
-      ),
-    )
-    const ports: Record<string, string> = {
-      'manifest-postgres': '5432',
-      'manifest-registry': '5000',
-      'manifest-idp': '8080',
+          '{{.NetworkSettings.Networks.bridge.IPAddress}}',
+          neighbour,
+        ],
+      )
+      expect(address).toMatch(/^172\./)
+      // So that closed means the rules, and not that nobody was there.
+      await vi.waitFor(
+        async () => expect(await reach(`${address}:8080`, 'node')).toBe('open'),
+        5_000,
+      )
+      for (const user of ['agent', 'root', '998'])
+        expect(await reach(`${address}:8080`, user), user).toBe('closed')
+      // The database's own container, whose user pi may command.
+      const from = `timeout 5 bash -c 'exec 3<>/dev/tcp/${address}/8080'`
+      await expect(
+        docker('exec', `mfa-pi-${id}-mongo`, 'bash', '-c', from),
+      ).rejects.toThrow()
+    } finally {
+      await docker('rm', '-f', '-v', neighbour)
     }
-    for (const [n, name] of theirs.entries())
-      for (const address of places[n]!.split(/\s+/).filter(Boolean))
-        expect(await reach(`${address}:${ports[name]}`), name).toBe('closed')
-    expect(await reach('172.17.0.1:22')).toBe('closed')
+  }, 30_000)
+
+  it('not the platform’s own, when they are here', async () => {
+    const names = (await docker('ps', '--format', '{{.Names}}')).split('\n')
+    const ports = {
+      'manifest-postgres': 5432,
+      'manifest-registry': 5000,
+      'manifest-idp': 8080,
+    }
+    for (const [name, port] of Object.entries(ports).filter(([one]) =>
+      names.includes(one),
+    )) {
+      const format = '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'
+      const addresses = await docker('inspect', '--format', format, name)
+      for (const address of addresses.split(/\s+/).filter(Boolean))
+        expect(await reach(`${address}:${port}`), name).toBe('closed')
+    }
   })
 
   it('the proxy, another user, reaches the gateway for it, with the key', async () => {
@@ -130,14 +156,31 @@ describe('what pi can reach', () => {
 
 describe('the key', () => {
   it('is in nothing pi can read, and in nothing Docker keeps', async () => {
-    const found = await sh(
-      place,
-      id,
-      `cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' '\\n' | grep -c made-up-for; grep -rl made-up-for /home/agent /workspace /job /tmp /opt/manifest-pi 2>/dev/null | wc -l`,
-    )
-    // The search itself has the words on its own command line, and its shell.
-    expect(Number(found.lines[1])).toBe(0)
-    expect(JSON.stringify(found.lines)).not.toContain(KEY)
+    /** How many of its processes, and of its files, have a word: written so that the search is not found. */
+    const having = async (word: string) => {
+      const pattern = `${word.slice(0, -1)}[${word.at(-1)}]`
+      const { lines } = await sh(
+        place,
+        id,
+        `grep -lae '${pattern}' /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | wc -l; grep -rlae '${pattern}' /home/agent /workspace /job /tmp /opt/manifest-pi 2>/dev/null | wc -l`,
+      )
+      return lines.map(Number)
+    }
+    // It finds what is there.
+    const planted = place.run(id, [
+      'env',
+      'WORD=planted-here',
+      'sh',
+      '-c',
+      'echo planted-here > /tmp/planted; echo ok; cat',
+    ])
+    await planted.lines[Symbol.asyncIterator]().next()
+    const [processes, files] = await having('planted-here')
+    expect(processes).toBeGreaterThan(0)
+    expect(files).toBe(1)
+    planted.end()
+    await planted.closed
+    expect(await having(KEY)).toEqual([0, 0])
     for (const part of ['agent', 'proxy', 'mongo']) {
       expect(await docker('inspect', `mfa-pi-${id}-${part}`)).not.toContain(KEY)
       expect(await docker('logs', `mfa-pi-${id}-${part}`)).not.toContain(KEY)
@@ -183,6 +226,26 @@ describe('a program, both ways', () => {
     expect(await running()).toEqual([])
   })
 
+  it('end: one that dropped our mark, and has no parent that has it, goes too', async () => {
+    const pipe = place.run(id, [
+      'bash',
+      '-c',
+      'trap "" TERM HUP INT; exec env -i sleep 995',
+    ])
+    await vi.waitFor(
+      async () => expect((await running()).join()).toContain('sleep 995'),
+      5_000,
+    )
+    const from = Date.now()
+    pipe.end()
+    await pipe.closed
+    expect(Date.now() - from).toBeLessThan(5_000)
+    // Nothing of it runs: the container was stopped, and is as it was at the next up.
+    await expect(place.there(id)).rejects.toMatchObject({ code: 'MODEL_UNREACHABLE' })
+    expect(await up()).toBe('as-it-was')
+    expect(await running()).toEqual([])
+  }, 30_000)
+
   it('pi itself answers, and a new pi ends the last one', async () => {
     const pi = () =>
       place.run(id, [
@@ -216,7 +279,7 @@ describe('many legs', () => {
     const got = await sh(
       place,
       id,
-      'echo {} > package.json && npm install mongodb@7.0.0 --save-exact >/dev/null 2>&1; echo $?; echo one > /home/agent/sessions/kept',
+      `echo {} > package.json && npm install mongodb@7.0.0 --save-exact >/dev/null 2>&1; echo $?; echo '{"type":"session","id":"one"}' > /home/agent/sessions/kept.jsonl`,
     )
     expect(got.lines).toEqual(['0'])
     const program = (work: string) => [
@@ -256,8 +319,9 @@ describe('many legs', () => {
     }
     console.log(`up, as it was: ${times.join(', ')} ms`)
     expect(
-      (await sh(place, id, 'cat /home/agent/sessions/kept; ls package-lock.json')).lines,
-    ).toEqual(['one', 'package-lock.json'])
+      (await sh(place, id, 'cat /home/agent/sessions/kept.jsonl; ls package-lock.json'))
+        .lines,
+    ).toEqual(['{"type":"session","id":"one"}', 'package-lock.json'])
     await sh(place, id, ask)
     expect(gateway.asked.at(-1)!.key).toBe('Bearer another-key-5')
   }, 120_000)
@@ -272,6 +336,110 @@ describe('many legs', () => {
     const tried = await sh(place, id, 'exec 3<>/dev/tcp/host.docker.internal/7106')
     expect(tried.code).not.toBe(0)
   }, 60_000)
+
+  it.each([
+    ['~/.pi a plain file', 'rm -rf ~/.pi; echo hi > ~/.pi'],
+    ['~/.pi a dangling link', 'rm -rf ~/.pi; ln -s /workspace/nowhere ~/.pi'],
+    [
+      'a shut folder with a file in it',
+      'mkdir -p ~/.pi/agent/x; touch ~/.pi/agent/x/y; chmod 0 ~/.pi/agent/x',
+    ],
+    [
+      'a shut home, and settings for curl',
+      'echo "output = /nowhere/x" > ~/.curlrc; chmod 0 ~',
+    ],
+    ['a shut workspace', 'chmod 0 /workspace'],
+  ])(
+    '%s: the next up mends it, and pi’s work is there',
+    async (_, spoil) => {
+      expect((await sh(place, id, `echo work > work.js; ${spoil}`)).code).toBe(0)
+      expect(await up()).toBe('as-it-was')
+      const seen = await sh(
+        place,
+        id,
+        'cat work.js; ls ~/.pi/agent/settings.json ~/sessions/kept.jsonl; rm -f ~/.curlrc',
+      )
+      expect(seen.lines).toEqual([
+        'work',
+        '/home/agent/.pi/agent/settings.json',
+        '/home/agent/sessions/kept.jsonl',
+      ])
+    },
+    30_000,
+  )
+
+  it.each([
+    [
+      'the database, by pi’s own command',
+      () =>
+        docker(
+          'exec',
+          `mfa-pi-${id}-mongo`,
+          'mongosh',
+          '--quiet',
+          '--eval',
+          'db.getSiblingDB("admin").shutdownServer({ force: true })',
+        ),
+    ],
+    ['the proxy', () => docker('kill', `mfa-pi-${id}-proxy`)],
+  ])(
+    '%s gone: said as a wait, and the next up mends it',
+    async (_, end) => {
+      await place.there(id)
+      await end().catch(() => undefined)
+      await vi.waitFor(
+        () =>
+          expect(place.there(id)).rejects.toMatchObject({
+            code: 'MODEL_UNREACHABLE',
+            fallback: null,
+          }),
+        10_000,
+      )
+      expect(await up()).toBe('as-it-was')
+      await place.there(id)
+    },
+    30_000,
+  )
+
+  it('the database’s container removed: pi’s files stay, and an empty one is made', async () => {
+    await sh(place, id, 'echo work > work.js')
+    await place.rest(id)
+    await docker('rm', '-v', `mfa-pi-${id}-mongo`)
+    expect(await up()).toBe('as-it-was')
+    expect((await sh(place, id, 'cat work.js')).lines).toEqual(['work'])
+    await place.there(id)
+  }, 30_000)
+
+  it('a healthy stop says nothing in our log', async () => {
+    log.length = 0
+    await place.rest(id)
+    expect(await up()).toBe('as-it-was')
+    expect(log).toEqual([])
+  }, 30_000)
+
+  it('another run’s container with a name of ours is left alone, and up says why', async () => {
+    const run = aRun()
+    const name = `mfa-pi-${run}-mongo`
+    const theirs = await docker(
+      ...['create', '--name', name, '--label', 'manifest-app.builder=pi'],
+      ...['--label', 'manifest-app.run=somebody-else', AGENT],
+    )
+    try {
+      log.length = 0
+      const given = { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false }
+      await expect(place.up(run, given)).rejects.toThrow('name')
+      expect(log.join(' ')).toContain(name)
+      await place.down(run)
+      expect(await docker('inspect', '--format', '{{.State.Status}}', theirs)).toBe(
+        'created',
+      )
+      expect(await docker('ps', '-aq', '--filter', `label=manifest-app.run=${run}`)).toBe(
+        '',
+      )
+    } finally {
+      await docker('rm', '-v', theirs)
+    }
+  }, 30_000)
 
   it('stopped behind our back: said as a wait, and the next up mends it', async () => {
     await docker('stop', '-t', '1', agent)
