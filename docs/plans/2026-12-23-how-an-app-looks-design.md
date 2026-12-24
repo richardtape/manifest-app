@@ -1,6 +1,6 @@
 # How an app looks: design
 
-**DRAFT, 2026-12-23, by `mani-betterapps2`, for Rich to approve. Nothing here is built.** It replaces the part called *Styles* in manifest's `2026-12-21-skills-and-toolkits.md` (approved 2026-12-22), and the rule *"Never ask how it looks"* in `agents/understanding.ts`. The rest of that plan stands.
+**APPROVED BY RICH, 2026-12-23, with one change (*Decided by Rich*, at the end). Nothing here is built yet.** By `mani-betterapps2`. It replaces the part called *Styles* in manifest's `2026-12-21-skills-and-toolkits.md` (approved 2026-12-22), and the rule *"Never ask how it looks"* in `agents/understanding.ts`. The rest of that plan stands.
 
 ## Why
 
@@ -62,8 +62,7 @@ In [`../research/2026-12-23-looks/`](../research/2026-12-23-looks/), drawn by ha
 2. Forms, choices, charts, tables and answer lists are our components. The app sets their `--ubc-` values and never restyles their insides. *(Live Poll did, and its 1-5 rating came out squashed.)*
 3. Fonts and pictures come from the app itself, never from another site. Fonts are open-licence packages from our mirror. Pictures are drawn in code. No photographs, and nobody else's logo.
 4. **No UBC logo, crest or wordmark, in either look.** This keeps the approved rule: *"a class tool must not claim to be an official UBC site"*.
-5. **One plain line at the foot of the pages people arrive at says whose app it is** (question 1 below).
-6. Moving pictures stop for people who ask their device for less movement.
+5. Moving pictures stop for people who ask their device for less movement.
 
 **Are these rules enforced?** On test apps, by automatic checks. On an instructor's app, at first, by the builder: the guide says them, and it checks its own pages. The platform does not yet stop an app that loads a font from elsewhere, or whose words are hard to read. After the test apps we shall know how often that happens, and decide with Rich whether a check should stop a build.
 
@@ -111,13 +110,15 @@ pi's Live Poll cost about 2 USD in the trial. So four apps are about 8 USD, and 
 
 Steps 2 to 5 need pi working through the product (`2026-12-23-pi-on-this-laptop.md`). Step 1 needs nothing else.
 
-## For Rich to decide
+## Decided by Rich
 
-1. **The line that says whose app it is.** The pictures say *"The University of British Columbia"*, which goes against the rule in 2.4. **Recommended:** *"A class app by Ada Lee, at UBC."* It is true, it tells a student whose app it is, and it does not claim to be UBC's own. The name is the app's owner as they sign in. If they would rather not have their name on a public page, they say so, and it reads *"A class app at UBC."* Several owners: the one who made it.
-2. **Which look when they leave it to us.** **Recommended:** its own look, since that is what made the difference. The other answer is like UBC, which is safer and plainer.
+1. **No line saying whose app it is.** *"I don't think we need to say things like 'A class app by Ada Lee, at UBC' unless the instructor wants an about page or something."* So the builder adds none by itself, and makes an about page, or such a line, only when the instructor asks.
+2. **Leave it to us means its own look.** *"that's fine"*
+
+The home page and presenter page in the pictures were drawn before the first of these: read them without their UBC line.
 
 ## My calls, for you to overrule
 
-- The question has two choices, not three. *Wholly its own* differed only in having no line to say whose it is, and students asked for their CWL should be able to see that.
+- The question has two choices, not three. *Wholly its own* differed only in having no UBC line, and no app has one now.
 - Apps that already exist keep their look until somebody asks for a change.
 - No photographs, because we cannot check who owns them or who is in them.
