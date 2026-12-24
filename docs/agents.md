@@ -39,6 +39,9 @@ context."*
      one interface, `packages/server/src/builders/builder.ts`, and holds no token either. The round makes its commits,
      checks them, builds, counts the tries and says everything the person reads. Another builder, such as pi, takes its
      place there, and the rules on staff, secrets and words hold for it as they do for ours.
+     **pi is there since 2026-12-23, for the people on a list alone** (`builders/pi/`): it works in a container of its own, on
+     `default-chat-large`, with a shell and a browser, tries the app before it says it is done, and hands over everything it
+     changed in one commit, through the same checks.
 3. **Every model answer that is shown or acted on is structured output**, as the platform already requires of
    its own model calls (the D5 plan's Decision 22). A free-text answer is never parsed for intent.
 4. **Knowledge comes from the platform where the platform decides**:

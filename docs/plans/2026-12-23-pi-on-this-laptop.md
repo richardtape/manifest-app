@@ -266,3 +266,59 @@ Needs 7100 with the higher limits: `bash scripts/gateway-controls.sh start local
 - [ ] **Step 3:** Rich makes whatever they like, and changes one of them. What they say is written here, in their words, with each app's time and cost.
 - [ ] **Step 4:** What they ask for becomes tasks here. **Done when Rich says pi works well.** Then the sandbox's own design, from [`2026-12-23-pi-in-the-sandbox.md`](./2026-12-23-pi-in-the-sandbox.md).
 - [ ] **Step 5:** Put 7100's limits back when the testing ends, and say so.
+
+## What executing this plan found
+
+*2026-12-23, by `mani-pi`. Tasks 1 to 7. Where this section and a task above differ, this is what was built. Task 8 is Rich's.*
+
+### pi, tried for real
+
+On 7100, through a server of our own, as the test account `instructor`, with `default-chat-large`. Every one was built, and tried in a browser, signed in as the instructor and as a student.
+
+| What was asked | By | From the build's start to built | Cost, USD |
+|---|---|---|---|
+| *A page where my students can see which chapter we are on this week, and I can change it.* | pi | 5 min 30 s | 0.59 |
+| *Show last week's chapter too.* | pi | 7 min 2 s | 0.54 |
+| *Show the date I last changed the chapter, under it.* | ours | 1 min 25 s | 0.14 |
+| *Let me add a short note under the chapter, that students see too.*, with a message part-way | pi | 5 min 32 s | 0.49 |
+| *Let me clear last week's chapter if I made a mistake.*, with Stop and Carry on | pi | 5 min 5 s | 0.48 |
+| *Show students how many weeks we have done so far.*, with our server killed part-way | pi | 1 min 40 s, then 8 min 41 s | 0.97 |
+| A new app: a class password opens this week's reading, which the instructor can change | pi | 34 s to its question, then 8 min 36 s | 0.80 |
+
+- **4.22 USD in all**, planning included. **85 to 89% of the input was cached**: pi's conversation only grows. Its largest request was 66,308 tokens.
+- **Nothing earlier was lost** when pi, ours and pi again changed one app.
+- **The message** was taken within 24 seconds, and what it asked for was built. **Stop** was answered in 27 ms, and pi was gone about 2 seconds later. **After the crash** the page said that the work was interrupted; Carry on went on in the same conversation.
+- **The model's key** was nowhere in pi's environment, processes or files. **The secret** was asked for by name; its value was in nothing pi could see, in 24 looks through the build, nor in our database or log.
+- **Memory:** pi's container used at most 750 MB of its 4 GB, the proxy 31 MB, the database 126 MB.
+
+What it found, each mended but for the last two:
+
+- pi wrote the instructor's own email among the staff, since the brief gives it, and the desk refused it, in 3 of 5 runs. The brief says which of the two makes them staff.
+- *What changed* told pi's last correction, and not the work.
+- pi said *We can't: …* of what it could not try, and the instructor was told that something could not be done. That line is for what they asked for, alone.
+- **Not pi's:** an answer picked from our choices ("Use any of these") reached the list without the choices, and was lost. Mended on `answers-whole`.
+- **Not pi's:** after signing in with CWL a person lands on the app's front page, wherever they were going. That is the sign-in package's.
+
+### Decided on the way
+
+| What | Why |
+|---|---|
+| **A command of pi's goes on while it prints, works or receives**; it is ended after 10 minutes of none, and after 60 whatever it does | A command that never returns showed *working* for ever. Rich, 2026-12-23: look at progress, no hard limit |
+| **What the app has in its lockfile keeps its hash and its name** (`build/checks/lockfile.ts`) | npm finds a package by its hash before its address: another package could be installed as `passport` |
+| **No builder writes under `node_modules`, or `npm-shrinkwrap.json`** | The first lands over what npm installed, and npm prefers the second to the lockfile we check |
+| **The laptop and the platform are closed to pi**, by rules in its own network that it cannot undo | From Docker's default network it reached the platform's database and identity provider |
+| **Each server clears only its own containers**, by a second label, its store's | Two servers may have pi at once |
+| **pi's place is given back as soon as its work is saved** | The build and the draft need no pi, and there are two places |
+| **pi compacts before 272,000 tokens** | Input costs double beyond it |
+| **A second look before a save** for the marks of our own merge | Twice they would have been saved as finished work |
+
+### Known, and accepted for Rich and the test accounts alone
+
+**Each is to be settled before pi is anybody else's.**
+
+- pi's container has the open internet, and **nothing limits the disk it fills**, which the platform's database shares.
+- **The app under trial can ask pi's own model**: they are one container and one user. It needs a container of its own. Until then nothing but made-up data is tried.
+- What the app writes into pi's output is heard as pi's. It can do no more than pi could.
+- The lockfile's rules hold while **the platform's builds start with an empty npm cache**. A cache kept between builds needs another look.
+- The builder is chosen by who starts the work: a change by somebody listed, on somebody else's app, is pi's.
+- Not tried for real: a message that arrives just as pi finishes.
