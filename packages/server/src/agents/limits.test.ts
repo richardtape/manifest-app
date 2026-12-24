@@ -120,7 +120,15 @@ describe('a long plan, whole', () => {
     expect(revised.changes).toEqual(changes)
     const change = await writeChange(
       scripted({
-        change: [{ storyChanges: changes, ...PLAN, onlyYouKnow: [], title: 'All' }],
+        change: [
+          {
+            storyChanges: changes,
+            ...PLAN,
+            onlyYouKnow: [],
+            title: 'All',
+            nothing: null,
+          },
+        ],
       }),
       { ...CHANGING, stories },
     )
@@ -198,7 +206,7 @@ describe('the one hard check', () => {
     ).toMatch(/most is 128,000/)
     // Without the list it fits.
     await writePlan(scripted({ plan: [{ ...half, onlyYouKnow: [] }] }), INPUT)
-    const change = { ...answer, onlyYouKnow: [], title: 'Count' }
+    const change = { ...answer, onlyYouKnow: [], title: 'Count', nothing: null }
     expect(
       await reasonOf(
         writeChange(scripted({ change: [change, change] }), { ...CHANGING, stories }),

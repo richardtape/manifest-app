@@ -575,6 +575,7 @@ export function registerPlan(
             signin,
             pieces,
             wantsDetail: detailed,
+            ...(piece.kind === 'fix' ? { fix: true as const } : {}),
             stories: list?.stories ?? null,
             since: (read?.changes ?? []).map(({ at, words }) => `${at}: ${words}`),
             ...(printed === null ? {} : { printed }),

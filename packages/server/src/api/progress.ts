@@ -235,6 +235,8 @@ export interface PlanView {
   stories?: Story[] | null | undefined
   /** The lines this correction, or this change, alters: by id, and the words of those it takes out. */
   storyMarks?: { changed: string[]; removed: string[] } | undefined
+  /** A change's, when there is nothing to do: why. The page then offers no Yes. */
+  nothing?: string | undefined
   /** Our server's own: which docs/stories.md a change was planned from. */
   storiesFrom?: string | undefined
 }

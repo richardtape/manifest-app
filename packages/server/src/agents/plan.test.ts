@@ -7,6 +7,7 @@ import { WHAT_WE_KNOW } from './asking.js'
 import { CHANGE_PROMPT } from './change.js'
 import {
   LARGER_AI,
+  LARGER_AI_CHANGE,
   HONEST_WHO_GETS_IN,
   PLAN_FROM_LIST_PROMPT,
   PLAN_PROMPT,
@@ -1008,10 +1009,12 @@ describe('a plan for a builder that wants no detail', () => {
 
 describe('a larger AI model (Rich, 2026-12-23)', () => {
   it('every planner knows it may be asked for, that the most sensitive data has none, and no name a person would read', () => {
-    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT, CHANGE_PROMPT])
-      expect(prompt.split('\n').filter((line) => line.includes(LARGER_AI))).toHaveLength(
-        1,
-      )
+    for (const [prompt, said] of [
+      [PLAN_PROMPT, LARGER_AI],
+      [PLAN_FROM_LIST_PROMPT, LARGER_AI],
+      [CHANGE_PROMPT, LARGER_AI_CHANGE],
+    ] as const)
+      expect(prompt.split('\n').filter((line) => line.includes(said))).toHaveLength(1)
     expect(LARGER_AI).toMatch(
       /^If they ask for a larger AI model, it is a change like any other/,
     )
@@ -1020,5 +1023,13 @@ describe('a larger AI model (Rich, 2026-12-23)', () => {
     expect(LARGER_AI).toMatch(/say so in "assumed"/)
     expect(LARGER_AI).not.toMatch(/ubc-|default-|luna|terra|very-high/i)
     expect(machineryIn(LARGER_AI)).toEqual([])
+  })
+
+  it('a change says it has none in "nothing", when that is all they ask; a first plan, which has no such field, in "assumed"', () => {
+    expect(LARGER_AI_CHANGE).toMatch(/^If they ask for a larger AI model, it is a change/)
+    expect(LARGER_AI_CHANGE).toMatch(/if that is all they ask for, say why in "nothing"/)
+    expect(LARGER_AI_CHANGE).not.toContain('"assumed"')
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT])
+      expect(prompt).not.toContain('"nothing"')
   })
 })

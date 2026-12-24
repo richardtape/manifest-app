@@ -132,6 +132,8 @@ const COULDNT_LEAVE: Said = {
  *   and carrying on, without a word.
  * - **A change's plan (F4 Task 9)**: "Here's what we'd change", the parts it changes and no
  *   others, "Everything else stays as we agreed.", Yes, change it, and Not now, which sets it aside.
+ * - **A change with nothing to do** says so and why, and offers no Yes, which would start a round that
+ *   could only end as a problem.
  */
 export function PlanScreen({
   platform,
@@ -540,15 +542,11 @@ export function PlanScreen({
     )
 
   const saving = pressed || working('agreeing')
-  return (
-    <div className="plan">
-      <div className="plan__main">
-        <h1 className="page-title">{name}</h1>
-        <StartedBy theirs={theirs} />
-        <h2 className="moment">{change ? words.change.planTitle : words.plan.title}</h2>
-        {theirs === null ? <p className="body-lead">{words.plan.lead}</p> : null}
-        {plan.smaller ? <p className="body-lead">{words.plan.smallerWrote}</p> : null}
-        {noticeCard}
+  // Only when the plan says so: one that marks no part may still be real work, whose Yes stays.
+  const nothing = change ? shown.nothing : undefined
+  const about =
+    nothing === undefined ? (
+      <>
         {lines}
         {rows}
         {/* Said only when something is left as agreed: never about nothing. */}
@@ -600,6 +598,28 @@ export function PlanScreen({
             ))}
           </Card>
         ) : null}
+      </>
+    ) : null
+  return (
+    <div className="plan">
+      <div className="plan__main">
+        <h1 className="page-title">{name}</h1>
+        <StartedBy theirs={theirs} />
+        <h2 className="moment">
+          {nothing !== undefined
+            ? words.change.nothingTitle
+            : change
+              ? words.change.planTitle
+              : words.plan.title}
+        </h2>
+        {nothing !== undefined ? (
+          <p className="body-lead">{nothing}</p>
+        ) : theirs === null ? (
+          <p className="body-lead">{words.plan.lead}</p>
+        ) : null}
+        {plan.smaller ? <p className="body-lead">{words.plan.smallerWrote}</p> : null}
+        {noticeCard}
+        {about}
       </div>
       {theirs !== null ? (
         // Only a change is set aside: the first plan has nothing to go back to (F4).
@@ -613,27 +633,40 @@ export function PlanScreen({
           </div>
         ) : null
       ) : (
-        <Card className="plan__aside" title={words.plan.yesTitle}>
-          <p className="body-lead">
-            {change ? words.change.yesBody : words.plan.yesBody}
-          </p>
+        <Card
+          className="plan__aside"
+          title={nothing === undefined ? words.plan.yesTitle : words.change.nothingBuilt}
+        >
+          {nothing === undefined ? (
+            <p className="body-lead">
+              {change ? words.change.yesBody : words.plan.yesBody}
+            </p>
+          ) : null}
           {saving ? (
             <StateChip state="working" label={words.steps.agreeing} />
           ) : (
             <div className="plan__actions">
+              {nothing === undefined ? (
+                <Button
+                  kind="primary"
+                  disabled={Object.values(given()).some((a) =>
+                    tooLong(a, LIMITS.sentence),
+                  )}
+                  onClick={agreeIt}
+                >
+                  {change ? words.change.yes : words.plan.yes}
+                </Button>
+              ) : null}
+              {/* The main way on when there is no Yes. */}
               <Button
-                kind="primary"
-                disabled={Object.values(given()).some((a) => tooLong(a, LIMITS.sentence))}
-                onClick={agreeIt}
+                kind={nothing === undefined ? 'secondary' : 'primary'}
+                onClick={() => setCorrecting(true)}
               >
-                {change ? words.change.yes : words.plan.yes}
-              </Button>
-              <Button kind="secondary" onClick={() => setCorrecting(true)}>
                 {words.plan.notQuite}
               </Button>
               {change ? (
                 <Button kind="tertiary" onClick={leave}>
-                  {words.change.notNow}
+                  {nothing === undefined ? words.change.notNow : words.change.nothingOk}
                 </Button>
               ) : null}
             </div>

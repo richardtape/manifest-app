@@ -663,6 +663,84 @@ describe("the change's plan: \"Here's what we'd change\" (Rich: agree the change
   })
 })
 
+const WHY = 'Your app keeps health records, so there is no larger model for it.'
+// More than our server sends with it, so each thing left out is seen to be left out.
+const NOTHING: PlanView = {
+  ...CHANGE,
+  changed: [],
+  assumed: ['The model it has stays'],
+  detail: '### The weeks',
+  nothing: WHY,
+}
+
+describe('a change with nothing to do', () => {
+  const ready = (s: ReturnType<typeof stage>, plan: PlanView) =>
+    s.state(
+      { state: 'plan-ready', title: 'A larger model' },
+      { plan: { version: 1, plan } },
+    )
+
+  it('says so and why, offers no Yes, and shows no parts, assumptions, whole plan or questions', async () => {
+    const s = await conversation()
+    ready(s, NOTHING)
+    await screen.findByRole('heading', { name: "There's nothing to change" })
+    expect(screen.getByText(WHY)).toBeTruthy()
+    expect(screen.getByText('Nothing will be built')).toBeTruthy()
+    for (const name of ['Yes, change it', 'Not now', 'Read the whole plan'])
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const said of [
+      "Here's what we'd change",
+      'Say yes and this happens',
+      'Everything else stays as we agreed.',
+      'Things we assumed',
+      words.plan.lead,
+      words.change.yesBody,
+    ])
+      expect(screen.queryByText(said)).toBeNull()
+    expect(document.querySelector('.plan__rows')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    plain()
+  })
+
+  it('OK sets it aside, as Not now does, and the page says what it says of any change set aside', async () => {
+    const s = await conversation()
+    ready(s, NOTHING)
+    await press(await screen.findByRole('button', { name: 'OK' }))
+    expect(s.called('stop')).toEqual([['c-2']])
+    s.state({ state: 'set-aside' })
+    await screen.findByText('Set aside. Nothing was changed.')
+  })
+
+  it('it can still be corrected, and a plan with something to do is the ordinary one', async () => {
+    const s = await conversation()
+    ready(s, NOTHING)
+    await press(
+      await screen.findByRole('button', { name: 'Not quite — let me correct it' }),
+    )
+    fireEvent.change(screen.getByLabelText('In a sentence, what should change'), {
+      target: { value: 'Then make the heading bigger.' },
+    })
+    await press(button('Carry on'))
+    expect(s.called('correct')).toEqual([['c-2', 'Then make the heading bigger.']])
+    // The plan is written again: the press is over once a step says so.
+    s.state({ state: 'planning', title: 'A larger model' })
+    s.say({ kind: 'step', step: 'writing', state: 'now' })
+    s.say({ kind: 'step', step: 'writing', state: 'done' })
+    ready(s, CHANGE)
+    await screen.findByRole('heading', { name: "Here's what we'd change" })
+    expect(button('Yes, change it')).toBeTruthy()
+    expect(button('Not now')).toBeTruthy()
+  })
+
+  it('a change that marks no part, and does not say there is nothing to do, keeps its Yes', async () => {
+    const s = await conversation()
+    ready(s, { ...CHANGE, changed: [], onlyYouKnow: [] })
+    await screen.findByRole('heading', { name: "Here's what we'd change" })
+    expect(button('Yes, change it')).toBeTruthy()
+    expect(screen.queryByText("There's nothing to change")).toBeNull()
+  })
+})
+
 describe('a change set aside, and the box after built', () => {
   it('set aside: "Set aside. Nothing was changed.", and its box asks for another', async () => {
     const s = await conversation()
@@ -1425,6 +1503,31 @@ describe('working on it together (F6b Task 7)', () => {
     expect(text()).not.toMatch(/only you know/i)
     expect(screen.queryByText(words.plan.lead)).toBeNull()
   })
+
+  it.each([
+    ['a helper', AS_HELPER, 0],
+    ['an owner', AS_OWNER, 1],
+  ])(
+    'another’s with nothing to change, read by %s: the heading and why, and no button but an owner’s Stop',
+    async (_, members, stops) => {
+      const s = await conversation(stage({ members }))
+      s.state(
+        { ...sams, state: 'plan-ready', title: 'A larger model' },
+        { plan: { version: 1, plan: NOTHING } },
+      )
+      await screen.findByRole('heading', { name: "There's nothing to change" })
+      expect(screen.getByText(WHY)).toBeTruthy()
+      await waitFor(() =>
+        expect(
+          screen.queryAllByRole('button', { name: words.building.stop }),
+        ).toHaveLength(stops),
+      )
+      for (const name of ['Yes, change it', 'OK', words.plan.notQuite])
+        expect(screen.queryByRole('button', { name })).toBeNull()
+      expect(screen.queryByText(CHANGE.onlyYouKnow[0]!.ask)).toBeNull()
+      expect(screen.queryByText('Nothing will be built')).toBeNull()
+    },
+  )
 
   it('another’s waiting change: what they asked for, never "What you asked for" (the review’s I1)', async () => {
     const s = await conversation(stage({ members: AS_OWNER }))

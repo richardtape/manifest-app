@@ -18,6 +18,7 @@ import {
   piecesPart,
   plainly,
   LARGER_AI,
+  LARGER_AI_CHANGE,
   planMarkdown,
   ROWS,
   SIGN_IN_IS,
@@ -46,13 +47,23 @@ import {
  * parts it changed are ours to mark, word for word. It runs on the conversation's own agent
  * session, which the person pays for, as F2's plan does.
  */
-export const ChangeAnswer = PlanAnswer.extend({ title: z.string().min(1).max(60) })
+export const ChangeAnswer = PlanAnswer.extend({
+  title: z.string().min(1).max(60),
+  /**
+   * Why there is nothing to do in the app, or null. Said outright, for a plan no part of which reads
+   * differently is not that: a bigger heading alters none, and is real work.
+   */
+  nothing: z.string().nullable(),
+})
+/** A fix of ours always has something to do, so it is never asked. */
+const FixAnswer = ChangeAnswer.omit({ nothing: true })
 /** On an app with a list they agreed to: which of its lines the change alters, said first. */
 const ListedAnswer = z.object({
   storyChanges: z.array(StoryChange),
   ...ChangeAnswer.shape,
 })
-type Answer = Omit<z.infer<typeof ChangeAnswer>, 'detail'> & {
+type Answer = Omit<z.infer<typeof ChangeAnswer>, 'detail' | 'nothing'> & {
+  nothing?: string | null
   detail?: string
   storyChanges?: StoryChange[]
   pieces?: string[]
@@ -62,7 +73,10 @@ type Answer = Omit<z.infer<typeof ChangeAnswer>, 'detail'> & {
 const KEEP_DETAIL =
   'In "detail" too, keep word for word what the change does not touch; where the plan we agreed has none, write in it only what this change makes true, never a plan of the rest of the app, whatever is said above. A detail that covers only part of the app stays so: keep it, add only what this change makes true, and never write the rest.'
 
-const changePrompt = (wantsDetail: boolean) =>
+const NOTHING_IS =
+  'In "nothing", answer null for anything to build, mend or restyle, though no part of the plan reads differently. Only when there is nothing at all to do in the app, say why, in one or two plain sentences to the instructor. When in doubt, null.'
+
+const changePrompt = (wantsDetail: boolean, fix = false) =>
   [
     'You write what we would change in a small web app a university instructor already has. You are one of a team, and you always speak as "we".',
     `You are given the plan we agreed with them, in five parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI${wantsDetail ? '; and, where we wrote one, in detail' : ''}. You are also given what they asked for now.`,
@@ -71,7 +85,7 @@ const changePrompt = (wantsDetail: boolean) =>
     'Describe the finished thing, not how to build it.',
     WHO_GETS_IN_IS,
     SIGN_IN_IS,
-    LARGER_AI,
+    ...(fix ? [LARGER_AI] : [LARGER_AI_CHANGE, NOTHING_IS]),
     `In "assumed", keep what we assumed before, and add only what the change makes us assume: ${ASSUMED_FEW}.`,
     'In "onlyYouKnow", ask at most two questions only the instructor can answer about this change, each one short sentence ending in a question mark. The questions we asked before are settled: never ask one of them again, and never write an answer into a question.',
     'Give this change a short title of its own: a few words they would use for what they asked for now, never the title of a change made before.',
@@ -133,6 +147,8 @@ export interface ChangeInput {
   /** The change so far, and their correction of it. */
   previous?: Plan & { title: string }
   correction?: string
+  /** A fix of ours, not a change of theirs: never said to have nothing to do. */
+  fix?: true
   /**
    * Whether whoever will build it wants the detail (`Builder.wantsDetail`): written, when absent. When
    * not, the one there was is neither shown nor kept: the change would leave it untrue.
@@ -167,7 +183,7 @@ function checkedAgainst(
     const lines = list === null ? null : changesRefused(list, changes)
     if (lines !== null) return lines
     return tooLong(
-      planMarkdown('', { ...answer, changed: [] }, {}),
+      planMarkdown('', { ...answer, nothing: undefined, changed: [] }, {}),
       ' '.repeat(before),
       list === null ? '' : storiesMarkdown('', applyChanges(list, changes).stories),
     )
@@ -295,10 +311,16 @@ export async function writeChange(
         : [
             `The lines as the change so far has them:\n${input.previous.stories.map(storyLine).join('\n')}`,
           ]),
+      // Never among its parts, where it would be kept word for word.
+      ...(input.previous.nothing === undefined
+        ? []
+        : [
+            `We told them there is nothing to do: ${input.previous.nothing} With their correction, say afresh whether that is so.`,
+          ]),
       `Their correction: ${input.correction}`,
     )
   const messages: Message[] = [
-    { role: 'system', content: changePrompt(wantsDetail) },
+    { role: 'system', content: changePrompt(wantsDetail, input.fix) },
     { role: 'user', content: parts.filter((part) => part !== '').join('\n\n') },
   ]
   const check = checkedAgainst(
@@ -314,7 +336,7 @@ export async function writeChange(
     list === null
       ? model.complete(
           'change',
-          fieldsAsked(ChangeAnswer, wantsDetail, pieces),
+          fieldsAsked(input.fix ? FixAnswer : ChangeAnswer, wantsDetail, pieces),
           messages,
           check,
         )
@@ -324,11 +346,16 @@ export async function writeChange(
           messages,
           check,
         )
-  const { storyChanges, ...answer } = await askAgainForSlips(await ask(), ask, input, [
-    ...(input.printed?.lines ?? []),
-    // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
-    ...(input.attribute === undefined ? [] : [input.attribute]),
-  ])
+  const { storyChanges, nothing, ...answer } = await askAgainForSlips(
+    await ask(),
+    ask,
+    input,
+    [
+      ...(input.printed?.lines ?? []),
+      // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
+      ...(input.attribute === undefined ? [] : [input.attribute]),
+    ],
+  )
   const plan = honestly(
     {
       ...answer,
@@ -364,7 +391,13 @@ export async function writeChange(
   // No mark on the page: the lead is told, or a change of the detail alone would read as none.
   const same = plainly(plan.detail ?? '') === plainly(input.current?.detail ?? '')
   const marks = { changed, ...(same ? {} : { detailChanged: true as const }) }
-  if (list === null) return { ...plan, ...marks }
+  // Counted only when the plan bears it out: one that alters anything at all has something to do.
+  const why = nothing?.trim() ?? ''
+  const counts = why !== '' && input.fix !== true
+  const alters = changed.length > 0 || !same || (plan.pieces ?? []).length > 0
+  const nothingToDo = (altersLines: boolean) =>
+    counts && !alters && !altersLines ? { nothing: why } : {}
+  if (list === null) return { ...plan, ...marks, ...nothingToDo(false) }
   // The words that asked for it: a line it altered is theirs, never our guess.
   const from = [
     ...input.asked,
@@ -375,7 +408,8 @@ export async function writeChange(
     storyChanges ?? [],
     from.join(' '),
   )
-  return { ...plan, ...marks, stories, storyMarks }
+  const altersLines = storyMarks.changed.length + storyMarks.removed.length > 0
+  return { ...plan, ...marks, ...nothingToDo(altersLines), stories, storyMarks }
 }
 
 const notWrittenDown = (text: string) =>
@@ -524,7 +558,8 @@ function slipsIn(
   const names = namesIn(named)
   const found: string[] = []
   const lines = (answer.storyChanges ?? []).map(({ text }) => text ?? '').join('\n')
-  for (const [part, text] of Object.entries({ ...textsOf(answer), lines })) {
+  const parts = { ...textsOf(answer), lines, nothing: answer.nothing ?? '' }
+  for (const [part, text] of Object.entries(parts)) {
     const was = before[part] ?? ''
     const held = machineryOf(part, was)
     for (const word of machineryOf(part, text)) if (!held.includes(word)) found.push(word)

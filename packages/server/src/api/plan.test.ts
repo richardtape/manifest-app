@@ -1471,6 +1471,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       { id: 'count', ask: 'Should students see their count while they write?' },
     ],
     title: 'Word count',
+    nothing: null,
   }
   const NARROWED = { ...CHANGE, studentsSee: PLAN.studentsSee }
 
@@ -1878,6 +1879,22 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     expect(user).toContain(`- ${PLAN.onlyYouKnow[0]!.ask} It closes at the deadline.`)
   })
 
+  it('a change with nothing to do: the page is sent why, and a correction with something to do brings an ordinary plan', async () => {
+    const why = 'Your app keeps health records, so there is no larger model for it.'
+    const same = { ...PLAN, onlyYouKnow: [], title: 'A larger model', nothing: why }
+    const s = await setUp(scripted({ change: [same, { ...same, nothing: null }] }))
+    const { id } = changing(s)
+    const said = (await post(s, id, 'plan')).state
+    expect(said).toMatchObject({
+      conversation: { state: 'plan-ready' },
+      plan: { version: 1, plan: { changed: [], nothing: why } },
+    })
+    const correction = 'Then make the heading bigger.'
+    const next = (await post(s, id, 'plan/correction', { correction })).state
+    expect(next?.plan).toMatchObject({ version: 2, plan: { changed: [] } })
+    expect(next?.plan?.plan).not.toHaveProperty('nothing')
+  })
+
   it("A1: a high app's change (its session without default-chat, as ask-my-notes's) is planned on the most capable model it lists", async () => {
     const { s, answer } = await planned(
       undefined,
@@ -1963,7 +1980,9 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     })
 
     it("a fix's planner is not given the draft's (the draft is not where it failed), nor the list, which a fix of ours never alters", async () => {
-      const s = await setUp(scripted({ change: [CHANGE] }), {
+      // Nothing altered, and said to be nothing to do: a fix of ours is never that.
+      const same = { ...PLAN, onlyYouKnow: [], title: 'It stopped', nothing: 'All well.' }
+      const s = await setUp(scripted({ change: [same] }), {
         listFile: () => Promise.reject(new Error('never read for a fix')),
         printed: () => Promise.resolve({ lines: [COURSE_CODE], failure: null }),
       })
@@ -1981,6 +2000,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       const answer = await post(s, fix.id, 'plan')
       expect(answer.state?.conversation.state).toBe('plan-ready')
       expect(s.named('sandboxOutput')).toEqual([])
+      expect(s.store.latestPlan(fix.id)?.plan).not.toHaveProperty('nothing')
     })
   })
 
@@ -2207,6 +2227,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       PROJECT.name,
       {
         ...CHANGE,
+        nothing: undefined,
         onlyYouKnow: [PLAN.onlyYouKnow[0]!, CHANGE.onlyYouKnow[0]!],
         changed: [],
       },
@@ -2218,6 +2239,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       youSee: `${CHANGE.youSee} Sorted by length.`,
       onlyYouKnow: [],
       title: 'Sort by length',
+      nothing: null,
     }
     const { s, change } = await planned(scripted({ change: [second] }), {
       planFile: () => Promise.resolve(earlier),
@@ -2371,6 +2393,7 @@ describe('a piece an app has only if it needs it (better apps, Task 7)', () => {
     youSee: `${PLAN.youSee} New ones appear by themselves.`,
     onlyYouKnow: [],
     title: 'New posts at once',
+    nothing: null,
   }
 
   it('a plan that needs it: the plan and both package files in one commit, then the round', async () => {
@@ -2570,6 +2593,7 @@ describe('a plan for whoever will build it', () => {
     youSee: `${PLAN.youSee} Each response shows its word count.`,
     onlyYouKnow: [],
     title: 'Word count',
+    nothing: null,
   }
   const committed = (s: Setup) => s.named('commitPlan')[0]![3] as string
 

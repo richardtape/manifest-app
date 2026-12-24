@@ -1599,6 +1599,12 @@ export const words = {
     yesBody:
       'We add it to the plan we agreed, then change it on your draft address, and you watch. You can leave; it keeps going.',
     notNow: 'Not now',
+    /** Ours, for Rich: a change with nothing to do in the app; why, in the planner's words, is under it. */
+    nothingTitle: "There's nothing to change",
+    /** Ours, for Rich: in place of "Say yes and this happens", for there is no Yes. */
+    nothingBuilt: 'Nothing will be built',
+    /** Ours, for Rich: Not now's press, when there is nothing to put off. */
+    nothingOk: 'OK',
     setAside: 'Set aside. Nothing was changed.',
     /** Ours: the box on a change set aside, and on a built conversation. */
     instead: 'What should change instead?',

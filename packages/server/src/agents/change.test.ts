@@ -62,8 +62,8 @@ const INPUT: ChangeInput = {
   stories: null,
   since: [],
 }
-/** M5's answer: two parts changed, three kept word for word, titled "Word count". */
-const ANSWER = {
+/** M5's answer, as it is kept: two parts changed, three kept word for word, titled "Word count". */
+const KEPT = {
   studentsSee: `${CURRENT.studentsSee} Each response shows how many words it has.`,
   youSee: `${CURRENT.youSee} Each response shows its word count.`,
   itKeeps: CURRENT.itKeeps,
@@ -75,6 +75,8 @@ const ANSWER = {
   detail: '### Word count\n\n- Under each response.',
   title: 'Word count',
 }
+/** As it is answered: there is something to do, which a kept plan does not repeat. */
+const ANSWER = { ...KEPT, nothing: null }
 
 async function refusedWith(promise: Promise<unknown>): Promise<string> {
   try {
@@ -91,7 +93,7 @@ describe('writeChange', () => {
     const model = scripted({ change: [ANSWER] })
     const change = await writeChange(model, INPUT)
     expect(change).toEqual({
-      ...ANSWER,
+      ...KEPT,
       changed: ['studentsSee', 'youSee'],
       detailChanged: true,
     })
@@ -142,6 +144,7 @@ describe('writeChange', () => {
       onlyYouKnow: [],
       title: 'Last name',
       detail: '### Sign-in\n\nWe no longer ask UBC for their last name.',
+      nothing: null,
     }
     const model = scripted({ change: [answer] })
     const change = await writeChange(model, {
@@ -198,6 +201,7 @@ describe('writeChange', () => {
           itKeeps: `${current.itKeeps} And when each was last changed.`,
           detail: ANSWER.detail,
           title: 'When it changed',
+          nothing: null,
         },
       ],
     })
@@ -236,7 +240,7 @@ describe('writeChange', () => {
     const model = scripted({ change: [narrowed] })
     const change = await writeChange(model, {
       ...INPUT,
-      previous: { ...ANSWER, changed: ['studentsSee', 'youSee'] },
+      previous: { ...KEPT, changed: ['studentsSee', 'youSee'] },
       correction: 'Only on my view.',
     })
     expect(change.changed).toEqual(['youSee'])
@@ -464,6 +468,121 @@ describe('writeChange', () => {
       expect(kept.length).toBeGreaterThan(100)
       for (const line of kept) expect(line).toMatch(/^GET \/notes \d+ 200$/)
     })
+  })
+})
+
+describe('a change with nothing to do', () => {
+  const DETAIL = '### The weeks\n\n- One page.'
+  const WHY =
+    'Your app keeps health records, so there is no larger model for it. The one it has stays.'
+  const input: ChangeInput = {
+    ...INPUT,
+    current: { ...CURRENT, detail: DETAIL },
+    asked: ['Use a larger model.'],
+  }
+  /** The agreement again, word for word: a change that alters no part of it. */
+  const SAME = {
+    ...ANSWER,
+    studentsSee: CURRENT.studentsSee,
+    youSee: CURRENT.youSee,
+    detail: DETAIL,
+    title: 'A larger model',
+  }
+  const LINE: Story = {
+    id: 'S1',
+    about: 'students',
+    text: 'Post one response a week.',
+    from: null,
+    instead: null,
+  }
+  const written = (answer: object, over: Partial<ChangeInput> = {}) =>
+    writeChange(scripted({ change: [answer] }), { ...input, ...over })
+
+  it('says why, when the plan alters nothing', async () => {
+    const change = await written({ ...SAME, nothing: ` ${WHY} ` })
+    expect(change.nothing).toBe(WHY)
+    expect(change.changed).toEqual([])
+    const listed = { ...SAME, storyChanges: [], nothing: WHY }
+    expect((await written(listed, { stories: [LINE] })).nothing).toBe(WHY)
+  })
+
+  it('"make the heading bigger" alters no part of the plan, and is real work: nothing is said of there being none', async () => {
+    const change = await written(
+      { ...SAME, title: 'A bigger heading' },
+      { asked: ['Make the heading bigger.'] },
+    )
+    expect(change.changed).toEqual([])
+    expect(change).not.toHaveProperty('nothing')
+  })
+
+  it.each<[string, object, Partial<ChangeInput>]>([
+    ['a part', { youSee: ANSWER.youSee }, {}],
+    ['the detail', { detail: `${DETAIL}\n- A larger heading.` }, {}],
+    [
+      'a line of the list',
+      { storyChanges: [{ id: 'S1', about: 'students', text: 'Post two a week.' }] },
+      { stories: [LINE] },
+    ],
+    [
+      'a line taken out',
+      { storyChanges: [{ id: 'S1', about: 'students', text: null }] },
+      { stories: [LINE, { ...LINE, id: 'S2' }] },
+    ],
+    [
+      'a line added',
+      { storyChanges: [{ id: null, about: 'students', text: 'Print a response.' }] },
+      { stories: [LINE] },
+    ],
+    [
+      'a piece added',
+      { pieces: ['live'] },
+      { pieces: { offered: [{ name: 'live', description: 'Seen as it happens.' }] } },
+    ],
+  ])('is dropped when the plan alters %s, and the plan kept', async (_, more, over) => {
+    const change = await written({ ...SAME, ...more, nothing: WHY }, over)
+    expect(change).not.toHaveProperty('nothing')
+    expect(change.title).toBe('A larger model')
+  })
+
+  it('no words for why is no reason: the plan is as any other', async () => {
+    expect(await written({ ...SAME, nothing: '  ' })).not.toHaveProperty('nothing')
+  })
+
+  it('machinery in it is asked about once more, as in any part', async () => {
+    const slip = { ...SAME, nothing: 'The container has no larger model.' }
+    const model = scripted({ change: [slip, { ...SAME, nothing: WHY }] })
+    expect((await writeChange(model, input)).nothing).toBe(WHY)
+    expect(model.calls).toHaveLength(2)
+  })
+
+  it('is required of a change; a fix of ours is never asked for it, and keeps none', async () => {
+    const m = shaped({ change: [SAME, { ...SAME, nothing: WHY }] })
+    await writeChange(m.model, input)
+    expect(m.fields[0]).toContain('nothing')
+    const seen = scripted({ change: [{ ...SAME, nothing: WHY }] })
+    expect(await writeChange(seen, { ...input, fix: true })).not.toHaveProperty('nothing')
+    expect(seen.calls[0]!.messages[0]!.content).not.toContain('"nothing"')
+    await writeChange(m.model, { ...input, fix: true })
+    expect(m.fields[1]).not.toContain('nothing')
+  })
+
+  it('corrected, the planner reads what we said and says afresh; something to do brings an ordinary plan', async () => {
+    const previous = await written({ ...SAME, nothing: WHY })
+    const model = scripted({ change: [SAME] })
+    const change = await writeChange(model, {
+      ...input,
+      previous,
+      correction: 'Then make the heading bigger.',
+    })
+    expect(change).not.toHaveProperty('nothing')
+    expect(model.calls[0]!.messages[1]!.content).toContain(WHY)
+  })
+
+  it('the prompt keeps it for when there is nothing at all to do, and null when in doubt', () => {
+    expect(CHANGE_PROMPT).toContain(
+      'In "nothing", answer null for anything to build, mend or restyle, though no part of the plan reads differently.',
+    )
+    expect(CHANGE_PROMPT).toContain('When in doubt, null.')
   })
 })
 

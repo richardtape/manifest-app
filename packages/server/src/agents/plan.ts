@@ -144,6 +144,8 @@ export const Plan = PlanAnswer.extend({
   changed: z.array(z.enum(ROWS)),
   /** A change's, when its detail differs from the agreement's: the lead's to know, never the page's. */
   detailChanged: z.literal(true).optional(),
+  /** A change's, when there is nothing to do in the app: why, for the page to say in place of a Yes. */
+  nothing: z.string().optional(),
   stories: z.array(Story).nullable().optional(),
   storyMarks: StoryMarks.optional(),
   /** A change's: which docs/stories.md it was planned from, by its hash. Our server's to read. */
@@ -180,9 +182,12 @@ export const SIGN_IN_IS =
 export const WHO_GETS_IN_IS =
   'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.'
 
-/** What *AI* may come to. The change planner's too: a larger model is asked for as a change is. */
-export const LARGER_AI =
-  'If they ask for a larger AI model, it is a change like any other, and "AI" then says so. An app that keeps health, government ID or financial records, or passwords, has no larger model: if they ask for one, change nothing for it, and say so in "assumed", in plain words.'
+const LARGER_AI_IS =
+  'If they ask for a larger AI model, it is a change like any other, and "AI" then says so. An app that keeps health, government ID or financial records, or passwords, has no larger model: if they ask for one, change nothing for it, and'
+/** What *AI* may come to: a larger model is asked for as a change is. */
+export const LARGER_AI = `${LARGER_AI_IS} say so in "assumed", in plain words.`
+/** The same for a change, which may say there is nothing to do: only when nothing else was asked. */
+export const LARGER_AI_CHANGE = `${LARGER_AI_IS} if that is all they ask for, say why in "nothing", in plain words.`
 
 const planIs = (wantsDetail: boolean) => [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',

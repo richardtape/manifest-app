@@ -234,6 +234,7 @@ function change(user: string): unknown {
       .filter((part) => part !== undefined)
       .join('\n\n'),
     title,
+    nothing: null,
   }
 }
 
