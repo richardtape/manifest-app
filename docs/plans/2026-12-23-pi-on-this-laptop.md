@@ -332,3 +332,20 @@ What it found. The first three are mended, and no real model has yet read the ne
 - Not tried for real: a message that arrives just as pi finishes.
 
 *The mirror on 7108 is locked against publishing since the platform's `fb1b2006`: what "Settled before Task 1" says of it was true when it was written.*
+
+### Task 8, Rich's turn
+
+- **Merged 2026-12-23** (`91ad73d`), with pi for `instructor` and `colleague` on 7105, since Rich uses both.
+- **Rich made Live Poll once**, as *Answer in class*, from the trial's own words and 26 agreed lines: built in 29 min 21 s for 2.03 USD, 93% of the input cached. The platform's scan refused the first build for three packages; pi replaced them by itself.
+- **There was no second one** with the long plan. Rich, 2026-12-23: *"I'm not going to do another pi test, I'm happy to progress."* So what the long plan is worth to pi was not measured.
+- **pi also builds in a closed room**, by `mani-room`'s spike: [`2026-12-23-pi-in-the-sandbox.md`](./2026-12-23-pi-in-the-sandbox.md) is where that goes on.
+
+### After it: an app's own AI, up to `high`
+
+Rich, 2026-12-23: only `very-high` data needs the on-premise model. Merged 2026-12-24 (`e00b534`), for both builders.
+
+- A new app that uses AI starts on `ubc-luna`. `ubc-terra` is for when the instructor asks for something better, and they are told once that they can. At `very-high`, and where no level can be read, `default-chat-onprem` alone. Apps that exist keep what they have.
+- **No builder can save an app that names a model and does not declare its data's level**: the platform reads a missing one as `medium`.
+- **Tried for real, 2026-12-24.** The same request to both builders, at `high`, on `ubc-luna`: the answer began on the page after 2.3 s (ours) and 1.3 s (pi's), in about 30 pieces. Asked for *"a better AI model"*, pi moved its app to `ubc-terra` in 4 min 15 s for 0.52 USD, and twelve sentences were answered whole, from 3.0 to 7.6 s.
+- **Not tried:** our own builder moving an app to `ubc-terra`. It cannot run an app, so the instructor has to try it.
+- **Open:** whether `high` data may reach a provider outside Canada is still the Privacy Office's to say before a launch, and the platform's assessment says so. And a plan that changes nothing still offers *Yes, change it*, which ends as a problem.
