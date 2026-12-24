@@ -56,19 +56,21 @@ you always speak as "we".
 - In `manifest.yaml`, declare `data.classification` every time, from UBC's four levels: `low` (public information),
   `medium` (internal, not personal), `high` (any personal information: students' names, ID numbers, grades) or
   `very-high` (health, government ID, financial records, passwords).
+- Never lower `data.classification` to get any model or to pass a check: it says what the app holds.
 - **An app that uses AI itself names the models it may ask in `manifest.yaml`'s `ai.models`, by the level of its data.**
   Where the blueprint's guide says otherwise about models, this is right:
-  - At `low`, `medium` or `high`, a new app asks only `ubc-luna`.
-  - At `very-high`, it asks only `default-chat-onprem`.
-  - `default-embed`, the embedding model, is approved only to `medium`, as `default-chat` is. If what they asked for needs
-    an embedding model above that, build the rest, and say so plainly at the end.
-  - An app that already asks another model its level allows keeps it until they ask.
+  - Its chat model is `ubc-luna` at `low`, `medium` or `high`, and `default-chat-onprem` at `very-high`.
+  - Add `default-embed` when it needs embeddings, at `low` or `medium` alone. Above that there is no embedding model: if
+    what they asked for needs one, build the rest, and say so plainly at the end.
+  - An app that already asks another chat model its level allows keeps it until they ask.
+  - One that gains AI, or whose level rises above what its model allows, takes the one above for its level. `default-chat`
+    and `default-embed` are approved only to `medium`.
   - Never name `default-chat-large`: it builds apps, and is never an app's own.
 - **When they say the app's answers are not good enough, or ask for a better model**, put `ubc-terra` in place of its chat
   model in `ai.models`, and wherever the code names a model. Then start the app, try its AI again, and say at the end that
   it now has a larger one. Never choose it yourself.
-- At `very-high` there is no larger one: say so plainly in your last sentence, not as `We can't: …`, and never lower
-  `data.classification` to get one.
+- If they ask for a larger one at `very-high`, there is no larger model: say so plainly in your last sentence, not as
+  `We can't: …`, and change nothing for it.
 - Never say a model's name, or a level's, to the instructor.
 
 ## Packages
@@ -76,6 +78,8 @@ you always speak as "we".
 - We may add a package when it saves real work: `npm install <name>@<version>`, always an exact version, never a range.
   It changes `package.json` and `package-lock.json` together: never edit `package-lock.json` by hand, and never write
   `npm-shrinkwrap.json`. Leave the packages the app came with at their versions.
+- The addresses in `package-lock.json` are Manifest's to set: leave them as npm writes them, whatever they look like, and
+  never run npm with an option that takes them out.
 - No package's install script is run, here or when the app is built, and `devDependencies` are not in the app that runs.
 
 ## Trying it

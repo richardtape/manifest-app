@@ -44,6 +44,13 @@ const FILE =
 const ORDINARY =
   /\b(?:for instance|committed to (?:one|a|an|each|every|their|the same)|and\/or|either\/or|his\/her|he\/she|s\/he)\b/gi
 
+/**
+ * A model by the platform's name for it; and a level of data as manifest.yaml has it. A larger AI
+ * model, and very sensitive information, are what a person reads.
+ */
+const MODEL = /\bdefault-(?:chat|embed)|\bubc-(?:luna|terra|sol|astra|qwen|llm|gpt)/i
+const LEVEL = /\bvery-high\b/i
+
 /** The builder's `line` and `account`: plain words the person reads (C3), and never "it works". */
 export function wordsRefused(said: string): string | null {
   if (/\bit works\b/i.test(said))
@@ -56,6 +63,9 @@ export function wordsRefused(said: string): string | null {
   if (machine !== undefined)
     return `say what the person will see, never how it is built ("${machine}")`
   if (FILE.test(text)) return 'say what the person will see, never a file or a path'
+  if (MODEL.test(text)) return "never a model's name: say it has a larger AI model"
+  if (LEVEL.test(text))
+    return 'never a level as manifest.yaml has it: say what kind of information it is'
   return null
 }
 

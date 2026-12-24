@@ -757,7 +757,9 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       swapped**: another is a folder beside `ours/` and a name in `builders/index.ts`, and nothing else imports it.
     - **An app's own AI** (Rich, 2026-12-23): up to `high` a new app starts on `ubc-luna`, and gets `ubc-terra` only when its
       instructor asks for something better; at `very-high`, or a level that cannot be read, `default-chat-onprem` alone.
-      `default-embed` stays at `medium`, and an existing app keeps its model until somebody asks. The names are in
+      `default-embed` stays at `medium`, and an existing app keeps its model until somebody asks. A commit
+      whose `manifest.yaml` names a model and no level we can read is sent back (`build/checks/files.ts`): the platform would
+      take it for `medium`. The names are in
       `model/app-models.ts`, with the kit's own copy in `kit/proxy-models.mjs`. Our server, never a builder, tells the
       instructor once an app that a larger one is there (`build/round/own-ai.ts`). The platform must list both at `high`
       (its `MANIFEST_GATEWAY_MODELS`), and nothing tells us if it does not (**FE-65**).

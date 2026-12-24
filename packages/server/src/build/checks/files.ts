@@ -1,4 +1,5 @@
 import { partAsked } from '../../agents/parts.js'
+import { aiIn } from '../../builders/manifest.js'
 import { PLAN_FILE, STORIES_FILE } from '../../platform/authoring.js'
 import { LOCK_FILE, PACKAGE_FILE, sameDependencies } from '../../platform/optional.js'
 import type { Change } from '../../platform/source.js'
@@ -25,6 +26,9 @@ const SHRINKWRAP = 'npm-shrinkwrap.json'
 const SHRINKWRAPPED = `${SHRINKWRAP} is never written or deleted: npm would install from it, and not from what we check. Keep ${LOCK_FILE}, and send it with ${PACKAGE_FILE}`
 const SECRET =
   'a value shaped like a secret: never put one in a file. Declare it in manifest.yaml and ask the person for its value'
+
+const LEVEL =
+  "manifest.yaml names an AI model, so it must say how sensitive the app's data is, once, plainly and on a line of its own: `data:`, and under it `classification:` with low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords). Take it from what the app holds, never from the model you want"
 
 /** The platform's secret shapes (F3 M4 met the AWS one), each at a word's start. */
 const SECRETS = [
@@ -70,6 +74,17 @@ function runtimeBuild(yaml: string): boolean {
 /** manifest.yaml's own `name`: a key in column 0, plain or quoted, a comment after it or not. */
 function nameOf(yaml: string): string | undefined {
   return /^name:[ \t]*(["']?)([^"'#\s]+)\1[ \t]*(?:#.*)?\r?$/m.exec(yaml)?.[2]
+}
+
+/**
+ * A MODEL, AND NO LEVEL WE CAN READ. The platform takes a level that is not there for medium, so an app that keeps
+ * health records, and forgot the line, would send them to a cloud model. What we cannot follow may name a model:
+ * wherever it could be written, `models` is there as it is, or hidden by an escape.
+ */
+function levelMissing(yaml: string): boolean {
+  const { level, models } = aiIn(yaml)
+  if (level !== null) return false
+  return models === null ? /models|\\/.test(yaml) : models.length > 0
 }
 
 function packagesChanged(before: unknown, content: string): 'unreadable' | boolean {
@@ -227,7 +242,10 @@ export function filesRefused(
       SECRETS.some((shape) => shape.test(change.content))
     )
       return `${SECRET} (${change.path})`
-    if (change.path === 'manifest.yaml' && runtimeBuild(change.content)) return BUILD
+    if (change.path === 'manifest.yaml') {
+      if (runtimeBuild(change.content)) return BUILD
+      if (levelMissing(change.content)) return LEVEL
+    }
     if (mayAddPackages) {
       if (!packages || held) continue
       held = true

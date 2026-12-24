@@ -12,7 +12,8 @@ const EARLIER = { public: 'low', internal: 'medium', confidential: 'very-high' }
  * (`infra/litellm/config.yaml`), which a test holds this to. The platform registers three more, each at a level
  * its administrator sets, which nothing we ask of it tells us: so they stand here. `ubc-luna` and `ubc-terra`,
  * the two sizes of an app's own AI, are at high (Rich, 2026-12-23), and never very-high.
- * `default-chat-large` builds apps: one above medium that names it is refused here, though the platform might not.
+ * `default-chat-large` builds apps, and no new app is given it. It stays here at medium for an app that has it
+ * already; one above medium that names it is refused, though the platform might not.
  */
 export const APPROVED = {
   'default-chat': 'medium',
@@ -125,20 +126,30 @@ function levelNamed(top) {
 
 /**
  * What an app's manifest.yaml says of its AI: the level of its data, by its name now, and every model it names.
- * Null when either is in doubt.
+ * Each is null when it is in doubt, and so is a level that is not there.
+ *
+ * @param {string} text
+ * @returns {{ level: string | null, models: string[] | null }}
+ */
+export function aiIn(text) {
+  const doubt = { level: null, models: null }
+  // Tabs and other breaks of a line are read differently by different readers.
+  if (/[\t\f\v\u0085\u2028\u2029]|\r(?!\n)/.test(text)) return doubt
+  const lines = text.split(/\r?\n/).filter((line) => !/^ *(?:#.*)?$/.test(line))
+  // Top-level keys may be any the platform has; only these two are looked into.
+  const top = mapping(lines, 0)
+  if (top === null) return doubt
+  return { level: levelNamed(top), models: modelsNamed(top) }
+}
+
+/**
+ * The same, or null when either is in doubt.
  *
  * @param {string} text
  * @returns {{ level: string, models: string[] } | null}
  */
 export function manifestIn(text) {
-  // Tabs and other breaks of a line are read differently by different readers.
-  if (/[\t\f\v\u0085\u2028\u2029]|\r(?!\n)/.test(text)) return null
-  const lines = text.split(/\r?\n/).filter((line) => !/^ *(?:#.*)?$/.test(line))
-  // Top-level keys may be any the platform has; only these two are looked into.
-  const top = mapping(lines, 0)
-  if (top === null) return null
-  const level = levelNamed(top)
-  const models = modelsNamed(top)
+  const { level, models } = aiIn(text)
   return level === null || models === null ? null : { level, models }
 }
 

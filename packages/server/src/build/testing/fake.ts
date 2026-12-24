@@ -121,7 +121,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
             : { content: text }
       fileReads.set(path, (fileReads.get(path) ?? 0) + 1)
       did.push(`getFile ${path}`)
-      options.fileRead?.(path, fileReads.get(path)!, ref)
+      await options.fileRead?.(path, fileReads.get(path)!, ref)
       if (options.unreadable?.includes(path)) return { unreadable: 'too-large' as const }
       const landed = commits
         .flatMap((c) => c.changes)

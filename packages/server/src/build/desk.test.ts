@@ -34,6 +34,10 @@ describe('save: the only way out, checked by us for every builder', () => {
       [write('server.js', `const key = '${SECRET}'\n`), /shaped like a secret/],
       [write('Dockerfile', 'FROM node\n'), /never a Dockerfile/],
       [write('manifest.yaml', 'name: another-name\n'), /must be exactly reading-/],
+      [
+        write('manifest.yaml', 'name: reading-responses\nai:\n  models: [ubc-luna]\n'),
+        /names an AI model, so it must say how sensitive/,
+      ],
       [staff(['ins000001'], ['nobody@else.ca']), /nobody wrote nobody@else\.ca/],
       [staff([], []), /a change never takes an owner off/],
       [staff(['ins000001', 'stu000009'], []), /only the instructor's own PUID/],

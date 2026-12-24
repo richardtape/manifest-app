@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../../../../web/src/screens/machinery.js'
-import { LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
+import { EMBEDDING, LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
 import { cwl, CWL_PROMPT, type CwlBrief } from './cwl.js'
 import { lead } from './lead.js'
 import { leadMoves } from './moves/index.js'
@@ -47,10 +47,17 @@ describe("the lead's prompt", () => {
     expect(LEAD_PROMPT).not.toMatch(/confidential/i)
   })
 
-  it('an app’s own AI starts on the small model up to high, and only very-high stays on campus (Rich, 2026-12-23)', () => {
-    expect(LEAD_PROMPT).toContain(`At low, medium or high, a new one asks only ${SMALL}`)
-    expect(LEAD_PROMPT).toContain(`at very-high, only ${ON_CAMPUS}`)
+  it('an app’s own chat model is the small one up to high, and only very-high stays on campus (Rich, 2026-12-23)', () => {
+    expect(LEAD_PROMPT).toContain(
+      `Its chat model is ${SMALL} at low, medium or high, and ${ON_CAMPUS} at very-high`,
+    )
+    expect(LEAD_PROMPT).toContain(
+      `Add ${EMBEDDING} when it needs embeddings, at low or medium alone`,
+    )
     expect(LEAD_PROMPT).toMatch(/keeps it until they ask/)
+    expect(LEAD_PROMPT).toMatch(
+      /gains AI, or whose level rises above what its model allows, takes the one above for its level/,
+    )
     expect(LEAD_PROMPT).toMatch(/Never name default-chat-large/)
   })
 
@@ -58,9 +65,15 @@ describe("the lead's prompt", () => {
     expect(LEAD_PROMPT).toMatch(new RegExp(`ask for a better model, put ${LARGER}`))
     expect(LEAD_PROMPT).toMatch(/Never choose it yourself/)
     expect(LEAD_PROMPT).toMatch(
-      /At very-high there is no larger one[^.]*never lower data\.classification/,
+      /If they ask for a larger one at very-high, there is no larger model/,
     )
     expect(LEAD_PROMPT).toMatch(/Never write a model's name or a level's where they read/)
+  })
+
+  it('the level is never lowered, for a model or a check', () => {
+    expect(LEAD_PROMPT).toMatch(
+      /Never lower data\.classification to get any model or to pass a check: it says what the app holds/,
+    )
   })
 
   it('the change paragraph holds its three rules: an app that already works, read before rewriting, only what the change needs', () => {
@@ -82,7 +95,7 @@ describe('what an app has installed (better apps, Task 8)', () => {
 
   it('an app without any of it: both prompts are what they were, byte for byte', () => {
     expect(sha(LEAD_PROMPT)).toBe(
-      '0405b1fa70575e90610af98a932ea8edd026f40bbae0f5187bc8fd00eaed964b',
+      '4cd409aaddd84f2e8efe41b3bc714ef705a25d59c75e93347b516c636bfc0cea',
     )
     expect(sha(CWL_PROMPT)).toBe(
       '17375760de7abc2cdf9f8a7b9abf3c43d5131d1e6889c00d4f92e1508e3fc0a0',

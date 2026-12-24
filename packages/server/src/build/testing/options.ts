@@ -36,7 +36,7 @@ export interface Options {
   launchedAt?: () => string | null
   tree?: (n: number) => Promise<{ commitSha: string }> | { commitSha: string }
   /** Each read of a file, before it answers (its nth read of that path, at that commit): may throw (m19). */
-  fileRead?: (path: string, n: number, ref: string) => void
+  fileRead?: (path: string, n: number, ref: string) => void | Promise<void>
   listInstances?: () => (Instance & { serving: boolean })[]
   /** Each build succeeds on the stream by itself, for a test that does not drive them. */
   autoBuild?: boolean

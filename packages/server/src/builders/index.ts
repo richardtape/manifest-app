@@ -3,9 +3,6 @@ import { ours } from './ours/index.js'
 import { pi } from './pi/index.js'
 import { dockerPlace } from './pi/place.js'
 
-/** What a manifest.yaml says of the app's AI, by the kit's own reader of one: we have no other. */
-export { manifestIn } from './pi/kit/proxy-models.mjs'
-
 /** Finds a builder by its name. */
 export type BuilderNamed = (name: string) => Builder
 

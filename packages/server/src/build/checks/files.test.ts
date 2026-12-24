@@ -440,3 +440,56 @@ describe('commit: what npm installs is only what the two files say, for every bu
       expect(why).toMatch(/package-lock\.json/)
   })
 })
+
+describe('commit: no model without the level of the app’s data', () => {
+  const AI = 'ai:\n  models: [ubc-luna]\n'
+  const commits = (content: string) => guard([write('manifest.yaml', content)])
+
+  it.each(['low', 'medium', 'high', 'very-high', 'public', 'internal', 'confidential'])(
+    'a model with the level %s passes, the platform’s earlier names too',
+    (level) => {
+      expect(commits(`${AI}data:\n  classification: ${level}\n`)).toBeNull()
+    },
+  )
+
+  it.each([
+    ['no level, which the platform would read as medium', AI],
+    ['data, with no level in it', `${AI}data:\n  retention_days: 30\n`],
+    ['a level only in a comment', `${AI}data:\n  # classification: high\n`],
+    ['a level that is not one', `${AI}data:\n  classification: secret\n`],
+    ['a level in capitals', `${AI}data:\n  classification: High\n`],
+    ['the level twice', `${AI}data:\n  classification: low\n  classification: high\n`],
+    ['an embedding model alone', 'ai:\n  models: [default-embed]\n'],
+    ['its models in a shape we do not follow', 'ai:\n  models: &all\n    - ubc-luna\n'],
+    ['a quoted key', '"ai": { models: [ubc-luna] }\n'],
+    ['a key with an escape in it', '"a\\x69": { "mod\\x65ls": [ubc-luna] }\n'],
+    [
+      'all of it in braces',
+      '{ ai: { models: [ubc-luna] }, data: { classification: low } }\n',
+    ],
+    ['a second document', `${AI}data:\n  classification: low\n---\n${AI}`],
+  ])('is sent back with %s', (_, content) => {
+    const why = commits(content)
+    expect(why).toMatch(/data:.*classification:/)
+    for (const level of [
+      /low \(public information\)/,
+      /medium \(internal, not personal\)/,
+      /high \(any personal information/,
+      /very-high \(health/,
+    ])
+      expect(why).toMatch(level)
+    expect(why).toMatch(/what the app holds/)
+  })
+
+  it.each([
+    ['no AI and no level', 'manifest: 1\nname: posts\n'],
+    ['an empty list of models', 'ai:\n  models: []\n'],
+    ['no AI, in a shape we do not follow', 'description: an app\n  for a class\n'],
+  ])('passes with %s', (_, content) => {
+    expect(commits(content)).toBeNull()
+  })
+
+  it('a commit that leaves manifest.yaml alone is not asked about it', () => {
+    expect(guard([write('routes/list.js')])).toBeNull()
+  })
+})

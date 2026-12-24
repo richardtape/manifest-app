@@ -182,7 +182,7 @@ export const WHO_GETS_IN_IS =
 
 /** What *AI* may come to. The change planner's too: a larger model is asked for as a change is. */
 export const LARGER_AI =
-  'They may ask for a larger AI model: it is a change like any other, which "AI" then says. An app that keeps health, government ID or financial records, or passwords, has none: say so.'
+  'If they ask for a larger AI model, it is a change like any other, and "AI" then says so. An app that keeps health, government ID or financial records, or passwords, has no larger model: if they ask for one, change nothing for it, and say so in "assumed", in plain words.'
 
 const planIs = (wantsDetail: boolean) => [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',

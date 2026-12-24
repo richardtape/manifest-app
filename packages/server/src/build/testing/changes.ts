@@ -33,9 +33,9 @@ export const STAGING: Incident = {
 }
 
 /** A change on the app, agreed and committed: its round is next. m167: from *[Take it out]*, its attribute. */
-export function agreedChange(h: H, attribute?: string) {
-  h.store.rememberPerson(ALICE)
-  const change = h.store.createChange(ALICE.id, PROJECT.id, 'Word count', WORD_COUNT)
+export function agreedChange(h: H, attribute?: string, person = ALICE) {
+  h.store.rememberPerson(person)
+  const change = h.store.createChange(person.id, PROJECT.id, 'Word count', WORD_COUNT)
   h.store.addMessage(change.id, 'we', { kind: 'project', project: PROJECT })
   h.store.addMessage(change.id, 'person', {
     kind: 'asked',

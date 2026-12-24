@@ -566,13 +566,16 @@ describe('a builder’s own folder', () => {
   /** `builders/<name>/` of a path in one; else undefined. */
   const folderOf = (path: string) => /^builders\/[^/]+\//.exec(path)?.[0]
 
-  it('only builders/index.ts imports a builder’s own folder', () => {
+  it('only builders/index.ts imports a builder’s own folder, but for the kit’s reader of manifest.yaml', () => {
     const importers = sources.filter((file) =>
       importedBy(file).some((path) => {
         const folder = folderOf(path)
         return folder !== undefined && folder !== folderOf(file)
       }),
     )
-    expect(importers).toEqual(['builders/index.ts'])
+    expect(importers).toEqual(['builders/index.ts', 'builders/manifest.ts'])
+    expect(importedBy('builders/manifest.ts')).toEqual([
+      'builders/pi/kit/proxy-models.mjs',
+    ])
   })
 })

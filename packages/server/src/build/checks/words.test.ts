@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { APPROVED } from '../../builders/pi/kit/proxy-models.mjs'
+import { APP_MODELS, EMBEDDING } from '../../model/app-models.js'
+import { CAPABLE_MODEL } from '../../model/client.js'
 import { questionRefused, wordsRefused } from './words.js'
 
 describe('question: never one we know the answer to', () => {
@@ -56,6 +59,33 @@ describe('words: what the person reads is plain (C3), and never "it works"', () 
     'Either/or: a student picks one topic.',
     'For instance, a TA sees every group.',
   ])('m57: passes ordinary English, "%s"', (text) => {
+    expect(wordsRefused(text)).toBeNull()
+  })
+
+  it.each([
+    ...Object.keys(APPROVED),
+    ...Object.keys(APP_MODELS),
+    EMBEDDING,
+    CAPABLE_MODEL,
+    'ubc-qwen-27b',
+    'UBC-Terra',
+  ])('never a model’s name: %s', (name) => {
+    expect(wordsRefused(`Its answers now come from ${name}.`)).toMatch(
+      /never a model's name/,
+    )
+  })
+
+  it('never a level as code', () => {
+    expect(wordsRefused('There is none for very-high information.')).toMatch(/level/)
+  })
+
+  it.each([
+    'It now has a larger AI model, and answers at more length.',
+    'There is no larger AI model for health information, so it keeps the one it has.',
+    'A UBC-wide list of rooms, and the default chat between groups.',
+    'The page says when GPT-4 may be used for an assignment.',
+    'Students with a very high score see it first.',
+  ])('passes what may be said of either: "%s"', (text) => {
     expect(wordsRefused(text)).toBeNull()
   })
 })

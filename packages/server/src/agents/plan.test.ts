@@ -1012,8 +1012,12 @@ describe('a larger AI model (Rich, 2026-12-23)', () => {
       expect(prompt.split('\n').filter((line) => line.includes(LARGER_AI))).toHaveLength(
         1,
       )
-    expect(LARGER_AI).toMatch(/a change like any other/)
-    expect(LARGER_AI).toMatch(/health[^.]*passwords, has none/)
+    expect(LARGER_AI).toMatch(
+      /^If they ask for a larger AI model, it is a change like any other/,
+    )
+    // Never "has none", which could be read as no AI at all; and where a change is always shown.
+    expect(LARGER_AI).toMatch(/health[^.]*passwords, has no larger model: if they ask/)
+    expect(LARGER_AI).toMatch(/say so in "assumed"/)
     expect(LARGER_AI).not.toMatch(/ubc-|default-|luna|terra|very-high/i)
     expect(machineryIn(LARGER_AI)).toEqual([])
   })

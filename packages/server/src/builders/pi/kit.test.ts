@@ -197,19 +197,23 @@ describe('SYSTEM.md', () => {
       'an exact version, and never the lockfile by hand',
       /exact version[^]*never edit `package-lock\.json`/i,
     ],
+    [
+      'that the lockfile’s addresses stay as npm writes them, with no option that takes them out',
+      /The addresses in `package-lock\.json` are Manifest's to set: leave them as npm writes them, whatever they look like, and never run npm with an option that takes them out\./,
+    ],
     ['where the guides are', /skill/i],
     ['the tools', /`run-app`[^]*`sign-in-as/],
     [
-      'the small model, up to high',
-      new RegExp(`At \`low\`, \`medium\` or \`high\`[^.]*only \`${SMALL}\``),
+      'which chat model, by the level',
+      new RegExp(
+        `Its chat model is \`${SMALL}\` at \`low\`, \`medium\` or \`high\`, and \`${ON_CAMPUS}\` at \`very-high\``,
+      ),
     ],
     [
-      'the one on campus, at very-high',
-      new RegExp(`At \`very-high\`[^.]*only \`${ON_CAMPUS}\``),
-    ],
-    [
-      'no embedding model above medium',
-      new RegExp(`\`${EMBEDDING}\`[^.]*only to \`medium\``),
+      'an embedding model beside it when it needs one, at low or medium alone',
+      new RegExp(
+        `Add \`${EMBEDDING}\` when it needs embeddings, at \`low\` or \`medium\` alone`,
+      ),
     ],
     [
       'the larger one only when they ask, and then tried again',
@@ -218,8 +222,16 @@ describe('SYSTEM.md', () => {
       ),
     ],
     [
-      'that at very-high there is no larger one, and the level is never lowered for it',
-      /At `very-high` there is no larger one[^.]*never lower `data\.classification`/,
+      'that at very-high there is no larger one, and only if they ask',
+      /If they ask for a larger one at `very-high`, there is no larger model/,
+    ],
+    [
+      'that the level is never lowered, for a model or a check',
+      /Never lower `data\.classification` to get any model or to pass a check: it says what the app holds/,
+    ],
+    [
+      'which model an app takes when it gains AI, or its level rises',
+      /gains AI, or whose level rises above what its model allows, takes the one above for its level/,
     ],
     [
       'that the model that builds is never an app’s own',

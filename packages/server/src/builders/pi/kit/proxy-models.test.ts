@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { APP_MODELS, EMBEDDING } from '../../../model/app-models.js'
-import { APPROVED, manifestIn, modelsIn, modelsOf } from './proxy-models.mjs'
+import { aiIn, APPROVED, manifestIn, modelsIn, modelsOf } from './proxy-models.mjs'
 
 const ONLY_ON_CAMPUS = ['default-chat-onprem']
 const manifest = (level: string, models: string) =>
@@ -37,9 +37,17 @@ describe('which models an app may ask while it is tried', () => {
     expect(modelsIn(manifest(level, named))).toEqual(may)
   })
 
-  it.each(['high', 'very-high'])('never the model that builds apps, at %s', (level) => {
+  it.each(['high', 'very-high'])(
+    'the model that builds apps is refused to an app at %s',
+    (level) => {
+      const named = 'ai:\n  models: [default-chat-large]'
+      expect(modelsIn(manifest(level, named))).toEqual([])
+    },
+  )
+
+  it('and may be asked by an app that has it already, at low or medium', () => {
     const named = 'ai:\n  models: [default-chat-large]'
-    expect(modelsIn(manifest(level, named))).toEqual([])
+    expect(modelsIn(manifest('medium', named))).toEqual(['default-chat-large'])
   })
 
   it('has the names and the levels our server tells its builders of', () => {
@@ -54,6 +62,15 @@ describe('which models an app may ask while it is tried', () => {
     })
     expect(manifestIn(manifest('high', 'env: []'))).toEqual({ level: 'high', models: [] })
     expect(manifestIn(`${BOTH}\n`)).toBeNull()
+    // Each by itself, where one is there and the other is not.
+    expect(aiIn(`${BOTH}\n`)).toEqual({
+      level: null,
+      models: ['default-chat', 'default-chat-onprem'],
+    })
+    expect(aiIn(manifest('low', 'ai:\n  models: *all'))).toEqual({
+      level: 'low',
+      models: null,
+    })
     expect(manifestIn(manifest('*level', BOTH))).toBeNull()
   })
 
