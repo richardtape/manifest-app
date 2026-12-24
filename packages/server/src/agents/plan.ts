@@ -186,8 +186,8 @@ const LARGER_AI_IS =
   'If they ask for a larger AI model, it is a change like any other, and "AI" then says so. An app that keeps health, government ID or financial records, or passwords, has no larger model: if they ask for one, change nothing for it, and'
 /** What *AI* may come to: a larger model is asked for as a change is. */
 export const LARGER_AI = `${LARGER_AI_IS} say so in "assumed", in plain words.`
-/** The same for a change, which may say there is nothing to do: only when nothing else was asked. */
-export const LARGER_AI_CHANGE = `${LARGER_AI_IS} if that is all they ask for, say why in "nothing", in plain words.`
+/** The same for a change, which may say there is nothing to do: only when nothing else was asked, or the rest would go unbuilt. */
+export const LARGER_AI_CHANGE = `${LARGER_AI_IS} say why, in plain words: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides.`
 
 const planIs = (wantsDetail: boolean) => [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
