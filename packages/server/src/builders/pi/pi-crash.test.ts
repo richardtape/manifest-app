@@ -145,9 +145,7 @@ describe('our server dies', () => {
       await after.reaches('done')
       expect(after.h.commits).toEqual([])
       expect(told(after.h, died.id)).toEqual([DONE_WORDS, 'public/weeks.html'])
-      expect(viewOf(after.h, died.id)!.steps[0]!.changed).toBe(
-        at === 'as it lands' || at === 'answered' ? DONE_WORDS : 'All was there already.',
-      )
+      expect(viewOf(after.h, died.id)!.steps[0]!.changed).toBe(DONE_WORDS)
       expect(died.its.prompts()).toHaveLength(1)
       const [row] = after.h.store.runsWithPlace()
       expect(row === undefined ? null : JSON.parse(row.place).saving).toBeNull()

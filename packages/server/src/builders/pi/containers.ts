@@ -2,7 +2,7 @@ import { AGENT, DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
 
 /**
- * WHAT pi's CONTAINERS ARE STARTED WITH: the arguments alone, and only place.ts imports them. No folder of the
+ * WHAT pi's CONTAINERS ARE STARTED WITH: the arguments alone, for place.ts and what it is made of. No folder of the
  * laptop is mounted, no Docker network is made, and nobody has a capability but the one that closes the
  * network, for the moment that takes. The model key is in none of this: see `proxyArgs`.
  */
@@ -156,11 +156,19 @@ if (echo >"/dev/udp/$laptop/9") 2>/dev/null; then exit ${NOT_CLOSED}; fi`,
 export const shutdownArgs = (mongo: string) => [
   ...['exec', mongo, 'mongod', '--shutdown', '--dbpath', '/data/db'],
 ]
-/** How a container ended, and what that is for one that ended in its own way. */
+/** How a container ended. */
 export const howArgs = (id: string) => [
   ...['inspect', '--format', '{{.State.Status}} {{.State.ExitCode}}', id],
 ]
-export const IN_ORDER = 'exited 0'
+/**
+ * Whether it did not end cleanly, by that answer: a signal it could not hear (137, when it took too long), or a
+ * fault. 143 is a clean end: it is Docker's own asking, heard before ours. No answer says nothing, as when the
+ * container has gone since.
+ */
+export const isUnclean = (how: string) => {
+  const code = /^exited (\d+)$/.exec(how.trim())?.[1]
+  return code !== undefined && !['0', '143'].includes(code)
+}
 
 const fields = (...all: string[]) => all.map((one) => `{{${one}}}`).join('\t')
 /** Ours alone, by both labels; of one run, or of all. One that does not say whose it is is nobody's to touch. */

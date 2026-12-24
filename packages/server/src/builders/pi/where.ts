@@ -18,7 +18,7 @@ export interface Where {
   holds: number
   /** The last `go` ended done. */
   done: boolean
-  /** A save was sent, and we do not know whether it landed: what it wrote, and in whose words. */
+  /** A save was sent, and we do not know whether it landed: what it changed, and in whose words. */
   saving: Sent | null
   /** The last line of pi's the person was shown. */
   line: string | null
@@ -30,9 +30,10 @@ export interface Where {
   overlaps: string[]
   met: boolean
 }
-/** `account`: what the person was to read of it; null when we do not know. */
+/** `paths`: those it wrote. `account`: what the person was to read of it; null when we do not know. */
 export interface Sent {
   paths: string[]
+  deleted: string[]
   account: string | null
 }
 
@@ -41,7 +42,11 @@ const HASH = z.string().regex(/^[0-9a-f]{64}$/)
 const SESSION = z.string().regex(/^\/home\/agent\/sessions\/[\w.-]{1,200}\.jsonl$/)
 const PATHS = z.array(z.string().min(1).max(4096)).max(20_000)
 
-const SENT = z.object({ paths: PATHS, account: z.string().max(200).nullable() })
+const SENT = z.object({
+  paths: PATHS,
+  deleted: PATHS.catch([]),
+  account: z.string().max(200).nullable(),
+})
 
 /** Each part by itself: one that cannot be read is as at the beginning, but for a save, which we do not know of. */
 const WHERE = z.object({
@@ -50,7 +55,7 @@ const WHERE = z.object({
   told: z.boolean().catch(false),
   holds: z.number().int().min(0).max(100).catch(0),
   done: z.boolean().catch(false),
-  saving: SENT.nullable().catch({ paths: [], account: null }),
+  saving: SENT.nullable().catch({ paths: [], deleted: [], account: null }),
   line: z.string().max(200).nullable().catch(null),
   secrets: z
     .array(z.object({ name: z.string().max(128), ask: HASH, told: z.boolean() }))
@@ -94,6 +99,7 @@ export function remembering(desk: Pick<Desk, 'place' | 'keepPlace'>) {
           overlaps: is.overlaps.filter(plain),
           saving: is.saving && {
             paths: is.saving.paths.filter(plain),
+            deleted: is.saving.deleted.filter(plain),
             account:
               is.saving.account !== null && plain(is.saving.account)
                 ? is.saving.account

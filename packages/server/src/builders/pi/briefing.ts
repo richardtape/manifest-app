@@ -192,17 +192,25 @@ const fixing = ({ kind, words, fix }: Job): string[] =>
         'Find what explains it, and change only that. If nothing in the code does, change nothing, and say so plainly.',
       ]
 
+/** Given both, pi wrote both in the staff file, and our check sent it back in 3 of the first 5 runs. */
 const who = (staff: { puid: string | null; email: string }[]) => [
   '## Who the instructor is',
-  staff.length === 0
-    ? 'We do not know who the instructor is. Never make somebody up: leave `config/staff.json` as it is, and say so at the end.'
-    : staff
-        .map(({ puid, email }) =>
-          puid === null
-            ? `- email address ${code(email)}. We do not know their PUID: never make one up.`
-            : `- PUID ${code(puid)}, email address ${code(email)}`,
-        )
-        .join('\n'),
+  ...(staff.length === 0
+    ? [
+        'We do not know who the instructor is. Never make somebody up: leave `config/staff.json` as it is, and say so at the end.',
+      ]
+    : [
+        staff
+          .map(({ puid, email }) =>
+            puid === null
+              ? `- email address ${code(email)}. We do not know their PUID: never make one up.`
+              : `- PUID ${code(puid)}, email address ${code(email)}`,
+          )
+          .join('\n'),
+        staff.some(({ puid }) => puid !== null)
+          ? 'The PUID is what makes the instructor staff: it goes in `puids`, in `config/staff.json`. Never write this email address there: `emails` is for the people they named to help.'
+          : 'Never write this email address in `config/staff.json`: `emails` is for the people they named to help.',
+      ]),
 ]
 
 /** `staff`: the instructor, as `Desk.instructor` knows them; empty when it knows nobody. */

@@ -3,7 +3,7 @@ import type { Work } from '../api/work.js'
 import { AGAIN_MS, AWAY_MS } from '../model/again.js'
 import type { Builder } from '../builders/builder.js'
 import type { BuilderChoice } from '../builders/choice.js'
-import type { Answered, Model } from '../model/client.js'
+import type { Answered, Model, OnModel } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Builds } from '../platform/builds.js'
 import type { Details } from '../platform/details.js'
@@ -86,6 +86,11 @@ export interface RoundDeps {
     signal: AbortSignal,
     onHeaders: (heard: { fallback: boolean }) => void,
   ) => Model
+  /**
+   * Told of each attempt at a model that a builder made without our client (`Desk.modelAnswered`), as
+   * `modelFor`'s own tells of each: for the model watch, and for whoever starts next.
+   */
+  onModel: OnModel
   /** Whose apps which builder makes, read as each run is made: ours for everybody, unless told. */
   choice?: BuilderChoice
   /** Each builder by its name: `builderNamed`, unless a test gives another. */

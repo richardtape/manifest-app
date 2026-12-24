@@ -11,6 +11,7 @@ import {
   untilStatus,
   viewOf,
   write,
+  type Options,
 } from '../testing/harness.js'
 import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
 
@@ -27,9 +28,15 @@ const ANSWER: ModelHeard = {
 const away = () => {
   throw new ModelError('MODEL_UNREACHABLE')
 }
-const round = async (go: (turn: Turn) => ReturnType<Parameters<typeof pretend>[0]>) => {
+const round = async (
+  go: (turn: Turn) => ReturnType<Parameters<typeof pretend>[0]>,
+  options: Partial<Options> = {},
+) => {
   const { builder, turns } = pretend(go)
-  const begun = await startedRound({ script: {}, builder, autoBuild: true, waits: WAITS })
+  const begun = await startedRound({
+    ...{ script: {}, builder, autoBuild: true, waits: WAITS },
+    ...options,
+  })
   return { ...begun, turns }
 }
 
@@ -130,6 +137,41 @@ describe('a model that answered a builder without our client', () => {
     })
     expect(said(h, id).filter(({ kind }) => kind === 'fallback')).toHaveLength(1)
   })
+
+  const none = { firstWordMs: null, longestQuietMs: null }
+  it.each<[string, Partial<ModelHeard>, [string, boolean | null][]]>([
+    ['our usual model answered', {}, [['default-chat-large', false]]],
+    ['the smaller one did', { fallback: true }, [['default-chat-large', true]]],
+    [
+      'an answer began and broke off',
+      { status: 502, fallback: true },
+      [['default-chat-large', true]],
+    ],
+    ['nobody answered', { status: 502, ...none }, [['default-chat-large', null]]],
+    [
+      'its provider refused us',
+      { status: 401, refused: 'provider_error', ...none },
+      [['default-chat-large', null]],
+    ],
+    ['the cap was used', { status: 429, refused: 'budget_exceeded', ...none }, []],
+    ['our key had ended', { status: 401, refused: 'expired_key', ...none }, []],
+    ['whoever asked went away', { status: 499, ...none }, []],
+    ['it was quiet, and no headers came', { status: 504, ...none }, []],
+  ])(
+    'the model’s health is known by it as by our own client: %s',
+    async (_, over, heard) => {
+      const told: [string, boolean | null][] = []
+      const { h, id } = await round(
+        ({ desk }) => {
+          desk.modelAnswered({ ...ANSWER, ...over })
+          return { kind: 'limit', reason: null }
+        },
+        { onModel: (asked, fallback) => void told.push([asked, fallback]) },
+      )
+      await untilStatus(h, id, 'needs-you')
+      expect(told).toEqual(heard)
+    },
+  )
 
   it('once the leg has closed, it does nothing', async () => {
     let kept: Desk | undefined

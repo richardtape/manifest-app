@@ -226,6 +226,12 @@ export interface Kept {
   heard: number
 }
 
+/** A file a commit changed, by its path alone. */
+export interface Touched {
+  readonly op: 'write' | 'delete'
+  readonly path: string
+}
+
 /** How a `save` ended. */
 export type Saved =
   /** It landed: `saved` is the new commit, and `base()` is now it. */
@@ -245,10 +251,7 @@ export interface Standing {
   committed: readonly {
     readonly sha: string
     readonly account: string
-    readonly changes: readonly {
-      readonly op: 'write' | 'delete'
-      readonly path: string
-    }[]
+    readonly changes: readonly Touched[]
   }[]
   /** What failed so far this round: the third of a kind asks the person. Our own check is in none. */
   tries: { build: number; draft: number; conflict: number }
@@ -300,10 +303,13 @@ export interface Desk {
    * person reads your words, trim them first: only an empty text is refused, and spaces would be shown.
    * After Stop nothing is written, and it is refused with the code `STOPPED`. A save already under
    * way when they press it finishes.
+   * `lost`: for one sent only to learn whether an earlier save landed, whose answer never came. When that
+   * is `already`, these are what is kept and shown as changed, and not the files it was asked with: what
+   * that save deleted cannot be sent again.
    */
   save(
     changes: Change[],
-    said: { message: string; line: string; account: string },
+    said: { message: string; line: string; account: string; lost?: Touched[] },
   ): Promise<Saved>
 
   /**
@@ -361,7 +367,8 @@ export interface Desk {
   /**
    * For a builder that asks the model without `client`: each answer the building model gave it, as it
    * ends. One that began ends our wait and is traced and counted, whole or broken off; a refusal, or
-   * nobody answering, does nothing here (hand that back as `refused`).
+   * nobody answering, does nothing to the work (hand that back as `refused`). Give each all the same: it is how
+   * we know whether our usual model is well.
    */
   modelAnswered(answer: ModelHeard): void
   /**

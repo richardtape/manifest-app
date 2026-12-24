@@ -1,18 +1,17 @@
 import { networkInterfaces } from 'node:os'
 import { posix } from 'node:path'
-import { ModelError } from '../../model/client.js'
 import type { ModelHeard } from '../builder.js'
+import { asking, runs, type One } from './asking.js'
 import {
   agentArgs,
   freshArgs,
   gatewayOf,
   howArgs,
-  IN_ORDER,
+  isUnclean,
   isWholeArgs,
   JOB,
   KIT,
   mongoArgs,
-  namesakesArgs,
   nameOf,
   NOT_CLOSED,
   nowWholeArgs,
@@ -26,7 +25,7 @@ import {
   WORKSPACE,
   type Part,
 } from './containers.js'
-import { dockerCommand, type Docker, type Said } from './docker.js'
+import { dockerCommand, type Docker } from './docker.js'
 import { heardFrom } from './heard.js'
 import { AGENT } from './images.js'
 import { linesOf } from './lines.js'
@@ -85,14 +84,6 @@ export interface Place {
   sweep(keep: (run: string) => boolean): Promise<{ gone: string[]; left: string[] }>
 }
 
-interface One {
-  id: string
-  name: string
-  run: string
-  state: string
-}
-const runs = (one: One) => !/^(exited|created)$/.test(one.state)
-
 const AT_ONCE = 2
 const A_RUN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/
 /** As the proxy takes one (kit/proxy.mjs). */
@@ -142,51 +133,11 @@ export function dockerPlace({
     return agent
   }
   const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
-
-  function away(why: string): ModelError {
-    log(`pi cannot work, and we wait: ${why}`)
-    return new ModelError('MODEL_UNREACHABLE')
-  }
-  /** What a command that failed means, and a line in the log. No key was in it, so none is in what it says. */
-  async function meaning(what: string, { why }: Said): Promise<Error> {
-    if (/no such image|unable to find image/i.test(why))
-      return away('an image is not here. Run scripts/pi-image.sh')
-    const version = ['version', '--format', '{{.Server.Version}}']
-    if ((await docker.ask(version, { within: 10_000 })).code !== 0)
-      return away('Docker does not answer. Is it running?')
-    if (/is not running|no such container/i.test(why))
-      return away('its containers have stopped')
-    log(`pi's place: ${what} did not work: ${why.trim().slice(-300)}`)
-    return new Error(`pi's place: ${what} did not work`)
-  }
-  async function must(what: string, args: string[], more?: Parameters<Docker['ask']>[1]) {
-    const said = await docker.ask(args, more)
-    if (said.code !== 0) throw await meaning(what, said)
-    return said.out
-  }
-
-  /** Ours alone, by both labels. Whatever is done to a container is done by the id seen here. */
-  const read = (out: string): One[] =>
-    out
-      .split('\n')
-      .filter((line) => line !== '')
-      .map((line) => {
-        const [id = '', name = '', state = '', run = ''] = line.split('\t')
-        return { id, name, run, state }
-      })
-  const standing = async (run?: string) =>
-    read(await must('looking for its containers', oursArgs(whose(), run)))
-
-  /** Another's with a name of ours is left alone, so this run cannot be up until it has gone. */
-  async function nobodyElses(run: string) {
-    const out = await must('looking for others of its names', namesakesArgs(run))
-    for (const line of out.split('\n').filter((one) => one !== '')) {
-      const [name, builder, its, store] = line.split('\t')
-      if (builder === 'pi' && its === run && store === whose()) continue
-      log(`pi's place: ${name} is not ours, and has a name we need. We leave it as it is`)
-      throw new Error('pi’s place: another’s container has its name')
-    }
-  }
+  const { away, meaning, must, read, standing, nobodyElses } = asking({
+    docker,
+    whose,
+    log,
+  })
 
   /**
    * Stops all of a run, the database in its own way. `quiet`: after something failed, when that is what is
@@ -207,7 +158,7 @@ export function dockerPlace({
       await docker.ask(shutdownArgs(mongo.id), { within: 15_000 })
       await step('stopping the database', ['stop', '-t', '10', mongo.id])
       const how = await docker.ask(howArgs(mongo.id), { within: 15_000 })
-      if (!quiet && how.out.trim() !== IN_ORDER)
+      if (!quiet && isUnclean(how.out))
         log(`pi's place: the database did not shut down by itself (${how.out.trim()})`)
     }
     // The proxy is not kept: with it goes the key.

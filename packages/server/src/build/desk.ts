@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { heardIn } from '../api/round-state.js'
 import { unionOf } from '../api/sensitive.js'
-import type { Desk, Saved } from '../builders/builder.js'
+import type { Desk, Saved, Touched } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
 import type { Change, Committed, Sent, Source } from '../platform/source.js'
 import type { Store } from '../store/db.js'
@@ -100,7 +100,12 @@ export function desks(
   }
 
   /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
-  function wrote(live: Live, changes: Change[], told: string) {
+  function wrote(
+    live: Live,
+    changes: Change[],
+    told: string,
+    shown: readonly Touched[] = changes,
+  ) {
     const d = detail(live)
     for (const change of changes) {
       if (change.path === STAFF_FILE && live.staffFile !== null)
@@ -121,12 +126,12 @@ export function desks(
     d.steps.pages = {
       note: null,
       changed: null,
-      exact: [...(d.steps.pages?.exact ?? []), account, ...changes.map((c) => c.path)],
+      exact: [...(d.steps.pages?.exact ?? []), account, ...shown.map((c) => c.path)],
     }
     // W8: and for the builder, kept with the run (its last move is one move's alone).
     d.committed = [
       ...(d.committed ?? []),
-      { sha: live.base, account, changes: changes.map(({ op, path }) => ({ op, path })) },
+      { sha: live.base, account, changes: shown.map(({ op, path }) => ({ op, path })) },
     ]
   }
 
@@ -141,7 +146,11 @@ export function desks(
     live.lent = lent
 
     /** What a commit refused, or not known to have landed, comes to; anything else is thrown. */
-    function notMade(error: unknown, changes: Change[], account: string): Saved {
+    function notMade(
+      error: unknown,
+      changes: Change[],
+      { account, lost }: Parameters<Desk['save']>[1],
+    ): Saved {
       if (error instanceof CommitRefused)
         return {
           refused: [
@@ -161,7 +170,7 @@ export function desks(
         d.head !== undefined &&
         live.base !== d.head
       ) {
-        wrote(live, changes, account)
+        wrote(live, changes, account, lost)
         return { already: true }
       }
       if (ANSWERABLE[error.code] === undefined) throw error
@@ -191,7 +200,8 @@ export function desks(
         desk.mayBeStaff(staffEmails(changes)) ??
         (staffPuids(changes) === null ? PUIDS_UNREADABLE : null),
 
-      async save(changes, { message, line, account }) {
+      async save(changes, said) {
+        const { message, line, account } = said
         if (lent.shut !== null) return { refused: CLOSED, code: 'CLOSED' }
         if (live.stopped) return { refused: STOPPED, code: 'STOPPED' }
         // The message counts in the request's size, and only here do we have it.
@@ -226,7 +236,7 @@ export function desks(
             changes,
           })
         } catch (error) {
-          return notMade(error, changes, account)
+          return notMade(error, changes, said)
         }
         live.base = made.commitSha
         wrote(live, changes, account)

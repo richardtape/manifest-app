@@ -184,7 +184,9 @@ const quickly = (work: number) => {
   const short = lib
     .replace('every: 60_000', 'every: 500')
     .replace('work: 1,', `work: ${work},`)
+    .replace('bytes: 128 * 1024,', 'bytes: 2 * 1024,')
   expect(short).toContain(`work: ${work},`)
+  expect(short).toContain('bytes: 2 * 1024,')
   expect(short).toContain('every: 500')
   return { path: `${PI}/lib/progress.ts`, bytes: Buffer.from(short) }
 }
@@ -197,6 +199,10 @@ it('a command of the real pi that gets nowhere is ended, and pi goes on; any oth
     // Silent, and at work for longer than one that does nothing may take.
     `node -e "const t = Date.now(); while (Date.now() - t < 8000);" && echo worked`,
     `echo listening && node server.js`,
+    // As it is started without a word: what it took to start is no work.
+    `node server.js`,
+    // Silent, slow, and next to no work: only the bytes tell. From the mirror, for longer than nothing may take.
+    `curl -sf --limit-rate 300k -o /tmp/ts.tgz "$NPM_CONFIG_REGISTRY"typescript/-/typescript-5.9.3.tgz && echo came`,
   ]
   const asks = await pretendGateway((n) => {
     const command = commands[n]
@@ -241,6 +247,8 @@ it('a command of the real pi that gets nowhere is ended, and pi goes on; any oth
     expect(ends[2]).toMatch(
       /^listening\n[^]*printed nothing and did nothing[^]*run-app[^]*exited with code 124$/,
     )
+    expect(ends[3]).toMatch(/^\s*\[This command printed nothing and did nothing/)
+    expect(ends[4]).toBe('came\n')
     expect((await ran(real, id, 'pgrep', '-f', 'server.js')).lines).toEqual([])
     pipe.end()
     await pipe.closed

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LIMITS, watched, type Exec } from './agent/lib/progress.js'
+import { LIMITS, receivedIn, watched, type Exec } from './agent/lib/progress.js'
 
-const SHORT = { every: 10, work: 1, idle: 4, longest: 1_000 }
+const SHORT = { every: 10, work: 1, bytes: 1_000, idle: 4, longest: 1_000 }
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** A command that ends after so long, or as pi's own does when it is told to. `prints`: every so often. */
@@ -24,11 +24,12 @@ async function ran(
   limits = SHORT,
   timeOf: () => Map<number, number> | null = () => new Map([[1, 5]]),
   signal?: AbortSignal,
+  bytesOf: () => number | null = () => 0,
 ) {
   const out: string[] = []
   const onData = (data: Buffer) => void out.push(data.toString())
   const options = { onData, ...(signal === undefined ? {} : { signal }) }
-  const { exitCode } = await watched(exec, limits, timeOf)('x', '/', options)
+  const { exitCode } = await watched(exec, limits, timeOf, bytesOf)('x', '/', options)
   return { exitCode, out: out.join('') }
 }
 /** So much more processor time at each look. */
@@ -36,6 +37,21 @@ const working = (each: number) => {
   let seconds = 0
   return () => new Map([[1, (seconds += each)]])
 }
+
+describe('what the container has received', () => {
+  it('is what came from outside it: what its own programs say to each other is not', () => {
+    const table = [
+      'Inter-|   Receive                                                |  Transmit',
+      ' face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets',
+      '    lo: 9999999    1200    0    0    0     0          0         0  9999999    1200',
+      '  eth0:  120000     300    0    0    0     0          0         0     5000      80',
+      '  eth1:5000000000    9    0    0    0     0          0         0     5000      80',
+      '',
+    ].join('\n')
+    expect(receivedIn(table)).toBe(5_000_120_000)
+    expect(receivedIn('')).toBeNull()
+  })
+})
 
 describe('a command of pi’s', () => {
   it('has 10 minutes with nothing done, and an hour in all', () => {
@@ -51,6 +67,47 @@ describe('a command of pi’s', () => {
 
   it('whose waiting ticks a little is ended all the same', async () => {
     expect((await ran(command(5_000), SHORT, working(0.5))).exitCode).toBe(124)
+  })
+
+  /** Says nothing at all, so that each look is of what it did alone. */
+  const silent: Exec = (_command, _cwd, { signal }) =>
+    new Promise((_done, failed) => {
+      signal?.addEventListener('abort', () => failed(new Error('aborted')))
+    })
+  it('whose start was work and which then waits, as a server does, is ended no later for it', async () => {
+    let looks = 0
+    const timeOf = () => {
+      looks += 1
+      return new Map([[1, 7]])
+    }
+    expect((await ran(silent, SHORT, timeOf)).exitCode).toBe(124)
+    expect(looks).toBe(SHORT.idle)
+  })
+
+  it('that goes on by starting others, each short, goes on to its own end', async () => {
+    let pid = 0
+    const timeOf = () => new Map([[(pid += 1), 1.5]])
+    expect((await ran(command(200), SHORT, timeOf)).exitCode).toBe(3)
+  })
+
+  /** So many more bytes had come at each look. */
+  const coming = (each: number) => {
+    let bytes = 5_000_000
+    return () => (bytes += each)
+  }
+  it('that is silent as something large comes slowly goes on to its own end', async () => {
+    const said = await ran(command(200), SHORT, undefined, undefined, coming(1_500))
+    expect(said.exitCode).toBe(3)
+  })
+
+  it('that waits while a little comes, as a browser left open has it, is ended all the same', async () => {
+    const said = await ran(command(5_000), SHORT, undefined, undefined, coming(500))
+    expect(said.exitCode).toBe(124)
+  })
+
+  it('beside a network that cannot be looked at is not taken for one that does nothing', async () => {
+    const said = await ran(command(200), SHORT, undefined, undefined, () => null)
+    expect(said.exitCode).toBe(3)
   })
 
   it('that is silent and works goes on to its own end, unchanged', async () => {

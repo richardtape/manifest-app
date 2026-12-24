@@ -78,7 +78,8 @@ export function savesOf({
   /**
    * A save whose answer never came, and now nothing differs from the app. Only the platform can say that it landed, and
    * it does when the same is sent again: what was in that save, as the app has it, so that what the person reads
-   * names what did change. When it will not take all of it, a part is asked with, and then any file of the app.
+   * names what did change; and what it deleted, which nothing can be asked with, beside it. When it will not take
+   * all of it, a part is asked with, and then any file of the app.
    * Null: it had not landed, or nobody could say, and then we still do not know.
    */
   async function landedUnseen(
@@ -88,6 +89,12 @@ export function savesOf({
     const account = sent.account ?? sayings.account
     const all = desk.paths()
     const its = sent.paths.filter((path) => all.includes(path))
+    const lost = [
+      ...its.map((path) => ({ op: 'write' as const, path })),
+      ...sent.deleted
+        .filter((path) => !all.includes(path))
+        .map((path) => ({ op: 'delete' as const, path })),
+    ]
     const others = all.filter(
       (path) => /\.(?:m?js|css|html)$/.test(path) && !its.includes(path),
     )
@@ -101,7 +108,8 @@ export function savesOf({
       if (changes.length === 0) continue
       look()
       const { line } = sayings
-      const saved = await desk.save(changes, { message: account, line, account })
+      const said = { message: account, line, account }
+      const saved = await desk.save(changes, lost.length === 0 ? said : { ...said, lost })
       if ('moved' in saved) return 'moved'
       if (!('refused' in saved)) return { ...sayings, account }
       look()
@@ -128,9 +136,12 @@ export function savesOf({
       look()
       if (changes.length === 0) {
         const before = where.is.saving
-        if (desk.standing().landed) {
+        const { landed: has, committed } = desk.standing()
+        if (has) {
           landed()
-          return { landed: sayings, behind: false }
+          // What pi says now is of nothing: the account is the one of what did land.
+          const account = committed.at(-1)?.account ?? sayings.account
+          return { landed: { ...sayings, account }, behind: false }
         }
         const unseen = before === null ? null : await landedUnseen(before, sayings)
         if (unseen === 'moved') return 'moved'
@@ -154,9 +165,14 @@ export function savesOf({
       // Until we are answered nobody knows whether it landed, and only the workspace is sure to have it. One before it
       // that we never heard of stays so, whatever becomes of this one but its landing.
       const before = where.is.saving
-      const wrote = changes.flatMap(({ op, path }) => (op === 'write' ? [path] : []))
-      const paths = [...new Set([...(before?.paths ?? []), ...wrote])]
-      where.set({ saving: { paths, account } })
+      const now = new Map(changes.map(({ op, path }) => [path, op]))
+      const both = (op: Change['op'], earlier: string[] = []) => [
+        ...earlier.filter((path) => !now.has(path)),
+        ...changes.flatMap((one) => (one.op === op ? [one.path] : [])),
+      ]
+      const paths = both('write', before?.paths)
+      const deleted = both('delete', before?.deleted)
+      where.set({ saving: { paths, deleted, account } })
       const saved = await desk.save(changes, { message: account, line, account })
       if ('moved' in saved || 'refused' in saved) {
         where.set({ saving: before })

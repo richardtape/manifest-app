@@ -12,7 +12,7 @@ const IN_PIS_TERMS: [RegExp, string][] = [
   // build/checks/staff.ts
   [
     /Ask the sign-in specialist \(ask_cwl\) who is staff/g,
-    'Follow the sign-in guide, and have in config/staff.json only who the brief names as staff',
+    'Follow the sign-in guide, and have in config/staff.json only the instructor by their PUID, and the emails of the people they named to help',
   ],
   [/: do not ask the sign-in specialist who is staff/g, ''],
   [

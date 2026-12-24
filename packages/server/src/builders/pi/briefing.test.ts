@@ -69,6 +69,8 @@ Neither ever changes, whatever else does: Manifest refuses the app when that nam
 const WHO = `## Who the instructor is
 
 - PUID \`ins000001\`, email address \`instructor@ubc.ca\`
+
+The PUID is what makes the instructor staff: it goes in \`puids\`, in \`config/staff.json\`. Never write this email address there: \`emails\` is for the people they named to help.
 `
 
 describe('the brief of a first build', () => {
@@ -395,7 +397,7 @@ describe('what is in every brief', () => {
     [
       'a PUID we do not know',
       [{ puid: null, email: 'instructor@ubc.ca' }],
-      '- email address `instructor@ubc.ca`. We do not know their PUID: never make one up.\n',
+      '- email address `instructor@ubc.ca`. We do not know their PUID: never make one up.\n\nNever write this email address in `config/staff.json`: `emails` is for the people they named to help.\n',
     ],
     [
       'nobody',

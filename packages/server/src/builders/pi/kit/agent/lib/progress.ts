@@ -6,6 +6,11 @@ import { readdirSync, readFileSync } from 'node:fs'
  * as a server started in the foreground, would hold the work up for good; and a limit on its time alone would end
  * an honest long one. So it is looked at once a minute, and ended only when it printed nothing and it and all it
  * started did next to no work for 10 minutes together. A server that waits still ticks a little: that is nothing.
+ * Nor is what it took to start: a program's time until it was first looked at is not counted at the first look.
+ *
+ * A download may be slow, and silent, and take no processor time: so what the container receives is work too. It is
+ * all of the container's, not the command's alone, since Linux does not say whose it was; so something else that
+ * downloads can keep a command that waits, for the hour below at most.
  *
  * Behind it, an hour for any one command, since a server that prints a line now and then looks like progress.
  *
@@ -16,6 +21,12 @@ export const LIMITS = {
   every: 60_000,
   /** Processor time under this between two looks, in seconds, is none. */
   work: 1,
+  /**
+   * So many bytes received between two looks are work: about 2 KB a second. A browser left open made 48 KB as it
+   * started, and then 1 KB a minute (measured, 2026-12-23). A database's own talk with the app is never counted: it
+   * does not come from outside.
+   */
+  bytes: 128 * 1024,
   /** Ended after so many looks in a row at which it did nothing, or after so many in all. */
   idle: 10,
   longest: 60,
@@ -67,6 +78,23 @@ export function processorTime(mark: string): Map<number, number> | null {
   return new Map([...found].map((pid) => [pid, all.get(pid)!.seconds]))
 }
 
+/** From Linux's own table, /proc/net/dev: what came from outside. Null when it names no such way in. */
+export function receivedIn(table: string): number | null {
+  const each = table.split('\n').flatMap((line) => {
+    const [, name, bytes] = /^\s*([^\s:]+):\s*(\d+)/.exec(line) ?? []
+    return name === undefined || name === 'lo' ? [] : [Number(bytes)]
+  })
+  return each.length === 0 ? null : each.reduce((sum, one) => sum + one, 0)
+}
+/** Null when it cannot be looked at. */
+function received(): number | null {
+  try {
+    return receivedIn(readFileSync('/proc/net/dev', 'utf8'))
+  } catch {
+    return null
+  }
+}
+
 const minutes = (looks: number, every: number) => Math.round((looks * every) / 60_000)
 const HOW =
   'A server never returns: start the app with run-app, and run anything else that waits in the background.'
@@ -74,8 +102,9 @@ const HOW =
 /** pi's own way to run a command, with an eye on it. All that pi sees of one that returns is as it was. */
 export function watched(
   exec: Exec,
-  { every, work, idle, longest } = LIMITS,
+  { every, work, bytes, idle, longest } = LIMITS,
   timeOf = processorTime,
+  bytesOf = received,
 ): Exec {
   return async (command, cwd, options) => {
     const mark = randomUUID()
@@ -83,17 +112,24 @@ export function watched(
     let printed = false
     let still = 0
     let looks = 0
-    let before = new Map<number, number>()
+    let before: Map<number, number> | null = null
+    let had = bytesOf()
     let why: string | null = null
     const look = () => {
       looks += 1
       const now = timeOf(mark)
+      const has = bytesOf()
       let did = 0
-      for (const [pid, seconds] of now ?? []) did += seconds - (before.get(pid) ?? 0)
+      // One that began since the last look counts from its beginning: a command may be many short ones.
+      if (before !== null)
+        for (const [pid, seconds] of now ?? []) did += seconds - (before.get(pid) ?? 0)
       // Not to have seen it is no sign that it does nothing.
-      still = printed || now === null || did >= work ? 0 : still + 1
+      const came = has === null || had === null ? null : has - had
+      const waits = now !== null && came !== null && did < work && came < bytes
+      still = waits && !printed ? still + 1 : 0
       printed = false
       before = now ?? before
+      had = has
       if (still >= idle)
         why = `This command printed nothing and did nothing for ${minutes(idle, every)} minutes, so it was ended.`
       else if (looks >= longest)

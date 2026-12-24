@@ -209,6 +209,7 @@ export function buildServer(
         trace: storeTrace(store),
         now: () => new Date(),
         modelFor: roundModelFor(config, onModel),
+        onModel,
         fellBack,
         signIn: roundSignInFor(config),
         builderNamed: namedBuilder,

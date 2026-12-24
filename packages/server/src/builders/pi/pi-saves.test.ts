@@ -223,7 +223,7 @@ describe('a save whose answer was lost', () => {
     })
     await reaches('needs-you', 'unreachable')
     expect(JSON.parse(h.store.runsWithPlace()[0]!.place)).toMatchObject({
-      saving: { paths: ['public/weeks.html'], account: DONE_WORDS },
+      saving: { paths: ['public/weeks.html'], deleted: [], account: DONE_WORDS },
     })
     carryOn()
     await reaches('done')
@@ -234,12 +234,12 @@ describe('a save whose answer was lost', () => {
 })
 
 describe('a workspace that did not take our own commit', () => {
-  it('has it before pi goes on: a message that came meanwhile ends in no question', async () => {
+  it('has it before pi goes on: a message that came meanwhile ends in no question, and what changed stays', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     try {
       const files: Record<string, string> = {}
       const round = await piRound(
-        [made(), [{ say: DONE_WORDS }]],
+        [made(), [{ say: 'You are welcome.' }]],
         {
           files,
           commit: (n) => {
@@ -263,6 +263,7 @@ describe('a workspace that did not take our own commit', () => {
       await round.reaches('done')
       expect(round.its.prompts()).toHaveLength(2)
       expect(round.h.attempts).toHaveLength(1)
+      expect(viewOf(round.h, round.id)?.steps[0]?.changed).toBe(DONE_WORDS)
     } finally {
       warned.mockRestore()
     }
@@ -387,6 +388,37 @@ describe('a save whose answer was lost, and that is not learned of at once', () 
     await round.reaches('done')
     expect(round.its.prompts()[2]).toContain('there is nothing to save')
     expect(round.h.commits).toHaveLength(1)
+  })
+
+  it('one that only deleted a file: what they read names that file, and none that nobody changed', async () => {
+    const files: Record<string, string> = { 'public/old.html': 'old' }
+    let landed = false
+    const round = await piRound(
+      [
+        [say(LINE), { remove: 'public/old.html' }, { say: DONE_WORDS }],
+        [{ say: 'Nothing was left to do.' }],
+      ],
+      {
+        files,
+        commit: (n) => {
+          if (n > 1) throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+          landed = true
+          delete files['public/old.html']
+          throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+        },
+        tree: () => ({ commitSha: landed ? OTHERS : BASE }),
+      },
+    )
+    await round.reaches('needs-you', 'unreachable')
+    round.carryOn()
+    await round.reaches('done')
+    expect(viewOf(round.h, round.id)!.steps[0]).toMatchObject({
+      changed: DONE_WORDS,
+      exact: [DONE_WORDS, 'public/old.html'],
+    })
+    expect(round.h.store.latestRun(round.id)?.detail?.committed?.at(-1)?.changes).toEqual(
+      [{ op: 'delete', path: 'public/old.html' }],
+    )
   })
 
   it('a later save sent back does not make us forget it', async () => {

@@ -8,7 +8,7 @@ import { brokeOff, heardFrom, isFailed, refusedBy } from './heard.js'
 import { pi } from './index.js'
 import { answer, pretendPlace, refusal } from './pretend-place.testing.js'
 import { partsOf, sayingsOf } from './sayings.js'
-import { OUR_OWN } from './telling.js'
+import { isNotHere, NOTHING, OUR_OWN, reportOf, sayAgain } from './telling.js'
 import { hashOfWords, remembering, whereFrom } from './where.js'
 
 describe('what the proxy says of an answer', () => {
@@ -98,10 +98,18 @@ describe('what is kept in the run’s row', () => {
     (row) => {
       expect(whereFrom(row)).toEqual({
         ...whereFrom(null),
-        saving: { paths: [], account: null },
+        saving: { paths: [], deleted: [], account: null },
       })
     },
   )
+
+  it('a save from before we kept what it deleted is read as one that deleted nothing', () => {
+    expect(whereFrom('{"saving":{"paths":["a.js"],"account":"x"}}').saving).toEqual({
+      paths: ['a.js'],
+      deleted: [],
+      account: 'x',
+    })
+  })
 
   it('a path or a line shaped like a credential is not in the row, and the rest is', () => {
     const { where, row } = kept()
@@ -165,6 +173,18 @@ describe('pi’s words for the person', () => {
       expect(saidRefused('account', words)).toBeNull()
       expect(saidRefused('line', words)).toBeNull()
     }
+  })
+})
+
+describe('what we send back to pi', () => {
+  it.each([
+    ['a report', reportOf('Building it failed.')],
+    ['a file that is not here', isNotHere('public/film.mp4')],
+    ['that nothing changed', NOTHING],
+    ['a sentence to say again', sayAgain('it names a file', 200)],
+  ])('%s: its sentence is still on the whole piece of work', (_, told) => {
+    expect(told).toMatch(/the whole piece of work, as they asked for it/)
+    expect(told).toMatch(/never on (?:this|the last) correction/)
   })
 })
 

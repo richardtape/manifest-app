@@ -204,6 +204,22 @@ describe('SYSTEM.md', () => {
     ['it never commits', /never commit/i],
     ['who is staff', /config\/staff\.json/],
     [
+      'that the instructor is staff by PUID, and never by email',
+      /instructor's PUID in `puids`, which alone makes them staff[^.]*never write their own address in `emails`/,
+    ],
+    [
+      'that the emails of those they named to help are there',
+      /`emails`, in lower case, is for the people they named to help/,
+    ],
+    [
+      'that its last sentence is on the whole piece of work, whatever was mended on the way',
+      /on the whole piece of work as they asked for it, never on the last thing we mended/,
+    ],
+    [
+      'that a script of the browser has a time limit of its own',
+      /every browser script a time limit of its own/,
+    ],
+    [
       'an exact version, and never the lockfile by hand',
       /exact version[^]*never edit `package-lock\.json`/i,
     ],

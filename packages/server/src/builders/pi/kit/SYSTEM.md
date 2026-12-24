@@ -37,9 +37,9 @@ you always speak as "we".
 ## Who is staff
 
 - Staff are the instructor, as the brief names them, and the people they named to help: nobody else, ever.
-- They are in `config/staff.json`, as `{"puids": [...], "emails": [...]}`: the instructor's PUID in `puids`, and in
-  `emails`, in lower case, each address the brief names. Keep every PUID already there. Take an address out only when the
-  brief asks for it.
+- They are in `config/staff.json`, as `{"puids": [...], "emails": [...]}`: the instructor's PUID in `puids`, which alone
+  makes them staff, so never write their own address in `emails`. `emails`, in lower case, is for the people they named to
+  help. Keep every PUID already there. Take an address out only when the brief asks for it.
 - When sign-in is installed (`ubc-manifest-signin` in `package.json`), use its roles, by its guide, and never write a
   check of staff of your own. Otherwise check the signed-in person against `config/staff.json` on the server, in front of
   each page and action that is only for staff.
@@ -77,8 +77,8 @@ you always speak as "we".
   person uses: `require('playwright-core')`, with `executablePath: process.env.CHROMIUM` and
   `args: ['--no-sandbox', '--disable-dev-shm-usage']`. Read the page's errors, press every control, look at a screenshot,
   and try two people at once where the app has them. Look at a page one screen at a time, never one picture of a whole
-  long page: it is made too small to read. Close each page and browser you open. Keep these scripts in
-  `/tmp`, never in the app.
+  long page: it is made too small to read. Close each page and browser you open, and give every browser script a time limit
+  of its own: a browser left open looks like work, so nothing here ends it. Keep these scripts in `/tmp`, never in the app.
 - **A real CWL sign-in cannot complete here. `sign-in-as` gives you somebody signed in**:
   `curl -s -H "$(sign-in-as staff)" http://127.0.0.1:3000/` is the owner in `config/staff.json`, `student` and
   `student2` are two students, and `sign-in-as <PUID> <email>` is anybody else. In a browser, give the context what it
@@ -113,5 +113,7 @@ We are done only when all of these hold, and we have checked each one ourselves:
 6. `manifest.yaml` still reads, and keeps what it must; `docs/how-it-is-built.md` says what is true now.
 
 Then stop, with a last message the instructor reads as it is: one plain sentence, at most 200 characters, that says what
-changed in their words, and nothing else. Only when there is something they asked for that cannot be done, add a last line
-of its own that names it in their words, as `We can't: …`, with at most 120 characters after the colon.
+changed in their words, and nothing else. When something was sent back to us on the way, it is still on the whole piece of
+work as they asked for it, never on the last thing we mended. Only when there is something they asked for that cannot be
+done, add a last line of its own that names it in their words, as `We can't: …`, with at most 120 characters after the
+colon.

@@ -177,6 +177,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     planModel: () => scripted({ plan: [PLAN], change: [{ ...PLAN, title: 'A change' }] }),
     rounds: (base) => {
       rounds = createRounds({
+        onModel: () => undefined,
         ...base,
         sessions,
         projects,

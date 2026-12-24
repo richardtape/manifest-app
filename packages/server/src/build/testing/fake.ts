@@ -338,6 +338,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
     ...(options.builderNamed === undefined ? {} : { builderNamed: options.builderNamed }),
     ...(options.choice === undefined ? {} : { choice: options.choice }),
     ...(options.waits === undefined ? {} : { waits: options.waits }),
+    onModel: options.onModel ?? (() => undefined),
     ...(options.fellBack === undefined ? {} : { fellBack: options.fellBack }),
     modelFor: (session, onAnswer, signal, onHeaders) => {
       models.push(session)

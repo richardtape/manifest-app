@@ -256,16 +256,26 @@ describe('one run, many legs', () => {
     expect(containers.has('mfa-pi-r1-proxy')).toBe(false)
   })
 
-  it('a database that had to be ended is said', async () => {
-    const { place, log, say } = make((args) =>
-      args[0] === 'inspect' ? say(0, 'exited 137\n') : null,
-    )
-    await place.up('r1', given())
-    await place.rest('r1')
-    expect(log.mock.calls).toEqual([
-      [expect.stringMatching(/database did not shut down/)],
-    ])
-  })
+  it.each<[string, Partial<Said>, boolean]>([
+    ['ended by force', { out: 'exited 137\n' }, true],
+    ['ended by a fault of its own', { out: 'exited 139\n' }, true],
+    ['ended in its own way', { out: 'exited 0\n' }, false],
+    // Seen after a healthy stop: the same end, asked for by Docker's own signal.
+    ['ended as Docker asked it to', { out: 'exited 143\n' }, false],
+    ['taken away before we looked', { code: 1, why: 'No such object' }, false],
+  ])(
+    'a database %s: our log has it only when that was no clean end',
+    async (_, is, told) => {
+      const { place, log, say } = make((args) =>
+        args[0] === 'inspect' ? { ...say(0), ...is } : null,
+      )
+      await place.up('r1', given())
+      await place.rest('r1')
+      expect(log.mock.calls).toEqual(
+        told ? [[expect.stringMatching(/database did not shut down/)]] : [],
+      )
+    },
+  )
 
   it.each([null, 1, 126])(
     'a look that failed (%s) is no answer: pi’s work is not thrown away for it',
