@@ -4,7 +4,6 @@ import type { Check, Message, Model } from '../model/client.js'
 import { largerFact, type Larger } from './larger.js'
 import { alreadyKnown, gist, WHAT_WE_KNOW } from './asking.js'
 import {
-  changedRows,
   ASSUMED_FEW,
   checked,
   DETAIL_IS,
@@ -12,6 +11,8 @@ import {
   honestly,
   NEVER_PAD,
   NO_PIECES,
+  NOT_WRITTEN_DOWN,
+  notWrittenDown,
   PlanAnswer,
   type Pieces,
   piecesNamed,
@@ -39,7 +40,8 @@ import {
   storyLine,
   type Story,
 } from './stories.js'
-import { altersDetail, askAgainForSlips, largerOf } from './slips.js'
+import { alteredRows, assumedWith, nothingToDo } from './nothing.js'
+import { askAgainForSlips, largerOf } from './slips.js'
 
 /**
  * THE CHANGE PLANNER (F4 Decision 7; Rich, 2026-09-28: a change is agreed before it is built).
@@ -102,12 +104,7 @@ const changePrompt = (wantsDetail: boolean, fix = false) =>
   ].join('\n')
 export const CHANGE_PROMPT = changePrompt(true)
 
-/**
- * MINORS m135 (F5b sitting 1's M7): a part of an app with no plan written down that the change does
- * not touch. Ours (Rich's *"approve, change on sight"*): we cannot see what it does from here, so
- * we say so rather than describe an app we would be guessing at, and build only the change.
- */
-export const NOT_WRITTEN_DOWN = 'We don’t know this part yet: it was never written down.'
+export { NOT_WRITTEN_DOWN } from './plan.js'
 
 export interface ChangeInput extends Partial<Larger> {
   /** The agreement as it stands, read back from docs/plan.md; null when it no longer reads back. */
@@ -334,9 +331,8 @@ export async function writeChange(
       ...input.asked,
     ].join('\n').length,
   )
-  const ask = (why?: string): Promise<Answer> => {
-    const asking: Message[] =
-      why === undefined ? messages : [...messages, { role: 'user', content: why }]
+  const ask = (more: Message[] = []): Promise<Answer> => {
+    const asking = [...messages, ...more]
     return list === null
       ? model.complete(
           'change',
@@ -351,16 +347,12 @@ export async function writeChange(
           check,
         )
   }
-  const { storyChanges, nothing, ...answer } = await askAgainForSlips(
-    await ask(),
-    ask,
-    input,
-    [
-      ...(input.printed?.lines ?? []),
-      // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
-      ...(input.attribute === undefined ? [] : [input.attribute]),
-    ],
-  )
+  const { answer: whole, ...weighed } = await askAgainForSlips(await ask(), ask, input, [
+    ...(input.printed?.lines ?? []),
+    // m167: the attribute's name, never the plan's to say, is held out of it as a printed one is.
+    ...(input.attribute === undefined ? [] : [input.attribute]),
+  ])
+  const { storyChanges, nothing, ...answer } = whole
   const plan = honestly(
     {
       ...answer,
@@ -389,45 +381,41 @@ export async function writeChange(
   if (plan.whoGetsIn === NOT_WRITTEN_DOWN) delete kept.studentsSignIn
   // Ours to mark, against the agreement: a file that no longer reads back has every part new; with
   // none written down, every part but those we said we don't know (m135).
-  const changed =
-    input.current !== null
-      ? changedRows(plan, input.current)
-      : ROWS.filter((key) => !unwritten || plan[key] !== NOT_WRITTEN_DOWN)
+  const changed = alteredRows(plan, input)
   // No mark on the page: the lead is told, or a change of the detail alone would read as none.
   const same = plainly(plan.detail ?? '') === plainly(input.current?.detail ?? '')
   const marks = { changed, ...(same ? {} : { detailChanged: true as const }) }
-  // Counted only when the plan bears it out: one that alters anything at all has something to do.
-  const why = nothing?.trim() ?? ''
-  const counts =
-    why !== '' &&
-    input.fix !== true &&
-    changed.length === 0 &&
-    !altersDetail(plan, input.current) &&
-    (plan.pieces ?? []).length === 0
-  /** The agreed plan whole, so a correction starts from it: never a detail made up beside the why. */
-  const unaltered = (): Plan & { title: string } => {
-    const kept = { ...plan, ...input.current, onlyYouKnow: [], changed, nothing: why }
-    if (input.current?.detail === undefined) delete kept.detail
-    return kept
-  }
-  if (list === null) return counts ? unaltered() : { ...plan, ...marks }
   // The words that asked for it: a line it altered is theirs, never our guess.
   const from = [
     ...input.asked,
     ...(input.correction === undefined ? [] : [input.correction]),
   ]
-  const { stories, ...storyMarks } = applyChanges(
-    list,
-    storyChanges ?? [],
-    from.join(' '),
-  )
-  const altersLines = storyMarks.changed.length + storyMarks.removed.length > 0
-  const written = counts && !altersLines ? unaltered() : { ...plan, ...marks }
-  return { ...written, stories, storyMarks }
+  const lines =
+    list === null ? null : applyChanges(list, storyChanges ?? [], from.join(' '))
+  const altersLines = lines !== null && lines.changed.length + lines.removed.length > 0
+  const listed =
+    lines === null
+      ? {}
+      : {
+          stories: lines.stories,
+          storyMarks: { changed: lines.changed, removed: lines.removed },
+        }
+  const why = nothingToDo(nothing, { ...plan, changed }, altersLines, input, weighed)
+  if (why === null) {
+    const assumed = input.fix === true ? plan.assumed : assumedWith(plan.assumed, nothing)
+    return { ...plan, ...marks, assumed, ...listed }
+  }
+  // The agreed plan whole, so a correction starts from it: never a detail made up beside the reason.
+  const agreed: Plan & { title: string } = {
+    ...plan,
+    ...input.current,
+    onlyYouKnow: [],
+    changed,
+    nothing: why,
+  }
+  if (input.current?.detail === undefined) delete agreed.detail
+  return { ...agreed, ...listed }
 }
-
-const notWrittenDown = (text: string) =>
-  text.replace(/\s+/g, ' ').trim().replace(/'/g, '’') === NOT_WRITTEN_DOWN
 
 type Read = ReturnType<typeof readPlanMarkdown>
 

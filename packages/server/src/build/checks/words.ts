@@ -80,6 +80,12 @@ export function wordsRefused(said: string): string | null {
   return null
 }
 
+/** Whether it names one of the platform's models, or a level of data: `wordsRefused`'s last two alone. */
+export function modelOrLevelNamed(said: string): boolean {
+  const text = said.replace(ORDINARY, ' ')
+  return MODEL.test(text) || LEVEL.test(text)
+}
+
 /** The most each thing the person reads may be, in characters: the lead's schema asks for the same. */
 export const MOST = { line: 200, account: 200, cannot: 120, ask: 300, fallback: 300 }
 

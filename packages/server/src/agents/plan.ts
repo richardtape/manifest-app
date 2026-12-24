@@ -303,6 +303,16 @@ export function honestly<T extends GetsIn>(answer: T, before: GetsIn[] = []): T 
   return kept(row, signIn === false && own ? undefined : signIn)
 }
 
+/**
+ * MINORS m135 (F5b sitting 1's M7): a part of an app with no plan written down that the change does
+ * not touch. Ours (Rich's *"approve, change on sight"*): we cannot see what it does from here, so
+ * we say so rather than describe an app we would be guessing at, and build only the change.
+ */
+export const NOT_WRITTEN_DOWN = 'We don’t know this part yet: it was never written down.'
+
+export const notWrittenDown = (text: string) =>
+  text.replace(/\s+/g, ' ').trim().replace(/'/g, '’') === NOT_WRITTEN_DOWN
+
 /** The rows whose words differ from `before`'s: a mark is a promise to the person. */
 export function changedRows(
   plan: Record<Row, string>,

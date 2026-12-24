@@ -1,8 +1,9 @@
 import { machineryIn } from '../../../web/src/screens/machinery.js'
-import { ModelError } from '../model/client.js'
+import { ModelError, type Message } from '../model/client.js'
 import type { Answer, ChangeInput } from './change.js'
 import type { Larger } from './larger.js'
-import { changedRows, plainly, ROWS, type Plan, type Row } from './plan.js'
+import { altersDetail, badlySaid, doubted, DOUBTED, type Weighed } from './nothing.js'
+import { changedRows, ROWS, type Plan, type Row } from './plan.js'
 
 /**
  * MINORS m123 (Rich, 2026-10-03: *"Re-ask once"*), WIDENED BY m143 (Rich, 2026-10-08: *"(b) Every
@@ -11,26 +12,40 @@ import { changedRows, plainly, ROWS, type Plan, type Row } from './plan.js'
  * looks like code copied from what the draft printed (A1: `COURSE_CODE`, `server.js`), is asked
  * once more, the same words, as a refused answer is re-asked. Only what is new to a part counts:
  * a word the agreement already held there, kept word for word, asks nothing (a theatre app's
- * *production*). The lines of the list it alters are a part too. That answer is kept as it wrote it, never asked a third time; one the model
- * refuses keeps the first, never lost to it. Two more are slips, and it is told of those: a larger
- * model promised where there is none, and nothing to do beside a detail written otherwise.
+ * *production*). The lines of the list it alters are a part too. That answer is kept as it wrote it,
+ * never asked a third time; one the model refuses keeps the first, never lost to it.
+ * Three more are asked about in that same one call, and it is told of them, after its own answer: a
+ * larger model promised where there is none; "nothing", beside what may be work; and "nothing" in words
+ * they would not use.
  */
 export async function askAgainForSlips(
   first: Answer,
-  ask: (why?: string) => Promise<Answer>,
+  ask: (more: Message[]) => Promise<Answer>,
   was: ChangeInput,
   named: string[],
-): Promise<Answer> {
-  const why = promisesLarger(first, was)
-    ? NO_LARGER
-    : rewordsDetail(first, was)
-      ? SAME_DETAIL
-      : undefined
-  if (why === undefined && slipsIn(first, was, named).length === 0) return first
+): Promise<{ answer: Answer } & Weighed> {
+  const promised = promisesLarger(first, was)
+  const doubt = doubted(first, was)
+  const slips = slipsIn(first, was, named).length > 0
+  const why = [
+    ...(promised ? [NO_LARGER] : []),
+    ...(doubt ? [DOUBTED] : []),
+    ...(was.fix !== true && badlySaid(first.nothing) ? [PLAIN_REASON] : []),
+  ]
+  if (why.length === 0 && !slips) return { answer: first, told: false, failed: false }
+  // One message for every reason there is, after its own answer; words alone are asked for as they were.
+  if (why.length > 0 && slips) why.push(PLAIN_WORDS)
+  const more: Message[] =
+    why.length === 0
+      ? []
+      : [
+          { role: 'assistant', content: JSON.stringify(first) },
+          { role: 'user', content: [...why, 'Answer again, whole.'].join('\n') },
+        ]
   try {
-    return await ask(why)
+    return { answer: await ask(more), told: promised || doubt, failed: false }
   } catch (error) {
-    if (error instanceof ModelError) return first
+    if (error instanceof ModelError) return { answer: first, told: false, failed: true }
     throw error
   }
 }
@@ -42,19 +57,12 @@ export const largerOf = ({ largerModel = false, ownModel }: ChangeInput): Larger
 })
 
 const NO_LARGER =
-  'In your last answer to this, only "AI" reads differently, and there is no larger AI model for this app. If "AI" promises one, or another in place of the one it has, keep "AI" as we agreed it, and say why there is none: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides. Otherwise answer as you did.'
+  'Only "AI" reads differently in that answer, and there is no larger AI model for this app. If "AI" promises one, or another in place of the one it has, keep "AI" as we agreed it, and say why there is none: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides. Otherwise keep "AI" as you wrote it.'
 
-const SAME_DETAIL =
-  'In your last answer to this, "nothing" says there is nothing to do, but "detail" reads differently from the one we agreed. If there is nothing to do, keep "detail" word for word. Otherwise answer null in "nothing".'
-
-/** Only against a detail we agreed: where there was none, one is written because the schema wants it. */
-export const altersDetail = (
-  plan: Pick<Plan, 'detail'>,
-  current: Plan | null,
-): boolean => {
-  const agreed = plainly(current?.detail ?? '')
-  return agreed !== '' && plainly(plan.detail ?? '') !== agreed
-}
+const PLAIN_REASON =
+  'Say "nothing" in words they would use: never the name of a model or of a level of data, nor how the app is built.'
+const PLAIN_WORDS =
+  'Some of that answer is in technical words, or names something in the code: say what people see and do.'
 
 /** What an answer alters of the agreement, by name. */
 const alteredIn = (answer: Answer, current: Plan): string[] => [
@@ -63,12 +71,6 @@ const alteredIn = (answer: Answer, current: Plan): string[] => [
   ...((answer.storyChanges ?? []).length > 0 ? ['lines'] : []),
   ...((answer.pieces ?? []).length > 0 ? ['pieces'] : []),
 ]
-
-/** Nothing to do, it says, and the agreed detail alone is written otherwise. */
-const rewordsDetail = (answer: Answer, { current }: ChangeInput): boolean =>
-  (answer.nothing ?? '').trim() !== '' &&
-  current !== null &&
-  alteredIn(answer, current).join() === 'detail'
 
 /** "AI" alone altered, where there is no larger model: most likely one promised all the same. */
 const promisesLarger = (answer: Answer, was: ChangeInput): boolean =>

@@ -550,13 +550,13 @@ describe('a change with nothing to do', () => {
     'a detail made up where we agreed none (%j) is no change: why is kept, and the plan is the agreed one whole',
     async (detail) => {
       const answer = { ...SAME, detail, assumed: ['No larger model'], nothing: WHY }
-      const model = scripted({ change: [answer] })
+      const model = scripted({ change: [answer, answer] })
       const change = await writeChange(model, { ...input, current: CURRENT })
       expect(change.nothing).toBe(WHY)
       expect(change).not.toHaveProperty('detail')
       expect(change).not.toHaveProperty('detailChanged')
       expect(change.assumed).toEqual(CURRENT.assumed)
-      expect(model.calls).toHaveLength(1)
+      expect(model.calls).toHaveLength(2)
       // So a correction after it starts from what was agreed.
       const next = scripted({ change: [ANSWER] })
       await writeChange(next, {
@@ -589,7 +589,7 @@ describe('a change with nothing to do', () => {
     const change = await writeChange(model, input)
     expect(change).toMatchObject({ nothing: WHY, detail: DETAIL })
     expect(model.calls[1]!.messages.at(-1)!.content).toMatch(
-      /keep "detail" word for word/,
+      /keep every part, "assumed" and "detail" word for word/,
     )
     // Again: the Yes stays, and there is no third ask.
     const again = scripted({ change: [reworded, reworded] })
@@ -672,7 +672,10 @@ describe('a larger model, where there is none', () => {
 
   it('promised, with a detail made up where we agreed none: asked once more too', async () => {
     const model = scripted({
-      change: [{ ...PROMISED, detail: 'A larger model.' }, REFUSED],
+      change: [
+        { ...PROMISED, detail: 'A larger model.' },
+        { ...REFUSED, detail: 'Nothing changes.' },
+      ],
     })
     const change = await writeChange(model, { ...input, current: CURRENT })
     expect(change.nothing).toBe(REFUSED.nothing)
