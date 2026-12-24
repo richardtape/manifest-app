@@ -67,16 +67,22 @@ describe('words: what the person reads is plain (C3), and never "it works"', () 
     ...Object.keys(APP_MODELS),
     EMBEDDING,
     CAPABLE_MODEL,
-    'ubc-qwen-27b',
     'UBC-Terra',
   ])('never a model’s name: %s', (name) => {
     expect(wordsRefused(`Its answers now come from ${name}.`)).toMatch(
-      /never a model's name/,
+      /never a model's name.*If you mean the app's AI, say what it does for them.*otherwise write it another way/,
     )
   })
 
-  it('never a level as code', () => {
-    expect(wordsRefused('There is none for very-high information.')).toMatch(/level/)
+  it.each([
+    'There is none for very-high information.',
+    'The data is now very-high.',
+    'It keeps data at very-high, so nothing changes.',
+    'Its level: very-high',
+  ])('never a level as code: "%s"', (text) => {
+    expect(wordsRefused(text)).toMatch(
+      /never a level.*say what kind of information it is.*otherwise write it another way/,
+    )
   })
 
   it.each([
@@ -85,6 +91,12 @@ describe('words: what the person reads is plain (C3), and never "it works"', () 
     'A UBC-wide list of rooms, and the default chat between groups.',
     'The page says when GPT-4 may be used for an assignment.',
     'Students with a very high score see it first.',
+    'The UBC-Solar team sees its own page.',
+    'Each table on ubc-terrace has a number.',
+    'The page links to the UBC-LLM guidelines.',
+    'A default-chat room for each group.',
+    'Flags a very-high score.',
+    'Very-high-risk activities need a second signature.',
   ])('passes what may be said of either: "%s"', (text) => {
     expect(wordsRefused(text)).toBeNull()
   })

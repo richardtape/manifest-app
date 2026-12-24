@@ -452,24 +452,19 @@ describe('commit: no model without the level of the app’s data', () => {
     },
   )
 
+  const WITH = `${AI}data:\n  classification: high\n`
   it.each([
     ['no level, which the platform would read as medium', AI],
     ['data, with no level in it', `${AI}data:\n  retention_days: 30\n`],
     ['a level only in a comment', `${AI}data:\n  # classification: high\n`],
     ['a level that is not one', `${AI}data:\n  classification: secret\n`],
     ['a level in capitals', `${AI}data:\n  classification: High\n`],
-    ['the level twice', `${AI}data:\n  classification: low\n  classification: high\n`],
     ['an embedding model alone', 'ai:\n  models: [default-embed]\n'],
     ['its models in a shape we do not follow', 'ai:\n  models: &all\n    - ubc-luna\n'],
-    ['a quoted key', '"ai": { models: [ubc-luna] }\n'],
-    ['a key with an escape in it', '"a\\x69": { "mod\\x65ls": [ubc-luna] }\n'],
-    [
-      'all of it in braces',
-      '{ ai: { models: [ubc-luna] }, data: { classification: low } }\n',
-    ],
-    ['a second document', `${AI}data:\n  classification: low\n---\n${AI}`],
-  ])('is sent back with %s', (_, content) => {
+    ['no level, and text wrapped before it', `description: An app\n  for a class\n${AI}`],
+  ])('is sent back with %s: the level is missing', (_, content) => {
     const why = commits(content)
+    expect(why).toMatch(/names an AI model, so it must say how sensitive/)
     expect(why).toMatch(/data:.*classification:/)
     for (const level of [
       /low \(public information\)/,
@@ -479,6 +474,48 @@ describe('commit: no model without the level of the app’s data', () => {
     ])
       expect(why).toMatch(level)
     expect(why).toMatch(/what the app holds/)
+  })
+
+  it.each([
+    ['the level twice', `${WITH}  classification: high\n`],
+    ['a quoted key', `"ai": { models: [ubc-luna] }\ndata:\n  classification: high\n`],
+    ['a key with an escape in it', '"a\\x69": { "mod\\x65ls": [ubc-luna] }\n'],
+    [
+      'all of it in braces',
+      '{ ai: { models: [ubc-luna] }, data: { classification: low } }\n',
+    ],
+    ['a second document', `${WITH}---\n${AI}`],
+    ['a tab in it', `name:\tposts\n${WITH}`],
+    [
+      'a level beside something else in braces',
+      `${AI}data: { classification: high, retention_days: 30 }\n`,
+    ],
+  ])(
+    'is sent back with %s: we cannot read it, and never that the level is missing',
+    (_, content) => {
+      const why = commits(content)
+      expect(why).toMatch(/we cannot read this manifest\.yaml/)
+      expect(why).toMatch(/each top-level value on one line, or under `>`/)
+      expect(why).toMatch(/no tabs/)
+      expect(why).not.toMatch(/must say|missing|names an AI model/)
+    },
+  )
+
+  it.each([
+    [
+      'a description wrapped onto a second line',
+      `description: An app\n  for a class\n${WITH}`,
+    ],
+    ['the same, quoted', `description: "An app\n  for a class"\n${WITH}`],
+    ['a leading ---', `---\n${WITH}`],
+    ['a closing ...', `${WITH}...\n`],
+    [
+      'a list over several lines',
+      `services: [\n  { type: mongo, name: db },\n]\n${WITH}`,
+    ],
+    ['a tab in a comment', `# one\ttwo\n${WITH}`],
+  ])('passes with a level, and %s', (_, content) => {
+    expect(commits(content)).toBeNull()
   })
 
   it.each([

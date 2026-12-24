@@ -1,5 +1,7 @@
 import { MACHINERY } from '../../../../web/src/screens/machinery.js'
 import { alreadyKnown } from '../../agents/asking.js'
+import { APPROVED } from '../../builders/manifest.js'
+import { APP_MODELS, EMBEDDING } from '../../model/app-models.js'
 
 const KNOWN = 'we already know that, or it is ours to decide: go on without asking'
 /** A secret's name as the platform takes it (M1). Checked by the guard, never as a schema pattern. */
@@ -39,17 +41,25 @@ const FILE =
   /\b[\w.-]+\.(?:js|mjs|cjs|ts|json|ya?ml|html|css|md|env)\b|\b[\w.-]+\/[\w./-]+/i
 /**
  * m57: ordinary English that holds a machinery word or a slash, set aside before the words are
- * judged, so only what is left is: *"an instance"* is still refused, *"for instance"* is not.
+ * judged (and a chat that is the default one, which is a model's name too), so only what is left is: *"an instance"* is still refused, *"for instance"* is not.
  */
 const ORDINARY =
-  /\b(?:for instance|committed to (?:one|a|an|each|every|their|the same)|and\/or|either\/or|his\/her|he\/she|s\/he)\b/gi
+  /\b(?:for instance|committed to (?:one|a|an|each|every|their|the same)|and\/or|either\/or|his\/her|he\/she|s\/he|default-chat (?:rooms?|groups?|channels?|spaces?|pages?|threads?|messages?))\b/gi
 
 /**
- * A model by the platform's name for it; and a level of data as manifest.yaml has it. A larger AI
- * model, and very sensitive information, are what a person reads.
+ * The models by the platform's names for them, each whole: *ubc-terrace* is a place. And a level of data as
+ * manifest.yaml has it, only where it is said of data: *a very-high score* is English.
  */
-const MODEL = /\bdefault-(?:chat|embed)|\bubc-(?:luna|terra|sol|astra|qwen|llm|gpt)/i
-const LEVEL = /\bvery-high\b/i
+const MODEL = new RegExp(
+  `(?<![\\w-])(?:${[...new Set([...Object.keys(APPROVED), ...Object.keys(APP_MODELS), EMBEDDING])].join('|')})(?![\\w-])`,
+  'i',
+)
+const OF_DATA = '(?:data|information|levels?)'
+const LEVEL = new RegExp(
+  `\\bvery-high ${OF_DATA}\\b|\\b${OF_DATA}:?(?: (?:is|are|was|now|at|as|of|to))* very-high(?![\\w-])`,
+  'i',
+)
+const ANOTHER_WAY = 'otherwise write it another way'
 
 /** The builder's `line` and `account`: plain words the person reads (C3), and never "it works". */
 export function wordsRefused(said: string): string | null {
@@ -63,9 +73,10 @@ export function wordsRefused(said: string): string | null {
   if (machine !== undefined)
     return `say what the person will see, never how it is built ("${machine}")`
   if (FILE.test(text)) return 'say what the person will see, never a file or a path'
-  if (MODEL.test(text)) return "never a model's name: say it has a larger AI model"
+  if (MODEL.test(text))
+    return `never a model's name ("${MODEL.exec(text)![0]}"). If you mean the app's AI, say what it does for them; ${ANOTHER_WAY}`
   if (LEVEL.test(text))
-    return 'never a level as manifest.yaml has it: say what kind of information it is'
+    return `never a level as manifest.yaml has it ("very-high"). If you mean the app's data, say what kind of information it is; ${ANOTHER_WAY}`
   return null
 }
 

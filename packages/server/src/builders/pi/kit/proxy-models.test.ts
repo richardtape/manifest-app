@@ -64,7 +64,7 @@ describe('which models an app may ask while it is tried', () => {
     expect(manifestIn(`${BOTH}\n`)).toBeNull()
     // Each by itself, where one is there and the other is not.
     expect(aiIn(`${BOTH}\n`)).toEqual({
-      level: null,
+      level: undefined,
       models: ['default-chat', 'default-chat-onprem'],
     })
     expect(aiIn(manifest('low', 'ai:\n  models: *all'))).toEqual({
@@ -127,6 +127,100 @@ describe('which models an app may ask while it is tried', () => {
     expect(modelsIn(`${text}${manifest('low', BOTH)}`)).toContain('default-chat')
   })
 
+  // Each beside a level and two models, which are to be read past it.
+  const ORDINARY: [string, (its: string) => string][] = [
+    ['a leading ---', (its) => `# an app\n---\n${its}`],
+    ['a leading --- with a comment', (its) => `--- # an app\n${its}`],
+    ['a closing ...', (its) => `${its}...\n# the end\n`],
+    [
+      'plain text wrapped',
+      (its) => `description: An app\n  for a class, it's said,\n\n  and more\n${its}`,
+    ],
+    [
+      'plain text wrapped at the end',
+      (its) => `${its}description: An app\n  for a class\n`,
+    ],
+    [
+      'double-quoted text wrapped, with a key and a mark of a comment in it',
+      (its) =>
+        `description: "An app # one\n  data: none, \\"said\\"\n  # for a class"  # done\n${its}`,
+    ],
+    [
+      'single-quoted text wrapped',
+      (its) => `description: 'An app: it''s\n  for a class'\n${its}`,
+    ],
+    [
+      'a flow list over several lines, closed at the margin',
+      (its) =>
+        `services: [\n  # the database\n  { type: mongo, version: "7", name: db }, # one\n  { type: x, name: it's }\n]\n${its}`,
+    ],
+    [
+      'a flow list closed further in',
+      (its) => `services: [ { type: mongo,\n    name: db }\n  ]\n${its}`,
+    ],
+    ['a tab in a comment', (its) => `# an\tapp\nnotes: x # one\ttwo\n${its}`],
+  ]
+  it.each(ORDINARY)('reads past %s', (_, around) => {
+    expect(manifestIn(around(manifest('high', BOTH)))).toEqual({
+      level: 'high',
+      models: ['default-chat', 'default-chat-onprem'],
+    })
+  })
+
+  it('a model that goes on below its line is in doubt', () => {
+    expect(aiIn('ai:\n  models:\n    - ubc-luna\n      - x\n').models).toBeNull()
+  })
+
+  it('reads models in a list over several lines', () => {
+    const list =
+      'ai:\n  models: [\n    default-chat, # quick\n    "default-chat-onprem",\n  ]'
+    expect(modelsIn(manifest('low', list))).toEqual([
+      'default-chat',
+      'default-chat-onprem',
+    ])
+  })
+
+  it.each([
+    ['in quoted text', 'description: "An app\n  data:\n    classification: low\n  "\n'],
+    ['in a flow list', 'services: [\n  data: { classification: low },\n]\n'],
+    ['in text under its key', 'description: >\n  data:\n    classification: low\n'],
+    ['after a comment', 'services: [] # data: { classification: low }\n'],
+  ])('takes no level from where it is none: %s', (_, text) => {
+    expect(aiIn(`${text}${BOTH}\n`).level).toBeUndefined()
+    expect(manifestIn(`${text}${manifest('very-high', BOTH)}`)?.level).toBe('very-high')
+  })
+
+  it.each([
+    ['a quoted text never closed', `description: "An app\n${manifest('low', BOTH)}`],
+    [
+      'one closed at the margin',
+      `description: "An app\nfor a class"\n${manifest('low', BOTH)}`,
+    ],
+    [
+      'words after a quoted text',
+      `description: "An app" for\n  a class\n${manifest('low', BOTH)}`,
+    ],
+    ['a list never closed', `services: [ a,\n${manifest('low', BOTH)}`],
+    ['a list closed that was never open', `services: a\n]\n${manifest('low', BOTH)}`],
+    [
+      'an anchor on wrapped text',
+      `description: &a An app\n  for a class\n${manifest('low', BOTH)}`,
+    ],
+    ['a tab before a comment', `name: x\t# one\n${manifest('low', BOTH)}`],
+    ['something after the closing ...', `...\n${manifest('low', BOTH)}`],
+    [
+      'wrapped text with a key in it, which is no YAML',
+      `description: An app\n  data: none\n${manifest('low', BOTH)}`,
+    ],
+    [
+      'a level that goes on below',
+      `${BOTH}\ndata:\n  classification: low\n    very-high\n`,
+    ],
+  ])('still in doubt, and not said to be missing: %s', (_, text) => {
+    expect(aiIn(text).level).toBeNull()
+    expect(modelsIn(text)).toEqual(ONLY_ON_CAMPUS)
+  })
+
   it('is quick, whatever pi writes there', () => {
     const started = performance.now()
     const spaces = ' '.repeat(60_000)
@@ -157,10 +251,6 @@ describe('which models an app may ask while it is tried', () => {
     [
       'a deeper line after a value',
       `${BOTH}\ndata:\n  retention_days: 30\n    classification: very-high\n  classification: low\n`,
-    ],
-    [
-      'a deeper line after a value at the margin',
-      `description: an app\n  for a class\n${manifest('low', BOTH)}`,
     ],
     ['two documents', `${manifest('low', BOTH)}---\n${manifest('very-high', BOTH)}`],
     ['models in a shape we do not read', manifest('low', 'ai:\n  models: *all')],

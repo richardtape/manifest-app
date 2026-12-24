@@ -14,6 +14,30 @@ import {
 
 const OTHERS = 'dddd'.padEnd(40, '0')
 
+describe('a manifest.yaml written in the ordinary ways', () => {
+  it('with a wrapped description, a model and a level, is saved at the first try', async () => {
+    const text = [
+      'name: reading-responses',
+      'description: A page where students answer',
+      '  the reading of the week',
+      'ai:',
+      '  models: [ubc-luna]',
+      'data:',
+      '  classification: high',
+      '',
+    ].join('\n')
+    const { h, its, reaches } = await piRound([
+      [{ write: 'manifest.yaml', text }, ...made()],
+    ])
+    await reaches('done')
+    expect(its.prompts()).toHaveLength(1)
+    expect(h.attempts).toHaveLength(1)
+    expect(h.commits[0]!.changes).toContainEqual(
+      expect.objectContaining({ path: 'manifest.yaml' }),
+    )
+  })
+})
+
 describe('what our checks send back', () => {
   const secret = (n: number) => [
     { write: `routes/a${n}.js`, text: "const key = 'sk-abcdef'\n" },

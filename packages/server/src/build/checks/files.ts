@@ -30,6 +30,10 @@ const SECRET =
 const LEVEL =
   "manifest.yaml names an AI model, so it must say how sensitive the app's data is, once, plainly and on a line of its own: `data:`, and under it `classification:` with low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords). Take it from what the app holds, never from the model you want"
 
+/** Never that the level is missing: it may be there. */
+const UNREAD =
+  "we cannot read this manifest.yaml, which may name an AI model, so we cannot tell how sensitive it says the app's data is. Write each top-level value on one line, or under `>` on the lines below its key; `data:` on a line of its own, with `classification:` and its level on the next, and `ai:` and `models:` the same way; each key once, without quotes; and no tabs"
+
 /** The platform's secret shapes (F3 M4 met the AWS one), each at a word's start. */
 const SECRETS = [
   /\bmft_[A-Za-z0-9]/,
@@ -81,10 +85,11 @@ function nameOf(yaml: string): string | undefined {
  * health records, and forgot the line, would send them to a cloud model. What we cannot follow may name a model:
  * wherever it could be written, `models` is there as it is, or hidden by an escape.
  */
-function levelMissing(yaml: string): boolean {
+function levelRefused(yaml: string): string | null {
   const { level, models } = aiIn(yaml)
-  if (level !== null) return false
-  return models === null ? /models|\\/.test(yaml) : models.length > 0
+  if (typeof level === 'string') return null
+  if (models === null ? !/models|\\/.test(yaml) : models.length === 0) return null
+  return level === null ? UNREAD : LEVEL
 }
 
 function packagesChanged(before: unknown, content: string): 'unreadable' | boolean {
@@ -244,7 +249,8 @@ export function filesRefused(
       return `${SECRET} (${change.path})`
     if (change.path === 'manifest.yaml') {
       if (runtimeBuild(change.content)) return BUILD
-      if (levelMissing(change.content)) return LEVEL
+      const why = levelRefused(change.content)
+      if (why !== null) return why
     }
     if (mayAddPackages) {
       if (!packages || held) continue
