@@ -481,7 +481,7 @@ describe('the answers, and as many rounds as it takes, to a ceiling', () => {
     const answer = await post(s, 'intake', { enough: true, answers: { q1: 'No' } })
     expect(answer.state?.conversation.state).toBe('stories')
     expect(answer.state?.intake.asked).toEqual([
-      { ask: Q1.ask, answer: 'No', usual: Q1.usual },
+      { ask: Q1.ask, answer: 'No', usual: Q1.usual, choices: Q1.choices },
       { ask: Q2.ask, answer: null, usual: Q2.usual },
     ])
     const user = model.calls.at(-1)!.messages[1]!.content

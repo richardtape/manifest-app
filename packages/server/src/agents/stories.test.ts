@@ -169,6 +169,30 @@ describe('writeStories', () => {
     ])
   })
 
+  it('an answer that points at the other choices goes with them: "Use any of these" of what?', async () => {
+    const model = scripted({ stories: [{ stories: [line('you', 'Add a reading.')] }] })
+    const choices = [
+      'Paste it as text',
+      'Add a link',
+      'Upload a file',
+      'Use any of these',
+    ]
+    const ask = 'How would you like to add each reading?'
+    await writeStories(model, {
+      description: DESCRIPTION,
+      asked: [{ ask, answer: 'Use any of these', usual: '', choices }],
+      cannot: [],
+      wrong: [],
+      kept: [],
+      removed: [],
+      list: [],
+    })
+    const sent = model.calls[0]!.messages.map((m) => m.content).join('\n')
+    expect(sent).toContain(
+      `- ${ask} Use any of these (chosen from: ${choices.join('; ')})`,
+    )
+  })
+
   it('a line they wrote comes back word for word, with its number; the rest is new', async () => {
     const kept = story(2, 'students', 'They can edit it, OK??', 'They can edit it, OK??')
     const model = scripted({ stories: [{ stories: [WRITTEN[1]] }] })

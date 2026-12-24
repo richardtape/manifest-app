@@ -186,7 +186,7 @@ export interface Intake {
   /** The questions skipped: they become "Things we assumed" (moment 5). */
   skipped: string[]
   /** Every question put to them, in order. `answer` null: left to us, and we go with `usual`. */
-  asked: { ask: string; answer: string | null; usual: string }[]
+  asked: { ask: string; answer: string | null; usual: string; choices?: string[] }[]
   /** What people will be able to do: null before it is written, and for work begun before it was. */
   stories: {
     version: number
