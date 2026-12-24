@@ -221,6 +221,49 @@ describe('which models an app may ask while it is tried', () => {
     expect(modelsIn(text)).toEqual(ONLY_ON_CAMPUS)
   })
 
+  // Every one JavaScript takes for a space and YAML for a letter.
+  const UNUSUAL = [
+    ['a non-breaking space', '\u00a0'],
+    ['an ogham space', '\u1680'],
+    ['a thin space', '\u2009'],
+    ['a narrow non-breaking space', '\u202f'],
+    ['a mathematical space', '\u205f'],
+    ['an ideographic space', '\u3000'],
+    ['a byte-order mark', '\ufeff'],
+  ] as const
+  it.each(UNUSUAL)('%s is no space where a level or a model is read', (_, space) => {
+    for (const data of [
+      `data: { classification:${space}low }`,
+      `data: {${space}classification: low }`,
+      `data: { classification: low${space}}`,
+      `data: ${space}{ classification: low }`,
+      `data:\n  classification: ${space}low`,
+      `data:\n  classification: low${space}`,
+      `data:\n${space} classification: low`,
+      `data:${space}\n  classification: low`,
+    ]) {
+      expect(aiIn(`${BOTH}\n${data}\n`).level, JSON.stringify(data)).toBeNull()
+      expect(modelsIn(`${BOTH}\n${data}\n`)).toEqual(ONLY_ON_CAMPUS)
+    }
+    for (const list of [
+      `[${space}ubc-luna]`,
+      `[ubc-luna${space}]`,
+      `[ubc-luna,${space}]`,
+    ])
+      expect(aiIn(manifest('low', `ai:\n  models: ${list}`)).models).toBeNull()
+  })
+
+  it.each(UNUSUAL)('%s in a text or a comment is read past', (_, space) => {
+    for (const text of [
+      `description: An app${space}for a class`,
+      `description: An app\n  for${space}a class`,
+      `description: "An app${space}\n  for a class"`,
+      `description: >\n  An app${space}for a class`,
+      `# An app${space}for a class`,
+    ])
+      expect(manifestIn(`${text}\n${manifest('high', BOTH)}`)?.level).toBe('high')
+  })
+
   it('is quick, whatever pi writes there', () => {
     const started = performance.now()
     const spaces = ' '.repeat(60_000)

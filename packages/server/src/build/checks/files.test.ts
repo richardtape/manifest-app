@@ -485,6 +485,7 @@ describe('commit: no model without the level of the app’s data', () => {
       '{ ai: { models: [ubc-luna] }, data: { classification: low } }\n',
     ],
     ['a second document', `${WITH}---\n${AI}`],
+    ['an unusual space before the level', `${AI}data: { classification:\u00a0low }\n`],
     ['a tab in it', `name:\tposts\n${WITH}`],
     [
       'a level beside something else in braces',
@@ -514,6 +515,10 @@ describe('commit: no model without the level of the app’s data', () => {
       `services: [\n  { type: mongo, name: db },\n]\n${WITH}`,
     ],
     ['a tab in a comment', `# one\ttwo\n${WITH}`],
+    [
+      'an unusual space in its description',
+      `description: An app\u00a0for a class\n${WITH}`,
+    ],
   ])('passes with a level, and %s', (_, content) => {
     expect(commits(content)).toBeNull()
   })

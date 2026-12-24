@@ -234,17 +234,26 @@ function levelNamed(top) {
 }
 
 /**
+ * A non-breaking space and its like: a space to JavaScript, and to YAML a letter as any other. So it is made one,
+ * which no key, level or model has: doubt there, and only text in a description.
+ */
+const UNUSUAL = /[^\S \t\r\n]/g
+
+/**
  * The lines of the one document there is, without the marks of its beginning and its end. A tab is read only in a
  * comment, or after what looks like one: anywhere else it may stand for an indentation. Null in doubt.
  */
 function linesOf(text) {
   if (/[\f\v\u0085\u2028\u2029]|\r(?!\n)/.test(text)) return null
-  const lines = text.split(/\r?\n/).map((line) => {
-    const from = ` ${line}`.indexOf(' #')
-    return from === -1
-      ? line
-      : line.slice(0, from) + line.slice(from).replaceAll('\t', ' ')
-  })
+  const lines = text
+    .replace(UNUSUAL, '·')
+    .split(/\r?\n/)
+    .map((line) => {
+      const from = ` ${line}`.indexOf(' #')
+      return from === -1
+        ? line
+        : line.slice(0, from) + line.slice(from).replaceAll('\t', ' ')
+    })
   if (lines.some((line) => line.includes('\t'))) return null
   const isMark = (at, mark) =>
     at !== -1 && uncommented(lines[at]) === mark && lines[at][0] === mark[0]
