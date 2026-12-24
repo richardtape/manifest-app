@@ -20,6 +20,7 @@ project from the platform (`../manifest`, spec §5), and consumes its API throug
 | [`agents.md`](./agents.md) | The agents that do the work: who calls whom, what each is given, who pays |
 | [`2026-09-27-to-the-platform-session.md`](./2026-09-27-to-the-platform-session.md) | What Rich carried to the platform session on 2026-09-27: his decisions on the findings, and when each is wanted |
 | [`2026-09-27-reading-note.md`](./2026-09-27-reading-note.md) | What the first session read, and what surprised it |
+| [`deploying-manifest.md`](./deploying-manifest.md) | **For UBC's DevOps team** (first draft, 2026-12-24): what Manifest is made of, and what running it on Kubernetes, with Argo CD and Vault, would take |
 | [`research/`](./research) | The first session's read-only research: a digest of the contract, and an inventory of the prototype and components |
 
 **Rules this repository keeps** (from the brief of 2026-09-27):
