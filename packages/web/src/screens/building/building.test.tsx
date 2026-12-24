@@ -1323,6 +1323,7 @@ describe('the conversation, on the left', () => {
         cannot: 'sending marks to Canvas',
         at: '2026-09-28T16:12:00.000Z',
       },
+      { kind: 'own-ai', round: 1, at: '2026-09-28T16:12:00.000Z' },
       {
         kind: 'message',
         round: 2,
@@ -1354,6 +1355,12 @@ describe('the conversation, on the left', () => {
     ).toBeTruthy()
     expect(within(talk).getByText(words.building.fallback)).toBeTruthy()
     expect(within(talk).getByText(words.building.campus)).toBeTruthy()
+    // Rich, 2026-12-23: an app that uses AI, once it is built.
+    expect(
+      within(talk).getByText(
+        "This app uses AI. Try it out, and if its answers aren't good enough, ask us for a larger model. It costs more to run.",
+      ),
+    ).toBeTruthy()
     // Rich, 2026-09-29: the platform withdrew the session, and we carried on by ourselves.
     expect(
       within(talk).getByText(

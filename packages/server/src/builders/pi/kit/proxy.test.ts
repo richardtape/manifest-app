@@ -162,6 +162,22 @@ describe('what may be asked', () => {
     expect((await ask('app', { model: 'default-chat-onprem' })).status).toBe(200)
   })
 
+  it('an app at high may ask the small and the larger model, and at very-high neither', async () => {
+    const named = (level: string) =>
+      writeFileSync(
+        join(folder, 'manifest.yaml'),
+        `ai:\n  models: [ubc-luna, ubc-terra]\ndata:\n  classification: ${level}\n`,
+      )
+    named('high')
+    expect((await ask('app', { model: 'ubc-luna' })).status).toBe(200)
+    expect((await ask('app', { model: 'ubc-terra' })).status).toBe(200)
+    expect((await ask('app', { model: 'default-chat-large' })).status).toBe(403)
+    named('very-high')
+    expect((await ask('app', { model: 'ubc-luna' })).status).toBe(403)
+    expect((await ask('app', { model: 'ubc-terra' })).status).toBe(403)
+    expect(asked).toHaveLength(2)
+  })
+
   it('reads the app’s level at each request', async () => {
     expect((await ask('app', { model: 'default-chat' })).status).toBe(403)
     manifest('low')

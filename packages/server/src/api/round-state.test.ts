@@ -113,6 +113,7 @@ describe('the state frame carries what the rounds said', () => {
           cannot: 'send marks to Canvas',
         },
       ],
+      ['we', { kind: 'own-ai', round: 1 }],
       ['person', { kind: 'message', round: 2, text: 'Also add a word count.' }],
     ]
     s.saveRun(run(id, 2, { status: 'working', step: 'pages' }))
@@ -156,6 +157,7 @@ describe('the state frame carries what the rounds said', () => {
         cannot: 'send marks to Canvas',
         at,
       },
+      { kind: 'own-ai', round: 1, at },
       { kind: 'message', round: 2, text: 'Also add a word count.', at },
     ])
   })

@@ -188,7 +188,7 @@ and its E404 mapping decided, `ad6648a0`): **its front-end job, a twelfth minors
   two sentences name no cause we cannot know: *"The model we were using is no longer allowed to work on your app. Carry on
   continues with the on-campus model."* and *"The model we were using was stopped part-way, then allowed again. We carried
   on."* The lead is told S2: an app at `high` or `very-high` asks only `default-chat-onprem` for its own AI, and has no embedding
-  model. `api-findings.md` records the U1 landing; its 1.7.0 lines for FE-46/47/5's breaks say 1.8.0. **Ours, for Rich:** those
+  model. *(Changed by Rich, 2026-12-23: only `very-high` is on-premise alone; see *An app's own AI* below.)* `api-findings.md` records the U1 landing; its 1.7.0 lines for FE-46/47/5's breaks say 1.8.0. **Ours, for Rich:** those
   two sentences. **For Rich:** whether *Keeping watch* tells owners of `ai.models_withdrawn` (unread by our keeper), and whether
   a person hears that their app's level rose (under narrowing nothing we use is withdrawn, so nothing is said). 2967 tests in
   110 files, twice, on `850b097` (the same code), against manifest `7a0e47c` (1.8.0). The seven acceptance scripts in mock mode
@@ -755,6 +755,12 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     - **`builders/` is who writes the app.** `builder.ts` is the interface, and its comments are the contract: read it before
       writing one. `ours/` is the lead: its loop, moves, view, prompt and the sign-in specialist. **A builder can be
       swapped**: another is a folder beside `ours/` and a name in `builders/index.ts`, and nothing else imports it.
+    - **An app's own AI** (Rich, 2026-12-23): up to `high` a new app starts on `ubc-luna`, and gets `ubc-terra` only when its
+      instructor asks for something better; at `very-high`, or a level that cannot be read, `default-chat-onprem` alone.
+      `default-embed` stays at `medium`, and an existing app keeps its model until somebody asks. The names are in
+      `model/app-models.ts`, with the kit's own copy in `kit/proxy-models.mjs`. Our server, never a builder, tells the
+      instructor once an app that a larger one is there (`build/round/own-ai.ts`). The platform must list both at `high`
+      (its `MANIFEST_GATEWAY_MODELS`), and nothing tells us if it does not (**FE-65**).
     - **`builders/pi/` is the second builder: pi**, a coding agent in Docker containers on this laptop, **for Rich and the
       test accounts alone**: it has never been tested as a safe place. `builders/choice.ts` says who gets which:
       `MANIFEST_APP_BUILDER_PEOPLE=<email>=pi,…`; our server refuses to start with `MANIFEST_APP_BUILDER=pi`.

@@ -75,6 +75,10 @@ describe('the environment an app is tried in', () => {
       EMBEDDINGS_PROVIDER: 'openai',
       EMBEDDINGS_MODEL: 'default-embed',
     })
+    for (const model of ['ubc-luna', 'ubc-terra'])
+      expect(
+        environmentOf({ ...APP, ai: { models: [model] } }, SETTINGS).variables,
+      ).toMatchObject({ LLM_DEFAULT_MODEL: model })
     const away = environmentOf({ ...APP, ai: { models: ['default-chat'] } }, SETTINGS, {
       aiAway: true,
     }).variables

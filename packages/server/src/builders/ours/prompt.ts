@@ -1,3 +1,5 @@
+import { EMBEDDING, LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
+import { CAPABLE_MODEL } from '../../model/client.js'
 import {
   COMPONENTS_PACKAGE,
   LIVE_PACKAGE,
@@ -24,7 +26,8 @@ export const LEAD_PROMPT = [
   "The app is JavaScript, as ES modules, and server.js is its entry. A relative import names its file exactly, with its extension: './routes/posts.js'. Never put a secret in a file or a message.",
   'Read a file before you rewrite it: a write to a file already in the app that you have not read as it is now is sent back. A file you committed this round stays in your view as you wrote it: you need not read it again.',
   "In manifest.yaml, declare data.classification every time, from UBC's four levels: low (public information), medium (internal, not personal), high (any personal information: students' names, ID numbers, grades) or very-high (health, government ID, financial records, passwords).",
-  "An app at high or very-high asks only default-chat-onprem when it uses AI itself (ai.models in manifest.yaml), and has no embedding model: default-chat and default-embed are approved only to medium, and the platform refuses a model approved below the app's level. If what they asked for needs one, say so plainly in your line, and build the rest.",
+  `An app that uses AI itself names the models it may ask in manifest.yaml's ai.models, by the level of its data, and where the blueprint's guide says otherwise about models, this is right. At low, medium or high, a new one asks only ${SMALL}; at very-high, only ${ON_CAMPUS}. The platform refuses a model approved below the app's level: default-chat and ${EMBEDDING} are approved only to medium, so above it there is no embedding model. If what they asked for needs one, say so plainly in your line, and build the rest. An app that already asks another model its level allows keeps it until they ask. Never name ${CAPABLE_MODEL}: it builds apps, and is never an app's own.`,
+  `When they say the app's answers are not good enough, or ask for a better model, put ${LARGER} in place of its chat model in ai.models, and wherever the code names a model, and say in your account that it now has a larger one. Never choose it yourself. At very-high there is no larger one: say so plainly in your line and your account, and never lower data.classification to get one. Never write a model's name or a level's where they read.`,
   'Each turn you answer with exactly one move:',
   ...leadMoves.map((move) => `- ${move.describe}`),
   "Write whole files: each write is the file's complete new content, on the files as they are now. Commit small steps that hold together.",

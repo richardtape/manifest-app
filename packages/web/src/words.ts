@@ -515,6 +515,9 @@ export const words = {
      */
     carried:
       'The model we were using was stopped part-way, then allowed again. We carried on.',
+    /** Rich (2026-12-23): an app that uses AI, once it is built, where there is a larger model; once an app. */
+    ownAi:
+      "This app uses AI. Try it out, and if its answers aren't good enough, ask us for a larger model. It costs more to run.",
     whatChanged: 'What changed',
     exactChanges: 'The exact changes, for whoever you ask for help',
     exactWords: 'The exact words, for whoever you ask for help',

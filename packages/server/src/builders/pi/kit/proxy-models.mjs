@@ -9,14 +9,17 @@ const EARLIER = { public: 'low', internal: 'medium', confidential: 'very-high' }
 
 /**
  * The most sensitive data each of the platform's chat models may be given: its catalogue
- * (`infra/litellm/config.yaml`), which a test holds this to. `default-chat-large` is registered by the
- * platform at a level its administrator sets, medium unless they do: an app above medium that names it
- * is refused here, though the platform might not.
+ * (`infra/litellm/config.yaml`), which a test holds this to. The platform registers three more, each at a level
+ * its administrator sets, which nothing we ask of it tells us: so they stand here. `ubc-luna` and `ubc-terra`,
+ * the two sizes of an app's own AI, are at high (Rich, 2026-12-23), and never very-high.
+ * `default-chat-large` builds apps: one above medium that names it is refused here, though the platform might not.
  */
 export const APPROVED = {
   'default-chat': 'medium',
   'default-chat-reasoning': 'medium',
   'default-chat-large': 'medium',
+  'ubc-luna': 'high',
+  'ubc-terra': 'high',
   'default-chat-onprem': 'very-high',
   'default-chat-onprem-reasoning': 'very-high',
 }
@@ -120,19 +123,31 @@ function levelNamed(top) {
   return LEVELS.includes(now) ? now : null
 }
 
-/** The chat models an app with this manifest.yaml may ask: those it names that its level allows. */
-export function modelsIn(text) {
+/**
+ * What an app's manifest.yaml says of its AI: the level of its data, by its name now, and every model it names.
+ * Null when either is in doubt.
+ *
+ * @param {string} text
+ * @returns {{ level: string, models: string[] } | null}
+ */
+export function manifestIn(text) {
   // Tabs and other breaks of a line are read differently by different readers.
-  if (/[\t\f\v\u0085\u2028\u2029]|\r(?!\n)/.test(text)) return IN_DOUBT
+  if (/[\t\f\v\u0085\u2028\u2029]|\r(?!\n)/.test(text)) return null
   const lines = text.split(/\r?\n/).filter((line) => !/^ *(?:#.*)?$/.test(line))
   // Top-level keys may be any the platform has; only these two are looked into.
   const top = mapping(lines, 0)
-  if (top === null) return IN_DOUBT
+  if (top === null) return null
   const level = levelNamed(top)
-  const named = modelsNamed(top)
-  if (level === null || named === null) return IN_DOUBT
-  const rank = LEVELS.indexOf(level)
-  return [...new Set(named)].filter(
+  const models = modelsNamed(top)
+  return level === null || models === null ? null : { level, models }
+}
+
+/** The chat models an app with this manifest.yaml may ask: those it names that its level allows. */
+export function modelsIn(text) {
+  const read = manifestIn(text)
+  if (read === null) return IN_DOUBT
+  const rank = LEVELS.indexOf(read.level)
+  return [...new Set(read.models)].filter(
     (name) => Object.hasOwn(APPROVED, name) && LEVELS.indexOf(APPROVED[name]) >= rank,
   )
 }

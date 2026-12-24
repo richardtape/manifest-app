@@ -2076,6 +2076,20 @@ from the control plane's log.*
 - **Asked:** a control character in a text field is a `400` that names the field, or is left out. Additive.
 - **Ours was the fault, and is mended the same day:** `platform/releases.ts` sends no control character.
 
+### FE-65 — No operation says which level each model is approved for, so what an app may ask is a table of ours
+
+*Found 2026-12-23, making `ubc-luna` and `ubc-terra` an app's own models up to `high` (Rich's decision).*
+
+- **Screen and moment:** a builder writes an app that uses AI, and tries it before it is live.
+- **What we call:** `startAgentSession`, whose `models` are what the key may call when it is made; `listAgentSessions`, the same now.
+- **What is missing:** the names carry no level, and `default-chat-large` is listed at every level, since it builds apps. A
+  first build starts at `medium`, and the list does not say which of its models are still allowed once the app is at `high`.
+- **Why it matters:** an administrator sets each level. When ours differs, a model is refused as the app is committed, or one
+  that is allowed is refused while the app is tried.
+- **Meanwhile:** a fixed table, `builders/pi/kit/proxy-models.mjs`, which errs to on-premise. The gateway holds the key
+  itself to the project's models as last committed, so the table never lets an app ask more than its key may.
+- **Asked:** each model an app of this project may name, with its kind and its highest level, in one read. Additive.
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;

@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { APPROVED, modelsIn, modelsOf } from './proxy-models.mjs'
+import { APP_MODELS, EMBEDDING } from '../../../model/app-models.js'
+import { APPROVED, manifestIn, modelsIn, modelsOf } from './proxy-models.mjs'
 
 const ONLY_ON_CAMPUS = ['default-chat-onprem']
 const manifest = (level: string, models: string) =>
@@ -22,6 +23,38 @@ describe('which models an app may ask while it is tried', () => {
     ['confidential', ONLY_ON_CAMPUS],
   ])('at %s, of the two it names: %j', (level, may) => {
     expect(modelsIn(manifest(level, BOTH))).toEqual(may)
+  })
+
+  it.each([
+    ['low', ['ubc-luna', 'ubc-terra', 'default-chat-onprem']],
+    ['medium', ['ubc-luna', 'ubc-terra', 'default-chat-onprem']],
+    ['high', ['ubc-luna', 'ubc-terra', 'default-chat-onprem']],
+    ['very-high', ONLY_ON_CAMPUS],
+    ['confidential', ONLY_ON_CAMPUS],
+    ['nobody-knows', ONLY_ON_CAMPUS],
+  ])('at %s, of the small, the larger and the one on campus: %j', (level, may) => {
+    const named = 'ai:\n  models: [ubc-luna, ubc-terra, default-chat-onprem]'
+    expect(modelsIn(manifest(level, named))).toEqual(may)
+  })
+
+  it.each(['high', 'very-high'])('never the model that builds apps, at %s', (level) => {
+    const named = 'ai:\n  models: [default-chat-large]'
+    expect(modelsIn(manifest(level, named))).toEqual([])
+  })
+
+  it('has the names and the levels our server tells its builders of', () => {
+    expect(APPROVED).toMatchObject(APP_MODELS)
+    expect(APPROVED).not.toHaveProperty(EMBEDDING)
+  })
+
+  it('says what a manifest.yaml names and at what level, or that it cannot be read', () => {
+    expect(manifestIn(manifest('public', BOTH))).toEqual({
+      level: 'low',
+      models: ['default-chat', 'default-chat-onprem'],
+    })
+    expect(manifestIn(manifest('high', 'env: []'))).toEqual({ level: 'high', models: [] })
+    expect(manifestIn(`${BOTH}\n`)).toBeNull()
+    expect(manifestIn(manifest('*level', BOTH))).toBeNull()
   })
 
   it('only those it names, and none when it names none', () => {
@@ -136,10 +169,13 @@ describe('which models an app may ask while it is tried', () => {
       string
     >
     expect(chat.length).toBeGreaterThan(2)
-    // The capable model is not in that file: the platform registers it, at medium unless it is told.
+    // These are not in that file: the platform registers each at the level its administrator says. The
+    // capable one is at medium unless they do; the two of UBC's gateway are at high (Rich, 2026-12-23).
     expect({
       ...Object.fromEntries(chat.map(([name, its]) => [name, level[its!]])),
       'default-chat-large': 'medium',
+      'ubc-luna': 'high',
+      'ubc-terra': 'high',
     }).toEqual(APPROVED)
   })
 })

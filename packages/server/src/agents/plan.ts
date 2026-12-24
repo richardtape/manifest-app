@@ -180,12 +180,17 @@ export const SIGN_IN_IS =
 export const WHO_GETS_IN_IS =
   'Who gets in: say who signs in and who need not. Anyone with a CWL can sign in. We cannot limit it to one class, course or section yet, so never promise that; say what each person can see instead.'
 
+/** What *AI* may come to. The change planner's too: a larger model is asked for as a change is. */
+export const LARGER_AI =
+  'They may ask for a larger AI model: it is a change like any other, which "AI" then says. An app that keeps health, government ID or financial records, or passwords, has none: say so.'
+
 const planIs = (wantsDetail: boolean) => [
   'You write the plan for a small web app a university instructor has described. You are one of a team, and you always speak as "we".',
   'Describe the finished thing, not how to build it, in five short parts: what their students see; what they, the instructor, see; what it keeps; who gets in; and AI.',
   WHO_GETS_IN_IS,
   SIGN_IN_IS,
   'AI: say whether it asks an AI model anything, and only if they asked for it.',
+  LARGER_AI,
   ...(wantsDetail ? DETAIL_IS : []),
 ]
 /** What keeps a short request short, now that nothing cuts a long one. The change planner's too. */

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { machineryIn } from '../../../../web/src/screens/machinery.js'
+import { LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
 import { cwl, CWL_PROMPT, type CwlBrief } from './cwl.js'
 import { lead } from './lead.js'
 import { leadMoves } from './moves/index.js'
@@ -27,21 +28,39 @@ describe("the lead's prompt", () => {
     expect(LEAD_PROMPT).toMatch(/read a file before you rewrite it/i)
   })
 
-  it("declares the app's data every time in UBC's U1 levels, any personal information high; an app at high or above asks the on-campus model for its own AI, and has no embedding model (the U1 adoption; the platform's S2)", () => {
+  it("declares the app's data every time in UBC's U1 levels, any personal information high; an app above medium has no embedding model (the U1 adoption; the platform's S2)", () => {
     expect(LEAD_PROMPT).toMatch(/data\.classification[^.]*every time/i)
     expect(LEAD_PROMPT).toMatch(
       /low \([^)]*\), medium \([^)]*\), high \(any personal information[^)]*\) or very-high \([^)]*\)/,
     )
     // S2: default-chat and default-embed stay medium, so the knowledge pack's own example
     // (`ai.models: [default-chat, default-embed]`) is refused for a high app at validation.
-    expect(LEAD_PROMPT).toMatch(/high or very-high[^.]*default-chat-onprem/)
     expect(LEAD_PROMPT).toMatch(/no embedding model/)
     expect(LEAD_PROMPT).toMatch(
       /default-chat and default-embed are approved only to medium/,
     )
     expect(LEAD_PROMPT).toMatch(/refuses a model approved below the app's level/)
+    expect(LEAD_PROMPT).toMatch(
+      /where the blueprint's guide says otherwise about models, this is right/,
+    )
     // The three old names stay valid on the platform, as aliases; we never offer one.
     expect(LEAD_PROMPT).not.toMatch(/confidential/i)
+  })
+
+  it('an app’s own AI starts on the small model up to high, and only very-high stays on campus (Rich, 2026-12-23)', () => {
+    expect(LEAD_PROMPT).toContain(`At low, medium or high, a new one asks only ${SMALL}`)
+    expect(LEAD_PROMPT).toContain(`at very-high, only ${ON_CAMPUS}`)
+    expect(LEAD_PROMPT).toMatch(/keeps it until they ask/)
+    expect(LEAD_PROMPT).toMatch(/Never name default-chat-large/)
+  })
+
+  it('the larger model is theirs to ask for: never chosen by itself, and none at very-high', () => {
+    expect(LEAD_PROMPT).toMatch(new RegExp(`ask for a better model, put ${LARGER}`))
+    expect(LEAD_PROMPT).toMatch(/Never choose it yourself/)
+    expect(LEAD_PROMPT).toMatch(
+      /At very-high there is no larger one[^.]*never lower data\.classification/,
+    )
+    expect(LEAD_PROMPT).toMatch(/Never write a model's name or a level's where they read/)
   })
 
   it('the change paragraph holds its three rules: an app that already works, read before rewriting, only what the change needs', () => {
@@ -63,7 +82,7 @@ describe('what an app has installed (better apps, Task 8)', () => {
 
   it('an app without any of it: both prompts are what they were, byte for byte', () => {
     expect(sha(LEAD_PROMPT)).toBe(
-      'f690780cbe72b0460a3556c12549e067c8b17cf9e49899645b9d997671a49766',
+      '0405b1fa70575e90610af98a932ea8edd026f40bbae0f5187bc8fd00eaed964b',
     )
     expect(sha(CWL_PROMPT)).toBe(
       '17375760de7abc2cdf9f8a7b9abf3c43d5131d1e6889c00d4f92e1508e3fc0a0',

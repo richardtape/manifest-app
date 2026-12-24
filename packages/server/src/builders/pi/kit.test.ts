@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { filesRefused } from '../../build/checks/files.js'
 import { MOST } from '../../build/checks/words.js'
+import { EMBEDDING, LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
 import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { writeRefused } from './kit/agent/lib/guarding.js'
 import { LIMITS } from './kit/agent/lib/progress.js'
@@ -198,7 +199,37 @@ describe('SYSTEM.md', () => {
     ],
     ['where the guides are', /skill/i],
     ['the tools', /`run-app`[^]*`sign-in-as/],
-    ['both kinds of data level', /default-chat-onprem/],
+    [
+      'the small model, up to high',
+      new RegExp(`At \`low\`, \`medium\` or \`high\`[^.]*only \`${SMALL}\``),
+    ],
+    [
+      'the one on campus, at very-high',
+      new RegExp(`At \`very-high\`[^.]*only \`${ON_CAMPUS}\``),
+    ],
+    [
+      'no embedding model above medium',
+      new RegExp(`\`${EMBEDDING}\`[^.]*only to \`medium\``),
+    ],
+    [
+      'the larger one only when they ask, and then tried again',
+      new RegExp(
+        `ask for a better model[^.]*\`${LARGER}\`[^]*try its AI again[^]*Never choose it yourself`,
+      ),
+    ],
+    [
+      'that at very-high there is no larger one, and the level is never lowered for it',
+      /At `very-high` there is no larger one[^.]*never lower `data\.classification`/,
+    ],
+    [
+      'that the model that builds is never an app’s own',
+      /Never name `default-chat-large`/,
+    ],
+    [
+      'that ours is right about models, whatever the blueprint’s guide says',
+      /Where the blueprint's guide says otherwise about models, this is right/,
+    ],
+    ['that an app keeps the model it has until they ask', /keeps it until they ask/],
     [
       'a page is looked at a screen at a time',
       /one screen at a time, never one picture of a whole long page/i,

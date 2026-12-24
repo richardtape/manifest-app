@@ -111,7 +111,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
         truncated: false,
       }
     },
-    file: async (_token, _project, path, _ref, encoding) => {
+    file: async (_token, _project, path, ref, encoding) => {
       /** As the platform answers it: text to 1 MiB, or bytes when they are asked for. */
       const as = (text: string) =>
         encoding === 'base64'
@@ -121,7 +121,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
             : { content: text }
       fileReads.set(path, (fileReads.get(path) ?? 0) + 1)
       did.push(`getFile ${path}`)
-      options.fileRead?.(path, fileReads.get(path)!)
+      options.fileRead?.(path, fileReads.get(path)!, ref)
       if (options.unreadable?.includes(path)) return { unreadable: 'too-large' as const }
       const landed = commits
         .flatMap((c) => c.changes)

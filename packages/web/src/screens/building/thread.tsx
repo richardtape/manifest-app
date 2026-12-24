@@ -70,6 +70,12 @@ function SaidItem({
           <p className="said__text">{words.building.carried}</p>
         </li>
       )
+    case 'own-ai':
+      return (
+        <li className="said said--ours">
+          <p className="said__text">{words.building.ownAi}</p>
+        </li>
+      )
     case 'built':
       return (
         <li className="said said--ours said--folded">

@@ -30,6 +30,8 @@ export type RoundSaid =
   | { kind: 'carried'; round: number }
   /** The round, folded into one line (Decision 16). */
   | { kind: 'built'; round: number; line: string | null; cannot: string | null }
+  /** The app uses AI, and has a larger model to ask for (Rich, 2026-12-23); once an app, after `built`. */
+  | { kind: 'own-ai'; round: number }
 
 export const STEPS: BuildStep[] = ['pages', 'holds', 'build', 'draft', 'answers']
 
@@ -244,6 +246,9 @@ export function threadOf(store: Store, conversationId: string): Said[] {
           cannot: said.cannot,
           at,
         })
+        break
+      case 'own-ai':
+        thread.push({ kind: 'own-ai', round: said.round, at })
     }
   }
   return thread

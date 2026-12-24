@@ -8,6 +8,7 @@ import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import { needs, STOPPED, type Ending, type NeedsThem } from './endings.js'
 import { detail, type Live } from './live.js'
+import { tellsOfLarger } from './own-ai.js'
 import type { signals } from './signals.js'
 
 /** How a leg of a round ends, and our own next try. */
@@ -201,6 +202,8 @@ export function legEnding(
   async function end(live: Live, ending: Ending) {
     const d = detail(live)
     closeWatch(live)
+    // Read before anything is said, so that all of it is said at once.
+    const larger = ending.kind === 'done' && !gone(live) && (await tellsOfLarger(r, live))
     if (gone(live)) {
       // m144: its session ended (Stop's, already), and nothing saved, said or moved.
       await endSession(live)
@@ -225,6 +228,7 @@ export function legEnding(
           line: d.line,
           cannot: d.cannot,
         })
+        if (larger) say(live, 'we', { kind: 'own-ai', round: live.run.round })
         state = 'built'
         break
       case 'paused':

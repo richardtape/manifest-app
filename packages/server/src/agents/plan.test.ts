@@ -6,6 +6,7 @@ import { shaped } from '../model/scripted.testing.js'
 import { WHAT_WE_KNOW } from './asking.js'
 import { CHANGE_PROMPT } from './change.js'
 import {
+  LARGER_AI,
   HONEST_WHO_GETS_IN,
   PLAN_FROM_LIST_PROMPT,
   PLAN_PROMPT,
@@ -1003,4 +1004,17 @@ describe('a plan for a builder that wants no detail', () => {
         if (!lines.includes(line)) expect(line).toMatch(/detail/)
     },
   )
+})
+
+describe('a larger AI model (Rich, 2026-12-23)', () => {
+  it('every planner knows it may be asked for, that the most sensitive data has none, and no name a person would read', () => {
+    for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT, CHANGE_PROMPT])
+      expect(prompt.split('\n').filter((line) => line.includes(LARGER_AI))).toHaveLength(
+        1,
+      )
+    expect(LARGER_AI).toMatch(/a change like any other/)
+    expect(LARGER_AI).toMatch(/health[^.]*passwords, has none/)
+    expect(LARGER_AI).not.toMatch(/ubc-|default-|luna|terra|very-high/i)
+    expect(machineryIn(LARGER_AI)).toEqual([])
+  })
 })

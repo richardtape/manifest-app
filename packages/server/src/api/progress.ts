@@ -388,6 +388,8 @@ export type Said =
       cannot: string | null
       at: string
     }
+  /** The app uses AI, and has a larger model to ask for; once an app. */
+  | { kind: 'own-ai'; round: number; at: string }
 
 export type StepKey =
   | 'understanding'
