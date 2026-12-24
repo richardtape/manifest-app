@@ -92,7 +92,7 @@ describe('work beside a "nothing"', () => {
         assumed: [...CURRENT.assumed, WHY],
       }
       const { change, calls, told } = await asked([{ ...NOTHING, ...more }, mended], over)
-      expect(told).toContain('If any part of what they asked for is to be done')
+      expect(told).toContain('If any part of what they still ask for')
       expect(told).toContain('answer null in "nothing"')
       expect(change).not.toHaveProperty('nothing')
       expect(change.detail).toBe(mended.detail)
@@ -173,6 +173,63 @@ describe('work beside a "nothing"', () => {
     expect(change.assumed).toEqual([...CURRENT.assumed, WHY])
   })
 
+  describe('after a larger model promised in "AI"', () => {
+    const PROMISED = { ...SAME, ai: 'We make a larger AI model available to the app.' }
+    const HEADING_SO_FAR = { ...SO_FAR, previous: { ...CURRENT, title: 'Heading' } }
+
+    it.each<[string, object, Partial<ChangeInput>]>([
+      ['planned so far, which no part shows', {}, HEADING_SO_FAR],
+      ['planned so far, in its detail', { detail: HEADING }, SO_FAR],
+      ['asked for with it, one sentence of detail', { detail: `${BIGGER}.` }, {}],
+      ['asked for with it, an assumption', { assumed: [...CURRENT.assumed, BIGGER] }, {}],
+    ])(
+      'it is told to weigh the work %s, in the one message, and that work keeps its Yes',
+      async (_, more, over) => {
+        const mended = { ...SAME, ...more, assumed: [...CURRENT.assumed, BIGGER, WHY] }
+        const { change, calls, told } = await asked(
+          [{ ...PROMISED, ...more }, mended],
+          over,
+        )
+        expect(told).toContain('there is no larger AI model for this app')
+        expect(told).toContain(
+          'If any part of what they still ask for, now or in the change so far, is to be done, answer null in "nothing", keep all of that work in the plan, and put the reason in "assumed".',
+        )
+        expect(change).not.toHaveProperty('nothing')
+        expect(change.changed).toEqual([])
+        expect(change.assumed).toEqual(mended.assumed)
+        expect(calls).toHaveLength(2)
+      },
+    )
+
+    it('work planned so far that its second answer still carries keeps its Yes, whatever it says of "nothing"', async () => {
+      const again = { ...NOTHING, detail: HEADING }
+      const { change } = await asked([{ ...PROMISED, detail: HEADING }, again], SO_FAR)
+      expect(change).not.toHaveProperty('nothing')
+      expect(change.detail).toBe(HEADING)
+    })
+
+    it('a larger model alone still ends in nothing to do, beside a detail that only fills the place', async () => {
+      const { change, calls } = await asked(
+        [
+          { ...PROMISED, detail: 'A larger model.' },
+          { ...NOTHING, detail: FILLER },
+        ],
+        { asked: ['Use a larger AI model.'] },
+      )
+      expect(change.nothing).toBe(WHY)
+      expect(calls).toHaveLength(2)
+    })
+  })
+
+  it('it is never told as a fact that there is work, nor to bring back what they took out', async () => {
+    const { told } = await asked([NOTHING, NOTHING], {
+      ...SO_FAR,
+      correction: 'Forget the heading. Use a larger AI model.',
+    })
+    expect(told).toContain('there may be something to do')
+    expect(told).toContain('Leave out what they have taken back.')
+  })
+
   it('told only of technical words, it is not taken to have weighed the work beside it', async () => {
     const slip = { ...SAME, youSee: 'Every response in the container.' }
     const answer = { ...NOTHING, detail: FILLER }
@@ -236,6 +293,23 @@ describe('a model or a level by name', () => {
   })
 })
 
+describe('a second answer the model refuses, when only the words of the reason were wrong', () => {
+  const invalid = { ...SAME, title: 'a-larger-model' }
+  const named = { ...SAME, nothing: 'ubc-terra cannot be used here.' }
+
+  it('there is still nothing to do, said in our own words', async () => {
+    const { change } = await asked([named, invalid, invalid])
+    expect(change.nothing).toBe(NOTHING_FOR_US)
+    expect(change.assumed).toEqual(CURRENT.assumed)
+  })
+
+  it('with work in doubt beside it, the Yes stays', async () => {
+    const { change } = await asked([{ ...named, detail: FILLER }, invalid, invalid])
+    expect(change).not.toHaveProperty('nothing')
+    expect(change.assumed).toEqual([...CURRENT.assumed, CANNOT_ALL])
+  })
+})
+
 describe('asked again', () => {
   it('it reads its own answer first, then one message with every reason there was', async () => {
     const first = {
@@ -253,7 +327,7 @@ describe('asked again', () => {
     expect(its!.role).toBe('assistant')
     expect(JSON.parse(its!.content)).toEqual(first)
     expect(ours!.role).toBe('user')
-    expect(ours!.content).toContain('If any part of what they asked for is to be done')
+    expect(ours!.content).toContain('If any part of what they still ask for')
     expect(ours!.content).toMatch(/never the name of a model/)
     expect(ours!.content).toMatch(/technical words/)
   })

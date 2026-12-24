@@ -667,7 +667,7 @@ describe('a larger model, where there is none', () => {
     expect(second!.slice(0, first!.length)).toEqual(first)
     expect(second!.at(-1)!.content).toMatch(/there is no larger AI model for this app/)
     // Never "nothing" for one who asked for something else as well.
-    expect(second!.at(-1)!.content).toContain('in "assumed" if they ask for more besides')
+    expect(second!.at(-1)!.content).toContain('put the reason in "assumed"')
   })
 
   it('promised, with a detail made up where we agreed none: asked once more too', async () => {

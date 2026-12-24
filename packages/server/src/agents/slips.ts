@@ -2,7 +2,14 @@ import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { ModelError, type Message } from '../model/client.js'
 import type { Answer, ChangeInput } from './change.js'
 import type { Larger } from './larger.js'
-import { altersDetail, badlySaid, doubted, DOUBTED, type Weighed } from './nothing.js'
+import {
+  altersDetail,
+  badlySaid,
+  doubted,
+  DOUBTED,
+  WEIGH,
+  type Weighed,
+} from './nothing.js'
 import { changedRows, ROWS, type Plan, type Row } from './plan.js'
 
 /**
@@ -45,7 +52,8 @@ export async function askAgainForSlips(
   try {
     return { answer: await ask(more), told: promised || doubt, failed: false }
   } catch (error) {
-    if (error instanceof ModelError) return { answer: first, told: false, failed: true }
+    // Not in doubt, only its reason's words were wrong: it stands.
+    if (error instanceof ModelError) return { answer: first, told: false, failed: doubt }
     throw error
   }
 }
@@ -56,8 +64,7 @@ export const largerOf = ({ largerModel = false, ownModel }: ChangeInput): Larger
   ...(ownModel === undefined ? {} : { ownModel }),
 })
 
-const NO_LARGER =
-  'Only "AI" reads differently in that answer, and there is no larger AI model for this app. If "AI" promises one, or another in place of the one it has, keep "AI" as we agreed it, and say why there is none: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides. Otherwise keep "AI" as you wrote it.'
+const NO_LARGER = `Only "AI" reads differently in that answer, and there is no larger AI model for this app. If "AI" promises neither one nor another in place of the one it has, answer as you did. If it does, put "AI" back as we agreed it, and give the reason there is none. ${WEIGH}`
 
 const PLAIN_REASON =
   'Say "nothing" in words they would use: never the name of a model or of a level of data, nor how the app is built.'

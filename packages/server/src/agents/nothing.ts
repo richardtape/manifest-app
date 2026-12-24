@@ -68,8 +68,10 @@ export const doubted = (answer: Answer, was: ChangeInput): boolean =>
     (answer.storyChanges ?? []).length > 0 ||
     (answer.pieces ?? []).length > 0)
 
-export const DOUBTED =
-  'That answer gives a reason in "nothing", but there is something to do or to ask in it, or in the change so far. If any part of what they asked for is to be done, answer null in "nothing", keep all of that work in the plan, and put the reason in "assumed". Only if there is nothing at all to do, keep the reason in "nothing", keep every part, "assumed" and "detail" word for word as we agreed them, and ask nothing. Where we agreed no detail, say in it only that nothing changes.'
+/** What it must be told before a "nothing" of its second answer is believed beside anything else. */
+export const WEIGH =
+  'If any part of what they still ask for, now or in the change so far, is to be done, answer null in "nothing", keep all of that work in the plan, and put the reason in "assumed". Leave out what they have taken back. Only if there is nothing at all to do, keep the reason in "nothing", keep every part, "assumed" and "detail" word for word as we agreed them, and ask nothing. Where we agreed no detail, say in it only that nothing changes.'
+export const DOUBTED = `That answer gives a reason in "nothing", but there may be something to do or to ask in it, or in the change so far. ${WEIGH}`
 
 /** The reason in words of ours, where the planner's own name a model or a level even when asked again. */
 export const NOTHING_FOR_US =
@@ -82,7 +84,7 @@ const names = (reason: string) =>
 export const badlySaid = (nothing: string | null | undefined): boolean =>
   wordsRefused(reasonOf(nothing)) !== null || names(reasonOf(nothing))
 
-/** How the planner came to its answer: told to weigh the work beside its reason, and whether it then failed. */
+/** Whether the planner was told to weigh other work (`WEIGH`); and whether it was in doubt, and never answered. */
 export interface Weighed {
   told: boolean
   failed: boolean
