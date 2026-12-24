@@ -9,6 +9,8 @@ import { MIRROR } from './kit/mirror.mjs'
 
 export const LABEL = 'manifest-app.builder=pi'
 export const RUN_LABEL = 'manifest-app.run'
+/** Whose it is: the id of one server's own store. Two of our servers may run on one laptop. */
+export const STORE_LABEL = 'manifest-app.store'
 export type Part = 'agent' | 'proxy' | 'mongo' | 'rules'
 export const nameOf = (run: string, part: Part) => `mfa-pi-${run}-${part}`
 
@@ -21,9 +23,22 @@ export const KIT = '/opt/manifest-pi'
 /** Root's, and written last: a set without it was never whole. */
 const WHOLE = `${JOB}/whole`
 
-const named = (run: string, part: Part) => [
+const labels = (run: string, owner: string) => [
+  LABEL,
+  `${RUN_LABEL}=${run}`,
+  `${STORE_LABEL}=${owner}`,
+]
+const named = (run: string, part: Part, owner: string) => [
   ...['--pull', 'never', '--name', nameOf(run, part)],
-  ...['--label', LABEL, '--label', `${RUN_LABEL}=${run}`],
+  ...labels(run, owner).flatMap((label) => ['--label', label]),
+]
+/** A volume Docker names itself, which goes with its container, and says whose it is. */
+const volume = (run: string, owner: string, folder: string) => [
+  '--mount',
+  [
+    ...['type=volume', `destination=${folder}`],
+    ...labels(run, owner).map((label) => `volume-label=${label}`),
+  ].join(','),
 ]
 /** With no swap: what a container may not have, it does not take from the laptop's disk. */
 const most = (memory: string, processes: number) => [
@@ -33,30 +48,53 @@ const most = (memory: string, processes: number) => [
 const SAFE = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges']
 const beside = (run: string) => ['--network', `container:${nameOf(run, 'agent')}`]
 
-export const agentArgs = (run: string, image = AGENT) => [
-  ...['run', '-d', '--init', ...named(run, 'agent')],
+export const agentArgs = (run: string, owner: string, image = AGENT) => [
+  ...['run', '-d', '--init', ...named(run, 'agent', owner)],
+  ...volume(run, owner, WORKSPACE),
   // About 20 open pages of Chromium fill 512 processes, and then pi's shell can start nothing.
   ...['--memory', '4g', '--memory-swap', '4g', '--cpus', '2', '--pids-limit', '1024'],
   ...[...SAFE, '--user', USER, image, 'sleep', 'infinity'],
 ]
 
 /** Closes the private network to pi's user (kit/closed-network). `laptop`: the laptop's own addresses. */
-export const rulesArgs = (run: string, laptop: string[], image = AGENT) => [
-  ...['run', '--rm', ...named(run, 'rules'), '--memory', '64m', '--pids-limit', '32'],
+export const rulesArgs = (
+  run: string,
+  owner: string,
+  laptop: string[],
+  image = AGENT,
+) => [
+  ...[
+    'run',
+    '--rm',
+    ...named(run, 'rules', owner),
+    '--memory',
+    '64m',
+    '--pids-limit',
+    '32',
+  ],
   ...[...SAFE, '--cap-add', 'NET_ADMIN', '--user', 'root', '--read-only', ...beside(run)],
   ...[image, `${KIT}/closed-network`, new URL(MIRROR).port, ...laptop],
 ]
 
-export const mongoArgs = (run: string) => [
-  ...['run', '-d', '--init', ...named(run, 'mongo'), ...most('512m', 256), ...SAFE],
+export const mongoArgs = (run: string, owner: string) => [
+  ...[
+    'run',
+    '-d',
+    '--init',
+    ...named(run, 'mongo', owner),
+    ...most('512m', 256),
+    ...SAFE,
+  ],
+  // The folders its image has as volumes: they are made in any case, and this says whose they are.
+  ...['/data/db', '/data/configdb'].flatMap((folder) => volume(run, owner, folder)),
   ...[...beside(run), DATABASE],
   ...['mongod', '--bind_ip', '127.0.0.1', '--wiredTigerCacheSizeGB', '0.25'],
 ]
 
 /** `gateway` is an address, never a secret. The key is the first line of its standard input. */
-export const proxyArgs = (run: string, gateway: string, image = AGENT) => [
+export const proxyArgs = (run: string, owner: string, gateway: string, image = AGENT) => [
   // Without `--sig-proxy=false` a Ctrl-C at our server's terminal would be passed on to it.
-  ...['run', '-i', '--init', '--sig-proxy=false', ...named(run, 'proxy')],
+  ...['run', '-i', '--init', '--sig-proxy=false', ...named(run, 'proxy', owner)],
   ...[...most('512m', 64), ...SAFE, '--user', 'node', '--read-only', ...beside(run)],
   // To read manifest.yaml, for what the app may ask: never to write.
   ...['--volumes-from', `${nameOf(run, 'agent')}:ro`, '-e', `MODEL_GATEWAY=${gateway}`],
@@ -125,9 +163,10 @@ export const howArgs = (id: string) => [
 export const IN_ORDER = 'exited 0'
 
 const fields = (...all: string[]) => all.map((one) => `{{${one}}}`).join('\t')
-/** Ours alone, by the label; of one run, or of all. */
-export const oursArgs = (run?: string) => [
+/** Ours alone, by both labels; of one run, or of all. One that does not say whose it is is nobody's to touch. */
+export const oursArgs = (owner: string, run?: string) => [
   ...['ps', '-a', '--filter', `label=${LABEL}`],
+  ...['--filter', `label=${STORE_LABEL}=${owner}`],
   ...(run === undefined ? [] : ['--filter', `label=${RUN_LABEL}=${run}`]),
   ...['--format', fields('.ID', '.Names', '.State', `.Label "${RUN_LABEL}"`)],
 ]
@@ -136,6 +175,11 @@ export const namesakesArgs = (run: string) => [
   ...['ps', '-a', '--filter', `name=^/?mfa-pi-${run}-(agent|mongo|proxy|rules)$`],
   ...[
     '--format',
-    fields('.Names', '.Label "manifest-app.builder"', `.Label "${RUN_LABEL}"`),
+    fields(
+      '.Names',
+      '.Label "manifest-app.builder"',
+      `.Label "${RUN_LABEL}"`,
+      `.Label "${STORE_LABEL}"`,
+    ),
   ],
 ]

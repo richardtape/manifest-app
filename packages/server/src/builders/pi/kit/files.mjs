@@ -265,7 +265,13 @@ if (import.meta.main) {
     // So that a list cut off is never taken for an app with fewer files.
     await say({ end: count })
   } else if (command === 'base') {
-    const at = existsSync(`${JOB}/app`) ? readFileSync(`${JOB}/app`, 'utf8') : null
+    let at = null
+    try {
+      at = readFileSync(`${JOB}/app`, 'utf8')
+    } catch (error) {
+      // Only that there is none is a no: our server begins the workspace anew at that, and empties it.
+      if (error.code !== 'ENOENT') throw error
+    }
     await say(at === null ? { commit: null } : { commit: at, files: listOf(at) })
   } else process.exit(2)
 }

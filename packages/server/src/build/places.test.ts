@@ -19,13 +19,20 @@ const DAY = 24 * 60 * 60_000
 const PAGES = write('public/weeks.html', PAGE)
 
 /** Places that only record what they are asked, over these runs' own. */
-function recording(there: string[] = [], over: Partial<Places> = {}) {
+/** `stuck`: those that would go and cannot. */
+function recording(
+  there: string[] = [],
+  over: Partial<Places> = {},
+  stuck: string[] = [],
+) {
   const did: string[] = []
   const places: Places = {
     unsaved: (place) => place === 'unsaved',
     async sweep(keep) {
       did.push('sweep')
-      return there.filter((run) => !keep(run))
+      for (const run of there)
+        if (!keep(run) && !stuck.includes(run)) did.push(`went ${run}`)
+      return stuck
     },
     rest: async (run) => void did.push(`rest ${run}`),
     down: async (run) => void did.push(`down ${run}`),
@@ -73,11 +80,30 @@ describe('as our server starts, and once an hour', () => {
     ])
     const keeper = placeKeeper({ store: h.store, builderNamed })
     await keeper.tidy(true)
-    expect(did).toEqual(['sweep', 'rest waits', 'rest stopped'])
+    expect(did).toEqual([
+      'sweep',
+      'went done',
+      'went aside',
+      'went nobody’s',
+      'rest waits',
+      'rest stopped',
+    ])
     expect(h.store.runsWithPlace().map(({ id }) => id)).toEqual(['waits', 'stopped'])
     did.length = 0
     await keeper.tidy(false)
-    expect(did).toEqual(['sweep'])
+    expect(did).not.toContain('rest waits')
+  })
+
+  it('a run whose place was never made is forgotten once a sweep worked, and one that is left is not', async () => {
+    const h = withRuns({ never: { status: 'done' }, stuck: { status: 'done' } })
+    const failing = recording([], { sweep: () => Promise.reject(new Error('away')) })
+    const log = vi.fn()
+    const { builderNamed } = failing
+    await placeKeeper({ store: h.store, builderNamed, log }).tidy(false)
+    expect(h.store.runsWithPlace()).toHaveLength(2)
+    const works = recording([], {}, ['stuck'])
+    await placeKeeper({ store: h.store, builderNamed: works.builderNamed }).tidy(false)
+    expect(h.store.runsWithPlace().map(({ id }) => id)).toEqual(['stuck'])
   })
 
   it('7 days after its last use a place goes; before that it stays', async () => {

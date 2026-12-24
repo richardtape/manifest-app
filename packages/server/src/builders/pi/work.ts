@@ -26,6 +26,10 @@ const MOST_AGAIN = 3
 /** The proxy's line comes by another way than pi's own words, and may be a moment later. */
 const LOOKS_FOR_A_LINE = 4
 
+/** An error that is no failure of the model's: a word between pi and us was lost, or came while it was at work. */
+const isOurs = (error: string) =>
+  error === LOST.prompt || error === LOST.dialog || /already processing/i.test(error)
+
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
 /**
@@ -51,8 +55,8 @@ export function atWork({
   between: Between
   /** Makes sure that its containers run: an `end` may have stopped them. */
   ready(): Promise<void>
-  /** pi has been ended, or ended by itself. */
-  ended(): void
+  /** pi has been ended, or ended by itself. `sure`: it was seen to be gone. */
+  ended(sure: boolean): void
   /** Whether the conversation we keep is there, with the brief in it: pi writes it once it has first answered. */
   conversationIsThere(): Promise<boolean>
   /** What a new conversation is told of the work, when the old one has gone in the middle of a `go`. */
@@ -94,8 +98,8 @@ export function atWork({
     // Told first, so that it ends its answer in order; what does not go is ended by the pipe.
     void pi.abort()
     pipe.end()
-    await pipe.closed
-    hasEnded()
+    // No code: whoever ended it had no answer, so it may still be at work in there.
+    hasEnded((await pipe.closed) !== null)
   }
 
   /** One look, after a moment, or as soon as `until` is over. */
@@ -172,18 +176,21 @@ export function atWork({
 
   /**
    * Until pi does nothing any more, by its own word: `settled` may be forged by the app it tries, and what it
-   * is writing then would be read by half. Whether it was still at work.
+   * is writing then would be read by half. `worked`: it was still at work. `unknown`: it gave no word, as when it
+   * has gone, so nobody can say that what it wrote is whole.
    */
-  async function idle(pi: ReturnType<typeof talk>): Promise<boolean> {
-    let worked = false
+  async function idle(
+    pi: ReturnType<typeof talk>,
+  ): Promise<'idle' | 'worked' | 'unknown'> {
+    let was: 'idle' | 'worked' = 'idle'
     for (let unsaid = 0; unsaid < MOST_AGAIN;) {
       const is = await watched(pi.idle())
-      if (is === true) break
+      if (is === true) return was
       if (is === null) unsaid += 1
-      else worked = true
+      else was = 'worked'
       await tick()
     }
-    return worked
+    return 'unknown'
   }
   /** Waits a little for the proxy's line of the answer that has just ended: one that failed, or did not. */
   async function lineCame(failed: boolean) {
@@ -277,38 +284,36 @@ export function atWork({
           if (ended.ended === 'settled') itHas()
           if (waits) return 'wait'
 
-          if (ended.ended === 'closed') {
+          const said = ended.error ?? ''
+          if (ended.ended === 'error' && !isOurs(said)) {
+            await lineCame(true)
+            const refused = refusedBy(line, said)
+            if (refused !== null) throw refused
+          }
+          const is = ended.ended === 'closed' ? 'unknown' : await idle(at!.pi)
+          const goOn = has && !alone ? GO_ON : words
+          if (is === 'unknown') {
             await end()
-            if (!again(has ? GO_ON : words))
-              throw new Error('pi ended by itself, each time')
+            if (!again(goOn)) throw new Error('pi ended by itself, each time')
             continue
           }
-          const { pi } = at!
-          const worked = await idle(pi)
           if (ended.ended === 'settled') {
             if (isFailed(line)) await lineCame(false)
-            if (!isFailed(line)) return { last: worked ? null : ended.last }
+            if (!isFailed(line)) return { last: is === 'worked' ? null : ended.last }
             // Its last answer failed and we never read that it did: it says so itself when asked again.
             const failed = refusedBy(line, '')
             if (doubted) throw failed ?? brokeOff()
             doubted = true
-            words = GO_ON
+            words = goOn
             continue
           }
-
-          const said = ended.error ?? ''
-          if (said === LOST.prompt || /already processing/i.test(said)) {
-            if (!again()) throw new Error('pi did not take what we said to it')
+          if (isOurs(said)) {
+            // Its conversation is whole: it is told again, or told to ask again.
+            if (!again(said === LOST.dialog ? UNREAD : words))
+              throw new Error('pi did not take what we said to it')
             continue
           }
-          if (said === LOST.dialog) {
-            if (!again(UNREAD)) throw new Error('pi’s questions were lost')
-            continue
-          }
-          await lineCame(true)
-          const refused = refusedBy(line, said)
-          if (refused !== null) throw refused
-          if (!again(has ? GO_ON : words)) throw brokeOff()
+          if (!again(goOn)) throw brokeOff()
         }
       } finally {
         onlyWords = false

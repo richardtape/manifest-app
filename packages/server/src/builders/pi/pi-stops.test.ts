@@ -157,6 +157,34 @@ describe('Carry on', () => {
     expect(its.resumed()).toEqual([null, null])
   })
 
+  it('when its conversation has gone and somebody else changed the same page: it is told where they met', async () => {
+    const files: Record<string, string> = {}
+    let head = BASE
+    const { h, id, its, reaches, stop, carryOn, run } = await piRound(
+      [midway, [{ write: 'public/weeks.html', text: 'both\n' }, { say: DONE_WORDS }]],
+      { files, tree: () => ({ commitSha: head }) },
+    )
+    await until(
+      () => viewOf(h, id)?.line === LINE,
+      () => its.did,
+      30_000,
+    )
+    stop()
+    await reaches('stopped')
+    for (const one of its.conversations(run()))
+      its.remove(run(), `/home/agent/sessions/${one}`)
+    files['public/weeks.html'] = 'theirs\n'
+    head = 'ab'.padEnd(40, '0')
+    carryOn()
+    await reaches('done')
+    expect(its.prompts()[1]).toMatch(
+      /^Read \/job\/brief\.md[^]*Somebody else changed the app[^]*"public\/weeks\.html"/,
+    )
+    expect(h.commits.flatMap(({ changes }) => changes)).toMatchObject([
+      { content: 'both\n' },
+    ])
+  })
+
   it.each([
     ['gone', null],
     ['begun, and without the brief', '{"type":"session","id":"x"}\n'],
@@ -190,6 +218,31 @@ describe('Carry on', () => {
   )
 })
 
+describe('a look that did not succeed', () => {
+  it('is no word that the conversation has gone: we wait, and pi goes on in it', async () => {
+    let failing = false
+    const { h, id, its, reaches, stop, carryOn } = await piRound(
+      [midway, [{ say: DONE_WORDS }]],
+      { waits: { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, againMs: [100] } },
+      { onPlace: ({ over }) => void (over.looks = () => (failing ? 1 : 0)) },
+    )
+    await until(
+      () => viewOf(h, id)?.line === LINE,
+      () => its.did,
+      30_000,
+    )
+    stop()
+    await reaches('stopped')
+    failing = true
+    carryOn()
+    await reaches('needs-you', 'unreachable')
+    failing = false
+    await reaches('done')
+    expect(its.resumed()).toEqual([null, expect.stringMatching(/\.jsonl$/)])
+    expect(its.prompts()[1]).toContain('Go on from where we were')
+  })
+})
+
 describe('what clears the others', () => {
   it('leaves a run alone while pi is at work on it, and may have it once the leg is over', async () => {
     const { h, id, its, builder, reaches, stop, run } = await piRound([midway])
@@ -199,11 +252,13 @@ describe('what clears the others', () => {
       30_000,
     )
     await builder.places!.rest(run())
-    expect(await builder.places!.sweep(() => false)).toEqual([])
+    await builder.places!.sweep(() => false)
+    expect(its.did).not.toContain(`down ${run()}`)
     expect(its.alive()).toBe(1)
     stop()
     await reaches('stopped')
-    expect(await builder.places!.sweep(() => false)).toEqual([run()])
+    await builder.places!.sweep(() => false)
+    expect(its.did.at(-1)).toBe(`down ${run()}`)
   })
 })
 

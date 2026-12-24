@@ -72,6 +72,7 @@ you always speak as "we".
 - **`run-app`** starts the app as Manifest does, in the background, with a database, and says what happened. `run-app logs`
   shows what it printed, `run-app status` whether it runs, and `run-app stop` stops it. Never run `node server.js`
   yourself: it does not return. Run it again after a change.
+- A command that prints nothing and does nothing for 10 minutes is ended.
 - The app then answers on `http://127.0.0.1:3000`. Use `curl` for a quick look, and a real browser for every page a
   person uses: `require('playwright-core')`, with `executablePath: process.env.CHROMIUM` and
   `args: ['--no-sandbox', '--disable-dev-shm-usage']`. Read the page's errors, press every control, look at a screenshot,

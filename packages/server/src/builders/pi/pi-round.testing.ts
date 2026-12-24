@@ -46,7 +46,7 @@ export const made = (text = '<h1>Weeks</h1>\n', words = DONE_WORDS): Step[] => [
 export const works: Step = { until: 'steer' }
 
 /** The round, as whoever watches it sees it. */
-const watching = (h: H, id: string, its: Pretended) => {
+export const watching = (h: H, id: string, its: Pretended) => {
   const seen = () => ({ view: viewOf(h, id), did: its.did, told: its.prompts() })
   return {
     /** Waits for the round to be so, and for nothing of it to be under way. */

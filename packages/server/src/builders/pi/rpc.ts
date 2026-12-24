@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { dialogs } from './dialogs.js'
 import { inTime } from './in-time.js'
+import type { Ended, Prompt } from './prompts.js'
 import {
   asWords,
   idIn,
@@ -12,8 +13,10 @@ import {
 } from './records.js'
 import { isAsking, LOST, recovery } from './recovery.js'
 import { steering } from './steering.js'
+import { toolsAtWork } from './tools.js'
 
 export { DROPPED, linesOf } from './lines.js'
+export type { Ended } from './prompts.js'
 export { LOST } from './recovery.js'
 
 /**
@@ -59,66 +62,36 @@ export interface PiEvents {
   /**
    * A sign that pi itself is at work, for whoever counts how long it has been quiet. Called at each
    * piece of its text, thinking or tool call that arrives; when a tool of its starts, says something and
-   * ends; every 30 seconds while one runs, since a long `npm install` may print nothing; and when pi begins
+   * ends; every 30 seconds while one runs, since a long `npm install` may print nothing, but no more once it has run
+   * for 65 minutes; and when pi begins
    * and ends to shorten its conversation. Not called while pi waits for a first word, or to try again; nor
    * every 30 seconds while it waits for our answer to a line or a question.
    */
   busy(): void
 }
 
-export interface Ended {
-  /**
-   * `settled`: pi will do nothing more by itself. So it is too when it was stopped, by `abort` or after
-   * a `wait`: the caller knows, for it called the one or answered the other, and a failure then is ours.
-   * `error`: its last answer ended in an error its own tries did not mend, or it refused the prompt.
-   * `closed`: its process has gone, or did not stop when told to and has had its pipe closed.
-   */
-  ended: 'settled' | 'error' | 'closed'
-  /** The words of its last message; null when it had none, as one that only used a tool. */
-  last: string | null
-  /**
-   * With `error`: why, in pi's words, at most 300 characters, or one of `LOST`, which is ours. For telling
-   * which: never a log or a page.
-   */
-  error: string | null
-}
-
-/** Past so many tools at once, more are a stranger's. */
-const MANY_TOOLS = 100
-
 interface Answer {
   success: boolean
   data: Fields
   error: unknown
 }
-interface Prompt {
-  words: string
-  /** pi has taken it: only now can `agent_settled` be about it. */
-  taken: boolean
-  /** Its own words have come back, as pi's conversation begins: the next like them are a message's. */
-  begun: boolean
-  /** We told pi to stop. */
-  stopping: boolean
-  /** Why, when it was not for the caller: then the prompt is an error. */
-  stuck: string | null
-  last: string | null
-  failed: string | null
-  /** How it ended, once pi has settled; its promise waits until no message is left in pi's queue. */
-  outcome: Ended | null
-  ended: Promise<Ended>
-  end(ended: Ended): void
-}
-
-/** `patience`: how long pi has to stop, or to give a message back. `pulse`: between two `busy` calls. */
+/**
+ * `patience`: how long pi has to stop, or to give a message back. `pulse`: between two `busy` calls while a tool runs.
+ * `longest`: after which one is no sign any more.
+ */
 export function talk(
   pipe: Pipe,
   events: PiEvents,
-  { patience = 3_000, pulse = 30_000 }: { patience?: number; pulse?: number } = {},
+  {
+    patience = 3_000,
+    pulse = 30_000,
+    longest = 65 * 60_000,
+  }: { patience?: number; pulse?: number; longest?: number } = {},
 ) {
   let over = false
   let current: Prompt | null = null
   const commands = new Map<string, (answer: Answer | null) => void>()
-  const tools = new Set<string>()
+  const tools = toolsAtWork(pulse, longest)
 
   function send(record: object) {
     if (over) return
@@ -293,17 +266,17 @@ export function talk(
       case 'message_update':
         return busy()
       case 'tool_execution_start':
-        // One that asks us is no work of pi's: it waits for our answer.
         if (isAsking(record['toolName'])) lost.asks()
-        else if (tool !== null && tools.size < MANY_TOOLS) tools.add(tool)
+        tools.began(tool, record['toolName'])
         return busy()
       case 'tool_execution_update':
+        return void (tools.isSign(tool) && busy())
       case 'compaction_start':
       case 'compaction_end':
         return busy()
       case 'tool_execution_end':
         if (isAsking(record['toolName'])) lost.asked()
-        if (tool !== null) tools.delete(tool)
+        tools.ended(tool)
         return busy()
       // No tool runs over either: one whose end we never read (too long a line) is over too.
       case 'turn_start':
@@ -345,7 +318,7 @@ export function talk(
       }
       current = prompt
       const pulsing = setInterval(() => {
-        if (tools.size > 0) busy()
+        if (tools.pulse()) busy()
       }, pulse)
       command(
         'prompt',

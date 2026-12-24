@@ -6,6 +6,8 @@ interface Kept {
   run: string
   /** Whether it has our label: another's may have a name of ours. */
   ours: boolean
+  /** Which server of ours it says it is of; the one under test, where a test does not say. */
+  store?: string
   exitCode: number
   /** What our server marks last, in the agent's container. */
   whole: boolean
@@ -45,22 +47,26 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
     const names = args.filter((one) => /^(id-)?mfa-pi-/.test(one))
     if (verb === 'ps') {
       const wanted = args.filter((one) => /^(label|name)=/.test(one))
-      const matching = [...containers].filter(([name, { run, ours }]) =>
-        wanted.every((one) => {
-          if (one.startsWith('name=')) return new RegExp(one.slice(5)).test(name)
-          return one === 'label=manifest-app.builder=pi'
-            ? ours
-            : one === `label=manifest-app.run=${run}`
-        }),
+      const matching = [...containers].filter(
+        ([name, { run, ours, store = 'store-1' }]) =>
+          wanted.every((one) => {
+            if (one.startsWith('name=')) return new RegExp(one.slice(5)).test(name)
+            if (one.startsWith('label=manifest-app.store='))
+              return one === `label=manifest-app.store=${store}`
+            return one === 'label=manifest-app.builder=pi'
+              ? ours
+              : one === `label=manifest-app.run=${run}`
+          }),
       )
       const fields = (
         name: string,
-        { state, run, ours }: Kept,
+        { state, run, ours, store = 'store-1' }: Kept,
       ): Record<string, string> => ({
         '.ID': `id-${name}`,
         '.Names': name,
         '.State': state,
         '.Label "manifest-app.run"': run,
+        '.Label "manifest-app.store"': store,
         '.Label "manifest-app.builder"': ours ? 'pi' : '',
       })
       const lines = matching.map(([name, kept]) =>

@@ -24,13 +24,14 @@ export function placesOver(r: Rounding, log = aloud) {
   const { store } = r.deps
   return {
     placeOver(live: Live) {
-      const { id, place, status } = live.run
-      if (place === null) return
-      // Its app was deleted: there is nothing left that its work could be for.
+      const { id, status } = live.run
+      // Its app was deleted: there is nothing left that its work could be for, nor a row of it.
       const deleted = r.gone(live)
       if (!deleted && status !== 'done') return
       const { places } = r.builderOf(live)
-      if (places === undefined || (!deleted && places.unsaved(place))) return
+      if (places === undefined) return
+      const place = store.getRun(id)?.place ?? null
+      if (!deleted && (place === null || places.unsaved(place))) return
       void places
         .down(id)
         .then(() => store.forgetPlace(id))
@@ -86,8 +87,11 @@ export function placeKeeper({
       try {
         const { places } = named(name)
         if (places === undefined) continue
-        const gone = await places.sweep((run) => keptBy(name, places).includes(run))
-        for (const run of gone) store.forgetPlace(run)
+        const kept = (run: string) => keptBy(name, places).includes(run)
+        const left = await places.sweep(kept)
+        // Those that never had one too, since it could not be made: else we would look for them for ever.
+        for (const { id, builder } of store.runsWithPlace())
+          if (builder === name && !kept(id) && !left.includes(id)) store.forgetPlace(id)
         if (!first) continue
         for (const run of keptBy(name, places))
           await places

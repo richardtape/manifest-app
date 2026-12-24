@@ -174,3 +174,78 @@ it('the real pi keeps the brief’s prompt in its conversation’s file as we lo
     await real.down(id)
   }
 }, 120_000)
+
+/** The kit's own watch, looking twice a second where it looks once a minute. */
+const quickly = (work: number) => {
+  const lib = readFileSync(
+    new URL('./kit/agent/lib/progress.ts', import.meta.url),
+    'utf8',
+  )
+  const short = lib
+    .replace('every: 60_000', 'every: 500')
+    .replace('work: 1,', `work: ${work},`)
+  expect(short).toContain(`work: ${work},`)
+  expect(short).toContain('every: 500')
+  return { path: `${PI}/lib/progress.ts`, bytes: Buffer.from(short) }
+}
+
+it('a command of the real pi that gets nowhere is ended, and pi goes on; any other is as it was', async () => {
+  const id = aRun()
+  const commands = [
+    // Quotes, two lines, a pipe, a job left running, another folder, and an ending of its own.
+    `cd /tmp && printf 'a "b"\\n' | tr a c\n(sleep 20 &) ; pwd; exit 3`,
+    // Silent, and at work for longer than one that does nothing may take.
+    `node -e "const t = Date.now(); while (Date.now() - t < 8000);" && echo worked`,
+    `echo listening && node server.js`,
+  ]
+  const asks = await pretendGateway((n) => {
+    const command = commands[n]
+    if (command === undefined)
+      return [{ delta: { content: 'Went on.' } }, { delta: {}, finish_reason: 'stop' }]
+    const call = {
+      index: 0,
+      id: `call-${n}`,
+      type: 'function',
+      function: { name: 'bash', arguments: JSON.stringify({ command }) },
+    }
+    return [{ delta: { tool_calls: [call] } }, { delta: {}, finish_reason: 'tool_calls' }]
+  })
+  const ends: string[] = []
+  try {
+    await real.up(id, { key: KEY, baseUrl: asks.baseUrl, stopped: () => false })
+    // It ticks as a waiting app does, whose database is asked now and then how it is.
+    const server = `require('node:http').createServer().listen(3000); setInterval(() => {}, 100)`
+    await real.put(id, [quickly(0.1), { path: 'server.js', bytes: Buffer.from(server) }])
+    const pipe = real.run(id, [
+      ...['pi', '--mode', 'rpc', '--no-approve', '-nc'],
+      ...['--session-dir', '/home/agent/sessions'],
+    ])
+    const lines = (async function* () {
+      for await (const line of pipe.lines) {
+        if (line.startsWith('{"type":"tool_execution_end"')) {
+          const { result } = JSON.parse(line) as {
+            result: { content: { text: string }[] }
+          }
+          ends.push(result.content[0]!.text)
+        }
+        yield line
+      }
+    })()
+    const pi = talk(
+      { ...pipe, lines },
+      { say: () => null, ask: async () => 'wait', busy: () => {} },
+    )
+    expect(await pi.prompt('Go.')).toMatchObject({ ended: 'settled', last: 'Went on.' })
+    expect(ends[0]).toBe('c "b"\n/tmp\n\n\nCommand exited with code 3')
+    expect(ends[1]).toBe('worked\n')
+    expect(ends[2]).toMatch(
+      /^listening\n[^]*printed nothing and did nothing[^]*run-app[^]*exited with code 124$/,
+    )
+    expect((await ran(real, id, 'pgrep', '-f', 'server.js')).lines).toEqual([])
+    pipe.end()
+    await pipe.closed
+  } finally {
+    await real.down(id)
+    await asks.close()
+  }
+}, 120_000)

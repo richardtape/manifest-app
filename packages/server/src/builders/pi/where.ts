@@ -18,22 +18,30 @@ export interface Where {
   holds: number
   /** The last `go` ended done. */
   done: boolean
-  /** A save was sent, and we do not know yet whether it landed. */
-  saving: boolean
+  /** A save was sent, and we do not know whether it landed: what it wrote, and in whose words. */
+  saving: Sent | null
   /** The last line of pi's the person was shown. */
   line: string | null
   /** The secrets pi asked for: each name, its question by its hash, and whether pi knows that it is set. */
   secrets: { name: string; ask: string; told: boolean }[]
   /** Files of the app that could not be read whole, so are not in the workspace. */
   untouched: string[]
-  /** Where somebody else's commit and pi's work met, and pi has not been told. */
+  /** Where somebody else's commit and pi's work met, until a save lands; and whether pi has been told. */
   overlaps: string[]
+  met: boolean
+}
+/** `account`: what the person was to read of it; null when we do not know. */
+export interface Sent {
+  paths: string[]
+  account: string | null
 }
 
 const HASH = z.string().regex(/^[0-9a-f]{64}$/)
 /** pi's own folder of conversations, and nowhere else: it is given to a command. */
 const SESSION = z.string().regex(/^\/home\/agent\/sessions\/[\w.-]{1,200}\.jsonl$/)
 const PATHS = z.array(z.string().min(1).max(4096)).max(20_000)
+
+const SENT = z.object({ paths: PATHS, account: z.string().max(200).nullable() })
 
 /** Each part by itself: one that cannot be read is as at the beginning, but for a save, which we do not know of. */
 const WHERE = z.object({
@@ -42,7 +50,7 @@ const WHERE = z.object({
   told: z.boolean().catch(false),
   holds: z.number().int().min(0).max(100).catch(0),
   done: z.boolean().catch(false),
-  saving: z.boolean().catch(true),
+  saving: SENT.nullable().catch({ paths: [], account: null }),
   line: z.string().max(200).nullable().catch(null),
   secrets: z
     .array(z.object({ name: z.string().max(128), ask: HASH, told: z.boolean() }))
@@ -50,6 +58,7 @@ const WHERE = z.object({
     .catch([]),
   untouched: PATHS.catch([]),
   overlaps: PATHS.catch([]),
+  met: z.boolean().catch(false),
 })
 
 export const hashOfWords = (words: string) =>
@@ -57,7 +66,7 @@ export const hashOfWords = (words: string) =>
 
 /** What was kept, read as anything stored is: never trusted to be whole. */
 export function whereFrom(place: string | null): Where {
-  if (place === null) return { ...WHERE.parse({}), saving: false }
+  if (place === null) return { ...WHERE.parse({}), saving: null }
   let value: unknown
   try {
     value = JSON.parse(place)
@@ -83,6 +92,13 @@ export function remembering(desk: Pick<Desk, 'place' | 'keepPlace'>) {
           line: is.line !== null && plain(is.line) ? is.line : null,
           untouched: is.untouched.filter(plain),
           overlaps: is.overlaps.filter(plain),
+          saving: is.saving && {
+            paths: is.saving.paths.filter(plain),
+            account:
+              is.saving.account !== null && plain(is.saving.account)
+                ? is.saving.account
+                : null,
+          },
         } satisfies Where),
       )
     },

@@ -322,14 +322,12 @@ export function desks(
         if (lent.shut !== 'closed' && !gone(live))
           parts.sessions.modelAnswered(live, answer)
       },
-      place: () => live.run.place,
+      place: () => store.getRun(live.run.id)?.place ?? null,
       keepPlace(place) {
-        if (place !== null && CREDENTIAL.test(place))
+        if (CREDENTIAL.test(place))
           throw new Error('a place may never carry a credential')
-        if (lent.shut === 'closed' || place === live.run.place || gone(live)) return
-        live.run.place = place
         // Nothing the person sees: no frame is sent.
-        store.saveRun(live.run)
+        if (lent.shut !== 'closed' && !gone(live)) store.keepPlace(live.run.id, place)
       },
       trace(entry) {
         if (lent.shut !== 'closed') traced(live, entry)

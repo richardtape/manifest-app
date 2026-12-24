@@ -180,6 +180,10 @@ export interface Store
   runsIn(statuses: RunStatus[]): Run[]
   /** Every run whose builder keeps a place for it, and when each was last saved. */
   runsWithPlace(): (Run & { place: string; updatedAt: string })[]
+  /** This store's own id, made the first time it is asked for: a label on what its server keeps outside it. */
+  ownId(): string
+  /** Where its builder works: a save of the run never changes it. */
+  keepPlace(id: string, place: string): void
   /** Its place has gone. */
   forgetPlace(id: string): void
   /** F3 Decision 10: a question a round asked; its default is its answer until they give one. */

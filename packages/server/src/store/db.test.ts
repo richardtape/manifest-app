@@ -1552,7 +1552,7 @@ describe('the migration (version 15: the list to agree)', () => {
 
 describe('the migration (version 16: each piece of work has its builder)', () => {
   it('a store at version 15 opens at 16, its runs ours', () => {
-    expect(VERSION).toBe(16)
+    expect(VERSION).toBeGreaterThanOrEqual(16)
     const { dir, remove } = scratchDir()
     cleanups.push(remove)
     const file = join(dir, 'app.sqlite')
@@ -1591,7 +1591,18 @@ describe('the migration (version 16: each piece of work has its builder)', () =>
     })
   })
 
-  it('a run keeps its builder and its place, and a second save changes the place alone', () => {
+  it('a store has an id of its own, the same each time and after it is opened again; another has another', () => {
+    const { store, file } = fresh()
+    const id = store.ownId()
+    expect(id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(store.ownId()).toBe(id)
+    const again = openStore(file)
+    expect(again.ownId()).toBe(id)
+    again.close()
+    expect(fresh().store.ownId()).not.toBe(id)
+  })
+
+  it('a run keeps its builder and its place, and a second save changes neither: the place has a word of its own', () => {
     const { store } = fresh()
     store.rememberPerson(ALICE)
     const { id: conversationId } = store.createConversation(ALICE.id, WORDS)
@@ -1614,6 +1625,12 @@ describe('the migration (version 16: each piece of work has its builder)', () =>
     store.saveRun(run)
     expect(store.getRun('run-1')).toEqual(run)
     store.saveRun({ ...run, builder: 'ours', place: 'a place of its own' })
+    expect(store.getRun('run-1')).toEqual(run)
+    store.keepPlace('run-1', 'a place of its own')
     expect(store.getRun('run-1')).toEqual({ ...run, place: 'a place of its own' })
+    // Gone: and a save that was still under way does not bring it back.
+    store.forgetPlace('run-1')
+    store.saveRun({ ...run, place: 'a place of its own' })
+    expect(store.getRun('run-1')).toEqual(run)
   })
 })

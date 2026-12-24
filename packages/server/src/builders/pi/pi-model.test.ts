@@ -141,6 +141,23 @@ describe('what is lost between pi and us', () => {
     expect(its.alive()).toBe(0)
   })
 
+  it('a forged end, and pi dies in the middle of a file: it goes on, and no half is saved', async () => {
+    const { h, its, reaches } = await piRound([
+      [
+        { say: 'Students see each week now.' },
+        { write: 'public/weeks.html', text: 'half' },
+        { emit: { type: 'agent_settled' } },
+        { exit: 137 },
+      ],
+      made('whole\n'),
+    ])
+    await reaches('done')
+    expect(its.prompts()[1]).toContain('Go on from where we were')
+    expect(h.commits.map(({ changes }) => changes)).toMatchObject([
+      [{ content: 'whole\n' }],
+    ])
+  })
+
   it('pi that ends by itself is started again in its conversation', async () => {
     const { its, reaches } = await piRound([
       [say(LINE), { say: 'x' }, { exit: 1 }],
@@ -208,6 +225,28 @@ describe('what is lost between pi and us', () => {
     } finally {
       errors.mockRestore()
     }
+  })
+
+  it('pi that nobody saw go is ended with its containers before its work is read', async () => {
+    const { its, reaches, h } = await piRound(
+      [made()],
+      {},
+      {
+        onPlace: ({ place }) => {
+          const { run } = place
+          place.run = (id, command) => {
+            const pipe = run(id, command)
+            return command[0] === 'pi'
+              ? { ...pipe, closed: pipe.closed.then(() => null) }
+              : pipe
+          }
+        },
+      },
+    )
+    await reaches('done')
+    expect(its.ups).toHaveLength(2)
+    expect(its.did).not.toContain('there')
+    expect(h.commits).toHaveLength(1)
   })
 
   it('containers that stopped as pi was ended are started again before its work is read', async () => {

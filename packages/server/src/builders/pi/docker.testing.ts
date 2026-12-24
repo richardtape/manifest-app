@@ -15,19 +15,26 @@ export const docker = async (...args: string[]) =>
   (await run('docker', args, { maxBuffer: 64 * 1024 * 1024 })).stdout.trim()
 
 export const KEY = ['sk', 'made-up-for-docker-tests'].join('-')
+/** These tests' own server: its containers are nobody else's, and nobody else's are its. */
+export const OWNER = `tests-${process.pid}`
 let count = 0
 /** A run of our own, that no other test or session has. */
 export const aRun = () => `test-${process.pid}-${(count += 1)}`
 
 /** A gateway that is not one, on this laptop alone: it answers a whole stream, and keeps who asked. */
-export async function pretendGateway() {
+export async function pretendGateway(
+  /** What it answers, a stream's pieces, by how many were asked before. */
+  answers: (n: number) => object[] = () => [{ delta: { content: 'Hello' } }],
+) {
   const asked: { key: string | undefined; url: string | undefined }[] = []
   const server = createServer((req: IncomingMessage, res) => {
     asked.push({ key: req.headers.authorization, url: req.url })
     req.resume()
     req.on('end', () => {
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.end('data: {"choices":[{"delta":{"content":"Hello"}}]}\n\ndata: [DONE]\n\n')
+      for (const choice of answers(asked.length - 1))
+        res.write(`data: ${JSON.stringify({ choices: [choice] })}\n\n`)
+      res.end('data: [DONE]\n\n')
     })
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
@@ -50,7 +57,7 @@ export const sh = (place: Place, id: string, script: string) =>
   ran(place, id, 'bash', '-c', script)
 
 /** A place whose log is kept, and which must be left with nothing of its runs. */
-export function testPlace() {
+export function testPlace(owner = OWNER) {
   const log: string[] = []
-  return { log, place: dockerPlace({ log: (line) => void log.push(line) }) }
+  return { log, place: dockerPlace({ owner, log: (line) => void log.push(line) }) }
 }

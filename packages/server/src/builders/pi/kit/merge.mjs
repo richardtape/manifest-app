@@ -61,6 +61,10 @@ const allLeaving = (app, folder, leaving) =>
     return entry.isDirectory() ? allLeaving(app, path, leaving) : leaving.has(path)
   })
 
+/** Whose each part is, as our merge marks one that overlaps. Our server looks for these before it saves. */
+const NAMES = ['ours, not saved yet', 'the app as it was', 'the app as it is now']
+export const MARKS = [`<<<<<<< ${NAMES[0]}`, `>>>>>>> ${NAMES[2]}`]
+
 /** Both sides' changes to one file; `clean` false when they overlap; null when it is no text. */
 function bothIn(where, ours, before, theirs) {
   return within(where, (folder) => {
@@ -68,10 +72,9 @@ function bothIn(where, ours, before, theirs) {
       writeFileSync(join(folder, name), bytes)
       return name
     })
-    const names = ['ours, not saved yet', 'the app as it was', 'the app as it is now']
     const done = spawnSync(
       where.git,
-      ['merge-file', '-p', ...names.flatMap((name) => ['-L', name]), ...files],
+      ['merge-file', '-p', ...NAMES.flatMap((name) => ['-L', name]), ...files],
       // Its own folder is the ceiling, so no repository around it is looked for.
       {
         cwd: folder,

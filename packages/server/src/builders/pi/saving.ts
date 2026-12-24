@@ -1,17 +1,32 @@
+import type { Change } from '../../platform/source.js'
 import type { Desk } from '../builder.js'
+import { MARKS } from './kit/merge.mjs'
 import { forTheRecord } from './reports.js'
 import type { Sayings } from './sayings.js'
-import { Unsendable } from './stranger.js'
-import { isNotHere, NOTHING, reportOf } from './telling.js'
+import { Unsendable, writeOf } from './stranger.js'
+import { isNotHere, NOTHING, reportOf, stillMarked } from './telling.js'
 import type { Between } from './theirs.js'
-import type { Remembering } from './where.js'
+import type { Remembering, Sent } from './where.js'
 import type { workspace } from './workspace.js'
 
 /** What our checks send back goes to pi so often in one `go`, whatever each says; the next asks the person. */
 const MOST_SENT_BACK = 3
 
-/** How one try to save ended. `tell`: pi has something to do first. */
-type Saving = 'landed' | 'moved' | { tell: string } | { limit: string }
+/** So many files are tried, one by one, when we ask whether a save had landed. */
+const MOST_ASKED = 5
+
+/**
+ * How one try to save ended. `landed`: with what the person reads of it; `behind`: the workspace is still on the
+ * commit before. `tell`: pi has something to do first.
+ */
+type Saving =
+  { landed: Sayings; behind: boolean } | 'moved' | { tell: string } | { limit: string }
+
+/** Whether a mark of our own merge is in it: a whole line of ours, since an app may hold `<<<<<<<` honestly. */
+const isMarked = (change: Change) =>
+  change.op === 'write' &&
+  change.encoding !== 'base64' &&
+  change.content.split(/\r?\n/).some((line) => MARKS.includes(line))
 
 /**
  * WHAT pi MADE, SAVED: all that changed, in one commit, through the desk. Called only once pi and what it started
@@ -57,24 +72,46 @@ export function savesOf({
         : { account: sayings.account, cannot: sayings.cannot },
     )
 
+  const landed = () =>
+    where.set({ saving: null, report: null, told: false, overlaps: [], met: false })
+
   /**
-   * A save whose answer never came, and now nothing differs from the app: it landed. The round learns that only
-   * from a commit, so one file is sent as it is, and the platform says that nothing changed.
+   * A save whose answer never came, and now nothing differs from the app. Only the platform can say that it landed, and
+   * it does when the same is sent again: what was in that save, as the app has it, so that what the person reads
+   * names what did change. When it will not take all of it, a part is asked with, and then any file of the app.
+   * Null: it had not landed, or nobody could say, and then we still do not know.
    */
-  async function landedUnseen(sayings: Sayings): Promise<boolean> {
-    const path = desk.paths().find((one) => /\.(?:m?js|css|html)$/.test(one))
-    const file = path === undefined ? undefined : await desk.read(path)
-    where.set({ saving: false })
-    if (path === undefined || file === undefined || !('content' in file)) return false
-    const { content } = file
-    const { line, account } = sayings
-    look()
-    const saved = await desk.save([{ op: 'write', path, content }], {
-      message: account,
-      line,
-      account,
-    })
-    return 'saved' in saved || 'already' in saved
+  async function landedUnseen(
+    sent: Sent,
+    sayings: Sayings,
+  ): Promise<Sayings | 'moved' | null> {
+    const account = sent.account ?? sayings.account
+    const all = desk.paths()
+    const its = sent.paths.filter((path) => all.includes(path))
+    const others = all.filter(
+      (path) => /\.(?:m?js|css|html)$/.test(path) && !its.includes(path),
+    )
+    const each = [...its.slice(0, MOST_ASKED), ...others.slice(0, MOST_ASKED)]
+    for (const paths of [its, ...each.map((path) => [path])]) {
+      const changes: Change[] = []
+      for (const path of paths) {
+        const file = await desk.bytes(path)
+        if ('bytes' in file) changes.push(writeOf(path, Buffer.from(file.bytes)))
+      }
+      if (changes.length === 0) continue
+      look()
+      const { line } = sayings
+      const saved = await desk.save(changes, { message: account, line, account })
+      if ('moved' in saved) return 'moved'
+      if (!('refused' in saved)) return { ...sayings, account }
+      look()
+      // The app has not moved since the round last knew it: so that save never landed.
+      if (saved.code === 'SOURCE_NOTHING_TO_COMMIT') {
+        where.set({ saving: null })
+        return null
+      }
+    }
+    return null
   }
 
   return {
@@ -90,11 +127,17 @@ export function savesOf({
       }
       look()
       if (changes.length === 0) {
-        if (desk.standing().landed) return 'landed'
-        if (where.is.saving && (await landedUnseen(sayings))) {
-          keep(sayings)
-          where.set({ report: null, told: false })
-          return 'landed'
+        const before = where.is.saving
+        if (desk.standing().landed) {
+          landed()
+          return { landed: sayings, behind: false }
+        }
+        const unseen = before === null ? null : await landedUnseen(before, sayings)
+        if (unseen === 'moved') return 'moved'
+        if (unseen !== null) {
+          keep(unseen)
+          landed()
+          return { landed: unseen, behind: false }
         }
         if (saidNothing)
           return { limit: 'nothing was changed, though it was asked for twice' }
@@ -104,30 +147,35 @@ export function savesOf({
       const large = changes.find(({ path }) => where.is.untouched.includes(path))
       if (large !== undefined)
         return back(`${large.path} is too large to be here`, isNotHere(large.path))
+      const marked = changes.filter(isMarked).map(({ path }) => path)
+      if (marked.length > 0) return back(stillMarked(marked))
 
       const { line, account } = sayings
-      // Until we are answered nobody knows whether it landed, and only the workspace is sure to have it.
-      where.set({ saving: true })
+      // Until we are answered nobody knows whether it landed, and only the workspace is sure to have it. One before it
+      // that we never heard of stays so, whatever becomes of this one but its landing.
+      const before = where.is.saving
+      const wrote = changes.flatMap(({ op, path }) => (op === 'write' ? [path] : []))
+      const paths = [...new Set([...(before?.paths ?? []), ...wrote])]
+      where.set({ saving: { paths, account } })
       const saved = await desk.save(changes, { message: account, line, account })
-      where.set({ saving: false })
-      if ('moved' in saved) return 'moved'
-      if ('refused' in saved) {
+      if ('moved' in saved || 'refused' in saved) {
+        where.set({ saving: before })
+        if ('moved' in saved) return 'moved'
         look()
         return back(saved.refused)
       }
       // At once: a restart before it would forget that it landed.
       keep(sayings)
-      where.set({ report: null, told: false })
+      landed()
       desk.trace({ kind: 'move', move: 'save', verdict: 'ran' })
       try {
         await files.landed(changes, desk.base())
+        return { landed: sayings, behind: false }
       } catch {
-        // The app has it. The workspace is brought to it as the next `go` begins, as after anybody's commit.
-        console.warn(
-          'pi’s workspace did not take our own commit, and takes it the next time.',
-        )
+        // The app has it. The workspace is brought to it before pi goes on, as after anybody's commit.
+        console.warn('pi’s workspace did not take our own commit, and is brought to it.')
+        return { landed: sayings, behind: true }
       }
-      return 'landed'
     },
     keep,
   }

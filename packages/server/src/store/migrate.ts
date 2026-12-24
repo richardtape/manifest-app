@@ -34,11 +34,12 @@ import type { DatabaseSync } from 'node:sqlite'
  *   and now with a `waiting_since` to keep: one rebuild brings any older file up to it.
  * - 16: a second builder. `runs` gains `builder`, who writes the app in it, ours for every run kept
  *   before; and `place`, the builder's own.
+ * - 17: `own`, this store's own id, is a new table, which `schema.sql` makes.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 16
+export const VERSION = 17
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can

@@ -55,7 +55,7 @@ const KINDS: Record<string, string> = {
 }
 
 /** The platform's own rule for text (git's): UTF-8, with no NUL in its first 8000 bytes. */
-function writeOf(path: string, bytes: Buffer): Change {
+export function writeOf(path: string, bytes: Buffer): Change {
   if (!bytes.subarray(0, 8000).includes(0))
     try {
       // Its first mark is part of the file, and is kept.

@@ -505,6 +505,20 @@ describe('the signs that pi is at work', () => {
     await line({ type: 'compaction_start' }, { type: 'compaction_end' })
     expect(on.busy).toHaveBeenCalledTimes(8)
   })
+  it('end for a command that never returns, though it goes on printing; and another one is a sign of its own', async () => {
+    const { prompt, line, ok, on } = byHand({}, { pulse: 10, longest: 60 })
+    void prompt('Go.')
+    await ok('prompt')
+    await line(start)
+    await until(() => on.busy.mock.calls.length > 3)
+    await wait(120)
+    const after = on.busy.mock.calls.length
+    await line({ ...start, type: 'tool_execution_update' })
+    await wait(40)
+    expect(on.busy).toHaveBeenCalledTimes(after)
+    await line({ ...start, toolCallId: 'another' })
+    await until(() => on.busy.mock.calls.length > after + 2)
+  })
   it('come again and again while a command runs and says nothing, and stop with it', async () => {
     const { prompt, line, ok, on } = byHand({}, { pulse: 10 })
     const ended = prompt('Go.')

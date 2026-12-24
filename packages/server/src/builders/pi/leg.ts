@@ -2,6 +2,7 @@ import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
 import type { Desk, Instruction, Job, Went, Working } from '../builder.js'
 import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'
+import { hasTheBrief } from './conversation.js'
 import { guideFiles } from './guides.js'
 import type { Place } from './place.js'
 import { sayingsOf, type Sayings } from './sayings.js'
@@ -10,7 +11,6 @@ import {
   BEGIN,
   BEGIN_AGAIN,
   CARRY_ON,
-  HAS_THE_BRIEF,
   leaveAlone,
   PLAN_IS_THEIRS,
   reportOf,
@@ -43,8 +43,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   let unsaved: Sayings | null = null
   let brief: Buffer | null = null
   let unheard: (() => void) | null = null
-  /** An `end` may have stopped the containers. */
-  let isUp = false
+  /** Whether the containers run: an `end` may have stopped them, or may not have ended pi. */
+  let isUp: 'yes' | 'look' | 'no' = 'no'
 
   /** The containers, with the key of now; and what pi reads before it begins, since pi's own folder is made afresh. */
   async function up(): Promise<'new' | 'as-it-was'> {
@@ -56,7 +56,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     })
     const is = await place.up(run, { key, baseUrl, stopped: () => desk.stopped() })
     if (is === 'stopped') throw STOPPED
-    isUp = true
+    isUp = 'yes'
     if (brief === null) {
       const instructor = await desk.instructor()
       const { puid, email } = instructor ?? {}
@@ -71,12 +71,13 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     return is
   }
   async function ready() {
-    if (isUp) return
+    if (isUp === 'yes') return
     try {
+      if (isUp === 'no') throw new Error('pi was not seen to be gone')
       await place.there(run)
-      isUp = true
+      isUp = 'yes'
     } catch {
-      // Stopped as pi was ended, or by Docker: `up` says which.
+      // Stopped as pi was ended, or by Docker: `up` says which, and stops whatever still runs first.
       if ((await up()) === 'new') {
         // Its files went with it. Nobody need press anything: our next try begins again, on the app as it is.
         console.warn(
@@ -86,16 +87,13 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       }
     }
   }
-  const ended = () => void (isUp = false)
+  const ended = (sure: boolean) => void (isUp = sure ? 'look' : 'no')
   async function conversationIsThere() {
     const { session } = where.is
-    if (session === null) return false
-    // As a text in its JSON begins, so that no file or answer that only names the brief is taken for it.
-    const looks = ['grep', '-qF', `"${HAS_THE_BRIEF}`, session]
-    return (await place.run(run, looks).closed) === 0
+    return session !== null && hasTheBrief(place, run, session)
   }
   function fromTheBrief() {
-    const { untouched } = where.is
+    const { untouched, overlaps } = where.is
     const theirs = between.said(
       desk.messages().map((_, n) => n),
       [],
@@ -104,6 +102,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       BEGIN_AGAIN,
       ...(untouched.length > 0 ? [leaveAlone(untouched)] : []),
       ...(theirs === null ? [] : [theirs]),
+      ...(overlaps.length > 0 ? [theyMet(overlaps)] : []),
     ])
   }
   const pi = atWork({
@@ -131,17 +130,21 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     }
     const app = await wholeApp(desk, pi.look)
     pi.look()
+    // Each before the workspace says that it is on this commit: after that nobody would find it out again.
     if (is === null) {
-      await files.begin(app.files, now)
       // What only the workspace had has gone with it, a save we do not know of too.
-      where.set({ untouched: app.unread, overlaps: [], saving: false })
+      where.set({ untouched: app.unread, overlaps: [], met: false, saving: null })
+      await files.begin(app.files, now)
       return { ...as, afresh: true }
     }
-    const { overlaps } = await files.bringIn(app.files, now)
     const large = app.unread.filter((path) => !where.is.untouched.includes(path))
-    where.set({
-      untouched: app.unread,
-      overlaps: [...new Set([...where.is.overlaps, ...overlaps])],
+    where.set({ untouched: app.unread })
+    await files.bringIn(app.files, now, (overlaps) => {
+      if (overlaps.length === 0) return
+      where.set({
+        overlaps: [...new Set([...where.is.overlaps, ...overlaps])],
+        met: false,
+      })
     })
     return { ...as, large }
   }
@@ -171,7 +174,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       large,
     }: { first: boolean } & Awaited<ReturnType<typeof bring>>,
   ): { text: string; had: () => void } | null {
-    const { overlaps, untouched, told, done } = where.is
+    const { overlaps, met, untouched, told, done } = where.is
+    const meets = overlaps.length > 0 && (first || !met)
     const news = report !== null && (first || !told)
     // The brief holds none of what they wrote since: a new conversation is told all of it.
     const words = first ? desk.messages().map((_, n) => n) : between.waiting()
@@ -186,16 +190,16 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       ...(news && failures.length > 0 ? [triedBefore(failures)] : []),
       ...(theirs === null ? [] : [theirs]),
       ...(planSetAside ? [PLAN_IS_THEIRS] : []),
-      ...(overlaps.length > 0 && !first ? [theyMet(overlaps)] : []),
+      ...(meets ? [theyMet(overlaps)] : []),
     ]
     if (parts.length === 0 && unsaved !== null) return null
     // Left in the middle, it is told so: their new words alone would be all that it does.
-    const goesOn = !first && !news && set.length === 0 && overlaps.length === 0
+    const goesOn = !first && !news && set.length === 0 && !meets
     if (goesOn && (!done || parts.length === 0)) parts.unshift(CARRY_ON)
     return {
       text: together(parts),
       had() {
-        where.set({ ...(news ? { told: true } : {}), overlaps: [] })
+        where.set({ ...(news ? { told: true } : {}), met: true })
         between.toldOf(set)
         between.gave(words)
       },
@@ -249,18 +253,25 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
         unsaved = sayings
         return { kind: 'conflict' }
       }
-      if (out !== 'landed') {
+      if (!('landed' in out)) {
         if ('limit' in out) return { kind: 'limit', reason: out.limit }
         telling = { text: out.tell, had: () => {} }
         continue
       }
       pi.look()
+      sayings = out.landed
       telling = newWords()
-      if (telling !== null) continue
-      saves.keep(sayings!)
+      if (telling !== null) {
+        if (out.behind) {
+          await ready()
+          await bring(files)
+        }
+        continue
+      }
+      saves.keep(sayings)
       where.set({ done: true })
       lastDone = desk.base()
-      return { kind: 'done', ...sayings!, heard: between.heard() }
+      return { kind: 'done', ...sayings, heard: between.heard() }
     }
   }
 

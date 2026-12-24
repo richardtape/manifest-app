@@ -157,7 +157,11 @@ export function workspace(place: Place, run: string) {
    * Another commit brought in, in two steps: what will be done is kept in /job, which pi cannot change, before any
    * of it is. So when our server dies in the middle, the next asking does the rest, and answers the same.
    */
-  async function merge(next: App, old: App): Promise<{ overlaps: string[] }> {
+  async function merge(
+    next: App,
+    old: App,
+    told: (overlaps: string[]) => void,
+  ): Promise<{ overlaps: string[] }> {
     const what = 'the new commit could not be brought in'
     const said = await answers(what, 'merge.mjs', 'plan', old.commit, next.commit)
     const made = mergeIn(said, old, next)
@@ -167,6 +171,8 @@ export function workspace(place: Place, run: string) {
       { path: MERGE, bytes: Buffer.from(JSON.stringify(made.record)) },
     ])
     await answers(what, 'merge.mjs', 'apply', old.commit, next.commit)
+    // Before the merge is forgotten: until then, asking again has the same answer.
+    told(made.record.overlaps)
     await isNow(next)
     return { overlaps: made.record.overlaps }
   }
@@ -230,12 +236,17 @@ export function workspace(place: Place, run: string) {
      * same thing. In a text both are there, between git's markers; else, as for a picture, pi's is there,
      * and `git show HEAD:<path>` has theirs; one that a side deleted is there as the other left it. pi must
      * settle each. When it throws, the base is the old one: ask again, with the same commit, and it goes on from
-     * where it was and answers the same overlaps.
+     * where it was and answers the same overlaps. `told` has them while that is still so: what it keeps of them is
+     * kept before the workspace says that it is on the new commit.
      */
-    async bringIn(files: Files, base: string): Promise<{ overlaps: string[] }> {
+    async bringIn(
+      files: Files,
+      base: string,
+      told: (overlaps: string[]) => void = () => {},
+    ): Promise<{ overlaps: string[] }> {
       const old = await begun()
       const { bytes, list } = hashed(files)
-      return merge(await keep(base, list, bytes), old)
+      return merge(await keep(base, list, bytes), old, told)
     },
 
     /**

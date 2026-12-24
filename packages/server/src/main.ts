@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createVite } from 'vite'
 import { buildServer } from './app.js'
 import { placeKeeper } from './build/places.js'
+import { buildersOf } from './builders/index.js'
 import { readConfig } from './config.js'
 import { createHub } from './api/events.js'
 import { createKeeper } from './keeping/keeper.js'
@@ -26,6 +27,8 @@ const WEB = fileURLToPath(new URL('../../web/', import.meta.url))
 const config = readConfig(process.env)
 // Decision 2: one SQLite file, git-ignored. Decision 1: no credential is ever written to it.
 const store = openStore(fileURLToPath(new URL('../.data/app.sqlite', import.meta.url)))
+// One set for all of this server: what clears pi's containers must know which are in use.
+const builderNamed = buildersOf(store.ownId())
 // The intake keys the browser hands over, in memory only; each mode's model uses them (Task 6).
 const intakeKeys = createIntakeKeys()
 // F6 D2: THE KEY THAT SEALS THE WATCH TOKENS, read (or made) before we listen. Never in .data/,
@@ -80,6 +83,7 @@ const app = buildServer(
     }),
     onModel,
     fellBack: lastHeard.fellBack,
+    builderNamed,
     keeper,
   },
 )
@@ -109,6 +113,7 @@ modelWatch.start()
 // Nor does it stop or clear what a live server's work is in. Nothing here waits for it.
 const places = placeKeeper({
   store,
+  builderNamed,
   ...(config.builderChoice === undefined ? {} : { choice: config.builderChoice }),
 })
 places.start()

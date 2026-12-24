@@ -15,6 +15,7 @@ import { filesRefused } from '../../build/checks/files.js'
 import { MOST } from '../../build/checks/words.js'
 import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { writeRefused } from './kit/agent/lib/guarding.js'
+import { LIMITS } from './kit/agent/lib/progress.js'
 import { PORTS } from './kit/proxy.mjs'
 import { BUILDING } from './kit/proxy-models.mjs'
 import { MIRROR } from './kit/mirror.mjs'
@@ -34,10 +35,12 @@ describe('the kit’s own files', () => {
       'Dockerfile',
       'SYSTEM.md',
       'agent/extensions/ask.ts',
+      'agent/extensions/bash.ts',
       'agent/extensions/guard.ts',
       'agent/extensions/say.ts',
       'agent/lib/asks.ts',
       'agent/lib/guarding.ts',
+      'agent/lib/progress.ts',
       'agent/models.json',
       'agent/settings.json',
       'app.mjs',
@@ -215,6 +218,12 @@ describe('SYSTEM.md', () => {
     [
       'what could not be done is a last line of its own, of the length we take',
       new RegExp(`last line[^]*\`We can't: …\`[^]*at most ${MOST.cannot} characters`),
+    ],
+    [
+      'a command that gets nowhere is ended',
+      new RegExp(
+        `prints nothing and does nothing for ${(LIMITS.every * LIMITS.idle) / 60_000} minutes is ended`,
+      ),
     ],
     ['its own checks before it is done', /## Done/],
   ])('says %s', (_, words) => expect(text).toMatch(words))

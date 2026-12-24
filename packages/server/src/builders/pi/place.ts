@@ -79,10 +79,10 @@ export interface Place {
   /** Takes them away with all they kept, and gives the place back. */
   down(run: string): Promise<void>
   /**
-   * `down` for every run of ours that `keep` says false for. Answers which went: one that could not is in our
-   * log, and is found again by the next sweep.
+   * `down` for every run of ours that `keep` says false for. `left`: those that could not go, which our log names and
+   * the next sweep finds again. Another server's of ours, by its store, is nothing to us.
    */
-  sweep(keep: (run: string) => boolean): Promise<string[]>
+  sweep(keep: (run: string) => boolean): Promise<{ gone: string[]; left: string[] }>
 }
 
 interface One {
@@ -114,16 +114,24 @@ function goesTo(path: string): { folder: string; path: string } | null {
 }
 
 export function dockerPlace({
+  owner,
   image = AGENT,
   docker = dockerCommand(),
   log = (line) => console.warn(line),
   laptop = laptopsOwn,
 }: {
+  /** The id of our server's own store. Without one it could not tell its containers from another server's. */
+  owner?: string
   image?: string
   docker?: Docker
   log?: (line: string) => void
   laptop?: () => string[]
 } = {}): Place {
+  const whose = () => {
+    if (owner === undefined || !A_RUN.test(owner))
+      throw new Error('pi’s place: this server has no name for its containers')
+    return owner
+  }
   const seats = places(AT_ONCE)
   const after = inTurn()
   /** Each run that is up, and its agent's id. */
@@ -157,7 +165,7 @@ export function dockerPlace({
     return said.out
   }
 
-  /** Ours alone, by the label. Whatever is done to a container is done by the id seen here. */
+  /** Ours alone, by both labels. Whatever is done to a container is done by the id seen here. */
   const read = (out: string): One[] =>
     out
       .split('\n')
@@ -167,14 +175,14 @@ export function dockerPlace({
         return { id, name, run, state }
       })
   const standing = async (run?: string) =>
-    read(await must('looking for its containers', oursArgs(run)))
+    read(await must('looking for its containers', oursArgs(whose(), run)))
 
   /** Another's with a name of ours is left alone, so this run cannot be up until it has gone. */
   async function nobodyElses(run: string) {
     const out = await must('looking for others of its names', namesakesArgs(run))
     for (const line of out.split('\n').filter((one) => one !== '')) {
-      const [name, builder, its] = line.split('\t')
-      if (builder === 'pi' && its === run) continue
+      const [name, builder, its, store] = line.split('\t')
+      if (builder === 'pi' && its === run && store === whose()) continue
       log(`pi's place: ${name} is not ours, and has a name we need. We leave it as it is`)
       throw new Error('pi’s place: another’s container has its name')
     }
@@ -243,7 +251,7 @@ export function dockerPlace({
 
   /** Listens until it goes, which is when its container is removed. */
   async function startProxy(run: string, key: string, gateway: string) {
-    const proxy = docker.open(proxyArgs(run, gateway, image))
+    const proxy = docker.open(proxyArgs(run, whose(), gateway, image))
     proxy.write(`${key}\n`)
     proxy.end()
     for await (const line of linesOf(proxy.out)) {
@@ -257,15 +265,22 @@ export function dockerPlace({
     const again = await woken(run)
     goOn()
     const agent =
-      again?.agent ?? (await must('making its container', agentArgs(run, image))).trim()
+      again?.agent ??
+      (await must('making its container', agentArgs(run, whose(), image))).trim()
     // Before anything of pi's runs. The rules went with the network, when the agent last stopped.
-    await must('closing the private network to it', rulesArgs(run, laptop(), image))
+    await must(
+      'closing the private network to it',
+      rulesArgs(run, whose(), laptop(), image),
+    )
     goOn()
     // pi's files matter more than what it tried the app with.
     if (again !== null && again.mongo === undefined)
       log(`pi's place: the database of ${run} had gone, and is made again, empty`)
     const mongo = again?.mongo
-    await must('starting the database', mongo ? ['start', mongo] : mongoArgs(run))
+    await must(
+      'starting the database',
+      mongo ? ['start', mongo] : mongoArgs(run, whose()),
+    )
     startProxy(run, key, gateway).catch(() =>
       log('pi’s place: the proxy’s lines broke off'),
     )
@@ -292,6 +307,7 @@ export function dockerPlace({
     async up(run, { key, baseUrl, stopped }) {
       if (!A_RUN.test(run)) throw new Error('not a run’s id')
       if (!A_KEY.test(key)) throw new Error('the model key is not one')
+      whose()
       const gateway = gatewayOf(baseUrl)
       if (!(await seats.take(run, stopped))) return 'stopped'
       return after(run, async () => {
@@ -302,7 +318,7 @@ export function dockerPlace({
             if (stopped()) throw STOPPED
           })
         } catch (error) {
-          const its = await docker.ask(oursArgs(run), { within: 15_000 })
+          const its = await docker.ask(oursArgs(whose(), run), { within: 15_000 })
           await halt(run, read(its.out), true)
           seats.give(run)
           if (error === STOPPED) return 'stopped'
@@ -366,17 +382,18 @@ export function dockerPlace({
 
     async sweep(keep) {
       const runs = new Set((await standing()).map(({ run }) => run))
-      const gone: string[] = []
+      const [gone, left]: [string[], string[]] = [[], []]
       for (const run of [...runs].filter((one) => A_RUN.test(one) && !keep(one)))
         try {
           await down(run)
           gone.push(run)
         } catch {
+          left.push(run)
           log(
             `pi's place: ${run} could not be swept away, and is tried again the next time`,
           )
         }
-      return gone
+      return { gone, left }
     },
   }
 }

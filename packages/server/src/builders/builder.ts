@@ -370,7 +370,7 @@ export interface Desk {
    */
   place(): string | null
   /** Stored at once. Nothing shaped like a credential: that is thrown back. */
-  keepPlace(place: string | null): void
+  keepPlace(place: string): void
   /**
    * Adds a row to this run's trace. Rows say what happened, never what was said: no prompt, no file's
    * content, no key. A row with anything shaped like a credential is thrown back.

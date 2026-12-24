@@ -46,8 +46,9 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
       }
     },
     places: {
-      unsaved: (its) => whereFrom(its).saving,
-      sweep: (keep) => place.sweep((run) => inUse.has(run) || keep(run)),
+      unsaved: (its) => whereFrom(its).saving !== null,
+      sweep: async (keep) =>
+        (await place.sweep((run) => inUse.has(run) || keep(run))).left,
       rest: async (run) => (inUse.has(run) ? undefined : place.rest(run)),
       down: (run) => place.down(run),
     },

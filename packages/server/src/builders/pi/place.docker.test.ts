@@ -4,6 +4,7 @@ import {
   aRun,
   docker,
   KEY,
+  OWNER,
   pretendGateway,
   ran,
   sh,
@@ -480,7 +481,11 @@ describe('Docker’s own words, when it cannot', () => {
   it('it is not running', async () => {
     const said: string[] = []
     const away = dockerCommand(['docker', '-H', 'unix:///nonexistent/docker.sock'])
-    const none = dockerPlace({ docker: away, log: (line) => said.push(line) })
+    const none = dockerPlace({
+      owner: OWNER,
+      docker: away,
+      log: (line) => said.push(line),
+    })
     await expect(none.up(aRun(), given)).rejects.toMatchObject(wanted)
     expect(said).toEqual([expect.stringMatching(/Docker does not answer/)])
   })
@@ -488,6 +493,7 @@ describe('Docker’s own words, when it cannot', () => {
   it('the image is not here', async () => {
     const said: string[] = []
     const none = dockerPlace({
+      owner: OWNER,
       image: 'manifest-app-pi:0.0.0',
       log: (line) => said.push(line),
     })
@@ -520,7 +526,7 @@ describe('the end of a run', () => {
     const before = await docker('ps', '-a', '--format', '{{.Names}}')
     expect(await up()).toBe('new')
     // Every other run there is, another session's too, is kept.
-    expect(await place.sweep((run) => run !== id)).toEqual([id])
+    expect(await place.sweep((run) => run !== id)).toEqual({ gone: [id], left: [] })
     const after = new Set(
       (await docker('ps', '-a', '--format', '{{.Names}}')).split('\n'),
     )
@@ -531,3 +537,32 @@ describe('the end of a run', () => {
     expect([...after].some((name) => name.startsWith(`mfa-pi-${id}-`))).toBe(false)
   }, 60_000)
 })
+
+it('what another server of ours has is left alone by this one: its containers and its volumes', async () => {
+  const run = aRun()
+  const other = testPlace(`${OWNER}-other`)
+  try {
+    await other.place.up(run, {
+      key: KEY,
+      baseUrl: gateway.baseUrl,
+      stopped: () => false,
+    })
+    expect((await place.sweep(() => false)).gone).not.toContain(run)
+    await place.rest(run)
+    await place.down(run)
+    await other.place.there(run)
+    const named = ['volume', 'ls', '-q', '--filter', `label=manifest-app.run=${run}`]
+    const its = (await docker(...named)).split('\n')
+    expect(its).toHaveLength(3)
+    expect(
+      await docker(
+        ...['volume', 'inspect', '--format', '{{index .Labels "manifest-app.store"}}'],
+        ...its,
+      ),
+    ).toBe([OWNER, OWNER, OWNER].map((one) => `${one}-other`).join('\n'))
+    expect(await other.place.sweep(() => false)).toEqual({ gone: [run], left: [] })
+    expect(await docker(...named)).toBe('')
+  } finally {
+    await other.place.down(run)
+  }
+}, 90_000)

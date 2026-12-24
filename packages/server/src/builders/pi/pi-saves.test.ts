@@ -178,6 +178,20 @@ describe('somebody else changed the app first', () => {
     expect(run()).toBe(its.ups[0]!.run)
   })
 
+  it('a mark our merge left is never saved: it goes back to pi, by the file’s name', async () => {
+    const { h, its, reaches } = await meeting({ 'public/weeks.html': 'theirs\n' }, [
+      made('ours\n'),
+      [{ say: DONE_WORDS }],
+      made('both\n<<<<<<<\n'),
+    ])
+    await reaches('done')
+    expect(its.prompts()[2]).toMatch(/could not take it[^]*public\/weeks\.html/)
+    // A line of an app's own that only looks like one is the app's.
+    expect(h.commits.map(({ changes }) => changes)).toMatchObject([
+      [{ content: 'both\n<<<<<<<\n' }],
+    ])
+  })
+
   it('pi is told which files overlap, and what it settles is saved', async () => {
     const { h, its, reaches } = await meeting({ 'public/weeks.html': 'theirs\n' }, [
       made('ours\n'),
@@ -208,7 +222,9 @@ describe('a save whose answer was lost', () => {
       tree: () => ({ commitSha: lost ? OTHERS : BASE }),
     })
     await reaches('needs-you', 'unreachable')
-    expect(JSON.parse(h.store.runsWithPlace()[0]!.place)).toMatchObject({ saving: true })
+    expect(JSON.parse(h.store.runsWithPlace()[0]!.place)).toMatchObject({
+      saving: { paths: ['public/weeks.html'], account: DONE_WORDS },
+    })
     carryOn()
     await reaches('done')
     expect(h.attempts).toHaveLength(2)
@@ -218,6 +234,40 @@ describe('a save whose answer was lost', () => {
 })
 
 describe('a workspace that did not take our own commit', () => {
+  it('has it before pi goes on: a message that came meanwhile ends in no question', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const files: Record<string, string> = {}
+      const round = await piRound(
+        [made(), [{ say: DONE_WORDS }]],
+        {
+          files,
+          commit: (n) => {
+            if (n > 1) throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+            files['public/weeks.html'] = '<h1>Weeks</h1>\n'
+            round.h.rounds.message(round.conversation, 'Thank you!')
+          },
+        },
+        {
+          onPlace: ({ place }) => {
+            const { run } = place
+            place.run = (id, command) => ({
+              ...run(id, command),
+              ...(command.includes('base') && command.length > 3
+                ? { closed: Promise.resolve(1) }
+                : {}),
+            })
+          },
+        },
+      )
+      await round.reaches('done')
+      expect(round.its.prompts()).toHaveLength(2)
+      expect(round.h.attempts).toHaveLength(1)
+    } finally {
+      warned.mockRestore()
+    }
+  })
+
   it('stops nothing: the work is saved, and is done', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     try {
@@ -242,6 +292,115 @@ describe('a workspace that did not take our own commit', () => {
     } finally {
       warned.mockRestore()
     }
+  })
+})
+
+describe('a save whose answer was lost, and that is not learned of at once', () => {
+  const NAMES = ['public/weeks.html']
+  /** The first commit lands unheard; `then` says what the platform answers to each one after it. */
+  async function lost(
+    then: (n: number, paths: string[]) => void,
+    { page = '<h1>Weeks</h1>\n', more = {} as Record<string, string> } = {},
+  ) {
+    const files: Record<string, string> = { ...more }
+    let landed = false
+    const round = await piRound(
+      [
+        made(page),
+        ...Array.from({ length: 6 }, () => [{ say: 'Nothing was left to do.' }]),
+      ],
+      {
+        files,
+        commit: (n, { changes }) => {
+          if (n === 1) {
+            landed = true
+            files['public/weeks.html'] = page
+            throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+          }
+          then(
+            n,
+            changes.map(({ path }) => path),
+          )
+          throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+        },
+        tree: () => ({ commitSha: landed ? OTHERS : BASE }),
+      },
+    )
+    await round.reaches('needs-you', 'unreachable')
+    return round
+  }
+  const truth = ({ h, id }: Awaited<ReturnType<typeof lost>>) => {
+    expect(viewOf(h, id)!.steps[0]).toMatchObject({
+      changed: DONE_WORDS,
+      exact: [DONE_WORDS, ...NAMES],
+    })
+  }
+
+  it('the platform away again as we ask: the next Carry on learns of it', async () => {
+    const round = await lost((n) => {
+      if (n === 2) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+    })
+    round.carryOn()
+    await round.reaches('needs-you', 'unreachable')
+    round.carryOn()
+    await round.reaches('done')
+    truth(round)
+  })
+
+  it('Stop as we ask: the same', async () => {
+    let stopping = true
+    const round = await lost(() => {
+      if (!stopping) return
+      stopping = false
+      round.stop()
+      throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+    })
+    round.carryOn()
+    await round.reaches('stopped')
+    round.carryOn()
+    await round.reaches('done')
+    truth(round)
+  })
+
+  it('a file that is refused when we ask with it: another is asked with', async () => {
+    const round = await lost((_, paths) => {
+      if (paths.includes('public/weeks.html'))
+        throw new PlatformRefusal('REQUEST_INVALID', 400)
+    })
+    round.carryOn()
+    await round.reaches('done')
+    expect(round.h.attempts.length).toBeGreaterThan(2)
+  })
+
+  it('and when it had not landed after all, pi is told that nothing changed, and asked for it', async () => {
+    const round = await piRound(
+      [made(), [{ remove: 'public/weeks.html' }, { say: 'x' }], made()],
+      {
+        commit: (n) => {
+          if (n === 1) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+          if (n === 2) throw new PlatformRefusal('SOURCE_NOTHING_TO_COMMIT', 400)
+        },
+      },
+    )
+    await round.reaches('needs-you', 'unreachable')
+    round.carryOn()
+    await round.reaches('done')
+    expect(round.its.prompts()[2]).toContain('there is nothing to save')
+    expect(round.h.commits).toHaveLength(1)
+  })
+
+  it('a later save sent back does not make us forget it', async () => {
+    const round = await lost(() => {})
+    round.its.add(
+      ...[
+        [{ write: 'routes/a.js', text: "const key = 'sk-abcdef'\n" }, { say: 'x' }],
+        [{ remove: 'routes/a.js' }, { say: 'Nothing was left to do.' }],
+      ],
+    )
+    round.its.first(2)
+    round.carryOn()
+    await round.reaches('done')
+    truth(round)
   })
 })
 

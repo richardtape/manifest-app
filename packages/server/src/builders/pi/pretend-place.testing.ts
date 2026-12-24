@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -68,8 +69,8 @@ export function pretendPlace(turns: Step[][] = []) {
   const pis: { run: string; pi: PretendPi; gone: boolean; session: string | null }[] = []
   const isUp = new Set<string>()
   const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
-  /** What `up` throws, or waits for, before anything else. */
-  const over: { up?: () => Promise<void> | void } = {}
+  /** What `up` throws, or waits for, before anything else; and how a look at a conversation ends. */
+  const over: { up?: () => Promise<void> | void; looks?: () => number } = {}
 
   const at = (run: string) => {
     const folder = join(root, run)
@@ -119,6 +120,8 @@ export function pretendPlace(turns: Step[][] = []) {
     void pi.pipe.closed.then(() => (one.gone = true))
     return {
       ...pi.pipe,
+      // As `docker exec` says it of a program that was killed; null is for one never seen to be gone.
+      closed: pi.pipe.closed.then((code) => code ?? 137),
       end() {
         pi.pipe.end()
         setTimeout(() => void pi.kill(), 100)
@@ -219,13 +222,18 @@ export function pretendPlace(turns: Step[][] = []) {
         `run ${command[0] === 'pi' ? 'pi' : command.map((one) => basename(one)).join(' ')}`,
       )
       if (command[0] === 'pi') return piOf(run, command)
-      if (command[0] === 'grep') {
-        const [, , words, path] = command
+      if (command[0] === 'sh') {
+        // What conversation.ts asks, and what the shell answers.
+        const [words, path] = command.slice(-2)
         const file = real(run, path!)
-        return answers(function* () {
-          if (!existsSync(file) || !readFileSync(file, 'utf8').includes(words!))
-            throw new Error('not there')
-        })
+        const has = existsSync(file) && readFileSync(file, 'utf8').includes(words!)
+        return {
+          ...answers(() => []),
+          lines: (async function* () {
+            yield has ? 'yes' : 'no'
+          })(),
+          closed: Promise.resolve(over.looks?.() ?? 0),
+        }
       }
       return answers(() => scriptOf(run, command))
     },
@@ -264,7 +272,7 @@ export function pretendPlace(turns: Step[][] = []) {
         (run) => run !== 'turns' && run !== 'none' && !keep(run),
       )
       for (const run of gone) await place.down(run)
-      return gone
+      return { gone, left: [] }
     },
   }
 
@@ -273,6 +281,12 @@ export function pretendPlace(turns: Step[][] = []) {
   return {
     place,
     add,
+    /** The last so many of the turns that wait are the next, before the others. */
+    first(many: number) {
+      const names = readdirSync(next).sort()
+      for (const [n, name] of names.slice(-many).entries())
+        renameSync(join(next, name), join(next, `0000-${n}.json`))
+    },
     did,
     ups,
     given,
@@ -297,6 +311,8 @@ export function pretendPlace(turns: Step[][] = []) {
     remove: (run: string, path: string) =>
       rmSync(real(run, path), { recursive: true, force: true }),
     folder: (run: string) => at(run).app,
+    /** Where all of a run is. */
+    all: (run: string) => at(run).folder,
     /** The conversation each of pi's processes went on with; null for a new one. */
     resumed: () => pis.map(({ session }) => session),
     conversations: (run: string) => readdirSync(at(run).sessions),

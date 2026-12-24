@@ -19,6 +19,7 @@ const make = (fail?: (args: string[]) => Said | null) => {
   const pretend = pretendDocker(fail)
   const log = vi.fn<(line: string) => void>()
   const place = dockerPlace({
+    owner: 'store-1',
     docker: pretend.docker,
     log,
     laptop: () => ['142.103.1.2', '192.168.1.150'],
@@ -28,7 +29,16 @@ const make = (fail?: (args: string[]) => Said | null) => {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const of = (asked: { args: string[] }[], what: string) =>
   asked.map(({ args }) => args).filter((args) => args.join(' ').includes(what))
-const LABELS = ['--label', 'manifest-app.builder=pi', '--label', 'manifest-app.run=r1']
+const THREE = [
+  'manifest-app.builder=pi',
+  'manifest-app.run=r1',
+  'manifest-app.store=store-1',
+]
+const LABELS = THREE.flatMap((label) => ['--label', label])
+const volume = (folder: string) => [
+  '--mount',
+  `type=volume,destination=${folder},${THREE.map((label) => `volume-label=${label}`).join(',')}`,
+]
 const SAFE = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges']
 
 describe('the containers of a run', () => {
@@ -41,6 +51,7 @@ describe('the containers of a run', () => {
     ].filter(([verb]) => verb === 'run')
     expect(runs).toEqual([
       ['run', '-d', '--init', '--pull', 'never', '--name', 'mfa-pi-r1-agent', ...LABELS]
+        .concat(volume('/workspace'))
         .concat(
           '--memory',
           '4g',
@@ -64,6 +75,7 @@ describe('the containers of a run', () => {
         ),
       ['run', '-d', '--init', '--pull', 'never', '--name', 'mfa-pi-r1-mongo', ...LABELS]
         .concat('--memory', '512m', '--memory-swap', '512m', '--pids-limit', '256', SAFE)
+        .concat(volume('/data/db'), volume('/data/configdb'))
         .concat('--network', 'container:mfa-pi-r1-agent', DATABASE)
         .concat('mongod', '--bind_ip', '127.0.0.1', '--wiredTigerCacheSizeGB', '0.25'),
       ['run', '-i', '--init', '--sig-proxy=false', '--pull', 'never']
@@ -75,7 +87,9 @@ describe('the containers of a run', () => {
         .concat(AGENT, 'node', '/opt/manifest-pi/proxy.mjs'),
     ])
     const all = runs.flat().join(' ')
-    expect(all).not.toMatch(/--mount|-v |--volume |--privileged|--network (?!container:)/)
+    expect(all).not.toMatch(
+      /--mount (?!type=volume,destination=)|source=|-v |--volume |--privileged|--network (?!container:)/,
+    )
     expect(MIRROR).toContain(':7108/')
   })
 
@@ -165,7 +179,12 @@ describe('one run, many legs', () => {
     const { place, docker, asked } = make()
     await place.up('r1', given())
     asked.length = 0
-    const next = dockerPlace({ docker, log: () => undefined, laptop: () => [] })
+    const next = dockerPlace({
+      owner: 'store-1',
+      docker,
+      log: () => undefined,
+      laptop: () => [],
+    })
     expect(await next.up('r1', given())).toBe('as-it-was')
     const said = asked.map(({ args }) => args.join(' '))
     const stop = said.findIndex((one) => one.startsWith('stop') && one.endsWith('-agent'))
@@ -731,7 +750,7 @@ describe('the sweep', () => {
       whole: false,
     })
     asked.length = 0
-    expect(await place.sweep((run) => run === 'r2')).toEqual(['r1'])
+    expect(await place.sweep((run) => run === 'r2')).toMatchObject({ gone: ['r1'] })
     expect([...containers.keys()]).toEqual([
       'mfa-pi-r2-agent',
       'mfa-pi-r2-mongo',
@@ -750,9 +769,9 @@ describe('the sweep', () => {
     )
     await place.up('r1', given())
     await place.up('r2', given())
-    expect(await place.sweep(() => false)).toEqual(['r2'])
+    expect(await place.sweep(() => false)).toEqual({ gone: ['r2'], left: ['r1'] })
     expect(log.mock.calls.join(' ')).toMatch(/r1/)
     failing = false
-    expect(await place.sweep(() => false)).toEqual(['r1'])
+    expect(await place.sweep(() => false)).toMatchObject({ gone: ['r1'] })
   })
 })

@@ -9,7 +9,10 @@ export interface Places {
    * such a place is never taken away, since only it may have that work.
    */
   unsaved(place: string): boolean
-  /** Takes away every place that `keep` says false for, and answers whose went. One in use stays. */
+  /**
+   * Takes away every place that `keep` says false for. One in use stays. Answers the runs whose place is left though
+   * it should have gone; thrown, when nobody could say which places there are.
+   */
   sweep(keep: (run: string) => boolean): Promise<string[]>
   /** Stops what still runs there, and keeps it. One in use goes on. */
   rest(run: string): Promise<void>

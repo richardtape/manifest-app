@@ -235,3 +235,10 @@ create table if not exists model_outage (
   emailed_at text,                     -- claimed before it is sent; null: not yet, or it never went
   sending integer not null check (sending in (0, 1))
 );
+
+-- WHOSE CONTAINERS ARE WHOSE (version 17): this store's own id, made once and kept with it. One row. Two of our
+-- servers on one laptop each clear only what has their store's id.
+create table if not exists own (
+  only integer primary key check (only = 1),
+  id text not null
+);

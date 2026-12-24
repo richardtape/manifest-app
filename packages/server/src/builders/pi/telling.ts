@@ -47,6 +47,8 @@ export const leaveAlone = (paths: string[]) =>
   `The app has these files too, and they are too large to be here. Never make, change or delete one of these names:\n${named(paths)}`
 export const isNotHere = (path: string) =>
   `${JSON.stringify(path)} is a file the app already has, and it is too large to be here: take away what we made there, and leave that name alone.`
+export const stillMarked = (paths: string[]) =>
+  `These still have the marks of where the two met, as \`<<<<<<< ours, not saved yet\`:\n${named(paths)}\nKeep what both sides meant, and leave none of the marks.`
 export const PLAN_IS_THEIRS =
   'What we changed in docs/plan.md is gone: it is what we agreed with them, and only they change it.'
 

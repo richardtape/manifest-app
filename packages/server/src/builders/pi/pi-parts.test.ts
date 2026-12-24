@@ -83,7 +83,7 @@ describe('what is kept in the run’s row', () => {
       secrets: [{ name: 'KEY', ask: hashOfWords('?'), told: false }],
     })
     expect(whereFrom(row())).toEqual(where.is)
-    expect(where.is).toMatchObject({ holds: 2, saving: false })
+    expect(where.is).toMatchObject({ holds: 2, saving: null })
   })
 
   it.each([
@@ -96,7 +96,10 @@ describe('what is kept in the run’s row', () => {
   ])(
     'what cannot be read is as at the beginning, and a save may be unknown: %j',
     (row) => {
-      expect(whereFrom(row)).toEqual({ ...whereFrom(null), saving: true })
+      expect(whereFrom(row)).toEqual({
+        ...whereFrom(null),
+        saving: { paths: [], account: null },
+      })
     },
   )
 
@@ -256,7 +259,7 @@ describe('the places of pi', () => {
     expect(did).toEqual([])
     await places!.rest('one')
     expect(did).toEqual(['rest one'])
-    expect(places!.unsaved('{"saving":true}')).toBe(true)
+    expect(places!.unsaved('{"saving":{"paths":["a.js"],"account":null}}')).toBe(true)
     expect(places!.unsaved(JSON.stringify(whereFrom(null)))).toBe(false)
   })
 })

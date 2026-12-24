@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { BuildStep, Needs } from '../api/progress.js'
 
@@ -29,7 +30,7 @@ export interface Run {
    * as the run is made, and never changed: a later save leaves it as it was.
    */
   builder: string
-  /** The builder's own: where it works. Null for ours. */
+  /** The builder's own: where it works. Null for ours. Changed by `keepPlace` and `forgetPlace` alone. */
   place: string | null
 }
 
@@ -258,7 +259,7 @@ export function runStatements(db: DatabaseSync, now: () => string) {
            step = excluded.step, moves = excluded.moves, tries = excluded.tries,
            status = excluded.status, session_ids = excluded.session_ids, model = excluded.model,
            last = excluded.last, same_refusal = excluded.same_refusal, updated_at = excluded.updated_at,
-           detail = excluded.detail, place = excluded.place`,
+           detail = excluded.detail`,
       ).run(
         run.id,
         run.conversationId,
@@ -321,6 +322,23 @@ export function runStatements(db: DatabaseSync, now: () => string) {
         place: row.place,
         updatedAt: row.updated_at,
       }))
+    },
+
+    ownId(): string {
+      db.prepare('insert or ignore into own (only, id) values (1, ?)').run(randomUUID())
+      return (db.prepare('select id from own').get() as { id: string }).id
+    },
+
+    /**
+     * Where its builder works, said by this alone: a later save of the run leaves it as it is, or one still under way
+     * could bring back a place that has gone.
+     */
+    keepPlace(id: string, place: string): void {
+      db.prepare('update runs set place = ?, updated_at = ? where id = ?').run(
+        place,
+        now(),
+        id,
+      )
     },
 
     /** Its builder's place has gone. That is no use of the run: when it was last saved stays. */
