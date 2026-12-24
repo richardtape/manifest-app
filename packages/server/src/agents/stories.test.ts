@@ -4,12 +4,15 @@ import { words } from '../../../web/src/words.js'
 import { ModelError } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import { WHAT_WE_KNOW } from './asking.js'
+import { CHANGE_PROMPT } from './change.js'
+import { PLAN_FROM_LIST_PROMPT } from './plan.js'
 import {
   applyChanges,
   applyEdits,
   readStoriesMarkdown,
   REVISE_PROMPT,
   reviseStories,
+  RULES_ALONE,
   STORIES_PROMPT,
   STORY_HEADINGS,
   storiesMarkdown,
@@ -417,6 +420,17 @@ describe('docs/stories.md', () => {
 })
 
 describe('the words', () => {
+  it('whoever writes a line gives a rule about names or privacy its own, so taking out a feature never takes out the rule', () => {
+    for (const prompt of [
+      STORIES_PROMPT,
+      REVISE_PROMPT,
+      CHANGE_PROMPT,
+      PLAN_FROM_LIST_PROMPT,
+    ])
+      expect(prompt.split('\n')).toContain(RULES_ALONE)
+    expect(RULES_ALONE).toMatch(/names.*private.*line of its own/)
+  })
+
   it('both prompts say what we cannot do, speak as we, name no machinery and forbid it', () => {
     for (const prompt of [STORIES_PROMPT, REVISE_PROMPT]) {
       expect(prompt).toContain(WHAT_WE_KNOW)
