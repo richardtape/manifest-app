@@ -283,13 +283,19 @@ export function registerIntake(
         return reply
       }
 
-      const asked = open.map(({ id, ask, usual }) => {
+      const asked = open.map(({ id, ask, usual, choices }) => {
         // A skip answers nothing, so it takes nothing back: a reading may have failed since they answered.
         const answer =
           body.kind === 'answers'
             ? body.answers[id]?.trim()
             : intake.asked.find((one) => one.ask === ask)?.answer
-        return { ask, answer: answer ? answer : null, usual: usual ?? '' }
+        return {
+          ask,
+          answer: answer ? answer : null,
+          usual: usual ?? '',
+          // Its own words may point at the others, so a choice of ours goes on with all of them.
+          ...(answer && choices?.includes(answer) ? { choices } : {}),
+        }
       })
       const answered = asked.flatMap(({ ask, answer }) =>
         answer === null ? [] : [[ask, answer] as const],

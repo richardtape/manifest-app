@@ -58,6 +58,8 @@ export interface Asked {
   ask: string
   answer: string | null
   usual: string
+  /** What we offered, when their answer is one of them: "Use any of these" says nothing alone. */
+  choices?: string[]
 }
 
 /** The longest guess: it is read in passing, under its question. */
@@ -70,7 +72,7 @@ export const UNDERSTANDING_PROMPT = [
   'You help a university instructor describe a small web app they need. You are one of a team, and you always speak as "we".',
   'Read what they wrote.',
   'Six things decide what we build: who sees what, and when; who may do what, and who puts things in; what happens at the edges, when something is late, done twice, full, cancelled or changed; how many, how long and how often; what the instructor needs to do their job; and what is kept. For each, say whether they told us (said), there is a usual answer nobody would mind (usual), it does not arise (none), or it is open: two answers would give two different apps, and you cannot tell which they want.',
-  'Ask only about what is open, the one that would change the app most first. Never ask something whose answer would undo what they said. Never ask how it looks, or anything technical. When most people would give one of a few answers, offer two to four choices that cover them, the opposite included; otherwise offer none. In "usual", say in a few words what we would do if they leave it to us.',
+  'Ask only about what is open, the one that would change the app most first. Never ask something whose answer would undo what they said. Never ask how it looks, or anything technical. When most people would give one of a few answers, offer two to four choices that cover them, the opposite included; otherwise offer none. Each choice says all of itself, so that it is clear without the others: "Text, a link or a file", never "Any of these". In "usual", say in a few words what we would do if they leave it to us.',
   'Ask at most three questions at a time, each one short sentence ending in a question mark. "usual" is under 120 characters, and never a question. Never offer a choice like "something else": our page adds that itself.',
   WHAT_WE_KNOW,
   `Say back what you understood in one sentence, to them, beginning "${EXAMPLE}" and finishing with what they asked for. Say only what they asked for, and add nothing they did not say.`,
@@ -133,9 +135,9 @@ function checkedAgainst(theirs: string): Check<Answer> {
 /** A guess as the page puts it in a sentence of its own: without its full stop. */
 const tidied = (usual: string) => usual.trim().replace(/[\s.;,]+$/, '')
 
-export const askedLine = ({ ask, answer, usual }: Asked) =>
+export const askedLine = ({ ask, answer, usual, choices }: Asked) =>
   answer !== null
-    ? `- ${ask} ${answer}`
+    ? `- ${ask} ${answer}${choices === undefined ? '' : ` (chosen from: ${choices.join('; ')})`}`
     : `- ${ask} (left to us${usual === '' ? '' : `: ${usual}`})`
 
 /** A list with no numbers: what a model says of it is never by one. */
