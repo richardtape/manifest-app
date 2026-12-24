@@ -29,10 +29,13 @@ export interface Authoring {
   readStories(token: string, projectId: string, ref: string): Promise<string | null>
   /** The app's package.json at `ref`, as `readPlan` reads the plan: which pieces it has. */
   readPackage(token: string, projectId: string, ref: string): Promise<string | null>
+  /** The app's manifest.yaml at `ref`, as `readPlan` reads the plan: its AI, and how private its data is. */
+  readManifest(token: string, projectId: string, ref: string): Promise<string | null>
 }
 
 export const PLAN_FILE = 'docs/plan.md'
 export const STORIES_FILE = 'docs/stories.md'
+const MANIFEST_FILE = 'manifest.yaml'
 const MESSAGE = 'The plan we agreed'
 
 export function platformAuthoring(origin: string): Authoring {
@@ -123,5 +126,6 @@ export function platformAuthoring(origin: string): Authoring {
     readPlan: (token, projectId, ref) => text(token, projectId, PLAN_FILE, ref),
     readStories: (token, projectId, ref) => text(token, projectId, STORIES_FILE, ref),
     readPackage: (token, projectId, ref) => text(token, projectId, PACKAGE_FILE, ref),
+    readManifest: (token, projectId, ref) => text(token, projectId, MANIFEST_FILE, ref),
   }
 }

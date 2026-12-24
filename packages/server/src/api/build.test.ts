@@ -147,6 +147,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     readPlan: async () => null,
     readStories: async () => null,
     readPackage: async () => null,
+    readManifest: async () => null,
   }
   const stream: ProjectStream = {
     watch: () => ({ ready: Promise.resolve(), close: () => undefined }),

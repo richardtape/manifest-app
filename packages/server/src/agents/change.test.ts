@@ -10,6 +10,7 @@ import {
   writeChange,
   type ChangeInput,
 } from './change.js'
+import { PRIVATE } from './larger.js'
 import { WHAT_WE_KNOW } from './asking.js'
 import {
   HONEST_WHO_GETS_IN,
@@ -583,6 +584,65 @@ describe('a change with nothing to do', () => {
       'In "nothing", answer null for anything to build, mend or restyle, though no part of the plan reads differently.',
     )
     expect(CHANGE_PROMPT).toContain('When in doubt, null.')
+  })
+})
+
+describe('a larger model, where there is none', () => {
+  const DETAIL = '### The weeks\n\n- One page.'
+  const input: ChangeInput = {
+    ...INPUT,
+    current: { ...CURRENT, detail: DETAIL },
+    asked: ['Can you use a larger AI model for this app?'],
+    largerModel: false,
+  }
+  const SAME = {
+    ...ANSWER,
+    studentsSee: CURRENT.studentsSee,
+    youSee: CURRENT.youSee,
+    detail: DETAIL,
+    title: 'A larger model',
+  }
+  /** What a real planner answered (2026-12-24), told nothing of the app's data. */
+  const PROMISED = { ...SAME, ai: 'We make a larger AI model available to the app.' }
+  const REFUSED = { ...SAME, nothing: 'There is no larger model for this app.' }
+
+  it('promised all the same: asked once more, and told why; its answer kept', async () => {
+    const model = scripted({ change: [PROMISED, REFUSED] })
+    const change = await writeChange(model, input)
+    expect(change.nothing).toBe(REFUSED.nothing)
+    expect(change.changed).toEqual([])
+    const [first, second] = model.calls.map(({ messages }) => messages)
+    expect(second!.slice(0, first!.length)).toEqual(first)
+    expect(second!.at(-1)!.content).toMatch(/there is no larger AI model for this app/)
+    // Never "nothing" for one who asked for something else as well.
+    expect(second!.at(-1)!.content).toContain('in "assumed" if they ask for more besides')
+  })
+
+  it('promised again: the plan is kept as it wrote it, never a third ask', async () => {
+    const model = scripted({ change: [PROMISED, PROMISED] })
+    const change = await writeChange(model, input)
+    expect(change.changed).toEqual(['ai'])
+    expect(model.calls).toHaveLength(2)
+  })
+
+  it.each<[string, object, Partial<ChangeInput>]>([
+    ['there is a larger one', PROMISED, { largerModel: true }],
+    ['another part changes too', { ...PROMISED, youSee: ANSWER.youSee }, {}],
+    ['the detail changes too', { ...PROMISED, detail: ANSWER.detail }, {}],
+    ['"AI" is as it was', SAME, {}],
+    ['it is a fix of ours', PROMISED, { fix: true }],
+  ])('asks nothing more when %s', async (_, answer, over) => {
+    const model = scripted({ change: [answer] })
+    await writeChange(model, { ...input, ...over })
+    expect(model.calls).toHaveLength(1)
+  })
+
+  it('is told to the planner of a change, and never of a fix of ours', async () => {
+    const model = scripted({ change: [SAME, SAME] })
+    await writeChange(model, input)
+    await writeChange(model, { ...input, fix: true })
+    expect(model.calls[0]!.messages[1]!.content).toContain(PRIVATE)
+    expect(model.calls[1]!.messages[1]!.content).not.toContain(PRIVATE)
   })
 })
 

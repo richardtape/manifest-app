@@ -174,6 +174,7 @@ function fakes(
     tree: () => Promise.reject(new Error('not asked')),
     commitPlan: () => Promise.reject(new Error('not asked')),
     readPackage: () => Promise.reject(new Error('not asked')),
+    readManifest: () => Promise.reject(new Error('not asked')),
     readStories: () => Promise.reject(new Error('not asked')),
     readPlan: (token, projectId, ref) => {
       calls.push(['readPlan', token, projectId, ref])

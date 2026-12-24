@@ -2,6 +2,7 @@ import { z } from 'zod/v4'
 import { machineryIn } from '../../../web/src/screens/machinery.js'
 import { wordsRefused } from '../build/checks/words.js'
 import { ModelError, type Check, type Message, type Model } from '../model/client.js'
+import { largerFact, type Larger } from './larger.js'
 import { alreadyKnown, gist, WHAT_WE_KNOW } from './asking.js'
 import {
   changedRows,
@@ -108,7 +109,7 @@ export const CHANGE_PROMPT = changePrompt(true)
  */
 export const NOT_WRITTEN_DOWN = 'We don’t know this part yet: it was never written down.'
 
-export interface ChangeInput {
+export interface ChangeInput extends Partial<Larger> {
   /** The agreement as it stands, read back from docs/plan.md; null when it no longer reads back. */
   current: Plan | null
   /** The file itself: what the planner reads when it no longer reads back as ours. */
@@ -281,6 +282,7 @@ export async function writeChange(
       ? ''
       : `Whether students sign in to use it, as last agreed: "studentsSignIn" is ${String(input.studentsSignIn)}. Keep it unless this change alters who signs in.`,
     input.signin === true ? OWNERS_STAY : '',
+    input.fix === true ? '' : largerFact(largerOf(input)),
     input.settled.length === 0
       ? ''
       : `Settled, never to be asked again:\n${input.settled
@@ -332,20 +334,23 @@ export async function writeChange(
       ...input.asked,
     ].join('\n').length,
   )
-  const ask = (): Promise<Answer> =>
-    list === null
+  const ask = (why?: string): Promise<Answer> => {
+    const asking: Message[] =
+      why === undefined ? messages : [...messages, { role: 'user', content: why }]
+    return list === null
       ? model.complete(
           'change',
           fieldsAsked(input.fix ? FixAnswer : ChangeAnswer, wantsDetail, pieces),
-          messages,
+          asking,
           check,
         )
       : model.complete(
           'change',
           fieldsAsked(ListedAnswer, wantsDetail, pieces),
-          messages,
+          asking,
           check,
         )
+  }
   const { storyChanges, nothing, ...answer } = await askAgainForSlips(
     await ask(),
     ask,
@@ -473,22 +478,44 @@ export function dayOf(at: Date): string {
  * once more, the same words, as a refused answer is re-asked. Only what is new to a part counts:
  * a word the agreement already held there, kept word for word, asks nothing (a theatre app's
  * *production*). The lines of the list it alters are a part too. That answer is kept as it wrote it, never asked a third time; one the model
- * refuses keeps the first, never lost to it.
+ * refuses keeps the first, never lost to it. A larger model promised where there is none is a slip
+ * too, and the one it is told of: it had the fact, and went against it.
  */
 async function askAgainForSlips(
   first: Answer,
-  ask: () => Promise<Answer>,
-  was: Pick<ChangeInput, 'current' | 'stories'>,
+  ask: (why?: string) => Promise<Answer>,
+  was: ChangeInput,
   named: string[],
 ): Promise<Answer> {
-  if (slipsIn(first, was, named).length === 0) return first
+  const promised = promisesLarger(first, was)
+  if (!promised && slipsIn(first, was, named).length === 0) return first
   try {
-    return await ask()
+    return await ask(promised ? NO_LARGER : undefined)
   } catch (error) {
     if (error instanceof ModelError) return first
     throw error
   }
 }
+
+/** Of an input that does not say: nothing is promised. */
+const largerOf = ({ largerModel = false, ownModel }: ChangeInput): Larger => ({
+  largerModel,
+  ...(ownModel === undefined ? {} : { ownModel }),
+})
+
+const NO_LARGER =
+  'In your last answer to this, only "AI" reads differently, and there is no larger AI model for this app. If "AI" promises one, or another in place of the one it has, keep "AI" as we agreed it, and say why there is none: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides. Otherwise answer as you did.'
+
+/** "AI" alone altered, where there is no larger model: most likely one promised all the same. */
+const promisesLarger = (answer: Answer, was: ChangeInput): boolean =>
+  !largerOf(was).largerModel &&
+  was.fix !== true &&
+  was.current !== null &&
+  answer.nothing === null &&
+  changedRows(answer, was.current).join() === 'ai' &&
+  plainly(answer.detail ?? '') === plainly(was.current.detail ?? '') &&
+  (answer.storyChanges ?? []).length === 0 &&
+  (answer.pieces ?? []).length === 0
 
 /** Each part of a plan as the person reads it: its five rows, what we assumed, its questions, its detail. */
 const textsOf = (

@@ -1,3 +1,4 @@
+import { HAS_IT, NO_AI, PRIVATE, THERE } from '../agents/larger.js'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
@@ -109,6 +110,8 @@ function fakes(
     /** The app's package.json as the tree holds it, each time it is read. */
     packageFile?: (n: number) => string | null
     commit?: () => Promise<Awaited<ReturnType<Authoring['commitPlan']>>>
+    /** manifest.yaml as the tree holds it: an app with no AI, by default. */
+    manifestFile?: () => Promise<string | null>
     /** docs/plan.md as the tree holds it (F4 Task 7): F2's, agreed, by default. */
     planFile?: () => Promise<string | null>
     /** docs/stories.md as the tree holds it; none, by default: an app from before there was a list. */
@@ -175,6 +178,13 @@ function fakes(
       calls.push(['readPackage', token, projectId, ref])
       const text = options.packageFile?.(++packageReads)
       return Promise.resolve(text === undefined ? JSON.stringify(PLAIN) : text)
+    },
+    readManifest: (token, projectId, ref) => {
+      calls.push(['readManifest', token, projectId, ref])
+      return (
+        options.manifestFile?.() ??
+        Promise.resolve('manifest: 1\ndata:\n  classification: low\n')
+      )
     },
     tree: (token, projectId) => {
       calls.push(['tree', token, projectId])
@@ -1850,6 +1860,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       'tree',
       'readPlan',
       'sandboxOutput',
+      'readManifest',
       'end',
     ])
     expect(s.named('start')).toEqual([
@@ -1893,6 +1904,45 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
     const next = (await post(s, id, 'plan/correction', { correction })).state
     expect(next?.plan).toMatchObject({ version: 2, plan: { changed: [] } })
     expect(next?.plan?.plan).not.toHaveProperty('nothing')
+  })
+
+  describe('whether there is a larger model for the app, read from its own manifest.yaml', () => {
+    const manifest = (level: string, ...models: string[]) =>
+      `manifest: 1\nai:\n  models: [${models.join(', ')}]\ndata:\n  classification: ${level}\n`
+    const told = async (manifestFile: () => Promise<string | null>) => {
+      const model = scripted({ change: [CHANGE] })
+      const s = await setUp(model, { manifestFile })
+      const { id } = changing(s)
+      const answer = await post(s, id, 'plan')
+      expect(answer.state?.conversation.state).toBe('plan-ready')
+      return { s, user: model.calls[0]!.messages[1]!.content }
+    }
+
+    it.each([
+      ['at very-high', manifest('very-high', 'default-chat-onprem'), PRIVATE],
+      ['with no level', 'manifest: 1\nai:\n  models: [ubc-luna]\n', PRIVATE],
+      ['with no manifest.yaml', null, PRIVATE],
+      ['at high, on the small one', manifest('high', 'ubc-luna'), THERE],
+      ['at high, on the larger one', manifest('high', 'ubc-terra'), HAS_IT],
+      ['with no AI', 'manifest: 1\ndata:\n  classification: low\n', NO_AI],
+    ])('an app %s: its planner is told so', async (_, file, fact) => {
+      const { s, user } = await told(() => Promise.resolve(file))
+      expect(user).toContain(fact)
+      for (const other of [PRIVATE, THERE, HAS_IT, NO_AI])
+        if (other !== fact) expect(user).not.toContain(other)
+      // At the commit the plan is written from.
+      expect(s.named('readManifest')).toEqual([[TOKEN, PROJECT.id, 'a'.repeat(40)]])
+    })
+
+    it('a read that fails promises nothing, and the plan is still written', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      cleanups.push(() => warned.mockRestore())
+      const { user } = await told(() =>
+        Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', 503)),
+      )
+      expect(user).toContain(PRIVATE)
+      expect(warned).toHaveBeenCalledTimes(1)
+    })
   })
 
   it("A1: a high app's change (its session without default-chat, as ask-my-notes's) is planned on the most capable model it lists", async () => {
@@ -2000,6 +2050,7 @@ describe('a change: "Here\'s what we\'d change", agreed, then committed (F4 Task
       const answer = await post(s, fix.id, 'plan')
       expect(answer.state?.conversation.state).toBe('plan-ready')
       expect(s.named('sandboxOutput')).toEqual([])
+      expect(s.named('readManifest')).toEqual([])
       expect(s.store.latestPlan(fix.id)?.plan).not.toHaveProperty('nothing')
     })
   })

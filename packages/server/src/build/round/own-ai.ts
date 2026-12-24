@@ -1,6 +1,5 @@
 import type { RoundSaid } from '../../api/round-state.js'
-import { manifestIn } from '../../builders/manifest.js'
-import { EMBEDDING, LARGER } from '../../model/app-models.js'
+import { largerIn } from '../../agents/larger.js'
 import type { Rounding } from './context.js'
 import { detail, type Live } from './live.js'
 
@@ -11,10 +10,8 @@ const SAID = 'own-ai' satisfies RoundSaid['kind']
  * very-high, and it does not have the larger one already. One we cannot read has none.
  */
 function mayAskForLarger(text: string): boolean {
-  const read = manifestIn(text)
-  if (read === null || read.level === 'very-high') return false
-  const chat = read.models.filter((name) => name !== EMBEDDING)
-  return chat.length > 0 && !chat.includes(LARGER)
+  const { largerModel, ownModel } = largerIn(text)
+  return largerModel && ownModel === 'small'
 }
 
 /**

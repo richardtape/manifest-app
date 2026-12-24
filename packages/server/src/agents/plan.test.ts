@@ -1026,7 +1026,11 @@ describe('a larger AI model (Rich, 2026-12-23)', () => {
   })
 
   it('a change says it has none in "nothing" when that is all they ask, and in "assumed" when they ask for more besides; a first plan, which has no such field, in "assumed"', () => {
-    expect(LARGER_AI_CHANGE).toMatch(/^If they ask for a larger AI model, it is a change/)
+    // Whether there is one is told to it, of the app itself: never for it to judge by what the app keeps.
+    expect(LARGER_AI_CHANGE).toMatch(
+      /^If they ask for a larger AI model, go by what you are told/,
+    )
+    expect(CHANGE_PROMPT).not.toMatch(/health|government ID|financial/i)
     const ends =
       'say why, in plain words: in "nothing" if that is all they ask for, in "assumed" if they ask for more besides.'
     expect(LARGER_AI_CHANGE.endsWith(ends)).toBe(true)

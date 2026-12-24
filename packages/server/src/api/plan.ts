@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { changedPlanMarkdown, dayOf, settledOf, writeChange } from '../agents/change.js'
+import { largerIn } from '../agents/larger.js'
 import {
   NO_PIECES,
   planMarkdown,
@@ -233,6 +234,28 @@ export function registerPlan(
       console.warn(
         `We planned a change without what its draft printed: ${refusal.message}${refusal.requestId === null ? '' : `, request ${refusal.requestId}`}`,
         // Ours, not the platform's: its stack too.
+        ...(error instanceof PlatformRefusal ? [] : [error]),
+      )
+      return null
+    }
+  }
+
+  /** The app's manifest.yaml, for its planner; a read that fails is planned without it, as `printedFor`'s is. */
+  async function manifestFor(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+    commitSha: string,
+  ) {
+    try {
+      return await asked(conversation, () =>
+        authoring.readManifest(token, projectId, commitSha),
+      )
+    } catch (error) {
+      if (error instanceof Refused) throw error
+      const refusal = refusalFrom(error)
+      console.warn(
+        `We planned a change without its manifest.yaml, so with no larger model: ${refusal.message}${refusal.requestId === null ? '' : `, request ${refusal.requestId}`}`,
         ...(error instanceof PlatformRefusal ? [] : [error]),
       )
       return null
@@ -552,6 +575,11 @@ export function registerPlan(
           piece.kind === 'change'
             ? await printedFor(conversation, token, project.id)
             : null
+        // Theirs alone too: a fix of ours is asked for no larger model.
+        const larger =
+          piece.kind === 'change'
+            ? largerIn(await manifestFor(conversation, token, project.id, commitSha))
+            : {}
         // Their change alone: a fix of ours never alters what they agreed the app does.
         const list =
           piece.kind === 'change'
@@ -573,6 +601,7 @@ export function registerPlan(
             ...(typeof signIn === 'boolean' ? { studentsSignIn: signIn } : {}),
             knowledge: knowledgePack,
             signin,
+            ...larger,
             pieces,
             wantsDetail: detailed,
             ...(piece.kind === 'fix' ? { fix: true as const } : {}),
