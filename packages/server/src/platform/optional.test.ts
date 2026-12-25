@@ -175,7 +175,10 @@ describe('installedIn: the guides of the pieces every new app has (Task 8)', () 
       const at = (version: string) => ({
         dependencies: { 'ubc-web-components': version },
       })
-      expect(piecesOf(pieces, at('0.3.0'))).toEqual(pieces)
+      for (const alike of ['0.3.0', '0.3.1', '0.3.12'])
+        expect(piecesOf(pieces, at(alike)), alike).toEqual(pieces)
+      expect(piecesOf(pieces, at('0.3.0-rc.1'))).toEqual(COMPONENTS)
+      expect(piecesOf(pieces, at('0.30.0'))).toEqual(COMPONENTS)
       expect(piecesOf(pieces, at('0.2.0'))).toEqual(COMPONENTS)
       expect(piecesOf(pieces, at('0.1.0-rc.1'))).toEqual(COMPONENTS)
     })

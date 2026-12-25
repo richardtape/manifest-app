@@ -11,7 +11,7 @@ export interface Guided {
    */
   builder?: true
   /**
-   * EXTRAS.md's: the version of the package that it tells of. An app made earlier stays on its own, and would
+   * EXTRAS.md's: the version of the package that it tells of (`isAlike`). An app made earlier stays on its own, and would
    * be told of things it does not have.
    */
   version?: string
@@ -249,6 +249,15 @@ export const forPlanner = (pieces: Guided[]) => pieces.filter(({ builder }) => !
 export const withAll = (pack: string, pieces: Guided[]) =>
   [pack, ...pieces.map(({ path, guide }) => `## ${path}\n\n${guide}`)].join('\n\n')
 
+/**
+ * Whether a guide to one version holds for the other: only their last number may differ, for that one moves with
+ * a mended fault, and the one before it with something new. A candidate (`-rc.1`) is like itself alone.
+ */
+function isAlike(one: string, other: string | undefined): boolean {
+  const line = (version: string) => /^(\d+\.\d+)\.\d+$/.exec(version)?.[1] ?? version
+  return other !== undefined && line(one) === line(other)
+}
+
 /** The guides of the pieces this app has, at the version it has. */
 export function piecesOf(pieces: Guided[], packageJson: unknown): Guided[] {
   const has = packagesOf(packageJson)
@@ -256,7 +265,7 @@ export function piecesOf(pieces: Guided[], packageJson: unknown): Guided[] {
     const its = packageOfPiece(name)
     return (
       has.includes(its) &&
-      (version === undefined || version === versionOf(packageJson, its))
+      (version === undefined || isAlike(version, versionOf(packageJson, its)))
     )
   })
 }
