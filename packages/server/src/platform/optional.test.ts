@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   filesOf,
+  forPlanner,
   installedIn,
   optionalIn,
   packagesOf,
+  piecesOf,
   stateOf,
   stateOfText,
   withGuides,
@@ -141,6 +143,42 @@ describe('installedIn: the guides of the pieces every new app has (Task 8)', () 
       ...COMPONENTS,
       SIGNIN,
     ])
+  })
+
+  describe('a third one, of what few apps need', () => {
+    const extras = { path: 'pieces/components/EXTRAS.md', content: '# Extras\n' }
+    const optional = (version?: string) => ({
+      path: 'optional/live/package.json',
+      content: JSON.stringify({
+        dependencies: version === undefined ? {} : { 'ubc-web-components': version },
+      }),
+    })
+    const EXTRAS = {
+      name: 'components',
+      path: extras.path,
+      guide: '# Extras',
+      builder: true,
+      version: '0.3.0',
+    }
+
+    it('comes last, for the builder alone, with the version that a new app has', () => {
+      const pieces = installedIn([optional('0.3.0'), extras, ...COMPONENTS_FILES])
+      expect(pieces).toEqual([...COMPONENTS, EXTRAS])
+      expect(forPlanner(pieces)).toEqual([COMPONENTS[0]])
+    })
+    it('is left out when no version is known', () => {
+      expect(installedIn([optional(), extras, ...COMPONENTS_FILES])).toEqual(COMPONENTS)
+      expect(installedIn([extras, ...COMPONENTS_FILES])).toEqual(COMPONENTS)
+    })
+    it('goes to an app of that version, and to none made earlier, which has the other two', () => {
+      const pieces = [...COMPONENTS, EXTRAS] as typeof COMPONENTS
+      const at = (version: string) => ({
+        dependencies: { 'ubc-web-components': version },
+      })
+      expect(piecesOf(pieces, at('0.3.0'))).toEqual(pieces)
+      expect(piecesOf(pieces, at('0.2.0'))).toEqual(COMPONENTS)
+      expect(piecesOf(pieces, at('0.1.0-rc.1'))).toEqual(COMPONENTS)
+    })
   })
 
   it('no second guide without a first: what it goes on from is not there', () => {

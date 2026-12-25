@@ -3,13 +3,18 @@ export interface Guided {
   name: string
   /** Where the pack has it, as the pack's own text points to it. */
   path: string
-  /** SKILL.md without its front matter, as the lead reads it; or GUIDE.md, whole. */
+  /** SKILL.md without its front matter, as the lead reads it; or GUIDE.md or EXTRAS.md, whole. */
   guide: string
   /**
-   * GUIDE.md: how to use the piece, setting by setting. For whoever builds, never the planner, which
-   * says what an app does and not how its pages are put together.
+   * GUIDE.md: how to use the piece, setting by setting; EXTRAS.md: what few apps need of it. For whoever builds,
+   * never the planner, which says what an app does and not how its pages are put together.
    */
   builder?: true
+  /**
+   * EXTRAS.md's: the version of the package that it tells of. An app made earlier stays on its own, and would
+   * be told of things it does not have.
+   */
+  version?: string
 }
 
 /**
@@ -32,8 +37,8 @@ export const LOCK_FILE = 'package-lock.json'
 const FOLDER = 'optional/'
 
 /**
- * THE PIECES EVERY NEW APP HAS (Task 8): the platform serves the guide of each here, a second one for a
- * piece that needs it, and no more.
+ * THE PIECES EVERY NEW APP HAS (Task 8): the platform serves the guide of each here, a second and a third one
+ * for a piece that needs them, and no more.
  */
 const INSTALLED = /^pieces\/([^/]+)\/SKILL\.md$/
 
@@ -124,6 +129,16 @@ function pieceFrom(folder: string, files: Map<string, string>): Optional | null 
 export const isPiece = (path: string) =>
   path.startsWith(FOLDER) || path.startsWith('pieces/')
 
+/** The version of a package that a new app has: by the package.json of any optional piece, which is the blueprint's. */
+function versionIn(files: { path: string; content: string }[], name: string) {
+  for (const { path, content } of files) {
+    if (!path.startsWith(FOLDER) || !path.endsWith(`/${PACKAGE_FILE}`)) continue
+    const version = versionOf(parsed(content), name)
+    if (version !== undefined) return version
+  }
+  return undefined
+}
+
 /** The guides of the pieces every new app has. One we cannot read is left out, and said by its name alone. */
 export const installedIn = (files: { path: string; content: string }[]): Guided[] =>
   files.flatMap(({ path, content }) => {
@@ -131,11 +146,19 @@ export const installedIn = (files: { path: string; content: string }[]): Guided[
     if (name === undefined) return []
     const guide = skillOf(content)?.guide
     if (guide !== undefined) {
-      const second = `pieces/${name}/GUIDE.md`
-      const more = files.find((file) => file.path === second)?.content.trim()
+      const more = (file: string) => {
+        const its = `pieces/${name}/${file}`
+        const text = files.find((one) => one.path === its)?.content.trim()
+        return text ? [{ name, path: its, guide: text, builder: true as const }] : []
+      }
+      const version = versionIn(files, packageOfPiece(name))
       return [
         { name, path, guide },
-        ...(more ? [{ name, path: second, guide: more, builder: true as const }] : []),
+        ...more('GUIDE.md'),
+        // With no version known, nobody could say which apps it is true of.
+        ...(version === undefined
+          ? []
+          : more('EXTRAS.md').map((one) => ({ ...one, version }))),
       ]
     }
     console.warn(`An installed piece's guide cannot be read, and is left out: ${name}`)
@@ -163,6 +186,12 @@ export function optionalIn(files: { path: string; content: string }[]): Optional
 export function packagesOf(packageJson: unknown): string[] {
   const dependencies = isData(packageJson) ? packageJson['dependencies'] : null
   return isData(dependencies) ? Object.keys(dependencies) : []
+}
+
+const versionOf = (packageJson: unknown, name: string): string | undefined => {
+  const dependencies = isData(packageJson) ? packageJson['dependencies'] : null
+  const version = isData(dependencies) ? dependencies[name] : undefined
+  return typeof version === 'string' ? version : undefined
 }
 
 /** package.json, from its text; null for none, or not JSON. */
@@ -220,10 +249,16 @@ export const forPlanner = (pieces: Guided[]) => pieces.filter(({ builder }) => !
 export const withAll = (pack: string, pieces: Guided[]) =>
   [pack, ...pieces.map(({ path, guide }) => `## ${path}\n\n${guide}`)].join('\n\n')
 
-/** The guides of the pieces this app has. */
+/** The guides of the pieces this app has, at the version it has. */
 export function piecesOf(pieces: Guided[], packageJson: unknown): Guided[] {
   const has = packagesOf(packageJson)
-  return pieces.filter(({ name }) => has.includes(packageOfPiece(name)))
+  return pieces.filter(({ name, version }) => {
+    const its = packageOfPiece(name)
+    return (
+      has.includes(its) &&
+      (version === undefined || version === versionOf(packageJson, its))
+    )
+  })
 }
 
 /** The knowledge pack as an app's builder reads it: then the guide of each piece this app has. */

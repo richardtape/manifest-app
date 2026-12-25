@@ -257,6 +257,22 @@ describe('the guides, as pi’s skills', () => {
     expect(files[1]!.bytes.toString()).toContain('GUIDE.md, beside this file')
     expect(files[2]!.bytes.toString()).toBe('Each setting.\n')
   })
+  it('a third file only for an app of its version, and the first says when to read it', () => {
+    const extras = {
+      name: 'components',
+      path: 'pieces/components/EXTRAS.md',
+      guide: 'A chat.',
+      builder: true as const,
+    }
+    const those = (version: string) =>
+      guideFiles({ pack: '', pieces: [...pieces, { ...extras, version }] }, packageJson)
+    const [first, , third] = those('1.0.0')
+    expect(first!.bytes.toString()).toMatch(/EXTRAS\.md, beside it, .*only when/)
+    expect(third!.path).toMatch(/\/piece-components\/EXTRAS\.md$/)
+    expect(third!.bytes.toString()).toBe('A chat.\n')
+    expect(those('1.1.0')).toHaveLength(2)
+    expect(those('1.1.0')[0]!.bytes.toString()).not.toContain('EXTRAS.md')
+  })
   it('the same app gives the same, since it stands in what is sent each time', () => {
     expect(
       guideFiles({ pack: '## AGENTS.md\n\nThe stack.', pieces }, packageJson),

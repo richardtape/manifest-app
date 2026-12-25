@@ -1,3 +1,4 @@
+import { posix } from 'node:path'
 import { packageOfPiece, piecesOf } from '../../platform/optional.js'
 import type { Job } from '../builder.js'
 import { PI } from './paths.js'
@@ -37,10 +38,11 @@ export function guideFiles(
   const its = piecesOf(pieces, packageJson).filter(
     ({ name }) => A_NAME.test(name) && name.length <= 50,
   )
-  for (const { name, guide, builder } of its) {
+  for (const { name, path, guide, builder } of its) {
     const folder = `piece-${name}`
-    const second = its.some((one) => one.name === name && one.builder === true)
-    if (builder === true) put(folder, 'GUIDE.md', `${guide.trim()}\n`)
+    const has = (file: string) =>
+      its.some((one) => one.name === name && one.path.endsWith(`/${file}`))
+    if (builder === true) put(folder, posix.basename(path), `${guide.trim()}\n`)
     else
       put(
         folder,
@@ -48,9 +50,19 @@ export function guideFiles(
         skill(
           folder,
           `How to use ${packageOfPiece(name)}, which this app has installed. Read it before using or changing anything it does.`,
-          second
-            ? `${guide.trim()}\n\nGUIDE.md, beside this file, says how to use it, setting by setting: read it too.`
-            : guide,
+          [
+            guide.trim(),
+            ...(has('GUIDE.md')
+              ? [
+                  'GUIDE.md, beside this file, says how to use it, setting by setting: read it too.',
+                ]
+              : []),
+            ...(has('EXTRAS.md')
+              ? [
+                  'EXTRAS.md, beside it, has what few apps need: read it only when this one does.',
+                ]
+              : []),
+          ].join('\n\n'),
         ),
       )
   }
