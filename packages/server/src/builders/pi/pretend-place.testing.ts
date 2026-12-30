@@ -88,7 +88,7 @@ export function pretendPlace(turns: Step[][] = []) {
     for (const [there, here] of [
       ['/job/', its.job],
       ['/workspace/', its.app],
-      ['/home/agent/sessions/', its.sessions],
+      ['/sessions/', its.sessions],
       ['/home/agent/.pi/agent/', join(its.folder, 'pi')],
     ] as const)
       if (path.startsWith(there)) return join(here, path.slice(there.length))

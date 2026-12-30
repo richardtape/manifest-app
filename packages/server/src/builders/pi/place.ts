@@ -23,9 +23,10 @@ import {
 } from './containers.js'
 import { dockerCommand, MOST_WHY, type Docker } from './docker.js'
 import { heardFrom } from './heard.js'
+import { TODAY } from './kit/room.env.mjs'
 import { kitHere } from './kit-hash.mjs'
 import { linesOf } from './lines.js'
-import { JOB, KIT, PI, WORKSPACE } from './paths.js'
+import { JOB, KIT, PI, ROOM, SESSIONS, WORKSPACE } from './paths.js'
 import { program } from './programs.js'
 import { forTheRecord } from './reports.js'
 import type { Pipe } from './rpc.js'
@@ -46,7 +47,7 @@ export interface Place {
   /**
    * Makes the run's containers, or starts those it has, and gives the proxy this key: call it at each `go`.
    * What ran there before is stopped first, pi and the app under trial too.
-   * - `new`: nothing of the run was there, or only a part. Give it the app: `workspace(…).begin`.
+   * - `new`: nothing of the run was there, or nothing we could go on in. Give it the app: `workspace(…).begin`.
    * - `as-it-was`: its files, pi's conversations and the database are as they were left. Were the database's
    *   container gone, an empty one is made, and our log says so.
    * - `stopped`: `stopped()` said true while it waited for one of the two places, or as it was made. It has
@@ -185,24 +186,53 @@ export function dockerPlace({
 
   /**
    * Starts the run's own agent again: its id, and its database's. Null: none was ever whole. One made from another kit
-   * than `ours` is gone on with, since pi's work is in it, and its conversations.
+   * than `ours` is gone on with, since pi's work is in it, and its conversations; but not one that the kit of now
+   * could not work in.
    */
   async function woken(run: string, ours: string) {
     const all = await standing(run)
     const idOf = (part: Part) => all.find(({ name }) => name === nameOf(run, part))?.id
     const agent = idOf('agent')
     if (agent !== undefined) {
-      if (all.some(({ id, kit }) => id === agent && kit !== ours))
-        log(`pi's place: ${run} goes on in containers made from another kit`)
       await halt(run, all)
       await must('starting it again', ['start', agent])
       const is = (await must('looking whether it is whole', isWholeArgs(run))).trim()
-      if (is === 'whole') return { agent, mongo: idOf('mongo') }
+      if (is === 'whole') {
+        if (all.some(({ id, kit }) => id === agent && kit !== ours))
+          log(`pi's place: ${run} goes on in containers made from another kit`)
+        return { agent, mongo: idOf('mongo') }
+      }
+      if (is === 'before')
+        log(
+          `pi's place: ${run} has containers of an older kit, with no ${SESSIONS}: they are made anew, and what pi had not saved goes`,
+        )
       // Only a plain no lets go of what pi made.
-      if (is !== 'part') throw new Error('pi’s place does not say whether it is whole')
+      else if (is !== 'part')
+        throw new Error('pi’s place does not say whether it is whole')
     }
     if (all.length > 0) await remove(run)
     return null
+  }
+
+  /** Files into one folder of the agent's, by its id. */
+  const putIn = (
+    agent: string,
+    folder: string,
+    files: { path: string; bytes: Buffer }[],
+  ) => {
+    const lines = files.map(({ path, bytes }) =>
+      JSON.stringify({ path, bytes: bytes.toString('base64') }),
+    )
+    // Root only where pi can have left no link to lead it elsewhere.
+    const user = folder === JOB ? 'root' : USER
+    return must(
+      'putting files in',
+      [
+        ...['exec', '-i', '--user', user, '-w', '/', agent],
+        ...['node', `${KIT}/files.mjs`, 'put', folder],
+      ],
+      { input: `${lines.join('\n')}\n{"end":${files.length}}\n`, within: 120_000 },
+    )
   }
 
   /**
@@ -267,6 +297,7 @@ export function dockerPlace({
           : 'starting the proxy and the database',
         ready,
       )
+    await putIn(agent, JOB, [{ path: ROOM, bytes: Buffer.from(JSON.stringify(TODAY)) }])
     await must('making pi’s own folder afresh', freshArgs(run))
     goOn()
     if (again === null) await must('marking it as whole', nowWholeArgs(run))
@@ -313,20 +344,7 @@ export function dockerPlace({
       const agent = agentOf(run)
       for (const folder of [JOB, WORKSPACE, PI]) {
         const its = going.filter((one) => one.folder === folder)
-        if (its.length === 0) continue
-        const lines = its.map(({ path, bytes }) =>
-          JSON.stringify({ path, bytes: bytes.toString('base64') }),
-        )
-        // Root only where pi can have left no link to lead it elsewhere.
-        const user = folder === JOB ? 'root' : USER
-        await must(
-          'putting files in',
-          [
-            ...['exec', '-i', '--user', user, '-w', '/', agent],
-            ...['node', `${KIT}/files.mjs`, 'put', folder],
-          ],
-          { input: `${lines.join('\n')}\n{"end":${its.length}}\n`, within: 120_000 },
-        )
+        if (its.length > 0) await putIn(agent, folder, its)
       }
     },
 

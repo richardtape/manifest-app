@@ -192,7 +192,7 @@ async function handle(line) {
   } else if (type === 'get_state')
     ok({
       sessionId: 'pretend',
-      sessionFile: `/home/agent/sessions/${conversation}`,
+      sessionFile: `/sessions/${conversation}`,
       isStreaming: active,
       isCompacting: false,
     })

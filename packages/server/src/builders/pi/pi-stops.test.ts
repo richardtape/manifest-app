@@ -93,7 +93,7 @@ describe('Carry on', () => {
     await reaches('done')
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(its.prompts()[1]).toMatch(/Go on from where we were, on the app as it is now/)
     expect(its.prompts()[1]).not.toContain('brief.md')
@@ -116,7 +116,7 @@ describe('Carry on', () => {
     await after.reaches('done')
     expect(round.its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(round.its.prompts()).toHaveLength(2)
     expect(round.its.prompts()[1]).toContain('Go on from where we were')
@@ -171,8 +171,7 @@ describe('Carry on', () => {
     )
     stop()
     await reaches('stopped')
-    for (const one of its.conversations(run()))
-      its.remove(run(), `/home/agent/sessions/${one}`)
+    for (const one of its.conversations(run())) its.remove(run(), `/sessions/${one}`)
     files['public/weeks.html'] = 'theirs\n'
     head = 'ab'.padEnd(40, '0')
     carryOn()
@@ -203,7 +202,7 @@ describe('Carry on', () => {
       stop()
       await reaches('stopped')
       for (const one of its.conversations(run())) {
-        const path = `/home/agent/sessions/${one}`
+        const path = `/sessions/${one}`
         if (left === null) its.remove(run(), path)
         else its.write(run(), path, left)
       }
@@ -301,7 +300,7 @@ describe('a secret', () => {
     )
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(h.store.latestRun(id)?.detail?.heard).toBe(1)
   })

@@ -1,6 +1,6 @@
 import { DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
-import { JOB, KIT, WORKSPACE } from './paths.js'
+import { JOB, KIT, SESSIONS, WORKSPACE } from './paths.js'
 
 /**
  * WHAT pi's CONTAINERS ARE STARTED WITH: the arguments alone, for place.ts and what it is made of. No folder of the
@@ -51,7 +51,9 @@ export const agentArgs = (run: string, owner: string, image: string) => [
   ...volume(run, owner, WORKSPACE),
   // About 20 open pages of Chromium fill 512 processes, and then pi's shell can start nothing.
   ...['--memory', '4g', '--memory-swap', '4g', '--cpus', '2', '--pids-limit', '1024'],
-  ...[...SAFE, '--user', USER, image, 'sleep', 'infinity'],
+  ...[...SAFE, '--user', USER],
+  // For every program in there. The image has none of its own: it is not the same in each place (kit/in-room).
+  ...['-e', `NPM_CONFIG_REGISTRY=${MIRROR}`, image, 'sleep', 'infinity'],
 ]
 
 /** Closes the private network to pi's user (kit/closed-network). `laptop`: the laptop's own addresses. */
@@ -111,14 +113,17 @@ export function gatewayOf(baseUrl: string): string {
 const inAgent = (run: string, user: string, ...command: string[]) => [
   ...['exec', '--user', user, '-w', '/', nameOf(run, 'agent'), ...command],
 ]
-/** It says which in words: an exit code of 1 may be Docker's own, of a command that never ran. */
+/**
+ * It says which in words: an exit code of 1 may be Docker's own, of a command that never ran. `before`: whole, but from
+ * when pi's conversations were in its home, where the kit of now does not look.
+ */
 export const isWholeArgs = (run: string) =>
   inAgent(
     run,
     USER,
     'sh',
     '-c',
-    `if [ -e ${WHOLE} ]; then echo whole; else echo part; fi`,
+    `if ! [ -e ${WHOLE} ]; then echo part; elif [ -d ${SESSIONS} ]; then echo whole; else echo before; fi`,
   )
 export const nowWholeArgs = (run: string) => inAgent(run, 'root', 'touch', WHOLE)
 

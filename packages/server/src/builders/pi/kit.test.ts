@@ -17,9 +17,7 @@ import { EMBEDDING, LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
 import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { writeRefused } from './kit/agent/lib/guarding.js'
 import { LIMITS } from './kit/agent/lib/progress.js'
-import { PORTS } from './kit/proxy.mjs'
 import { BUILDING } from './kit/proxy-models.mjs'
-import { MIRROR } from './kit/mirror.mjs'
 import { KIT_FILES } from './kit-hash.mjs'
 
 const KIT = fileURLToPath(new URL('./kit/', import.meta.url))
@@ -55,6 +53,18 @@ describe('the kit’s own files', () => {
   )
 })
 
+it('where things are is in one file of the kit, since a room of the platform’s has them elsewhere', () => {
+  // proxy.mjs has a gateway for when it is told none. Our server always tells it, and no room of the platform's runs it.
+  const besides = ['proxy.mjs']
+  const its = files.filter((file) =>
+    /(?:127\.0\.0\.1|localhost):(?:4100|4101|27017)|host\.docker\.internal:(?:7106|7108)|\/\/door:/.test(
+      read(file),
+    ),
+  )
+  expect(its).toEqual([...besides, 'room.env.mjs'])
+  expect(JSON.stringify(json('agent/models.json'))).not.toMatch(/https?:/)
+})
+
 describe('the image', () => {
   const lines = read('Dockerfile')
     .replaceAll('\\\n', ' ')
@@ -88,15 +98,24 @@ describe('the image', () => {
     expect(text).not.toMatch(/\b(?:curl|wget|git clone|npx)\s+\S*http|^ADD\b/m)
     expect(
       [...text.matchAll(/https?:\/\/[^\s"']+/g)].map(([address]) => address),
-    ).toEqual(['https://registry.npmjs.org/', 'http://host.docker.internal:7108/'])
+    ).toEqual(['https://registry.npmjs.org/'])
   })
 
-  it('has pi install from the mirror, as a build does: exact versions, and no install scripts', () => {
-    expect(text).toContain('NPM_CONFIG_REGISTRY=http://host.docker.internal:7108/')
-    // What the lockfile's addresses are put back from.
-    expect(text).toContain(`NPM_CONFIG_REGISTRY=${MIRROR} `)
+  it('has pi install as a build does: exact versions, and no install scripts', () => {
+    // From where is the room's to say, and npm heeds no file against a variable.
+    expect(text).not.toContain('NPM_CONFIG_REGISTRY')
     expect(text).toContain('NPM_CONFIG_SAVE_EXACT=true')
     expect(text).toContain('NPM_CONFIG_IGNORE_SCRIPTS=true')
+  })
+
+  it('is as a room of the platform’s needs it: a tar, pi’s user by its number, and no volume of its own', () => {
+    expect(text).toMatch(/apk add [^&]*\btar\b/)
+    expect(text).toContain('adduser -u 1001')
+    expect(text).toMatch(/chown -R agent:agent [^&]*\/sessions\b/)
+    expect(text).not.toMatch(/^VOLUME/m)
+    expect(lines.filter((line) => line.startsWith('CMD'))).toEqual([
+      'CMD ["/opt/manifest-pi/start-room"]',
+    ])
   })
 
   it('is not root’s, and copies in every file of the kit', () => {
@@ -111,15 +130,13 @@ describe('the image', () => {
 describe('what pi is set to', () => {
   it('one model to build with, by the ordinary route, through the proxy, with no key', () => {
     const { providers } = json('agent/models.json') as {
-      providers: Record<
-        string,
-        { baseUrl: string; api: string; apiKey: string; models: { id: string }[] }
-      >
+      providers: Record<string, { api: string; apiKey: string; models: { id: string }[] }>
     }
     expect(Object.keys(providers)).toEqual(['manifest'])
     const its = providers['manifest']!
     expect(its.api).toBe('openai-completions')
-    expect(its.baseUrl).toBe(`http://127.0.0.1:${PORTS.pi}/v1`)
+    // Where it is, fresh.mjs writes: the room says.
+    expect(its).not.toHaveProperty('baseUrl')
     expect(its.models.map(({ id }) => id)).toEqual(['default-chat-large'])
     expect(BUILDING).toEqual(['default-chat-large'])
     expect(its.apiKey).toBe('the-proxy-holds-the-key')

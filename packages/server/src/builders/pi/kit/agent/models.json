@@ -1,7 +1,6 @@
 {
   "providers": {
     "manifest": {
-      "baseUrl": "http://127.0.0.1:4100/v1",
       "api": "openai-completions",
       "apiKey": "the-proxy-holds-the-key",
       "models": [

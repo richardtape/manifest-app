@@ -254,7 +254,7 @@ describe('a program, both ways', () => {
         '--no-approve',
         '-nc',
         '--session-dir',
-        '/home/agent/sessions',
+        '/sessions',
       ])
     const on = {
       say: () => null,
@@ -262,9 +262,9 @@ describe('a program, both ways', () => {
       busy: () => undefined,
     }
     const first = pi()
-    expect(await talk(first, on).session()).toContain('/home/agent/sessions')
+    expect(await talk(first, on).session()).toContain('/sessions')
     const second = pi()
-    expect(await talk(second, on).session()).toContain('/home/agent/sessions')
+    expect(await talk(second, on).session()).toContain('/sessions')
     // The old one was ended, though nobody closed its pipe.
     expect(await first.closed).not.toBe(0)
     second.end()
@@ -278,7 +278,7 @@ describe('many legs', () => {
     const got = await sh(
       place,
       id,
-      `echo {} > package.json && npm install mongodb@7.0.0 --save-exact >/dev/null 2>&1; echo $?; echo '{"type":"session","id":"one"}' > /home/agent/sessions/kept.jsonl`,
+      `echo {} > package.json && npm install mongodb@7.0.0 --save-exact >/dev/null 2>&1; echo $?; echo '{"type":"session","id":"one"}' > /sessions/kept.jsonl`,
     )
     expect(got.lines).toEqual(['0'])
     const program = (work: string) => [
@@ -317,8 +317,7 @@ describe('many legs', () => {
     // Five stops, each in the middle of its writing, and not one that our log takes for an unclean end.
     expect(log.slice(before)).toEqual([])
     expect(
-      (await sh(place, id, 'cat /home/agent/sessions/kept.jsonl; ls package-lock.json'))
-        .lines,
+      (await sh(place, id, 'cat /sessions/kept.jsonl; ls package-lock.json')).lines,
     ).toEqual(['{"type":"session","id":"one"}', 'package-lock.json'])
     await sh(place, id, ask)
     expect(gateway.asked.at(-1)!.key).toBe('Bearer another-key-5')
@@ -355,12 +354,12 @@ describe('many legs', () => {
       const seen = await sh(
         place,
         id,
-        'cat work.js; ls ~/.pi/agent/settings.json ~/sessions/kept.jsonl; rm -f ~/.curlrc',
+        'cat work.js; ls ~/.pi/agent/settings.json /sessions/kept.jsonl; rm -f ~/.curlrc',
       )
       expect(seen.lines).toEqual([
         'work',
         '/home/agent/.pi/agent/settings.json',
-        '/home/agent/sessions/kept.jsonl',
+        '/sessions/kept.jsonl',
       ])
     },
     30_000,
@@ -534,6 +533,24 @@ describe('the end of a run', () => {
     expect([...after].some((name) => name.startsWith(`mfa-pi-${id}-`))).toBe(false)
   }, 60_000)
 })
+
+it('one from before pi’s conversations had a folder of their own is made anew, and our log says so', async () => {
+  const run = aRun()
+  const older = testPlace()
+  const given = { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false }
+  try {
+    expect(await older.place.up(run, given)).toBe('new')
+    await sh(older.place, run, 'echo work > work.js; rm -rf /sessions/* /sessions/.[!.]*')
+    await docker('exec', '--user', 'root', `mfa-pi-${run}-agent`, 'rmdir', '/sessions')
+    expect(await older.place.up(run, given)).toBe('new')
+    expect(older.log).toEqual([expect.stringMatching(/made anew/)])
+    expect((await sh(older.place, run, 'ls; ls -d /sessions')).lines).toEqual([
+      '/sessions',
+    ])
+  } finally {
+    await older.place.down(run)
+  }
+}, 60_000)
 
 it('what another server of ours has is left alone by this one: its containers and its volumes', async () => {
   const run = aRun()

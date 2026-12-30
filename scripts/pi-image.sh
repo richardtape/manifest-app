@@ -33,3 +33,5 @@ docker tag "$IMAGE" "$PLAIN"
 MONGO=$(grep -o "mongodb/[^']*@sha256:[0-9a-f]*" "$KIT/../images.ts")
 docker image inspect "$MONGO" >/dev/null 2>&1 || docker pull "$MONGO"
 echo "$IMAGE is ready, and is $PLAIN too"
+# The platform's rooms allow an image by its digest alone, which is no address: a line for its .env.
+echo "For the platform's rooms: MANIFEST_ROOM_IMAGES=agent=$(docker image inspect --format '{{.Id}}' "$IMAGE")"
