@@ -16,7 +16,7 @@ manifest's `6c9949a` and the entries after it). The platform: **A1 EXECUTED** (R
 bullets below); **W5 re-scoped by Rich as his 12:00 demo's preparation** (a walk on 7100 in edge mode, nothing committed; its findings went to
 W8); **W8 DONE** (the lead's change-round loop, the stall guard for a model that thinks unseen, plans on the capable model, *Something else*;
 merged at `bee8c9e`, proved on 7100 on luna and sol, `fdc66e8`); **F7 sittings 1–3 DONE** (their agent's work on our server, `87f75e2`; their agents on the
-page, `2d0becf`; the presets and the powers line, the third run's F7-3, merged at `86cae81`); **F7's sittings 4–7 wait on BP's plan** (4 after BP's sitting 4). **The contract is `1.10.0`** (B's Task 5, `2258937e`; 79 operations, 149 codes). Our server on 7105 rests in **mock mode** from the main
+page, `2d0becf`; the presets and the powers line, the third run's F7-3, merged at `86cae81`); **F7's sittings 4–7 wait on BP's plan** (4 after BP's sitting 4). **The contract is `1.11.0`** since 2026-12-30 (agents' rooms, manifest `9f7bf17a`: additive, and every test here passed on it unchanged, 7,191), and before it `1.10.0` (B's Task 5, `2258937e`; 79 operations, 149 codes). Our server on 7105 rests in **mock mode** from the main
 checkout. **7100: real GitHub**, held by the platform's sittings one at a time, **its tables emptied** by the gentler test tiers' suites (today's
 demo apps' rows gone; their containers cleaned at the third run's GT2); `office-hour-slots`, `topic-choice` and `vote-for-lectures` keep their
 repositories in `Manifest-local-dev`, Rich's to delete. **The third run's front-end jobs:** F7 sitting 3 (**DONE**, `86cae81`), an eleventh minors round (**DONE**, `06f14be`), W5's walk on
