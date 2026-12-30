@@ -75,11 +75,8 @@ async function sockets(
 /** Broken off once it was open for the other end too. No orderly close, whose own timer of 30 seconds would be counted. */
 const breaks = (socket: WebSocket) => socket.send('no line', () => socket.terminate())
 
-/**
- * Every request that is sent from now on, with its body as it was sent. `answer`: in the platform's place, for a file
- * over 3 MB, at which the mock's own check of base64 runs out of stack.
- */
-function sent(answer?: object) {
+/** Every request that is sent from now on, with its body as it was sent. */
+function sent() {
   const all: { method: string; key: string | null; size: number; body: string }[] = []
   const real = globalThis.fetch
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -91,7 +88,7 @@ function sent(answer?: object) {
       size: body.length,
       body: body.toString('utf8'),
     })
-    return answer === undefined ? real(input, init) : Response.json(answer)
+    return real(input, init)
   })
   return all
 }
@@ -247,14 +244,17 @@ describe('files put in a room', () => {
     )
   })
   it('may fill a request to its last byte; one that cannot fit is refused before any is sent', async () => {
-    const { rooms, id } = await open()
-    const requests = sent({ written: 1 })
+    const { rooms, id } = await open(summed)
+    const requests = sent()
     const around = '{"where":"job","files":[{"path":"","base64":""}]}'.length
     // A path that makes up what base64, in fours, leaves over.
     const path = 'p'.repeat(4 + ((MB16 - around) % 4))
     const most = ((MB16 - around - path.length) / 4) * 3
-    await rooms.put(TOKEN, id, 'job', [{ path, bytes: Buffer.alloc(most) }])
+    // The platform takes no byte more than this: were ours the larger limit, it would refuse it.
+    const bytes = Buffer.alloc(most, 7)
+    await rooms.put(TOKEN, id, 'job', [{ path, bytes }])
     expect(requests.map(({ size }) => size)).toEqual([MB16])
+    expect(await inside(rooms, id)).toEqual([`job/${path} ${sum(bytes)}`])
     const small = { path: 'small', bytes: Buffer.from('x') }
     const large = { path, bytes: Buffer.alloc(most + 1) }
     const error = await failure(rooms.put(TOKEN, id, 'job', [small, large]))
