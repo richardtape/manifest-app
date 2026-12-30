@@ -127,8 +127,9 @@ export interface RoundDeps {
 /** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
 export const SETTLE_MS = 60_000
 
-/** Between two tries in line for a room: the platform forgets a place that nobody has asked about for 30 s. */
+/** Between two askings in line for a room, and how long the platform keeps a place that nobody asks about. */
 export const LINE_MS = 5_000
+export const PLACE_MS = 30_000
 
 /**
  * REVIEW FOCUS 5, ON A TIMER TOO (the whole-branch review's I3): a stream open but silent, a

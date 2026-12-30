@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { stateFrame } from '../../api/events.js'
 import { holderOf, waitsOnOthersOf, waitsOnPerson } from '../../api/line-state.js'
-import type { Builder, Desk } from '../../builders/builder.js'
 import { RoomWait } from '../../builders/rooms.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
@@ -14,140 +13,31 @@ import {
   held,
   NEW_TOKEN,
   PROJECT,
-  startedRound,
   TOKEN,
   until,
   untilStatus,
   viewOf,
-  type H,
-  type Options,
 } from '../testing/harness.js'
-import { cleanups } from '../testing/fixtures.js'
-import { pretendRooms } from '../testing/rooms.js'
+import {
+  LINE,
+  ROOMS,
+  waiting,
+  none,
+  away,
+  down,
+  roomBuilder,
+  QUICK,
+  NEVER,
+  begun,
+  problems,
+  rowsOf,
+  waitsIn,
+  shown,
+  pause,
+  WHILE,
+} from '../testing/room-waits.js'
 
-/**
- * THE PERSON WHO WAITS FOR A ROOM. Whole rounds, with a builder that does no more than ask for a room and then write a page:
- * what the platform answers to each asking, and what becomes of the work once there is a room, are each test's.
- */
-
-const LINE = { kind: 'line', place: 2 } as const
-const ROOMS = { kind: 'rooms' } as const
-const waiting = { state: 'waiting', place: 2 } as const
-/** To one asking: a place in the line, a refusal, or a room. */
-type Answer = typeof waiting | Error | 'room' | (() => Promise<unknown>)
-/** With a room: what stops the work, or how long it waits for the model, before the page is saved. Nothing, unless said. */
-type Work = Error | Promise<void>
-
-const ASK = { image: 'agent', agentModel: 'default-chat-large', level: null } as const
-const none = () => new PlatformRefusal('ROOMS_NOT_OFFERED', 503)
-const away = () => new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
-const down = () => new ModelError('MODEL_UNREACHABLE', 401)
-
-/** What pi makes of the answers, without pi. */
-function roomBuilder(work: Work[]): Builder {
-  let n = 0
-  async function go(desk: Desk) {
-    const opened = await desk.rooms().open(ASK)
-    if (opened.state === 'waiting')
-      throw new RoomWait({ kind: 'line', place: opened.place })
-    const its = work[n++]
-    if (its instanceof Error) throw its
-    await its
-    const account = 'One page.'
-    await desk.save([{ op: 'write', path: 'public/a.html', content: '<p>a</p>\n' }], {
-      message: account,
-      line: account,
-      account,
-    })
-    return { kind: 'done', line: account, account, cannot: null, heard: 0 } as const
-  }
-  return {
-    name: 'rooms',
-    limits: { capUsd: 2, durationMinutes: 240 },
-    wantsDetail: false,
-    mayAddPackages: false,
-    open: (_job, desk) => ({
-      async go() {
-        try {
-          return await go(desk)
-        } catch (error) {
-          if (desk.stopped()) return { kind: 'stopped' }
-          if (error instanceof PlatformRefusal && error.code === 'ROOMS_NOT_OFFERED')
-            throw new RoomWait({ kind: 'rooms' })
-          throw error
-        }
-      },
-      forget: () => undefined,
-      agreed: () => undefined,
-      close: async () => undefined,
-    }),
-  }
-}
-
-const QUICK = { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, lineMs: 5 }
-const NEVER = 60_000
-
-/** `answers`: to each asking for a room in turn, the last again and again. */
-async function begun(
-  answers: Answer[],
-  { work = [], ...options }: Partial<Options> & { work?: Work[] } = {},
-) {
-  const opens: { token: string; sessionId: string; key: string }[] = []
-  const platform = pretendRooms((real) => ({
-    async open(token, projectId, ask) {
-      const answer = answers[Math.min(opens.length, answers.length - 1)]!
-      opens.push({ token, sessionId: ask.sessionId, key: ask.key })
-      if (typeof answer === 'function') await answer()
-      if (answer instanceof Error) throw answer
-      if (typeof answer === 'object') return answer
-      return real.open(token, projectId, ask)
-    },
-  }))
-  const round = await startedRound({
-    script: {},
-    builder: roomBuilder(work),
-    rooms: platform.rooms,
-    autoBuild: true,
-    waits: { ...QUICK, againMs: [NEVER] },
-    ...options,
-  })
-  const { h, id, conversation } = round
-  // A try that is under way as the test ends must not find the store closed.
-  cleanups.push(async () => {
-    h.rounds.stop(conversation)
-    await until(
-      () => !h.hub.busy(id),
-      () => h.did,
-    )
-  })
-  const asked = (times: number) =>
-    until(
-      () => opens.length >= times && !h.hub.busy(id),
-      () => ({ opens: opens.length, view: viewOf(h, id) }),
-    )
-  const needs = (kind: string) =>
-    until(
-      () => viewOf(h, id)?.needs?.kind === kind && !h.hub.busy(id),
-      () => viewOf(h, id),
-    )
-  return { ...round, opens, asked, needs, platform }
-}
-
-const problems = (h: H) => JSON.parse(dumpAll(h.file)['problems']!) as { code: string }[]
-const rowsOf = (h: H, id: string) =>
-  h.store
-    .listTrace(h.store.latestRun(id)!.id)
-    .map(({ entry }) => entry as { kind: string })
-const waitsIn = (h: H, id: string) => rowsOf(h, id).filter(({ kind }) => kind === 'wait')
-/** What the page showed, one after another, each once. */
-const shown = (h: H) =>
-  h.frames
-    .flatMap((f) => (f.kind === 'state' && f.round !== null ? [f.round] : []))
-    .map((r) => (r.status === 'needs-you' ? (r.needs?.kind ?? 'nothing') : r.status))
-    .filter((one, i, all) => one !== all[i - 1])
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
-/** Longer than many tries of `QUICK`. */
-const WHILE = 120
+/** THE PERSON WHO WAITS FOR A ROOM: what they are told, and how a wait goes on and ends. Its session: room-session.test.ts. */
 
 describe('in line for a room', () => {
   it('they are told so, with no problem and no press; and it starts by itself once there is a room', async () => {
@@ -358,7 +248,7 @@ describe('a wait for a room is no sign of a model, nor of the platform', () => {
   )
 
   it.each(['as the app is read', 'as a room is asked for'])(
-    'in line, then the platform away %s: we cannot start, and go on trying; never a word of the models',
+    'in line, then the platform away %s, once: it is in line still, and nothing is said',
     async (when) => {
       let failing = true
       const reads = when === 'as the app is read'
@@ -375,10 +265,101 @@ describe('a wait for a room is no sign of a model, nor of the platform', () => {
         },
       )
       await untilStatus(h, id, 'done')
-      expect(shown(h)).toEqual(['working', 'line', 'rooms', 'working', 'done'])
+      expect(shown(h)).toEqual(['working', 'line', 'working', 'done'])
       expect(problems(h)).toEqual([])
+      expect(waitsIn(h, id)).toMatchObject([{ on: 'line', ended: 'room' }])
     },
   )
+
+  it('in line, then the platform away for ten seconds: asked every 5 seconds all the while, and nothing is said', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const { h, id } = await begun([waiting, 'room'], {
+      now: () => new Date(at),
+      tree: (n) => {
+        if (n === 1 || n > 4) return { commitSha: BASE }
+        at += 3_500
+        throw away()
+      },
+    })
+    await untilStatus(h, id, 'done')
+    expect(shown(h)).toEqual(['working', 'line', 'working', 'done'])
+  })
+
+  it('in line, then the platform away for longer than a place is kept: we cannot start; and it is asked ever later', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const { h, id, needs } = await begun([waiting], {
+      now: () => new Date(at),
+      tree: (n) => {
+        if (n === 1) return { commitSha: BASE }
+        at += 11_000
+        throw away()
+      },
+    })
+    await needs('rooms')
+    // 11 and 22 s were in line still; at 33 it is not, and one more try comes soon.
+    await until(
+      () => h.trees() === 5 && !h.hub.busy(id),
+      () => h.trees(),
+    )
+    await pause(WHILE)
+    expect(h.trees()).toBe(5)
+    expect(shown(h)).toEqual(['working', 'line', 'rooms'])
+    expect(problems(h)).toEqual([])
+  })
+
+  it.each([
+    ['soon after a place was given', 0, ['working', 'line', 'working', 'done']],
+    [
+      'when the place was lost',
+      31_000,
+      ['working', 'line', 'rooms', 'line', 'rooms', 'working', 'done'],
+    ],
+  ])(
+    'two lone faults with a place between them, %s: each is tried again soon',
+    async (_, later, says) => {
+      let at = Date.parse('2026-12-30T10:00:00.000Z')
+      const fails = async () => {
+        at += later
+        throw none()
+      }
+      const { h, id } = await begun([waiting, fails, waiting, fails, 'room'], {
+        now: () => new Date(at),
+      })
+      await untilStatus(h, id, 'done')
+      expect(shown(h)).toEqual(says)
+    },
+  )
+
+  it('the 5 seconds are counted from the last asking, and not from the end of a slow try', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const slow = async () => {
+      at += NEVER
+      return waiting
+    }
+    const { h, id } = await begun([slow, 'room'], {
+      waits: { ...QUICK, lineMs: NEVER },
+      now: () => new Date(at),
+    })
+    await untilStatus(h, id, 'done')
+    expect(shown(h)).toEqual(['working', 'line', 'working', 'done'])
+  })
+
+  it('a try that fails at once, long after the last asking, does not bring the next at once', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const { h, asked } = await begun([waiting], {
+      waits: { ...QUICK, lineMs: 40 },
+      now: () => new Date(at),
+      tree: (n) => {
+        if (n > 1) throw away()
+        return { commitSha: BASE }
+      },
+    })
+    await asked(1)
+    at += 10_000
+    await pause(300)
+    expect(h.trees()).toBeGreaterThan(2)
+    expect(h.trees()).toBeLessThan(12)
+  })
 
   it('the platform away before there was any wait: theirs to carry on, as ever', async () => {
     const { h, id, needs, opens } = await begun([away()])
@@ -412,6 +393,25 @@ describe('a wait for a room is no sign of a model, nor of the platform', () => {
     const kept = h.store.latestRun(id)!.detail!.away!
     expect(kept.tries).toBe(2)
     expect(Date.parse(kept.since) - start).toBeLessThan(50)
+  })
+
+  it('a model that is away, then a day in line, then away again: that day is not counted as the models’', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const DAY = 24 * 60 * 60_000
+    const { h, id, asked } = await begun(
+      ['room', waiting, async () => void (at += DAY), 'room'],
+      {
+        work: [down(), down()],
+        waits: { ...QUICK, againMs: [5, NEVER], awayMs: DAY },
+        now: () => new Date(at),
+      },
+    )
+    await asked(3)
+    expect(viewOf(h, id)?.needs).toEqual(MODEL)
+    expect(h.store.latestRun(id)!.detail!.away).toMatchObject({
+      since: new Date(at).toISOString(),
+      tries: 2,
+    })
   })
 
   it('a model that is away: a room at the next try does not end that wait, nor does its silence', async () => {
@@ -597,125 +597,4 @@ describe('the ends of a wait', () => {
       expect(waitsIn(after, id)).toHaveLength(1)
     },
   )
-})
-
-describe('the session of a leg that waits', () => {
-  it.each([
-    ['in line', waiting],
-    ['with none to be had', none()],
-  ])(
-    'near its end is renewed for what is left, and never else (%s)',
-    async (_, answer) => {
-      let at = Date.parse('2026-12-30T10:00:00.000Z')
-      const { h, id, asked, opens } = await begun([answer], {
-        waits: { ...QUICK, againMs: [5] },
-        spent: [0],
-        now: () => new Date(at),
-      })
-      await asked(4)
-      expect(h.sessionStarts).toHaveLength(1)
-      at += 226 * 60_000
-      await until(
-        () => h.sessionStarts.length === 2,
-        () => h.did,
-      )
-      await asked(opens.length + 3)
-      expect(h.sessionStarts.map((s) => s.options)).toEqual([
-        { capUsd: 2, durationMinutes: 240 },
-        { capUsd: 2, durationMinutes: 240 },
-      ])
-      expect(h.ended).toEqual(['session-1'])
-      expect(opens.at(-1)).toMatchObject({ sessionId: 'session-2', key: 'sk-test-key-2' })
-      // Kept, so that a restart can end it; and traced, though a try that waits is not.
-      expect(h.store.latestRun(id)!.sessionIds).toEqual(['session-1', 'session-2'])
-      const traced = rowsOf(h, id) as { operation?: string }[]
-      expect(traced.filter((r) => r.operation === 'startAgentSession')).toHaveLength(2)
-      expect(traced.filter((r) => r.operation === 'endAgentSession')).toHaveLength(1)
-    },
-  )
-
-  it('ended, and its next not started since the platform is away: its end is traced, though the try waits on', async () => {
-    let at = Date.parse('2026-12-30T10:00:00.000Z')
-    const { h, id, asked, opens } = await begun([none()], {
-      waits: { ...QUICK, againMs: [5] },
-      startFails: (n) => (n === 1 ? away() : undefined),
-      now: () => new Date(at),
-    })
-    await asked(2)
-    at += 226 * 60_000
-    await until(
-      () => h.sessionStarts.length === 2,
-      () => h.did,
-    )
-    await asked(opens.length + 1)
-    const traced = rowsOf(h, id) as { operation?: string }[]
-    expect(traced.filter((r) => r.operation === 'endAgentSession')).toHaveLength(1)
-    expect(shown(h)).toEqual(['working', 'rooms'])
-  })
-
-  it('in line, and its next cannot be started for the models: that is the models’ wait', async () => {
-    let at = Date.parse('2026-12-30T10:00:00.000Z')
-    const { h, id, needs } = await begun([waiting], {
-      waits: { ...QUICK, lineMs: 20, againMs: [NEVER] },
-      startFails: (n) => (n === 0 ? undefined : down()),
-      now: () => new Date(at),
-    })
-    await needs('line')
-    at += 226 * 60_000
-    await needs('unreachable')
-    expect(viewOf(h, id)?.needs).toMatchObject({ what: 'model', resumes: true })
-    expect(problems(h)).toHaveLength(1)
-  })
-
-  describe.each(['ROOM_SESSION_INVALID', 'ROOM_KEY_MISMATCH'])(
-    'refused by %s',
-    (code) => {
-      const refused = () => new PlatformRefusal(code, 409)
-
-      it('is ended, and another started for what is left of its cap', async () => {
-        const { h, id, opens } = await begun([refused(), 'room'], { spent: [0.5] })
-        await untilStatus(h, id, 'done')
-        expect(h.sessionStarts.map((s) => s.options)).toEqual([
-          { capUsd: 2, durationMinutes: 240 },
-          { capUsd: 1.5, durationMinutes: 240 },
-        ])
-        expect(opens.map((o) => o.sessionId)).toEqual(['session-1', 'session-2'])
-        expect(problems(h)).toEqual([])
-        expect(shown(h)).toEqual(['working', 'done'])
-      })
-
-      it('twice: said as any refusal, and no third is started; Carry on may try once more', async () => {
-        const { h, id, needs } = await begun([refused()])
-        await needs('refused')
-        expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code })
-        expect(h.sessionStarts).toHaveLength(2)
-        h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
-        await until(
-          () => h.sessionStarts.length === 3 && !h.hub.busy(id),
-          () => h.did,
-        )
-        expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code })
-      })
-
-      it('once, then in line, then again: refused, for no session is started at every try', async () => {
-        const { h, id, needs } = await begun([refused(), waiting, refused()])
-        await needs('refused')
-        expect(h.sessionStarts).toHaveLength(2)
-        expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code })
-      })
-    },
-  )
-
-  it('refused because the platform withdrew our model: they are asked first, as ever', async () => {
-    const { h, id, needs } = await begun(
-      [new PlatformRefusal('ROOM_SESSION_INVALID', 409), 'room'],
-      {
-        endReason: () => 'models_withdrawn',
-        modelsOf: (n) => (n === 0 ? ['default-chat-large'] : ['default-chat-onprem']),
-      },
-    )
-    await needs('withdrawn')
-    expect(h.commits).toEqual([])
-    expect(viewOf(h, id)?.status).toBe('needs-you')
-  })
 })

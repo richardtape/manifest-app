@@ -10,8 +10,9 @@ import type { Level, Place } from './place-is.js'
  * `go`, and said when it has changed. Null, which allows least, is a file that nobody can make a level of.
  *
  * NOTHING HERE ENDS pi's WORK, or holds it up while pi is at it: a level that could not be read or said is looked at
- * again at the next look, and our log has it once a leg. The end of a `go` does wait, at a Stop too, for a level that is
- * being sent: as long as the platform may take to answer, and the run's turn before it (`over`).
+ * again at the next look, and our log has it once a leg, or once for all the tries of a wait for a room. The end of a `go`
+ * does wait, at a Stop too, for a level that is being sent: as long as the platform may take to answer, and the run's turn
+ * before it (`over`).
  */
 const FILE = 'manifest.yaml'
 /** Far more than any manifest.yaml: as the kit has it, for its own reading of the same file. */
@@ -32,12 +33,21 @@ export function levelIn(text: string): Level {
 }
 
 /**
+ * What this leaves for the next leg (`Desk.memory`, which nothing else of pi's uses): the level of the app at a commit,
+ * so that it is not read again; or that it could not be read, and our log has that already.
+ */
+interface Before {
+  saved?: { base: string; level: Level }
+  unread?: true
+}
+
+/**
  * `levelMs`: between two looks. `levelWaitMs`: how long the end of a `go` waits for its last one, not counting a level
  * that is already being sent.
  */
 export function levelsOf(
   place: Place,
-  desk: Pick<Desk, 'run' | 'read'>,
+  desk: Pick<Desk, 'run' | 'read' | 'base' | 'memory' | 'remember'>,
   { levelMs, levelWaitMs }: { levelMs: number; levelWaitMs: number },
 ) {
   const { run } = desk
@@ -46,6 +56,8 @@ export function levelsOf(
   let looking: Promise<void> | null = null
   let telling: Promise<void> = Promise.resolve()
   let isLogged = false
+  /** Of the legs before this: a try in line for a room is a leg, and there may be one every few seconds. */
+  const before = () => (desk.memory() ?? {}) as Before
 
   function failed() {
     if (isLogged) return
@@ -103,14 +115,24 @@ export function levelsOf(
     async forUp(): Promise<{ level?: Level }> {
       if (place.level === undefined) return {}
       await over()
-      const file = await desk.read(FILE).catch(() => {
-        failed()
-        return null
-      })
-      return { level: file !== null && 'content' in file ? levelIn(file.content) : null }
+      const base = desk.base()
+      const { saved, unread } = before()
+      if (saved?.base === base) return { level: saved.level }
+      try {
+        const file = await desk.read(FILE)
+        const level = 'content' in file ? levelIn(file.content) : null
+        desk.remember({ saved: { base, level } } satisfies Before)
+        return { level }
+      } catch {
+        if (unread !== true) failed()
+        desk.remember({ unread: true } satisfies Before)
+        return { level: null }
+      }
     },
     /** It is up, with this. */
     isUp({ level }: { level?: Level }) {
+      // The wait is over, if there was one: another says it again.
+      if (before().unread === true) desk.remember(undefined)
       if (level !== undefined) now = { said: level, at: -Infinity }
     },
     /** While pi works, at each look at it: waits for nothing. */

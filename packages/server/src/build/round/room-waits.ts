@@ -1,10 +1,9 @@
 import { isDeepStrictEqual } from 'node:util'
-import { isRoomWait } from '../../api/round-state.js'
 import type { RoomWait } from '../../builders/rooms.js'
 import { waitFor as againIn } from '../../model/again.js'
 import type { TraceEntry } from '../../runtime/trace.js'
 import type { RunDetail } from '../../store/db.js'
-import { LINE_MS } from '../rounds.js'
+import { LINE_MS, PLACE_MS } from '../rounds.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import type { NeedsThem } from './endings.js'
@@ -42,12 +41,27 @@ export function roomWaits(
     const wait = d.waited ?? null
     if (wait === null) return
     d.waited = null
-    tell(live, waitEntry(wait, deps.now(), ended))
+    const now = deps.now()
+    tell(live, waitEntry(wait, now, ended))
+    // The models had no part in it: of the day that we go on trying them, none of this is counted.
+    if (d.away != null) {
+      const since = Date.parse(d.away.since) + now.getTime() - Date.parse(wait.since)
+      d.away = { ...d.away, since: new Date(since).toISOString() }
+    }
+  }
+
+  function asks(live: Live) {
+    live.askedAt = deps.now().getTime()
+  }
+  function inLine(live: Live) {
+    live.placeAt = live.askedAt
+    live.roomless = 0
   }
 
   /** There is a room. What the page said of the wait goes now, and not at the model's first answer. */
   function hasRoom(live: Live) {
     live.renewed = false
+    live.placeAt = null
     if (!isQuiet(live)) return
     over(live, 'room')
     atWork(live)
@@ -56,14 +70,22 @@ export function roomWaits(
     void refreshCost(live, true)
   }
 
+  /** What they were told of the line, while it is so: the platform keeps a place for a while, whatever we met since. */
+  function placeKept(live: Live): RoomWait['needs'] | null {
+    const { needs } = detail(live)
+    if (!isQuiet(live) || needs?.kind !== 'line' || live.placeAt === null) return null
+    return deps.now().getTime() - live.placeAt < PLACE_MS ? needs : null
+  }
+
   /**
    * Which of the two waits a leg ended in; null for neither. At a try for a room, the platform away is no other thing to
-   * tell them: we cannot start just now, and go on trying.
+   * tell them: we are in line still, or else cannot start just now, and go on trying.
    */
   function waitOf(live: Live, { needs }: NeedsThem): RoomWait['needs'] | null {
-    if (isRoomWait(needs)) return needs
+    if (needs.kind === 'line') return needs
     const isAway = needs.kind === 'unreachable' && needs.what === 'platform'
-    return isAway && isQuiet(live) ? { kind: 'rooms' } : null
+    if (needs.kind !== 'rooms' && !(isAway && isQuiet(live))) return null
+    return placeKept(live) ?? { kind: 'rooms' }
   }
 
   /** The wait, kept with the round. False: it is as it was, so nothing is to be saved or said. */
@@ -84,12 +106,17 @@ export function roomWaits(
     return !isSame
   }
 
-  /** How long before the next try: a place in the line is soon lost, and a platform with no room is not asked so often. */
+  /**
+   * How long before the next try. A place in the line is soon lost: so that is counted from the last asking, however
+   * slow the try was since. A platform with no room is not asked so often.
+   */
   function nextIn(live: Live): number {
     const soon = waits.lineMs ?? LINE_MS
-    if (detail(live).needs?.kind === 'line' || live.roomless < 2) return soon
-    return againIn(live.roomless - 1, waits.againMs)
+    if (detail(live).needs?.kind !== 'line' && live.roomless > 1)
+      return againIn(live.roomless - 1, waits.againMs)
+    const gone = deps.now().getTime() - live.askedAt
+    return Math.min(soon, Math.max(0, soon - gone))
   }
 
-  return { over, hasRoom, waitOf, wait, nextIn }
+  return { asks, inLine, over, hasRoom, waitOf, wait, nextIn }
 }

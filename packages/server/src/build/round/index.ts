@@ -115,6 +115,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   function begin(live: Live, trying = false) {
     noLater(live)
     live.running = true
+    live.askedAt = deps.now().getTime()
     live.answered = false
     live.trying = trying
     live.unanswered = trying && detail(live).away != null
@@ -143,8 +144,12 @@ export function createRounds(deps: RoundDeps): Rounds & {
         }
         // A room takes a session only as the platform has it: another, once, for what is left of this one's cap.
         if (isSessionRefused(ending) && !live.stopped && !live.renewed) {
-          live.renewed = true
-          ending = await ended(live, renew(live))
+          const early = renew(live).then((why) => {
+            // Only now: when its spend could not be read it goes on, and the next try asks again.
+            live.renewed = why === null
+            return why
+          })
+          ending = await ended(live, early)
         }
         said = await end(live, ending)
         placeOver(live)

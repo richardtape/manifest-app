@@ -73,7 +73,8 @@ export interface RunDetail {
   /**
    * Since when our models have not answered this round, and how many times we have tried again by
    * ourselves: null once one gives a whole answer. Absent on a run that never waited for one.
-   * `reference`: its problem's, while a wait for a room is what is shown.
+   * `reference`: its problem's, while a wait for a room is what is shown. `since` is moved on by as long as such a
+   * wait was.
    */
   away?: { since: string; tries: number; reference?: string } | null
   /**

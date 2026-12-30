@@ -13,13 +13,19 @@ interface Whose {
   session(): { id: string; key: string } | null
 }
 
+/** Who is told of each `open`, and of what it answered: nothing, when it throws (round/room-waits.ts). */
+export interface RoomsHeard {
+  asks(live: Live): void
+  inLine(live: Live): void
+  hasRoom(live: Live): void
+}
+
 /** What a desk lends (`Desk.rooms`). Its `open` ends with the session, at Stop, and as the leg begins to close. */
 export function deskRooms(
   platform: PlatformRooms,
   live: Live,
   lent: NonNullable<Live['lent']>,
-  /** Told of each room that `open` answered: none, once it throws. */
-  hasRoom: () => void = () => undefined,
+  heard: RoomsHeard = { asks: () => {}, inLine: () => {}, hasRoom: () => {} },
 ): Rooms {
   const rooms = bound(platform, {
     token: () => live.token,
@@ -30,8 +36,10 @@ export function deskRooms(
   return {
     ...rooms,
     open(ask) {
+      heard.asks(live)
       const opening = rooms.open(ask).then((opened) => {
-        if (opened.state !== 'waiting') hasRoom()
+        if (opened.state === 'waiting') heard.inLine(live)
+        else heard.hasRoom(live)
         return opened
       })
       // For the leg's end (steps/writing.ts). The last one is enough: it waits for those before it.

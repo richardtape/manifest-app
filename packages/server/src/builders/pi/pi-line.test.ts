@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { cleanups } from '../../build/testing/fixtures.js'
-import { until, viewOf } from '../../build/testing/harness.js'
+import { BASE, until, viewOf } from '../../build/testing/harness.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { PlatformRooms } from '../../platform/rooms.js'
 import { dumpAll } from '../../store/testing.js'
@@ -30,7 +30,6 @@ async function begun(...its: Parameters<typeof roomRound>): Promise<Round> {
   return round
 }
 const problems = ({ h }: Round) => JSON.parse(dumpAll(h.file)['problems']!) as unknown[]
-const times = (all: string[], one: string) => all.filter((its) => its === one).length
 
 /** Every place is taken until `free`. `asked`: all that the platform is asked of rooms, in order. */
 function lineOf(isFull = true) {
@@ -64,7 +63,7 @@ describe('in line', () => {
     expect([problems(round), round.log]).toEqual([[], []])
   })
 
-  it('a try asks the platform for the room alone, reads the app’s head and its level, and writes nothing', async () => {
+  it('a try asks the platform for the room alone, reads the app’s head, and writes nothing', async () => {
     const line = lineOf()
     const round = await begun([made()], { waits: SOON }, line)
     await round.reaches('needs-you', 'line')
@@ -81,12 +80,55 @@ describe('in line', () => {
     )
     expect(new Set(line.asked)).toEqual(new Set(['open']))
     expect(new Set(round.h.did.slice(did).map((one) => one.split(' ')[0]))).toEqual(
-      new Set(['getTree', 'getFile']),
+      new Set(['getTree']),
     )
-    expect(times(round.h.did.slice(did), 'getFile package.json')).toBe(0)
     expect(dumpAll(round.h.file)).toEqual(kept)
     expect(round.h.frames).toHaveLength(frames)
     expect(keeps).not.toHaveBeenCalled()
+  })
+
+  it('somebody else’s commit meanwhile: the room begins with the level that the app has now', async () => {
+    const line = lineOf()
+    const files = { 'manifest.yaml': 'data:\n  classification: low\n' }
+    let head = BASE
+    const round = await begun(
+      [made()],
+      { waits: SOON, files, tree: () => ({ commitSha: head }) },
+      line,
+    )
+    await round.reaches('needs-you', 'line')
+    files['manifest.yaml'] = 'data:\n  classification: high\n'
+    head = 'e'.repeat(40)
+    line.free()
+    await until(
+      () => round.room.opens.length > 0,
+      () => line.asked,
+    )
+    expect(round.room.opens[0]!.level).toBe('high')
+  })
+
+  it('a level that cannot be read is said once in our log, and not at each try', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const line = lineOf()
+    const round = await begun(
+      [made()],
+      {
+        waits: SOON,
+        fileRead: (path) => {
+          if (path === 'manifest.yaml')
+            throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+        },
+      },
+      line,
+    )
+    await round.reaches('needs-you', 'line')
+    await until(
+      () => line.asked.length >= 5,
+      () => line.asked,
+    )
+    const lines = warned.mock.calls.flat().filter((one) => /level/.test(String(one)))
+    warned.mockRestore()
+    expect(lines).toHaveLength(1)
   })
 
   it('in the middle of the work, its room stopped and another’s work in it: pi goes on in its conversation after', async () => {

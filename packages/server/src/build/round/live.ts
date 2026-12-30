@@ -40,9 +40,16 @@ export interface Live {
    * end that wait, as it ends one for a room.
    */
   unanswered: boolean
-  /** How many times in a row there was no room to be had, or it was lost before a model answered in it. */
+  /**
+   * How many times in a row there was no room to be had, or it was lost before a model answered in it. A place in the
+   * line ends the row.
+   */
   roomless: number
-  /** The room was refused for its session, which was renewed: never a second time before there is a room. */
+  /** When a room was last asked for; or when this leg began, until it asks for one. */
+  askedAt: number
+  /** When it was asked for the room that it was last given a place in the line for; null once there was a room. */
+  placeAt: number | null
+  /** Its session was ended for another: never a second time for a room's refusal of it, before there is a room. */
   renewed: boolean
   /** What a try for a room did, for the trace: told once something came of it, and else forgotten. */
   held: TraceEntry[]
@@ -124,6 +131,8 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     trying: false,
     unanswered: false,
     roomless: 0,
+    askedAt: 0,
+    placeAt: null,
     renewed: false,
     held: [],
     readAt: null,
