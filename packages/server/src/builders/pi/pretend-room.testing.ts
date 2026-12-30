@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 import { deskRooms } from '../../build/desk-rooms.js'
 import type { Live } from '../../build/round/live.js'
 import { cleanups } from '../../build/testing/fixtures.js'
-import { platformRooms } from '../../platform/rooms.js'
+import { platformRooms, type PlatformRooms } from '../../platform/rooms.js'
 import type { Rooms } from '../rooms.js'
 import { roomPlace, type RoomTiming } from './room-place.js'
 
@@ -13,7 +13,7 @@ type Step = 'mark' | 'before' | 'fresh'
 const stepOf = (command: string[]): Step | null => {
   const all = command.join(' ')
   if (all.includes('/tmp/.fresh')) return 'mark'
-  if (all.includes('run-app stop')) return 'before'
+  if (all.endsWith('ended.mjs --all')) return 'before'
   return all.endsWith('fresh.mjs') ? 'fresh' : null
 }
 
@@ -40,10 +40,13 @@ export interface Inside {
  */
 export async function pretendRoom({
   over = () => ({}),
+  platformOver = () => ({}),
   timing = {},
   mock = {},
 }: {
   over?: (real: Rooms) => Partial<Rooms>
+  /** The same for what our server asks the platform, after each run's calls have had their turns. */
+  platformOver?: (real: PlatformRooms) => Partial<PlatformRooms>
   timing?: Partial<RoomTiming>
   mock?: MockOptions
 } = {}) {
@@ -115,17 +118,36 @@ export async function pretendRoom({
     server.closeAllConnections()
     server.close()
   })
-  const live = {
+  const live = () => ({
     token: fixtures.MINTED_TOKEN.secret,
     projectId: fixtures.PROJECT_ID,
     run: { id: 'r1' },
     stopped: false,
     session: { id: fixtures.AGENT_SESSION_ID, key: fixtures.MOCK_MODEL_KEY },
-  }
-  const platform = platformRooms(
+  })
+  const client = platformRooms(
     `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
   )
-  const real = deskRooms(platform, live as unknown as Live, { shut: null, opening: null })
+  /** What the platform is asked of the room as a whole, in the order that it is. */
+  const platformDid: string[] = []
+  const its = { ...client, ...platformOver(client) }
+  const platformNoted = (name: 'open' | 'rest' | 'remove') =>
+    ((...all: unknown[]) => {
+      platformDid.push(name)
+      return (its[name] as (...all: unknown[]) => unknown)(...all)
+    }) as never
+  // One for the server: each run's turns are kept by it (build/desk-rooms.ts).
+  const platform: PlatformRooms = {
+    ...its,
+    open: platformNoted('open'),
+    rest: platformNoted('rest'),
+    remove: platformNoted('remove'),
+  }
+  const first = live()
+  const real = deskRooms(platform, first as unknown as Live, {
+    shut: null,
+    opening: null,
+  })
   /** How many listen at its door. */
   let listening = 0
   const door: Rooms['door'] = (after, on) => {
@@ -156,21 +178,30 @@ export async function pretendRoom({
     remove: noted('remove'),
   }
   const log = vi.fn<(line: string) => void>()
-  const place = roomPlace({
+  const placeOver = roomPlace({
     log,
     // No test waits as long as our server does.
     timing: { lookMs: 10, stepMs: 2_000, byItselfMs: 100, letGoMs: 200, ...timing },
-  })(rooms)
+  })
+  const place = placeOver(rooms)
   /** By the platform itself, in the middle: nobody of ours asked for it. */
-  const stops = () => real.rest()
-  const listed = async () =>
-    (await platform.find(live.token, live.projectId, 'r1')) as string | null
+  const stops = async () => {
+    const id = await listed()
+    if (id !== null) await client.rest(first.token, id)
+  }
+  const listed = () => client.find(first.token, first.projectId, 'r1')
   return {
-    ...{ place, log, rooms, calls, did, programs, steps, inside, live, stops },
+    ...{ place, log, rooms, calls, did, programs, steps, inside, stops },
+    ...{ live: first, platformDid },
+    /** The next leg of the same run: a desk of its own, and so a place of its own. */
+    nextLeg: () =>
+      placeOver(
+        deskRooms(platform, live() as unknown as Live, { shut: null, opening: null }),
+      ),
     /** Whether the room runs, by the platform's own word. */
     async runs() {
       const id = await listed()
-      return id !== null && platform.runs(live.token, id)
+      return id !== null && client.runs(first.token, id)
     },
     isThere: async () => (await listed()) !== null,
     listening: () => listening,

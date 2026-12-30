@@ -217,6 +217,17 @@ describe('run-app', () => {
     expect(await status(options)).toMatch(/^not running/)
   })
 
+  it.each<[string, (path: string) => void]>([
+    // It was ended by nobody who took its number away.
+    ['the number of a program that has gone', (path) => writeFileSync(path, '999999999')],
+    ['a folder', (path) => mkdirSync(join(path, 'more'), { recursive: true })],
+  ])('starts whatever stands where its number goes: %s', async (_what, leave) => {
+    app(SERVES)
+    leave(join(folder, 'run-app.pid'))
+    expect(await start(options)).toMatchObject({ ok: true })
+    expect(await status(options)).toMatch(/^running/)
+  })
+
   it('an app that ends as it starts: its last lines', async () => {
     app("console.error('no such table'); process.exit(3)")
     const started = await start(options)

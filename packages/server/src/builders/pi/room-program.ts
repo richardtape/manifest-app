@@ -13,12 +13,11 @@ import type { Pipe } from './rpc.js'
 const MARK = 'MFA_PI_PROGRAM'
 const ENDED = `${KIT}/ended.mjs`
 
-/** Ends every program of ours, and then the app under trial, which has no mark. For before a leg begins. */
-export const END_ALL = [
-  'sh',
-  '-c',
-  `node ${ENDED} pi. && node ${ENDED} other. && ${KIT}/run-app stop`,
-]
+/**
+ * Ends all that runs in the room but what keeps it up, whoever started it and with a mark or none: for before a leg
+ * begins. The app under trial is among it, and what pi started and hid.
+ */
+export const END_ALL = ['node', ENDED, '--all']
 
 /** As a program that was killed says it. Here: gone, by what we saw, and with no code of its own. */
 const KILLED = 137

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Rooms } from '../rooms.js'
 import { dockerCommand } from './docker.js'
 import { aRun, docker, ran, sh } from './docker.testing.js'
@@ -40,7 +41,8 @@ const rooms: Rooms = {
         ],
         { input: bytes.toString('utf8') },
       )
-      expect(said).toMatchObject({ code: 0, why: '' })
+      // As the platform says what Docker could not do.
+      if (said.code !== 0) throw new PlatformRefusal('ROOM_ENGINE', 500)
     }
   },
   run(command) {
@@ -125,14 +127,8 @@ async function pi() {
   return pipe
 }
 
-it('a second pi begins once the first has gone; and an up ends all of ours, and the app, in a room that runs', async () => {
-  const first = await pi()
-  const second = await pi()
-  expect(await first.closed).toBe(137)
-  // `--mode rpc` is in the shell's own words too, until it has become pi.
-  expect(await at('sh -c node')).toEqual([])
-  expect(await at('ended.mjs')).toEqual([])
-
+/** The app under trial, as pi starts it. */
+async function startApp() {
   await place.put(id, [
     { path: 'manifest.yaml', bytes: Buffer.from('name: an-app\n') },
     { path: 'node_modules/x/index.js', bytes: Buffer.from('') },
@@ -144,6 +140,17 @@ it('a second pi begins once the first has gone; and an up ends all of ours, and 
     },
   ])
   expect((await ran(place, id, 'run-app')).lines.join()).toContain('answers 200')
+}
+
+it('a second pi begins once the first has gone; and an up ends all of ours, and the app, in a room that runs', async () => {
+  const first = await pi()
+  const second = await pi()
+  expect(await first.closed).toBe(137)
+  // `--mode rpc` is in the shell's own words too, until it has become pi.
+  expect(await at('sh -c node')).toEqual([])
+  expect(await at('ended.mjs')).toEqual([])
+
+  await startApp()
   const other = place.run(id, ['sleep', '2222'])
   await expect.poll(() => at('sleep 2222')).not.toEqual([])
   expect(await at('server.js')).not.toEqual([])
@@ -164,4 +171,102 @@ it('a rest, and an up again: what was in the workspace is there', async () => {
     'node_modules',
     'server.js',
   ])
+}, 60_000)
+
+/** All that runs in there, by its command; without the `ps` that looks. */
+const all = async () =>
+  (await docker('exec', agent, 'ps', '-o', 'args'))
+    .split('\n')
+    .slice(1)
+    .filter((line) => !line.startsWith('ps '))
+const KEEPS_IT_UP = [expect.stringMatching(/docker-init/), 'sleep infinity']
+/** With no mark of ours, in a session of its own, and its own parent gone. */
+const hidden = (script: string) =>
+  `setsid env -u MFA_PI_PROGRAM sh -c '${script}' >/dev/null 2>&1 </dev/null &`
+
+it.each([
+  ['the app, with its number taken away', 'rm /tmp/run-app.pid', 'server.js'],
+  [
+    'the app, with a folder where its number was',
+    'rm /tmp/run-app.pid; mkdir -p /tmp/run-app.pid/x',
+    'server.js',
+  ],
+  ['a program that hid', hidden('sleep 3333'), 'sleep 3333'],
+  [
+    'one that has the name of what keeps the room up',
+    hidden('exec sleep infinity'),
+    'sleep infinity',
+  ],
+  [
+    'one that starts others as fast as it can',
+    hidden('while :; do sleep 0.0444 & done'),
+    'sleep 0.0444',
+  ],
+  [
+    'one that starts another and goes, again and again',
+    `echo 'sh /tmp/runs-away & sh /tmp/runs-away &' > /tmp/runs-away-2; echo 'sh /tmp/runs-away &' > /tmp/runs-away; ${hidden('sh /tmp/runs-away')}`,
+    'runs-away',
+  ],
+])(
+  'an up ends %s, in a room that runs, which goes on',
+  async (_what, script, words) => {
+    // Whatever the one before this left goes with the room.
+    await place.rest(id)
+    await place.up(id, given())
+    await startApp()
+    await ran(place, id, 'bash', '-c', script)
+    await expect.poll(() => at(words)).not.toEqual([])
+    const began = await docker('inspect', '--format', '{{.State.StartedAt}}', agent)
+
+    expect(await place.up(id, given())).toBe('as-it-was')
+    expect(await all()).toEqual(KEEPS_IT_UP)
+    expect(await docker('inspect', '--format', '{{.State.StartedAt}}', agent)).toBe(began)
+    // What it left behind is in nobody's way, and the room can be stopped in order.
+    await startApp()
+    expect(log).not.toHaveBeenCalled()
+  },
+  90_000,
+)
+
+it('and it is stopped in order after that: what keeps it up was let go on', async () => {
+  await place.up(id, given())
+  const from = Date.now()
+  await place.rest(id)
+  expect(Date.now() - from).toBeLessThan(4_000)
+}, 60_000)
+
+it('a room so full that nothing more can be started in it is stopped, and is well at the next try', async () => {
+  await place.up(id, given())
+  await ran(place, id, 'bash', '-c', hidden('while :; do sleep 4444 & done'))
+  await expect
+    .poll(async () => (await dockerCommand().ask(['exec', agent, 'true'])).code, {
+      timeout: 20_000,
+    })
+    .not.toBe(0)
+  await expect(place.up(id, given())).rejects.toMatchObject({ code: 'MODEL_UNREACHABLE' })
+  expect(await isRunning()).toBe(false)
+  expect(log).toHaveBeenCalledTimes(1)
+  log.mockClear()
+  expect(await place.up(id, given())).toBe('as-it-was')
+  expect(await all()).toEqual(KEEPS_IT_UP)
+}, 90_000)
+
+it('with no init, where the command is process 1 itself, nothing passes for it', async () => {
+  const bare = `${agent}-bare`
+  const inBare = (...command: string[]) => docker('exec', bare, ...command)
+  await docker(
+    ...['run', '-d', '--pull', 'never', '--name', bare, ...LABELS, '--network', 'none'],
+    ...[kitHere().image, 'sleep', 'infinity'],
+  )
+  try {
+    await inBare('sh', '-c', hidden('sleep 5555'))
+    await inBare('node', '/opt/manifest-pi/ended.mjs', '--all')
+    const left = (await inBare('ps', '-o', 'stat,args')).split('\n').slice(1)
+    // Nobody is there to notice that one has ended.
+    expect(left.filter((line) => !/^Z|ps -o/.test(line))).toEqual([
+      expect.stringMatching(/^S\S* +sleep infinity$/),
+    ])
+  } finally {
+    await docker('rm', '-f', bare)
+  }
 }, 60_000)

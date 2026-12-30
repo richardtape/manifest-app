@@ -223,7 +223,8 @@ describe.each([
     unsure()
     const from = Date.now()
     pipe.end()
-    await pipe.closed
+    // Seen to be gone with what it ran in.
+    expect(await pipe.closed).toBe(137)
     expect(Date.now() - from).toBeLessThan(5_000)
     await expect(place.there('r1')).rejects.toMatchObject(wanted)
   })

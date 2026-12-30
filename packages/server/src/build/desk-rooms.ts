@@ -1,4 +1,4 @@
-import type { Rooms } from '../builders/rooms.js'
+import { NoRoom, type Rooms } from '../builders/rooms.js'
 import type { PlatformRooms } from '../platform/rooms.js'
 import { codeOf } from './round/endings.js'
 import type { Live } from './round/live.js'
@@ -193,6 +193,6 @@ function unlessGone(error: unknown) {
 const ended = () => new Error('the model session has ended')
 
 function needed(id: string | null): string {
-  if (id === null) throw new Error('there is no room for this run, or none known yet')
+  if (id === null) throw new NoRoom()
   return id
 }

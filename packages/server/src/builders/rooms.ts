@@ -6,6 +6,14 @@ export type RoomAsk = Omit<
   'work' | 'sessionId' | 'key'
 >
 
+/** This run has no room, or none that is known yet: thrown where a call needs one. */
+export class NoRoom extends Error {
+  constructor() {
+    super('there is no room for this run, or none known yet')
+    this.name = 'NoRoom'
+  }
+}
+
 /**
  * THE ROOM OF ONE RUN on the platform, as the desk lends it (`Desk.rooms`): `PlatformRooms` without the token, the
  * project, the session, its key and the room's id, which our side fills in (build/desk-rooms.ts). A run has one room at
@@ -33,18 +41,19 @@ export interface Rooms {
   ): Promise<{ state: 'new' | 'as-it-was' } | { state: 'waiting'; place: number }>
   /** Whether it runs. False too before an `open` was answered here, and once it is gone. */
   runs(): Promise<boolean>
-  /** Throws when this run has no room, or it is gone. */
+  /** Throws `NoRoom` when this run has none, and the platform's refusal when it is gone. */
   set(to: Parameters<PlatformRooms['set']>[2]): Promise<void>
-  /** Written over what is there, in a room that runs. Throws when this run has none, or it is gone. */
+  /** Written over what is there, in a room that runs. Throws as `set` does. */
   put(
     where: Parameters<PlatformRooms['put']>[2],
     files: Parameters<PlatformRooms['put']>[3],
   ): Promise<void>
-  /** One program in the room. Before an `open` was answered here it throws, a mistake of ours. */
+  /** One program in the room. Before an `open` was answered here, or once it is known to be gone, it throws `NoRoom`. */
   run(command: string[]): Pipe
   /**
-   * Each call at the room's door after the one numbered `after`, until the function it answers is called. Before an
-   * `open` was answered here it throws, a mistake of ours. `on` must do all it does before it returns: a promise it
+   * Each call at the room's door after the one numbered `after`, until the function it answers is called. It
+   * throws as `run` does. A socket that breaks before a first line is asked for again from the same `after`: with one that
+   * means "from now on", what was said meanwhile is lost. `on` must do all it does before it returns: a promise it
    * answers is heard by nobody, so one that rejects would be a fault nobody catches.
    */
   door(after: number, on: Parameters<PlatformRooms['door']>[3]): () => void

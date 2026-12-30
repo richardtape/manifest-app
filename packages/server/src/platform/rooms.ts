@@ -73,7 +73,9 @@ export interface PlatformRooms {
   run(token: string, roomId: string, command: string[]): Pipe
   /**
    * Each call at the room's door after the one numbered `after`, until the function it answers is called: a socket that
-   * breaks, or is refused, is tried again. A line at which `on` throws counts as heard.
+   * breaks, or is refused, is tried again from the last line it had. With none yet that is from `after` again: so for
+   * one who asks only for what comes from now on, by a number that no line has, what was said until then is lost. A line
+   * at which `on` throws counts as heard.
    */
   door(
     token: string,

@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { cleanups, held } from '../../build/testing/fixtures.js'
 import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
+import type { PlatformRooms } from '../../platform/rooms.js'
 import type { Rooms } from '../rooms.js'
 import { roomHere } from './kit/room.env.mjs'
 import { given, KEY, wait } from './place.testing.js'
 import { A_STRANGERS, doorLine, pretendRoom } from './pretend-room.testing.js'
+import { ROOM_TIMING } from './room-place.js'
 
 /** WHAT ONLY A ROOM DOES, over the platform's own mock. What it promises as any place does: place-contract.test.ts. */
 
@@ -21,7 +23,7 @@ const UP = [
   `door after ${FROM_NOW}`,
   'put',
   'sh -c until [ -e /tmp/.fresh ]; do sleep 0.2; done',
-  `sh -c node ${KIT}/ended.mjs pi. && node ${KIT}/ended.mjs other. && ${KIT}/run-app stop`,
+  `node ${KIT}/ended.mjs --all`,
   `node ${KIT}/fresh.mjs`,
 ]
 const failure = (call: Promise<unknown>) =>
@@ -319,7 +321,9 @@ describe('a program', () => {
     const stop = held<void>()
     const all = await pretendRoom({
       timing: { restedMs: 100 },
-      over: (real) => ({ rest: () => stop.promise.then(() => real.rest()) }),
+      platformOver: (real) => ({
+        rest: (...its) => stop.promise.then(() => real.rest(...its)),
+      }),
     })
     await all.place.up('r1', given())
     const pipe = all.place.run('r1', ['pi'])
@@ -331,10 +335,9 @@ describe('a program', () => {
     expect(() => all.place.run('r1', ['pi'])).toThrow(ModelError)
     await expect(all.place.there('r1')).rejects.toMatchObject(wanted)
     all.inside.ends = true
-    all.did.length = 0
     const next = all.place.up('r1', given())
     await wait(50)
-    expect(all.did).toEqual([])
+    expect(all.platformDid).toEqual(['open', 'rest'])
     stop.resolve()
     expect(await next).toBe('as-it-was')
     expect(all.programs[0]!.gone).toBe(true)
@@ -367,12 +370,127 @@ describe('a program', () => {
     expect(await pipe.closed).toBe(137)
   })
 
+  it('that is not begun by a fault of ours is that fault, and no wait', async () => {
+    const fault = new Error('of ours')
+    let failing = false
+    const all = await pretendRoom({
+      over: (real) => ({
+        run(command) {
+          if (failing) throw fault
+          return real.run(command)
+        },
+      }),
+    })
+    await all.place.up('r1', given())
+    failing = true
+    expect(() => all.place.run('r1', ['pi'])).toThrow(fault)
+    expect(all.log).not.toHaveBeenCalled()
+  })
+
+  it('has ended, sure or not, within the 5 seconds that a Stop may take', () => {
+    const { byItselfMs, endedMs, letGoMs, restedMs } = ROOM_TIMING
+    expect(byItselfMs + endedMs + letGoMs + restedMs).toBeLessThan(5_000)
+  })
+
   it('in a room that the platform has removed: we wait', async () => {
     const all = await pretendRoom()
     await all.place.up('r1', given())
     await all.rooms.remove()
     expect(() => all.place.run('r1', ['pi'])).toThrow(ModelError)
     await expect(all.place.there('r1')).rejects.toMatchObject(wanted)
+  })
+})
+
+describe('the next leg, which has a desk and a place of its own, and the same room', () => {
+  const slowly = {
+    timing: { restedMs: 50 },
+    platformOver: (real: PlatformRooms): Partial<PlatformRooms> => ({
+      rest: async (...its) => {
+        await wait(200)
+        return real.rest(...its)
+      },
+    }),
+  }
+  it.each([
+    ['rest', 'as-it-was', ['open', 'rest', 'rest', 'open']],
+    ['down', 'new', ['open', 'rest', 'remove', 'open']],
+  ] as const)(
+    'has the room it opened, when the last one closed (%s) with a stop still under way',
+    async (ends, is, asked) => {
+      const all = await pretendRoom(slowly)
+      await all.place.up('r1', given())
+      const pipe = all.place.run('r1', ['pi'])
+      await until(() => all.programs.length)
+      Object.assign(all.inside, { ends: false, code: 1 })
+      pipe.end()
+      expect(await pipe.closed).toBeNull()
+      // As `pi` does it when it closes (index.ts): nobody waits.
+      const closing = all.place[ends]('r1')
+      Object.assign(all.inside, { ends: true, code: 0 })
+      const next = all.nextLeg()
+      expect(await next.up('r1', given())).toBe(is)
+      await closing
+      await wait(300)
+      expect(all.platformDid).toEqual(asked)
+      await next.there('r1')
+    },
+  )
+
+  it.each(['rest', 'down'] as const)(
+    'nor is it stopped by a program of the last one that is ended after its %s',
+    async (ends) => {
+      const all = await pretendRoom()
+      await all.place.up('r1', given())
+      const pipe = all.place.run('r1', ['node', 'x.js'])
+      await until(() => all.programs.length)
+      await all.place[ends]('r1')
+      const next = all.nextLeg()
+      await next.up('r1', given())
+      const before = [...all.platformDid]
+      all.inside.code = 1
+      pipe.end()
+      expect(await pipe.closed).toBe(137)
+      expect(all.platformDid).toEqual(before)
+      await next.there('r1')
+    },
+  )
+
+  it.each(['rest', 'down'] as const)(
+    'nor by an `up` of the last one that a %s came into',
+    async (ends) => {
+      const all = await pretendRoom()
+      const begun = held<void>()
+      all.steps.fresh = () => {
+        begun.resolve()
+        return null
+      }
+      const up = failure(all.place.up('r1', given()))
+      await begun.promise
+      const closing = all.place[ends]('r1')
+      delete all.steps.fresh
+      const next = all.nextLeg()
+      await next.up('r1', given())
+      expect(await up).toMatchObject(wanted)
+      await closing
+      await wait(50)
+      const asked = ends === 'rest' ? 'rest' : 'remove'
+      expect(all.platformDid).toEqual(['open', asked, 'open'])
+      expect(all.listening()).toBe(0)
+      await next.there('r1')
+    },
+  )
+
+  it('an `up` that was at its last step when they closed is not up', async () => {
+    const all = await pretendRoom(slowly)
+    let closing: Promise<void> | undefined
+    all.steps.fresh = () => {
+      closing = all.place.rest('r1')
+      return 0
+    }
+    expect(await failure(all.place.up('r1', given()))).toMatchObject(wanted)
+    await closing
+    expect(() => all.place.run('r1', ['pi'])).toThrow('not up')
+    expect(all.platformDid).toEqual(['open', 'rest'])
   })
 })
 
@@ -425,6 +543,19 @@ describe('its door', () => {
       await place[ends]('r1')
       expect(listening()).toBe(0)
     }
+  })
+
+  it('has none while the room is waited for, though an earlier up had one', async () => {
+    let full = false
+    const all = await pretendRoom({
+      over: (real) => ({
+        open: async (ask) => (full ? { state: 'waiting', place: 2 } : real.open(ask)),
+      }),
+    })
+    await all.place.up('r1', given())
+    full = true
+    expect(await all.place.up('r1', given())).toEqual({ waiting: 2 })
+    expect(all.listening()).toBe(0)
   })
 
   it('has none after a stop that the platform refused', async () => {

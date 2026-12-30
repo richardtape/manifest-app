@@ -23,8 +23,8 @@ export interface Place {
   mirror?: string
   /**
    * Makes the run's place, or starts the one it has, and gives it the model key: call it at each `go`. What we ran there
-   * before is ended first, pi and the app under trial too. When it throws, or answers `stopped`, nothing of it was
-   * left running, as far as we could reach it: `rest` all the same as you close.
+   * before is ended first, pi and the app under trial too; in a room, all that runs there. When it throws, or answers
+   * `stopped`, nothing of it was left running, as far as we could reach it: `rest` all the same as you close.
    * - `new`: nothing of the run was there, or nothing we could go on in. Give it the app: `workspace(…).begin`.
    * - `as-it-was`: its files, pi's conversations and the database are as they were left. Docker: were the database's
    *   container gone, an empty one is made, and our log says so. A room: also one whose first `up` did not finish, so

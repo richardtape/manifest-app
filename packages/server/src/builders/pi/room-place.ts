@@ -1,6 +1,6 @@
 import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import type { Rooms } from '../rooms.js'
+import { NoRoom, type Rooms } from '../rooms.js'
 import { hearers } from './hearers.js'
 import { inTime } from './in-time.js'
 import { KIT } from './paths.js'
@@ -8,14 +8,13 @@ import type { Place } from './place-is.js'
 import { forRoom, ROOM_HERE, SAYS_WHERE } from './room-files.js'
 import { heardAtDoor } from './room-heard.js'
 import { END_ALL, roomProgram, unread, type EndTiming } from './room-program.js'
-import { inTurn } from './turns.js'
 
 /** `lookMs`: between two looks at Stop. `stepMs`: how long one step of an `up` may take in there. */
 export interface RoomTiming extends EndTiming {
   lookMs: number
   stepMs: number
 }
-const TIMING: RoomTiming = {
+export const ROOM_TIMING: RoomTiming = {
   ...{ lookMs: 250, stepMs: 60_000 },
   ...{ byItselfMs: 700, endedMs: 1_900, letGoMs: 300, restedMs: 2_000 },
 }
@@ -25,7 +24,10 @@ const IMAGE = 'agent'
 /** The image's own command makes pi's folder at each start, and then this mark (kit/start-room). */
 const IS_MARKED = ['sh', '-c', 'until [ -e /tmp/.fresh ]; do sleep 0.2; done']
 const MAKE_FRESH = ['node', `${KIT}/fresh.mjs`]
-/** At the door, only what comes from now on: an earlier leg has heard and counted what came before. */
+/**
+ * At the door, only what comes from now on: an earlier leg has heard and counted what came before. The price: until a
+ * first line has come nothing says where we were, so what a door says while our talk with it is broken off is then lost.
+ */
 const FROM_NOW = Number.MAX_SAFE_INTEGER
 
 /** Refusals that say there is no room to be had now, or no more: nothing of the app's, and nothing a person can mend. */
@@ -50,20 +52,22 @@ export function roomPlace({
   log?: (line: string) => void
   timing?: Partial<RoomTiming>
 } = {}): (rooms: Rooms) => Place {
-  const times = { ...TIMING, ...timing }
+  const times = { ...ROOM_TIMING, ...timing }
   return (rooms) => overRoom(rooms, log, times)
 }
 
 function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming): Place {
-  const turns = inTurn()
-  /** One after another: an `up` begins after a `rest` that nobody waited for. */
-  const after = <T>(work: () => Promise<T>) => turns('the room', work)
   const listeners = hearers()
   /** Stops listening at its door. May be called again. */
   let hush = () => {}
-  /** The last `up` that came to its end. `lost`: its room is being stopped, or has gone, so nothing may begin there. */
-  type Up = { run: string; lost: boolean }
+  /**
+   * The last `up` that came to its end. `lost`: its room is being stopped, or has gone, so nothing may begin there.
+   * `gone`: whether what ran there is sure to have ended, once somebody has asked for that.
+   */
+  type Up = { run: string; lost: boolean; gone: Promise<boolean> | null }
   let isUp: Up | null = null
+  /** How many times an `up`, a rest or a down was asked for: an `up` that is no longer the last has lost its room. */
+  let asks = 0
 
   function away(why: string): ModelError {
     log(`pi cannot work, and we wait: ${why}`)
@@ -98,22 +102,39 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
     return isUp
   }
 
-  /** Listens until it has stopped, so that the last answers there are still heard. */
-  async function halt() {
+  /**
+   * EVERY STOP IS ASKED FOR IN THE SAME STEP AS WHOEVER WANTS IT, and never later: here nothing waits its turn. Whoever
+   * closes does not wait for it, and the next leg has another place over the same room. Only what is asked at once is
+   * over before that leg's `open` (`Rooms`, whose calls take their turns); one asked later would stop the room that
+   * the next leg has just opened.
+   */
+  async function stop(how: () => Promise<void>) {
+    // Its listener goes last, so that the last answers there are still heard.
+    const itsHush = hush
     try {
-      await rooms.rest()
+      await how()
     } finally {
-      hush()
+      itsHush()
     }
   }
-  /** Stopped, since a program of `its` could not be seen to end. Whether that is sure: it may be the platform that fails. */
+  const sure = (stopping: Promise<void>) =>
+    stopping.then(
+      () => true,
+      () => false,
+    )
+  /** They close: what is up is no more, and an `up` under way has lost its room. */
+  function closed(what: string, how: () => Promise<void>) {
+    asks += 1
+    const its = isUp
+    isUp = null
+    const stopping = stop(how)
+    if (its !== null) its.gone ??= sure(stopping)
+    return tidied(what, stopping)
+  }
+  /** A program of `its` could not be seen to end, so all of it is stopped, unless that was asked for since. */
   function lose(its: Up): Promise<boolean> {
     its.lost = true
-    return after(async () => {
-      // An `up` since then has ended all that ran before it, and this room is its.
-      if (isUp === null || isUp === its) await halt()
-      return true
-    }).catch(() => false)
+    return (its.gone ??= sure(stop(rooms.rest)))
   }
 
   const put = async (files: Parameters<typeof forRoom>[0]) => {
@@ -152,6 +173,8 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
       }
     }
 
+    // The one of the last leg goes only now: until its room was opened again it had more to say.
+    hush()
     hush = rooms.door(FROM_NOW, (_n, line) => {
       const heard = heardAtDoor(line)
       if (heard !== null) listeners.tell(run, heard)
@@ -169,35 +192,48 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
   return {
     mirror: ROOM_HERE.mirror,
 
-    up: (run, { stopped, level = null }) =>
-      after(async () => {
-        const goOn = () => {
-          if (stopped()) throw STOPPED
+    async up(run, { stopped, level = null }) {
+      const mine = (asks += 1)
+      const before = isUp
+      isUp = null
+      const goOn = () => {
+        if (stopped()) throw STOPPED
+        if (asks !== mine) throw away('its room was stopped as it began')
+      }
+      // What ran before it is gone once this one has begun: until then nobody can say so.
+      let begun: (sure: boolean) => void = () => {}
+      const gone = new Promise<boolean>((done) => (begun = done))
+      if (before !== null) before.gone ??= gone
+      try {
+        goOn()
+        const is = await rooms.open({ image: IMAGE, agentModel: CAPABLE_MODEL, level })
+        goOn()
+        if (is.state === 'waiting') {
+          hush()
+          begun(true)
+          return { waiting: is.place }
         }
-        isUp = null
+        await begin(run, goOn)
+        isUp = { run, lost: false, gone: null }
+        begun(true)
+        return is.state
+      } catch (error) {
+        // Whatever `open` said: its answer may have been lost. When this fails too, whoever closes asks again. Not when
+        // they closed meanwhile: that has stopped it, and the room may be the next leg's by now.
+        begun(asks === mine && (await sure(stop(rooms.rest))))
         hush()
-        try {
-          goOn()
-          const is = await rooms.open({ image: IMAGE, agentModel: CAPABLE_MODEL, level })
-          goOn()
-          if (is.state === 'waiting') return { waiting: is.place }
-          await begin(run, goOn)
-          isUp = { run, lost: false }
-          return is.state
-        } catch (error) {
-          // Whatever `open` said: its answer may have been lost. When this fails too, whoever closes asks again.
-          await halt().catch(() => undefined)
-          // `open` throws one of its own once they have pressed Stop.
-          if (error === STOPPED || stopped()) return 'stopped'
-          throw meaning(error)
-        }
-      }),
+        // `open` throws one of its own once they have pressed Stop.
+        if (error === STOPPED || stopped()) return 'stopped'
+        throw meaning(error)
+      }
+    },
 
     run(run, command) {
       const its = here(run)
       try {
         return roomProgram(rooms, command, () => lose(its), times)
-      } catch {
+      } catch (error) {
+        if (!(error instanceof NoRoom)) throw error
         // It was there when `up` ended: so the platform has removed it since.
         its.lost = true
         throw away('its room has gone')
@@ -220,17 +256,8 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
         throw away('its room has stopped')
     },
 
-    rest: () =>
-      after(() => {
-        isUp = null
-        return tidied('stopped', halt())
-      }),
-
-    down: () =>
-      after(() => {
-        isUp = null
-        return tidied('taken away', rooms.remove()).finally(hush)
-      }),
+    rest: () => closed('stopped', rooms.rest),
+    down: () => closed('taken away', rooms.remove),
 
     sweep: async () => ({ gone: [], left: [] }),
   }

@@ -144,7 +144,8 @@ export async function stop(options) {
     for (let n = 0; n < 50 && running(options) !== null; n += 1) await wait(100)
     if (running(options) !== null) process.kill(pid, 'SIGKILL')
   }
-  rmSync(pidFile(options), { force: true })
+  // Whatever stands there: pi can write in that folder, and a program ended by `ended.mjs --all` leaves its number.
+  rmSync(pidFile(options), { force: true, recursive: true })
 }
 
 export function logs(options, lines = 60) {
