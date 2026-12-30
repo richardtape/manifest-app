@@ -765,9 +765,20 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       (its `MANIFEST_GATEWAY_MODELS`), and nothing tells us if it does not (**FE-65**).
     - **`builders/pi/` is the second builder: pi**, a coding agent in Docker containers on this laptop, **for Rich and the
       test accounts alone**: it has never been tested as a safe place. `builders/choice.ts` says who gets which:
-      `MANIFEST_APP_BUILDER_PEOPLE=<email>=pi,…`; our server refuses to start with `MANIFEST_APP_BUILDER=pi`.
+      `MANIFEST_APP_BUILDER_PEOPLE=<email>=pi,…`; everybody has `ours` unless `MANIFEST_APP_BUILDER=pi`, with which our
+      server starts only when pi works in rooms.
       `MANIFEST_APP_PI_DETAIL=1` has the long plan written for it too. The builder is written on the run when it begins (store
       version 17), so a setting changed later never changes it part-way.
+      `MANIFEST_APP_PI_PLACE` says where pi works: `docker` (as when it is not set), our own containers, or `rooms`, the
+      platform's closed rooms. Our log says which as our server starts, when anybody has pi. For rooms the platform must
+      be at contract 1.11.0 and have a wall and pi's image (its RUNBOOK, *Agents' rooms*; `scripts/pi-image.sh` prints the
+      line for the image).
+      - **Before you change `docker` to `rooms`, clear Docker's containers while still on `docker`:** nothing of ours looks at
+        them afterwards, and what pi had not saved there is lost to it. Let the work under way end, or Stop it; stop our
+        server; list what is left with `docker ps -a --filter label=manifest-app.builder=pi`, look at its label
+        `manifest-app.store` for whose each is, and remove our own store's alone, with their volumes (`docker rm -f -v`).
+      - A conversation whose token is from before there were rooms gets another from its person's page, once, and nobody
+        is told. With another token pi gets another model session, for what is left of the old one's cap.
       - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. Our server takes only an image
         made from its own kit. Without one, a person on pi sees the wait for our models, and our log says what to run.
         `place.ts` and the files only it imports are all that know of Docker.
@@ -776,8 +787,8 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       - Its containers are named `mfa-pi-<run>-{agent,proxy,mongo}`, and `-rules` for a moment as they start. They and their
         volumes have two labels: `manifest-app.builder=pi`, and `manifest-app.store`, whose they are. **Touch none without the first, and none of another store's.** A server that is
         gone for good leaves its own behind: list them by its store's label, and remove those.
-      - It is meant to have 5 USD a piece of work: start 7100 with `MANIFEST_AGENT_SESSION_CAP_USD=5
-        MANIFEST_AGENT_MONTHLY_USD=40`. At the platform's own 2 it works too, and stops there. Docker needs 12 GB or more.
+      - It asks for 10 USD a piece of work, which is the most the platform gives one session by itself. Where 7100 is
+        started with a lower `MANIFEST_AGENT_SESSION_CAP_USD` it gets that, and stops there. Docker needs 12 GB or more.
     - **No source file in `build/` or `builders/` is over 400 lines, no test over 800, and none is in an import cycle**:
       `build/size.test.ts` holds it. Split by what a file is for; do not raise the number.
     - `platform/` is every call our server makes, **always with the conversation's token or a model key**, never

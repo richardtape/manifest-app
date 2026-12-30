@@ -112,7 +112,7 @@ export function buildServer(
     again,
     planModel: givenPlanModel,
     rounds: roundsOf,
-    builderNamed = buildersOf(store.ownId()),
+    builderNamed = buildersOf(store.ownId(), config.piPlace),
     keeper = idleKeeper,
   }: {
     store: Store

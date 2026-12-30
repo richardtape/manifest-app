@@ -12,6 +12,9 @@ export interface BuilderChoice {
 /** The names there may be. Which of them our server has is `builderNamed`'s to say. */
 const NAMES = ['ours', 'pi']
 
+/** Where pi works: in containers of our own, or in one of the platform's closed rooms. */
+export type PiPlace = 'docker' | 'rooms'
+
 export const OURS_FOR_EVERYBODY: BuilderChoice = { everybody: 'ours', people: {} }
 
 /** `instructor@example.ca=pi`: an email, and a builder's name. */
@@ -24,13 +27,16 @@ const ENTRY = /^([^\s@=;]+@[^\s@=;]+)\s*=\s*([^\s@=;]+)$/
  * written: it may be an email.
  */
 export function choiceFrom(env: NodeJS.ProcessEnv): BuilderChoice {
+  const place = piPlaceFrom(env)
   const everybody = env['MANIFEST_APP_BUILDER']?.trim() || OURS_FOR_EVERYBODY.everybody
-  if (everybody === 'pi')
+  if (everybody === 'pi' && place !== 'rooms')
     throw new Error(
-      'MANIFEST_APP_BUILDER may not be pi: its container has never been tested for safety, so it is not for everybody. Name the people who may have it in MANIFEST_APP_BUILDER_PEOPLE.',
+      'MANIFEST_APP_BUILDER may be pi only with MANIFEST_APP_PI_PLACE=rooms: our own containers have never been tested for safety, so they are not for everybody. Or name the people who may have it in MANIFEST_APP_BUILDER_PEOPLE.',
     )
   if (!NAMES.includes(everybody))
-    throw new Error("MANIFEST_APP_BUILDER names no builder we know: it may be 'ours'")
+    throw new Error(
+      "MANIFEST_APP_BUILDER names no builder we know: it may be 'ours', or 'pi' with MANIFEST_APP_PI_PLACE=rooms",
+    )
   const people: Record<string, string> = {}
   const list = env['MANIFEST_APP_BUILDER_PEOPLE']?.trim() ?? ''
   for (const [n, entry] of (list === '' ? [] : list.split(',')).entries()) {
@@ -47,6 +53,25 @@ export function choiceFrom(env: NodeJS.ProcessEnv): BuilderChoice {
     people[email] = name
   }
   return { everybody, people }
+}
+
+/** `MANIFEST_APP_PI_PLACE`: Docker when it is not set, and what we do not know is thrown, as above. */
+export function piPlaceFrom(env: NodeJS.ProcessEnv): PiPlace {
+  const place = env['MANIFEST_APP_PI_PLACE']?.trim() || 'docker'
+  if (place !== 'docker' && place !== 'rooms')
+    throw new Error("MANIFEST_APP_PI_PLACE is 'rooms', or 'docker' as when it is not set")
+  return place
+}
+
+/** For our log as our server starts: where pi works. Null when nobody has it. */
+export function whereSaid(
+  { everybody, people }: BuilderChoice = OURS_FOR_EVERYBODY,
+  place: PiPlace = 'docker',
+): string | null {
+  if (![everybody, ...Object.values(people)].includes('pi')) return null
+  return place === 'rooms'
+    ? 'pi works in the platform’s rooms'
+    : 'pi works in Docker containers of our own'
 }
 
 /** The name of a person's builder; everybody's, for somebody whose email we do not know. */

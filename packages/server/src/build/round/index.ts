@@ -41,7 +41,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, renew, end: endSession } = modelled
+  const { working, renew, takeToken, end: endSession } = modelled
   const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
@@ -194,7 +194,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       if (live.running) return
       const d = detail(live)
       closeWatch(live)
-      live.token = token
+      takeToken(live, token)
       live.stopped = false
       live.refused = false
       live.renewed = false

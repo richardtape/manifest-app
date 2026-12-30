@@ -45,6 +45,12 @@ export const isSessionRefused = (ending: Ending): boolean =>
   ending.needs.kind === 'refused' &&
   ['ROOM_SESSION_INVALID', 'ROOM_KEY_MISMATCH'].includes(ending.needs.code)
 
+/**
+ * OURS, for `openAgentRoom`'s own `FORBIDDEN` (desk-rooms.ts): the conversation's token may open no room, as one from
+ * before there were rooms may not. Any other call's `FORBIDDEN` says nothing of the token.
+ */
+export const ROOM_TOKEN_REFUSED = 'ROOM_TOKEN_REFUSED'
+
 export const codeOf = (error: unknown): string =>
   error instanceof PlatformRefusal ||
   error instanceof ModelError ||

@@ -5,6 +5,7 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import type { PlatformRooms } from '../platform/rooms.js'
 import { dumpAll } from '../store/testing.js'
 import { roomsWithNoDesk, runsInTurn } from './desk-rooms.js'
+import { ROOM_TOKEN_REFUSED } from './round/endings.js'
 import { atTheDesk } from './testing/at-the-desk.js'
 import {
   ALICE,
@@ -198,6 +199,25 @@ describe('with no desk', () => {
 })
 
 describe('an open that brings no room', () => {
+  it('forbidden: said by a code of ours, since it is the token’s; from any other call it stays as it is', async () => {
+    const forbidden = () => Promise.reject(new PlatformRefusal('FORBIDDEN', 403, 'req-1'))
+    const platform = pretendRooms(() => ({
+      ...{ open: forbidden, find: forbidden, rest: forbidden, set: forbidden },
+    }))
+    await atTheDesk(
+      async (desk) => {
+        const rooms = desk.rooms()
+        await expect(rooms.open(ASK)).rejects.toMatchObject({
+          ...{ code: ROOM_TOKEN_REFUSED, status: 403, requestId: 'req-1' },
+        })
+        const others = [rooms.rest(), rooms.set({ level: null })]
+        for (const other of others)
+          await expect(other).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      },
+      { rooms: platform.rooms },
+    )
+  })
+
   it('waiting has its place; refused is thrown; and the next one opens', async () => {
     let asked = 0
     const platform = pretendRooms((real) => ({

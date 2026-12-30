@@ -127,7 +127,7 @@ agreed() {
   until_state "$ID" '.intake.blueprint.blueprint == "node-ts-mongo@1"' || return 1
   call POST /v1/projects '{"slug":"reading-responses","name":"Reading responses","blueprint":"node-ts-mongo@1","audience":{"scale":"class","burst":"synchronised"}}'
   PROJECT=$(jq -r .id "$BODY")
-  call POST "/v1/projects/$PROJECT/tokens" '{"name":"Building — First build","capabilities":["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"],"expiresInDays":7}'
+  call POST "/v1/projects/$PROJECT/tokens" '{"name":"Building — First build","capabilities":["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"],"expiresInDays":7}'
   TOKEN=$(jq -r .secret "$BODY")
   call DELETE "/v1/intake-sessions/$intake" ''
   call POST "/api/conversations/$ID/project" "$(jq -n --arg p "$PROJECT" --arg t "$TOKEN" '{projectId: $p, token: $t}')"

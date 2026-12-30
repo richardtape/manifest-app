@@ -262,7 +262,7 @@ describe('what clears the others', () => {
 })
 
 describe('the cap', () => {
-  it('at the cap: the card with 5 USD, and Carry on starts another session with the key changed at the proxy', async () => {
+  it('at the cap: the card with 10 USD, and Carry on starts another session with the key changed at the proxy', async () => {
     const { h, id, its, reaches, carryOn } = await piRound([
       [
         { proxy: refusal(429, 'budget_exceeded') },
@@ -271,8 +271,8 @@ describe('the cap', () => {
       made(),
     ])
     await reaches('needs-you', 'checkpoint')
-    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'checkpoint', capUsd: 5 })
-    expect(h.sessionStarts[0]!.options).toEqual({ capUsd: 5, durationMinutes: 240 })
+    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'checkpoint', capUsd: 10 })
+    expect(h.sessionStarts[0]!.options).toEqual({ capUsd: 10, durationMinutes: 240 })
     expect(its.alive()).toBe(0)
     carryOn()
     await reaches('done')

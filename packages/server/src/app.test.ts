@@ -167,6 +167,19 @@ describe('readConfig', () => {
       /MANIFEST_APP_BUILDER /,
     )
   })
+  it('has pi in Docker unless told, and in rooms when told: then everybody may have it', () => {
+    expect(readConfig({ MANIFEST_APP_PI_PLACE: 'docker' })).toEqual(readConfig({}))
+    expect(readConfig({ MANIFEST_APP_PI_PLACE: 'rooms' })).toEqual({
+      ...readConfig({}),
+      piPlace: 'rooms',
+    })
+    expect(
+      readConfig({ MANIFEST_APP_BUILDER: 'pi', MANIFEST_APP_PI_PLACE: 'rooms' }),
+    ).toMatchObject({ piPlace: 'rooms', builderChoice: { everybody: 'pi', people: {} } })
+    expect(() => readConfig({ MANIFEST_APP_PI_PLACE: 'room' })).toThrow(
+      /^MANIFEST_APP_PI_PLACE /,
+    )
+  })
   it('refuses a mode it does not know, loudly', () => {
     expect(() => readConfig({ MANIFEST_APP_MODE: 'production' })).toThrow(
       /MANIFEST_APP_MODE/,

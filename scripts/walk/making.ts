@@ -160,6 +160,7 @@ export async function mint(person: Person, projectId: string, name: string, log:
         'release:deploy',
         'output:read',
         'agent:session',
+        'agent:room',
       ],
       expiresInDays: 7,
     }),

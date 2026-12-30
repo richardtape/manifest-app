@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { placeKeeper } from '../../build/places.js'
-import { NEW_TOKEN, until, viewOf } from '../../build/testing/harness.js'
+import { NEW_TOKEN, TOKEN, until, viewOf } from '../../build/testing/harness.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { LINE, made, piRound, restarted, say, works } from './pi-round.testing.js'
 import { refusal } from './pretend-place.testing.js'
@@ -289,6 +289,38 @@ describe('the next leg', () => {
     expect(tokens).toEqual([NEW_TOKEN])
     expect(new Set(round.room.opens.map(({ work }) => work)).size).toBe(1)
     expect(round.its.resumed()).toEqual([null, expect.stringMatching(/\.jsonl$/)])
+  })
+})
+
+describe('a token from before there were rooms', () => {
+  it('may open none: with the new one pi begins, on a new session for what is left, and nothing is said', async () => {
+    const may: string[] = []
+    const round = await roomRound(
+      [made()],
+      {},
+      {
+        over: ({ open }) => ({
+          open: (token, ...ask) => {
+            may.push(token)
+            return token === NEW_TOKEN
+              ? open(token, ...ask)
+              : Promise.reject(new PlatformRefusal('FORBIDDEN', 403))
+          },
+        }),
+      },
+    )
+    await round.reaches('needs-you', 'token')
+    expect(round.h.tokens.get(round.id)).toBeUndefined()
+    round.carryOn(NEW_TOKEN)
+    await round.reaches('done')
+    expect(may).toEqual([TOKEN, NEW_TOKEN])
+    expect(round.room.opens.map(({ key }) => key)).toEqual(['sk-test-key-2'])
+    // 0.1 of the first's 10 was spent.
+    expect(round.h.sessionStarts).toMatchObject([
+      { token: TOKEN, options: { capUsd: 10 } },
+      { token: NEW_TOKEN, options: { capUsd: 9.9 } },
+    ])
+    expect(round.log).toEqual([])
   })
 })
 

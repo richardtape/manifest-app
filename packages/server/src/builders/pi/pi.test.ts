@@ -18,10 +18,17 @@ describe('pi, as one of our builders', () => {
   it('is found by its name, with Rich’s limits; and may add a package', () => {
     expect(builderNamed('pi')).toMatchObject({
       name: 'pi',
-      limits: { capUsd: 5, durationMinutes: 240 },
+      limits: { capUsd: 10, durationMinutes: 240 },
       wantsDetail: false,
       mayAddPackages: true,
     })
+  })
+
+  it('works in Docker unless told, and in the platform’s rooms when told: then the round is to know', () => {
+    expect(builderNamed('pi').inRooms).toBe(false)
+    expect(buildersOf('tests', 'docker')('pi').inRooms).toBe(false)
+    expect(buildersOf('tests', 'rooms')('pi').inRooms).toBe(true)
+    expect(buildersOf('tests', 'rooms')('ours').inRooms).toBeUndefined()
   })
 
   it('makes a piece of work: told to read its brief, and all it changed is saved at once', async () => {

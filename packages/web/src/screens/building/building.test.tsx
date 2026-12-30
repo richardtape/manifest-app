@@ -1128,6 +1128,28 @@ describe('a token our server no longer holds (F2 handOverToken), without a word'
     await waitFor(() => expect(s.called('mintToken')).toHaveLength(2))
   })
 
+  it('a new token that may do no more: what the page says of any refusal, no word of a token, and none is minted again', async () => {
+    const s = stage()
+    await open(s)
+    s.state(round({ status: 'working' }))
+    s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
+    await waitFor(() => expect(s.called('build')).toHaveLength(1))
+    s.state(round({ status: 'working' }))
+    s.state(
+      round({
+        ...{ status: 'needs-you', reference: '1234-ABCD' },
+        needs: { kind: 'refused', code: 'FORBIDDEN' },
+      }),
+    )
+    const card = document.querySelector<HTMLElement>('.mf-card')!
+    expect(within(card).getByText(words.refused.body)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/token|room|FORBIDDEN/i)
+    // Their Carry on is only that: our server holds the one it has.
+    await press(within(card).getByRole('button', { name: words.building.carryOn }))
+    await waitFor(() => expect(s.called('build')).toHaveLength(2))
+    expect(s.called('mintToken')).toHaveLength(1)
+  })
+
   it('minors m46 (Rich\'s "Interrupted card"): opened on a round already at needs: token, nothing is minted until a press; the interrupted card, unreported, and its Carry on hands one over', async () => {
     const s = stage({
       build: (n) => (n === 1 ? new OurRefusal('TOKEN_MISSING', 409) : undefined),

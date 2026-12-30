@@ -27,6 +27,11 @@ export interface Live {
     capUsd: number
   } | null
   /**
+   * The session that another token started, ended when this one came, until the next has started: what is left of its
+   * cap is the next one's (`takeToken`, build/session.ts).
+   */
+  before: { id: string; capUsd: number } | null
+  /**
    * What the platform let this piece of work cost, as its first session was given it: one renewed for what is left
    * has less. Null before one, and after a restart.
    */
@@ -126,6 +131,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     token,
     run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
     session: null,
+    before: null,
     givenUsd: null,
     again: null,
     trying: false,

@@ -164,8 +164,10 @@ export function modelSessions(r: Rounding) {
     if (session === null) return
     live.session = null
     live.ended.add(session.id)
+    // The token of this moment: only the one that started a session may end it.
+    const { token } = live
     await call(live, 'endAgentSession', session.id, () =>
-      sessions.end(live.token, session.id),
+      sessions.end(token, session.id),
     ).catch(() => undefined)
     // Never lost with a try that waits on: a session is money.
     tell(live)
@@ -178,12 +180,24 @@ export function modelSessions(r: Rounding) {
   async function renew(live: Live): Promise<Ending | null> {
     const old = live.session
     if (old === null) return null
-    const listed = await sessions.list(live.token, live.projectId)
-    const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
+    const spentUsd = await spentBy(live, old.id)
     // Not said is not nothing: a wait goes on, and the next try asks again.
     if (spentUsd === null)
       return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
-    const left = old.capUsd - spentUsd
+    const early = keepLeft(live, old.capUsd - spentUsd)
+    if (early !== null) return early
+    await endSession(live)
+    return null
+  }
+
+  /** What a session has spent; null when it is not said. */
+  async function spentBy(live: Live, id: string): Promise<number | null> {
+    const listed = await sessions.list(live.token, live.projectId)
+    return listed.find((s) => s.id === id)?.spentUsd ?? null
+  }
+
+  /** What is left of a cap, for the next session: null; or, with nothing left, they are asked. */
+  function keepLeft(live: Live, left: number): Ending | null {
     if (left <= 0)
       return needs({
         kind: 'checkpoint',
@@ -192,8 +206,32 @@ export function modelSessions(r: Rounding) {
       })
     detail(live).capLeftUsd = left
     store.saveRun(live.run)
-    await endSession(live)
     return null
+  }
+
+  /**
+   * THE TOKEN THAT A CARRY ON BRINGS. A room takes only a session that the same token started: so for a builder that
+   * works in one, the session of another token is ended here, by that token, and nobody waits for it. One that fails has
+   * its own end. The next session is for what is left of its cap; but for a whole one when they have just been asked, and
+   * carried on. Any other builder goes on with the session it has, whose key is as good as before.
+   */
+  function takeToken(live: Live, token: string) {
+    const { session } = live
+    if (session !== null && token !== live.token && builderOf(live).inRooms === true) {
+      const asked = ['checkpoint', 'withdrawn'].includes(detail(live).needs?.kind ?? '')
+      if (!asked) live.before = { id: session.id, capUsd: session.capUsd }
+      void endSession(live)
+    }
+    live.token = token
+  }
+
+  /** What is left of the session of another token. Not said, the next has a whole cap, as after a restart. */
+  async function leftBefore(live: Live): Promise<Ending | null> {
+    const { before } = live
+    if (before === null) return null
+    const spentUsd = await spentBy(live, before.id).catch(() => null)
+    live.before = null
+    return spentUsd === null ? null : keepLeft(live, before.capUsd - spentUsd)
   }
 
   /** The session a leg works on: the one it has, or another. */
@@ -213,6 +251,8 @@ export function modelSessions(r: Rounding) {
       if (early !== null) return early
     }
     if (live.session === null) {
+      const early = await leftBefore(live)
+      if (early !== null) return early
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
       for (const id of live.run.sessionIds)
         if (!live.ended.has(id)) {
@@ -315,5 +355,14 @@ export function modelSessions(r: Rounding) {
     return null
   }
 
-  return { start, renew, end: endSession, refreshCost, working, atWork, modelAnswered }
+  return {
+    start,
+    renew,
+    takeToken,
+    end: endSession,
+    refreshCost,
+    working,
+    atWork,
+    modelAnswered,
+  }
 }

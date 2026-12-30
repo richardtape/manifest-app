@@ -62,6 +62,7 @@ export function roomWaits(
   function hasRoom(live: Live) {
     live.renewed = false
     live.placeAt = null
+    if (detail(live).roomForbidden === true) detail(live).roomForbidden = false
     if (!isQuiet(live)) return
     over(live, 'room')
     atWork(live)

@@ -125,7 +125,7 @@ until_traced() {
 # mint TITLE: a token the browser mints for a change or a fix, as its button does. Leaves TOKEN.
 mint() {
   call POST "/v1/projects/$PROJECT/tokens" "$(jq -n --arg n "Changing — $1" \
-    '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"], expiresInDays: 7}')"
+    '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"], expiresInDays: 7}')"
   TOKEN=$(jq -r '.secret // empty' "$BODY")
 }
 

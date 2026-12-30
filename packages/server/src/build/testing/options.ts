@@ -69,6 +69,8 @@ export interface Options {
   ) => Incident | 'high' | undefined
   /** Why the platform ended each session (its index), when it did: models_withdrawn (FE-36). */
   endReason?: (n: number) => string | null
+  /** Each asking to end a session, before it is answered: may throw, or never answer. */
+  ending?: (token: string, sessionId: string) => Promise<void> | void
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */
   startRefused?: Error
   /** Its nth asking for a start (from 0) refused, or let through (undefined). */

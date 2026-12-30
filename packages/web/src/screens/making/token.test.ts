@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ours } from '../../ours/api.js'
 import type { Platform } from '../../platform/api.js'
-import { handOverToken, mintRequest } from './token.js'
+import { CAPABILITIES, handOverToken, mintRequest, SUGGESTING } from './token.js'
 
 /**
  * F2's HAND-OVER, F6b D5: the conversation's token is minted in the person's session and handed
@@ -31,5 +31,13 @@ describe('handOverToken', () => {
       ['mintToken', 'p-1', mintRequest('Word count', 'changing'), expect.any(String)],
       ['handProject', 'c-1', { projectId: 'p-1', token: 'mft_test_7', tokenId: 't-7' }],
     ])
+  })
+})
+
+describe('who may open a room', () => {
+  it('a conversation’s token may; the one for the privacy answers may not', () => {
+    expect(CAPABILITIES).toContain('agent:room')
+    expect(mintRequest('Word count').capabilities).toContain('agent:room')
+    expect(SUGGESTING.capabilities).not.toContain('agent:room')
   })
 })

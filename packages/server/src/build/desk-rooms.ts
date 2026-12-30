@@ -1,6 +1,7 @@
 import { NoRoom, type Rooms } from '../builders/rooms.js'
+import { PlatformRefusal } from '../platform/refusal.js'
 import type { PlatformRooms } from '../platform/rooms.js'
-import { codeOf } from './round/endings.js'
+import { codeOf, ROOM_TOKEN_REFUSED } from './round/endings.js'
 import type { Live } from './round/live.js'
 
 /** Whose room it is. The token and the session are asked for at each call: Carry on brings others. */
@@ -155,7 +156,7 @@ function bound(platform: PlatformRooms, whose: Whose): Rooms {
           if (whose.session() !== null)
             return opened.state === 'waiting' ? opened : { state: opened.state }
         } catch (error) {
-          if (whose.session() !== null) throw error
+          if (whose.session() !== null) throw ofOpen(error)
         }
         // They pressed Stop, or the leg closed, while the platform was at it. Whoever hears that it threw thinks of no
         // room: so it is stopped here, also one whose answer was lost. If that fails, a `rest` of theirs tries again.
@@ -201,6 +202,12 @@ const isGone = (error: unknown) => codeOf(error) === 'NOT_FOUND'
 function unlessGone(error: unknown) {
   if (!isGone(error)) throw error
 }
+
+/** What the platform refused of an `open`, with a code of ours where it is the token that may open none. */
+const ofOpen = (error: unknown) =>
+  error instanceof PlatformRefusal && error.code === 'FORBIDDEN'
+    ? new PlatformRefusal(ROOM_TOKEN_REFUSED, error.status, error.requestId)
+    : error
 
 /** As the desk's `model` says it. */
 const ended = () => new Error('the model session has ended')

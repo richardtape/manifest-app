@@ -111,7 +111,7 @@ trace_of() { sql "select at, entry from trace where run_id = '$1' order by seq" 
 # mint TITLE: a token the browser mints for a change, as the ask screen does. Leaves TOKEN.
 mint() {
   call POST "/v1/projects/$PROJECT/tokens" "$(jq -n --arg n "Changing — $1" \
-    '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"], expiresInDays: 7}')"
+    '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"], expiresInDays: 7}')"
   TOKEN=$(jq -r '.secret // empty' "$BODY")
 }
 

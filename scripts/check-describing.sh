@@ -182,7 +182,7 @@ fi
 call POST /v1/projects '{"slug":"reading-responses","name":"Reading responses","blueprint":"node-ts-mongo@1","audience":{"scale":"class","burst":"synchronised"}}'
 check 5 "createProject (the mock's own project: FE-27)" 201 '.id | test("^[0-9a-f-]{36}$")'
 PROJECT=$(jq -r .id "$BODY")
-call POST "/v1/projects/$PROJECT/tokens" '{"name":"Building — First build","capabilities":["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"],"expiresInDays":7}'
+call POST "/v1/projects/$PROJECT/tokens" '{"name":"Building — First build","capabilities":["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"],"expiresInDays":7}'
 check 5b "mintToken" 201 '.secret | startswith("mft_")'
 TOKEN=$(jq -r .secret "$BODY")
 call DELETE "/v1/intake-sessions/$INTAKE" ''

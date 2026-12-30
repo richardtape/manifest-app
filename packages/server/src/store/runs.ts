@@ -83,6 +83,11 @@ export interface RunDetail {
    */
   waited?: { on: 'line' | 'rooms'; since: string } | null
   /**
+   * The conversation's token was refused a room, and another asked for: a second refusal is no matter of the token's.
+   * Absent before one, and false again once there was a room.
+   */
+  roomForbidden?: boolean
+  /**
    * What is left of the round's cap, from the end of a session a wait outlasted until the next has
    * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.
    */

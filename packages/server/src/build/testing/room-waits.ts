@@ -52,6 +52,7 @@ export function roomBuilder(work: Work[]): Builder {
     limits: { capUsd: 2, durationMinutes: 240 },
     wantsDetail: false,
     mayAddPackages: false,
+    inRooms: true,
     open: (_job, desk) => ({
       async go() {
         try {

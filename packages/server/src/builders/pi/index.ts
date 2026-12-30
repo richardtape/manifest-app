@@ -35,10 +35,11 @@ export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
   }
   return {
     name: 'pi',
-    /** Rich, 2026-12-23: 5 US dollars a piece of work. */
-    limits: { capUsd: 5, durationMinutes: 240 },
+    /** 10 US dollars a piece of work: the most that the platform gives one session, unless it is told otherwise. */
+    limits: { capUsd: 10, durationMinutes: 240 },
     wantsDetail: false,
     mayAddPackages: true,
+    inRooms: typeof placeFor === 'function',
     open(job, desk) {
       const { run } = desk
       const place = typeof placeFor === 'function' ? placeFor(desk.rooms()) : placeFor

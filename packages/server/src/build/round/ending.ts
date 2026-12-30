@@ -7,7 +7,13 @@ import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
-import { needs, STOPPED, type Ending, type NeedsThem } from './endings.js'
+import {
+  needs,
+  ROOM_TOKEN_REFUSED,
+  STOPPED,
+  type Ending,
+  type NeedsThem,
+} from './endings.js'
 import { detail, type Live } from './live.js'
 import { tellOfLarger } from './own-ai.js'
 import type { roomWaits } from './room-waits.js'
@@ -54,6 +60,20 @@ export function legEnding(
     const listed = await sessions.list(live.token, live.projectId).catch(() => [])
     const mine = listed.find((s) => s.id === id)
     return mine !== undefined && !mine.models.includes(model)
+  }
+
+  /**
+   * THEIR TOKEN MAY OPEN NO ROOM: it may be from before there were rooms, so their page is to hand over another, and they
+   * are told nothing. When that one may not either, it is not the token: refused, and no page mints a third, since
+   * the one we hold is kept.
+   */
+  function roomForbidden(live: Live, error: PlatformRefusal): Ending {
+    const d = detail(live)
+    if (d.roomForbidden === true)
+      return needs({ kind: 'refused', code: 'FORBIDDEN' }, 'FORBIDDEN', error.requestId)
+    // Stopped, no token is asked for: so the next refusal is the first.
+    if (!live.stopped) d.roomForbidden = true
+    return needs({ kind: 'token' })
   }
 
   /** What a refusal nobody in the round answered means for the person. */
@@ -131,6 +151,7 @@ export function legEnding(
     }
     if (error instanceof PlatformRefusal) {
       if (error.status === 401) return needs({ kind: 'token' })
+      if (error.code === ROOM_TOKEN_REFUSED) return roomForbidden(live, error)
       // The room is what heard first that the platform ended the session: the same two as above.
       if (error.code === 'ROOM_SESSION_INVALID') {
         const why = await endedBecause(live)

@@ -78,8 +78,9 @@ export function harness(options: Options, file?: string, store0?: Store) {
         capUsd: options.gives?.(sessionsStarted - 1) ?? opts?.capUsd ?? 2,
       }
     },
-    end: async (_token, sessionId) => {
+    end: async (token, sessionId) => {
       ended.push(sessionId)
+      await options.ending?.(token, sessionId)
       did.push(`endAgentSession ${sessionId}`)
     },
     list: async () =>

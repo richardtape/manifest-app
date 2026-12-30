@@ -44,6 +44,11 @@ export interface Builder {
    */
   mayAddPackages: boolean
   /**
+   * Whether it works in a room of the platform's (`Desk.rooms`), which takes only a session that the token of now has
+   * started: so with another token the round gives it another session, for what is left of the cap. Absent, it does not.
+   */
+  inRooms?: boolean
+  /**
    * Gets ready to work; the work itself starts at `go`. A promise only when there is something to
    * wait for. What it throws, the round says to the person, as what `go` throws.
    */
