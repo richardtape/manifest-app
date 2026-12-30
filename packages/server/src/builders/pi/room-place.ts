@@ -36,6 +36,10 @@ const NO_ROOM = new Set([
   ...['ROOM_WALL_TOO_WEAK', 'ROOM_NOT_RUNNING'],
 ])
 
+const isGone = (error: unknown) =>
+  error instanceof NoRoom ||
+  (error instanceof PlatformRefusal && error.code === 'NOT_FOUND')
+
 const STOPPED = Symbol('stopped')
 
 /**
@@ -69,19 +73,29 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
   /** How many times an `up`, a rest or a down was asked for: an `up` that is no longer the last has lost its room. */
   let asks = 0
 
-  function away(why: string): ModelError {
-    log(`pi cannot work, and we wait: ${why}`)
+  const said = (what: string) => (why: string) => {
+    log(`${what}: ${why}`)
     return new ModelError('MODEL_UNREACHABLE')
   }
+  const away = said('pi cannot work, and we wait')
+  /** Nobody waits for it: pi works on, and it is said again. */
+  const levelUnsaid = said('An app’s data level could not be said to pi’s room')
   const isNoRoom = (error: unknown): error is PlatformRefusal =>
     error instanceof PlatformRefusal && NO_ROOM.has(error.code)
-  const meaning = (error: unknown) =>
-    isNoRoom(error) ? away(`of its room the platform says ${error.code}`) : error
-  async function asked<T>(work: Promise<T>): Promise<T> {
+  const meaning = (error: unknown, told = away) =>
+    isNoRoom(error) ? told(`of its room the platform says ${error.code}`) : error
+  /**
+   * For what is asked of the room that was up. One that is not there any more was removed since, as the platform clears
+   * them: no fault of the app's, and the next `up` makes another.
+   */
+  async function asked<T>(work: Promise<T>, told = away): Promise<T> {
+    const its = isUp
     try {
       return await work
     } catch (error) {
-      throw meaning(error)
+      if (!isGone(error)) throw meaning(error, told)
+      if (its !== null) its.lost = true
+      throw told('its room has gone')
     }
   }
   /** For what nobody waits for: a room stopped, or taken away. */
@@ -249,7 +263,7 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
     heard: listeners.heard,
 
     doubt: (_run, inDoubt) => asked(rooms.set({ inDoubt })),
-    level: (_run, level) => asked(rooms.set({ level })),
+    level: (_run, level) => asked(rooms.set({ level }), levelUnsaid),
 
     async there(run) {
       if (isUp?.run !== run || isUp.lost || !(await asked(rooms.runs())))

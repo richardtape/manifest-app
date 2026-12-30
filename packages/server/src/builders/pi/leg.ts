@@ -4,6 +4,7 @@ import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'
 import { hasTheBrief } from './conversation.js'
 import { guideFiles } from './guides.js'
+import { levelsOf } from './level.js'
 import { JOB } from './paths.js'
 import type { Place } from './place.js'
 import { sayingsOf, type Sayings } from './sayings.js'
@@ -36,6 +37,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   const { run } = desk
   const where = remembering(desk)
   const between = betweenThem(desk, where)
+  const levels = levelsOf(place, desk, timing)
   let plan = job.plan
   /** Our commit of their words, straight after pi's last save: what the workspace has yet to take. */
   let joined: { from: string; to: string } | null = null
@@ -46,20 +48,30 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   let unheard: (() => void) | null = null
   /** The containers, as we last saw them: an `end` may have stopped them, or may not have ended pi. */
   let containers: 'run' | 'look' | 'unknown' = 'unknown'
+  /** The workspace went in the middle of this `go`, with all of its work: nothing goes on before the next. */
+  let isLost = false
+
+  /** Nothing of the work is in there, whatever we remember: neither its conversation nor a save we do not know of. */
+  const nothingThere = () => where.set({ session: null, saving: null })
 
   /** The containers, with the key of now; and what pi reads before it begins, since pi's own folder is made afresh. */
   async function up(): Promise<'new' | 'as-it-was'> {
     pi.look()
+    // Until whoever asked has all of it: one that ends half way may leave a place that runs, and has nothing in it.
+    containers = 'unknown'
     const { key, baseUrl } = desk.model
     unheard ??= place.heard(run, (answer) => {
       // The app pi tries has models of its own, and theirs are no answers to pi.
       if (answer.model === CAPABLE_MODEL) pi.heard(answer)
     })
-    const is = await place.up(run, { key, baseUrl, stopped: () => desk.stopped() })
+    const level = await levels.forUp()
+    const stopped = () => desk.stopped()
+    const is = await place.up(run, { key, baseUrl, stopped, ...level })
     if (is === 'stopped') throw STOPPED
     // No room for it yet. The round waits, and tries again by itself.
     if (typeof is === 'object') throw new ModelError('MODEL_UNREACHABLE')
-    containers = 'run'
+    levels.isUp(level)
+    if (is === 'new') nothingThere()
     if (brief === null) {
       const instructor = await desk.instructor()
       const { puid, email } = instructor ?? {}
@@ -74,6 +86,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     return is
   }
   async function ready() {
+    // Said each time: whoever asked for a sentence alone hears no failure, and goes on to save.
+    if (isLost) throw new ModelError('MODEL_UNREACHABLE')
     if (containers === 'run') return
     try {
       if (containers === 'unknown') throw new Error('pi was not seen to be gone')
@@ -81,13 +95,18 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       containers = 'run'
     } catch {
       // Stopped as pi was ended, or by Docker: `up` says which, and stops whatever still runs first.
-      if ((await up()) === 'new') {
+      const is = await up()
+      // One made by an `up` that then failed is as it was, and as empty: only the workspace can say so.
+      isLost = is === 'new' || (await workspace(place, run).base()) === null
+      if (isLost) {
+        nothingThere()
         // Its files went with it. Nobody need press anything: our next try begins again, on the app as it is.
         console.warn(
           'pi’s containers were lost in the middle of its work, and it begins again.',
         )
         throw new ModelError('MODEL_UNREACHABLE')
       }
+      containers = 'run'
     }
   }
   const ended = (sure: boolean) => void (containers = sure ? 'look' : 'unknown')
@@ -110,7 +129,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   }
   const pi = atWork({
     ...{ place, desk, where, between, timing },
-    ...{ ready, ended, conversationIsThere, fromTheBrief },
+    ...{ ready, ended, conversationIsThere, fromTheBrief, meanwhile: levels.look },
   })
 
   /**
@@ -229,7 +248,9 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     }
     // Stored before there is a place, so that one is never there without a run that has it.
     where.set({})
+    isLost = false
     await up()
+    containers = 'run'
     const files = workspace(place, run)
     const brought = await bring(files)
     pi.look()
@@ -237,7 +258,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     if (first) where.set({ session: null })
     let telling = opening(instruction, { first, ...brought })
     where.set({ done: false })
-    const saves = savesOf({ desk, where, between, files, ready, look: pi.look })
+    const doubt = (is: boolean) => place.doubt(run, is)
+    const saves = savesOf({ desk, where, between, files, ready, doubt, look: pi.look })
     let sayings = unsaved
     unsaved = null
 
@@ -306,12 +328,16 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   return {
     async go(instruction) {
       try {
-        return await turn(instruction)
+        const went = await turn(instruction)
+        await pi.end()
+        await levels.last()
+        return went
       } catch (error) {
         if (error === STOPPED) return { kind: 'stopped' }
         throw error
       } finally {
         await pi.end()
+        await levels.over()
       }
     },
     forget() {

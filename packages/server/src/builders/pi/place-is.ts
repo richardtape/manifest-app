@@ -15,8 +15,8 @@ export type Level = RoomAsk['level']
  *
  * NOTHING THAT RUNS IT IS THE APP'S FAULT. When Docker or the platform's rooms are away, the image is not there, or it
  * stopped in the middle of a leg, what is thrown is a `ModelError`, MODEL_UNREACHABLE with `fallback` null: the round
- * waits and tries again by itself, and the page says what it says of that wait. Our server's log has the cause. What
- * else the platform refuses of a room is thrown as its `PlatformRefusal`.
+ * waits and tries again by itself, and the page says what it says of that wait. Our server's log has the cause. So
+ * it is when the platform has removed a room that was up. What else it refuses of one is thrown as its `PlatformRefusal`.
  */
 export interface Place {
   /** Where npm installs from in there, as its lockfiles name it, with its last `/`: the platform's mirror, unsaid. */

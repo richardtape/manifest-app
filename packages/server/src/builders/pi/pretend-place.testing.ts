@@ -71,6 +71,8 @@ export function pretendPlace(turns: Step[][] = []) {
   const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
   /** What `up` throws, or waits for, before anything else; and how a look at a conversation ends. */
   const over: { up?: () => Promise<void> | void; looks?: () => number } = {}
+  /** Each word of a save in doubt. */
+  const doubts: boolean[] = []
 
   const at = (run: string) => {
     const folder = join(root, run)
@@ -185,11 +187,15 @@ export function pretendPlace(turns: Step[][] = []) {
     }
     throw new Error('no script of the image')
   }
-  function answers(work: () => Iterable<object>): Pipe {
+  const answers = (work: () => Iterable<object>) =>
+    answersIn(function* () {
+      for (const line of work()) yield JSON.stringify(line)
+    })
+  function answersIn(work: () => Iterable<string>): Pipe {
     const lines: string[] = []
     let code = 0
     try {
-      for (const line of work()) lines.push(JSON.stringify(line))
+      for (const line of work()) lines.push(line)
     } catch {
       code = 1
     }
@@ -226,6 +232,15 @@ export function pretendPlace(turns: Step[][] = []) {
         `run ${command[0] === 'pi' ? 'pi' : command.map((one) => basename(one)).join(' ')}`,
       )
       if (command[0] === 'pi') return piOf(run, command)
+      // What level.ts asks: a real shell answers, of the run's own folder.
+      if (command[0] === 'sh' && command[2]!.includes('head -c')) {
+        const path = real(run, command.at(-1)!)
+        return answersIn(() =>
+          execFileSync('sh', [...command.slice(1, -1), path], { encoding: 'utf8' })
+            .replace(/\n$/, '')
+            .split('\n'),
+        )
+      }
       if (command[0] === 'sh') {
         // What conversation.ts asks, and what the shell answers.
         const [words, path] = command.slice(-2)
@@ -255,7 +270,7 @@ export function pretendPlace(turns: Step[][] = []) {
       listeners.set(run, its.add(on))
       return () => void its.delete(on)
     },
-    doubt: async () => {},
+    doubt: async (_run, inDoubt) => void doubts.push(inDoubt),
     async there(run) {
       did.push('there')
       if (!isUp.has(run)) throw new ModelError('MODEL_UNREACHABLE')
@@ -296,6 +311,7 @@ export function pretendPlace(turns: Step[][] = []) {
     ups,
     given,
     over,
+    doubts,
     heard,
     /** What pi was told, a prompt each. */
     prompts: () =>

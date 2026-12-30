@@ -1,19 +1,38 @@
 import type { Builder } from '../builder.js'
+import type { Rooms } from '../rooms.js'
 import { working } from './leg.js'
 import type { Place } from './place.js'
 import { whereFrom } from './where.js'
 import type { Timing } from './work.js'
 
-const TIMING: Timing = { lookMs: 250, quietMs: 10 * 60_000 }
+const TIMING: Timing = {
+  ...{ lookMs: 250, quietMs: 10 * 60_000 },
+  ...{ levelMs: 30_000, levelWaitMs: 5_000 },
+}
 
 /**
- * pi, AS ONE OF OUR BUILDERS: a coding agent in a container of its own for each piece of work, which writes the app
- * as files and tries it there. Our server saves what it made, through the desk as any builder does. Making this
- * starts nothing, and asks Docker nothing: a `go` does.
+ * Where pi works: one place for the whole server, which knows every run (our own Docker's); or one made over the room
+ * that each desk lends (`roomPlace`), which knows that run alone.
  */
-export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
+export type PlaceFor = Place | ((rooms: Rooms) => Place)
+
+/**
+ * pi, AS ONE OF OUR BUILDERS: a coding agent in a place of its own for each piece of work, which writes the app
+ * as files and tries it there. Our server saves what it made, through the desk as any builder does. Making this
+ * starts nothing, and asks neither Docker nor the platform anything: a `go` does.
+ */
+export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
   /** The runs with a leg that has begun: what clears the others leaves these alone. */
   const inUse = new Set<string>()
+  /**
+   * For a run that nobody is at work on. Null: it works in a room, and nobody lent it, since that takes a token of
+   * theirs. It is left to the platform, which stops a room after 45 minutes and takes it away after 7 days, or after 30
+   * with a save in doubt.
+   */
+  const placeOf = (rooms: Rooms | undefined) => {
+    if (typeof placeFor !== 'function') return placeFor
+    return rooms === undefined ? null : placeFor(rooms)
+  }
   return {
     name: 'pi',
     /** Rich, 2026-12-23: 5 US dollars a piece of work. */
@@ -22,6 +41,7 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
     mayAddPackages: true,
     open(job, desk) {
       const { run } = desk
+      const place = typeof placeFor === 'function' ? placeFor(desk.rooms()) : placeFor
       const leg = working(place, job, desk, { ...TIMING, ...timing })
       let hasPlace = false
       /** Nobody need wait for it: the next `up` of this run waits its turn. */
@@ -30,7 +50,7 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
         hasPlace = false
         void place
           .rest(run)
-          .catch(() => console.warn('pi’s containers could not be stopped.'))
+          .catch(() => console.warn('What pi works in could not be stopped.'))
       }
       return {
         ...leg,
@@ -56,10 +76,14 @@ export function pi(place: Place, timing: Partial<Timing> = {}): Builder {
     },
     places: {
       unsaved: (its) => whereFrom(its).saving !== null,
+      // Which rooms go, and when, is the platform's: so none is left that should have gone.
       sweep: async (keep) =>
-        (await place.sweep((run) => inUse.has(run) || keep(run))).left,
-      rest: async (run) => (inUse.has(run) ? undefined : place.rest(run)),
-      down: (run) => place.down(run),
+        typeof placeFor === 'function'
+          ? []
+          : (await placeFor.sweep((run) => inUse.has(run) || keep(run))).left,
+      rest: async (run, rooms) =>
+        inUse.has(run) ? undefined : placeOf(rooms)?.rest(run),
+      down: async (run, rooms) => placeOf(rooms)?.down(run),
     },
   }
 }

@@ -5,6 +5,7 @@ import type { ModelHeard } from '../builder.js'
 import { wholeApp } from './app-files.js'
 import { guideFiles } from './guides.js'
 import { brokeOff, heardFrom, isFailed, refusedBy } from './heard.js'
+import type { Rooms } from '../rooms.js'
 import { pi } from './index.js'
 import { answer, pretendPlace, refusal } from './pretend-place.testing.js'
 import { partsOf, sayingsOf } from './sayings.js'
@@ -336,5 +337,23 @@ describe('the places of pi', () => {
     expect(did).toEqual(['rest one'])
     expect(places!.unsaved('{"saving":{"paths":["a.js"],"account":null}}')).toBe(true)
     expect(places!.unsaved(JSON.stringify(whereFrom(null)))).toBe(false)
+  })
+
+  it('in rooms: asks for nothing without one, and with one does what it is told to it alone', async () => {
+    const asked: string[] = []
+    const { place, did } = pretendPlace()
+    const { places } = pi((rooms) => {
+      asked.push((rooms as unknown as { of: string }).of)
+      return place
+    })
+    await places!.rest('one')
+    await places!.down('one')
+    expect(await places!.sweep(() => false)).toEqual([])
+    expect([asked, did]).toEqual([[], []])
+    const lent = { of: 'one' } as unknown as Rooms
+    await places!.rest('one', lent)
+    await places!.down('one', lent)
+    expect(asked).toEqual(['one', 'one'])
+    expect(did).toEqual(['rest one', 'down one'])
   })
 })

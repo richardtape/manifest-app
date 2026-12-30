@@ -6,6 +6,7 @@ import type { Line } from './line.js'
 import {
   ALICE,
   PAGE,
+  PROJECT,
   TOKEN,
   agreed,
   harness,
@@ -15,6 +16,7 @@ import {
   write,
 } from './testing/harness.js'
 import { finished, pretend, saves } from './testing/pretend.js'
+import { pretendRooms } from './testing/rooms.js'
 import { placeKeeper } from './places.js'
 
 const DAY = 24 * 60 * 60_000
@@ -221,6 +223,39 @@ describe('as a round ends', () => {
 
   it('done with a save not known to have landed: it stays', async () => {
     expect((await round('done', 'unsaved')).did).toEqual([])
+  })
+})
+
+describe('a place that is a room of the platform’s', () => {
+  it('goes by the token of its round, in the same turn as what its builder asked of it last', async () => {
+    const platform = pretendRooms()
+    const { places } = recording()
+    const { builder } = pretend(async ({ desk }) => {
+      desk.keepPlace('there')
+      const rooms = desk.rooms()
+      await rooms.open({ image: 'agent', agentModel: 'm', level: null })
+      await saves(desk, PAGES)
+      // Asked for and not waited for, as pi does.
+      void rooms.rest()
+      return finished()
+    })
+    const { h, id } = await startedRound({
+      script: {},
+      rooms: platform.rooms,
+      builder: {
+        ...builder,
+        places: { ...places, down: async (_run, rooms) => rooms?.remove() },
+      },
+      autoBuild: true,
+    })
+    const run = h.store.latestRun(id)!.id
+    await until(
+      () => h.store.latestRun(id)?.place === null && platform.did().length === 4,
+      () => platform.did(),
+    )
+    expect(platform.did()).toEqual(['open', 'rest', 'find', 'remove'])
+    expect(platform.calls[2]).toEqual(['find', TOKEN, PROJECT.id, run])
+    expect(platform.calls[3]).toEqual(['remove', TOKEN, 'room-1'])
   })
 })
 

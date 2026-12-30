@@ -1,5 +1,6 @@
 import type { Desk, ModelHeard } from '../builder.js'
 import { ModelError } from '../../model/client.js'
+import { PlatformRefusal } from '../../platform/refusal.js'
 import { brokeOff, isFailed, refusedBy, stalled } from './heard.js'
 import { SESSIONS } from './paths.js'
 import type { Place } from './place.js'
@@ -12,10 +13,15 @@ import type { Remembering } from './where.js'
 /** They pressed Stop: thrown from wherever we were, and answered once, at the end of the `go`. */
 export const STOPPED = Symbol('they pressed Stop')
 
-/** `lookMs`: between two looks at Stop and at their messages. `quietMs`: how long pi may give no sign. */
+/**
+ * `lookMs`: between two looks at Stop and at their messages. `quietMs`: how long pi may give no sign. `levelMs` and
+ * `levelWaitMs`: level.ts.
+ */
 export interface Timing {
   lookMs: number
   quietMs: number
+  levelMs: number
+  levelWaitMs: number
 }
 
 const PI = [
@@ -48,6 +54,7 @@ export function atWork({
   ended: hasEnded,
   conversationIsThere,
   fromTheBrief,
+  meanwhile,
   timing: { lookMs, quietMs },
 }: {
   place: Place
@@ -62,7 +69,9 @@ export function atWork({
   conversationIsThere(): Promise<boolean>
   /** What a new conversation is told of the work, when the old one has gone in the middle of a `go`. */
   fromTheBrief(): string
-  timing: Timing
+  /** At each look while we wait for pi. It throws nothing. */
+  meanwhile(): void
+  timing: Pick<Timing, 'lookMs' | 'quietMs'>
 }) {
   let at: { pi: ReturnType<typeof talk>; pipe: Pipe } | null = null
   /** A sign of pi, or of the model at work for it, since the last look. */
@@ -108,6 +117,7 @@ export function atWork({
     const whole = pause(lookMs).then(() => true)
     const passed = await Promise.race([whole, ...(until === undefined ? [] : [until])])
     look()
+    meanwhile()
     if (sign) quiet = 0
     else if (passed === true) quiet += 1
     sign = false
@@ -199,6 +209,19 @@ export function atWork({
       await tick()
   }
 
+  /**
+   * pi ended as often as it may. When what it runs in had stopped, that was no fault of ours or of the app's; but it had
+   * answered, and each try is paid for: so it is theirs to ask again.
+   */
+  async function endedEachTime(): Promise<Error> {
+    try {
+      await place.there(desk.run)
+    } catch (error) {
+      return error instanceof ModelError ? brokeOff() : (error as Error)
+    }
+    return new Error('pi ended by itself, each time')
+  }
+
   return {
     end,
     look,
@@ -276,6 +299,8 @@ export function atWork({
             onSign = () => {}
             if (error === STOPPED || error instanceof ModelError || fault !== null)
               throw error
+            // Asked for again at once it would be no better, and may take minutes each time: the round knows it.
+            if (error instanceof PlatformRefusal) throw error
             // It ended as it began, before it could say where its conversation is.
             if (!again()) throw error
             await end()
@@ -295,7 +320,7 @@ export function atWork({
           const goOn = has && !alone ? GO_ON : words
           if (is === 'unknown') {
             await end()
-            if (!again(goOn)) throw new Error('pi ended by itself, each time')
+            if (!again(goOn)) throw await endedEachTime()
             continue
           }
           if (ended.ended === 'settled') {

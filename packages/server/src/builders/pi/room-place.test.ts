@@ -6,7 +6,7 @@ import { cleanups, held } from '../../build/testing/fixtures.js'
 import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { PlatformRooms } from '../../platform/rooms.js'
-import type { Rooms } from '../rooms.js'
+import { NoRoom, type Rooms } from '../rooms.js'
 import { roomHere } from './kit/room.env.mjs'
 import { given, KEY, wait } from './place.testing.js'
 import { A_STRANGERS, doorLine, pretendRoom } from './pretend-room.testing.js'
@@ -619,11 +619,42 @@ describe('what the platform is told of a room', () => {
   it('is refused as anything else is', async () => {
     let code = 'ROOM_NOT_RUNNING'
     const set: Rooms['set'] = () => Promise.reject(new PlatformRefusal(code, 409))
-    const { place } = await pretendRoom({ over: () => ({ set }) })
+    const { place, log } = await pretendRoom({ over: () => ({ set }) })
     await place.up('r1', given())
     await expect(place.level!('r1', 'low')).rejects.toMatchObject(wanted)
+    // Nobody waits for a level.
+    expect(log.mock.calls).toEqual([
+      [expect.stringMatching(/level could not be said.*ROOM_NOT_RUNNING/)],
+    ])
+    expect(log.mock.calls.join()).not.toContain('we wait')
     code = 'PLATFORM_UNAVAILABLE'
     await expect(place.doubt('r1', true)).rejects.toMatchObject({ code })
+  })
+
+  it.each([
+    ['removed by the platform', () => new PlatformRefusal('NOT_FOUND', 404)],
+    ['of which nothing is known any more', () => new NoRoom()],
+  ])('in a room %s: we wait, and the next up makes another', async (_, fault) => {
+    let gone = false
+    const { place, log } = await pretendRoom({
+      over: (real) => ({
+        set: (...its) => (gone ? Promise.reject(fault()) : real.set(...its)),
+        put: (...its) => (gone ? Promise.reject(fault()) : real.put(...its)),
+      }),
+    })
+    const file = [{ path: 'a', bytes: Buffer.from('a') }]
+    for (const asks of [
+      () => place.doubt('r1', true),
+      () => place.level!('r1', 'low'),
+      () => place.put('r1', file),
+    ]) {
+      gone = false
+      await place.up('r1', given())
+      gone = true
+      await expect(asks()).rejects.toMatchObject(wanted)
+      await expect(place.there('r1')).rejects.toMatchObject(wanted)
+    }
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('gone'))
   })
 
   it('nothing of which rooms go: that is its own to do', async () => {

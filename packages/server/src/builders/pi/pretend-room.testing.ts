@@ -1,5 +1,11 @@
 import type { AddressInfo } from 'node:net'
-import { createMockServer, fixtures, type MockOptions, type RoomIo } from '@manifest/mock'
+import {
+  createMockServer,
+  fixtures,
+  type MockOptions,
+  type RoomIo,
+  type RoomProgram,
+} from '@manifest/mock'
 import { vi } from 'vitest'
 import { deskRooms } from '../../build/desk-rooms.js'
 import type { Live } from '../../build/round/live.js'
@@ -10,7 +16,7 @@ import { roomPlace, type RoomTiming } from './room-place.js'
 
 /** What a step of our `up` does in there, by a word of its command, unless a test says otherwise: it works. */
 type Step = 'mark' | 'before' | 'fresh'
-const stepOf = (command: string[]): Step | null => {
+export const stepOf = (command: string[]): Step | null => {
   const all = command.join(' ')
   if (all.includes('/tmp/.fresh')) return 'mark'
   if (all.endsWith('ended.mjs --all')) return 'before'
@@ -33,6 +39,28 @@ export interface Inside {
   go(code: number): void
 }
 
+/** The mock's validator says, of every schema with bytes in it, that it knows no such format. */
+function hushed() {
+  if (vi.isMockFunction(console.warn)) return
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  cleanups.push(() => warned.mockRestore())
+}
+
+/** The platform's own mock, until the test ends, by the client that our server has. */
+export async function mockRooms(
+  roomProgram: RoomProgram,
+  mock: MockOptions = {},
+): Promise<PlatformRooms> {
+  hushed()
+  const server = createMockServer({ level: 'high', roomProgram, ...mock })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  cleanups.push(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return platformRooms(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+}
+
 /**
  * ONE RUN'S ROOM ON THE PLATFORM'S OWN MOCK, by the client and the binding that our server has: `rooms` is what a desk
  * lends, and `over` puts something of a test's in its place. What runs in it is here: programs that stay until they
@@ -50,11 +78,6 @@ export async function pretendRoom({
   timing?: Partial<RoomTiming>
   mock?: MockOptions
 } = {}) {
-  // The mock's validator says, of every schema with bytes in it, that it knows no such format.
-  if (!vi.isMockFunction(console.warn)) {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    cleanups.push(() => warned.mockRestore())
-  }
   /** Every command that was started in there, in order, with our calls between them. */
   const did: string[] = []
   const programs: Inside[] = []
@@ -112,12 +135,7 @@ export async function pretendRoom({
     return never()
   }
 
-  const server = createMockServer({ level: 'high', roomProgram: program, ...mock })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  cleanups.push(() => {
-    server.closeAllConnections()
-    server.close()
-  })
+  const client = await mockRooms(program, mock)
   const live = () => ({
     token: fixtures.MINTED_TOKEN.secret,
     projectId: fixtures.PROJECT_ID,
@@ -125,9 +143,6 @@ export async function pretendRoom({
     stopped: false,
     session: { id: fixtures.AGENT_SESSION_ID, key: fixtures.MOCK_MODEL_KEY },
   })
-  const client = platformRooms(
-    `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-  )
   /** What the platform is asked of the room as a whole, in the order that it is. */
   const platformDid: string[] = []
   const its = { ...client, ...platformOver(client) }
