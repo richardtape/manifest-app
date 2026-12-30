@@ -1,6 +1,6 @@
 import { idempotencyKey, unwrap, type Schemas } from '@manifest/contract'
 import { WebSocket } from 'ws'
-import { called, PLATFORM_TIMEOUT_MS, tokenClient } from './refusal.js'
+import { called, PLATFORM_TIMEOUT_MS, PlatformRefusal, tokenClient } from './refusal.js'
 
 /**
  * AN AGENT'S ROOM ON THE PLATFORM (contract 1.11.0), with the conversation's token: a closed place where our agent runs
@@ -22,7 +22,10 @@ export interface Pipe {
   lines: AsyncIterable<string>
   /** Its exit code; null when it was cut off, or never ran. Never rejects. */
   readonly closed: Promise<number | null>
-  /** Closes its standard input, and 2 seconds later its socket, which ends it. */
+  /**
+   * Closes its standard input, and 2 seconds later its socket, which ends it. The 2 seconds run from this call, also while
+   * the socket is still opening: so it is not for a program whose output or exit code you still need.
+   */
   end(): void
 }
 
@@ -70,7 +73,7 @@ export interface PlatformRooms {
   run(token: string, roomId: string, command: string[]): Pipe
   /**
    * Each call at the room's door after the one numbered `after`, until the function it answers is called: a socket that
-   * breaks, or is refused, is tried again.
+   * breaks, or is refused, is tried again. A line at which `on` throws counts as heard.
    */
   door(
     token: string,
@@ -95,6 +98,8 @@ const MOST_HELD = 256 * 1024
 const GOES_BY_ITSELF_MS = 2_000
 /** Between two tries at the door; the last again and again. */
 const AGAIN_MS = [1_000, 2_000, 5_000, 10_000]
+/** A socket that was open for so long was a good one, though no line came: the first wait is short again. */
+const GOOD_MS = 10_000
 
 export function platformRooms(origin: string): PlatformRooms {
   const client = (token: string, within?: number) => tokenClient(origin, token, within)
@@ -123,9 +128,10 @@ export function platformRooms(origin: string): PlatformRooms {
           ),
           'openAgentRoom',
         )
-        return state === 'waiting' || room === null
-          ? { state: 'waiting', place: place ?? 1 }
-          : { state, roomId: room.id }
+        if (state === 'waiting') return { state, place: place ?? 1 }
+        // Against the contract, and no wait: asking again would never end.
+        if (room === null) throw new PlatformRefusal('ROOM_MISSING', null)
+        return { state, roomId: room.id }
       }),
     find: (token, projectId, work) =>
       called(async () => {
@@ -289,25 +295,28 @@ function talk(socket: WebSocket, command: string[]): Pipe {
   socket.on('close', () => finish(null))
   send({ command })
 
-  async function* lines() {
-    try {
-      for (;;) {
-        const next = unread.shift()
-        if (next !== undefined) {
-          yield* next.lines
-          held -= next.size
-          if (held <= MOST_HELD) socket.resume()
-        } else if (over) return
-        else await new Promise<void>((resolve) => (wake = resolve))
-      }
-    } finally {
-      unheard = true
-      unread.length = 0
-      socket.resume()
+  async function* read() {
+    for (;;) {
+      const next = unread.shift()
+      if (next !== undefined) {
+        yield* next.lines
+        held -= next.size
+        if (held <= MOST_HELD) socket.resume()
+      } else if (over) return
+      else await new Promise<void>((resolve) => (wake = resolve))
     }
   }
+  const lines = read()
+  const leave = lines.return.bind(lines)
+  // Not a `finally` in `read`, which is never reached by a reader who leaves before the first line.
+  lines.return = (value) => {
+    unheard = true
+    unread.length = 0
+    socket.resume()
+    return leave(value)
+  }
   return {
-    lines: lines(),
+    lines,
     closed,
     write(line) {
       if (!over && ending === undefined) send({ line })
@@ -332,17 +341,26 @@ function listen(
   let timer: NodeJS.Timeout | undefined
   let socket: WebSocket
   function begin() {
+    let opened = Infinity
     socket = connect(last)
-    socket.on('open', () => (tries = 0))
+    // Not good by opening alone: one that is let in and closed at once would be asked for every second for ever.
+    socket.on('open', () => (opened = performance.now()))
     socket.on('message', (data) => {
       const { n, line } = fieldsIn(data)
       if (over || typeof n !== 'number') return
       last = n
-      on(n, line)
+      tries = 0
+      try {
+        on(n, line)
+      } catch {
+        // Thrown from here, it would end our whole server. What it says may quote the line, so it is not told.
+        console.error('A line of a room’s door was not taken in, by a fault of ours.')
+      }
     })
     socket.on('error', () => {})
     socket.on('close', () => {
       if (over) return
+      if (performance.now() - opened >= GOOD_MS) tries = 0
       timer = setTimeout(begin, AGAIN_MS[Math.min(tries, AGAIN_MS.length - 1)])
       tries += 1
     })

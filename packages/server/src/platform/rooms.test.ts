@@ -72,6 +72,9 @@ async function sockets(
   return { rooms: platformRooms(`http://127.0.0.1:${portOf(server)}`), asked }
 }
 
+/** Broken off once it was open for the other end too. No orderly close, whose own timer of 30 seconds would be counted. */
+const breaks = (socket: WebSocket) => socket.send('no line', () => socket.terminate())
+
 /**
  * Every request that is sent from now on, with its body as it was sent. `answer`: in the platform's place, for a file
  * over 3 MB, at which the mock's own check of base64 runs out of stack.
@@ -122,6 +125,17 @@ describe('a room', () => {
     await rooms.rest(TOKEN, (await rooms.find(TOKEN, PROJECT, 'run-2'))!)
     const again = await rooms.open(TOKEN, PROJECT, ASK)
     expect(again).toEqual({ state: 'as-it-was', roomId })
+  })
+  it('that is said to be open, and is not named, is not taken for a wait', async () => {
+    const rooms = await mock()
+    for (const state of ['new', 'as-it-was']) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        Response.json({ state, place: null, room: null }),
+      )
+      const error = await failure(rooms.open(TOKEN, PROJECT, ASK))
+      expect(error).toBeInstanceOf(PlatformRefusal)
+      expect(error).toMatchObject({ code: 'ROOM_MISSING', status: null })
+    }
   })
   it('is found by its work, and is null when there is none', async () => {
     const { rooms, id } = await open()
@@ -259,6 +273,21 @@ describe('files put in a room', () => {
     expect(requests.map(({ body }) => JSON.parse(body).files.length)).toEqual([2_000, 1])
     await rooms.put(TOKEN, id, 'job', [])
     expect(requests).toHaveLength(2)
+  })
+  it('stay when a later request is refused, which is said by its code', async () => {
+    const { rooms, id } = await open()
+    const files = Array.from({ length: 2_000 }, (_, i) => ({
+      path: `f${i}`,
+      bytes: Buffer.from(`file ${i}`),
+    }))
+    const wrong = { path: '../out', bytes: Buffer.from('x') }
+    const error = await failure(rooms.put(TOKEN, id, 'job', [...files, wrong]))
+    expect(error).toBeInstanceOf(PlatformRefusal)
+    expect(error).toMatchObject({ code: 'ROOM_PATH_REFUSED', status: 400 })
+    for (const n of [0, 1_999]) {
+      const cat = rooms.run(TOKEN, id, ['cat', `/job/f${n}`])
+      expect(await every(cat.lines)).toEqual([`file ${n}`])
+    }
   })
 })
 
@@ -399,7 +428,22 @@ describe('a program in a room', () => {
     )
     expect(await pipe.closed).toBe(0)
   })
-  it('is heard to its end by one who stops reading its lines', async () => {
+  it.each([
+    [
+      'stops reading its lines',
+      async ({ lines }: Pipe) => {
+        for await (const line of lines) if (line !== '') break
+      },
+    ],
+    [
+      'never begins to',
+      async ({ lines }: Pipe) => {
+        // Its socket is paused by then.
+        await soon(200)
+        await lines[Symbol.asyncIterator]().return!()
+      },
+    ],
+  ])('is heard to its end by one who %s', async (_how, leave) => {
     const { rooms, id } = await open({
       roomProgram: (_command, io) => {
         for (let i = 0; i < 100; i += 1) io.say('x'.repeat(64 * 1024))
@@ -407,7 +451,7 @@ describe('a program in a room', () => {
       },
     })
     const pipe = rooms.run(TOKEN, id, ['prints'])
-    for await (const line of pipe.lines) if (line !== '') break
+    await leave(pipe)
     expect(await pipe.closed).toBe(4)
   })
   it('has the token in a header, and never in its address', async () => {
@@ -475,21 +519,57 @@ describe('a room’s door', () => {
     expect(heard).toEqual([5, 8])
     expect(asked.map(({ url }) => url!.split('?')[1])).toEqual(['after=2', 'after=8'])
   })
-  it('is tried after 1, 2 and 5 seconds, then every 10, and after 1 again once it was open', async () => {
-    const { rooms, asked } = await sockets((socket, _request, count) => {
-      if (count < 3) socket.close()
-    })
+  it('is tried after 1, 2 and 5 seconds, and then every 10', async () => {
     const clock = timers()
-    const stopOpen = rooms.door(TOKEN, 'x', 0, () => undefined)
-    for (const wait of [1_000, 1_000]) await clock.passes(wait)
-    await expect.poll(() => asked.length).toBe(3)
-    stopOpen()
-
     // Nobody there: each try is refused at once.
     const stop = platformRooms('http://127.0.0.1:1').door(TOKEN, 'x', 0, () => undefined)
     for (const wait of [1_000, 2_000, 5_000, 10_000, 10_000]) await clock.passes(wait)
     stop()
     expect(vi.getTimerCount()).toBe(0)
+  })
+  it('is tried after 1 second again once it told a line, or was open for 10; not for opening alone', async () => {
+    let last: WebSocket | undefined
+    const { rooms, asked } = await sockets((socket, _request, count) => {
+      last = socket
+      if (count === 4) socket.send('{"n":1,"line":{}}')
+      // The sixth stays open until the test closes it.
+      if (count !== 6) breaks(socket)
+    })
+    const clock = timers()
+    const stop = rooms.door(TOKEN, 'x', 0, () => undefined)
+    // Opened and closed three times; a line, and 1 again.
+    for (const wait of [1_000, 2_000, 5_000, 1_000, 2_000]) await clock.passes(wait)
+    await expect.poll(() => asked.length).toBe(6)
+    // Our end has to have opened too, before its time is counted.
+    await soon(50)
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(10_000)
+    last!.terminate()
+    await clock.passes(1_000)
+    stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('goes on when our own hearing of a line fails, and says so without a word of it', async () => {
+    const { rooms, asked } = await sockets((socket, _request, count) => {
+      if (count > 1) return
+      for (const n of [1, 2])
+        socket.send(JSON.stringify({ n, line: { said: 'a stranger’s' } }))
+      breaks(socket)
+    })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const clock = timers()
+    const heard: number[] = []
+    const stop = rooms.door(TOKEN, 'x', 0, (n, line) => {
+      heard.push(n)
+      throw new Error(`of ours, about ${JSON.stringify(line)}`)
+    })
+    await clock.passes(1_000)
+    await expect.poll(() => asked.length).toBe(2)
+    stop()
+    expect(heard).toEqual([1, 2])
+    expect(asked[1]!.url).toContain('?after=2')
+    const said = 'A line of a room’s door was not taken in, by a fault of ours.'
+    expect(logged.mock.calls).toEqual([[said], [said]])
   })
   it('says nothing more once it is stopped, whether it is open, opening or waiting', async () => {
     // All at once, so that the others have come when it is stopped at the first.
@@ -519,7 +599,7 @@ describe('a room’s door', () => {
 
   /** Our own waits by hand; the network keeps its own time. */
   function timers() {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     return {
       /** One wait has been begun, and it is just so long. */
       async passes(ms: number) {
