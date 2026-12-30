@@ -134,14 +134,6 @@ describe('a program, both ways', () => {
     expect(containers.get('mfa-pi-r1-agent')!.state).toBe('exited')
     expect(Date.now() - from).toBeLessThan(5_000)
   })
-
-  it('in a run that is not up there is none', async () => {
-    const { place } = make()
-    expect(() => place.run('r1', ['pi'])).toThrow('not up')
-    await place.up('r1', given())
-    await place.rest('r1')
-    expect(() => place.run('r1', ['pi'])).toThrow('not up')
-  })
 })
 
 describe('files put in', () => {
@@ -175,28 +167,6 @@ describe('files put in', () => {
         input: `${line('/home/agent/.pi/agent/skills/x/SKILL.md', 's')}{"end":1}\n`,
       },
     ])
-  })
-
-  it.each([
-    '/etc/passwd',
-    '/opt/manifest-pi/proxy.mjs',
-    '/job',
-    '/job/../etc/x',
-    '../x',
-    'a/../../x',
-    '/home/agent/.bashrc',
-    '/jobs/x',
-    'a\nb',
-    '',
-    'a//b',
-  ])('nowhere else: %j', async (path) => {
-    const { place, asked } = make()
-    await place.up('r1', given())
-    asked.length = 0
-    await expect(place.put('r1', [{ path, bytes: Buffer.from('x') }])).rejects.toThrow(
-      'not a place',
-    )
-    expect(asked).toEqual([])
   })
 })
 

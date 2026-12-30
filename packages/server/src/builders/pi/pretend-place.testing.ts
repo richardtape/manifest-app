@@ -255,6 +255,7 @@ export function pretendPlace(turns: Step[][] = []) {
       listeners.set(run, its.add(on))
       return () => void its.delete(on)
     },
+    doubt: async () => {},
     async there(run) {
       did.push('there')
       if (!isUp.has(run)) throw new ModelError('MODEL_UNREACHABLE')

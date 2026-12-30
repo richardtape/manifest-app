@@ -57,6 +57,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     })
     const is = await place.up(run, { key, baseUrl, stopped: () => desk.stopped() })
     if (is === 'stopped') throw STOPPED
+    // No room for it yet. The round waits, and tries again by itself.
+    if (typeof is === 'object') throw new ModelError('MODEL_UNREACHABLE')
     containers = 'run'
     if (brief === null) {
       const instructor = await desk.instructor()

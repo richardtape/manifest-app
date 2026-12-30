@@ -1,6 +1,4 @@
 import { networkInterfaces } from 'node:os'
-import { posix } from 'node:path'
-import type { ModelHeard } from '../builder.js'
 import { asking, runs, type One } from './asking.js'
 import {
   agentArgs,
@@ -22,68 +20,20 @@ import {
   type Part,
 } from './containers.js'
 import { dockerCommand, MOST_WHY, type Docker } from './docker.js'
+import { inFolders, type Files } from './goes-to.js'
 import { heardFrom } from './heard.js'
+import { hearers } from './hearers.js'
 import { TODAY } from './kit/room.env.mjs'
 import { kitHere } from './kit-hash.mjs'
 import { linesOf } from './lines.js'
-import { JOB, KIT, PI, ROOM, SESSIONS, WORKSPACE } from './paths.js'
+import { JOB, KIT, ROOM, SESSIONS } from './paths.js'
+import type { Place } from './place-is.js'
 import { program } from './programs.js'
 import { forTheRecord } from './reports.js'
-import type { Pipe } from './rpc.js'
 import { inTurn, places } from './turns.js'
 
-/**
- * WHERE pi RUNS: for each piece of work a container for pi and the app it tries, one for the database, and one
- * for the proxy that alone holds the model key. A run has many legs, and its files, pi's conversations and
- * the database outlive each. Nothing but the files this one imports knows of Docker.
- *
- * NOTHING THAT RUNS IT IS THE APP'S FAULT. When Docker is away, its image is not made, or it stopped in the
- * middle of a leg, what is thrown is a `ModelError`, MODEL_UNREACHABLE with `fallback` null: the round waits
- * and tries again by itself, and the page says what it says of that wait. Our server's log has the cause.
- */
-export interface Place {
-  /** Where npm installs from in there, as its lockfiles name it, with its last `/`: the platform's mirror, unsaid. */
-  mirror?: string
-  /**
-   * Makes the run's containers, or starts those it has, and gives the proxy this key: call it at each `go`.
-   * What ran there before is stopped first, pi and the app under trial too.
-   * - `new`: nothing of the run was there, or nothing we could go on in. Give it the app: `workspace(…).begin`.
-   * - `as-it-was`: its files, pi's conversations and the database are as they were left. Were the database's
-   *   container gone, an empty one is made, and our log says so.
-   * - `stopped`: `stopped()` said true while it waited for one of the two places, or as it was made. It has
-   *   no place, and nothing of it runs: end the `go` with `stopped`.
-   * At most two runs are up at once, and a third waits here, in the order they came.
-   */
-  up(
-    run: string,
-    given: { key: string; baseUrl: string; stopped: () => boolean },
-  ): Promise<'new' | 'as-it-was' | 'stopped'>
-  /**
-   * Starts a program in the workspace, as pi's user, with both its ends. After `end()`, `closed` comes only
-   * once the program and what it started are gone, within 5 seconds. A new `pi` first ends what is left
-   * of the last one. The app under trial is no part of either: `rest` ends it, and the next `up`.
-   */
-  run(run: string, command: string[]): Pipe
-  /**
-   * Writes files, over what is there. A path is the workspace's, or an absolute one in /workspace, in /job
-   * (root's: pi may read it, and not change it), or in pi's own folder, /home/agent/.pi/agent, which each
-   * `up` makes afresh.
-   */
-  put(run: string, files: { path: string; bytes: Buffer }[]): Promise<void>
-  /** Each answer the proxy has for that run, across its legs. Answers how to stop listening. */
-  heard(run: string, on: (answer: ModelHeard) => void): () => void
-  /** Throws that ModelError unless all three containers run: asked when a program ended by itself. */
-  there(run: string): Promise<void>
-  /** Stops them and keeps them, and gives the place back. Well for a run that is not up, or not there. */
-  rest(run: string): Promise<void>
-  /** Takes them away with all they kept, and gives the place back. */
-  down(run: string): Promise<void>
-  /**
-   * `down` for every run of ours that `keep` says false for, asked just before each goes. `left`: those that could
-   * not go, which our log names and the next sweep finds again. Another server's of ours, by its store, is nothing to us.
-   */
-  sweep(keep: (run: string) => boolean): Promise<{ gone: string[]; left: string[] }>
-}
+/** `Place` over Docker, on the machine our server runs on. What it promises is in place-is.ts. */
+export type { Place } from './place-is.js'
 
 const AT_ONCE = 2
 const A_RUN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/
@@ -96,14 +46,6 @@ const laptopsOwn = () =>
     .flatMap((all) => all ?? [])
     .filter(({ family, internal }) => family === 'IPv4' && !internal)
     .map(({ address }) => address)
-
-/** The folder a file goes in, and its whole path; null when it is no place for one. */
-function goesTo(path: string): { folder: string; path: string } | null {
-  const whole = path.startsWith('/') ? path : `${WORKSPACE}/${path}`
-  if (whole !== posix.normalize(whole) || /[\x00-\x1f\x7f]/.test(whole)) return null
-  const folder = [JOB, WORKSPACE, PI].find((one) => whole.startsWith(`${one}/`))
-  return folder === undefined || whole.endsWith('/') ? null : { folder, path: whole }
-}
 
 export function dockerPlace({
   owner,
@@ -134,7 +76,7 @@ export function dockerPlace({
     if (agent === undefined) throw new Error('this run is not up')
     return agent
   }
-  const listeners = new Map<string, Set<(answer: ModelHeard) => void>>()
+  const listeners = hearers()
   const working = asking({ docker, whose, log })
   const { away, meaning, must, read, standing, nobodyElses } = working
   /** For what nobody waits for: a run stopped, taken away or swept. */
@@ -215,11 +157,7 @@ export function dockerPlace({
   }
 
   /** Files into one folder of the agent's, by its id. */
-  const putIn = (
-    agent: string,
-    folder: string,
-    files: { path: string; bytes: Buffer }[],
-  ) => {
+  const putIn = (agent: string, folder: string, files: Files) => {
     const lines = files.map(({ path, bytes }) =>
       JSON.stringify({ path, bytes: bytes.toString('base64') }),
     )
@@ -251,7 +189,7 @@ export function dockerPlace({
     const listening = async () => {
       for await (const line of linesOf(proxy.out)) {
         const heard = heardFrom(line)
-        if (heard !== null) for (const on of listeners.get(run) ?? []) on(heard)
+        if (heard !== null) listeners.tell(run, heard)
       }
     }
     listening().catch(() => log('pi’s place: the proxy’s lines broke off'))
@@ -336,26 +274,15 @@ export function dockerPlace({
     run: (run, command) => program(docker, agentOf(run), command),
 
     async put(run, files) {
-      const going = files.map(({ path, bytes }) => {
-        const to = goesTo(path)
-        if (to === null) throw new Error('not a place for a file of ours')
-        return { ...to, bytes }
-      })
+      const going = inFolders(files)
       const agent = agentOf(run)
-      for (const folder of [JOB, WORKSPACE, PI]) {
-        const its = going.filter((one) => one.folder === folder)
-        if (its.length > 0) await putIn(agent, folder, its)
-      }
+      for (const { folder, files: its } of going) await putIn(agent, folder, its)
     },
 
-    heard(run, on) {
-      const its = listeners.get(run) ?? new Set()
-      listeners.set(run, its.add(on))
-      return () => {
-        its.delete(on)
-        if (its.size === 0 && listeners.get(run) === its) listeners.delete(run)
-      }
-    },
+    heard: listeners.heard,
+
+    // Only our own `sweep` takes one away, and whoever calls that asks first (build/places.ts).
+    doubt: async () => {},
 
     async there(run) {
       const all = await standing(run)
