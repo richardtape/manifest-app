@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { buildServer } from '../app.js'
 import { createRounds } from '../build/round/index.js'
 import type { Rounds } from '../build/rounds.js'
+import { pretendRooms } from '../build/testing/rooms.js'
 import { idleKeeper, type Keeper } from '../keeping/keeper.js'
 import type { Config } from '../config.js'
 import { answered, type Answered, type Model } from '../model/client.js'
@@ -216,6 +217,7 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
           }),
           log: async () => [],
         },
+        rooms: pretendRooms().rooms,
         releases: {
           create: async () => ({ id: 'release-1' }),
           sandbox: async () => ({

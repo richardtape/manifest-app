@@ -80,6 +80,8 @@ export interface Options {
   narrowed?: (n: number) => string[] | undefined
   /** The round's model itself, in place of the script: the real client over a fake gateway (F5 Task 2). */
   modelFor?: RoundDeps['modelFor']
+  /** The platform's rooms: `pretendRooms`, for a test that looks at them; its own, by default. */
+  rooms?: RoundDeps['rooms']
   /** Told of each attempt at a model, as the model watch is. */
   onModel?: RoundDeps['onModel']
   /** Whether the last answer this server heard of a model fell back (the slower model). */

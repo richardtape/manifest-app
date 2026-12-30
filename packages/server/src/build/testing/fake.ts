@@ -28,6 +28,7 @@ import {
   scriptedModel,
 } from './fixtures.js'
 import type { Options } from './options.js'
+import { pretendRooms } from './rooms.js'
 
 export function harness(options: Options, file?: string, store0?: Store) {
   let where = file
@@ -316,6 +317,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
     members,
     stream,
     projects,
+    rooms: options.rooms ?? pretendRooms().rooms,
     details: {
       asked: async (token) => {
         did.push(`getSpec ${token.slice(0, 10)}`)

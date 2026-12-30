@@ -51,6 +51,7 @@ import {
   type Projects,
 } from './platform/project.js'
 import { platformReleases } from './platform/releases.js'
+import { platformRooms } from './platform/rooms.js'
 import { platformSecrets } from './platform/secrets.js'
 import { platformSource, type Source } from './platform/source.js'
 import { platformStream } from './platform/stream.js'
@@ -205,6 +206,7 @@ export function buildServer(
         secrets: platformSecrets(config.platformOrigin),
         members: platformMembers(config.platformOrigin),
         details: platformDetails(config.platformOrigin),
+        rooms: platformRooms(config.platformOrigin),
         stream: platformStream(config.platformOrigin),
         trace: storeTrace(store),
         now: () => new Date(),

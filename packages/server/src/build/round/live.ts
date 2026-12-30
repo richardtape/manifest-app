@@ -58,8 +58,13 @@ export interface Live {
   slug: string
   /** The builder's work, open from the leg's first writing to the leg's end. */
   working: Working | null
-  /** Whether this leg's desk still takes anything: see `Working.close`. Null until one is lent. */
-  lent: { shut: 'closing' | 'closed' | null } | null
+  /** This leg's desk. Null until one is lent. */
+  lent: {
+    /** Whether it still takes anything: see `Working.close`. */
+    shut: 'closing' | 'closed' | null
+    /** The last `open` of its room, until it is over, which never rejects: the leg waits for it as it ends. */
+    opening: Promise<unknown> | null
+  } | null
   /** The builder's own, between legs (`Desk.memory`): never stored. */
   memory: unknown
   /** Somebody else changed the app since the builder was last told. */

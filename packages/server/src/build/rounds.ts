@@ -11,6 +11,7 @@ import type { Instances } from '../platform/instances.js'
 import type { Members } from '../platform/members.js'
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import type { Releases } from '../platform/releases.js'
+import type { PlatformRooms } from '../platform/rooms.js'
 import type { SignIn } from '../platform/sign-in.js'
 import type { Secrets } from '../platform/secrets.js'
 import type { Source } from '../platform/source.js'
@@ -76,6 +77,8 @@ export interface RoundDeps {
   members: Members
   /** F6b Task 9: what the manifest asks of the people who sign in, and production's registered. */
   details: Details
+  /** The closed rooms a builder's programs run in: lent by the desk, bound to one run (`desk-rooms.ts`). */
+  rooms: PlatformRooms
   stream: ProjectStream
   /**
    * The model on a session's key, which calls `onHeaders` as the gateway answers each attempt, and

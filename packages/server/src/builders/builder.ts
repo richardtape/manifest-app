@@ -6,6 +6,7 @@ import type { Guided } from '../platform/optional.js'
 import type { Change, Committed, Unreadable } from '../platform/source.js'
 import type { TraceEntry } from '../runtime/trace.js'
 import type { Places } from './places.js'
+import type { Rooms } from './rooms.js'
 
 /**
  * A BUILDER WRITES THE APP: the first of a round's five steps, and nothing else. The round checks
@@ -259,8 +260,8 @@ export interface Standing {
 
 /**
  * WHAT OUR SERVER LENDS A BUILDER while it works, and its only way to the app and to the person. It
- * holds no token, no session's id and no secret's value: the model's key is the one credential here.
- * It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
+ * holds no token, no session's id, no room's id and no secret's value: the model's key is the one
+ * credential here. It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
  * refused (`save` with the code `CLOSED`) and `say` shows nothing and answers null; once it has
  * returned, `keep`, `keepPlace`, `modelAnswered`, `remember` and `trace` do nothing. So it is too when
  * `open` threw. A commit already sent to the platform finishes.
@@ -371,6 +372,11 @@ export interface Desk {
    * we know whether our usual model is well.
    */
   modelAnswered(answer: ModelHeard): void
+  /**
+   * This run's room on the platform, to run programs in. It is lent after Stop and while you close too,
+   * when its `open` alone throws: end your programs, and `rest` it. The leg waits for an `open` under way.
+   */
+  rooms(): Rooms
   /**
    * Where the builder works on this run, in words of its own, as `keepPlace` last had it: stored with the
    * run, so it is there after a pause, a Stop and a restart. Null until it is kept.
