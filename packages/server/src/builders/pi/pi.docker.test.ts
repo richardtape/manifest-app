@@ -57,7 +57,7 @@ function withPretendPi(goes: Step[][][]): { place: Place; told: () => string[] }
       const at = command.indexOf('--session')
       const has = {
         app: '/workspace',
-        sessions: '/home/agent/sessions',
+        sessions: '/sessions',
         turns: `${PI}/turns`,
         session: at === -1 ? null : command[at + 1],
       }
@@ -147,7 +147,7 @@ it('the real pi keeps the brief’s prompt in its conversation’s file as we lo
   const piOn = (...more: string[]) => {
     const pipe = real.run(id, [
       ...['pi', '--mode', 'rpc', '--no-approve', '-nc'],
-      ...['--session-dir', '/home/agent/sessions', ...more],
+      ...['--session-dir', '/sessions', ...more],
     ])
     return { pipe, ...talk(pipe, events) }
   }
@@ -224,7 +224,7 @@ it('a command of the real pi that gets nowhere is ended, and pi goes on; any oth
     await real.put(id, [quickly(0.1), { path: 'server.js', bytes: Buffer.from(server) }])
     const pipe = real.run(id, [
       ...['pi', '--mode', 'rpc', '--no-approve', '-nc'],
-      ...['--session-dir', '/home/agent/sessions'],
+      ...['--session-dir', '/sessions'],
     ])
     const lines = (async function* () {
       for await (const line of pipe.lines) {

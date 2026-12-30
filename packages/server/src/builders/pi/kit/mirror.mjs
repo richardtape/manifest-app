@@ -1,8 +1,11 @@
+import { TODAY } from './room.env.mjs'
+
 /**
- * The platform's own npm mirror, which pi installs from: the image's NPM_CONFIG_REGISTRY, to the letter. Another
- * place to run pi has another, and says which (`Place.mirror`, builders/pi/place.ts).
+ * The platform's own npm mirror, which pi installs from beside our own proxy: its NPM_CONFIG_REGISTRY, to the letter.
+ * Another place to run pi has another, and says which (`Place.mirror`, builders/pi/place.ts). In a room of the
+ * platform's npm writes npm's own addresses by itself, and there is nothing here to put back.
  */
-export const MIRROR = 'http://host.docker.internal:7108/'
+export const MIRROR = TODAY.mirror
 const NPM = 'https://registry.npmjs.org/'
 
 /** A text, a mark, or anything else between them. */

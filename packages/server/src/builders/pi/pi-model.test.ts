@@ -167,7 +167,7 @@ describe('what is lost between pi and us', () => {
     expect(its.started()).toBe(2)
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(its.prompts()[1]).toContain('Go on from where we were')
   })

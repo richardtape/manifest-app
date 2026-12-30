@@ -83,7 +83,7 @@ describe('what is kept in the run’s row', () => {
   it('comes back as it was', () => {
     const { where, row } = kept()
     where.set({
-      session: '/home/agent/sessions/a-1.jsonl',
+      session: '/sessions/a-1.jsonl',
       told: true,
       report: hashOfWords('x'),
       holds: 2,
@@ -99,7 +99,8 @@ describe('what is kept in the run’s row', () => {
     '[]',
     'null',
     '{"session":"/etc/passwd","holds":-1,"told":"yes","secrets":[1],"overlaps":3}',
-    '{"session":"/home/agent/sessions/../../x.jsonl"}',
+    '{"session":"/sessions/../../x.jsonl"}',
+    '{"session":"/home/agent/.pi/sessions/x.jsonl"}',
   ])(
     'what cannot be read is as at the beginning, and a save may be unknown: %j',
     (row) => {
@@ -109,6 +110,11 @@ describe('what is kept in the run’s row', () => {
       })
     },
   )
+
+  it('a conversation kept from when pi had them in its home is still known: it is looked for, and not found', () => {
+    for (const session of ['/sessions/a.jsonl', '/home/agent/sessions/a.jsonl'])
+      expect(whereFrom(JSON.stringify({ session })).session).toBe(session)
+  })
 
   it('a save from before we kept what it deleted is read as one that deleted nothing', () => {
     expect(whereFrom('{"saving":{"paths":["a.js"],"account":"x"}}').saving).toEqual({

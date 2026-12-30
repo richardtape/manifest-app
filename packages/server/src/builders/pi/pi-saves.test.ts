@@ -72,7 +72,7 @@ describe('what our checks send back', () => {
           place.place.run = (id, command) => {
             if (command.includes('list'))
               for (const one of place.conversations(id))
-                place.remove(id, `/home/agent/sessions/${one}`)
+                place.remove(id, `/sessions/${one}`)
             return run(id, command)
           }
         },

@@ -3,6 +3,7 @@ import { ModelError } from '../../model/client.js'
 import type { Said } from './docker.js'
 import { DATABASE } from './images.js'
 import { MIRROR } from './kit/mirror.mjs'
+import { TODAY } from './kit/room.env.mjs'
 import { dockerPlace } from './place.js'
 import { given, KEY, make, of } from './place.testing.js'
 import { imageOf, KIT_HERE } from './pretend-docker.testing.js'
@@ -40,7 +41,9 @@ describe('the containers of a run', () => {
           '--pids-limit',
           '1024',
         )
-        .concat(SAFE, '--user', 'agent', imageOf(KIT_HERE), 'sleep', 'infinity'),
+        .concat(SAFE, '--user', 'agent')
+        .concat('-e', 'NPM_CONFIG_REGISTRY=http://host.docker.internal:7108/')
+        .concat(imageOf(KIT_HERE), 'sleep', 'infinity'),
       ['run', '--rm', '--pull', 'never', '--name', 'mfa-pi-r1-rules', ...LABELS]
         .concat('--memory', '64m', '--pids-limit', '32', SAFE, '--cap-add', 'NET_ADMIN')
         .concat('--user', 'root', '--read-only', '--network', 'container:mfa-pi-r1-agent')
@@ -91,6 +94,21 @@ describe('the containers of a run', () => {
     )
     expect(at('touch /job/whole')).toBe(said.length - 1)
     expect(said.at(-1)).toContain('--user root')
+  })
+
+  it('where things are is written before pi’s folder is made by it, at each up, and is root’s', async () => {
+    const { place, asked } = make()
+    for (const is of ['new', 'as-it-was']) {
+      asked.length = 0
+      expect(await place.up('r1', given())).toBe(is)
+      const at = asked.findIndex(({ input }) => input?.includes('/job/room.json'))
+      const { args, input } = asked[at]!
+      expect(args.join(' ')).toMatch(/ --user root .*files\.mjs put \/job$/)
+      const { bytes } = JSON.parse(input!.split('\n')[0]!) as { bytes: string }
+      expect(JSON.parse(Buffer.from(bytes, 'base64').toString())).toEqual(TODAY)
+      expect(asked[at + 1]!.args.at(-1)).toBe('/opt/manifest-pi/fresh.mjs')
+      await place.rest('r1')
+    }
   })
 
   it.each([
@@ -196,6 +214,21 @@ describe('one run, many legs', () => {
       of(all.asked, 'run -d --init --pull never --name mfa-pi-r1-agent'),
     ).toHaveLength(2)
     expect(all.containers.get('mfa-pi-r1-agent')?.whole).toBe(true)
+  })
+
+  it('made before pi’s conversations had a folder of their own: made anew, and our log says what went', async () => {
+    let before = false
+    const { place, asked, log, say, containers } = make((args) =>
+      before && args.join(' ').includes('/job/whole') ? say(0, 'before\n') : null,
+    )
+    await place.up('r1', given())
+    await place.rest('r1')
+    containers.get('mfa-pi-r1-agent')!.kit = 'an-older-kit'
+    asked.length = 0
+    before = true
+    expect(await place.up('r1', given())).toBe('new')
+    expect(of(asked, 'rm -f -v id-mfa-pi-r1-agent')).toHaveLength(1)
+    expect(log.mock.calls).toEqual([[expect.stringMatching(/r1[^]*made anew/)]])
   })
 
   it('the database’s container gone: it alone is made again, and pi’s files stay', async () => {
