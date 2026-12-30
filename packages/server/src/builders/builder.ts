@@ -14,7 +14,7 @@ import type { Rooms } from './rooms.js'
  * everything the person reads. A builder is given a `Job` and a `Desk`, and answers with `Went`.
  *
  * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it
- * waited for, at each try of our own while no model answers, and with the new session when the
+ * waited for, at each try of our own while no model answers or there is no room, and with the new session when the
  * platform withdrew the last. In a leg the round calls, in this order:
  * 1. `open`, once, when the leg first comes to the writing (a leg may never come to it);
  * 2. `forget`, only when the app is no longer at the commit you knew;
@@ -137,6 +137,7 @@ export type Went =
  *   session, or they are asked), a person taken off the app, or time, which is said as the cap is.
  * - `MODEL_NOT_AVAILABLE`: this key may not use this model. The same as withdrawn, if it was; else a
  *   fault, with a reference.
+ * For want of a room it throws a `RoomWait` (rooms.ts), `line` or `rooms`: it is said as that, and tried again by itself.
  *
  * While no model answers, the round waits and tries again by itself, and only an answer ends that wait:
  * one through `desk.model.client`, or one the builder tells of (`Desk.modelAnswered`). Untold, the page

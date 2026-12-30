@@ -14,9 +14,10 @@ export type Level = RoomAsk['level']
  * Docker or of a room.
  *
  * NOTHING THAT RUNS IT IS THE APP'S FAULT. When Docker or the platform's rooms are away, the image is not there, or it
- * stopped in the middle of a leg, what is thrown is a `ModelError`, MODEL_UNREACHABLE with `fallback` null: the round
- * waits and tries again by itself, and the page says what it says of that wait. Our server's log has the cause. So
- * it is when the platform has removed a room that was up. What else it refuses of one is thrown as its `PlatformRefusal`.
+ * stopped in the middle of a leg, the round waits and tries again by itself, and the page says what it says of that wait.
+ * Our server's log has the cause. What is thrown, by Docker: a `ModelError`, MODEL_UNREACHABLE with `fallback` null. By
+ * a room: `RoomWait`, `rooms`, also when the platform has removed one that was up; what else the platform refuses of one is
+ * thrown as its `PlatformRefusal`.
  */
 export interface Place {
   /** Where npm installs from in there, as its lockfiles name it, with its last `/`: the platform's mirror, unsaid. */
@@ -67,7 +68,9 @@ export interface Place {
   doubt(run: string, inDoubt: boolean): Promise<void>
   /** The app's data level has changed, which says what models it may ask as it is tried. A room's alone. */
   level?(run: string, level: Level): Promise<void>
-  /** Throws that ModelError unless all of it runs: asked when a program ended by itself. */
+  /** That wait, for a leg that finds for itself that nothing can go on in there. Absent: the `ModelError`. */
+  wait?(): Error
+  /** Throws that wait unless all of it runs: asked when a program ended by itself. */
   there(run: string): Promise<void>
   /** Stops it and keeps it. Well for a run that is not up, or not there. Docker: gives its place of the two back. */
   rest(run: string): Promise<void>

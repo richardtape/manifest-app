@@ -56,6 +56,7 @@ export interface Work {
    * that throws `Paused` waits, with no refusal.
    * `by` says whether the smaller model is doing the step now at work: its frame is said again, so
    * a page open now, or opened meanwhile, reads it (the slower model).
+   * `as-it-was`: nothing that anybody reads has changed, so no frame says that it has (a round's try in line).
    */
   run(
     conversation: Conversation,
@@ -63,7 +64,7 @@ export interface Work {
     work: (
       next: (key: StepKey) => void,
       by: (smaller: boolean) => void,
-    ) => Promise<ConversationState | undefined>,
+    ) => Promise<ConversationState | 'as-it-was' | undefined>,
   ): void
   moveTo(conversation: Conversation, state: ConversationState): Conversation
 }
@@ -142,6 +143,7 @@ export function createWork(
         .then(
           (state) => {
             step(conversation.id, current, 'done')
+            if (state === 'as-it-was') return
             if (state === undefined) publishState(hub, store, now(conversation))
             else moveTo(conversation, state)
           },

@@ -1,4 +1,5 @@
 import type { Desk, ModelHeard } from '../builder.js'
+import { RoomWait } from '../rooms.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { brokeOff, isFailed, refusedBy, stalled } from './heard.js'
@@ -36,6 +37,10 @@ const LOOKS_FOR_A_LINE = 4
 /** An error that is no failure of the model's: a word between pi and us was lost, or came while it was at work. */
 const isOurs = (error: string) =>
   error === LOST.prompt || error === LOST.dialog || /already processing/i.test(error)
+
+/** What the round knows what to make of, so that nothing here tries again. */
+const isTheRounds = (error: unknown) =>
+  error instanceof ModelError || error instanceof RoomWait
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
@@ -217,7 +222,7 @@ export function atWork({
     try {
       await place.there(desk.run)
     } catch (error) {
-      return error instanceof ModelError ? brokeOff() : (error as Error)
+      return isTheRounds(error) ? brokeOff() : (error as Error)
     }
     return new Error('pi ended by itself, each time')
   }
@@ -297,8 +302,7 @@ export function atWork({
             await Promise.all(sent)
           } catch (error) {
             onSign = () => {}
-            if (error === STOPPED || error instanceof ModelError || fault !== null)
-              throw error
+            if (error === STOPPED || isTheRounds(error) || fault !== null) throw error
             // Asked for again at once it would be no better, and may take minutes each time: the round knows it.
             if (error instanceof PlatformRefusal) throw error
             // It ended as it began, before it could say where its conversation is.

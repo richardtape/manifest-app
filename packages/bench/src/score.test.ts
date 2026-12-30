@@ -301,6 +301,8 @@ describe('whose failure an app not built is', () => {
     ['stopped', 'void'],
     ['unreachable:model', 'void'],
     ['unreachable:platform', 'void'],
+    ['line', 'void'],
+    ['rooms', 'void'],
     ['refused:MODEL_UNREACHABLE', 'void'],
     ['refused:MODEL_KEY_REFUSED', 'void'],
     ['refused:MODEL_NOT_AVAILABLE', 'void'],

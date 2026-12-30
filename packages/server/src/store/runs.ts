@@ -73,8 +73,14 @@ export interface RunDetail {
   /**
    * Since when our models have not answered this round, and how many times we have tried again by
    * ourselves: null once one gives a whole answer. Absent on a run that never waited for one.
+   * `reference`: its problem's, while a wait for a room is what is shown.
    */
-  away?: { since: string; tries: number } | null
+  away?: { since: string; tries: number; reference?: string } | null
+  /**
+   * Since when this round has waited for a room, and which wait it is, as `needs` says it: null once there is a room.
+   * Absent on a run that never waited for one.
+   */
+  waited?: { on: 'line' | 'rooms'; since: string } | null
   /**
    * What is left of the round's cap, from the end of a session a wait outlasted until the next has
    * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.

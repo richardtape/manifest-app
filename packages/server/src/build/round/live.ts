@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { NO_DETAIL } from '../../api/round-state.js'
+import { isRoomWait, NO_DETAIL } from '../../api/round-state.js'
 import type { Working } from '../../builders/builder.js'
 import type { Model } from '../../model/client.js'
 import type { Guided } from '../../platform/optional.js'
 import type { Sandbox } from '../../platform/releases.js'
 import type { Watch } from '../../platform/stream.js'
+import type { TraceEntry } from '../../runtime/trace.js'
 import type { Conversation, Run, RunDetail, Store } from '../../store/db.js'
 import type { Changed, Fix } from './piece.js'
 
@@ -30,10 +31,23 @@ export interface Live {
    * has less. Null before one, and after a restart.
    */
   givenUsd: number | null
-  /** Our own next try, while no model answers. */
+  /** Our own next try, while no model answers, or there is no room. */
   again: ReturnType<typeof setTimeout> | null
-  /** A try of our own is under way, and no model has answered it: what is shown is still the wait. */
+  /** A try of our own is under way, and what it waits for has not come: what is shown is still the wait. */
   trying: boolean
+  /**
+   * This leg is a try of our own in a wait for our models, and none has answered in it. A room that came since does not
+   * end that wait, as it ends one for a room.
+   */
+  unanswered: boolean
+  /** How many times in a row there was no room to be had, or it was lost before a model answered in it. */
+  roomless: number
+  /** The room was refused for its session, which was renewed: never a second time before there is a room. */
+  renewed: boolean
+  /** What a try for a room did, for the trace: told once something came of it, and else forgotten. */
+  held: TraceEntry[]
+  /** The commit that all a leg reads of the app was last read at. */
+  readAt: string | null
   /** Minors m60: aborts the session's model requests when it ends. */
   cut: AbortController | null
   /** Sessions ended from here: a restart's are ended again, by id, at the next Carry on. */
@@ -91,6 +105,13 @@ export interface Live {
 
 export const detail = (live: Live): RunDetail => live.run.detail as RunDetail
 
+/**
+ * A TRY FOR A ROOM, AND THERE IS NONE YET. There may be one every few seconds for hours: so it leaves no row, no write
+ * and no frame, and reads the app only when somebody changed it.
+ */
+export const isQuiet = (live: Live): boolean =>
+  live.trying && !live.stopped && isRoomWait(detail(live).needs)
+
 export function liveOf(run: Run, conversation: Conversation, token: string): Live {
   return {
     conversation,
@@ -101,6 +122,11 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     givenUsd: null,
     again: null,
     trying: false,
+    unanswered: false,
+    roomless: 0,
+    renewed: false,
+    held: [],
+    readAt: null,
     cut: null,
     ended: new Set(),
     stopped: false,

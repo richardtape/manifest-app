@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { cleanups, held } from '../../build/testing/fixtures.js'
-import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
+import { CAPABLE_MODEL } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { PlatformRooms } from '../../platform/rooms.js'
-import { NoRoom, type Rooms } from '../rooms.js'
+import { NoRoom, RoomWait, type Rooms } from '../rooms.js'
 import { roomHere } from './kit/room.env.mjs'
 import { given, KEY, wait } from './place.testing.js'
 import { A_STRANGERS, doorLine, pretendRoom } from './pretend-room.testing.js'
@@ -15,7 +15,8 @@ import { ROOM_TIMING } from './room-place.js'
 /** WHAT ONLY A ROOM DOES, over the platform's own mock. What it promises as any place does: place-contract.test.ts. */
 
 const KIT = '/opt/manifest-pi'
-const wanted = { code: 'MODEL_UNREACHABLE', fallback: null }
+/** What the round makes its own wait of, and says no word of a model for. */
+const wanted = { name: 'RoomWait', needs: { kind: 'rooms' } }
 const FROM_NOW = Number.MAX_SAFE_INTEGER
 /** All that an `up` asks for, in its order. */
 const UP = [
@@ -105,7 +106,7 @@ describe('up', () => {
         over: () => ({ open: () => Promise.reject(refused) }),
       })
       const error = await failure(place.up('r1', given()))
-      expect(error).toBeInstanceOf(ModelError)
+      expect(error).toBeInstanceOf(RoomWait)
       expect(error).toMatchObject(wanted)
       expect(log.mock.calls).toEqual([[expect.stringContaining(code)]])
       // Its answer may be what was lost: so it is stopped whatever `open` said.
@@ -146,7 +147,7 @@ describe('an up that does not come to its end leaves nothing', () => {
       all.steps[step] = () => 7
       const error = await failure(all.place.up('r1', given()))
       expect(error).toBeInstanceOf(Error)
-      expect(error).not.toBeInstanceOf(ModelError)
+      expect(error).not.toBeInstanceOf(RoomWait)
       expect(all.log.mock.calls).toEqual([[expect.stringMatching(/did not work \(7\)$/)]])
       expect(String(all.log.mock.calls) + String(error)).not.toContain(A_STRANGERS)
       await nothingLeft(all)
@@ -157,7 +158,7 @@ describe('an up that does not come to its end leaves nothing', () => {
     const all = await pretendRoom({ timing: { stepMs: 100 } })
     all.steps[step] = () => null
     const error = await failure(all.place.up('r1', given()))
-    expect(error).not.toBeInstanceOf(ModelError)
+    expect(error).not.toBeInstanceOf(RoomWait)
     expect(all.log.mock.calls).toEqual([[expect.stringMatching(/not in time\)$/)]])
     await nothingLeft(all)
   })
@@ -332,7 +333,7 @@ describe('a program', () => {
     pipe.end()
     expect(await pipe.closed).toBeNull()
     // Two pis must never write in one conversation, and it may still be at work.
-    expect(() => all.place.run('r1', ['pi'])).toThrow(ModelError)
+    expect(() => all.place.run('r1', ['pi'])).toThrow(RoomWait)
     await expect(all.place.there('r1')).rejects.toMatchObject(wanted)
     all.inside.ends = true
     const next = all.place.up('r1', given())
@@ -396,7 +397,7 @@ describe('a program', () => {
     const all = await pretendRoom()
     await all.place.up('r1', given())
     await all.rooms.remove()
-    expect(() => all.place.run('r1', ['pi'])).toThrow(ModelError)
+    expect(() => all.place.run('r1', ['pi'])).toThrow(RoomWait)
     await expect(all.place.there('r1')).rejects.toMatchObject(wanted)
   })
 })

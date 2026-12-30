@@ -18,6 +18,8 @@ export function deskRooms(
   platform: PlatformRooms,
   live: Live,
   lent: NonNullable<Live['lent']>,
+  /** Told of each room that `open` answered: none, once it throws. */
+  hasRoom: () => void = () => undefined,
 ): Rooms {
   const rooms = bound(platform, {
     token: () => live.token,
@@ -28,7 +30,10 @@ export function deskRooms(
   return {
     ...rooms,
     open(ask) {
-      const opening = rooms.open(ask)
+      const opening = rooms.open(ask).then((opened) => {
+        if (opened.state !== 'waiting') hasRoom()
+        return opened
+      })
       // For the leg's end (steps/writing.ts). The last one is enough: it waits for those before it.
       lent.opening = opening.catch(() => undefined)
       return opening

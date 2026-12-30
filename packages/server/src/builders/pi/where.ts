@@ -88,12 +88,16 @@ export function whereFrom(place: string | null): Where {
 /** Kept as it changes. What is only shaped like a credential, as a path may be, is left out of the row. */
 export function remembering(desk: Pick<Desk, 'place' | 'keepPlace'>) {
   const is = whereFrom(desk.place())
+  /** Not at each try in line for a room, when nothing has changed since the last. */
+  const keep = (place: string) => {
+    if (desk.place() !== place) desk.keepPlace(place)
+  }
   const plain = (words: string) => !CREDENTIAL.test(words)
   return {
     is: is as Readonly<Where>,
     set(change: Partial<Where>) {
       Object.assign(is, change)
-      desk.keepPlace(
+      keep(
         JSON.stringify({
           ...is,
           session: is.session !== null && plain(is.session) ? is.session : null,

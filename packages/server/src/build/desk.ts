@@ -53,6 +53,7 @@ export function desks(
   parts: {
     piece: Pick<ReturnType<typeof pieces>, 'theirWords'>
     sessions: Pick<ReturnType<typeof modelSessions>, 'modelAnswered'>
+    waits: { hasRoom(live: Live): void }
   },
 ) {
   const { deps, source, gone, publish, save, record, traced, builderOf } = r
@@ -151,7 +152,7 @@ export function desks(
     /** This leg's own: the next one's desk is another, and this one stays shut. */
     const lent: NonNullable<Live['lent']> = { shut: null, opening: null }
     live.lent = lent
-    const rooms = deskRooms(deps.rooms, live, lent)
+    const rooms = deskRooms(deps.rooms, live, lent, () => parts.waits.hasRoom(live))
 
     /** What a commit refused, or not known to have landed, comes to; anything else is thrown. */
     function notMade(

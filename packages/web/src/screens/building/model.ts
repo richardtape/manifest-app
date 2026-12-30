@@ -65,6 +65,9 @@ export function chipOf(
         return { state: 'waiting', label: chip.waitingOn[asked.kind] }
       if (needs?.kind === 'unreachable')
         return { state: 'waiting', label: chip.waitingOn[needs.what] }
+      // For a room of Manifest's.
+      if (needs?.kind === 'line' || needs?.kind === 'rooms')
+        return { state: 'waiting', label: chip.waitingOn.platform }
       if (needs?.kind === 'refused' && ADMIN.has(needs.code))
         return { state: 'waiting', label: chip.waitingOn.admin }
       if (

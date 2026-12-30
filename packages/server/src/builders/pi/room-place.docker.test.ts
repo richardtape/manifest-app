@@ -243,7 +243,9 @@ it('a room so full that nothing more can be started in it is stopped, and is wel
       timeout: 20_000,
     })
     .not.toBe(0)
-  await expect(place.up(id, given())).rejects.toMatchObject({ code: 'MODEL_UNREACHABLE' })
+  await expect(place.up(id, given())).rejects.toMatchObject({
+    needs: { kind: 'rooms' },
+  })
   expect(await isRunning()).toBe(false)
   expect(log).toHaveBeenCalledTimes(1)
   log.mockClear()

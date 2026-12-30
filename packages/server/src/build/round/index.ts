@@ -1,6 +1,6 @@
 import { publishRefusal, publishState } from '../../api/events.js'
 import type { BuildStep } from '../../api/progress.js'
-import { NO_DETAIL, type RoundSaid } from '../../api/round-state.js'
+import { isRoomWait, NO_DETAIL, type RoundSaid } from '../../api/round-state.js'
 import { builderOfPerson } from '../../builders/choice.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Conversation, Run } from '../../store/db.js'
@@ -16,10 +16,17 @@ import { holdsStep } from '../steps/holds.js'
 import { writingStep } from '../steps/writing.js'
 import { rounding } from './context.js'
 import { legEnding } from './ending.js'
-import { codeOf, STOPPED, type Ending, type Outcome } from './endings.js'
+import {
+  codeOf,
+  isSessionRefused,
+  STOPPED,
+  type Ending,
+  type Outcome,
+} from './endings.js'
 import { jobs } from './job.js'
 import { detail, liveOf, newRun, type Live } from './live.js'
 import { pieces } from './piece.js'
+import { roomWaits, waitEntry } from './room-waits.js'
 import { signals } from './signals.js'
 import { starting } from './start.js'
 
@@ -33,7 +40,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, end: endSession } = modelled
+  const { working, renew, end: endSession } = modelled
+  const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
     signals: heardBy,
@@ -43,7 +51,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })
   const { writing, close } = writingStep(r, {
-    desks: desks(r, { piece, sessions: modelled }),
+    desks: desks(r, { piece, sessions: modelled, waits: rooms }),
     jobs: jobs(r, { piece }),
     starting: started,
     failures: failing,
@@ -57,6 +65,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { fromError, noLater, end } = legEnding(r, {
     signals: heardBy,
     sessions: modelled,
+    rooms,
     begin,
   })
 
@@ -84,6 +93,15 @@ export function createRounds(deps: RoundDeps): Rounds & {
     }
   }
 
+  /** To its end, whatever is thrown. `first`: what comes before its first step, and may end it. */
+  async function ended(live: Live, first?: Promise<Ending | null>): Promise<Ending> {
+    try {
+      return (await first) ?? (await steps(live))
+    } catch (error) {
+      return fromError(live, error)
+    }
+  }
+
   /** A run as it is made: the one moment the setting is read for it. */
   const madeRun = (conversation: Conversation, status: Run['status']) =>
     newRun(
@@ -99,20 +117,17 @@ export function createRounds(deps: RoundDeps): Rounds & {
     live.running = true
     live.answered = false
     live.trying = trying
-    // A try of our own changes nothing they read until a model answers it (`working`).
+    live.unanswered = trying && detail(live).away != null
+    // A try of our own changes nothing they read until what it waits for has come (`working`, `hasRoom`).
     if (!trying) {
       live.run.status = 'working'
       store.saveRun(live.run)
       publishState(hub, store, store.setState(live.conversation.id, 'building'))
     }
     work.run(live.conversation, null, async () => {
+      let said: 'as-it-was' | undefined
       try {
-        let ending: Ending
-        try {
-          ending = await steps(live)
-        } catch (error) {
-          ending = await fromError(live, error)
-        }
+        let ending = await ended(live)
         // RICH, 2026-09-29 (at his click): the platform withdrew the session because the app's
         // data rose a level (to high or very-high). When a new session still lists the model we
         // were using, we carry on by ourselves and say so; only a model that is gone stops and asks
@@ -123,16 +138,15 @@ export function createRounds(deps: RoundDeps): Rounds & {
           !live.stopped
         ) {
           live.renewing = live.run.model
-          await endSession(live)
-          try {
-            ending = await steps(live)
-          } catch (error) {
-            ending = await fromError(live, error)
-          } finally {
-            live.renewing = null
-          }
+          const over = endSession(live).then(() => null)
+          ending = await ended(live, over).finally(() => (live.renewing = null))
         }
-        await end(live, ending)
+        // A room takes a session only as the platform has it: another, once, for what is left of this one's cap.
+        if (isSessionRefused(ending) && !live.stopped && !live.renewed) {
+          live.renewed = true
+          ending = await ended(live, renew(live))
+        }
+        said = await end(live, ending)
         placeOver(live)
       } finally {
         live.running = false
@@ -141,7 +155,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       // Their answer came while this leg was ending. The next has a claim of its own, which the end
       // of this one never frees (`createWork`).
       if (live.answered) resumeIfAnswered(live)
-      return undefined
+      return said
     })
   }
 
@@ -177,6 +191,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
       live.token = token
       live.stopped = false
       live.refused = false
+      live.renewed = false
+      live.roomless = 0
+      rooms.over(live, 'other')
       switch (d.needs?.kind) {
         case 'tries': {
           const step = d.needs.step
@@ -304,6 +321,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.stopped = true
         live.run.status = 'stopped'
         detail(live).stopped = stopped ?? null
+        rooms.over(live, 'stopped')
         store.saveRun(live.run)
         publish(live)
         void endSession(live)
@@ -315,6 +333,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       if (live !== undefined) {
         noLater(live)
         live.stopped = true
+        rooms.over(live, 'stopped')
         void endSession(live)
         // m58: a round stopped from needing them is forgotten here too; Carry on reads afresh.
         lives.delete(conversation.id)
@@ -335,16 +354,18 @@ export function createRounds(deps: RoundDeps): Rounds & {
         store.saveRun({ ...run, status: 'interrupted', detail })
         store.setState(run.conversationId, 'building')
       }
-      // Waiting for our models, and we were to carry on by ourselves: we hold no token now, so nothing is
+      // Waiting for our models, or for a room, and we were to carry on by ourselves: we hold no token now, so nothing is
       // promised. As a refused token's: a page that watched it hands one over and carries on, with no
       // press (building.tsx); one opened later offers Carry on, with nothing of ours to report.
       for (const run of store.runsIn(['needs-you'])) {
         const kept = run.detail
-        if (kept?.needs?.kind !== 'unreachable' || kept.needs.resumes !== true) continue
-        store.saveRun({
-          ...run,
-          detail: { ...kept, needs: { kind: 'token' }, reference: null, away: null },
-        })
+        if (kept == null) continue
+        const resumes = kept.needs?.kind === 'unreachable' && kept.needs.resumes === true
+        if (!resumes && !isRoomWait(kept.needs)) continue
+        if (kept.waited != null)
+          deps.trace.record(run.id, waitEntry(kept.waited, deps.now(), 'restart'))
+        const over = { reference: null, away: null, waited: null }
+        store.saveRun({ ...run, detail: { ...kept, needs: { kind: 'token' }, ...over } })
       }
       // Minors m56: one still `agreed` never reached its round (a crash between the Yes and its
       // start), so it held its app with no way out: interrupted, as one that reached the front of

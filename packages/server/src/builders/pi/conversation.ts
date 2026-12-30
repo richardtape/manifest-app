@@ -1,4 +1,4 @@
-import { ModelError } from '../../model/client.js'
+import { mustWait } from './heard.js'
 import type { Place } from './place.js'
 import { HAS_THE_BRIEF } from './telling.js'
 
@@ -15,7 +15,7 @@ const MOST_MS = 60_000
 /**
  * WHETHER THE CONVERSATION WE KEEP IS THERE, WITH THE BRIEF IN IT. pi writes it once it has first answered; and asked to
  * go on with one that is not there, it begins another under the same name and says nothing of it. No answer is not a
- * no: then Docker is away, which is thrown as that is, and the conversation is still the one we keep.
+ * no: then what it runs in is away, which is thrown as that is, and the conversation is still the one we keep.
  */
 export async function hasTheBrief(
   place: Place,
@@ -32,5 +32,5 @@ export async function hasTheBrief(
   if (code === 0 && said.length === 1 && (said[0] === 'yes' || said[0] === 'no'))
     return said[0] === 'yes'
   await place.there(run)
-  throw new ModelError('MODEL_UNREACHABLE')
+  throw mustWait(place)
 }

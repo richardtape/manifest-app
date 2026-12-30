@@ -110,7 +110,8 @@ export interface RoundDeps {
   /**
    * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
    * stalled answer's spend (`SETTLE_MS`); how long before each try of our own while no model answers
-   * (the last again and again), and how long we go on trying; a test shortens them.
+   * (the last again and again), and how long we go on trying; how long before each try in line for a room
+   * (`LINE_MS`); a test shortens them.
    */
   waits?: {
     pollMs: number
@@ -119,11 +120,15 @@ export interface RoundDeps {
     settleMs?: number
     againMs?: number[]
     awayMs?: number
+    lineMs?: number
   }
 }
 
 /** Minors m36: the gateway settles what a cut answer streamed within a minute (S1: M2). */
 export const SETTLE_MS = 60_000
+
+/** Between two tries in line for a room: the platform forgets a place that nobody has asked about for 30 s. */
+export const LINE_MS = 5_000
 
 /**
  * REVIEW FOCUS 5, ON A TIMER TOO (the whole-branch review's I3): a stream open but silent, a
@@ -139,4 +144,5 @@ export const WAITS: NonNullable<RoundDeps['waits']> = {
   settleMs: SETTLE_MS,
   againMs: AGAIN_MS,
   awayMs: AWAY_MS,
+  lineMs: LINE_MS,
 }

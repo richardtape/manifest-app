@@ -1,5 +1,5 @@
 import type { Run, RunDetail, Store } from '../store/db.js'
-import type { BuildStep, RoundView, Said } from './progress.js'
+import type { BuildStep, Needs, RoundView, Said } from './progress.js'
 import { unionOf } from './sensitive.js'
 
 /**
@@ -86,6 +86,12 @@ export function heardIn(
   return heard
 }
 
+/** Our own wait for a room, in line for one or with none to be had: we go on asking, and nobody is needed. */
+export const isRoomWait = (
+  needs: Needs | null | undefined,
+): needs is Extract<Needs, { kind: 'line' | 'rooms' }> =>
+  needs?.kind === 'line' || needs?.kind === 'rooms'
+
 /**
  * Where each step is. A Stop they chose is still (Rich): the step it was on goes back to not
  * started. `halted` is for what went wrong.
@@ -97,14 +103,11 @@ function stateOf(run: Run, key: BuildStep): RoundView['steps'][number]['state'] 
   if (here < at) return 'done'
   if (here > at) return 'next'
   if (run.status === 'stopped') return 'next'
-  // Waiting for our models, which we try again ourselves: still, and nothing is stuck.
+  // Waiting for our models, or for a room, which we try again ourselves: still, and nothing is stuck.
   const needs = run.detail?.needs
-  if (
-    run.status === 'needs-you' &&
-    needs?.kind === 'unreachable' &&
-    needs.resumes === true
-  )
-    return 'next'
+  const isOurs =
+    isRoomWait(needs) || (needs?.kind === 'unreachable' && needs.resumes === true)
+  if (run.status === 'needs-you' && isOurs) return 'next'
   return run.status === 'working' || run.status === 'paused' ? 'now' : 'halted'
 }
 

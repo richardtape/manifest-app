@@ -7,7 +7,7 @@ import { STAFF_FILE } from '../checks/staff.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import { needs, type Ending } from './endings.js'
-import { detail, type Live } from './live.js'
+import { detail, isQuiet, type Live } from './live.js'
 import type { pieces } from './piece.js'
 import type { signals } from './signals.js'
 
@@ -26,6 +26,9 @@ export function starting(
   const { start, refreshCost } = parts.sessions
   const { pieceFor, agreedAnswers } = parts.piece
 
+  /** At a try for a room: nobody has changed the app since all of it was read. */
+  const isRead = (live: Live) => isQuiet(live) && live.readAt === live.base
+
   /** The files at main, `package.json` as it is there, and the next commit's base. */
   async function readTree(live: Live) {
     const tree = await source.tree(live.token, live.projectId)
@@ -34,6 +37,7 @@ export function starting(
     // nothing it read or wrote is shown as it was (W8). It is told before it goes on.
     if (live.base !== '' && tree.commitSha !== live.base) live.moved = true
     live.base = tree.commitSha
+    if (isRead(live)) return
     // m204: the head as the round first knew it; only its own commits move it after.
     const d = detail(live)
     d.head ??= tree.commitSha
@@ -74,6 +78,7 @@ export function starting(
       if (launched !== undefined) d.launched = launched
     }
     await readTree(live)
+    if (isRead(live)) return null
     if (live.pack === null) {
       const known = await deps.projects.knowledgePack(live.token, project.blueprint)
       live.pack = known.text
@@ -102,6 +107,9 @@ export function starting(
       serving: await servingNow(live),
       lastAttempt: null,
     }
+    live.readAt = live.base
+    // The rest is for the work, and is done once there is a room (round/room-waits.ts).
+    if (isQuiet(live)) return null
     openWatch(live)
     void refreshCost(live, true)
     save(live)

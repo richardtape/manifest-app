@@ -126,6 +126,7 @@ export function roundContext(over: Over = {}) {
       ],
     },
     sessions: { modelAnswered: () => undefined },
+    waits: { hasRoom: () => undefined },
   }).deskFor(live)
   return {
     files,

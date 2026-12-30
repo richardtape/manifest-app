@@ -1,0 +1,95 @@
+import { isDeepStrictEqual } from 'node:util'
+import { isRoomWait } from '../../api/round-state.js'
+import type { RoomWait } from '../../builders/rooms.js'
+import { waitFor as againIn } from '../../model/again.js'
+import type { TraceEntry } from '../../runtime/trace.js'
+import type { RunDetail } from '../../store/db.js'
+import { LINE_MS } from '../rounds.js'
+import type { modelSessions } from '../session.js'
+import type { Rounding } from './context.js'
+import type { NeedsThem } from './endings.js'
+import { detail, isQuiet, type Live } from './live.js'
+import type { signals } from './signals.js'
+
+type Ended = Extract<TraceEntry, { kind: 'wait' }>['ended']
+
+/** A wait for a room that is over, as the trace has it. */
+export const waitEntry = (
+  { on, since }: NonNullable<RunDetail['waited']>,
+  now: Date,
+  ended: Ended,
+): TraceEntry => ({ kind: 'wait', on, ms: now.getTime() - Date.parse(since), ended })
+
+/**
+ * THE PERSON WHO WAITS FOR A ROOM (Rich, 2026-12-30): the platform runs only so many at once, and may have none at all. In
+ * either wait we go on trying by ourselves for as long as it takes, as we promised them; it is no problem, so it has no
+ * reference; and it says nothing of our models, whose own wait (`RunDetail.away`) goes on beneath it.
+ */
+export function roomWaits(
+  r: Rounding,
+  parts: {
+    signals: Pick<ReturnType<typeof signals>, 'openWatch'>
+    sessions: Pick<ReturnType<typeof modelSessions>, 'atWork' | 'refreshCost'>
+  },
+) {
+  const { deps, waits, tell } = r
+  const { openWatch } = parts.signals
+  const { atWork, refreshCost } = parts.sessions
+
+  /** The wait has ended, if there was one: how long it was is a row, for Rich. Whoever calls saves the run. */
+  function over(live: Live, ended: Ended) {
+    const d = detail(live)
+    const wait = d.waited ?? null
+    if (wait === null) return
+    d.waited = null
+    tell(live, waitEntry(wait, deps.now(), ended))
+  }
+
+  /** There is a room. What the page said of the wait goes now, and not at the model's first answer. */
+  function hasRoom(live: Live) {
+    live.renewed = false
+    if (!isQuiet(live)) return
+    over(live, 'room')
+    atWork(live)
+    // Left out while nobody was at work (`isQuiet`).
+    openWatch(live)
+    void refreshCost(live, true)
+  }
+
+  /**
+   * Which of the two waits a leg ended in; null for neither. At a try for a room, the platform away is no other thing to
+   * tell them: we cannot start just now, and go on trying.
+   */
+  function waitOf(live: Live, { needs }: NeedsThem): RoomWait['needs'] | null {
+    if (isRoomWait(needs)) return needs
+    const isAway = needs.kind === 'unreachable' && needs.what === 'platform'
+    return isAway && isQuiet(live) ? { kind: 'rooms' } : null
+  }
+
+  /** The wait, kept with the round. False: it is as it was, so nothing is to be saved or said. */
+  function wait(live: Live, needs: RoomWait['needs']): boolean {
+    const d = detail(live)
+    const isSame = isQuiet(live) && isDeepStrictEqual(d.needs, needs)
+    if (needs.kind === 'rooms') live.roomless += 1
+    if (d.waited?.on !== needs.kind) {
+      over(live, 'other')
+      d.waited = { on: needs.kind, since: deps.now().toISOString() }
+    }
+    // A model we could not reach may be away still: its problem is the same one then.
+    if (d.away != null && d.reference !== null)
+      d.away = { ...d.away, reference: d.reference }
+    d.needs = needs
+    d.reference = null
+    live.held = []
+    return !isSame
+  }
+
+  /** How long before the next try: a place in the line is soon lost, and a platform with no room is not asked so often. */
+  function nextIn(live: Live): number {
+    const soon = waits.lineMs ?? LINE_MS
+    if (detail(live).needs?.kind === 'line' || live.roomless < 2) return soon
+    return againIn(live.roomless - 1, waits.againMs)
+  }
+
+  return { over, hasRoom, waitOf, wait, nextIn }
+}

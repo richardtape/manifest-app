@@ -15,6 +15,18 @@ export class NoRoom extends Error {
 }
 
 /**
+ * THE WORK MUST WAIT FOR A ROOM: thrown from a `go`, as a `Refusal` is. `line`: all are taken, and `place` is this run's
+ * in the line, from 1. `rooms`: there is none to be had now, or the one there was has gone. The round asks again by
+ * itself, by beginning the leg again, for as long as it takes, and says neither a room nor a place to anybody.
+ */
+export class RoomWait extends Error {
+  constructor(readonly needs: { kind: 'line'; place: number } | { kind: 'rooms' }) {
+    super(needs.kind === 'line' ? 'in line for a room' : 'no room to be had now')
+    this.name = 'RoomWait'
+  }
+}
+
+/**
  * THE ROOM OF ONE RUN on the platform, as the desk lends it (`Desk.rooms`): `PlatformRooms` without the token, the
  * project, the session, its key and the room's id, which our side fills in (build/desk-rooms.ts). A run has one room at
  * most, in every leg and after a restart: `open` finds the one there is.

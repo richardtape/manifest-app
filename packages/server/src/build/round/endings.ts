@@ -39,6 +39,12 @@ export const needs = (
   brokeOff,
 })
 
+/** `openAgentRoom`'s two for the session it was given: nothing of the app's, and another session may be well. */
+export const isSessionRefused = (ending: Ending): boolean =>
+  ending.kind === 'needs' &&
+  ending.needs.kind === 'refused' &&
+  ['ROOM_SESSION_INVALID', 'ROOM_KEY_MISMATCH'].includes(ending.needs.code)
+
 export const codeOf = (error: unknown): string =>
   error instanceof PlatformRefusal ||
   error instanceof ModelError ||

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { cleanups } from '../../build/testing/fixtures.js'
-import { ModelError } from '../../model/client.js'
 import type { ModelHeard } from '../builder.js'
 import type { Place } from './place-is.js'
 import { given, KEY, make, wait } from './place.testing.js'
@@ -13,6 +12,8 @@ import { answer } from './pretend-place.testing.js'
  */
 interface Over {
   place: Place
+  /** The wait that a round makes of it when what runs it is away, or stopped. */
+  wanted: object
   log: { mock: { calls: unknown[][] } }
   /** All of the run's is stopped, and by nobody of ours. */
   stops(): Promise<void>
@@ -38,6 +39,7 @@ const overDocker = async (): Promise<Over> => {
   })
   return {
     ...{ place: all.place, log: all.log },
+    wanted: { name: 'ModelError', code: 'MODEL_UNREACHABLE', fallback: null },
     async stops() {
       for (const one of all.containers.values()) one.state = 'exited'
     },
@@ -75,6 +77,7 @@ const overRoom = async (): Promise<Over> => {
   cleanups.push(() => fetched.mockRestore())
   return {
     ...{ place: all.place, log: all.log, stops: all.stops, runs: all.runs },
+    wanted: { name: 'RoomWait', needs: { kind: 'rooms' } },
     away: () => void (isAway = true),
     programs: () => all.programs,
     wrote: (name) =>
@@ -94,7 +97,6 @@ const overRoom = async (): Promise<Over> => {
   }
 }
 
-const wanted = { code: 'MODEL_UNREACHABLE', fallback: null }
 const file = (path: string) => [{ path, bytes: Buffer.from('x') }]
 
 describe.each([
@@ -115,10 +117,9 @@ describe.each([
   })
 
   it('what runs it is away: the wait the round has already, and the log has why, without the key', async () => {
-    const { place, log, away } = await over()
+    const { place, log, away, wanted } = await over()
     away()
     const error = await place.up('r1', given()).catch((one: unknown) => one)
-    expect(error).toBeInstanceOf(ModelError)
     expect(error).toMatchObject(wanted)
     expect(log.mock.calls).toHaveLength(1)
     expect(String(log.mock.calls[0])).toMatch(/^pi cannot work, and we wait: /)
@@ -126,7 +127,7 @@ describe.each([
   })
 
   it('away in the middle of a leg: what is asked next says so', async () => {
-    const { place, away } = await over()
+    const { place, away, wanted } = await over()
     await place.up('r1', given())
     await place.there('r1')
     away()
@@ -135,7 +136,7 @@ describe.each([
   })
 
   it('stopped by nobody of ours: what is asked next says so, and the next up starts it again', async () => {
-    const { place, stops } = await over()
+    const { place, stops, wanted } = await over()
     await place.up('r1', given())
     await stops()
     await expect(place.there('r1')).rejects.toMatchObject(wanted)
@@ -155,7 +156,7 @@ describe.each([
   })
 
   it('in a run that is not up there is no program, and no file is put', async () => {
-    const { place } = await over()
+    const { place, wanted } = await over()
     expect(() => place.run('r1', ['pi'])).toThrow('not up')
     await expect(place.put('r1', file('a.js'))).rejects.toThrow('not up')
     await place.up('r1', given())
@@ -216,7 +217,7 @@ describe.each([
   })
 
   it('one that cannot be seen to be gone takes what it runs in along, within 5 seconds', async () => {
-    const { place, programs, unsure } = await over()
+    const { place, programs, unsure, wanted } = await over()
     await place.up('r1', given())
     const pipe = place.run('r1', ['pi'])
     await expect.poll(() => programs().length).toBe(1)

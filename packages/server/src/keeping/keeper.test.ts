@@ -2142,6 +2142,8 @@ describe('your work is waiting (Decision 14)', () => {
           { kind: 'refused', code: 'SIGN_IN_REFUSED' },
           { kind: 'refused', code: 'MODEL_NOT_AVAILABLE' },
           { kind: 'unreachable', what: 'platform' },
+          { kind: 'line', place: 2 },
+          { kind: 'rooms' },
         ] as const) {
           const t = await waiting('building', 'needs-you', { needs })
           t.keeper.workEnded(t.conversation)

@@ -221,7 +221,7 @@ describe('in a room', () => {
     let removed = false
     const round = await roomRound(
       [made(), made()],
-      { waits: { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, againMs: [50] } },
+      { waits: { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, lineMs: 50 } },
       {
         over: (real) => ({
           async set(token, id, to) {

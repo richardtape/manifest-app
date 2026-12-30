@@ -1,6 +1,6 @@
-import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
+import { CAPABLE_MODEL } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import { NoRoom, type Rooms } from '../rooms.js'
+import { NoRoom, RoomWait, type Rooms } from '../rooms.js'
 import { hearers } from './hearers.js'
 import { inTime } from './in-time.js'
 import { KIT } from './paths.js'
@@ -72,10 +72,12 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
   let isUp: Up | null = null
   /** How many times an `up`, a rest or a down was asked for: an `up` that is no longer the last has lost its room. */
   let asks = 0
+  /** The last `up` was told to wait: nothing of the run runs, so there is nothing to ask the platform to stop. */
+  let isWaiting = false
 
   const said = (what: string) => (why: string) => {
     log(`${what}: ${why}`)
-    return new ModelError('MODEL_UNREACHABLE')
+    return new RoomWait({ kind: 'rooms' })
   }
   const away = said('pi cannot work, and we wait')
   /** Nobody waits for it: pi works on, and it is said again. */
@@ -105,7 +107,7 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
     } catch (error) {
       if (!isNoRoom(error)) throw error
       log(`pi’s room could not be ${what}: the platform says ${error.code}`)
-      throw new ModelError('MODEL_UNREACHABLE')
+      throw new RoomWait({ kind: 'rooms' })
     }
   }
 
@@ -208,6 +210,7 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
 
     async up(run, { stopped, level = null }) {
       const mine = (asks += 1)
+      isWaiting = false
       const before = isUp
       isUp = null
       const goOn = () => {
@@ -225,6 +228,7 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
         if (is.state === 'waiting') {
           hush()
           begun(true)
+          isWaiting = true
           return { waiting: is.place }
         }
         await begin(run, goOn)
@@ -270,7 +274,10 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
         throw away('its room has stopped')
     },
 
-    rest: () => closed('stopped', rooms.rest),
+    rest: async () => {
+      if (!isWaiting) await closed('stopped', rooms.rest)
+    },
+    wait: () => new RoomWait({ kind: 'rooms' }),
     down: () => closed('taken away', rooms.remove),
 
     sweep: async () => ({ gone: [], left: [] }),

@@ -553,6 +553,8 @@ describe('GET /api/needs (design §2: the band)', () => {
       { kind: 'refused', code: 'BUILD_MODEL_NONE' },
       { kind: 'refused', code: 'MODEL_GATEWAY_REFUSED' },
       { kind: 'unreachable', what: 'model' },
+      { kind: 'line', place: 2 },
+      { kind: 'rooms' },
     ] as const) {
       stopped(needs)
       expect(await asked()).toEqual([])

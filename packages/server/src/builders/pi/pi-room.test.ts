@@ -8,7 +8,13 @@ import { roomRound } from './pretend-rooms.testing.js'
 
 /** pi OVER THE PLATFORM'S ROOMS, a place for each desk: whole rounds, on the platform's own mock. */
 
-const SOON = { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, againMs: [50] }
+const SOON = {
+  pollMs: 60_000,
+  buildMs: 60_000,
+  draftMs: 60_000,
+  againMs: [50],
+  lineMs: 50,
+}
 type Round = Awaited<ReturnType<typeof roomRound>>
 /** Until pi has said its line: it is in the middle of its work. */
 const midway = ({ h, id, room }: Pick<Round, 'h' | 'id' | 'room'>) =>
@@ -94,11 +100,7 @@ describe('a piece of work in a room', () => {
 describe('no room yet', () => {
   it('is a wait of ours, asked again by itself; Stop ends the asking, and no room is left', async () => {
     const round = await roomRound([made()], { waits: SOON }, { mock: { rooms: 'full' } })
-    await round.reaches('needs-you', 'unreachable')
-    expect(viewOf(round.h, round.id)?.needs).toMatchObject({
-      what: 'model',
-      resumes: true,
-    })
+    await round.reaches('needs-you', 'line')
     const { opens } = round.room
     await until(
       () => opens.length > 2,
@@ -215,14 +217,10 @@ describe('a room that is new in the middle of the work', () => {
     await round.told(2)
     failing = fails !== null
     await round.room.goes()
-    await round.reaches('needs-you', 'unreachable')
+    await round.reaches('needs-you', 'rooms')
     expect(failing).toBe(false)
     // If nobody ever carries on, nothing would forget it later.
     expect(JSON.parse(round.kept()!)).toMatchObject({ session: null, saving: null })
-    expect(viewOf(round.h, round.id)?.needs).toMatchObject({
-      what: 'model',
-      resumes: true,
-    })
     round.carryOn()
     await round.reaches('done')
     await round.forgotten()
@@ -246,7 +244,7 @@ describe('a room that is new in the middle of the work', () => {
     expect(JSON.parse(round.kept()!).session).not.toBeNull()
     await round.room.goes()
     // The wait before the next try is longer than this test.
-    await round.reaches('needs-you', 'unreachable')
+    await round.reaches('needs-you', 'rooms')
     expect(JSON.parse(round.kept()!)).toMatchObject({ session: null, saving: null })
   })
 })

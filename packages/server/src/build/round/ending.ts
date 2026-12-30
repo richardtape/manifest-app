@@ -1,6 +1,7 @@
 import { publishState } from '../../api/events.js'
 import type { ConversationState } from '../../api/progress.js'
 import { Refused } from '../../api/work.js'
+import { RoomWait } from '../../builders/rooms.js'
 import { AWAY_MS, waitFor as againIn } from '../../model/again.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
@@ -9,6 +10,7 @@ import type { Rounding } from './context.js'
 import { needs, STOPPED, type Ending, type NeedsThem } from './endings.js'
 import { detail, type Live } from './live.js'
 import { tellOfLarger } from './own-ai.js'
+import type { roomWaits } from './room-waits.js'
 import type { signals } from './signals.js'
 
 /** How a leg of a round ends, and our own next try. */
@@ -17,6 +19,7 @@ export function legEnding(
   parts: {
     signals: ReturnType<typeof signals>
     sessions: ReturnType<typeof modelSessions>
+    rooms: ReturnType<typeof roomWaits>
     /** One leg of the round, started again by our own try. */
     begin: (live: Live, trying: boolean) => void
   },
@@ -25,7 +28,7 @@ export function legEnding(
   const { store, hub, sessions } = deps
   const { closeWatch } = parts.signals
   const { refreshCost, end: endSession } = parts.sessions
-  const { begin } = parts
+  const { begin, rooms } = parts
 
   /**
    * Why the platform ended this leg's session, if it did: `models_withdrawn` (FE-36: its key is refused
@@ -57,6 +60,7 @@ export function legEnding(
   async function fromError(live: Live, error: unknown): Promise<Ending> {
     // m144: a write refused for want of its conversation is no problem of anyone's.
     if (gone(live)) return STOPPED
+    if (error instanceof RoomWait) return needs(error.needs)
     if (error instanceof ModelError) {
       const why = error.code === 'MODEL_KEY_REFUSED' ? await endedBecause(live) : null
       if (why === 'models_withdrawn')
@@ -127,6 +131,12 @@ export function legEnding(
     }
     if (error instanceof PlatformRefusal) {
       if (error.status === 401) return needs({ kind: 'token' })
+      // The room is what heard first that the platform ended the session: the same two as above.
+      if (error.code === 'ROOM_SESSION_INVALID') {
+        const why = await endedBecause(live)
+        if (why === 'models_withdrawn') return needs({ kind: 'withdrawn' })
+        if (why === 'member_removed') return needs({ kind: 'token' })
+      }
       if (error.code === 'PLATFORM_UNAVAILABLE')
         return needs(
           { kind: 'unreachable', what: 'platform' },
@@ -145,12 +155,13 @@ export function legEnding(
    * NEITHER MODEL CAN BE REACHED, SO WE PAUSE AND TRY AGAIN OURSELVES (Rich, 2026-12-21). At a try of
    * ours that no model has answered, the platform away, or a model that takes the request and says
    * nothing, is the same wait: it is not over. An answer that began and broke off is no wait: a model
-   * was reached, and each try would pay for it again.
+   * was reached, and each try would pay for it again. A wait for a room is another (room-waits.ts), and no sign of a
+   * model: so what is asked is `unanswered`, and not `trying`.
    */
   const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem) =>
     !brokeOff &&
-    ((what.kind === 'unreachable' && (what.what === 'model' || live.trying)) ||
-      (what.kind === 'stalled' && live.trying))
+    ((what.kind === 'unreachable' && (what.what === 'model' || live.unanswered)) ||
+      (what.kind === 'stalled' && live.unanswered))
 
   /** The wait, kept with the round: true while we go on trying. One problem, however many tries. */
   function away(live: Live, final: NeedsThem): boolean {
@@ -163,6 +174,7 @@ export function legEnding(
       what: 'model',
       ...(resumes ? { resumes } : {}),
     }
+    d.reference ??= wait.reference ?? null
     if (d.reference === null && final.code !== null)
       d.reference = reference(live, final.code, final.requestId, final.reason)
     d.away = resumes ? { ...wait, tries: wait.tries + 1 } : null
@@ -173,23 +185,19 @@ export function legEnding(
    * THE NEXT TRY: the round itself, from the move it met, as Carry on would, with nothing pressed. It
    * holds its app all the while, as any round that waits does, so nothing in the line is jumped.
    */
-  function tryLater(live: Live) {
-    const tries = detail(live).away?.tries ?? 1
-    live.again = setTimeout(
-      () => {
-        live.again = null
-        try {
-          const id = live.conversation.id
-          if (lives.get(id) !== live || live.running || live.stopped || gone(live)) return
-          if (hub.busy(id)) return tryLater(live)
-          begin(live, true)
-        } catch (error) {
-          // Never lost without a word: they were told we would carry on.
-          console.error(error)
-        }
-      },
-      againIn(tries, waits.againMs),
-    )
+  function tryLater(live: Live, ms: number) {
+    live.again = setTimeout(() => {
+      live.again = null
+      try {
+        const id = live.conversation.id
+        if (lives.get(id) !== live || live.running || live.stopped || gone(live)) return
+        if (hub.busy(id)) return tryLater(live, ms)
+        begin(live, true)
+      } catch (error) {
+        // Never lost without a word: they were told we would carry on.
+        console.error(error)
+      }
+    }, ms)
     live.again.unref()
   }
 
@@ -198,8 +206,8 @@ export function legEnding(
     live.again = null
   }
 
-  /** How a leg ends: saved, said, and the conversation moved, all at once. */
-  async function end(live: Live, ending: Ending) {
+  /** How a leg ends: saved, said, and the conversation moved, all at once. `as-it-was`: there was nothing to say. */
+  async function end(live: Live, ending: Ending): Promise<'as-it-was' | undefined> {
     const d = detail(live)
     closeWatch(live)
     if (gone(live)) {
@@ -207,7 +215,7 @@ export function legEnding(
       await endSession(live)
       live.running = false
       lives.delete(live.conversation.id)
-      return
+      return undefined
     }
     // Stop wins over anything but a round already built (Review Focus 4).
     const final = live.stopped && ending.kind !== 'done' ? STOPPED : ending
@@ -235,10 +243,20 @@ export function legEnding(
       case 'stopped':
         live.run.status = 'stopped'
         break
-      case 'needs':
+      case 'needs': {
         live.run.status = 'needs-you'
+        const wait = rooms.waitOf(live, final)
+        if (wait !== null) {
+          const isNews = rooms.wait(live, wait)
+          tryLater(live, rooms.nextIn(live))
+          if (isNews) break
+          live.running = false
+          return 'as-it-was'
+        }
+        rooms.over(live, 'other')
         if (isAway(live, final)) {
-          if (away(live, final)) tryLater(live)
+          if (away(live, final))
+            tryLater(live, againIn(d.away?.tries ?? 1, waits.againMs))
           break
         }
         d.away = null
@@ -249,6 +267,7 @@ export function legEnding(
             : reference(live, final.code, final.requestId, final.reason)
         if (final.needs.kind === 'token') deps.tokens.drop(live.conversation.id)
         break
+      }
     }
     store.saveRun(live.run)
     live.running = false
@@ -266,6 +285,7 @@ export function legEnding(
     if (final.kind === 'done') void refreshCost(live, true)
     // So is this: the round has ended, whatever the platform answers, or when.
     if (final.kind === 'done') void tellOfLarger(r, live)
+    return undefined
   }
 
   return { fromError, noLater, end }

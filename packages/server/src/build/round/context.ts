@@ -7,7 +7,7 @@ import type { Trace, TraceEntry } from '../../runtime/trace.js'
 import type { Conversation } from '../../store/db.js'
 import { WAITS, type RoundDeps } from '../rounds.js'
 import { codeOf } from './endings.js'
-import type { Live } from './live.js'
+import { isQuiet, type Live } from './live.js'
 
 /**
  * THE PLATFORM'S PASSING GIT FAILURE, ON A READ (m19): `SOURCE_GIT_FAILED`'s remedy is the
@@ -47,6 +47,8 @@ export interface Rounding {
   say(live: Live, from: 'person' | 'we', said: RoundSaid): void
   tracing(live: Live): Trace
   traced(live: Live, entry: TraceEntry): void
+  /** Now, whatever is held back (`isQuiet`): that first, and then these. */
+  tell(live: Live, ...entries: TraceEntry[]): void
   record(live: Live, operation: string, named: string | null, code: string | null): void
   call<T>(
     live: Live,
@@ -90,11 +92,16 @@ export function rounding(deps: RoundDeps): Rounding {
    * The run's trace; none once stopped and forgotten (m144: never a row for a run that is gone),
    * the moves' included (the review's Minor 2: a move under way as the app was deleted).
    */
+  const tell = (live: Live, ...entries: TraceEntry[]) => {
+    const all = [...live.held.splice(0), ...entries]
+    if (all.length === 0 || (live.stopped && gone(live))) return
+    for (const entry of all) deps.trace.record(live.run.id, entry)
+  }
   const tracing = (live: Live): Trace => ({
     ...deps.trace,
-    record: (runId, entry) => {
-      if (live.stopped && gone(live)) return
-      deps.trace.record(runId, entry)
+    record: (_runId, entry) => {
+      if (isQuiet(live)) live.held.push(entry)
+      else tell(live, entry)
     },
   })
   const traced = (live: Live, entry: TraceEntry) =>
@@ -153,6 +160,7 @@ export function rounding(deps: RoundDeps): Rounding {
     say,
     tracing,
     traced,
+    tell,
     record,
     call,
     reference,

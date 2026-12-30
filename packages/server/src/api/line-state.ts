@@ -1,6 +1,7 @@
 import { changeWaitsOf, type ChangeWaits } from '../keeping/happenings.js'
 import type { Conversation, Run, Store } from '../store/db.js'
 import { WAITS_ON_OTHERS, type LineView } from './progress.js'
+import { isRoomWait } from './round-state.js'
 
 /**
  * THE LINE, FROM THE STORE (F4 Decision 5): which conversation holds an app, and where each
@@ -94,7 +95,7 @@ export function waitsOnOf(
 
 /**
  * MINORS m190: ON WHOM A ROUND STOPPED ON ANOTHER'S REFUSAL WAITS — Manifest (`platform`, or the
- * `model` we build with, unreachable), or a Manifest administrator (`admin`) — as the page's card
+ * `model` we build with, unreachable; or a room of Manifest's, waited for), or a Manifest administrator (`admin`) — as the page's card
  * says it; null when it waits on its person, or on nobody.
  */
 export function waitsOnOthersOf(
@@ -103,6 +104,7 @@ export function waitsOnOthersOf(
   if (run?.status !== 'needs-you') return null
   const needs = run.detail?.needs
   if (needs?.kind === 'unreachable') return needs.what
+  if (isRoomWait(needs)) return 'platform'
   if (needs?.kind !== 'refused') return null
   const code: string = needs.code
   if ((WAITS_ON_OTHERS.admin as readonly string[]).includes(code)) return 'admin'

@@ -11,8 +11,8 @@ import type { Store } from '../store/db.js'
 /**
  * WHAT HAPPENED IN A RUN, NEVER WHAT WAS SAID (F3 Decision 10; OpenAI's spans with
  * `traceIncludeSensitiveData: false`): no prompt's text, no file's content, no report. Each
- * entry is an agent's model call, a move and its guard's verdict, or a platform call and what
- * it named.
+ * entry is an agent's model call, a move and its guard's verdict, a platform call and what it
+ * named, or a wait for a room.
  */
 export type TraceEntry =
   | {
@@ -45,6 +45,17 @@ export type TraceEntry =
       code: string | null
       /** The commit, build, release, instance or environment kind it named. Never a token. */
       named: string | null
+    }
+  /**
+   * How long a round waited for a room, when that wait ended: in line (`line`), or with none to be had (`rooms`).
+   * `room`: there was one. `stopped`: they pressed Stop. `restart`: our server began again, and the time that it was away
+   * is counted. `other`: it gave way to another wait, or to something that needs them.
+   */
+  | {
+      kind: 'wait'
+      on: 'line' | 'rooms'
+      ms: number
+      ended: 'room' | 'stopped' | 'restart' | 'other'
     }
 
 /**

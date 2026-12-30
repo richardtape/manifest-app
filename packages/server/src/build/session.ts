@@ -28,6 +28,7 @@ export function modelSessions(r: Rounding) {
     save,
     say,
     traced,
+    tell,
     record,
     call,
   } = r
@@ -79,8 +80,15 @@ export function modelSessions(r: Rounding) {
     save(live)
   }
 
-  /** Our own try got through: what was the wait is the round at work again. */
+  /** Our own try got through to a model, or needs none: what was the wait is the round at work again. */
   function working(live: Live) {
+    live.unanswered = false
+    live.roomless = 0
+    atWork(live)
+  }
+
+  /** What was waited for has come, and the page says that we work. */
+  function atWork(live: Live) {
     if (!live.trying || live.stopped) return
     live.trying = false
     const d = detail(live)
@@ -159,6 +167,33 @@ export function modelSessions(r: Rounding) {
     await call(live, 'endAgentSession', session.id, () =>
       sessions.end(live.token, session.id),
     ).catch(() => undefined)
+    // Never lost with a try that waits on: a session is money.
+    tell(live)
+  }
+
+  /**
+   * Ends the session, and keeps what is left of its cap for the next, which `start` begins. It is kept with the round
+   * before the old one ends, since the next may take more than one try to start. Null, or why it was not done.
+   */
+  async function renew(live: Live): Promise<Ending | null> {
+    const old = live.session
+    if (old === null) return null
+    const listed = await sessions.list(live.token, live.projectId)
+    const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
+    // Not said is not nothing: a wait goes on, and the next try asks again.
+    if (spentUsd === null)
+      return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
+    const left = old.capUsd - spentUsd
+    if (left <= 0)
+      return needs({
+        kind: 'checkpoint',
+        capUsd: live.givenUsd ?? builderOf(live).limits.capUsd,
+        monthLeftUsd: null,
+      })
+    detail(live).capLeftUsd = left
+    store.saveRun(live.run)
+    await endSession(live)
+    return null
   }
 
   /** The session a leg works on: the one it has, or another. */
@@ -166,8 +201,7 @@ export function modelSessions(r: Rounding) {
     const d = detail(live)
     const { limits } = builderOf(live)
     // A try of our own may come hours after its session began. One about to end is renewed for what is
-    // left of its cap, never asked about: they were told they need press nothing. What is left is kept
-    // with the round before the old one ends, since the next may take more than one try to start.
+    // left of its cap, never asked about: they were told they need press nothing.
     const old = live.session
     if (
       live.trying &&
@@ -175,21 +209,8 @@ export function modelSessions(r: Rounding) {
       deps.now().getTime() - old.startedAt >
         limits.durationMinutes * 60_000 - SESSION_LEFT_MS
     ) {
-      const listed = await sessions.list(live.token, live.projectId)
-      const spentUsd = listed.find((s) => s.id === old.id)?.spentUsd ?? null
-      // Not said is not nothing: the wait goes on, and the next try asks again.
-      if (spentUsd === null)
-        return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
-      const left = old.capUsd - spentUsd
-      if (left <= 0)
-        return needs({
-          kind: 'checkpoint',
-          capUsd: live.givenUsd ?? limits.capUsd,
-          monthLeftUsd: null,
-        })
-      d.capLeftUsd = left
-      store.saveRun(live.run)
-      await endSession(live)
+      const early = await renew(live)
+      if (early !== null) return early
     }
     if (live.session === null) {
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
@@ -288,10 +309,11 @@ export function modelSessions(r: Rounding) {
         },
       }
       d.capLeftUsd = null
+      tell(live)
       save(live)
     }
     return null
   }
 
-  return { start, end: endSession, refreshCost, working, modelAnswered }
+  return { start, renew, end: endSession, refreshCost, working, atWork, modelAnswered }
 }

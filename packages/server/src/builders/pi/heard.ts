@@ -1,6 +1,7 @@
 import { z } from 'zod/v4'
 import { ModelError, refusal } from '../../model/client.js'
 import type { ModelHeard } from '../builder.js'
+import type { Place } from './place-is.js'
 
 /**
  * WHAT THE PROXY SAYS OF EACH ANSWER, AND WHAT A FAILED ONE MEANS. pi asks the model without our client, so
@@ -51,6 +52,10 @@ export const stalled = (last: ModelHeard | null) =>
 
 /** An answer began and broke off, or what came could not be used: theirs to ask again, never ours. */
 export const brokeOff = (fallback = false) => failure('MODEL_UNREACHABLE', null, fallback)
+
+/** Nothing can go on in that place now, and it is no word of a model's: the wait that the place itself throws. */
+export const mustWait = (place: Pick<Place, 'wait'>): Error =>
+  place.wait?.() ?? failure('MODEL_UNREACHABLE', null, null)
 
 /** LiteLLM's own kinds that decide what the person is told, and the status each comes with. */
 const KINDS: Record<string, number> = {

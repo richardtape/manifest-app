@@ -1,9 +1,12 @@
-import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
+import { CAPABLE_MODEL } from '../../model/client.js'
+import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Desk, Instruction, Job, Went, Working } from '../builder.js'
+import { RoomWait } from '../rooms.js'
 import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'
 import { hasTheBrief } from './conversation.js'
 import { guideFiles } from './guides.js'
+import { mustWait } from './heard.js'
 import { levelsOf } from './level.js'
 import { JOB } from './paths.js'
 import type { Place } from './place.js'
@@ -66,10 +69,18 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     })
     const level = await levels.forUp()
     const stopped = () => desk.stopped()
-    const is = await place.up(run, { key, baseUrl, stopped, ...level })
+    const given = { key, baseUrl, stopped, ...level }
+    const is = await place.up(run, given).catch(async (error: unknown) => {
+      // Too large to be opened, and only a mark keeps it: ours of a save that we have known of since. Without the mark the
+      // work begins again from what was saved. When we do not know of a save, it may be the only copy.
+      const isLarge = error instanceof PlatformRefusal && error.code === 'ROOM_TOO_LARGE'
+      if (!isLarge || where.is.saving !== null) throw error
+      await place.doubt(run, false)
+      return place.up(run, given)
+    })
     if (is === 'stopped') throw STOPPED
-    // No room for it yet. The round waits, and tries again by itself.
-    if (typeof is === 'object') throw new ModelError('MODEL_UNREACHABLE')
+    // The round waits, and begins this leg again by itself.
+    if (typeof is === 'object') throw new RoomWait({ kind: 'line', place: is.waiting })
     levels.isUp(level)
     if (is === 'new') nothingThere()
     if (brief === null) {
@@ -87,7 +98,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   }
   async function ready() {
     // Said each time: whoever asked for a sentence alone hears no failure, and goes on to save.
-    if (isLost) throw new ModelError('MODEL_UNREACHABLE')
+    if (isLost) throw mustWait(place)
     if (containers === 'run') return
     try {
       if (containers === 'unknown') throw new Error('pi was not seen to be gone')
@@ -104,7 +115,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
         console.warn(
           'pi’s containers were lost in the middle of its work, and it begins again.',
         )
-        throw new ModelError('MODEL_UNREACHABLE')
+        throw mustWait(place)
       }
       containers = 'run'
     }
