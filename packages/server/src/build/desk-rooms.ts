@@ -1,5 +1,6 @@
 import type { Rooms } from '../builders/rooms.js'
 import type { PlatformRooms } from '../platform/rooms.js'
+import { codeOf } from './round/endings.js'
 import type { Live } from './round/live.js'
 
 /** Whose room it is. The token and the session are asked for at each call: Carry on brings others. */
@@ -43,31 +44,86 @@ export function roomsWithNoDesk(
   return bound(platform, { token: () => token, projectId, run, session: () => null })
 }
 
+/**
+ * THE TURNS OF EACH RUN, for every binding of it on the same platform's rooms, with a desk or without. A builder may
+ * `rest` as it closes and wait for it no more: the next leg has a binding of its own, and the same room. A run is here
+ * only while something of it is under way.
+ */
+const turns = new WeakMap<PlatformRooms, Map<string, Promise<void>>>()
+
+/** After all that was called before it for that run, however that went. */
+function inTurnOf<T>(
+  platform: PlatformRooms,
+  run: string,
+  one: () => Promise<T>,
+): Promise<T> {
+  const lasts = turns.get(platform) ?? new Map<string, Promise<void>>()
+  turns.set(platform, lasts)
+  const mine = (lasts.get(run) ?? Promise.resolve()).then(one)
+  const last: Promise<void> = mine
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() => {
+      if (lasts.get(run) === last) lasts.delete(run)
+    })
+  lasts.set(run, last)
+  return mine
+}
+
+/** For a test: the runs with something under way. */
+export const runsInTurn = (platform: PlatformRooms): string[] => [
+  ...(turns.get(platform)?.keys() ?? []),
+]
+
 /** The platform's rooms, bound to one run. The room's id is known here alone, and never stored. */
 function bound(platform: PlatformRooms, whose: Whose): Rooms {
   const { projectId, run: work } = whose
-  /** Once `open` or `find` has answered it, until `remove`. */
+  /**
+   * Once `open` or `find` has answered it, until `remove`, or until the platform has no such room. Another binding may
+   * have removed it meanwhile: then the platform says so, and no id is ever given to a second room.
+   */
   let known: string | null = null
-  let last: Promise<unknown> = Promise.resolve()
 
   /**
    * What learns, changes or forgets which room there is, one at a time and in the order it was called: so there are
    * never two searches at once, and what follows an `open` acts on the room it made.
    */
-  function inTurn<T>(one: () => Promise<T>): Promise<T> {
-    const mine = last.then(one)
-    last = mine.catch(() => undefined)
-    return mine
-  }
+  const inTurn = <T>(one: () => Promise<T>) => inTurnOf(platform, work, one)
   const find = async () => (known ??= await platform.find(whose.token(), projectId, work))
   /** For what goes on by itself once the room is known, and holds up nothing after it. */
   async function there() {
     return needed(await inTurn(find))
   }
-  async function rest() {
-    const id = await find()
-    if (id !== null) await platform.rest(whose.token(), id)
+  /** What was asked of that room: refused because it is gone, its id is forgotten, but never a newer one's. */
+  async function of<T>(id: string, asked: Promise<T>): Promise<T> {
+    try {
+      return await asked
+    } catch (error) {
+      if (isGone(error) && known === id) known = null
+      throw error
+    }
   }
+  /**
+   * `rest` or `remove`, on the room there is. One that is gone may hide a newer: another binding removed it, and the
+   * answer to our next `open` was lost. So after an id known from before, it is looked for once.
+   */
+  async function over(asked: (token: string, id: string) => Promise<void>) {
+    for (;;) {
+      const fromBefore = known !== null
+      const id = await find()
+      if (id === null) return
+      try {
+        return await asked(whose.token(), id)
+      } catch (error) {
+        unlessGone(error)
+        known = null
+        if (!fromBefore) return
+      }
+    }
+  }
+  const rest = () => over((token, id) => platform.rest(token, id))
 
   return {
     open: (ask) =>
@@ -90,29 +146,47 @@ function bound(platform: PlatformRooms, whose: Whose): Rooms {
         }
         // They pressed Stop, or the leg closed, while the platform was at it. Whoever hears that it threw thinks of no
         // room: so it is stopped here, also one whose answer was lost. If that fails, a `rest` of theirs tries again.
-        await rest().catch(() => undefined)
+        await rest().catch((error: unknown) =>
+          console.warn(
+            `A room opened as its work ended could not be stopped (${codeOf(error)}).`,
+          ),
+        )
         throw ended()
       }),
-    runs: async () => known !== null && platform.runs(whose.token(), known),
+    async runs() {
+      if (known === null) return false
+      return of(known, platform.runs(whose.token(), known)).catch((error: unknown) => {
+        unlessGone(error)
+        return false
+      })
+    },
     async set(to) {
       const id = await there()
-      await platform.set(whose.token(), id, to)
+      await of(id, platform.set(whose.token(), id, to))
     },
     async put(where, files) {
       const id = await there()
-      await platform.put(whose.token(), id, where, files)
+      await of(id, platform.put(whose.token(), id, where, files))
     },
     run: (command) => platform.run(whose.token(), needed(known), command),
     door: (after, on) => platform.door(whose.token(), needed(known), after, on),
     rest: () => inTurn(rest),
     remove: () =>
       inTurn(async () => {
-        const id = await find()
-        // Before it is answered: a removal whose answer was lost may have been done, and the next call looks again.
-        known = null
-        if (id !== null) await platform.remove(whose.token(), id)
+        try {
+          await over((token, id) => platform.remove(token, id))
+        } finally {
+          // Refused too: one whose answer was lost may have been done, and the next call looks again.
+          known = null
+        }
       }),
   }
+}
+
+/** Removed by somebody else, or by the platform, which keeps a room for 7 days after its last use. */
+const isGone = (error: unknown) => codeOf(error) === 'NOT_FOUND'
+function unlessGone(error: unknown) {
+  if (!isGone(error)) throw error
 }
 
 /** As the desk's `model` says it. */

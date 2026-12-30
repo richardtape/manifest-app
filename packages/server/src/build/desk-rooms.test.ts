@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Desk } from '../builders/builder.js'
 import type { RoomAsk, Rooms } from '../builders/rooms.js'
 import { PlatformRefusal } from '../platform/refusal.js'
+import type { PlatformRooms } from '../platform/rooms.js'
 import { dumpAll } from '../store/testing.js'
-import { roomsWithNoDesk } from './desk-rooms.js'
+import { roomsWithNoDesk, runsInTurn } from './desk-rooms.js'
 import { atTheDesk } from './testing/at-the-desk.js'
 import {
   ALICE,
@@ -298,6 +299,195 @@ describe('calls that overlap', () => {
   })
 })
 
+describe('two bindings of one run', () => {
+  /** A platform whose `rest` or `remove` answers only when it is let. */
+  function slow(what: 'rest' | 'remove') {
+    const answer = held<void>()
+    const platform = pretendRooms((real) => ({
+      [what]: async (token: string, id: string) => {
+        await answer.promise
+        return real[what](token, id)
+      },
+    }))
+    return { platform, answered: () => answer.resolve() }
+  }
+
+  it('a rest that an old leg waited for no more is over before the next leg opens', async () => {
+    const { platform, answered } = slow('rest')
+    let desk: Desk | undefined
+    const { builder, did } = pretend(
+      async (turn) => {
+        desk = turn.desk
+        await desk.rooms().open(ASK)
+        return LIMIT
+      },
+      {
+        close: async () => {
+          // As pi does: nobody waits for it.
+          if (did.includes('close 2')) return
+          void desk!.rooms().rest()
+        },
+      },
+    )
+    const { h, id } = await startedRound({ script: {}, builder, rooms: platform.rooms })
+    await untilStatus(h, id, 'needs-you')
+    h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+    await until(
+      () => did.includes('go 2'),
+      () => did,
+    )
+    await settled()
+    expect(platform.did()).toEqual(['open', 'rest'])
+    answered()
+    await until(
+      () => did.includes('close 2') && !h.hub.busy(id),
+      () => did,
+    )
+    expect(platform.did()).toEqual(['open', 'rest', 'open'])
+    expect([...platform.kept.values()]).toEqual([{ id: 'room-1', runs: true }])
+  })
+
+  it('a remove with no desk is over before a desk opens, and one called as it opens comes after', async () => {
+    const { platform, answered } = slow('remove')
+    await atTheDesk(
+      async (desk) => {
+        const over = { ...RUN, run: desk.run }
+        const rooms = desk.rooms()
+        await rooms.open(ASK)
+        const first = [roomsWithNoDesk(platform.rooms, over).remove(), rooms.open(ASK)]
+        await settled()
+        expect(platform.did()).toEqual(['open', 'find', 'remove'])
+        answered()
+        await Promise.all(first)
+        // Its own, and not the one it had before.
+        rooms.run(['pi'])
+        expect(platform.calls.at(-1)?.[2]).toBe('room-2')
+        await Promise.all([
+          rooms.open(ASK),
+          roomsWithNoDesk(platform.rooms, over).remove(),
+        ])
+      },
+      { rooms: platform.rooms },
+    )
+    expect(platform.did().slice(3)).toEqual(['open', 'run', 'open', 'find', 'remove'])
+    expect(platform.kept.size).toBe(0)
+  })
+
+  it('another run waits for none of it, and nothing is kept of a run whose turns are over', async () => {
+    const { platform, answered } = slow('rest')
+    left(platform)
+    const resting = roomsWithNoDesk(platform.rooms, RUN).rest()
+    await roomsWithNoDesk(platform.rooms, { ...RUN, run: 'run-2' }).rest()
+    await settled()
+    expect(runsInTurn(platform.rooms)).toEqual(['run-1'])
+    answered()
+    await resting
+    await settled()
+    expect(runsInTurn(platform.rooms)).toEqual([])
+  })
+})
+
+describe('a room that went while its id was known', () => {
+  /** A desk that knows a room, which somebody else has taken away. */
+  async function gone(work: (rooms: Rooms) => Promise<void>) {
+    const platform = pretendRooms()
+    await atTheDesk(
+      async (desk) => {
+        await desk.rooms().open(ASK)
+        await roomsWithNoDesk(platform.rooms, { ...RUN, run: desk.run }).remove()
+        await work(desk.rooms())
+        // The dead id is known no more.
+        expect(() => desk.rooms().run(['pi'])).toThrow('no room')
+      },
+      { rooms: platform.rooms },
+    )
+    return platform.did().slice(3)
+  }
+
+  it.each(['rest', 'remove'] as const)(
+    '%s finds none, and does nothing',
+    async (what) => {
+      expect(await gone((rooms) => rooms[what]())).toEqual([what, 'find'])
+    },
+  )
+
+  it.each(['rest', 'remove'] as const)(
+    '%s is done on the newer room, when the answer that named it was lost',
+    async (what) => {
+      let asked = 0
+      const platform = pretendRooms((real) => ({
+        open: async (...whose) => {
+          const opened = await real.open(...whose)
+          if (++asked === 2) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+          return opened
+        },
+      }))
+      await atTheDesk(
+        async (desk) => {
+          const rooms = desk.rooms()
+          await rooms.open(ASK)
+          await roomsWithNoDesk(platform.rooms, { ...RUN, run: desk.run }).remove()
+          await expect(rooms.open(ASK)).rejects.toThrow(PlatformRefusal)
+          await rooms[what]()
+        },
+        { rooms: platform.rooms },
+      )
+      expect(platform.calls.at(-1)).toEqual([what, TOKEN, 'room-2'])
+      expect([...platform.kept.values()].filter(({ runs }) => runs)).toEqual([])
+    },
+  )
+
+  it('runs is false', async () => {
+    expect(await gone(async (rooms) => expect(await rooms.runs()).toBe(false))).toEqual([
+      'runs',
+    ])
+  })
+
+  it.each([
+    ['set', (rooms: Rooms) => rooms.set({ level: 'low' })],
+    ['put', (rooms: Rooms) => rooms.put('job', FILES)],
+  ] as const)('%s throws', async (what, call) => {
+    const did = await gone((rooms) =>
+      expect(call(rooms)).rejects.toMatchObject({ code: 'NOT_FOUND' }),
+    )
+    expect(did).toEqual([what])
+  })
+
+  it('a set that hears it late forgets no newer room', async () => {
+    const answer = held<void>()
+    const platform = pretendRooms(() => ({
+      set: async () => {
+        await answer.promise
+        throw new PlatformRefusal('NOT_FOUND', 404)
+      },
+    }))
+    await atTheDesk(
+      async (desk) => {
+        const rooms = desk.rooms()
+        await rooms.open(ASK)
+        const setting = rooms.set({ level: 'low' })
+        await rooms.remove()
+        await rooms.open(ASK)
+        answer.resolve()
+        await expect(setting).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        rooms.run(['pi'])
+      },
+      { rooms: platform.rooms },
+    )
+    expect(platform.calls.at(-1)?.[2]).toBe('room-2')
+  })
+
+  it('any other refusal of a rest is thrown, and the id is kept', async () => {
+    const platform = pretendRooms(() => ({
+      rest: () => Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', null)),
+    }))
+    left(platform)
+    const rooms = roomsWithNoDesk(platform.rooms, RUN)
+    await expect(rooms.rest()).rejects.toMatchObject({ code: 'PLATFORM_UNAVAILABLE' })
+    rooms.run(['pi'])
+  })
+})
+
 describe('after remove', () => {
   it.each(['done', 'refused'])('that was %s, the id is forgotten', async (how) => {
     let removals = 0
@@ -387,8 +577,12 @@ describe('after Stop, and once close is called', () => {
     },
   )
 
-  /** Stop pressed while the platform still makes the room, for a builder that never thinks of it again. */
-  async function stoppedWhileOpening(answers: 'the room' | 'nothing') {
+  /** The work ends while the platform still makes the room, for a builder that never thinks of it again. */
+  async function overWhileOpening(
+    how: 'Stop' | 'close',
+    answers: 'the room' | 'nothing' = 'the room',
+    over: Partial<PlatformRooms> = {},
+  ) {
     const answer = held<void>()
     const platform = pretendRooms((real) => ({
       open: async (...whose) => {
@@ -397,6 +591,7 @@ describe('after Stop, and once close is called', () => {
         if (answers === 'nothing') throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
         return opened
       },
+      ...over,
     }))
     const failed: unknown[] = []
     const { builder, did } = pretend(async ({ desk }) => {
@@ -404,6 +599,7 @@ describe('after Stop, and once close is called', () => {
         .rooms()
         .open(ASK)
         .catch((error: unknown) => failed.push(error))
+      if (how === 'close') return LIMIT
       await until(
         () => desk.stopped(),
         () => 'not stopped',
@@ -419,7 +615,7 @@ describe('after Stop, and once close is called', () => {
       () => platform.calls.length === 1,
       () => did,
     )
-    h.rounds.stop(conversation)
+    if (how === 'Stop') h.rounds.stop(conversation)
     await until(
       () => did.includes('close 1'),
       () => did,
@@ -435,17 +631,38 @@ describe('after Stop, and once close is called', () => {
     return { platform, failed }
   }
 
-  it('pressed while it opens: the room it makes is stopped, and it throws', async () => {
-    const { platform, failed } = await stoppedWhileOpening('the room')
-    expect(platform.did()).toEqual(['open', 'rest'])
-    expect([...platform.kept.values()]).toEqual([{ id: 'room-1', runs: false }])
-    expect(failed).toEqual([new Error(ENDED)])
+  it.each(['Stop', 'close'] as const)(
+    '%s while it opens: the room it makes is stopped, and it throws',
+    async (how) => {
+      const { platform, failed } = await overWhileOpening(how)
+      expect(platform.did()).toEqual(['open', 'rest'])
+      expect([...platform.kept.values()]).toEqual([{ id: 'room-1', runs: false }])
+      expect(failed).toEqual([new Error(ENDED)])
+    },
+  )
+
+  it('one that could not be stopped is said in our log, by the code alone', async () => {
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { failed } = await overWhileOpening('Stop', 'the room', {
+        rest: () => Promise.reject(new PlatformRefusal('PLATFORM_UNAVAILABLE', 503)),
+      })
+      expect(failed).toEqual([new Error(ENDED)])
+      expect(logged.mock.calls).toEqual([
+        ['A room opened as its work ended could not be stopped (PLATFORM_UNAVAILABLE).'],
+      ])
+    } finally {
+      logged.mockRestore()
+    }
   })
 
-  it('and so is one whose answer was lost: it is looked for', async () => {
-    const { platform, failed } = await stoppedWhileOpening('nothing')
-    expect(platform.did()).toEqual(['open', 'find', 'rest'])
-    expect([...platform.kept.values()]).toEqual([{ id: 'room-1', runs: false }])
-    expect(failed).toEqual([new Error(ENDED)])
-  })
+  it.each(['Stop', 'close'] as const)(
+    '%s, and its answer was lost: it is looked for',
+    async (how) => {
+      const { platform, failed } = await overWhileOpening(how, 'nothing')
+      expect(platform.did()).toEqual(['open', 'find', 'rest'])
+      expect([...platform.kept.values()]).toEqual([{ id: 'room-1', runs: false }])
+      expect(failed).toEqual([new Error(ENDED)])
+    },
+  )
 })

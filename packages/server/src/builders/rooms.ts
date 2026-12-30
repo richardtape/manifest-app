@@ -11,9 +11,10 @@ export type RoomAsk = Omit<
  * project, the session, its key and the room's id, which our side fills in (build/desk-rooms.ts). A run has one room at
  * most, in every leg and after a restart: `open` finds the one there is.
  *
- * WHAT YOU MAY CALL AT ONCE. `open`, `rest` and `remove` are done one after another, in the order you call them, so a
- * `rest` called while an `open` is under way stops the room that `open` makes. `set` and `put` begin once those before
- * them are over, and hold up nothing after them: a `rest` cuts a long `put` short.
+ * WHAT YOU MAY CALL AT ONCE. `open`, `rest` and `remove` are done one after another, in the order they are called, in
+ * every leg of the run: a `rest` called while an `open` is under way stops the room that `open` makes, and one you
+ * called as you closed, and did not wait for, is over before the next leg's `open` begins. `set` and `put` begin once
+ * those before them are over, and hold up nothing after them: a `rest` cuts a long `put` short.
  *
  * What the platform refuses is thrown as its `PlatformRefusal`: throw it on, as what the desk throws.
  */
@@ -30,11 +31,11 @@ export interface Rooms {
   open(
     ask: RoomAsk,
   ): Promise<{ state: 'new' | 'as-it-was' } | { state: 'waiting'; place: number }>
-  /** Whether it runs. False too before an `open` was answered here. */
+  /** Whether it runs. False too before an `open` was answered here, and once it is gone. */
   runs(): Promise<boolean>
-  /** Throws when this run has no room. */
+  /** Throws when this run has no room, or it is gone. */
   set(to: Parameters<PlatformRooms['set']>[2]): Promise<void>
-  /** Written over what is there, in a room that runs. Throws when this run has none. */
+  /** Written over what is there, in a room that runs. Throws when this run has none, or it is gone. */
   put(
     where: Parameters<PlatformRooms['put']>[2],
     files: Parameters<PlatformRooms['put']>[3],
@@ -43,11 +44,15 @@ export interface Rooms {
   run(command: string[]): Pipe
   /**
    * Each call at the room's door after the one numbered `after`, until the function it answers is called. Before an
-   * `open` was answered here it throws, a mistake of ours.
+   * `open` was answered here it throws, a mistake of ours. `on` must do all it does before it returns: a promise it
+   * answers is heard by nobody, so one that rejects would be a fault nobody catches.
    */
   door(after: number, on: Parameters<PlatformRooms['door']>[3]): () => void
-  /** Ends what runs there and keeps its files. With no room, or one that is stopped, it does nothing. */
+  /** Ends what runs there and keeps its files. With no room, one that is stopped or one that is gone, it does nothing. */
   rest(): Promise<void>
-  /** Takes it away, with all that is in it. With no room it does nothing. The next `open` makes a new one. */
+  /**
+   * Takes it away, with all that is in it. With no room, or one that is gone, it does nothing. The next `open` makes a
+   * new one.
+   */
   remove(): Promise<void>
 }
