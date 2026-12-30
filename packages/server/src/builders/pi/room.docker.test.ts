@@ -173,7 +173,10 @@ it('a room.json that is not right: no mark, and our log says why, until a right 
   await vi.waitFor(
     async () => {
       const said = await dockerCommand().ask(['logs', agent])
-      expect(said.why).toContain('/job/room.json is no JSON')
+      // It says so at each try: in one line, and nothing beside it.
+      expect([...new Set(said.why.trimEnd().split('\n'))]).toEqual([
+        'fresh.mjs: /job/room.json is no JSON',
+      ])
     },
     { timeout: 20_000, interval: 200 },
   )

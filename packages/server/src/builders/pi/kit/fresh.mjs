@@ -182,8 +182,10 @@ export function fresh({
   const before = left(sessions, TALKS)
   const now = mkdtempSync(join(sessions, TALKS))
   moved(sessions, now, rename, TALKS)
-  // Those of now first: one of the same name from before is the older.
-  for (const aside of [now, ...before])
+  // Those of now first: one of the same name from before is the older. A link by such a name is pi's, and is not
+  // looked behind: what it leads to may be the app's.
+  const folders = [now, ...before].filter((aside) => at(aside)?.isDirectory())
+  for (const aside of folders)
     for (const name of conversationsIn(join(aside, 'it')))
       if (at(join(sessions, name)) === undefined)
         move(join(aside, 'it', name), join(sessions, name), rename)
@@ -191,4 +193,11 @@ export function fresh({
   for (const one of [settings, now, ...before]) remove(one)
 }
 
-if (import.meta.main) fresh()
+if (import.meta.main)
+  try {
+    fresh()
+  } catch (error) {
+    // In one line: a room's start tries again each second until it works (start-room).
+    process.stderr.write(`fresh.mjs: ${error.message}\n`)
+    process.exitCode = 1
+  }

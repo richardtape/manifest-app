@@ -183,6 +183,25 @@ describe('pi’s conversations', () => {
     expect(readFileSync(join(its, 'a.jsonl'), 'utf8')).toContain('more')
   })
 
+  it('are looked for in no folder that a link of ours by name leads to', () => {
+    mkdirSync(join(outside, 'it'))
+    chmodSync(join(outside, 'it'), 0o750)
+    writeFileSync(join(outside, 'it/a.jsonl'), SESSION)
+    // By each name of ours, where we look for it: one that a stop left behind, and pi can make them too.
+    symlinkSync(outside, join(its, '.mfa-pi-talks-x'))
+    symlinkSync(outside, join(its, '.mfa-pi-half'))
+    mkdirSync(join(its, '.mfa-pi-talks-y'))
+    symlinkSync(join(outside, 'it'), join(its, '.mfa-pi-talks-y/it'))
+    symlinkSync(outside, join(home, '.mfa-pi-aside-x'))
+    symlinkSync(outside, join(home, '.mfa-pi-half'))
+    fresh(at())
+    expect(readdirSync(its)).toEqual([])
+    expect(readdirSync(home).sort()).toEqual(['.mfa-pi-half', '.pi'])
+    expect(readdirSync(outside).sort()).toEqual(['it', 'kept'])
+    expect(readFileSync(join(outside, 'it/a.jsonl'), 'utf8')).toBe(SESSION)
+    expect(lstatSync(join(outside, 'it')).mode & 0o777).toBe(0o750)
+  })
+
   it('stay, and all else goes, when Docker cannot move one by its name, and it is copied', () => {
     mkdirSync(join(its, 'folder/deep'), { recursive: true })
     writeFileSync(join(its, 'folder/deep/x'), 'x')

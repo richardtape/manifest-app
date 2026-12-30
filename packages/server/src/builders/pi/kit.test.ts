@@ -54,12 +54,14 @@ describe('the kit’s own files', () => {
 })
 
 it('where things are is in one file of the kit, since a room of the platform’s has them elsewhere', () => {
+  // proxy.mjs has a gateway for when it is told none. Our server always tells it, and no room of the platform's runs it.
+  const besides = ['proxy.mjs']
   const its = files.filter((file) =>
-    /(?:127\.0\.0\.1|localhost):(?:4100|4101|27017)|host\.docker\.internal:7108|\/\/door:/.test(
+    /(?:127\.0\.0\.1|localhost):(?:4100|4101|27017)|host\.docker\.internal:(?:7106|7108)|\/\/door:/.test(
       read(file),
     ),
   )
-  expect(its).toEqual(['room.env.mjs'])
+  expect(its).toEqual([...besides, 'room.env.mjs'])
   expect(JSON.stringify(json('agent/models.json'))).not.toMatch(/https?:/)
 })
 

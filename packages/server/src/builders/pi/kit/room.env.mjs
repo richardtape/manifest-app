@@ -12,7 +12,8 @@ const ROOM = '/job/room.json'
 /**
  * `agentModels` and `appModels`: where pi asks its model, and the app under trial its own, `/v1` included. `mirror`:
  * where npm installs from, with its last `/`. `models`: those the app is answered by, in the place of the ones its
- * manifest.yaml names; null for those it names.
+ * manifest.yaml names; null for those it names. The app is given the first chat model of them and the first embedding
+ * model (app.mjs), even when the manifest's own is further down: so they are in the order they are wanted.
  *
  * @typedef {{ agentModels: string, appModels: string, mirror: string, database: string, models: string[] | null }} Room
  */
