@@ -320,6 +320,23 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
     for (const r of rounds(h)) if (r.needs !== null) expect(r.needs).toEqual(PAUSED)
   })
 
+  it('a fault of the platform’s at a try, for a builder that works in no room: refused, as ever', async () => {
+    let trees = 0
+    const { h, id } = await startedRound({
+      script: { lead: [down()] },
+      waits: again([5]),
+      tree: () => {
+        if (++trees === 2) throw new PlatformRefusal('INTERNAL', 500)
+        return { commitSha: BASE }
+      },
+    })
+    await until(
+      () => viewOf(h, id)?.needs?.kind === 'refused',
+      () => viewOf(h, id),
+    )
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'INTERNAL' })
+  })
+
   it('a refusal that is theirs to answer, met at a try, is said as ever', async () => {
     const { h, id } = await startedRound({
       script: { lead: [down(), new ModelError('MODEL_NOT_AVAILABLE', 400)] },

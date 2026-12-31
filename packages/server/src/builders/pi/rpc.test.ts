@@ -631,7 +631,7 @@ describe('telling pi to stop', () => {
 describe('where pi keeps the conversation', () => {
   it('is the file it says', async () => {
     const { session } = withPi([])
-    expect(await session()).toBe('/home/agent/sessions/pretend.jsonl')
+    expect(await session()).toBe('/sessions/pretend.jsonl')
   })
   it.each([[{}], [{ sessionFile: 3 }], [{ sessionFile: '--help' }]])(
     'said as %j is refused, and what was said is not repeated',

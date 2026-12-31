@@ -245,6 +245,14 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 | ID | From | The minor | Where it is today | Size | Affects |
 |---|---|---|---|---|---|
 | m301 | The split's Task 4, its review | **Stop pressed at one moment still starts a build.** Before a build, the round waits for the project's stream to answer; a Stop during that wait is not looked at until `startBuild` has been sent. The round stops then, and nothing of the build is used | `packages/server/src/build/steps/build.ts`, between `streamReady` and `builds.start`: one more look at `live.stopped`, and a test | S | A build of the app nobody will use; the person sees *stopped*, correctly |
+| m302 | pi in the platform's rooms, its trial on 7100 (2026-12-30) | **The words of a change are never shown in the conversation of a first build.** While a change is made and after it, the thread has *What you asked for* with the first request alone, and then two *Built* lines. Older than the rooms | `packages/web/src/screens/building/thread.tsx` draws no message of kind `asked`; it is kept, and only has to be drawn | S | The person cannot see what they asked for second |
+| m303 | The same trial | **An open page does not say that its person has been signed out.** A restart of the platform ends every sign-in; the page went on offering *Carry on*. What that press does then was not tried | `packages/web/src/screens/building/building.tsx`: read `/v1/me` again when the platform comes back | S | A press that may fail with nothing said of why |
+| m304 | pi in the platform's rooms, the re-review of its last fixes | **Work already paid for may be asked for again by our own try**, when three things meet: a wait for a model, a room's door that said nothing in the whole leg, and a passing fault as the work is saved. Bounded by the session's cap | `packages/server/src/build/round/room-waits.ts`, `passes`: clear `unanswered` once pi's prompt has settled | S | At worst the rest of one cap |
+| m305 | The whole-branch review of the same | **A room too large, with a save we do not know of, is a dead end** until the platform removes it, after 30 days: each Carry on meets the same refusal | `packages/server/src/builders/pi/leg.ts`: comparing the app's head with the one we last knew would settle some cases | M | Very rare; Stop and a new conversation is the way out |
+| m306 | The same review | **Two passing faults that take turns begin the hour anew each time**, so such a wait for a room has no end. `pressed` stays true through a question, too, and does no harm | `packages/server/src/build/round/room-waits.ts`, `passes` | S | A person may go on waiting for a fault of ours |
+| m307 | The review of the platform's client | **Neither socket of a room has a ping**, so a connection that dies without a word is noticed only by the limits on quiet (10 minutes), or never, for the door's count | `packages/server/src/platform/rooms.ts` | S | A wait of up to 10 minutes, once |
+| m308 | The trial of pi in the platform's rooms, two at once (2026-12-30) | **A change asked for after a restart of our server stands still**, with a bare *Carry on* and no word of why. A page that watches a round hands a token over by itself; one that waits for a plan does not. Older than the rooms | `packages/server/src/api/plan.ts:668-672` starts nothing and says nothing; `packages/web/src/screens/plan/plan.tsx:487-493` | S | A press that nobody asked them for |
+| m309 | The same trial | **Nine questions over six screens for one small app** (an office-hours sign-up), and its plan says *"about 400 students"*, a number that nobody gave | the intake agents and the plan's prompt, `packages/server/src/agents/` | M | An instructor is asked too much, and reads something untrue about their class |
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
@@ -2075,5 +2083,15 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
 - **F5 sitting 6's decisions, for his review**: the dry run's row as *needs you*, its words, FE-34's *"didn't come
   out"*, 5b built ahead (the first half's list); the capable model's view of 120,000, the blocking-not-built row's words,
   the intake's audience ceilings, *"A dry run is already running…"* (the second half's). ORIENTATION's *Open for Rich*.
+- **pi in the platform's rooms, two decisions** (2026-12-30, its trial on 7100). (1) **A short absence of the platform in the
+  middle of a build stops the work until somebody presses *Carry on***, though the page has said *"You can leave: it keeps
+  going"*. As written (`api/progress.ts`), and older than the rooms; but a restart of the platform now stops every piece of
+  pi's work. Recommended: go on by ourselves, as we do when no model answers. (2) **Stop and then Carry on gives a piece of work
+  a whole new cap** (10 USD for pi, 2 for `ours`), and nobody is told; so it was before. Recommended: what is left of the
+  first, and a whole one only when the page has asked.
+- **Apps that may use the on-campus model alone.** pi asks `default-chat-large` and nothing else, so a room refuses such an app's
+  work (`ROOM_MODEL_NOT_HELD`). Before pi is everybody's: keep those apps with `ours`, as recommended, or wait for pi to use another model.
+- **Words for `agent:room` on *Agents*.** A token of ours that our store has lost is drawn with the raw name. Proposed: *"work in
+  a closed space of its own"*.
 - **The ready page says the version twice** (the card's sentence and *"What goes live is…"*), both the walk-through's
   words. F5's sitting 5 entry, its decided item 12.

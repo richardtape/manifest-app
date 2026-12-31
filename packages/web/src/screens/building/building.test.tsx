@@ -676,6 +676,20 @@ const CARDS: [
     [[words.building.stopHere, 'stop', ['c-1']]],
   ],
   [
+    'in line for a room, and we start by ourselves (Rich, 2026-12-30): only Stop here',
+    { kind: 'line', place: 2 },
+    "We're building a few other apps just now. Yours is in line, and will start by itself.",
+    false,
+    [[words.building.stopHere, 'stop', ['c-1']]],
+  ],
+  [
+    'no room to be had just now, and we go on trying (Rich, 2026-12-30): only Stop here',
+    { kind: 'rooms' },
+    "We can't start work on your app just now. We'll keep trying, so there's nothing you need to do.",
+    false,
+    [[words.building.stopHere, 'stop', ['c-1']]],
+  ],
+  [
     'the model stopped answering (F5 Decision 14)',
     { kind: 'stalled', why: 'quiet', smaller: false },
     'Our model stopped answering before it finished. Nothing is lost.',
@@ -796,6 +810,54 @@ describe('neither model reached (Rich, 2026-12-21)', () => {
     await waitFor(() => expect(s.called('build')).toEqual([['c-1']]))
     expect(s.called('mintToken')).toHaveLength(1)
   })
+})
+
+describe('waiting for a room (Rich, 2026-12-30)', () => {
+  const WAITS: [Needs, string][] = [
+    [{ kind: 'line', place: 7 }, words.building.needs.line],
+    [{ kind: 'rooms' }, words.building.needs.rooms],
+  ]
+
+  it.each(WAITS)(
+    '%j is a wait on Manifest, never on a model, with no place, no reference and no Carry on',
+    async (needs, said) => {
+      const s = stage()
+      await open(s)
+      s.state(round({ status: 'needs-you', needs }))
+      expect(screen.getByText(said)).toBeTruthy()
+      expect(screen.getByText(words.building.chip.waitingOn.platform)).toBeTruthy()
+      noButton(words.building.carryOn)
+      const text = document.body.textContent ?? ''
+      expect(text).not.toContain('7')
+      expect(text).not.toContain(words.paused)
+      expect(machineryIn(text)).toEqual([])
+      expect(reports).toEqual([])
+      // There is a room: the page says that we work.
+      s.state(round({ status: 'working', needs: null }))
+      expect(screen.queryByText(said)).toBeNull()
+      expect(screen.getByText(words.building.chip.working)).toBeTruthy()
+    },
+  )
+
+  it.each(WAITS)(
+    '%j: an open page goes on by itself after our server restarts; one opened later offers Carry on',
+    async (needs) => {
+      const token = round({ status: 'needs-you', needs: { kind: 'token' } })
+      const s = stage()
+      await open(s)
+      s.state(round({ status: 'needs-you', needs }))
+      s.state(token)
+      await waitFor(() => expect(s.called('build')).toEqual([['c-1']]))
+      expect(s.called('mintToken')).toHaveLength(1)
+      cleanup()
+      const later = stage()
+      await open(later)
+      later.state(token)
+      expect(screen.getByText(words.building.needs.interrupted)).toBeTruthy()
+      expect(later.called('build')).toEqual([])
+      expect(button(words.building.carryOn)).toBeTruthy()
+    },
+  )
 })
 
 describe('what a round needs of them: one card each', () => {
@@ -1064,6 +1126,36 @@ describe('a token our server no longer holds (F2 handOverToken), without a word'
     expect(s.called('mintToken')).toHaveLength(1)
     await press(within(notice).getByRole('button', { name: words.building.tryAgain }))
     await waitFor(() => expect(s.called('mintToken')).toHaveLength(2))
+  })
+
+  it('a new token that may do no more: what the page says of any refusal, no word of a token; and another is minted only at their press, one for each', async () => {
+    // Our server has dropped the refused one: so each press after it finds none held.
+    const s = stage({
+      build: (n) =>
+        n === 2 || n === 4 ? new OurRefusal('TOKEN_MISSING', 409) : undefined,
+    })
+    await open(s)
+    s.state(round({ status: 'working' }))
+    s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
+    await waitFor(() => expect(s.called('build')).toHaveLength(1))
+    s.state(round({ status: 'working' }))
+    const refused = round({
+      ...{ status: 'needs-you', reference: '1234-ABCD' },
+      needs: { kind: 'refused', code: 'FORBIDDEN' },
+    })
+    for (const minted of [1, 2]) {
+      s.state(refused)
+      const card = document.querySelector<HTMLElement>('.mf-card')!
+      expect(within(card).getByText(words.refused.body)).toBeTruthy()
+      expect(document.body.textContent).not.toMatch(/token|room|FORBIDDEN/i)
+      await act(async () => undefined)
+      expect(s.called('mintToken')).toHaveLength(minted)
+      await press(within(card).getByRole('button', { name: words.building.carryOn }))
+      await waitFor(() => expect(s.called('build')).toHaveLength(1 + 2 * minted))
+      expect(s.called('mintToken')).toHaveLength(minted + 1)
+      expect(screen.queryByRole('alert')).toBeNull()
+      s.state(round({ status: 'working' }))
+    }
   })
 
   it('minors m46 (Rich\'s "Interrupted card"): opened on a round already at needs: token, nothing is minted until a press; the interrupted card, unreported, and its Carry on hands one over', async () => {
@@ -2008,6 +2100,38 @@ describe('another person’s conversation, read by a member (F6b Task 7)', () =>
       expect(await screen.findByText(t.waitsFor(SAM.name))).toBeTruthy()
       expect(wordsShown()).not.toMatch(/you have this month|Your AI allowance|Carry on/)
       expect(wordsShown()).not.toMatch(/left this month/)
+    },
+  )
+
+  it.each([
+    [
+      'in line for a room',
+      { kind: 'line' as const, place: 2 },
+      words.building.needs.line,
+    ],
+    ['no room to be had', { kind: 'rooms' as const }, words.building.needs.rooms],
+  ])(
+    '%s: another owner reads that it waits on us, never on its person, and may stop it; a helper may not',
+    async (_, needs, said) => {
+      for (const [members, stops] of [
+        [AS_OWNER, 1],
+        [AS_HELPER, 0],
+      ] as const) {
+        const s = stage({}, { members })
+        await open(s)
+        s.state(round({ status: 'needs-you', needs }), sams)
+        await screen.findByText(t.started(SAM.name))
+        expect(screen.getByText(said)).toBeTruthy()
+        expect(screen.getByText(words.building.chip.waitingOn.platform)).toBeTruthy()
+        expect(screen.queryByText(t.waitsFor(SAM.name))).toBeNull()
+        noButton(words.building.carryOn)
+        await waitFor(() =>
+          expect(
+            screen.queryAllByRole('button', { name: words.building.stopHere }),
+          ).toHaveLength(stops),
+        )
+        cleanup()
+      }
     },
   )
 

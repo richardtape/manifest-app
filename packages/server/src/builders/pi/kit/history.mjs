@@ -22,6 +22,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { roomHere } from './room.env.mjs'
 
 /**
  * `mirror`: where npm installs from here; the platform's, when it is not said.
@@ -34,8 +35,7 @@ export const inTheImage = () => ({
   job: '/job',
   git: '/usr/bin/git',
   scratch: tmpdir(),
-  // As the image was built, which is what npm in it goes by.
-  mirror: process.env.NPM_CONFIG_REGISTRY || undefined,
+  mirror: roomHere().mirror,
 })
 
 /** Nothing here waits for ever on what pi left. */

@@ -93,7 +93,7 @@ describe('Carry on', () => {
     await reaches('done')
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(its.prompts()[1]).toMatch(/Go on from where we were, on the app as it is now/)
     expect(its.prompts()[1]).not.toContain('brief.md')
@@ -116,7 +116,7 @@ describe('Carry on', () => {
     await after.reaches('done')
     expect(round.its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(round.its.prompts()).toHaveLength(2)
     expect(round.its.prompts()[1]).toContain('Go on from where we were')
@@ -171,8 +171,7 @@ describe('Carry on', () => {
     )
     stop()
     await reaches('stopped')
-    for (const one of its.conversations(run()))
-      its.remove(run(), `/home/agent/sessions/${one}`)
+    for (const one of its.conversations(run())) its.remove(run(), `/sessions/${one}`)
     files['public/weeks.html'] = 'theirs\n'
     head = 'ab'.padEnd(40, '0')
     carryOn()
@@ -203,7 +202,7 @@ describe('Carry on', () => {
       stop()
       await reaches('stopped')
       for (const one of its.conversations(run())) {
-        const path = `/home/agent/sessions/${one}`
+        const path = `/sessions/${one}`
         if (left === null) its.remove(run(), path)
         else its.write(run(), path, left)
       }
@@ -263,7 +262,7 @@ describe('what clears the others', () => {
 })
 
 describe('the cap', () => {
-  it('at the cap: the card with 5 USD, and Carry on starts another session with the key changed at the proxy', async () => {
+  it('at the cap: the card with 10 USD, and Carry on starts another session with the key changed at the proxy', async () => {
     const { h, id, its, reaches, carryOn } = await piRound([
       [
         { proxy: refusal(429, 'budget_exceeded') },
@@ -272,8 +271,8 @@ describe('the cap', () => {
       made(),
     ])
     await reaches('needs-you', 'checkpoint')
-    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'checkpoint', capUsd: 5 })
-    expect(h.sessionStarts[0]!.options).toEqual({ capUsd: 5, durationMinutes: 240 })
+    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'checkpoint', capUsd: 10 })
+    expect(h.sessionStarts[0]!.options).toEqual({ capUsd: 10, durationMinutes: 240 })
     expect(its.alive()).toBe(0)
     carryOn()
     await reaches('done')
@@ -301,7 +300,7 @@ describe('a secret', () => {
     )
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(h.store.latestRun(id)?.detail?.heard).toBe(1)
   })

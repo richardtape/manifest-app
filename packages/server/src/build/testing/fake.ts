@@ -28,6 +28,7 @@ import {
   scriptedModel,
 } from './fixtures.js'
 import type { Options } from './options.js'
+import { pretendRooms } from './rooms.js'
 
 export function harness(options: Options, file?: string, store0?: Store) {
   let where = file
@@ -77,19 +78,23 @@ export function harness(options: Options, file?: string, store0?: Store) {
         capUsd: options.gives?.(sessionsStarted - 1) ?? opts?.capUsd ?? 2,
       }
     },
-    end: async (_token, sessionId) => {
+    end: async (token, sessionId) => {
       ended.push(sessionId)
+      await options.ending?.(token, sessionId)
       did.push(`endAgentSession ${sessionId}`)
     },
-    list: async () =>
-      Array.from({ length: sessionsStarted }, (_, i) => ({
+    list: async () => {
+      const refused = options.listFails?.()
+      if (refused !== undefined) throw refused
+      return Array.from({ length: sessionsStarted }, (_, i) => ({
         id: `${options.sessionIds ?? 'session'}-${i + 1}`,
         spentUsd: options.spent?.[i] === undefined ? 0.1 : options.spent[i]!,
         endReason: options.endReason?.(i) ?? null,
         models: options.narrowed?.(i) ??
           options.modelsOf?.(i) ??
           options.models ?? ['default-chat', 'default-chat-large', 'default-embed'],
-      })),
+      }))
+    },
   }
 
   const attempts: { baseCommit: string; message: string; changes: Change[] }[] = []
@@ -307,8 +312,8 @@ export function harness(options: Options, file?: string, store0?: Store) {
     hub,
     work,
     tokens,
-    sessions,
-    source,
+    sessions: options.sessions ?? sessions,
+    source: options.source ?? source,
     builds,
     releases,
     instances,
@@ -316,6 +321,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
     members,
     stream,
     projects,
+    rooms: options.rooms ?? pretendRooms().rooms,
     details: {
       asked: async (token) => {
         did.push(`getSpec ${token.slice(0, 10)}`)

@@ -217,7 +217,7 @@ half_one() {
 
   # 6. The outage's fix: kept with its words and its two moments; `to` before `from`, refused.
   call POST "/v1/projects/$PROJECT/tokens" \
-    "$(jq -nc --arg n "Changing — $OUTAGE_WORDS" '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"], expiresInDays: 7}')"
+    "$(jq -nc --arg n "Changing — $OUTAGE_WORDS" '{name: $n, capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"], expiresInDays: 7}')"
   TOKEN=$(jq -r '.secret // empty' "$BODY")
   call POST "/api/apps/$PROJECT/conversations" \
     "$(jq -nc --arg f "$TO" --arg t "$FROM" --arg k "$TOKEN" '{fix: {outage: {from: $f, to: $t}}, token: $k}')"

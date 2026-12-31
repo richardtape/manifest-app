@@ -16,6 +16,7 @@ export const CAPABILITIES: Schemas['MintTokenRequest']['capabilities'] = [
   'release:deploy',
   'output:read',
   'agent:session',
+  'agent:room',
 ]
 
 /**

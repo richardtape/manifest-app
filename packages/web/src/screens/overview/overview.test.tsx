@@ -976,7 +976,10 @@ describe('F6 Task 11: end of term on the Overview (moment 20, design §5)', () =
         if (url.includes('/keeping'))
           return json(200, {
             watching,
-            until: watching ? '2027-10-01T00:00:00.000Z' : null,
+            // From today: the shell reads the real clock, and mints another in the last 30 days.
+            until: watching
+              ? new Date(Date.now() + 200 * 86_400_000).toISOString()
+              : null,
             tokenId: null,
             mine: false,
           })

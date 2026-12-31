@@ -5,6 +5,7 @@ import type { ModelHeard } from '../builder.js'
 import { wholeApp } from './app-files.js'
 import { guideFiles } from './guides.js'
 import { brokeOff, heardFrom, isFailed, refusedBy } from './heard.js'
+import type { Rooms } from '../rooms.js'
 import { pi } from './index.js'
 import { answer, pretendPlace, refusal } from './pretend-place.testing.js'
 import { partsOf, sayingsOf } from './sayings.js'
@@ -83,7 +84,7 @@ describe('what is kept in the run’s row', () => {
   it('comes back as it was', () => {
     const { where, row } = kept()
     where.set({
-      session: '/home/agent/sessions/a-1.jsonl',
+      session: '/sessions/a-1.jsonl',
       told: true,
       report: hashOfWords('x'),
       holds: 2,
@@ -99,7 +100,8 @@ describe('what is kept in the run’s row', () => {
     '[]',
     'null',
     '{"session":"/etc/passwd","holds":-1,"told":"yes","secrets":[1],"overlaps":3}',
-    '{"session":"/home/agent/sessions/../../x.jsonl"}',
+    '{"session":"/sessions/../../x.jsonl"}',
+    '{"session":"/home/agent/.pi/sessions/x.jsonl"}',
   ])(
     'what cannot be read is as at the beginning, and a save may be unknown: %j',
     (row) => {
@@ -109,6 +111,11 @@ describe('what is kept in the run’s row', () => {
       })
     },
   )
+
+  it('a conversation kept from when pi had them in its home is still known: it is looked for, and not found', () => {
+    for (const session of ['/sessions/a.jsonl', '/home/agent/sessions/a.jsonl'])
+      expect(whereFrom(JSON.stringify({ session })).session).toBe(session)
+  })
 
   it('a save from before we kept what it deleted is read as one that deleted nothing', () => {
     expect(whereFrom('{"saving":{"paths":["a.js"],"account":"x"}}').saving).toEqual({
@@ -330,5 +337,23 @@ describe('the places of pi', () => {
     expect(did).toEqual(['rest one'])
     expect(places!.unsaved('{"saving":{"paths":["a.js"],"account":null}}')).toBe(true)
     expect(places!.unsaved(JSON.stringify(whereFrom(null)))).toBe(false)
+  })
+
+  it('in rooms: asks for nothing without one, and with one does what it is told to it alone', async () => {
+    const asked: string[] = []
+    const { place, did } = pretendPlace()
+    const { places } = pi((rooms) => {
+      asked.push((rooms as unknown as { of: string }).of)
+      return place
+    })
+    await places!.rest('one')
+    await places!.down('one')
+    expect(await places!.sweep(() => false)).toEqual([])
+    expect([asked, did]).toEqual([[], []])
+    const lent = { of: 'one' } as unknown as Rooms
+    await places!.rest('one', lent)
+    await places!.down('one', lent)
+    expect(asked).toEqual(['one', 'one'])
+    expect(did).toEqual(['rest one', 'down one'])
   })
 })

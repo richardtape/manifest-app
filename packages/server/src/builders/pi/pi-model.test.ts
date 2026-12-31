@@ -62,7 +62,7 @@ describe('quiet', () => {
 
 describe('what the model’s refusals become', () => {
   it.each([
-    ['a key that ended', refusal(401, 'expired_key'), { kind: 'checkpoint', capUsd: 5 }],
+    ['a key that ended', refusal(401, 'expired_key'), { kind: 'checkpoint', capUsd: 10 }],
     [
       'a model it may not use',
       refusal(403, 'key_model_access_denied'),
@@ -167,7 +167,7 @@ describe('what is lost between pi and us', () => {
     expect(its.started()).toBe(2)
     expect(its.resumed()).toEqual([
       null,
-      expect.stringMatching(/^\/home\/agent\/sessions\/.+\.jsonl$/),
+      expect.stringMatching(/^\/sessions\/.+\.jsonl$/),
     ])
     expect(its.prompts()[1]).toContain('Go on from where we were')
   })

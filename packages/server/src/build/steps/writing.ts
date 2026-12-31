@@ -96,6 +96,9 @@ export function writingStep(
     } catch (error) {
       console.error(error)
     } finally {
+      // A room still being opened is stopped once it is there (desk-rooms.ts). The next leg has the same room, so it
+      // begins only after that.
+      if (lent !== null && lent.opening !== null) await lent.opening
       if (lent !== null) lent.shut = 'closed'
     }
   }

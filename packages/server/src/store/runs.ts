@@ -73,8 +73,20 @@ export interface RunDetail {
   /**
    * Since when our models have not answered this round, and how many times we have tried again by
    * ourselves: null once one gives a whole answer. Absent on a run that never waited for one.
+   * `reference`: its problem's, while a wait for a room is what is shown. `since` is moved on by as long as such a
+   * wait was.
    */
-  away?: { since: string; tries: number } | null
+  away?: { since: string; tries: number; reference?: string } | null
+  /**
+   * Since when this round has waited for a room, and which wait it is, as `needs` says it: null once there is a room.
+   * Absent on a run that never waited for one.
+   */
+  waited?: { on: 'line' | 'rooms'; since: string } | null
+  /**
+   * The conversation's token was refused a room, and its person's page was to hand over another by itself: it is not
+   * asked to a second time. Absent before that, and false again once there was a room, or a place in the line for one.
+   */
+  roomForbidden?: boolean
   /**
    * What is left of the round's cap, from the end of a session a wait outlasted until the next has
    * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.

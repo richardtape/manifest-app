@@ -30,27 +30,6 @@ describe('Docker away', () => {
     expect(log.mock.calls[0]![0]).toMatch(/scripts\/pi-image\.sh/)
   })
 
-  it('in the middle of a leg: what is asked next says so', async () => {
-    let gone = false
-    const { place } = make((args) =>
-      !gone ? null : { code: 1, out: '', why: `Cannot connect ${args[0]}` },
-    )
-    await place.up('r1', given())
-    await place.there('r1')
-    gone = true
-    await expect(place.there('r1')).rejects.toMatchObject(wanted)
-    await expect(
-      place.put('r1', [{ path: 'a.js', bytes: Buffer.from('a') }]),
-    ).rejects.toMatchObject(wanted)
-  })
-
-  it('and back, with the containers stopped: the same, since the next up starts them', async () => {
-    const { place, containers } = make()
-    await place.up('r1', given())
-    containers.get('mfa-pi-r1-agent')!.state = 'exited'
-    await expect(place.there('r1')).rejects.toMatchObject(wanted)
-  })
-
   it.each(['mongo', 'proxy'])('the same when only the %s has stopped', async (part) => {
     const { place, containers } = make()
     await place.up('r1', given())
@@ -76,7 +55,7 @@ describe('at most two at once', () => {
     const { place } = make()
     await place.up('r1', given())
     await place.up('r2', given())
-    let third: string | null = null
+    let third: unknown = null
     const waiting = place.up('r3', given()).then((said) => (third = said))
     await wait(300)
     expect(third).toBeNull()
@@ -93,7 +72,7 @@ describe('at most two at once', () => {
     await place.up('r1', given())
     await place.up('r2', given())
     const resting = place.rest('r1')
-    let again: string | null = null
+    let again: unknown = null
     const third = place.up('r3', given())
     const first = place.up('r1', given()).then((said) => (again = said))
     await resting

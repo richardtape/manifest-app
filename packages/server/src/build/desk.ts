@@ -25,6 +25,7 @@ import {
   staffRefused,
 } from './checks/staff.js'
 import { askRefused, saidRefused } from './checks/words.js'
+import { deskRooms, type RoomsHeard } from './desk-rooms.js'
 import type { Rounding } from './round/context.js'
 import { codeOf } from './round/endings.js'
 import { detail, type Live } from './round/live.js'
@@ -52,6 +53,7 @@ export function desks(
   parts: {
     piece: Pick<ReturnType<typeof pieces>, 'theirWords'>
     sessions: Pick<ReturnType<typeof modelSessions>, 'modelAnswered'>
+    waits: RoomsHeard
   },
 ) {
   const { deps, source, gone, publish, save, record, traced, builderOf } = r
@@ -148,8 +150,9 @@ export function desks(
     const { token, projectId } = live
     const { mayAddPackages } = builderOf(live)
     /** This leg's own: the next one's desk is another, and this one stays shut. */
-    const lent: NonNullable<Live['lent']> = { shut: null }
+    const lent: NonNullable<Live['lent']> = { shut: null, opening: null }
     live.lent = lent
+    const rooms = deskRooms(deps.rooms, live, lent, parts.waits)
 
     /** What a commit refused, or not known to have landed, comes to; anything else is thrown. */
     function notMade(
@@ -348,6 +351,7 @@ export function desks(
         if (lent.shut !== 'closed' && !gone(live))
           parts.sessions.modelAnswered(live, answer)
       },
+      rooms: () => rooms,
       place: () => store.getRun(live.run.id)?.place ?? null,
       keepPlace(place) {
         if (CREDENTIAL.test(place))

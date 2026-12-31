@@ -16,10 +16,18 @@ import { holdsStep } from '../steps/holds.js'
 import { writingStep } from '../steps/writing.js'
 import { rounding } from './context.js'
 import { legEnding } from './ending.js'
-import { codeOf, STOPPED, type Ending, type Outcome } from './endings.js'
+import {
+  codeOf,
+  isSessionRefused,
+  STOPPED,
+  type Ending,
+  type Outcome,
+} from './endings.js'
 import { jobs } from './job.js'
 import { detail, liveOf, newRun, type Live } from './live.js'
 import { pieces } from './piece.js'
+import { restarts } from './restart.js'
+import { roomWaits } from './room-waits.js'
 import { signals } from './signals.js'
 import { starting } from './start.js'
 
@@ -33,7 +41,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, end: endSession } = modelled
+  const { working, renew, takeToken, end: endSession } = modelled
+  const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
     signals: heardBy,
@@ -43,7 +52,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })
   const { writing, close } = writingStep(r, {
-    desks: desks(r, { piece, sessions: modelled }),
+    desks: desks(r, { piece, sessions: modelled, waits: rooms }),
     jobs: jobs(r, { piece }),
     starting: started,
     failures: failing,
@@ -57,6 +66,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const { fromError, noLater, end } = legEnding(r, {
     signals: heardBy,
     sessions: modelled,
+    rooms,
     begin,
   })
 
@@ -84,6 +94,15 @@ export function createRounds(deps: RoundDeps): Rounds & {
     }
   }
 
+  /** To its end, whatever is thrown. `first`: what comes before its first step, and may end it. */
+  async function ended(live: Live, first?: Promise<Ending | null>): Promise<Ending> {
+    try {
+      return (await first) ?? (await steps(live))
+    } catch (error) {
+      return fromError(live, error)
+    }
+  }
+
   /** A run as it is made: the one moment the setting is read for it. */
   const madeRun = (conversation: Conversation, status: Run['status']) =>
     newRun(
@@ -97,22 +116,22 @@ export function createRounds(deps: RoundDeps): Rounds & {
   function begin(live: Live, trying = false) {
     noLater(live)
     live.running = true
+    live.askedAt = deps.now().getTime()
     live.answered = false
     live.trying = trying
-    // A try of our own changes nothing they read until a model answers it (`working`).
-    if (!trying) {
+    live.unanswered = trying && detail(live).away != null
+    // A try of our own changes nothing they read until what it waits for has come (`working`, `hasRoom`).
+    if (trying) live.pressed = false
+    else {
+      live.logged.clear()
       live.run.status = 'working'
       store.saveRun(live.run)
       publishState(hub, store, store.setState(live.conversation.id, 'building'))
     }
     work.run(live.conversation, null, async () => {
+      let said: 'as-it-was' | undefined
       try {
-        let ending: Ending
-        try {
-          ending = await steps(live)
-        } catch (error) {
-          ending = await fromError(live, error)
-        }
+        let ending = await ended(live)
         // RICH, 2026-09-29 (at his click): the platform withdrew the session because the app's
         // data rose a level (to high or very-high). When a new session still lists the model we
         // were using, we carry on by ourselves and say so; only a model that is gone stops and asks
@@ -123,16 +142,19 @@ export function createRounds(deps: RoundDeps): Rounds & {
           !live.stopped
         ) {
           live.renewing = live.run.model
-          await endSession(live)
-          try {
-            ending = await steps(live)
-          } catch (error) {
-            ending = await fromError(live, error)
-          } finally {
-            live.renewing = null
-          }
+          const over = endSession(live).then(() => null)
+          ending = await ended(live, over).finally(() => (live.renewing = null))
         }
-        await end(live, ending)
+        // A room takes a session only as the platform has it: another, once, for what is left of this one's cap.
+        if (isSessionRefused(ending) && !live.stopped && !live.renewed) {
+          const early = renew(live).then((why) => {
+            // Only now: when it goes on, since its spend could not be read, the next try asks again.
+            live.renewed = why === null
+            return why
+          })
+          ending = await ended(live, early)
+        }
+        said = await end(live, ending)
         placeOver(live)
       } finally {
         live.running = false
@@ -141,7 +163,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       // Their answer came while this leg was ending. The next has a claim of its own, which the end
       // of this one never frees (`createWork`).
       if (live.answered) resumeIfAnswered(live)
-      return undefined
+      return said
     })
   }
 
@@ -174,9 +196,13 @@ export function createRounds(deps: RoundDeps): Rounds & {
       if (live.running) return
       const d = detail(live)
       closeWatch(live)
-      live.token = token
+      takeToken(live, token)
       live.stopped = false
       live.refused = false
+      live.renewed = false
+      live.pressed = true
+      live.roomless = 0
+      rooms.over(live, 'other')
       switch (d.needs?.kind) {
         case 'tries': {
           const step = d.needs.step
@@ -304,6 +330,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         live.stopped = true
         live.run.status = 'stopped'
         detail(live).stopped = stopped ?? null
+        rooms.over(live, 'stopped')
         store.saveRun(live.run)
         publish(live)
         void endSession(live)
@@ -315,6 +342,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       if (live !== undefined) {
         noLater(live)
         live.stopped = true
+        rooms.over(live, 'stopped')
         void endSession(live)
         // m58: a round stopped from needing them is forgotten here too; Carry on reads afresh.
         lives.delete(conversation.id)
@@ -328,47 +356,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       publishState(hub, store, store.setState(conversation.id, 'building'))
     },
 
-    interruptedOnBoot() {
-      for (const run of store.runsIn(['working', 'paused'])) {
-        // A restart under its work: a problem of ours, said with a reference (m12).
-        const detail = run.detail === null ? null : { ...run.detail, forgotten: false }
-        store.saveRun({ ...run, status: 'interrupted', detail })
-        store.setState(run.conversationId, 'building')
-      }
-      // Waiting for our models, and we were to carry on by ourselves: we hold no token now, so nothing is
-      // promised. As a refused token's: a page that watched it hands one over and carries on, with no
-      // press (building.tsx); one opened later offers Carry on, with nothing of ours to report.
-      for (const run of store.runsIn(['needs-you'])) {
-        const kept = run.detail
-        if (kept?.needs?.kind !== 'unreachable' || kept.needs.resumes !== true) continue
-        store.saveRun({
-          ...run,
-          detail: { ...kept, needs: { kind: 'token' }, reference: null, away: null },
-        })
-      }
-      // Minors m56: one still `agreed` never reached its round (a crash between the Yes and its
-      // start), so it held its app with no way out: interrupted, as one that reached the front of
-      // the line with no token (no work was under way), so Carry on starts it.
-      for (const conversation of store.agreedConversations()) {
-        const run = madeRun(conversation, 'interrupted')
-        store.saveRun({
-          ...run,
-          detail: { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true },
-        })
-        store.setState(conversation.id, 'building')
-      }
-    },
-
     setAside,
 
-    withoutToken(conversation) {
-      const saved = store.latestRun(conversation.id)
-      const run =
-        saved?.status === 'stopped' ? saved : madeRun(conversation, 'interrupted')
-      // No work was under way (m12): nothing of ours to report.
-      const detail = { ...(run.detail ?? structuredClone(NO_DETAIL)), forgotten: true }
-      store.saveRun({ ...run, status: 'interrupted', detail })
-      publishState(hub, store, store.setState(conversation.id, 'building'))
-    },
+    ...restarts(r, { madeRun }),
   }
 }

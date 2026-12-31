@@ -305,7 +305,7 @@ fi
 #    set aside and no longer under way (the route answers 404), and the app is free again.
 call GET "/api/apps/$PROJECT/attributes/$DETAIL/conversation"
 NONE_YET=$STATUS
-mint "$(jq -nc --arg n "Changing — $TAKE_OUT" '{name: ($n | .[0:64]), capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session"], expiresInDays: 7}')"
+mint "$(jq -nc --arg n "Changing — $TAKE_OUT" '{name: ($n | .[0:64]), capabilities: ["project:read","source:write","secret:write","build:create","release:create","release:deploy","output:read","agent:session","agent:room"], expiresInDays: 7}')"
 call POST "/api/apps/$PROJECT/conversations" "$(jq -nc --arg w "$TAKE_OUT" --arg t "$SECRET" --arg id "$TOKEN_ID" --arg d "$DETAIL" '{words: $w, token: $t, tokenId: $id, attribute: {name: $d}}')"
 STARTED_CHANGE=$STATUS
 CHANGE=$(jq -r '.id // empty' "$BODY")

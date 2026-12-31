@@ -109,6 +109,9 @@ export function pretendDocker(fail: (args: string[]) => Said | null = () => null
       const one = named(last)
       if (one === undefined) return say(1, '', 'No such container')
       one.state = verb === 'start' ? 'running' : 'exited'
+      // Its programs go with it, and each `docker exec` says so.
+      if (verb === 'kill')
+        for (const its of programs) if (!its.ended && its.args.includes(last)) its.go(137)
     }
     if (verb === 'inspect')
       return say(0, `${named(last)?.state} ${named(last)?.exitCode}\n`)

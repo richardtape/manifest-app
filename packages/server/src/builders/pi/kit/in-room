@@ -1,0 +1,11 @@
+#!/bin/sh
+# in-room <command> [its arguments]    the command, with npm pointed at this room's own mirror
+#
+# The platform starts a room's programs with none of our variables, and npm heeds a variable before any file of
+# settings: so the image has no address of its own for npm, and each program of a room is started through this. Beside
+# our own proxy the container is made with the address (builders/pi/containers.ts), and nothing goes through here.
+[ $# -gt 0 ] || exit 2
+# On a line of its own: `export` would hide that it failed, and npm would ask npm's own address.
+NPM_CONFIG_REGISTRY=$(node /opt/manifest-pi/room.env.mjs mirror) || exit
+export NPM_CONFIG_REGISTRY
+exec "$@"

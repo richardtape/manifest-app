@@ -1,0 +1,13 @@
+#!/bin/sh
+# The image's own command, by which the platform starts a room: pi's folder is made, then the mark /tmp/.fresh, and it
+# stays up. The home and /tmp are memory there, so both are made at each start, and whoever starts a room waits for the
+# mark before anything else runs in it. Beside our own proxy the container has another command (builders/pi/place.ts).
+#
+# Our server may write /job/room.json only after this. Then pi's folder has today's addresses, and our server runs
+# fresh.mjs again. A room.json from before that is not right, as one cut off by a stop, is no reason to end: nobody
+# could write a better one into a room that is down. So it is tried until it works, and says on its standard error why
+# it does not.
+rm -f /tmp/.fresh
+until node /opt/manifest-pi/fresh.mjs; do sleep 1; done
+touch /tmp/.fresh
+exec sleep infinity

@@ -23,7 +23,7 @@ export const KIT_FILES = [
   ...['app.mjs', 'closed-network', 'dev.env', 'ended.mjs', 'files.mjs', 'fresh.mjs'],
   ...['history.mjs', 'merge.mjs', 'mirror.mjs'],
   ...['proxy-answer.mjs', 'proxy-models.mjs', 'proxy-request.mjs', 'proxy.mjs'],
-  ...['run-app', 'sign-in-as', 'signed-in.mjs'],
+  ...['in-room', 'room.env.mjs', 'run-app', 'sign-in-as', 'signed-in.mjs', 'start-room'],
 ]
 
 /**

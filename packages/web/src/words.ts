@@ -579,6 +579,14 @@ export const words = {
         platform: "We can't reach Manifest just now. Nothing is lost.",
         model: "We can't reach the model we build with just now. Nothing is lost.",
       },
+      /**
+       * Rich (2026-12-30), word for word: only so many apps can be built at once. Kept by our server, which asks again
+       * every few seconds. No place in the line is ever said.
+       */
+      line: "We're building a few other apps just now. Yours is in line, and will start by itself.",
+      /** Rich (2026-12-30), word for word: no work can be begun at all just now. We go on trying until it can. */
+      rooms:
+        "We can't start work on your app just now. We'll keep trying, so there's nothing you need to do.",
       /** FE-32: `what` is the lead's own plain words. */
       cannot: (what: string) =>
         `We can't add ${what} yet: it needs a piece we can't install. Everything else is built.`,

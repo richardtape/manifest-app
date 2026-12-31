@@ -382,6 +382,16 @@ describe('the model', () => {
           longestQuietMs: 20,
           status: 200,
         }),
+        rooms: [
+          await desk.rooms().open({ image: 'agent', agentModel: 'm', level: null }),
+          await desk.rooms().runs(),
+          await desk.rooms().set({ level: null }),
+          await desk.rooms().put('job', []),
+          desk.rooms().run(['pi']),
+          desk.rooms().door(0, () => undefined)(),
+          await desk.rooms().rest(),
+          await desk.rooms().remove(),
+        ],
         place: desk.place(),
         keepPlace: desk.keepPlace('there'),
         stopped: desk.stopped(),
@@ -396,6 +406,7 @@ describe('the model', () => {
       const shown = JSON.stringify([reached, hanging])
       expect(shown).not.toContain(TOKEN)
       expect(shown).not.toContain('session-1')
+      expect(shown).not.toContain('room-1')
       expect(shown).not.toContain('sk-test-key')
     })
   })

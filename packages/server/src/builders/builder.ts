@@ -6,6 +6,7 @@ import type { Guided } from '../platform/optional.js'
 import type { Change, Committed, Unreadable } from '../platform/source.js'
 import type { TraceEntry } from '../runtime/trace.js'
 import type { Places } from './places.js'
+import type { Rooms } from './rooms.js'
 
 /**
  * A BUILDER WRITES THE APP: the first of a round's five steps, and nothing else. The round checks
@@ -13,7 +14,7 @@ import type { Places } from './places.js'
  * everything the person reads. A builder is given a `Job` and a `Desk`, and answers with `Went`.
  *
  * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it
- * waited for, at each try of our own while no model answers, and with the new session when the
+ * waited for, at each try of our own while no model answers or there is no room, and with the new session when the
  * platform withdrew the last. In a leg the round calls, in this order:
  * 1. `open`, once, when the leg first comes to the writing (a leg may never come to it);
  * 2. `forget`, only when the app is no longer at the commit you knew;
@@ -42,6 +43,11 @@ export interface Builder {
    * is installed.
    */
   mayAddPackages: boolean
+  /**
+   * Whether it works in a room of the platform's (`Desk.rooms`), which takes only a session that the token of now has
+   * started: so with another token the round gives it another session, for what is left of the cap. Absent, it does not.
+   */
+  inRooms?: boolean
   /**
    * Gets ready to work; the work itself starts at `go`. A promise only when there is something to
    * wait for. What it throws, the round says to the person, as what `go` throws.
@@ -136,6 +142,7 @@ export type Went =
  *   session, or they are asked), a person taken off the app, or time, which is said as the cap is.
  * - `MODEL_NOT_AVAILABLE`: this key may not use this model. The same as withdrawn, if it was; else a
  *   fault, with a reference.
+ * For want of a room it throws a `RoomWait` (rooms.ts), `line` or `rooms`: it is said as that, and tried again by itself.
  *
  * While no model answers, the round waits and tries again by itself, and only an answer ends that wait:
  * one through `desk.model.client`, or one the builder tells of (`Desk.modelAnswered`). Untold, the page
@@ -259,8 +266,8 @@ export interface Standing {
 
 /**
  * WHAT OUR SERVER LENDS A BUILDER while it works, and its only way to the app and to the person. It
- * holds no token, no session's id and no secret's value: the model's key is the one credential here.
- * It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
+ * holds no token, no session's id, no room's id and no secret's value: the model's key is the one
+ * credential here. It is this leg's: use nothing of it after `close`. From when `close` is called, `save` and `ask` are
  * refused (`save` with the code `CLOSED`) and `say` shows nothing and answers null; once it has
  * returned, `keep`, `keepPlace`, `modelAnswered`, `remember` and `trace` do nothing. So it is too when
  * `open` threw. A commit already sent to the platform finishes.
@@ -371,6 +378,11 @@ export interface Desk {
    * we know whether our usual model is well.
    */
   modelAnswered(answer: ModelHeard): void
+  /**
+   * This run's room on the platform, to run programs in. It is lent after Stop and while you close too,
+   * when its `open` alone throws: end your programs, and `rest` it. The leg waits for an `open` under way.
+   */
+  rooms(): Rooms
   /**
    * Where the builder works on this run, in words of its own, as `keepPlace` last had it: stored with the
    * run, so it is there after a pause, a Stop and a restart. Null until it is kept.

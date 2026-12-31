@@ -38,8 +38,11 @@ export interface Sent {
 }
 
 const HASH = z.string().regex(/^[0-9a-f]{64}$/)
-/** pi's own folder of conversations, and nowhere else: it is given to a command. */
-const SESSION = z.string().regex(/^\/home\/agent\/sessions\/[\w.-]{1,200}\.jsonl$/)
+/**
+ * pi's own folder of conversations, and nowhere else: it is given to a command. In its home, where it was before, there
+ * is none any more; but a run may still have such a one kept, and it is looked for, and not found, as any that has gone.
+ */
+const SESSION = z.string().regex(/^(?:\/home\/agent)?\/sessions\/[\w.-]{1,200}\.jsonl$/)
 const PATHS = z.array(z.string().min(1).max(4096)).max(20_000)
 
 const SENT = z.object({
@@ -85,12 +88,16 @@ export function whereFrom(place: string | null): Where {
 /** Kept as it changes. What is only shaped like a credential, as a path may be, is left out of the row. */
 export function remembering(desk: Pick<Desk, 'place' | 'keepPlace'>) {
   const is = whereFrom(desk.place())
+  /** Not at each try in line for a room, when nothing has changed since the last. */
+  const keep = (place: string) => {
+    if (desk.place() !== place) desk.keepPlace(place)
+  }
   const plain = (words: string) => !CREDENTIAL.test(words)
   return {
     is: is as Readonly<Where>,
     set(change: Partial<Where>) {
       Object.assign(is, change)
-      desk.keepPlace(
+      keep(
         JSON.stringify({
           ...is,
           session: is.session !== null && plain(is.session) ? is.session : null,

@@ -1,7 +1,8 @@
 import type { Builder } from '../../builders/builder.js'
 import type { Incident } from '../../platform/instances.js'
 import type { Instance } from '../../platform/releases.js'
-import type { Change } from '../../platform/source.js'
+import type { AgentSessions } from '../../platform/agent-sessions.js'
+import type { Change, Source } from '../../platform/source.js'
 import type { Conversation } from '../../store/db.js'
 import type { Guided, Optional } from '../../platform/optional.js'
 import type { RoundDeps } from '../rounds.js'
@@ -69,6 +70,10 @@ export interface Options {
   ) => Incident | 'high' | undefined
   /** Why the platform ended each session (its index), when it did: models_withdrawn (FE-36). */
   endReason?: (n: number) => string | null
+  /** Each reading of the project's sessions: refused by what this answers, or let through (undefined). */
+  listFails?: () => Error | undefined
+  /** Each asking to end a session, before it is answered: may throw, or never answer. */
+  ending?: (token: string, sessionId: string) => Promise<void> | void
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */
   startRefused?: Error
   /** Its nth asking for a start (from 0) refused, or let through (undefined). */
@@ -80,6 +85,11 @@ export interface Options {
   narrowed?: (n: number) => string[] | undefined
   /** The round's model itself, in place of the script: the real client over a fake gateway (F5 Task 2). */
   modelFor?: RoundDeps['modelFor']
+  /** The platform's rooms: `pretendRooms`, for a test that looks at them; its own, by default. */
+  rooms?: RoundDeps['rooms']
+  /** The platform's sessions and its source, in place of the harness's: a real server's (builders/pi/room.live.testing.ts). */
+  sessions?: AgentSessions
+  source?: Source
   /** Told of each attempt at a model, as the model watch is. */
   onModel?: RoundDeps['onModel']
   /** Whether the last answer this server heard of a model fell back (the slower model). */

@@ -126,7 +126,8 @@ export interface AppConversation {
   /**
    * F6b Task 14 (D14.3): a round stopped for a new detail whose change is with the Manifest team
    * (`team`) or UBC's identity team (`ubc`), so its chip is `waiting`; minors m190: a round stopped on
-   * a refusal that is Manifest's (`platform`, or `model`: unreachable) or an administrator's (`admin`);
+   * a refusal that is Manifest's (`platform`, or `model`: unreachable) or an administrator's (`admin`), or
+   * waiting for a room of Manifest's (`platform`);
    * null otherwise.
    */
   waitsOn: 'team' | 'ubc' | 'platform' | 'model' | 'admin' | null
@@ -276,6 +277,13 @@ export type Needs =
    * is needed. Absent once we have tried for a day, or the wait is the platform's: Carry on is theirs.
    */
   | { kind: 'unreachable'; what: 'platform' | 'model'; resumes?: true }
+  /**
+   * No room for our agent yet (Rich, 2026-12-30): in line for one, `place` from 1; or none to be had just now. We ask
+   * again by ourselves until there is one: nobody is needed, and it is no problem. Neither a room nor the place is ever
+   * shown (C3).
+   */
+  | { kind: 'line'; place: number }
+  | { kind: 'rooms' }
   /**
    * F5 Decision 14: the model's answer stopped coming (`quiet`: no first word, or too long
    * between words) or went on past the ceiling. Never retried by itself: Carry on re-asks.

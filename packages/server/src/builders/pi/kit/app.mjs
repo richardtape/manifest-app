@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { roomHere } from './room.env.mjs'
 
 const HERE = '/opt/manifest-pi'
 /** pi has a YAML parser of its own, at an exact version: the image needs no second one. */
@@ -33,17 +34,30 @@ export const settingsIn = (text) =>
       ]),
   )
 
-/** `state` is where the log and the process's number are kept: out of the app, so never committed. */
-export const inTheImage = () => ({
-  app: '/workspace',
-  state: '/tmp',
-  settings: settingsIn(
-    readFileSync(`${HERE}/dev.env`, 'utf8') +
-      readFileSync(`${HERE}/made/session.env`, 'utf8'),
-  ),
-  parse: (text) => pisYaml().parse(text),
-  seconds: 30,
+/** What dev.env leaves out, since it is not the same in each place: where the database is, and the app's AI. */
+export const ofTheRoom = ({ database, appModels }) => ({
+  MONGODB_URI: database,
+  LLM_ENDPOINT: appModels,
 })
+
+/** `state` is where the log and the process's number are kept: out of the app, so never committed. */
+export const inTheImage = () => {
+  const room = roomHere()
+  return {
+    app: '/workspace',
+    state: '/tmp',
+    settings: {
+      ...settingsIn(
+        readFileSync(`${HERE}/dev.env`, 'utf8') +
+          readFileSync(`${HERE}/made/session.env`, 'utf8'),
+      ),
+      ...ofTheRoom(room),
+    },
+    models: room.models,
+    parse: (text) => pisYaml().parse(text),
+    seconds: 30,
+  }
+}
 
 const isObject = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -54,11 +68,17 @@ const isEmbedding = (model) => /(^|-)embed(-|$)/.test(model)
  * The variables an app with this manifest.yaml is given: the platform's own table (its
  * spec/injection.ts). The app's come first, so none of them takes the place of one of the platform's.
  *
+ * `models`: what answers the app here, where that is not for manifest.yaml to say (room.env.mjs). The first chat model
+ * among them takes the place of the first it names, and so for embeddings. Which variables it has is still by what it
+ * names, since that is so on Manifest: a kind it did not ask for is not given, and one that nothing here answers keeps
+ * its name, and is refused as the app asks it.
+ *
  * @param {any} manifest
  * @param {Record<string, string>} settings
+ * @param {{ aiAway?: boolean, models?: string[] | null }} [more]
  * @returns {{ variables: Record<string, string>, standIns: string[] }}
  */
-export function environmentOf(manifest, settings, { aiAway = false } = {}) {
+export function environmentOf(manifest, settings, { aiAway = false, models } = {}) {
   const standIns = []
   const own = {}
   for (const entry of listOf(manifest.env)) {
@@ -69,16 +89,20 @@ export function environmentOf(manifest, settings, { aiAway = false } = {}) {
       standIns.push(entry.name)
     } else if (entry.value !== undefined) own[entry.name] = String(entry.value)
   }
-  const models = listOf(manifest.ai?.models).map(String)
-  const chat = models.find((model) => !isEmbedding(model))
-  const embedding = models.find(isEmbedding)
+  const named = listOf(manifest.ai?.models).map(String)
+  const first = (is) => {
+    const its = named.find(is)
+    return its === undefined ? undefined : (listOf(models).find(is) ?? its)
+  }
+  const chat = first((model) => !isEmbedding(model))
+  const embedding = first(isEmbedding)
   const signsIn = manifest.auth?.provider === 'cwl'
   const keeps = listOf(manifest.services).some((service) => service?.type === 'mongo')
   const given = Object.entries(settings).filter(
     ([name]) =>
       (signsIn || !name.startsWith('SAML_')) &&
       (keeps || !name.startsWith('MONGODB_')) &&
-      (models.length > 0 || !name.startsWith('LLM_')) &&
+      (named.length > 0 || !name.startsWith('LLM_')) &&
       (embedding !== undefined || !name.startsWith('EMBEDDINGS_')),
   )
   const variables = {
@@ -91,7 +115,7 @@ export function environmentOf(manifest, settings, { aiAway = false } = {}) {
   if (chat !== undefined) variables.LLM_DEFAULT_MODEL = chat
   if (embedding !== undefined) variables.EMBEDDINGS_MODEL = embedding
   // Port 9 answers nobody: what the app does when AI is not there.
-  if (aiAway && models.length > 0) variables.LLM_ENDPOINT = 'http://127.0.0.1:9/v1'
+  if (aiAway && named.length > 0) variables.LLM_ENDPOINT = 'http://127.0.0.1:9/v1'
   return { variables, standIns }
 }
 
@@ -120,7 +144,8 @@ export async function stop(options) {
     for (let n = 0; n < 50 && running(options) !== null; n += 1) await wait(100)
     if (running(options) !== null) process.kill(pid, 'SIGKILL')
   }
-  rmSync(pidFile(options), { force: true })
+  // Whatever stands there: pi can write in that folder, and a program ended by `ended.mjs --all` leaves its number.
+  rmSync(pidFile(options), { force: true, recursive: true })
 }
 
 export function logs(options, lines = 60) {

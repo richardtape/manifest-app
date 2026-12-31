@@ -4,12 +4,22 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { environmentOf, logs, settingsIn, start, status, stop } from './app.mjs'
+import {
+  environmentOf,
+  logs,
+  ofTheRoom,
+  settingsIn,
+  start,
+  status,
+  stop,
+} from './app.mjs'
 import { PORTS } from './proxy.mjs'
+import { TODAY } from './room.env.mjs'
 import { cookieOf, sessionOf, whoIs } from './signed-in.mjs'
 
 const SETTINGS = {
   ...settingsIn(readFileSync(new URL('./dev.env', import.meta.url), 'utf8')),
+  ...ofTheRoom(TODAY),
   SESSION_SECRET: 'made-up',
 }
 const APP = {
@@ -86,6 +96,56 @@ describe('the environment an app is tried in', () => {
     expect(away['EMBEDDINGS_MODEL']).toBeUndefined()
   })
 
+  it('its database and its AI are where the room says', () => {
+    const room = {
+      ...TODAY,
+      appModels: 'http://door:4101/v1',
+      database: 'mongodb://mongo:27017',
+    }
+    const { variables } = environmentOf(
+      { ...APP, ai: { models: ['default-chat'] } },
+      { ...SETTINGS, ...ofTheRoom(room) },
+    )
+    expect(variables).toMatchObject({
+      LLM_ENDPOINT: 'http://door:4101/v1',
+      MONGODB_URI: 'mongodb://mongo:27017',
+    })
+    expect(JSON.stringify(variables)).not.toMatch(/127\.0\.0\.1:(?!3000)/)
+  })
+
+  const asks = (named: string[], models: string[] | null, aiAway = false) => {
+    const { variables } = environmentOf({ ...APP, ai: { models: named } }, SETTINGS, {
+      models,
+      aiAway,
+    })
+    return [variables['LLM_DEFAULT_MODEL'], variables['EMBEDDINGS_MODEL']]
+  }
+  it('the room’s models take the place of those it names, each kind by the first of its own', () => {
+    const room = ['room-embed', 'room-chat', 'room-chat-2']
+    expect(asks(['default-chat', 'default-embed'], room)).toEqual([
+      'room-chat',
+      'room-embed',
+    ])
+    expect(asks(['default-chat'], null)).toEqual(['default-chat', undefined])
+    expect(asks(['default-chat'], room, true)).toEqual(['room-chat', undefined])
+  })
+
+  it('and give it nothing it did not ask for: it would not have that on Manifest', () => {
+    const room = ['room-chat', 'room-embed']
+    expect(asks(['default-chat'], room)).toEqual(['room-chat', undefined])
+    expect(asks(['default-embed'], room)).toEqual([undefined, 'room-embed'])
+    const { variables } = environmentOf(APP, SETTINGS, { models: room })
+    expect(Object.keys(variables).filter((name) => /^(LLM|EMB)/.test(name))).toEqual([])
+  })
+
+  it('a kind the room has none of keeps its name, so that the app starts as it will on Manifest', () => {
+    expect(asks(['default-chat', 'default-embed'], ['room-chat'])).toEqual([
+      'room-chat',
+      'default-embed',
+    ])
+    expect(asks(['default-chat'], [])).toEqual(['default-chat', undefined])
+  })
+
   it('its own entries of env, a secret as a stand-in, and never one of the platform’s', () => {
     const { variables, standIns } = environmentOf(
       {
@@ -155,6 +215,17 @@ describe('run-app', () => {
     expect(await status(options)).toMatch(/^running/)
     await stop(options)
     expect(await status(options)).toMatch(/^not running/)
+  })
+
+  it.each<[string, (path: string) => void]>([
+    // It was ended by nobody who took its number away.
+    ['the number of a program that has gone', (path) => writeFileSync(path, '999999999')],
+    ['a folder', (path) => mkdirSync(join(path, 'more'), { recursive: true })],
+  ])('starts whatever stands where its number goes: %s', async (_what, leave) => {
+    app(SERVES)
+    leave(join(folder, 'run-app.pid'))
+    expect(await start(options)).toMatchObject({ ok: true })
+    expect(await status(options)).toMatch(/^running/)
   })
 
   it('an app that ends as it starts: its last lines', async () => {

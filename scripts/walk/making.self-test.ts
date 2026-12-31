@@ -41,8 +41,11 @@ interface Script {
     | 'stopped'
     | 'checkpoint'
     | 'unreachable'
-  /** What an `unreachable` round needs, as the slower model's server says it. */
-  needs?: { what: 'model' | 'platform'; resumes?: true }
+  /** What an `unreachable` round needs, as the slower model's server says it; or its wait for a room. */
+  needs?:
+    | { what: 'model' | 'platform'; resumes?: true }
+    | { kind: 'line'; place: number }
+    | { kind: 'rooms' }
   /** An interrupted or stopped round that still has a secret question open. */
   withSecret?: true
   /**
@@ -1163,6 +1166,12 @@ for (const [name, needs] of [
     `a round unreachable ${name} is ours, and ends at once`,
     short_(await run({ starter: null, ending: 'unreachable', needs })),
     { why: `unreachable:${needs.what}`, ours: true, at: 'build', retries: 0 },
+  )
+for (const needs of [{ kind: 'line', place: 2 }, { kind: 'rooms' }] as const)
+  same(
+    `a round that waits for a room (${needs.kind}) is ours, and ends at once`,
+    short_(await run({ starter: null, ending: 'unreachable', needs })),
+    { why: needs.kind, ours: true, at: 'build', retries: 0 },
   )
 for (const [name, planStep, more] of [
   ['in the state’s chunk', 'waiting', {}],

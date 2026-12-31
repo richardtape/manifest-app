@@ -32,6 +32,8 @@ const AGENT = {
   name: 'Claude Code',
   expiresAt: '2026-11-01T21:00:00.000Z',
 }
+/** From today: the route reads the real clock, and a day written here would come. */
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
 
 let platform: Awaited<ReturnType<typeof fakeControlPlane>>
 beforeAll(async () => {
@@ -119,7 +121,7 @@ function ours(s: ReturnType<typeof setUp>) {
     projectId: PROJECT,
     tokenId: WATCH_ID,
     sealed: 'v1.AAAA',
-    expiresAt: '2026-12-31T00:00:00.000Z',
+    expiresAt: inDays(90),
     mintedBy: ALICE.id,
     mintedAt: '2026-10-02T20:00:00.000Z',
   })
@@ -165,8 +167,8 @@ describe('GET /api/apps/:projectId/minted: ours, and the agents let in (F6b D5)'
     const LAPSED = '0f000000-0000-4000-8000-0000000000a2'
     const NEWER = '0f000000-0000-4000-8000-0000000000a3'
     watch(LAPSED, '2026-01-01T00:00:00.000Z')
-    watch(OLDER, '2027-01-01T00:00:00.000Z')
-    watch(NEWER, '2027-10-01T00:00:00.000Z')
+    watch(OLDER, inDays(91))
+    watch(NEWER, inDays(365))
     const watches = ((await s.get(AS_BOB)).json() as KeptTokens).ours
       .filter((one) => one.purpose === 'watch')
       .map((one) => one.tokenId)

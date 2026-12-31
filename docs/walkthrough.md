@@ -295,7 +295,7 @@ anything left gets corrected.
      - named *"Building — <conversation's title>"*, so `madeThrough.tokenName` and `AgentSession.via` name the
        thread (F13's workaround);
      - `project:read`, `source:write`, `secret:write`, `build:create`, `release:create`, `release:deploy`,
-       `output:read`, `agent:session`;
+       `output:read`, `agent:session`, `agent:room`;
      - seven days.
   3. **`mintToken` again**, for the app's standing *Keeping watch* token (`project:read`, `output:read`: moment
      16), which carries our server's subscription, history and emails for as long as the app exists.

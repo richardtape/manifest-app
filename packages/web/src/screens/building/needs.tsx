@@ -385,6 +385,14 @@ function needCard(
           {stopHere(presses)}
         </NeedsCard>
       )
+    case 'line':
+    case 'rooms':
+      // Rich, 2026-12-30: it starts by itself, so there is nothing to carry on; no problem, so no reference.
+      return (
+        <NeedsCard tone="waiting" said={said[needs.kind]} reference={null}>
+          {stopHere(presses)}
+        </NeedsCard>
+      )
     case 'stalled':
       // F5 Decision 14: Carry on asks again (a retry re-pays, so it is theirs to press).
       return (
@@ -458,6 +466,8 @@ const waitsOnOthers = (
   asked: Asked | undefined,
 ): boolean =>
   needs.kind === 'unreachable' ||
+  needs.kind === 'line' ||
+  needs.kind === 'rooms' ||
   needs.kind === 'cannot' ||
   (needs.kind === 'refused' &&
     (needs.code === SIGN_IN_REFUSED ||

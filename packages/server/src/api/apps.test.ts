@@ -897,6 +897,8 @@ describe('GET /api/apps/:projectId/conversations: every piece of work on it', ()
         [{ kind: 'refused', code: 'MODEL_GATEWAY_REFUSED' }, 'admin'],
         [{ kind: 'unreachable', what: 'platform' }, 'platform'],
         [{ kind: 'unreachable', what: 'model' }, 'model'],
+        [{ kind: 'line', place: 2 }, 'platform'],
+        [{ kind: 'rooms' }, 'platform'],
       ] as const) {
         const s = setUp()
         stuck(s, needs)

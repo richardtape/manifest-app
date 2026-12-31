@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createVite } from 'vite'
 import { buildServer } from './app.js'
 import { placeKeeper } from './build/places.js'
+import { whereSaid } from './builders/choice.js'
 import { buildersOf } from './builders/index.js'
 import { readConfig } from './config.js'
 import { createHub } from './api/events.js'
@@ -28,7 +29,7 @@ const config = readConfig(process.env)
 // Decision 2: one SQLite file, git-ignored. Decision 1: no credential is ever written to it.
 const store = openStore(fileURLToPath(new URL('../.data/app.sqlite', import.meta.url)))
 // One set for all of this server: what clears pi's containers must know which are in use.
-const builderNamed = buildersOf(store.ownId())
+const builderNamed = buildersOf(store.ownId(), config.piPlace)
 // The intake keys the browser hands over, in memory only; each mode's model uses them (Task 6).
 const intakeKeys = createIntakeKeys()
 // F6 D2: THE KEY THAT SEALS THE WATCH TOKENS, read (or made) before we listen. Never in .data/,
@@ -107,6 +108,8 @@ try {
 console.log(
   `manifest-app (${config.mode}) on http://127.0.0.1:${config.port}, asking ${config.platformOrigin}, who at ${config.sessionOrigin}`,
 )
+const where = whereSaid(config.builderChoice, config.piPlace)
+if (where !== null) console.log(where)
 
 // Only once the port is ours (m133): an idle watcher refused 7105 sends nothing.
 modelWatch.start()

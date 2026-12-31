@@ -2090,6 +2090,40 @@ from the control plane's log.*
   itself to the project's models as last committed, so the table never lets an app ask more than its key may.
 - **Asked:** each model an app of this project may name, with its kind and its highest level, in one read. Additive.
 
+### FE-66 — What a session spent is stored before it has landed, so a short one reads 0 for ever
+
+*Found 2026-12-30 on 7100, by the trial of pi in the platform's rooms (Task 7). Told to the platform's session.*
+
+- **Screen and moment:** the cost line of a piece of work, and Carry on after a session of ours was replaced.
+- **What we call:** `endAgentSession`, then `listAgentSessions`.
+- **What is wrong:** the spend is read as the session ends, stored for good, and never read again, while the guide says that spend
+  lands a few seconds after a call. A planning session ended 41 ms after its one answer has `spentUsd: 0` for ever; the month went up
+  by 0.020. Seen a second time the same evening. The contract says that unknown is never 0.
+- **Cause, by reading:** `packages/control-plane/src/ai/sessions.ts`, the read before `revokeAgentKey`.
+- **Why it matters:** a person is shown less than they paid, by a little for each plan; and what is left of a cap is worked out
+  from this number, so work that is carried on gets slightly too much.
+- **Asked:** the spend read once more some seconds after the end, or `null` until it is sure. No change of shape.
+
+### FE-67 — The edge refuses files for a room from 10 MB up, though the API takes 16 MiB
+
+*Found 2026-12-30 on 7100, the same trial. The platform's session has written the mend.*
+
+- **What we call:** `putRoomFiles` through `https://…manifest.internal`.
+- **What is wrong:** from 10 MB the edge answers an empty `413`, with none of the API's words. Straight to 7100, a request of just under
+  16 MiB is taken whole.
+- **Why it matters:** not to our server, which calls 7100 itself. It would to anybody who runs an agent from outside.
+- **Asked:** the edge lets through what the API promises, so that a refusal is the API's own.
+
+### FE-68 — `deleteProject` answers before the project's rooms are gone, and its guide does not say so
+
+*Found 2026-12-30 on 7100, the same trial.*
+
+- **What we call:** `deleteProject` on a project that has rooms.
+- **What is seen:** it answers in about a second. The rooms' containers, volumes and networks were still there 11 s later, and gone by
+  32 s, by the platform's own look.
+- **Why it matters:** little: nobody can use them. Whoever checks a deletion would take them for left behind.
+- **Asked:** a sentence in the guide.
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;

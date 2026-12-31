@@ -234,9 +234,9 @@ describe('useWatch: once per project, on every app page', () => {
     ({ id, state }) as Schemas['Project']
 
   it('asks once for a project, not again when the page draws again, and again for another', async () => {
-    const f = fakes({
-      status: { watching: true, until: inDays(200), tokenId: OLD, mine: true },
-    })
+    // The hook reads the real clock, so this is from today, and not from `NOW`.
+    const until = new Date(Date.now() + 200 * DAY).toISOString()
+    const f = fakes({ status: { watching: true, until, tokenId: OLD, mine: true } })
     const { rerender } = renderHook(
       ({ p }: { p: Schemas['Project'] | undefined }) => useWatch(f.platform, f.ours, p),
       { initialProps: { p: undefined as Schemas['Project'] | undefined } },

@@ -255,8 +255,8 @@ describe('where pi keeps the conversation, when its answer is lost', () => {
     await raw('x'.repeat(1_500))
     await ok('get_state')
     await until(() => times('get_state') === 2)
-    await ok('get_state', { sessionFile: '/home/agent/sessions/one.jsonl' })
-    expect(await asked).toBe('/home/agent/sessions/one.jsonl')
+    await ok('get_state', { sessionFile: '/sessions/one.jsonl' })
+    expect(await asked).toBe('/sessions/one.jsonl')
   })
 })
 

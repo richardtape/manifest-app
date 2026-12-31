@@ -160,6 +160,7 @@ export async function mint(person: Person, projectId: string, name: string, log:
         'release:deploy',
         'output:read',
         'agent:session',
+        'agent:room',
       ],
       expiresInDays: 7,
     }),
@@ -413,7 +414,7 @@ interface RoundQuestion {
  * building.tsx does.
  *
  * Running out, of retries, names or time, is `built: false`, and so is work of ours that is
- * interrupted, stopped or lost, or that waits for our models or the platform (`ours`). A fault of
+ * interrupted, stopped or lost, or that waits for our models, the platform or a room (`ours`). A fault of
  * our own calls throws.
  */
 export function makeApp(options: MakeOptions): Promise<Made>
@@ -856,9 +857,9 @@ export async function makeApp(
       }
     } else if (['interrupted', 'stopped'].includes(field(f, 'round', 'status'))) {
       return notBuilt(field(f, 'round', 'status'), true)
-    } else if (needs?.kind === 'unreachable') {
-      // Ours, whether or not our server tries again by itself (`resumes`): not waited out.
-      return notBuilt(whyOf(needs), true)
+    } else if (['unreachable', 'line', 'rooms'].includes(needs?.kind ?? '')) {
+      // Ours, whether or not our server tries again by itself (`resumes`, and for a room): not waited out.
+      return notBuilt(whyOf(needs!), true)
     } else if (open.some((q) => q.secret)) {
       return notBuilt('asked-for-a-secret')
     } else if (needs?.kind === 'token') {

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { builderFor, builderOfPerson, choiceFrom } from './choice.js'
+import {
+  builderFor,
+  builderOfPerson,
+  choiceFrom,
+  piPlaceFrom,
+  whereSaid,
+} from './choice.js'
 
-/** What `choiceFrom` threw, in its own words. */
+/** Both read as `readConfig` reads them. */
+const chosen = (env: NodeJS.ProcessEnv) => choiceFrom(env, piPlaceFrom(env))
+
+/** What they threw, in their own words. */
 function refusal(env: NodeJS.ProcessEnv): string {
   try {
-    choiceFrom(env)
+    chosen(env)
   } catch (error) {
     return (error as Error).message
   }
@@ -27,22 +36,53 @@ describe('which builder makes a person’s apps', () => {
       {},
       { MANIFEST_APP_BUILDER: ' ', MANIFEST_APP_BUILDER_PEOPLE: '' },
     ])
-      expect(choiceFrom(env)).toEqual({ everybody: 'ours', people: {} })
+      expect(chosen(env)).toEqual({ everybody: 'ours', people: {} })
   })
 
-  it('refuses to start with pi for everybody', () => {
-    const said = refusal({ MANIFEST_APP_BUILDER: 'pi' })
-    expect(said).toContain('MANIFEST_APP_BUILDER ')
-    expect(said).toMatch(/container has never been tested for safety/)
-    // And says how to have it for some.
-    expect(said).toContain('MANIFEST_APP_BUILDER_PEOPLE')
+  it.each([{}, { MANIFEST_APP_PI_PLACE: 'docker' }])(
+    'refuses to start with pi for everybody in our own containers (%o)',
+    (place) => {
+      const said = refusal({ MANIFEST_APP_BUILDER: 'pi', ...place })
+      expect(said).toContain('MANIFEST_APP_BUILDER ')
+      expect(said).toMatch(/containers have never been tested for safety/)
+      // And says how to have it for all, and for some.
+      expect(said).toContain('MANIFEST_APP_PI_PLACE=rooms')
+      expect(said).toContain('MANIFEST_APP_BUILDER_PEOPLE')
+    },
+  )
+
+  it('starts with pi for everybody in the platform’s rooms; and with rooms alone it is ours still', () => {
+    const rooms = { MANIFEST_APP_PI_PLACE: 'rooms' }
+    expect(chosen({ MANIFEST_APP_BUILDER: 'pi', ...rooms })).toEqual({
+      everybody: 'pi',
+      people: {},
+    })
+    expect(chosen(rooms)).toEqual({ everybody: 'ours', people: {} })
+  })
+
+  it('has pi in Docker unless told, and refuses a place it does not know', () => {
+    for (const none of [undefined, '', ' ', 'docker'])
+      expect(piPlaceFrom({ MANIFEST_APP_PI_PLACE: none })).toBe('docker')
+    expect(piPlaceFrom({ MANIFEST_APP_PI_PLACE: ' rooms ' })).toBe('rooms')
+    for (const odd of ['room', 'Rooms', 'docker,rooms'])
+      expect(refusal({ MANIFEST_APP_PI_PLACE: odd })).toMatch(/^MANIFEST_APP_PI_PLACE /)
+  })
+
+  it('says at the start where pi works, when anybody has pi', () => {
+    const some = { everybody: 'ours', people: { 'a@example.ca': 'pi' } }
+    expect(whereSaid(undefined, 'rooms')).toBeNull()
+    expect(whereSaid({ everybody: 'ours', people: {} }, 'rooms')).toBeNull()
+    expect(whereSaid(some, undefined)).toMatch(/Docker/)
+    expect(whereSaid(some, 'rooms')).toMatch(/rooms/)
+    expect(whereSaid({ everybody: 'pi', people: {} }, 'rooms')).toMatch(/rooms/)
+    expect(whereSaid(some, 'rooms')).not.toContain('example')
   })
 
   it('refuses a builder it does not know', () => {
     // The list, put in the wrong setting: its emails are not said either.
     for (const written of ['theirs', 'first@example.ca=pi'])
       expect(refusal({ MANIFEST_APP_BUILDER: written })).toBe(
-        "MANIFEST_APP_BUILDER names no builder we know: it may be 'ours'",
+        "MANIFEST_APP_BUILDER names no builder we know: it may be 'ours', or 'pi' with MANIFEST_APP_PI_PLACE=rooms",
       )
     expect(refusal({ MANIFEST_APP_BUILDER_PEOPLE: 'a@example.ca=theirs' })).toMatch(
       /^MANIFEST_APP_BUILDER_PEOPLE/,
@@ -50,7 +90,7 @@ describe('which builder makes a person’s apps', () => {
   })
 
   it('gives a person on the list theirs, whatever the case of their email, and everybody else ours', () => {
-    const choice = choiceFrom({
+    const choice = chosen({
       MANIFEST_APP_BUILDER_PEOPLE: 'Instructor@Example.ca=pi, colleague@example.ca=ours',
     })
     expect(choice).toEqual({

@@ -38,6 +38,7 @@ export function savesOf({
   between,
   files,
   ready,
+  doubt,
   look,
 }: {
   desk: Desk
@@ -45,6 +46,8 @@ export function savesOf({
   between: Between
   files: ReturnType<typeof workspace>
   ready(): Promise<void>
+  /** Says to what keeps the workspace whether a save is in doubt (`Place.doubt`). */
+  doubt(is: boolean): Promise<void>
   /** Throws once they pressed Stop: nothing is saved after it. */
   look(): void
 }) {
@@ -75,6 +78,19 @@ export function savesOf({
   /** `saving`: one that we still do not know of. */
   const landed = (saving: Sent | null = null) =>
     where.set({ saving, report: null, told: false, overlaps: [], met: false })
+
+  /**
+   * After each answer: nothing is in doubt any more, unless an earlier save still is. When that cannot be said the work
+   * goes on, since all it costs is that its place may be kept for longer than it need be.
+   */
+  async function answered() {
+    if (where.is.saving !== null) return
+    try {
+      await doubt(false)
+    } catch {
+      console.warn('That a save of pi’s is no longer in doubt could not be said.')
+    }
+  }
 
   /**
    * A save whose answer never came, and now nothing differs from the app. Only the platform can say that it landed, and
@@ -117,6 +133,7 @@ export function savesOf({
       // The app has not moved since the round last knew it: so that save never landed.
       if (saved.code === 'SOURCE_NOTHING_TO_COMMIT') {
         where.set({ saving: null })
+        await answered()
         return null
       }
     }
@@ -157,6 +174,7 @@ export function savesOf({
         if (unseen !== null) {
           keep(unseen)
           landed()
+          await answered()
           return { landed: unseen, behind: false }
         }
         const { landed: has, committed } = desk.standing()
@@ -189,10 +207,13 @@ export function savesOf({
       ]
       const paths = both('write', before?.paths)
       const deleted = both('delete', before?.deleted)
+      // First, and before we remember it: when it throws nothing was sent, and nothing is in doubt.
+      await doubt(true)
       where.set({ saving: { paths, deleted, account } })
       const saved = await desk.save(changes, { message: account, line, account })
       if ('moved' in saved || 'refused' in saved) {
         where.set({ saving: before })
+        await answered()
         if ('moved' in saved) return 'moved'
         look()
         return back(saved.refused)
@@ -200,6 +221,7 @@ export function savesOf({
       // At once: a restart before it would forget that it landed.
       keep(sayings)
       landed()
+      await answered()
       desk.trace({ kind: 'move', move: 'save', verdict: 'ran' })
       try {
         await files.landed(changes, desk.base())

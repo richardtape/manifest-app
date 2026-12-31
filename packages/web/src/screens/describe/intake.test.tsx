@@ -1381,7 +1381,8 @@ describe('Carry on refused by our server because they may no longer build (D7, F
 })
 
 describe('Make it (moment 4’s end, F2 Task 8)', () => {
-  const EIGHT = [
+  const NINE = [
+    'agent:room',
     'agent:session',
     'build:create',
     'output:read',
@@ -1446,7 +1447,7 @@ describe('Make it (moment 4’s end, F2 Task 8)', () => {
     ]
     expect(projectId).toBe(project.id)
     expect(mint.name).toBe('Building — First build')
-    expect([...mint.capabilities].sort()).toEqual(EIGHT)
+    expect([...mint.capabilities].sort()).toEqual(NINE)
     expect(mint.expiresInDays).toBe(7)
     expect(mintKey).not.toBe(key)
     expect(s.called('handProject')).toEqual([

@@ -11,7 +11,7 @@ import {
   type H,
   type Options,
 } from '../../build/testing/harness.js'
-import { pi } from './index.js'
+import { pi, type PlaceFor } from './index.js'
 import { pretendPlace, type Pretended, type Step } from './pretend-place.testing.js'
 import type { Timing } from './work.js'
 
@@ -97,11 +97,19 @@ export function restarted(
 export async function piRound(
   turns: Step[][],
   options: Partial<Options> = {},
-  { onPlace, ...timing }: Partial<Timing> & { onPlace?: (its: Pretended) => void } = {},
+  {
+    onPlace,
+    placeFor,
+    ...timing
+  }: Partial<Timing> & {
+    onPlace?: (its: Pretended) => void
+    /** What pi works in, over the pretend place: that itself, unless said. */
+    placeFor?: (its: Pretended) => PlaceFor
+  } = {},
 ) {
   const its = pretendPlace(turns)
   onPlace?.(its)
-  const builder = pi(its.place, { lookMs: 5, ...timing })
+  const builder = pi(placeFor?.(its) ?? its.place, { lookMs: 5, ...timing })
   const made: { h?: H } = {}
   const begun = await startedRound({
     script: {},
