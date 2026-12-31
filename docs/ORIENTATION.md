@@ -466,9 +466,11 @@ and its E404 mapping decided, `ad6648a0`): **its front-end job, a twelfth minors
 - **F5, executed** ([`plans/2026-09-29-f5-going-live.md`](./plans/2026-09-29-f5-going-live.md)): moments 10–15, Rich's own
   app live on 7100 (*Class check-ins*, 2026-10-01 03:45Z). The platform's truncations have since removed it from 7100.
 - **Open for Rich:**
-  - **pi in the platform's rooms, 2026-12-30** ([`research/2026-12-30-pi-in-rooms-trial.md`](./research/2026-12-30-pi-in-rooms-trial.md)): merge
-    `pi-rooms-api`; pi as the default; work that a restart of the platform stops; the cap after Stop and Carry on; the words for
-    `agent:room` on *Agents*; apps that may use the on-campus model alone. Each is in [`minors.md`](./minors.md)'s *Not minors*, or in the roadmap.
+  - **pi in the platform's rooms, 2026-12-30** ([`research/2026-12-30-pi-in-rooms-trial.md`](./research/2026-12-30-pi-in-rooms-trial.md)): only pi
+    as the default is still open (the roadmap). Merged at `2b6aa0e`. **Decided by him the same day, and done:** work goes on by itself after
+    an outage of the platform; after Stop and Carry on a piece of work has what is left of its cap; the words for `agent:room` on
+    *Agents*. **Decided, for when pi becomes the default:** apps that may use the on-campus model alone stay with `ours`. All four
+    are in [`minors.md`](./minors.md), just above its *Not minors*.
   - **Decided by Rich, 2026-10-03, 14:42–15:16 PDT** (through `manifest-94`; built by `manifest-app-f6`, [`minors.md`](./minors.md)'s
     fifth-round entry): **m69/m76 *"A different email"*** (approved as drafted at ~14:51, a first build's own words at 14:52),
     **m109** and **m119** his words, **m123 *"Re-ask once"***, **m104 (a): FE-54** (~14:48; open until it lands), **FE-53
@@ -753,8 +755,10 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     - **`runtime/`** asks an agent for one structured answer (`agent.ts`) and keeps the trace (`trace.ts`). It knows no platform.
     - **`build/` is the round of work, whichever builder writes the app** (the split, 2026-12-23): `round/` its order, Stop,
       Carry on and restarts (`round/index.ts` is the way in; it renews a session the platform withdrew, once a leg);
-      `steps/` one file a step; `session.ts` the model session, its cap and cost; `failures.ts` the tries; `checks/` what
-      every commit and every word is held to; `desk.ts` what a builder is lent; `line.ts` the line.
+      `steps/` one file a step; `session.ts` the model session and its cost; `cap.ts` the one cap of a piece of work, over all of
+      its sessions; `failures.ts` the tries; `checks/` what every commit and every word is held to; `desk.ts` what a builder is
+      lent; `line.ts` the line. What we wait for by ourselves is in `round/ending.ts` (our models, or the platform: tried again for a
+      day) and `round/room-waits.ts` (a room).
     - **`builders/` is who writes the app.** `builder.ts` is the interface, and its comments are the contract: read it before
       writing one. `ours/` is the lead: its loop, moves, view, prompt and the sign-in specialist. **A builder can be
       swapped**: another is a folder beside `ours/` and a name in `builders/index.ts`, and nothing else imports it.
