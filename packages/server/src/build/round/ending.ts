@@ -64,13 +64,16 @@ export function legEnding(
 
   /**
    * THEIR TOKEN MAY OPEN NO ROOM: it may be from before there were rooms, so their page is to hand over another, and they
-   * are told nothing. When that one may not either, it is not the token: refused, and no page mints a third, since
-   * the one we hold is kept.
+   * are told nothing. When that one may not either, it is refused, and no page mints another unasked. That one is dropped
+   * all the same: a page from before there were rooms makes only such tokens, and one loaded since is to hand over a good
+   * one at their first Carry on. So is a person's who really may not: one for each press.
    */
   function roomForbidden(live: Live, error: PlatformRefusal): Ending {
     const d = detail(live)
-    if (d.roomForbidden === true)
+    if (d.roomForbidden === true) {
+      deps.tokens.drop(live.conversation.id)
       return needs({ kind: 'refused', code: 'FORBIDDEN' }, 'FORBIDDEN', error.requestId)
+    }
     // Stopped, no token is asked for: so the next refusal is the first.
     if (!live.stopped) d.roomForbidden = true
     return needs({ kind: 'token' })

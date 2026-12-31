@@ -10,9 +10,19 @@ import {
   untilStatus,
   viewOf,
   type H,
+  type Options,
 } from '../testing/harness.js'
 import { pretend } from '../testing/pretend.js'
-import { away, begun, problems, QUICK, shown, waiting } from '../testing/room-waits.js'
+import {
+  away,
+  begun,
+  pause,
+  problems,
+  QUICK,
+  shown,
+  waiting,
+  WHILE,
+} from '../testing/room-waits.js'
 
 /** A conversation's token that may open no room, or that is another than the one its session was started with. */
 
@@ -56,36 +66,55 @@ describe('a token that may open no room', () => {
     expect(problems(h)).toEqual([])
   })
 
-  it('and the one handed over since may not either: refused, and no third is asked for', async () => {
+  it('and the one handed over since may not either: refused, and dropped, and nothing more until they press', async () => {
     const { h, id, opens, needs } = await begun([forbidden()])
     await needs('token')
-    handedOver(h, id)
-    await needs('refused')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'FORBIDDEN' })
-    expect(viewOf(h, id)?.reference).not.toBeNull()
-    expect(problems(h)).toMatchObject([
-      { code: 'FORBIDDEN', platform_request_id: 'req-1' },
-    ])
-    // Kept: so the page's Carry on finds one, and mints none.
-    expect(h.tokens.get(id)).toBe(NEW_TOKEN)
-    handedOver(h, id)
-    await until(
-      () => opens.length === 3 && !h.hub.busy(id),
-      () => h.did,
-    )
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'FORBIDDEN' })
-    expect(h.tokens.get(id)).toBe(NEW_TOKEN)
+    for (const press of [1, 2, 3]) {
+      // None is held, so their page hands one over for each press (api/build.ts answers TOKEN_MISSING).
+      expect(h.tokens.get(id)).toBeUndefined()
+      handedOver(h, id, `${NEW_TOKEN}-${press}`)
+      await needs('refused')
+      expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'FORBIDDEN' })
+      expect(viewOf(h, id)?.reference).not.toBeNull()
+      expect(problems(h)).toHaveLength(press)
+      await pause(WHILE)
+      expect(opens).toHaveLength(1 + press)
+    }
+    expect(problems(h)[0]).toMatchObject({
+      ...{ code: 'FORBIDDEN', platform_request_id: 'req-1' },
+    })
+    // Never `token` again: at that a page would mint one unasked.
+    expect(shown(h).filter((one) => one === 'token')).toHaveLength(1)
   })
 
-  it('nor after a Stop, which forgets the round', async () => {
-    const { h, id, conversation, needs } = await begun([forbidden()])
+  it.each([false, true])(
+    'a page from before there were rooms hands over another like the first: one press of a page loaded since goes on to a room (after a Stop: %s)',
+    async (stops) => {
+      const { h, id, conversation, needs } = await begun([
+        ...[forbidden(), forbidden()],
+        'room',
+      ])
+      await needs('token')
+      handedOver(h, id, `${TOKEN}-like-it`)
+      await needs('refused')
+      if (stops) h.rounds.stop(conversation)
+      expect(h.tokens.get(id)).toBeUndefined()
+      handedOver(h, id)
+      await untilStatus(h, id, 'done')
+      expect(h.tokens.get(id)).toBe(NEW_TOKEN)
+    },
+  )
+
+  it('a place in the line says that it may: a later refusal has its one new token again', async () => {
+    const answers = [forbidden(), waiting, forbidden(), 'room'] as const
+    const { h, id, opens, needs } = await begun([...answers])
     await needs('token')
     handedOver(h, id)
-    await needs('refused')
-    h.rounds.stop(conversation)
-    handedOver(h, id)
-    await needs('refused')
-    expect(h.tokens.get(id)).toBe(NEW_TOKEN)
+    await needs('token')
+    expect(opens).toHaveLength(3)
+    handedOver(h, id, TOKEN)
+    await untilStatus(h, id, 'done')
+    expect(problems(h)).toEqual([])
   })
 
   it('but once there was a room, a later refusal has its one new token again', async () => {
@@ -141,21 +170,13 @@ describe('another token at Carry on, for a builder that works in a room', () => 
     await untilStatus(h, id, 'done')
   })
 
-  it.each([
-    ['is not said', () => null],
-    [
-      'cannot be read',
-      () => {
-        throw away()
-      },
-    ],
+  it.each<[string, Partial<Options>]>([
+    ['is not said', { spent: [null] }],
+    ['cannot be read', { listFails: away }],
   ])(
     'what it spent %s: the next has a whole cap, and nobody is asked',
-    async (_, said) => {
-      const { h, id, needs } = await begun([forbidden(), 'room'], {
-        spent: [null],
-        endReason: said,
-      })
+    async (_, options) => {
+      const { h, id, needs } = await begun([forbidden(), 'room'], options)
       await needs('token')
       handedOver(h, id)
       await untilStatus(h, id, 'done')

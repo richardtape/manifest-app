@@ -14,6 +14,8 @@ const NAMES = ['ours', 'pi']
 
 /** Where pi works: in containers of our own, or in one of the platform's closed rooms. */
 export type PiPlace = 'docker' | 'rooms'
+/** When nothing says where. */
+export const USUAL_PLACE: PiPlace = 'docker'
 
 export const OURS_FOR_EVERYBODY: BuilderChoice = { everybody: 'ours', people: {} }
 
@@ -24,10 +26,9 @@ const ENTRY = /^([^\s@=;]+@[^\s@=;]+)\s*=\s*([^\s@=;]+)$/
  * `MANIFEST_APP_BUILDER`, ours when it is not set, and `MANIFEST_APP_BUILDER_PEOPLE`, as
  * `instructor@example.ca=pi,…`. What we cannot follow is thrown, so our server does not start: a
  * person would otherwise be given a builder nobody chose for them. Nothing thrown repeats what was
- * written: it may be an email.
+ * written: it may be an email. `place`: where pi works (`piPlaceFrom`), since only in rooms may everybody have it.
  */
-export function choiceFrom(env: NodeJS.ProcessEnv): BuilderChoice {
-  const place = piPlaceFrom(env)
+export function choiceFrom(env: NodeJS.ProcessEnv, place: PiPlace): BuilderChoice {
   const everybody = env['MANIFEST_APP_BUILDER']?.trim() || OURS_FOR_EVERYBODY.everybody
   if (everybody === 'pi' && place !== 'rooms')
     throw new Error(
@@ -57,7 +58,7 @@ export function choiceFrom(env: NodeJS.ProcessEnv): BuilderChoice {
 
 /** `MANIFEST_APP_PI_PLACE`: Docker when it is not set, and what we do not know is thrown, as above. */
 export function piPlaceFrom(env: NodeJS.ProcessEnv): PiPlace {
-  const place = env['MANIFEST_APP_PI_PLACE']?.trim() || 'docker'
+  const place = env['MANIFEST_APP_PI_PLACE']?.trim() || USUAL_PLACE
   if (place !== 'docker' && place !== 'rooms')
     throw new Error("MANIFEST_APP_PI_PLACE is 'rooms', or 'docker' as when it is not set")
   return place
@@ -66,7 +67,7 @@ export function piPlaceFrom(env: NodeJS.ProcessEnv): PiPlace {
 /** For our log as our server starts: where pi works. Null when nobody has it. */
 export function whereSaid(
   { everybody, people }: BuilderChoice = OURS_FOR_EVERYBODY,
-  place: PiPlace = 'docker',
+  place: PiPlace = USUAL_PLACE,
 ): string | null {
   if (![everybody, ...Object.values(people)].includes('pi')) return null
   return place === 'rooms'

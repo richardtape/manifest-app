@@ -83,8 +83,8 @@ export interface RunDetail {
    */
   waited?: { on: 'line' | 'rooms'; since: string } | null
   /**
-   * The conversation's token was refused a room, and another asked for: a second refusal is no matter of the token's.
-   * Absent before one, and false again once there was a room.
+   * The conversation's token was refused a room, and its person's page was to hand over another by itself: it is not
+   * asked to a second time. Absent before that, and false again once there was a room, or a place in the line for one.
    */
   roomForbidden?: boolean
   /**

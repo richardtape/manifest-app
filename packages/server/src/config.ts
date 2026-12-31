@@ -1,6 +1,7 @@
 import {
   choiceFrom,
   piPlaceFrom,
+  USUAL_PLACE,
   type BuilderChoice,
   type PiPlace,
 } from './builders/choice.js'
@@ -93,8 +94,8 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const mode = env['MANIFEST_APP_MODE'] ?? 'edge'
   if (mode !== 'mock' && mode !== 'edge')
     throw new Error(`MANIFEST_APP_MODE is 'mock' or 'edge', never '${mode}'`)
-  const builderChoice = choiceFrom(env)
   const piPlace = piPlaceFrom(env)
+  const builderChoice = choiceFrom(env, piPlace)
   const chosen = env['MANIFEST_APP_BUILDER'] ?? env['MANIFEST_APP_BUILDER_PEOPLE']
   const detail = env['MANIFEST_APP_PI_DETAIL']?.trim() ?? ''
   if (!['', '0', '1'].includes(detail))
@@ -113,7 +114,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
       env['MANIFEST_APP_MAIL_FROM'] ?? 'Manifest <manifest@app.manifest.internal>',
     ...(teamEmail === '' ? {} : { teamEmail }),
     ...(chosen === undefined ? {} : { builderChoice }),
-    ...(piPlace === 'docker' ? {} : { piPlace }),
+    ...(piPlace === USUAL_PLACE ? {} : { piPlace }),
     ...(detail === '1' ? { piDetail: true } : {}),
   }
 }

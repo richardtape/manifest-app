@@ -1128,26 +1128,34 @@ describe('a token our server no longer holds (F2 handOverToken), without a word'
     await waitFor(() => expect(s.called('mintToken')).toHaveLength(2))
   })
 
-  it('a new token that may do no more: what the page says of any refusal, no word of a token, and none is minted again', async () => {
-    const s = stage()
+  it('a new token that may do no more: what the page says of any refusal, no word of a token; and another is minted only at their press, one for each', async () => {
+    // Our server has dropped the refused one: so each press after it finds none held.
+    const s = stage({
+      build: (n) =>
+        n === 2 || n === 4 ? new OurRefusal('TOKEN_MISSING', 409) : undefined,
+    })
     await open(s)
     s.state(round({ status: 'working' }))
     s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
     await waitFor(() => expect(s.called('build')).toHaveLength(1))
     s.state(round({ status: 'working' }))
-    s.state(
-      round({
-        ...{ status: 'needs-you', reference: '1234-ABCD' },
-        needs: { kind: 'refused', code: 'FORBIDDEN' },
-      }),
-    )
-    const card = document.querySelector<HTMLElement>('.mf-card')!
-    expect(within(card).getByText(words.refused.body)).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/token|room|FORBIDDEN/i)
-    // Their Carry on is only that: our server holds the one it has.
-    await press(within(card).getByRole('button', { name: words.building.carryOn }))
-    await waitFor(() => expect(s.called('build')).toHaveLength(2))
-    expect(s.called('mintToken')).toHaveLength(1)
+    const refused = round({
+      ...{ status: 'needs-you', reference: '1234-ABCD' },
+      needs: { kind: 'refused', code: 'FORBIDDEN' },
+    })
+    for (const minted of [1, 2]) {
+      s.state(refused)
+      const card = document.querySelector<HTMLElement>('.mf-card')!
+      expect(within(card).getByText(words.refused.body)).toBeTruthy()
+      expect(document.body.textContent).not.toMatch(/token|room|FORBIDDEN/i)
+      await act(async () => undefined)
+      expect(s.called('mintToken')).toHaveLength(minted)
+      await press(within(card).getByRole('button', { name: words.building.carryOn }))
+      await waitFor(() => expect(s.called('build')).toHaveLength(1 + 2 * minted))
+      expect(s.called('mintToken')).toHaveLength(minted + 1)
+      expect(screen.queryByRole('alert')).toBeNull()
+      s.state(round({ status: 'working' }))
+    }
   })
 
   it('minors m46 (Rich\'s "Interrupted card"): opened on a round already at needs: token, nothing is minted until a press; the interrupted card, unreported, and its Carry on hands one over', async () => {

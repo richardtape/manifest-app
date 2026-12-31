@@ -53,7 +53,13 @@ export function roomWaits(
   function asks(live: Live) {
     live.askedAt = deps.now().getTime()
   }
+  /** A room, or a place in the line for one: the token may open rooms. */
+  function mayOpen(live: Live) {
+    const d = detail(live)
+    if (d.roomForbidden === true) d.roomForbidden = false
+  }
   function inLine(live: Live) {
+    mayOpen(live)
     live.placeAt = live.askedAt
     live.roomless = 0
   }
@@ -62,7 +68,7 @@ export function roomWaits(
   function hasRoom(live: Live) {
     live.renewed = false
     live.placeAt = null
-    if (detail(live).roomForbidden === true) detail(live).roomForbidden = false
+    mayOpen(live)
     if (!isQuiet(live)) return
     over(live, 'room')
     atWork(live)

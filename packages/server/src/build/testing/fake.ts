@@ -83,15 +83,18 @@ export function harness(options: Options, file?: string, store0?: Store) {
       await options.ending?.(token, sessionId)
       did.push(`endAgentSession ${sessionId}`)
     },
-    list: async () =>
-      Array.from({ length: sessionsStarted }, (_, i) => ({
+    list: async () => {
+      const refused = options.listFails?.()
+      if (refused !== undefined) throw refused
+      return Array.from({ length: sessionsStarted }, (_, i) => ({
         id: `${options.sessionIds ?? 'session'}-${i + 1}`,
         spentUsd: options.spent?.[i] === undefined ? 0.1 : options.spent[i]!,
         endReason: options.endReason?.(i) ?? null,
         models: options.narrowed?.(i) ??
           options.modelsOf?.(i) ??
           options.models ?? ['default-chat', 'default-chat-large', 'default-embed'],
-      })),
+      }))
+    },
   }
 
   const attempts: { baseCommit: string; message: string; changes: Change[] }[] = []

@@ -7,10 +7,13 @@ import {
   whereSaid,
 } from './choice.js'
 
-/** What `choiceFrom` threw, in its own words. */
+/** Both read as `readConfig` reads them. */
+const chosen = (env: NodeJS.ProcessEnv) => choiceFrom(env, piPlaceFrom(env))
+
+/** What they threw, in their own words. */
 function refusal(env: NodeJS.ProcessEnv): string {
   try {
-    choiceFrom(env)
+    chosen(env)
   } catch (error) {
     return (error as Error).message
   }
@@ -33,7 +36,7 @@ describe('which builder makes a person’s apps', () => {
       {},
       { MANIFEST_APP_BUILDER: ' ', MANIFEST_APP_BUILDER_PEOPLE: '' },
     ])
-      expect(choiceFrom(env)).toEqual({ everybody: 'ours', people: {} })
+      expect(chosen(env)).toEqual({ everybody: 'ours', people: {} })
   })
 
   it.each([{}, { MANIFEST_APP_PI_PLACE: 'docker' }])(
@@ -50,11 +53,11 @@ describe('which builder makes a person’s apps', () => {
 
   it('starts with pi for everybody in the platform’s rooms; and with rooms alone it is ours still', () => {
     const rooms = { MANIFEST_APP_PI_PLACE: 'rooms' }
-    expect(choiceFrom({ MANIFEST_APP_BUILDER: 'pi', ...rooms })).toEqual({
+    expect(chosen({ MANIFEST_APP_BUILDER: 'pi', ...rooms })).toEqual({
       everybody: 'pi',
       people: {},
     })
-    expect(choiceFrom(rooms)).toEqual({ everybody: 'ours', people: {} })
+    expect(chosen(rooms)).toEqual({ everybody: 'ours', people: {} })
   })
 
   it('has pi in Docker unless told, and refuses a place it does not know', () => {
@@ -87,7 +90,7 @@ describe('which builder makes a person’s apps', () => {
   })
 
   it('gives a person on the list theirs, whatever the case of their email, and everybody else ours', () => {
-    const choice = choiceFrom({
+    const choice = chosen({
       MANIFEST_APP_BUILDER_PEOPLE: 'Instructor@Example.ca=pi, colleague@example.ca=ours',
     })
     expect(choice).toEqual({

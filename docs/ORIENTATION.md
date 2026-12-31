@@ -771,14 +771,16 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       version 17), so a setting changed later never changes it part-way.
       `MANIFEST_APP_PI_PLACE` says where pi works: `docker` (as when it is not set), our own containers, or `rooms`, the
       platform's closed rooms. Our log says which as our server starts, when anybody has pi. For rooms the platform must
-      be at contract 1.11.0 and have a wall and pi's image (its RUNBOOK, *Agents' rooms*; `scripts/pi-image.sh` prints the
-      line for the image).
+      have a wall and pi's image (its RUNBOOK, *Agents' rooms*; `scripts/pi-image.sh` prints the line for the image).
+      - **Whatever these settings are, the platform must be at contract 1.11.0 or later:** every conversation's token asks
+        for `agent:room`, and an older platform refuses each of them, so nobody could begin or carry on an app.
       - **Before you change `docker` to `rooms`, clear Docker's containers while still on `docker`:** nothing of ours looks at
         them afterwards, and what pi had not saved there is lost to it. Let the work under way end, or Stop it; stop our
         server; list what is left with `docker ps -a --filter label=manifest-app.builder=pi`, look at its label
         `manifest-app.store` for whose each is, and remove our own store's alone, with their volumes (`docker rm -f -v`).
-      - A conversation whose token is from before there were rooms gets another from its person's page, once, and nobody
-        is told. With another token pi gets another model session, for what is left of the old one's cap.
+      - A conversation whose token is from before there were rooms gets another from its person's page, once by itself, and
+        nobody is told. After that only their Carry on brings another, one for each press. With another token pi gets
+        another model session, for what is left of the old one's cap.
       - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. Our server takes only an image
         made from its own kit. Without one, a person on pi sees the wait for our models, and our log says what to run.
         `place.ts` and the files only it imports are all that know of Docker.
