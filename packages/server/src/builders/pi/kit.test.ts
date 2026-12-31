@@ -172,6 +172,17 @@ describe('what pi is set to', () => {
     expect(shortensAt).toBeGreaterThan(200_000)
   })
 
+  it('asks Qwen at UBC for an effort that it knows: it refuses *high*, which pi is set to', () => {
+    const { providers } = json('agent/models.json') as {
+      providers: {
+        manifest: { models: { id: string; thinkingLevelMap?: { high?: string } }[] }
+      }
+    }
+    // Measured 2026-12-30: "Unexpected reasoning effort high. Supported types are xhigh (default), medium, and low."
+    const qwen = providers.manifest.models.find(({ id }) => id === 'ubc-qwen-27b')
+    expect(qwen?.thinkingLevelMap?.high).toBe('xhigh')
+  })
+
   it('thinks hard, and trusts nothing it finds in the app', () => {
     expect(json('agent/settings.json')).toMatchObject({
       defaultProvider: 'manifest',
