@@ -1,6 +1,6 @@
 # Three designs to choose from: design
 
-**NOT YET APPROVED, and nothing of it is built.** For Rich, 2026-12-31. A fresh reader has checked it against the code of both repositories. Once approved it replaces `2026-12-23-how-an-app-looks-design.md` and its plan of 12-25 (*What we keep of the older plan*, below).
+**APPROVED BY RICH, 2026-12-31, and nothing of it is built.** His answers are at the end. A fresh reader has checked it against the code of both repositories. It replaces `2026-12-23-how-an-app-looks-design.md` and its plan of 12-25 (*What we keep of the older plan*, below).
 
 ## Why
 
@@ -54,7 +54,7 @@ Three sets of three, by the real pi in the platform's closed rooms. 6.46 USD in 
 
 ## What they see
 
-**All words here are proposals, for Rich to approve or change.** *We*, everywhere. No model's name, no "pi", no technical word.
+**Approved by Rich, 2026-12-31.** *We*, everywhere. No model's name, no "pi", no technical word.
 
 **1. Name it.** One more box:
 > **Anything in mind for how it looks?** (optional)
@@ -67,7 +67,7 @@ It opens with their own words about looks, copied from their description, when t
 > We're drawing three mock-ups while you read. Next you pick one, and then we build it.
 > [Yes, show me the mock-ups] [Not quite — let me correct it]
 
-**3. The mock-ups.** They come one at a time, each shown as it is ready. Until all have come: *"We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back."* **Until the first has come there is also [Build it without them]** *(for Rich, below)*: in the trial the first took 6 to 7 minutes, and a line has no end that we can promise.
+**3. The mock-ups.** They come one at a time, each shown as it is ready. Until all have come: *"We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back."* **Until the first has come there is also [Build it without them]**: in the trial the first took 6 to 7 minutes, and a line has no end that we can promise.
 > **Which one feels right?**
 > These are mock-ups: still pages with made-up people and content, and nothing on them works yet. Use them to get the feel right, and to check that everyone can see and do what they need to.
 
@@ -112,7 +112,7 @@ Their words may be about looks, about what the app does, or both. **A model sort
 7. **Each page is frozen in the room, once at each size:** what the browser ended up with, as one file, with styles, fonts and pictures inside it and no script. That is how our components, which are scripts, can be in it.
 8. **The room is removed** once all are ready. A redraw opens another, and is given the design it starts from.
 
-**The components are the version that a new app will have.** The trial used 0.5.5, 0.5.6 is out, and new apps have 0.3.1. So the platform's new apps move to the current version first, or a mock-up could promise what the app has not got.
+**The components are the version that a new app will have.** The trial used 0.5.5, and new apps have 0.3.1. So the platform’s new apps move to 0.5.6 first, or a mock-up could promise what the app has not got.
 
 ## Showing a stranger's page safely
 
@@ -183,9 +183,9 @@ Tables and columns, names of routes and errors, how pages are stored, the prompt
 - **A room for nine minutes for every new app.** With two rooms on this laptop, a busy hour means a line.
 - **Two walls around a stranger's page are still ours to get wrong.** Those tests come before any screen shows one.
 
-## For Rich
+## Rich's answers, 2026-12-31
 
-1. The words above.
-2. **[Build it without them]**, before the first mock-up is ready. *Recommended: nobody should be kept from their app by a step meant to help them. The cost is that some will skip it.*
-3. The move of new apps to the current `ubc-web-components`, with its restart of 7100.
-4. Whether to try one build from a chosen mock-up first, about 3 USD. *Recommended: it is the largest thing we do not know.*
+1. **The words:** *"yes fine"*.
+2. **[Build it without them]**, before the first mock-up is ready: *"agreed"*.
+3. **New apps move to `ubc-web-components` 0.5.6,** with the restart of 7100 at a time he chooses.
+4. **One test build first,** at most 10 USD, *"through the full pipeline end-to-end"*, and not by *Build it without them*. What it shows goes into the implementation plan.
