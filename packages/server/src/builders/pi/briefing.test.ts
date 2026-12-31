@@ -110,11 +110,11 @@ They left it to us, and we go on with this: Anyone who signs in
 
 We asked: How far ahead may you set it?
 
-They left it to us. Choose the plainest answer that serves the app.
+They left it to us. Choose what serves the app best.
 
 ## What the app does: the list we agreed
 
-This is what to build. Where it differs from what they first wrote, the list is right.
+This is what to build. Where it differs from what they first wrote on what the app does, the list is right. What they wrote on how it looks and feels stands as they wrote it, unless they have asked for another look since: the list need not speak of that.
 
 What students can do:
 
@@ -185,7 +185,7 @@ describe('the brief of a change', () => {
 
 ## What the app does: the list we agreed
 
-This is the whole app, as it is to be after the change. Where it differs from what they first wrote, the list is right.
+This is the whole app, as it is to be after the change. Where it differs from what they first wrote on what the app does, the list is right. What they wrote on how it looks and feels stands as they wrote it, unless they have asked for another look since: the list need not speak of that.
 
 What students can do:
 
