@@ -1,4 +1,3 @@
-import type { Builder } from '../builders/builder.js'
 import type { Run } from '../store/db.js'
 import { SPENT_MS } from './rounds.js'
 import type { Rounding } from './round/context.js'
@@ -11,10 +10,8 @@ import { detail, type Live } from './round/live.js'
  * been paid for and before it was saved.
  */
 const LEAST_USD = 0.25
-
-/** What a whole cap is: what the platform gave this work's first session, or else what its builder asks for. */
-export const wholeCap = (live: Live, { limits }: Pick<Builder, 'limits'>): number =>
-  detail(live).cap?.wholeUsd ?? limits.capUsd
+/** The platform rounds a cap down. */
+const A_CENT = 0.01
 
 type Spent = { id: string; spentUsd: number | null }[]
 
@@ -54,11 +51,23 @@ export function caps(r: Rounding) {
     if (id !== undefined) raise(live.run, [{ id, spentUsd: live.toldUsd }])
   }
 
-  /** A session of this work has started. */
-  function given(live: Live, { id, capUsd }: { id: string; capUsd: number }) {
+  /**
+   * A session of this work has started. `monthLeftUsd`: what was left of the month just before. One that was given less than
+   * was asked for has met the platform's own limit for a session, unless the month had no more.
+   */
+  function given(
+    live: Live,
+    { id, capUsd }: { id: string; capUsd: number },
+    { askedUsd, monthLeftUsd }: { askedUsd: number; monthLeftUsd: number | null },
+  ) {
     const d = detail(live)
     live.toldUsd = 0
-    d.cap ??= { wholeUsd: capUsd, spent: {} }
+    const isMonths = monthLeftUsd !== null && capUsd >= monthLeftUsd - A_CENT
+    d.cap ??= {
+      wholeUsd: capUsd,
+      ...(capUsd < askedUsd && !isMonths ? { mostUsd: capUsd } : {}),
+      spent: {},
+    }
     d.cap.spent[id] = null
   }
 
@@ -92,17 +101,34 @@ export function caps(r: Rounding) {
     }
   }
 
+  /**
+   * ALL OF IT IS USED: the card that asks them for more, and says how much. That is what the next session will ask for
+   * (`anew`), and never more than the platform gives one, or than is left of the month now: that the first was given less for
+   * want of it says nothing, since the month may have been reset. With nothing left of the month, it is the month's card.
+   */
+  async function usedUp(live: Live, requestId: string | null = null): Promise<Ending> {
+    const budget = await sessions.budget(live.token).catch(() => undefined)
+    const monthLeftUsd = budget?.remainingUsd ?? null
+    if (budget !== undefined && monthLeftUsd !== null && monthLeftUsd <= 0)
+      return needs(
+        { kind: 'month', resetsAt: budget.resetsAt },
+        'MODEL_BUDGET_EXHAUSTED',
+        requestId,
+      )
+    const capUsd = detail(live).cap?.mostUsd ?? builderOf(live).limits.capUsd
+    return needs({
+      kind: 'checkpoint',
+      capUsd: Math.min(capUsd, monthLeftUsd ?? capUsd),
+      monthLeftUsd,
+    })
+  }
+
   /** What is left for the next session, kept with the round: null; or, with nothing left, they are asked. */
-  function keepLeft(live: Live): Ending | null {
+  async function keepLeft(live: Live): Promise<Ending | null> {
     const { wholeUsd, spent } = detail(live).cap!
     const left =
       wholeUsd - Object.values(spent).reduce<number>((all, one) => all + (one ?? 0), 0)
-    if (left <= 0 || (live.pressed && left < LEAST_USD))
-      return needs({
-        kind: 'checkpoint',
-        capUsd: wholeCap(live, builderOf(live)),
-        monthLeftUsd: null,
-      })
+    if (left <= 0 || (live.pressed && left < LEAST_USD)) return usedUp(live)
     detail(live).capLeftUsd = left
     store.saveRun(live.run)
     return null
@@ -133,6 +159,6 @@ export function caps(r: Rounding) {
 
   return {
     ...{ heardSpent, heardCost, given, anew },
-    ...{ readAtStop, keepLeft, leftBefore, isKnown },
+    ...{ readAtStop, usedUp, keepLeft, leftBefore, isKnown },
   }
 }

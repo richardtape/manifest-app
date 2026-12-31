@@ -26,12 +26,23 @@ const away = () => new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
 async function begun(
   turns: Parameters<typeof roomRound>[0],
   options: Parameters<typeof roomRound>[1] = {},
+  /** Told of each program that is to run in the room, by its name: one that it answers ends unseen. */
+  meets: (command: string[]) => Promise<void> | undefined = () => undefined,
 ) {
   const platform = { gone: false }
   const there = () => {
     if (platform.gone) throw away()
   }
   const over = (real: PlatformRooms): Partial<PlatformRooms> => ({
+    run(token, id, command) {
+      const cut = meets(command)
+      if (cut === undefined) return real.run(token, id, command)
+      return {
+        ...{ write: () => undefined, end: () => undefined },
+        lines: (async function* () {})(),
+        closed: cut.then(() => null),
+      }
+    },
     open: async (...its) => (there(), real.open(...its)),
     find: async (...its) => (there(), real.find(...its)),
     runs: async (...its) => (there(), real.runs(...its)),
@@ -113,6 +124,50 @@ describe('the platform starts again', () => {
     expect(viewOf(h, id)?.steps[0]!.changed).toBe(DONE_WORDS)
     expect(problems(h)).toHaveLength(1)
     await forgotten()
+  })
+
+  describe('its room stopped once pi has finished', () => {
+    /** At the first listing of the files: the room stops, or goes with all that was in it. */
+    async function atTheList(how: 'stops' | 'goes', turns: Parameters<typeof begun>[0]) {
+      let isMet = false
+      const has: { room?: Awaited<ReturnType<typeof begun>>['room'] } = {}
+      const round = await begun(turns, {}, (command) => {
+        const isList = command.includes('list') && !isMet
+        if (!isList) return undefined
+        isMet = true
+        return has.room![how]()
+      })
+      has.room = round.room
+      await round.reaches('done')
+      expect(isMet).toBe(true)
+      await round.forgotten()
+      return round
+    }
+
+    it('as its save reads the files: they are saved after, and pi is not asked for anything more', async () => {
+      const { h, id, its } = await atTheList('stops', [made(), made('never')])
+      expect(its.prompts()).toHaveLength(1)
+      expect(h.commits).toHaveLength(1)
+      expect(viewOf(h, id)?.steps[0]!.changed).toBe(DONE_WORDS)
+    })
+
+    it('as we look whether a sentence is worth asking for: that alone is asked for, and never to go on', async () => {
+      const long = [...made().slice(0, -1), { say: 'x'.repeat(250) }]
+      const { h, id, its } = await atTheList('stops', [long, [{ say: DONE_WORDS }]])
+      expect(its.prompts()).toHaveLength(2)
+      expect(its.prompts()[1]).not.toContain('The work had stopped')
+      expect(h.commits).toHaveLength(1)
+      expect(viewOf(h, id)?.steps[0]!.changed).toBe(DONE_WORDS)
+    })
+
+    it('and gone with all of the work: pi is asked, from the beginning', async () => {
+      const { h, its } = await atTheList('goes', [made('lost'), made('made again')])
+      expect(its.prompts()).toHaveLength(2)
+      expect(its.prompts()[1]).toContain('/job/brief.md')
+      expect(h.commits.flatMap(({ changes }) => changes)).toEqual([
+        expect.objectContaining({ path: 'public/weeks.html', content: 'made again' }),
+      ])
+    })
   })
 
   it('a save that is never answered, though all else is well: tried ever later, with nothing asked of pi', async () => {

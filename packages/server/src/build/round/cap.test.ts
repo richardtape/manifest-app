@@ -43,7 +43,7 @@ const sessions = (h: H, count: number) =>
     () => h.sessionStarts.length === count,
     () => ({ did: h.did, starts: h.sessionStarts }),
   )
-const CHECKPOINT = { kind: 'checkpoint', capUsd: FULL, monthLeftUsd: null }
+const CHECKPOINT = { kind: 'checkpoint', capUsd: FULL, monthLeftUsd: 9.6 }
 const NEVER: Promise<unknown> = new Promise(() => undefined)
 const never = () => NEVER
 /** It works until it is stopped, or its session ends, as pi does. `began`: what it does first. */
@@ -59,7 +59,8 @@ const pis = (began: (turn: Parameters<Parameters<typeof pretend>[0]>[0]) => unkn
 /** A round at work, whose one session has spent this much. */
 async function atWork(spentUsd: number | null, options: Partial<Options> = {}) {
   const spent = [spentUsd]
-  const begun = await startedRound({ script: { lead: [never] }, spent, ...options })
+  const its: Options = { script: { lead: [never] }, spent, ...options }
+  const begun = await startedRound(its)
   const { h, id, conversation } = begun
   await sessions(h, 1)
   await until(
@@ -80,7 +81,7 @@ async function atWork(spentUsd: number | null, options: Partial<Options> = {}) {
       h.rounds.stop(conversation)
       await idle(h, id)
     })
-  return { ...begun, conversation, spent, stop }
+  return { ...begun, conversation, spent, stop, options: its }
 }
 
 describe('Stop, and Carry on', () => {
@@ -266,14 +267,14 @@ describe('what a session spent, when the platform’s own word for it is too low
 
 describe('Stop is as fast as it was', () => {
   it('the page is told at once, though what was spent is never answered; and the session is ended soon after', async () => {
-    let hanging = false
+    const reading: { waits?: Promise<unknown> } = {}
     const its = pis(() => undefined)
     const { h, id, conversation } = await atWork(0.5, {
       ...its,
       waits: { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, spentMs: 30 },
-      listHangs: () => hanging,
+      listWaits: () => reading.waits,
     })
-    hanging = true
+    reading.waits = NEVER
     h.rounds.stop(conversation)
     expect(viewOf(h, id)?.status).toBe('stopped')
     const last = h.frames.at(-1)
@@ -283,6 +284,45 @@ describe('Stop is as fast as it was', () => {
       () => h.ended.length === 1,
       () => h.did,
     )
+  })
+
+  it('carried on before that reading ends: what it says counts for the work of now, whose row it leaves as it is', async () => {
+    let reading: Promise<unknown> | undefined
+    let release = () => {}
+    const { h, id, spent, stop, conversation } = await atWork(0, {
+      ...pis(() => undefined),
+      listWaits: () => reading,
+    })
+    reading = new Promise<void>((resolve) => (release = resolve))
+    h.rounds.stop(conversation)
+    await idle(h, id)
+    // Only the reading of the Stop is held.
+    reading = undefined
+    carryOn(h, id)
+    await sessions(h, 2)
+    await until(
+      () => viewOf(h, id)?.status === 'working' && h.trees() === 2,
+      () => viewOf(h, id),
+    )
+    spent[0] = 0.6
+    release()
+    await until(
+      () => h.ended.filter((one) => one === 'session-1').length === 2,
+      () => h.ended,
+    )
+    // By the row itself, before anything else of the round is saved.
+    const row = h.store.latestRun(id)!
+    expect(row.detail!.cap!.spent['session-1']).toBe(0.6)
+    expect(row).toMatchObject({
+      status: 'working',
+      sessionIds: ['session-1', 'session-2'],
+    })
+    spent[0] = 0
+    await stop()
+    await idle(h, id)
+    carryOn(h, id)
+    await sessions(h, 3)
+    expect(capsOf(h)).toEqual([FULL, FULL, about(1.3)])
   })
 
   it('its app deleted meanwhile: nothing is written, and nothing thrown', async () => {
@@ -330,6 +370,42 @@ describe('the card that names the money', () => {
     carryOn(h, id)
     await untilStatus(h, id, 'done')
     expect(capsOf(h)).toEqual([FULL, FULL, about(1.5)])
+  })
+
+  it.each([
+    ['the month is reset meanwhile: a whole one, and not what was given then', 9.6, FULL],
+    ['less is left of the month than a whole one: that', 1.2, 1.2],
+  ])('names what its Carry on asks for: %s', async (_, left, named) => {
+    const options: Options = {
+      script: {
+        lead: [
+          async () => {
+            options.remainingUsd = left
+            return spentUp
+          },
+        ],
+      },
+      // The platform gave no more than the month had.
+      ...{ spent: [0.3], remainingUsd: 0.3, gives: () => 0.3 },
+    }
+    const { h, id } = await startedRound(options)
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({
+      ...{ kind: 'checkpoint', capUsd: named, monthLeftUsd: left },
+    })
+  })
+
+  it('nothing left of the cap, nor of the month: the month’s card', async () => {
+    const { h, id, stop, options } = await atWork(
+      FULL,
+      pis(() => undefined),
+    )
+    await stop()
+    await idle(h, id)
+    options.remainingUsd = 0
+    carryOn(h, id)
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'month' })
   })
 
   it('stopped at that card, Carry on has nothing left: the card again, and nothing started; its own Carry on gives a whole cap', async () => {

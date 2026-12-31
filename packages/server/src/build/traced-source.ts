@@ -39,6 +39,8 @@ export function tracedSources({ source, record }: Pick<Rounding, 'source' | 'rec
           code = codeOf(error)
           throw error
         } finally {
+          live.isSaveLost = code === 'PLATFORM_UNAVAILABLE'
+          live.savesLost = live.isSaveLost ? live.savesLost + 1 : 0
           calls.forEach((made, i) =>
             record(
               live,

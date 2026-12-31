@@ -49,6 +49,9 @@ export interface Live {
   fault: { code: string; since: number } | null
   /** The codes of those that our log has already, for the wait at hand. */
   logged: Set<string>
+  /** How many saves in a row the platform did not answer; and whether this leg's last was one of them. */
+  savesLost: number
+  isSaveLost: boolean
   /** This leg began by a press of Carry on, and not by a try of our own. */
   pressed: boolean
   /** Its session was ended for another: never a second time for a room's refusal of it, before there is a room. */
@@ -146,6 +149,8 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     placeAt: null,
     fault: null,
     logged: new Set(),
+    savesLost: 0,
+    isSaveLost: false,
     pressed: false,
     renewed: false,
     held: [],

@@ -32,6 +32,7 @@ import { pause, problems, shown } from '../testing/room-waits.js'
 const NEVER = 60_000
 const waits = (over: Options['waits'] | object = {}) => ({
   ...{ pollMs: NEVER, buildMs: NEVER, draftMs: NEVER, soonMs: [5], againMs: [5] },
+  incidentMs: 20,
   ...over,
 })
 const WAITS_FOR_IT = { kind: 'unreachable', what: 'platform', resumes: true }
@@ -254,7 +255,7 @@ describe('when we try again', () => {
     expect(viewOf(h, id)?.needs).toEqual(WAITS_FOR_IT)
   })
 
-  it('a save that the platform never answers, though all else is well: ever later, and the model is asked once', async () => {
+  it('a save that the platform never answers, though all else is well: three more tries, and then today’s card; the model is asked once', async () => {
     const { h, id } = await startedRound({
       script: STRAIGHT,
       waits: waits({ soonMs: [5, 5, 5], againMs: [NEVER] }),
@@ -269,6 +270,35 @@ describe('when we try again', () => {
     await pause(60)
     expect([h.attempts.length, leadPrompts(h).length]).toEqual([4, 2])
     expect(codes(h)).toEqual(['PLATFORM_UNAVAILABLE'])
+    // The platform is there, so this is no outage: theirs to carry on, and tried no more by us.
+    expect(viewOf(h, id)).toMatchObject({ status: 'needs-you', needs: TODAYS_CARD })
+    expect(viewOf(h, id)?.needs).not.toHaveProperty('resumes')
+    carryOn(h, id)
+    await until(
+      () => h.attempts.length > 4 && !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(viewOf(h, id)?.needs).toEqual(WAITS_FOR_IT)
+    expect(leadPrompts(h)).toHaveLength(2)
+  })
+
+  it('but a platform that is away in between is an outage: those tries are not counted together', async () => {
+    let saves = 0
+    const { h, id } = await startedRound({
+      script: STRAIGHT,
+      autoBuild: true,
+      waits: waits(),
+      // Every second try finds the platform away altogether.
+      tree: (n) => {
+        if (n % 2 === 0) throw away()
+        return { commitSha: BASE }
+      },
+      commit: () => {
+        if (++saves < 6) throw away()
+      },
+    })
+    await untilStatus(h, id, 'done')
+    expect(h.attempts).toHaveLength(6)
   })
 })
 
@@ -376,6 +406,64 @@ describe('what the platform’s own restart ended', () => {
     expect(shown(h)).toEqual(['working', 'done'])
   })
 
+  /** Each build is interrupted as it starts, but those of these numbers. */
+  const interrupting = (how: (n: number) => 'interrupted' | 'failed' | 'ok') => {
+    const has: { h?: H } = {}
+    let n = 0
+    return {
+      has,
+      startBuild: async () => {
+        const is = how((n += 1))
+        const buildId = `build-${n}`
+        setTimeout(() => {
+          if (is === 'ok') return has.h!.emit('build.succeeded', { buildId })
+          const code = is === 'failed' ? 'BUILD_FAILED' : 'BUILD_INTERRUPTED'
+          if (is === 'failed') has.h!.buildStatus.set(buildId, 'failed')
+          has.h!.emit('build.failed', { buildId, code, reason: 'x' })
+        }, 5)
+      },
+    }
+  }
+
+  it('a build three times in a row: the platform’s card, theirs to carry on, and one more build for each press', async () => {
+    let isWell = false
+    const { has, startBuild } = interrupting(() => (isWell ? 'ok' : 'interrupted'))
+    const { h, id } = await startedRound({ script: STRAIGHT, waits: waits(), startBuild })
+    has.h = h
+    await waiting(h, id)
+    expect(viewOf(h, id)?.needs).toEqual(TODAYS_CARD)
+    expect(viewOf(h, id)?.reference).not.toBeNull()
+    await pause(60)
+    expect(h.started).toHaveLength(3)
+    expect(h.store.latestRun(id)!.tries).toMatchObject({ build: 0 })
+    carryOn(h, id)
+    await until(
+      () => h.started.length === 4 && !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(viewOf(h, id)?.needs).toEqual(TODAYS_CARD)
+    isWell = true
+    carryOn(h, id)
+    await untilStatus(h, id, 'done')
+    expect(h.started).toHaveLength(5)
+    expect(h.store.latestRun(id)!.detail!.interrupted).toBe(0)
+  })
+
+  it('a build that ended in any other way between them begins the count anew', async () => {
+    const { has, startBuild } = interrupting((n) =>
+      n === 3 ? 'failed' : n === 6 ? 'ok' : 'interrupted',
+    )
+    const { h, id } = await startedRound({
+      script: { lead: [commit(), done(), commit(), done()], explaining: [EXPLAINED] },
+      waits: waits(),
+      startBuild,
+    })
+    has.h = h
+    await untilStatus(h, id, 'done')
+    expect(h.started).toHaveLength(6)
+    expect(h.store.latestRun(id)!.tries).toMatchObject({ build: 1 })
+  })
+
   it('a build, as it is read: the same', async () => {
     const { h, id } = await startedRound({
       script: { ...STRAIGHT, explaining: [EXPLAINED] },
@@ -463,6 +551,18 @@ describe('what the platform’s own restart ended', () => {
       expect(h.did.filter((d) => d.startsWith('deploy '))).toHaveLength(2)
       expect(h.store.latestRun(id)!.tries).toMatchObject({ draft: 0 })
       expect(explained(h)).toEqual([])
+    })
+
+    it('by us, and its incident is written a moment after it failed: a try, and it is not put there again', async () => {
+      let reads = 0
+      const { h, id } = await cut({
+        incidentsOf: () => (++reads === 1 ? [] : ['instance-cut']),
+      })
+      await until(
+        () => h.store.latestRun(id)!.tries['draft'] === 1,
+        () => h.did,
+      )
+      expect(h.did.filter((d) => d.startsWith('deploy '))).toHaveLength(1)
     })
 
     it('by us, and the app itself had failed: a try, as ever', async () => {

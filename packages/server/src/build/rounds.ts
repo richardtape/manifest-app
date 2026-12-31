@@ -113,7 +113,8 @@ export interface RoundDeps {
    * (the last again and again), the sooner ones that come first while the platform is away, and how long we go on
    * trying in either; how long before each try in line for a room
    * (`LINE_MS`), and how long a fault that passes may be all we meet (`FAULT_MS`); how long the end of a session waits, at a
-   * Stop, to hear what it spent (`SPENT_MS`); a test shortens them.
+   * Stop, to hear what it spent (`SPENT_MS`); and before a start that left no incident is taken for one that was cut
+   * (`INCIDENT_MS`); a test shortens them.
    */
   waits?: {
     pollMs: number
@@ -126,6 +127,7 @@ export interface RoundDeps {
     lineMs?: number
     faultMs?: number
     spentMs?: number
+    incidentMs?: number
   }
 }
 
@@ -137,6 +139,8 @@ export const LINE_MS = 5_000
 export const PLACE_MS = 30_000
 /** The page has been told by then, and the session may go on spending until it ends. */
 export const SPENT_MS = 2_000
+/** The platform says that an app did not start, and only then reads its log and writes the incident. */
+export const INCIDENT_MS = 5_000
 /** For how long a fault of the platform's that passes, and nothing else, may be what our tries meet before we say so. */
 export const FAULT_MS = 60 * 60_000
 
@@ -158,4 +162,5 @@ export const WAITS: NonNullable<RoundDeps['waits']> = {
   lineMs: LINE_MS,
   faultMs: FAULT_MS,
   spentMs: SPENT_MS,
+  incidentMs: INCIDENT_MS,
 }

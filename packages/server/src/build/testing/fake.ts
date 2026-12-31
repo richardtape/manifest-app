@@ -84,7 +84,7 @@ export function harness(options: Options, file?: string, store0?: Store) {
       did.push(`endAgentSession ${sessionId}`)
     },
     list: async () => {
-      if (options.listHangs?.() === true) await new Promise(() => undefined)
+      await options.listWaits?.()
       const refused = options.listFails?.()
       if (refused !== undefined) throw refused
       return Array.from({ length: sessionsStarted }, (_, i) => ({

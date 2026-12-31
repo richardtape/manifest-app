@@ -1,5 +1,6 @@
 import type { failures } from '../failures.js'
 import type { Rounding } from '../round/context.js'
+import { INCIDENT_MS } from '../rounds.js'
 import { needs, NEXT, STOPPED, type Outcome } from '../round/endings.js'
 import { detail, type Live } from '../round/live.js'
 import type { signals } from '../round/signals.js'
@@ -17,15 +18,24 @@ export function draftStep(
   const { waitFor, reread, servingNow } = parts.signals
   const { next, failed } = parts.failures
 
-  /**
-   * What the platform kept of a start that failed. None: it stopped in the middle of that deploy, whose instance it then
-   * gave up (its boot's own recovery), so the app did nothing wrong, and is put there again with no try counted.
-   */
+  /** What the platform kept of a start that failed. */
   async function incidentOf(live: Live, instanceId: string | null) {
     const incidents = await call(live, 'listIncidents', 'sandbox', () =>
       instances.incidents(live.token, live.sandbox!.environmentId),
     )
     return incidents.find((incident) => incident.instanceId === instanceId)
+  }
+
+  /**
+   * Whether the platform stopped in the middle of a deploy, whose instance it then gave up (its boot's own recovery): that
+   * leaves no incident, and the app did nothing wrong, so it is put there again with no try counted. An app that failed has
+   * one, but a moment later.
+   */
+  async function wasCut(live: Live, instanceId: string) {
+    if ((await incidentOf(live, instanceId)) !== undefined) return false
+    // Or until they press Stop.
+    await waitFor(live, () => undefined, waits.incidentMs ?? INCIDENT_MS)
+    return (await incidentOf(live, instanceId)) === undefined
   }
 
   /** PUTTING IT ON THE DRAFT ADDRESS: the sandbox's instance, healthy (Decision 5). */
@@ -58,8 +68,7 @@ export function draftStep(
           one.state !== 'destroying',
       )
       const made = its.find((one) => one.state !== 'failed') ?? its[0]
-      const isCut =
-        made?.state === 'failed' && (await incidentOf(live, made.id)) === undefined
+      const isCut = made?.state === 'failed' && (await wasCut(live, made.id))
       if (made !== undefined && !isCut) {
         d.instanceId = made.id
         if (made.state === 'healthy' || made.state === 'failed')
@@ -98,7 +107,7 @@ export function draftStep(
       d.steps.draft = { note: null, changed: null, exact: null }
       return next(live, 'answers')
     }
-    if (!isAnswered && (await incidentOf(live, instanceId)) === undefined) {
+    if (!isAnswered && (await wasCut(live, instanceId))) {
       d.instanceId = null
       save(live)
       return NEXT

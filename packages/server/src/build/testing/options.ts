@@ -77,8 +77,8 @@ export interface Options {
   endReason?: (n: number) => string | null
   /** Each reading of the project's sessions: refused by what this answers, or let through (undefined). */
   listFails?: () => Error | undefined
-  /** Or never answered, while this says so. */
-  listHangs?: () => boolean
+  /** What each reading of them waits for first, if anything. */
+  listWaits?: () => Promise<unknown> | undefined
   /** Each asking to end a session, before it is answered: may throw, or never answer. */
   ending?: (token: string, sessionId: string) => Promise<void> | void
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */

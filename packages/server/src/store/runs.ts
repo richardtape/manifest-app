@@ -66,6 +66,11 @@ export interface RunDetail {
   /** The build `startBuild` answered: the only one whose signal ticks `build`. */
   buildId: string | null
   releaseId: string | null
+  /**
+   * How many builds in a row the platform's own restart has ended (steps/build.ts): no tries, and never without end. 0 once
+   * one ended in any other way; absent before the first.
+   */
+  interrupted?: number
   /** The instance `deploy` answered: the only one whose signal ticks `draft`. */
   instanceId: string | null
   /** Decision 4: said once a round. */
@@ -98,8 +103,13 @@ export interface RunDetail {
    * What this piece of work may cost in all, as the platform gave it to its first session, and the most that each session
    * since is known to have spent; null for one of which nobody has said (build/cap.ts). Null once they were asked, and
    * carried on: the next session has a whole cap. Absent before the first, and on a run saved before it.
+   * `mostUsd`: the most that the platform gives one session, where that is less than was asked for, whatever the month has.
    */
-  cap?: { wholeUsd: number; spent: Record<string, number | null> } | null
+  cap?: {
+    wholeUsd: number
+    mostUsd?: number
+    spent: Record<string, number | null>
+  } | null
   /**
    * What is left of the cap, from the end of a session until the next has started with it, however many tries that takes.
    * Absent or null: the next session has a whole one.

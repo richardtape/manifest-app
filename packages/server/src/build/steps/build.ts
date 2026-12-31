@@ -8,6 +8,11 @@ import { INTERRUPTED, type signals } from '../round/signals.js'
 const NOT_REGISTERED = 'SPEC_ATTRIBUTE_NOT_REGISTERED'
 /** Decision 8: a failed build's telling lines are about 50 from the end (M4). */
 const LOG_TAIL = 200
+/**
+ * So many builds in a row that the platform's restart ended are no chance: it may be this very build that brings it down. A
+ * restart, and one more while it is being mended, are common enough.
+ */
+const MOST_INTERRUPTED = 3
 
 /** The third step. */
 export function buildStep(
@@ -93,6 +98,8 @@ export function buildStep(
     if (outcome === 'refused') return needs({ kind: 'token' })
     if (outcome === 'late')
       return needs({ kind: 'unreachable', what: 'platform' }, 'ROUND_BUILD_WAIT')
+    d.interrupted =
+      outcome.ok || outcome.code !== INTERRUPTED ? 0 : (d.interrupted ?? 0) + 1
     if (outcome.ok) {
       d.steps.build = { note: null, changed: null, exact: null }
       d.releaseId = null
@@ -100,10 +107,13 @@ export function buildStep(
       return next(live, 'draft')
     }
     if (outcome.code === INTERRUPTED) {
-      // The platform's own restart ended it: no try of theirs, and nothing to explain. Built again.
+      // The platform's own restart ended it: no try of theirs, and nothing to explain. Built again, by ourselves only so
+      // often; then once for each Carry on, since the count goes on.
       d.buildId = null
       save(live)
-      return NEXT
+      return d.interrupted < MOST_INTERRUPTED
+        ? NEXT
+        : needs({ kind: 'unreachable', what: 'platform' }, INTERRUPTED)
     }
     // F6b Decision 9: a detail UBC has not registered fails every build: stop, and never retry.
     // The failed build is forgotten (the review's M2): carried on, or carried on after a Stop, the

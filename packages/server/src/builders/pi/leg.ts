@@ -7,10 +7,11 @@ import { briefOf } from './briefing.js'
 import { hasTheBrief } from './conversation.js'
 import { guideFiles } from './guides.js'
 import { mustWait } from './heard.js'
+import { lastWordOf } from './last-word.js'
 import { levelsOf } from './level.js'
 import { JOB } from './paths.js'
 import type { Place } from './place.js'
-import { sayingsOf, type Sayings } from './sayings.js'
+import { sayingsOf } from './sayings.js'
 import { savesOf } from './saving.js'
 import {
   BEGIN,
@@ -40,26 +41,16 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   const { run } = desk
   const where = remembering(desk)
   const between = betweenThem(desk, where)
-  /** What a leg leaves for the next (`Desk.memory`): `level` is level.ts's own. */
-  const mine = () => (desk.memory() ?? {}) as { level?: unknown; unsaved?: Sayings }
+  const word = lastWordOf(desk)
   const levels = levelsOf(
     place,
-    {
-      ...{ run, read: desk.read, base: desk.base },
-      memory: () => mine().level,
-      remember: (level) => desk.remember({ ...mine(), level }),
-    },
+    { run, read: desk.read, base: desk.base, ...word.beside },
     timing,
   )
   let plan = job.plan
   /** Our commit of their words, straight after pi's last save: what the workspace has yet to take. */
   let joined: { from: string; to: string } | null = null
   let lastDone: string | null = null
-  /**
-   * Somebody else changed the app as we saved, or the platform was away for it: what we were about to say of that save. pi
-   * is not asked, and paid, to go on with work that it has done.
-   */
-  let unsaved: Sayings | null = mine().unsaved ?? null
   let brief: Buffer | null = null
   let unheard: (() => void) | null = null
   /** The containers, as we last saw them: an `end` may have stopped them, or may not have ended pi. */
@@ -67,15 +58,14 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   /** The workspace went in the middle of this `go`, with all of its work: nothing goes on before the next. */
   let isLost = false
 
-  /** For the next leg, which is another `working` than this. */
-  function remember(sayings: Sayings | null) {
-    const { level } = mine()
-    if (sayings !== null || mine().unsaved !== undefined)
-      desk.remember({ level, ...(sayings === null ? {} : { unsaved: sayings }) })
+  /**
+   * Nothing of the work is in there, whatever we remember: neither its conversation, nor what pi last said of it, nor a save
+   * that we do not know of.
+   */
+  function nothingThere() {
+    word.forget()
+    where.set({ session: null, saving: null })
   }
-
-  /** Nothing of the work is in there, whatever we remember: neither its conversation nor a save we do not know of. */
-  const nothingThere = () => where.set({ session: null, saving: null })
 
   /** The containers, with the key of now; and what pi reads before it begins, since pi's own folder is made afresh. */
   async function up(): Promise<'new' | 'as-it-was'> {
@@ -245,7 +235,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
       ...(planSetAside ? [PLAN_IS_THEIRS] : []),
       ...(meets ? [theyMet(overlaps)] : []),
     ]
-    if (parts.length === 0 && unsaved !== null) return null
+    if (parts.length === 0 && word.now() !== null) return null
     // Left in the middle, it is told so: their new words alone would be all that it does.
     const goesOn = !first && !news && set.length === 0 && !meets
     if (goesOn && (!done || parts.length === 0)) parts.unshift(CARRY_ON)
@@ -291,16 +281,18 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     where.set({ done: false })
     const doubt = (is: boolean) => place.doubt(run, is)
     const saves = savesOf({ desk, where, between, files, ready, doubt, look: pi.look })
-    let sayings = unsaved
-    unsaved = null
-    remember(null)
-
     for (;;) {
       if (telling !== null) {
+        word.forget()
         const how = await pi.tell(telling.text, { had: telling.had })
         if (how === 'wait') return { kind: 'waiting' }
         telling = newWords()
         if (telling !== null) continue
+        word.keep({ last: how.last, sayings: null })
+      }
+      const { last, sayings: worded } = word.now()!
+      let sayings = worded
+      if (sayings === null) {
         const shown = () => where.is.line
         let anything: Promise<boolean> | null = null
         const ask = async (question: string, of: 'account' | 'cannot') => {
@@ -309,19 +301,14 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
           const over = desk.standing().landed || where.is.saving !== null
           return some || (of === 'cannot' && over) ? sentence(question) : null
         }
-        sayings = await sayingsOf(how.last, { kind: job.kind, shown, ask })
+        sayings = await sayingsOf(last, { kind: job.kind, shown, ask })
+        word.keep({ last, sayings })
         await pi.end()
       }
-      const out = await saves.save(sayings!).catch((error: unknown) => {
-        const isAway =
-          error instanceof PlatformRefusal && error.code === 'PLATFORM_UNAVAILABLE'
-        if (isAway) remember(sayings)
-        throw error
-      })
-      if (out === 'moved') {
-        unsaved = sayings
-        return { kind: 'conflict' }
-      }
+      const out = await saves.save(sayings)
+      // What pi said of it is said once it is saved, on the app as somebody else has made it.
+      if (out === 'moved') return { kind: 'conflict' }
+      word.forget()
       if (!('landed' in out)) {
         if ('limit' in out) return { kind: 'limit', reason: out.limit }
         telling = { text: out.tell, had: () => {} }
@@ -371,6 +358,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
         return went
       } catch (error) {
         if (error === STOPPED) return { kind: 'stopped' }
+        word.through(error)
         throw error
       } finally {
         await pi.end()

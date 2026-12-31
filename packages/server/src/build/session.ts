@@ -202,7 +202,7 @@ export function modelSessions(r: Rounding) {
     // the platform is there, and may never say it.
     if (!isKnown && !pressed)
       return needs({ kind: 'unreachable', what: 'platform' }, 'SESSION_SPEND_UNSAID')
-    const early = cap.keepLeft(live)
+    const early = await cap.keepLeft(live)
     if (early !== null) return early
     await endSession(live)
     return null
@@ -261,7 +261,11 @@ export function modelSessions(r: Rounding) {
         current(live).title.slice(0, 64),
         { ...limits, capUsd },
       )
-      cap.given(live, { id: started.sessionId, capUsd: started.capUsd })
+      cap.given(
+        live,
+        { id: started.sessionId, capUsd: started.capUsd },
+        { askedUsd: capUsd, monthLeftUsd: budget.remainingUsd },
+      )
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
       const name = mostCapable(started.models)
@@ -345,7 +349,7 @@ export function modelSessions(r: Rounding) {
     start,
     renew,
     takeToken,
-    anew: cap.anew,
+    ...{ anew: cap.anew, usedUp: cap.usedUp },
     end: endSession,
     refreshCost,
     working,

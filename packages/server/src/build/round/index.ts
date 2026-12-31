@@ -120,6 +120,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     live.running = true
     live.askedAt = deps.now().getTime()
     live.answered = false
+    live.isSaveLost = false
     live.trying = trying
     const { away } = detail(live)
     live.unanswered = trying && away != null && away.what === undefined
@@ -205,6 +206,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       live.stopped = false
       live.refused = false
       live.renewed = false
+      live.savesLost = 0
       live.pressed = true
       live.roomless = 0
       rooms.over(live, 'other')

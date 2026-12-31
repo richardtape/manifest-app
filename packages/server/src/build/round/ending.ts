@@ -5,7 +5,6 @@ import { RoomWait } from '../../builders/rooms.js'
 import { AGAIN_MS, AWAY_MS, SOON_MS, waitFor as againIn } from '../../model/again.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
-import { wholeCap } from '../cap.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import {
@@ -21,6 +20,13 @@ import { tellOfLarger } from './own-ai.js'
 import type { roomWaits } from './room-waits.js'
 import type { signals } from './signals.js'
 
+/**
+ * A SAVE THAT IS NEVER ANSWERED, THOUGH ALL ELSE IS, is no outage: it is tried so many times more, and then it is theirs.
+ * These are the soon tries (`SOON_MS`), about half a minute in all: a platform that has only just begun has settled by then,
+ * and one that takes longer over a save than we wait for it will take as long at the next.
+ */
+const MOST_LOST = 3
+
 /** How a leg of a round ends, and our own next try. */
 export function legEnding(
   r: Rounding,
@@ -32,10 +38,10 @@ export function legEnding(
     begin: (live: Live, trying: boolean) => void
   },
 ) {
-  const { deps, waits, lives, builderOf, gone, say, reference } = r
+  const { deps, waits, lives, gone, say, reference } = r
   const { store, hub, sessions } = deps
   const { closeWatch } = parts.signals
-  const { refreshCost, end: endSession } = parts.sessions
+  const { refreshCost, usedUp, end: endSession } = parts.sessions
   const { begin, rooms } = parts
 
   /**
@@ -113,26 +119,10 @@ export function legEnding(
           'MODEL_BUDGET_EXHAUSTED',
           error.requestId,
         )
-      if (error.code === 'MODEL_BUDGET_EXHAUSTED' || error.code === 'MODEL_KEY_REFUSED') {
-        // The gateway's 429 is the session's cap or the month alike; an expired key is the
-        // session's clock. The budget says which (Decision 9).
-        const budget = await sessions.budget(live.token).catch(() => undefined)
-        if (
-          budget?.remainingUsd !== null &&
-          budget !== undefined &&
-          budget.remainingUsd <= 0
-        )
-          return needs(
-            { kind: 'month', resetsAt: budget.resetsAt },
-            'MODEL_BUDGET_EXHAUSTED',
-            error.requestId,
-          )
-        return needs({
-          kind: 'checkpoint',
-          capUsd: wholeCap(live, builderOf(live)),
-          monthLeftUsd: budget?.remainingUsd ?? null,
-        })
-      }
+      // The gateway's 429 is the session's cap or the month alike; an expired key is the
+      // session's clock. The budget says which (Decision 9).
+      if (error.code === 'MODEL_BUDGET_EXHAUSTED' || error.code === 'MODEL_KEY_REFUSED')
+        return usedUp(live, error.requestId)
       if (error.code === 'MODEL_UNREACHABLE')
         return needs(
           { kind: 'unreachable', what: 'model' },
@@ -227,7 +217,8 @@ export function legEnding(
       ...{ since: now.toISOString(), tries: 0 },
       ...(what === 'platform' ? { what } : {}),
     }
-    const resumes = now.getTime() - Date.parse(wait.since) < (waits.awayMs ?? AWAY_MS)
+    const isDay = now.getTime() - Date.parse(wait.since) >= (waits.awayMs ?? AWAY_MS)
+    const resumes = !isDay && live.savesLost <= MOST_LOST
     d.needs = {
       kind: 'unreachable',
       what,
@@ -324,6 +315,8 @@ export function legEnding(
         rooms.over(live, 'other')
         const what = awayIs(live, final, passes)
         if (what !== null) {
+          // Lost in a row means with nothing else that the platform did not answer between them.
+          if (!live.isSaveLost) live.savesLost = 0
           if (away(live, final, what)) tryLater(live, nextIn(live))
           break
         }
