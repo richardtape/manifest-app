@@ -16,7 +16,7 @@ import {
   SVG,
   SVG_ATTRIBUTES,
 } from './allowed.js'
-import { GONE, cleanCss, mayScroll } from './clean-css.js'
+import { GONE, cleanCss } from './clean-css.js'
 
 /**
  * A STRANGER'S PAGE, MADE SAFE TO SHOW. A mock-up comes out of a room where pi, and whatever its page ran, had
@@ -41,6 +41,8 @@ const MOST_READINGS = 6
 const UNPRESSED = 'html *{pointer-events:none!important}'
 /** The same within a component, where a style of the page does not reach. */
 const UNPRESSED_WITHIN = '*{pointer-events:none!important}'
+
+const isOurs = (css: string) => css === UNPRESSED || css === UNPRESSED_WITHIN
 
 const PICTURE = /^data:image\/[a-z0-9.+-]+[;,]/i
 const PART_OF_PAGE = /^#/
@@ -115,7 +117,7 @@ function written(from: Tree.Document): string {
   const page = make.createDocument()
   make.setDocumentType(page, 'html', '', '')
   const root = childNamed(from, 'html')
-  const scrolls = anyScrolls(from)
+  const styled = anyStyles(from)
 
   const html = make.createElement('html', IN_HTML, attributesOf(root, false))
   make.appendChild(page, html)
@@ -133,9 +135,9 @@ function written(from: Tree.Document): string {
   make.appendChild(head, style(UNPRESSED))
 
   const was = childNamed(root, 'body')
-  const body = make.createElement('body', IN_HTML, attributesOf(was, scrolls))
+  const body = make.createElement('body', IN_HTML, attributesOf(was, styled))
   make.appendChild(html, body)
-  copy(was?.childNodes ?? [], body, scrolls)
+  copy(was?.childNodes ?? [], body, styled)
   return serialize(page)
 }
 
@@ -187,7 +189,7 @@ function inHead(nodes: Tree.ChildNode[], head: Tree.Element) {
 const plain = (text: string) => text.replace(/\r\n?/g, '\n')
 
 /** What may stay of these nodes, into `to`. By a list of our own, not by recursion: a page says how deep it is. */
-function copy(nodes: Tree.ChildNode[], to: Parent, scrolls: boolean) {
+function copy(nodes: Tree.ChildNode[], to: Parent, styled: boolean) {
   const left: { from: Tree.ChildNode[]; to: Parent }[] = [{ from: nodes, to }]
   for (let next = left.pop(); next; next = left.pop()) {
     const { from, to } = next
@@ -196,12 +198,9 @@ function copy(nodes: Tree.ChildNode[], to: Parent, scrolls: boolean) {
       if (!make.isElementNode(node) || !stays(node, to)) continue
 
       const css = node.tagName === 'style' ? cleanCss(textOf(node)) : undefined
-      if (css !== undefined) {
-        // Ours, from the reading before this one: it is written anew.
-        const text = textOf(node)
-        if (text === UNPRESSED || text === UNPRESSED_WITHIN) continue
-      }
-      const attributes = attributesOf(node, scrolls)
+      // Ours, from the reading before this one, is written anew.
+      if (css !== undefined && isOurs(textOf(node))) continue
+      const attributes = attributesOf(node, styled)
       const one = make.createElement(node.tagName, node.namespaceURI, attributes)
       make.appendChild(to, one)
 
@@ -231,13 +230,13 @@ function copy(nodes: Tree.ChildNode[], to: Parent, scrolls: boolean) {
 function stays(node: Tree.Element, parent: Parent): boolean {
   const { tagName, namespaceURI } = node
   const inSvg = make.isElementNode(parent) && parent.namespaceURI === IN_SVG
+  const said = (name: string) => node.attrs.find((one) => one.name === name)?.value
+  if (tagName === 'style' && !/^(?:text\/css)?$/i.test(said('type') ?? '')) return false
   if (namespaceURI === IN_SVG) return SVG.has(tagName) && (inSvg || tagName === 'svg')
   if (namespaceURI !== IN_HTML || inSvg) return false
-  const said = (name: string) => node.attrs.find((one) => one.name === name)?.value
   // A plain template shows nothing. Only one that is a component's inside does.
   if (tagName === 'template')
     return /^(?:open|closed)$/i.test(said('shadowrootmode') ?? '')
-  if (tagName === 'style') return /^(?:text\/css)?$/i.test(said('type') ?? '')
   return HTML.has(tagName) || OWN_ELEMENT.test(tagName)
 }
 
@@ -260,7 +259,7 @@ function finish(top: Parent) {
 }
 
 /** What an element keeps of what it says of itself, and whether the keyboard passes it by. */
-function attributesOf(node: Tree.Element | undefined, scrolls: boolean) {
+function attributesOf(node: Tree.Element | undefined, styled: boolean) {
   const kept = new Map<string, string>()
   if (!node) return []
   const { tagName } = node
@@ -288,8 +287,8 @@ function attributesOf(node: Tree.Element | undefined, scrolls: boolean) {
     } else if (name === 'shadowrootmode') {
       if (tagName === 'template') kept.set(name, value.toLowerCase())
     } else if (name === 'popover' && !svg) kept.set(name, value)
-    else if (name === 'title' && tagName === 'style')
-      continue // It would make this a style to be chosen, and so not used.
+    // It would make a style one to be chosen, and so not used; and `<html>` alone still meets the pointer.
+    else if (name === 'title' && (tagName === 'style' || tagName === 'html')) continue
     else if (ANYWHERE.has(name) || ANYWHERE_LIKE.test(name)) kept.set(name, value)
     else if (its?.has(name)) {
       // In a drawing these are CSS: an address may be written there in all the ways it may in a style.
@@ -300,25 +299,27 @@ function attributesOf(node: Tree.Element | undefined, scrolls: boolean) {
       }
     }
   }
-  if (outOfReach(node, kept, scrolls)) kept.set('tabindex', '-1')
+  if (outOfReach(node, kept, styled)) kept.set('tabindex', '-1')
   return [...kept].map(([name, value]) => ({ name, value }))
 }
 
-function outOfReach(node: Tree.Element, kept: Map<string, string>, scrolls: boolean) {
+function outOfReach(node: Tree.Element, kept: Map<string, string>, styled: boolean) {
   if (kept.has('href')) return node.tagName === 'a'
   if (node.namespaceURI === IN_SVG || node.tagName === 'template') return false
   if (TAKES_FOCUS.has(node.tagName) || kept.has('popover')) return true
-  return scrolls && !NO_BOX.has(node.tagName)
+  return styled && !NO_BOX.has(node.tagName)
 }
 
-/** Whether any style of the page could make a box scroll. */
-function anyScrolls(page: Tree.Document): boolean {
+/**
+ * Whether the page has any style of its own. Any may make a box scroll, and need not say `overflow`: `all:inherit`
+ * takes it from a popover. With none, only what is out of reach already does.
+ */
+function anyStyles(page: Tree.Document): boolean {
   const left: Tree.ParentNode[] = [page]
   for (let node = left.pop(); node; node = left.pop()) {
     if (make.isElementNode(node)) {
-      if (node.tagName === 'style' && mayScroll(textOf(node))) return true
-      if (node.attrs.some(({ name, value }) => name === 'style' && mayScroll(value)))
-        return true
+      if (node.tagName === 'style' && !isOurs(textOf(node))) return true
+      if (node.attrs.some(({ name }) => name === 'style')) return true
       if (node.tagName === 'template' && node.namespaceURI === IN_HTML)
         left.push((node as Tree.Template).content)
     }

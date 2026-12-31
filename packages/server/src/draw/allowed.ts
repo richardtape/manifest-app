@@ -6,18 +6,18 @@
 const listed = (words: string) => new Set(words.trim().split(/\s+/))
 
 export const HTML = listed(`
-  a abbr address article aside b bdi bdo blockquote br button caption cite code col colgroup data dd del
-  details dfn dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr i
+  a abbr address article aside b bdi bdo big blockquote br button caption center cite code col colgroup data dd del
+  details dfn dialog div dl dt em fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 header hgroup hr i
   img input ins kbd label legend li main mark menu meter nav ol optgroup option output p picture pre progress
-  q rp rt ruby s samp search section select slot small span strong style sub summary sup table tbody td
-  template textarea tfoot th thead time tr u ul var wbr`)
+  q rp rt ruby s samp search section select slot small span strike strong style sub summary sup table tbody td
+  template textarea tfoot th thead time tr tt u ul var wbr`)
 
 /** Without a script an element of somebody's own is a box with words in it, whatever its name. */
 export const OWN_ELEMENT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/
 
-/** In the parser's spelling. Never `style`, `image`, `feImage`, `foreignObject`, or what animates. */
+/** In the parser's spelling. Never `image`, `feImage`, `foreignObject`, or what animates. */
 export const SVG = listed(`
-  svg g defs symbol use a title path rect circle ellipse line polyline polygon text tspan textPath
+  svg style g defs symbol use a title path rect circle ellipse line polyline polygon text tspan textPath
   linearGradient radialGradient stop pattern mask clipPath marker
   filter feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting
   feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feMerge
@@ -41,6 +41,7 @@ export const HTML_ATTRIBUTES = each({
   details: 'open name',
   dialog: 'open',
   fieldset: 'disabled',
+  font: 'color size face',
   img: 'alt width height',
   input: `type name value placeholder checked disabled required readonly min max step size maxlength minlength
     multiple accept inputmode`,
@@ -76,7 +77,7 @@ export const OWN_ATTRIBUTES = listed(`
   sortable source sources start state to total unit whiskers wide writing x-label y-label`)
 
 export const SVG_ATTRIBUTES = listed(`
-  x y x1 y1 x2 y2 cx cy r rx ry fx fy fr width height d points pathLength viewBox preserveAspectRatio
+  media x y x1 y1 x2 y2 cx cy r rx ry fx fy fr width height d points pathLength viewBox preserveAspectRatio
   transform transform-origin dx dy rotate textLength lengthAdjust startOffset side method spacing
   fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin
   stroke-miterlimit stroke-dasharray stroke-dashoffset paint-order vector-effect opacity color display

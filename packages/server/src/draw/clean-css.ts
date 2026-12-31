@@ -4,7 +4,7 @@
  * `@` rule that is not on our lists goes, with all that is in it: so nothing that fetches does, however new.
  */
 
-/** Stands where something was. No property has it as a value or a name, so the browser passes over the whole. */
+/** Stands where something was: a word that no property is called, and that no value but a name can be. */
 export const GONE = ' gone '
 /** A real page is under 10. Beyond this it is meant to hurt whoever reads it. */
 const DEEPEST = 100
@@ -35,12 +35,18 @@ const FUNCTIONS = listed(`
   stylistic styleset character-variant swash ornaments annotation scroll view`)
 
 /**
- * What would let a page be pressed or reached after all, or hide its words from a screen reader. Chrome makes
- * scroll markers and buttons out of styles alone, and they take focus.
+ * What would let a page be pressed or reached after all, look as if it could be, or hide its words from a screen
+ * reader. Chrome makes scroll markers and buttons out of styles alone, and they take focus.
  */
 const DENIED = listed(`
-  pointer-events interactivity user-modify -webkit-user-modify scroll-marker scroll-marker-group
+  pointer-events cursor interactivity user-modify -webkit-user-modify scroll-marker scroll-marker-group
   scroll-target-group behavior -moz-binding`)
+/**
+ * `<html>` itself is under the pointer still, or the page would not scroll. This is never true, and in a selector
+ * weighs what `:hover` does: `a:not(:hover)` must win and lose against the same rules as before.
+ */
+const NEVER = ':not(:is(*,.x))'
+const POINTED_AT = listed('hover active')
 /** `all` sets pointer-events too. A look taken off whole is fine; one that is `!important` would undo ours. */
 const ALL_IS_PLAIN =
   /[ \t\n]*(?::[ \t\n]*(?:unset|initial|inherit|revert|revert-layer)[ \t\n]*(?:[;}]|$)|[^ \t\n:/]|$)/iy
@@ -99,6 +105,8 @@ export function cleanCss(css: string): string {
   const open: string[] = []
   /** Set while something is being left out: how deep it began, and whether it is an `@` rule. */
   let leaving: { depth: number; rule: boolean } | undefined
+  /** The sign we just read, if it was one: only a comment may stand between a `.` or `:` and its name. */
+  let after = ''
   const say = (part: string) => {
     if (!leaving) out.push(part)
   }
@@ -127,6 +135,8 @@ export function cleanCss(css: string): string {
   while (at < text.length) {
     if (open.length > DEEPEST) return ''
     const one = text[at] as string
+    const before = after
+    if (!text.startsWith('/*', at)) after = one
 
     if (isNext(SPACE)) say(take(SPACE))
     else if (text.startsWith('/*', at)) {
@@ -163,7 +173,7 @@ export function cleanCss(css: string): string {
       const name = isNext(NAME_BEGINS) ? take(NAME) : ''
       if (AT_RULES.has(decoded(name).toLowerCase())) say('@' + name)
       else leaveOut(true)
-    } else if (isNext(NAME_BEGINS)) word(take(NAME))
+    } else if (isNext(NAME_BEGINS)) word(take(NAME), before)
     else bracketOrSign(one)
   }
   return out.join('').replace(/<\/(?=style)/gi, '<\\/')
@@ -175,11 +185,21 @@ export function cleanCss(css: string): string {
     open.push(')')
   }
 
-  function word(raw: string) {
+  function word(raw: string, before: string) {
     const name = decoded(raw).toLowerCase()
     if (text[at] !== '(') {
       const undoes = DENIED.has(name) || (name === 'all' && !isNext(ALL_IS_PLAIN))
-      say(undoes ? GONE : raw)
+      if (before === ':' && POINTED_AT.has(name) && !leaving) {
+        const colon = out.lastIndexOf(':')
+        // `(hover:hover)` asks what the screen can do. Else it takes the place of the `:` as well.
+        const asks =
+          out[colon - 2] === '(' && /^(?:any-)?hover$/i.test(out[colon - 1] ?? '')
+        if (asks) say(raw)
+        else {
+          out.splice(colon, 1)
+          say(NEVER)
+        }
+      } else say(undoes && before !== '.' ? GONE : raw) // A class may have any name: no property begins so.
     } else if (name === 'url') {
       at++
       const where = address()
@@ -214,7 +234,3 @@ export function cleanCss(css: string): string {
     if (one === ';' && leaving?.rule && open.length === leaving.depth) leaving = undefined
   }
 }
-
-/** Whether a style could make a box scroll: Chrome lets the keyboard reach one that does. */
-export const mayScroll = (css: string): boolean =>
-  /(?<![\w-])overflow(?!-(?:wrap|anchor|clip-margin))/i.test(decoded(css))

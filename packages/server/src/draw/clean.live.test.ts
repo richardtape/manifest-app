@@ -144,6 +144,8 @@ const REACHED = `<!doctype html><style>.s{height:50px;overflow:auto}
   <details>unnamed</details><details><summary>named</summary></details>
   <details id="c" open><summary>open</summary><p style="height:99px">held</p></details>
   <div class="s"><p style="height:300px">inner</p></div><div id="m"><p>one</p><p>two</p></div>
+  <div popover style="display:block;position:static;height:90px"><div id="x" style="all:inherit;height:20px;display:block">
+    <p style="height:300px">copied</p></div></div>
   <p contenteditable>edited</p><p tabindex="0">tabbed</p><p id="e">modified</p><a href="#z">linked</a>
   <svg width="20" height="20" overflow="scroll"><a href="#z"><rect width="20" height="90"/></a></svg>
   <ubc-x><template shadowrootmode="open"><style>:host{pointer-events:auto!important}</style><button>shadowed</button></template></ubc-x>
@@ -220,6 +222,42 @@ describe.skipIf(!CHROME)("a stranger's page, in Chrome", () => {
 
   it('cleaned, nothing is', async () => {
     expect(await reached(clean(REACHED))).toEqual([])
+  }, 30_000)
+
+  it('a box may scroll by a style that never says so: reached as it came, and cleaned, not', async () => {
+    // On a page of its own: one word of `overflow` elsewhere used to be what closed it.
+    const page = `<!doctype html><div popover style="display:block;height:90px"><div
+      style="all:inherit;position:static;height:20px;display:block"><p style="height:300px">inner words</p></div></div>`
+    expect(await reached(page)).toEqual(['div', 'the frame'])
+    expect(await reached(clean(page))).toEqual([])
+  }, 30_000)
+
+  it('as it came, it answers to the pointer over it; cleaned, it does not', async () => {
+    const page = `<!doctype html><html title="Ended"><style>*{cursor:pointer}
+      html:hover p{color:rgb(1,2,3)} html:active p{color:rgb(4,5,6)}</style><p>a</p>`
+    const answers = async (shown: string) => {
+      const { sessionId, frames } = await show(shown, '')
+      const look = () =>
+        say<string>(
+          `[document.documentElement.title, getComputedStyle(document.documentElement).cursor,
+            getComputedStyle(document.querySelector('p')).color].join()`,
+          frames[0] ?? '',
+        )
+      const mouse = { x: 20, y: 200, button: 'left', clickCount: 1 }
+      const said = []
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+        await chrome.send('Input.dispatchMouseEvent', { type, ...mouse }, sessionId)
+        await pause(150)
+        said.push(await look())
+      }
+      return said
+    }
+    expect(await answers(page)).toEqual([
+      'Ended,pointer,rgb(1, 2, 3)',
+      'Ended,pointer,rgb(4, 5, 6)',
+      'Ended,pointer,rgb(1, 2, 3)',
+    ])
+    expect(await answers(clean(page))).toEqual(Array(3).fill(',auto,rgb(0, 0, 0)'))
   }, 30_000)
 
   it('cleaned, it still scrolls by wheel and by keyboard, and its words are there to be read', async () => {

@@ -85,7 +85,7 @@ describe('a page: what is kept, and what goes', () => {
       expect(body(`<b>a</b>${bad}<i>b</i>`), bad).toBe('<b>a</b><i>b</i>')
     for (const bad of [
       '<script>1</script>',
-      '<style>a{}</style>',
+      '<style type="x">a{}</style>',
       '<foreignObject><p>x</p></foreignObject>',
       '<image href="//x.ca"/>',
       '<feImage href="//x.ca"/>',
@@ -95,6 +95,18 @@ describe('a page: what is kept, and what goes', () => {
     ])
       expect(body(`<svg><g></g>${bad}</svg>`), bad).toBe('<svg><g></g></svg>')
     expect(body('<p>a</p><plaintext><p>x')).toBe('<p>a</p>')
+  })
+
+  it('only a link may lead to a part of the page', () => {
+    expect(body('<p href="#a">a</p><ubc-x href="#a">b</ubc-x><a href="#a">c</a>')).toBe(
+      '<p>a</p><ubc-x>b</ubc-x><a href="#a" tabindex="-1">c</a>',
+    )
+  })
+
+  it('the older elements keep their words, and their look', () => {
+    const kept =
+      '<center>a</center><font color="red">b</font><strike>c</strike><tt>d</tt><big>e</big>'
+    expect(body(kept)).toBe(kept)
   })
 
   it("a picture is the page's own, or none", () => {
@@ -184,14 +196,41 @@ describe('nothing can be pressed or reached, and every word can be read', () => 
     )
   })
 
-  it('a box that scrolls takes focus in Chrome, so in a page with one no box may', () => {
+  it('a box that scrolls takes focus in Chrome, and any style may make one: then no box may', () => {
     expect(body('<div style="overflow:auto">a</div>')).toBe(
       '<div style="overflow:auto" tabindex="-1">a</div>',
     )
-    expect(body('<style>i{o\\76 erflow-y:scroll}</style><p>a</p>')).toContain(
-      '<p tabindex="-1">',
+    // The browser's own styles make a popover scroll, and this one takes it from there.
+    expect(body('<div popover><p style="all:inherit">a</p></div>')).toContain(
+      '<p style="all:inherit" tabindex="-1">',
     )
-    expect(body('<style>i{overflow-wrap:anywhere}</style><p>a</p>')).toContain('<p>a</p>')
+    for (const page of [
+      '<style>i{all:inherit}</style><p>a</p>',
+      '<ubc-x><template shadowrootmode="open"><style>i{overflow:auto}</style></template></ubc-x><p>a</p>',
+      '<svg><style>p{overflow:auto}</style></svg><p>a</p>',
+    ])
+      expect(body(page), page).toContain('<p tabindex="-1">a</p>')
+    expect(body('<div><p>a</p></div>')).toBe('<div><p>a</p></div>')
+  })
+
+  it('nothing changes under the pointer: only <html> itself still meets it', () => {
+    expect(clean('<html title="Session ended" lang="fr"><p title="b">a')).toMatch(
+      /<html lang="fr">.*<p title="b">a/,
+    )
+    expect(css('*{cursor:pointer;color:red}')).toBe('*{ gone :pointer;color:red}')
+    expect(css('html{c\\75rsor:wait}')).toBe('html{ gone :wait}')
+    // As strong a selector as it was, for `:not(:hover)`; and one that is never true.
+    const never = ':not(:is(*,.x))'
+    expect(css('a,html:hover b{c:d}')).toBe(`a,html${never} b{c:d}`)
+    expect(css(':AC\\54ive{c:d}:/**/hover{c:d}')).toBe(`${never}{c:d}/**/${never}{c:d}`)
+    expect(css('a:not(:hover){&:active{c:d}}')).toBe(`a:not(${never}){&${never}{c:d}}`)
+    expect(css('@scope (html:hover){b{c:d}}')).toBe(`@scope (html${never}){b{c:d}}`)
+    expect(css('.hover:hover,a:is(.hover:hover){c:d}')).toBe(
+      `.hover${never},a:is(.hover${never}){c:d}`,
+    )
+    const kept =
+      '@media (hover:hover) and (any-hover:hover){.hover{c: active}}a:active-view-transition{c:d}'
+    expect(css(kept)).toBe(kept)
   })
 
   it('our last style is there, and no word is hidden', () => {
@@ -214,16 +253,31 @@ describe('nothing can be pressed or reached, and every word can be read', () => 
       'a{interactivity:inert}',
       'a{scroll-marker-group:after}a::scroll-marker{content:"x"}',
       'a::scroll-button(*){content:"x"}',
+      'a{scroll-target-group:auto}',
+      'a{user-modify:read-write}',
+      'a{behavior:x}',
+      'a{-moz-binding:x}',
+      'a{.x;all:initial!important}',
+      'a{. all:initial!important}',
     ])
       expect(css(bad), bad).not.toMatch(
-        /pointer-event|\ball|user-modify|interactivity|scroll-(marker|button)/i,
+        /pointer-event|\ball|user-modify|interactivity|scroll-(marker|button|target)|behavior|binding/i,
       )
     expect(body('<b style="pointer-events:auto!important;color:red">a</b>')).toBe(
-      '<b style=" gone :auto!important;color:red">a</b>',
+      '<b style=" gone :auto!important;color:red" tabindex="-1">a</b>',
     )
     // `all` for a button's own look, and as a word, is everywhere.
     const kept = 'a{all:unset;color:red}@media all{b{transition:all .2s}}c{all: revert}'
     expect(css(kept)).toBe(kept)
+  })
+
+  it('a class or an id may have any name', () => {
+    const kept =
+      '.all::before{a:b}.all:not(.x){a:b}.behavior,.cursor{a:b}#interactivity .pointer-events:is(b){a:b}'
+    expect(css(kept)).toBe(kept)
+    expect(css('a{transition:opacity .2s,pointer-events .2s}')).toBe(
+      'a{transition:opacity .2s, gone  .2s}',
+    )
   })
 })
 
@@ -299,6 +353,27 @@ describe('a style', () => {
   it('is otherwise as it was written', () => {
     const kept = `@layer a,b;@media(min-width:40em) and (not print){.md\\:x>a:not(.b,:is(c))::before{content:"\\2002";width:calc(100% - 1.5e1px + -2px);color:rgb(0 0 0/50%)}}@container x (width>3px){:host([kind=a]) ::slotted(b){--x: 1;color:light-dark(#fff,var(--y,red))}}@keyframes k{0%{rotate:1deg}}`
     expect(css(kept)).toBe(kept)
+  })
+
+  it('of a drawing colours it, where it stands', () => {
+    expect(
+      body(
+        '<svg><defs><style media="all" title="x"><![CDATA[.a>b{fill:red;c:url(//x.ca)}]]></style></defs></svg>',
+      ),
+    ).toBe(
+      '<svg><defs><style media="all">.a&gt;b{fill:red;c: gone }</style></defs></svg>',
+    )
+    const planted = clean(
+      '<svg><style>a{b:"&lt;/style>&lt;img src=x onerror=x()>"}</style></svg>',
+    )
+    expect(planted).not.toContain('<img')
+  })
+
+  it('that is not in use stays out of use, and one in use is not made a choice', () => {
+    expect(body('<body><style type="text/x">a{b:c}</style>')).toBe('')
+    expect(body('<body><style type="text/css" title="x">a{b:c}</style>')).toBe(
+      '<style>a{b:c}</style>',
+    )
   })
 
   it('cannot end its own element', () => {
