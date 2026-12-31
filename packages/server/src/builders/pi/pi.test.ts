@@ -28,9 +28,9 @@ describe('pi, as one of our builders', () => {
     const { asksOnly, places } = builderNamed('pi')
     expect(asksOnly).toBe('default-chat-large')
     expect(builderNamed('ours').asksOnly).toBeUndefined()
-    // Kept before there is a room: nothing has begun.
-    expect(places!.begun('{"session":null,"saving":null}')).toBe(false)
-    expect(places!.begun('{"session":"/sessions/a.jsonl"}')).toBe(true)
+    // Kept as pi starts, before anything is asked: no model has answered it.
+    expect(places!.begun('{"session":"/sessions/a.jsonl","saving":null}')).toBe(false)
+    expect(places!.begun('{"answered":true,"saving":null}')).toBe(true)
     // Nobody can say what was in it.
     expect(places!.begun('not to be read')).toBe(true)
   })

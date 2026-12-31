@@ -125,10 +125,26 @@ describe('up', () => {
       })
       for (let tries = 0; tries < 3; tries++) await failure(place.up('r1', given()))
       const named = log.mock.calls.filter(([line]) => setting.test(line))
-      // One that stopped in the middle says nothing of the platform.
-      expect([code, named.length]).toEqual([code, code === 'ROOM_NOT_RUNNING' ? 0 : 1])
+      // A room that stopped in the middle, or an engine that failed at one, may be well at the next try.
+      const isPassing = ['ROOM_NOT_RUNNING', 'ROOM_ENGINE'].includes(code)
+      expect([code, named.length]).toEqual([code, isPassing ? 0 : 1])
       if (named.length > 0) expect(named[0]![0]).toContain(code)
     }
+  })
+
+  it('names it again for another reason: the first may have been put right', async () => {
+    const codes = ['ROOMS_NOT_OFFERED', 'ROOMS_NOT_OFFERED', 'ROOM_IMAGE_MISSING']
+    const { place, log } = await pretendRoom({
+      over: () => ({
+        open: () => Promise.reject(new PlatformRefusal(codes.shift()!, 503)),
+      }),
+    })
+    for (let tries = 0; tries < 3; tries++) await failure(place.up('r1', given()))
+    const named = log.mock.calls.filter(([line]) => line.includes('MANIFEST_APP_BUILDER'))
+    expect(named).toEqual([
+      [expect.stringContaining('ROOMS_NOT_OFFERED')],
+      [expect.stringContaining('ROOM_IMAGE_MISSING')],
+    ])
   })
 
   it.each([

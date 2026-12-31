@@ -11,6 +11,8 @@ import type { Desk } from '../builder.js'
 export interface Where {
   /** The file pi keeps the conversation in; null before there is one. */
   session: string | null
+  /** A model has answered pi, or begun to: from then on the workspace may hold work of its own. */
+  answered: boolean
   /** The last report the round gave, by its hash, until a save lands; and whether pi has had it. */
   report: string | null
   told: boolean
@@ -54,6 +56,7 @@ const SENT = z.object({
 /** Each part by itself: one that cannot be read is as at the beginning, but for a save, which we do not know of. */
 const WHERE = z.object({
   session: SESSION.nullable().catch(null),
+  answered: z.boolean().catch(false),
   report: HASH.nullable().catch(null),
   told: z.boolean().catch(false),
   holds: z.number().int().min(0).max(100).catch(0),

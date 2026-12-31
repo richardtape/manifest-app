@@ -92,6 +92,11 @@ export function atWork({
   let onlyWords = false
   let onSign = () => {}
 
+  /** Kept at the first sign of a model's answer, by whichever way it comes: the proxy's line may be late, or lost. */
+  const isAnswered = () => {
+    if (!where.is.answered) where.set({ answered: true })
+  }
+
   function look() {
     if (desk.stopped()) throw STOPPED
     if (fault !== null) throw fault.error
@@ -181,6 +186,7 @@ export function atWork({
           : answer
       },
       busy() {
+        guarded(isAnswered)
         sign = true
         onSign()
       },
@@ -235,7 +241,10 @@ export function atWork({
       sign = true
       line = lastLine = answer
       try {
-        guarded(() => desk.modelAnswered(answer))
+        guarded(() => {
+          if (answer.firstWordMs !== null) isAnswered()
+          desk.modelAnswered(answer)
+        })
       } catch {
         // Kept for the next look: it is no fault of the proxy's, which goes on.
       }

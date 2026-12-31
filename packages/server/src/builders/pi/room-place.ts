@@ -37,11 +37,13 @@ const NO_ROOM = new Set([
   // From before there were any (contract 1.11.0).
   'ROUTE_NOT_FOUND',
 ])
-/** Whether a refusal of `open` is of rooms for us at all, and not of one that stopped: an administrator's to put right. */
+/** Those that say there are none for us at all, until an administrator puts it right: the next try is no better. */
+const NONE_AT_ALL = new Set([
+  ...['ROOMS_NOT_OFFERED', 'ROOM_WALL_TOO_WEAK', 'ROUTE_NOT_FOUND'],
+  ...['ROOM_IMAGE_MISSING', 'ROOM_IMAGE_NOT_ALLOWED'],
+])
 const isNoneAtAll = (error: unknown): error is PlatformRefusal =>
-  error instanceof PlatformRefusal &&
-  (error.code === 'ROOM_IMAGE_NOT_ALLOWED' ||
-    (NO_ROOM.has(error.code) && error.code !== 'ROOM_NOT_RUNNING'))
+  error instanceof PlatformRefusal && NONE_AT_ALL.has(error.code)
 
 const isGone = (error: unknown) =>
   error instanceof NoRoom ||
@@ -64,11 +66,11 @@ export function roomPlace({
   timing?: Partial<RoomTiming>
 } = {}): (rooms: Rooms) => Place {
   const times = { ...ROOM_TIMING, ...timing }
-  let isNamed = false
-  /** Once for our server, whoever's work meets it: everybody's does, and each tries again every few seconds. */
+  const named = new Set<string>()
+  /** Once for each reason, whoever's work meets it: everybody's does, and each tries again every few seconds. */
   const nameSetting = (code: string) => {
-    if (isNamed) return
-    isNamed = true
+    if (named.has(code)) return
+    named.add(code)
     log(
       `The platform has no room for pi (${code}), so no work of pi’s can begin. Give it rooms (its RUNBOOK, Agents’ rooms), or start our server with MANIFEST_APP_BUILDER=ours, which gives everybody’s next work to our older builder. Work that pi has already goes on waiting for a room.`,
     )

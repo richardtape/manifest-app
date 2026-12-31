@@ -13,7 +13,7 @@ export function handingOver(r: Rounding, cap: Pick<ReturnType<typeof caps>, 'han
   const { deps, builderOf, tell } = r
   const { store, trace, builderNamed } = deps
 
-  /** No model has answered it, and it says that its place holds nothing: either might not know of the other's. */
+  /** Whether a model has answered it: by our trace, or by what it kept itself, since an answer may be lost to our trace. */
   function hasBegun({ run }: Live, { places }: Builder): boolean {
     if (trace.list(run.id).some(({ kind }) => kind === 'model')) return true
     const place = store.getRun(run.id)?.place ?? null

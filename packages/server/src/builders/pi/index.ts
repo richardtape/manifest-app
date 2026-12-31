@@ -79,10 +79,10 @@ export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
     },
     places: {
       unsaved: (its) => whereFrom(its).saving !== null,
-      // Its conversation is kept as pi starts, before it is asked anything.
+      // Not by its conversation, which is kept as pi starts, before it is asked anything.
       begun(its) {
-        const { session, saving } = whereFrom(its)
-        return session !== null || saving !== null
+        const { answered, saving } = whereFrom(its)
+        return answered || saving !== null
       },
       // Which rooms go, and when, is the platform's: so none is left that should have gone.
       sweep: async (keep) =>

@@ -21,6 +21,7 @@ import {
   type H,
   type Options,
 } from '../testing/harness.js'
+import { away, problems, shown, waitsIn } from '../testing/room-waits.js'
 import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
 
 /**
@@ -203,24 +204,72 @@ describe('the model goes once the work has begun', () => {
     expect(h.store.latestRun(id)?.detail).toMatchObject({ waited: null, needs: null })
   })
 
-  it('withdrawn before pi had an answer: they are asked, and Carry on is ours’', async () => {
+  /** The platform narrows the live session where it is, and the room refuses the model that it no longer holds. */
+  const NARROWED: Partial<Options> = {
+    modelsOf: withdrawnAfterOne,
+    narrowed: (n) => (n === 0 ? CAMPUS : undefined),
+  }
+  const REFUSED = new PlatformRefusal('ROOM_MODEL_NOT_HELD', 409)
+  const LINE = new RoomWait({ kind: 'line', place: 2 })
+  const SOON = { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, lineMs: 20 }
+
+  it.each([
+    ['in line for a room', [LINE, REFUSED]],
+    ['between the session’s start and the room', [REFUSED]],
+  ])(
+    'narrowed %s, with nothing made: it is ours’, with nothing to press and no problem',
+    async (_, met) => {
+      const { h, id } = await round(
+        ({ turn }) => {
+          throw met[turn - 1] ?? REFUSED
+        },
+        { ...NARROWED, waits: SOON },
+      )
+      await untilStatus(h, id, 'done')
+      expect(builderOf(h, id)).toBe('ours')
+      expect([changes(h, id).length, campus(h, id).length]).toEqual([1, 1])
+      expect(caps(h).at(-1)).toBe(2)
+      expect(h.store.latestRun(id)?.detail?.waited ?? null).toBeNull()
+      expect(problems(h)).toEqual([])
+      expect(shown(h).filter((one) => ['refused', 'withdrawn'].includes(one))).toEqual([])
+    },
+  )
+
+  it('in line, and ours’ own session cannot be had at first: the line is over once it can', async () => {
+    const { h, id } = await round(
+      ({ turn }) => {
+        throw turn === 1 ? LINE : REFUSED
+      },
+      {
+        ...NARROWED,
+        waits: SOON,
+        // pi's, the one that shows what the app may use, and then ours', which meets an outage.
+        startFails: (n) => (n === 2 ? away() : undefined),
+      },
+    )
+    await untilStatus(h, id, 'done')
+    expect(builderOf(h, id)).toBe('ours')
+    // Nothing can begin while the platform is away; and then it is at work, and says so.
+    expect(shown(h)).toEqual(['working', 'line', 'rooms', 'working', 'done'])
+    expect(waitsIn(h, id)).toHaveLength(2)
+    expect(h.store.latestRun(id)?.detail).toMatchObject({ waited: null, needs: null })
+    expect(problems(h)).toEqual([])
+  })
+
+  it('withdrawn before pi had an answer: it is ours’, with nothing to press', async () => {
     const { h, id } = await round(
       () => {
         throw withdrawn()
       },
       { modelsOf: withdrawnAfterOne, endReason },
     )
-    await untilStatus(h, id, 'needs-you')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'withdrawn' })
-    expect(builderOf(h, id)).toBe('pi')
-    press(h, id)
     await untilStatus(h, id, 'done')
     expect(builderOf(h, id)).toBe('ours')
+    expect(shown(h)).toEqual(['working', 'done'])
     // Never more than ours may spend, though pi's first session had more to give.
     expect(caps(h).at(-1)).toBe(2)
   })
 
-  const REFUSED = new PlatformRefusal('ROOM_MODEL_NOT_HELD', 409)
   it.each([
     ['pi had an answer', false, answers],
     ['pi had begun in its place', true, ({ desk }: Turn) => desk.keepPlace('its')],

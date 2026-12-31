@@ -269,9 +269,9 @@ export function modelSessions(r: Rounding) {
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
       const name = mostCapable(started.models)
-      // A session begun again for work under way (`renewing`) never changes hands unasked: they are asked first, below.
-      const isHanded =
-        name !== undefined && live.renewing === null && toOurs(live, started.models, name)
+      const isHanded = name !== undefined && toOurs(live, started.models, name)
+      // Nothing was made with the model that is gone, so there is nothing to ask them first, as below.
+      if (isHanded) live.renewing = null
       const most = isHanded ? builderOf(live).limits.capUsd : capUsd
       // Its cap is the gateway's to hold, so one that may spend more than ours may cannot serve. Nothing was asked of it.
       if (isHanded && started.capUsd > (d.capLeftUsd ?? most)) {

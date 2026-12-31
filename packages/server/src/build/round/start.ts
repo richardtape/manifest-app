@@ -22,7 +22,7 @@ export function starting(
     rooms: Pick<ReturnType<typeof roomWaits>, 'over'>
   },
 ) {
-  const { deps, source, save, record, call } = r
+  const { deps, source, save, record, call, builderOf } = r
   const { store, releases } = deps
   const { openWatch, servingNow } = parts.signals
   const { start, atWork, refreshCost } = parts.sessions
@@ -66,11 +66,11 @@ export function starting(
     if (project === null)
       return needs({ kind: 'refused', code: 'PROJECT_MISSING' }, 'PROJECT_MISSING')
     live.slug = project.slug
-    const { builder } = live.run
     const early = await start(live)
     if (early !== null) return early
-    // Ours waits for no room: what the page said of one goes now, as when there is a room.
-    if (live.run.builder !== builder && isQuiet(live)) {
+    // The work is now that of one that waits for no room (hand-over.ts): what the page said of one goes, as when there is a
+    // room. Perhaps handed over at an earlier try, whose own session could not be had.
+    if (isQuiet(live) && builderOf(live).inRooms !== true) {
       parts.rooms.over(live, 'other')
       atWork(live)
     }

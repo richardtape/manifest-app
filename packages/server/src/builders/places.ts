@@ -15,8 +15,8 @@ export interface Places {
    */
   unsaved(place: string): boolean
   /**
-   * Whether the builder may have begun its work there, by the same. False only when it is sure that nothing is there: the
-   * work may then go to another builder (build/round/hand-over.ts).
+   * Whether a model has answered the builder there, by the same, so that it may have made something. False: nothing is
+   * there to lose, and the work may go to another builder (build/round/hand-over.ts).
    */
   begun(place: string): boolean
   /**
