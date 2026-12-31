@@ -2074,12 +2074,12 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
   needs a wait of its own. Our store keeps no plan's model, so which one wrote each change was not seen. Closed by W1
   (2026-10-13), no code changed; `ASKING_DEADLINES` (`packages/server/src/app.ts`) stands.
 
-- **Four decisions of Rich's about pi in the platform's rooms** (2026-12-30), which stood in the list below. **Built** on the branch
-  `pi-rooms-after`, for `ours` and pi alike: after an outage of the platform a round goes on by itself, with no press, for a day; after
-  Stop and Carry on, or a restart of our server, a piece of work has what is left of its cap, and a whole one only from the card
-  that names the money; `agent:room` reads *"work in a closed space of its own"* on *Agents*. **Decided, and not built:** apps that may
-  use the on-campus model alone stay with `ours` when pi becomes the default, since pi asks `default-chat-large` and nothing else
-  (`ROOM_MODEL_NOT_HELD`). It is wanted before pi is anybody's but Test Instructor's.
+- **Four decisions of Rich's about pi in the platform's rooms** (2026-12-30), which stood in the list below. **Done**, for `ours`
+  and pi alike: after an outage of the platform a round goes on by itself, with no press, for a day; after Stop and Carry on, or
+  a restart of our server, a piece of work has what is left of its cap, and a whole one only from the card that names the money;
+  `agent:room` reads *"work in a closed space of its own"* on *Agents*. **Decided, for when pi becomes the default:** apps that
+  may use the on-campus model alone stay with `ours`, since pi asks `default-chat-large` and nothing else
+  (`ROOM_MODEL_NOT_HELD`). That is not built yet.
 
 ## Not minors: decisions waiting on Rich
 
