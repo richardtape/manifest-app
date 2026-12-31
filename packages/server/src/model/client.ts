@@ -250,6 +250,17 @@ export type OnModel = (asked: string, fallback: boolean | null) => void
 /** Our usual model, by the platform's name for it. */
 export const CAPABLE_MODEL = 'default-chat-large'
 
+/**
+ * THE MODELS THAT KEEP EVERYTHING AT UBC, the best first: Qwen 27B as UBC hosts it, and then the platform's own, thinking
+ * and not. An app of any level may use them.
+ */
+export const AT_UBC: readonly string[] = [
+  'ubc-qwen-27b',
+  'default-chat-onprem-reasoning',
+  'default-chat-onprem',
+]
+export const isOnCampus = (model: string) => AT_UBC.includes(model)
+
 /** Decision 4: the most capable model a session lists, or none. */
 export function modelFor(listed: string[]): string | undefined {
   return [CAPABLE_MODEL, 'default-chat', 'default-chat-onprem'].find((name) =>

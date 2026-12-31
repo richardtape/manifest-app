@@ -7,7 +7,12 @@ const { place } = testPlace()
 let gateway: Awaited<ReturnType<typeof pretendGateway>>
 beforeAll(async () => {
   gateway = await pretendGateway()
-  await place.up(id, { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false })
+  await place.up(id, {
+    key: KEY,
+    baseUrl: gateway.baseUrl,
+    model: 'default-chat-large',
+    stopped: () => false,
+  })
 }, 60_000)
 afterAll(async () => {
   await place.down(id)

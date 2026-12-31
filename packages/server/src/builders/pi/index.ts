@@ -1,4 +1,4 @@
-import { CAPABLE_MODEL } from '../../model/client.js'
+import { CAPABLE_MODEL, AT_UBC } from '../../model/client.js'
 import type { Builder } from '../builder.js'
 import type { Rooms } from '../rooms.js'
 import { working } from './leg.js'
@@ -40,7 +40,8 @@ export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
     limits: { capUsd: 10, durationMinutes: 240 },
     wantsDetail: false,
     mayAddPackages: true,
-    asksOnly: CAPABLE_MODEL,
+    // Our own proxy lets pi ask the one alone (kit/proxy-models.mjs): a room's door, whichever it was opened for.
+    asks: typeof placeFor === 'function' ? [CAPABLE_MODEL, ...AT_UBC] : [CAPABLE_MODEL],
     inRooms: typeof placeFor === 'function',
     open(job, desk) {
       const { run } = desk

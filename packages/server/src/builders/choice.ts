@@ -30,9 +30,13 @@ export const OURS_FOR_EVERYBODY: BuilderChoice = { everybody: OURS, people: {} }
 const usual = (place: PiPlace, mode: Mode) =>
   mode === 'edge' && place === 'rooms' ? PI : OURS
 
+/** The model a builder asks, of those a session offers: undefined when it can work with none, or has no say in it. */
+export const modelOf = ({ asks }: Builder, offered: string[]): string | undefined =>
+  asks?.find((one) => offered.includes(one))
+
 /** Whether a builder can work with a session that offers these models: ours can with any that we build with. */
-export const canWorkWith = ({ asksOnly }: Builder, offered: string[]): boolean =>
-  asksOnly === undefined || offered.includes(asksOnly)
+export const canWorkWith = (builder: Builder, offered: string[]): boolean =>
+  builder.asks === undefined || modelOf(builder, offered) !== undefined
 
 /** `instructor@example.ca=pi`: an email, and a builder's name. */
 const ENTRY = /^([^\s@=;]+@[^\s@=;]+)\s*=\s*([^\s@=;]+)$/

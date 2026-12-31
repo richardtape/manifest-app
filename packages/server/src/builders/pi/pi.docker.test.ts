@@ -154,7 +154,12 @@ it('the real pi keeps the brief’s prompt in its conversation’s file as we lo
   const has = async (session: string) =>
     (await ran(real, id, 'grep', '-qF', `"${HAS_THE_BRIEF}`, session)).code === 0
   try {
-    await real.up(id, { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false })
+    await real.up(id, {
+      key: KEY,
+      baseUrl: gateway.baseUrl,
+      model: 'default-chat-large',
+      stopped: () => false,
+    })
     const first = piOn()
     const session = await first.session()
     expect(await has(session)).toBe(false)
@@ -218,7 +223,12 @@ it('a command of the real pi that gets nowhere is ended, and pi goes on; any oth
   })
   const ends: string[] = []
   try {
-    await real.up(id, { key: KEY, baseUrl: asks.baseUrl, stopped: () => false })
+    await real.up(id, {
+      key: KEY,
+      baseUrl: asks.baseUrl,
+      model: 'default-chat-large',
+      stopped: () => false,
+    })
     // It ticks as a waiting app does, whose database is asked now and then how it is.
     const server = `require('node:http').createServer().listen(3000); setInterval(() => {}, 100)`
     await real.put(id, [quickly(0.1), { path: 'server.js', bytes: Buffer.from(server) }])

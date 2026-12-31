@@ -7,3 +7,7 @@ packages/server/.data/
 packages/server/.keys/
 # The app benchmark's runs: screenshots and results, never committed.
 .data/
+# Pages that compare the benchmark's runs: made again from the results beside them by one command.
+packages/bench/results/*.html
+# Claude Code's settings of one machine.
+.claude/

@@ -1,10 +1,12 @@
 import {
   ModelError,
+  isOnCampus,
   modelFor as mostCapable,
   refusal,
   type Answered,
 } from '../model/client.js'
 import type { ModelHeard } from '../builders/builder.js'
+import { modelOf } from '../builders/choice.js'
 import { answerEntry, cutShortEntry, heardEntry } from '../runtime/trace.js'
 import { caps } from './cap.js'
 import { SETTLE_MS } from './rounds.js'
@@ -268,7 +270,7 @@ export function modelSessions(r: Rounding) {
       )
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
-      const name = mostCapable(started.models)
+      const name = modelOf(builderOf(live), started.models) ?? mostCapable(started.models)
       const isHanded = name !== undefined && toOurs(live, started.models, name)
       // Nothing was made with the model that is gone, so there is nothing to ask them first, as below.
       if (isHanded) live.renewing = null
@@ -303,7 +305,7 @@ export function modelSessions(r: Rounding) {
       // platform's floor for an app at high or above, UBC's U1) is built on the on-campus model. We
       // carry on with it, and say so once in the conversation.
       if (
-        name === 'default-chat-onprem' &&
+        isOnCampus(name) &&
         !store
           .listMessages(live.conversation.id)
           .some((m) => (m.body as { kind?: string }).kind === 'campus')

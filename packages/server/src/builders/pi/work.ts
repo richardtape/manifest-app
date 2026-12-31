@@ -169,6 +169,8 @@ export function atWork({
     const { session } = where.is
     const pipe = place.run(desk.run, [
       ...PI,
+      // Each time: a conversation begun with another model would go on with that one, which the door now refuses.
+      ...['--model', `manifest/${desk.model.name}`],
       ...(session === null ? [] : ['--session', session]),
     ])
     const pi = talk(pipe, {

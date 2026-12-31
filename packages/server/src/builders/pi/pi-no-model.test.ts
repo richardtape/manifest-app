@@ -11,20 +11,22 @@ import { roomRound } from './pretend-rooms.testing.js'
 
 const LARGE = ['default-chat-large', 'default-embed']
 const CAMPUS = ['default-chat-onprem', 'default-embed']
+/** None that pi asks. */
+const NONE_OF_ITS = ['default-chat', 'default-embed']
 const refused = { proxy: refusal(403, 'key_model_access_denied') }
 const failed = { fail: '403 key_model_access_denied' }
 
-const round = (turn: Parameters<typeof roomRound>[0][number]) =>
+const round = (turn: Parameters<typeof roomRound>[0][number], then = CAMPUS) =>
   roomRound([turn, made()], {
     script: STRAIGHT,
     choice: { everybody: 'pi', people: {} },
-    modelsOf: (n) => (n === 0 ? LARGE : CAMPUS),
-    narrowed: (n) => (n === 0 ? CAMPUS : undefined),
+    modelsOf: (n) => (n === 0 ? LARGE : then),
+    narrowed: (n) => (n === 0 ? then : undefined),
   })
 
 describe('pi’s model is withdrawn', () => {
-  it('at its first question, with its conversation kept already: the work is ours’, with nothing to press', async () => {
-    const { h, id, reaches, its } = await round([refused, failed])
+  it('at its first question, with its conversation kept already, for none that it asks: the work is ours’, with nothing to press', async () => {
+    const { h, id, reaches, its } = await round([refused, failed], NONE_OF_ITS)
     await reaches('done')
     expect(h.store.latestRun(id)).toMatchObject({ builder: 'ours', place: null })
     // pi had started, and was asked once.

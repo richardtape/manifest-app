@@ -790,10 +790,13 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
         tried under gVisor once, for one small app, in the spike of 2026-12-23 and 24; never in the platform's rooms with this code.
       - The builder is written on the run when it begins (store version 17), so a setting changed later never changes it
         part-way. A change to an app that `ours` made is a new piece of work, and so is pi's.
-      - **An app whose model session offers no `default-chat-large` is built by `ours`** (`build/round/hand-over.ts`), with `ours`' cap
-        of 2 USD: the run changes hands as a session starts, and its trace has a `builder` row. So it does by itself when the model
-        goes later, ended or narrowed by the platform, while no model has answered pi: in line for a room, say. Once one has, the
-        work stays pi's: see [`minors.md`](./minors.md), m310.
+      - **pi builds with UBC's own models too** (Rich, 2026-12-30: *"Pi shouldn't be limited to cloud models"*). A builder names the
+        models it can ask, the best first (`Builder.asks`), and a round takes the first that its session offers: for pi
+        `default-chat-large`, then `ubc-qwen-27b` as UBC hosts it, then the platform's own (`AT_UBC`, `model/client.ts`). An app that
+        loses the large model in the middle goes on in the same room and conversation, after the card that asks them. Only a
+        session with none of these goes to `ours` (`build/round/hand-over.ts`), with its cap of 2 USD.
+      - **The platform offers the large model to every app that is being built, whatever its data level**, unless it is started with
+        `MANIFEST_AGENT_BUILDER_MODELS=on-premise`. So that setting is what keeps the building of a sensitive app at UBC.
       - **Whatever these settings are, the platform must be at contract 1.11.0 or later:** every conversation's token asks
         for `agent:room`, and an older platform refuses each of them, so nobody could begin or carry on an app.
       - **Before you change `docker` to `rooms`, or leave the setting out where it was `docker`, clear Docker's containers while still on `docker`:** nothing of ours looks at

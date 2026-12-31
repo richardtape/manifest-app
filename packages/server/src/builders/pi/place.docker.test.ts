@@ -19,7 +19,12 @@ const id = aRun()
 const { place, log } = testPlace()
 let gateway: Awaited<ReturnType<typeof pretendGateway>>
 const up = (key = KEY) =>
-  place.up(id, { key, baseUrl: gateway.baseUrl, stopped: () => false })
+  place.up(id, {
+    key,
+    baseUrl: gateway.baseUrl,
+    model: 'default-chat-large',
+    stopped: () => false,
+  })
 const agent = `mfa-pi-${id}-agent`
 /** What pi's user sees running, but for what keeps the container and this look itself. */
 const running = async () =>
@@ -423,7 +428,12 @@ describe('many legs', () => {
     )
     try {
       log.length = 0
-      const given = { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false }
+      const given = {
+        key: KEY,
+        baseUrl: gateway.baseUrl,
+        model: 'default-chat-large',
+        stopped: () => false,
+      }
       await expect(place.up(run, given)).rejects.toThrow('name')
       expect(log.join(' ')).toContain(name)
       await place.down(run)
@@ -471,7 +481,12 @@ describe('many legs', () => {
 })
 
 describe('Docker’s own words, when it cannot', () => {
-  const given = { key: KEY, baseUrl: 'http://127.0.0.1:9/v1', stopped: () => false }
+  const given = {
+    key: KEY,
+    baseUrl: 'http://127.0.0.1:9/v1',
+    model: 'default-chat-large',
+    stopped: () => false,
+  }
   const wanted = { code: 'MODEL_UNREACHABLE', fallback: null }
 
   it('it is not running', async () => {
@@ -537,7 +552,12 @@ describe('the end of a run', () => {
 it('one from before pi’s conversations had a folder of their own is made anew, and our log says so', async () => {
   const run = aRun()
   const older = testPlace()
-  const given = { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false }
+  const given = {
+    key: KEY,
+    baseUrl: gateway.baseUrl,
+    model: 'default-chat-large',
+    stopped: () => false,
+  }
   try {
     expect(await older.place.up(run, given)).toBe('new')
     await sh(older.place, run, 'echo work > work.js; rm -rf /sessions/* /sessions/.[!.]*')
@@ -559,6 +579,7 @@ it('what another server of ours has is left alone by this one: its containers an
     await other.place.up(run, {
       key: KEY,
       baseUrl: gateway.baseUrl,
+      model: 'default-chat-large',
       stopped: () => false,
     })
     expect((await place.sweep(() => false)).gone).not.toContain(run)

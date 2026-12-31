@@ -11,12 +11,94 @@
           "input": ["text", "image"],
           "inputLimits": {
             "images": {
-              "resize": { "maxWidth": 1568, "maxHeight": 1568, "maxBytes": 524288 }
+              "resize": {
+                "maxWidth": 1568,
+                "maxHeight": 1568,
+                "maxBytes": 524288
+              }
             }
           },
           "contextWindow": 272000,
           "maxTokens": 32768,
-          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        },
+        {
+          "id": "ubc-qwen-27b",
+          "name": "ubc-qwen-27b",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "inputLimits": {
+            "images": {
+              "resize": {
+                "maxWidth": 1568,
+                "maxHeight": 1568,
+                "maxBytes": 524288
+              }
+            }
+          },
+          "contextWindow": 128000,
+          "maxTokens": 16384,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "thinkingLevelMap": {
+            "minimal": "low",
+            "high": "xhigh"
+          }
+        },
+        {
+          "id": "default-chat-onprem-reasoning",
+          "name": "default-chat-onprem-reasoning",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "inputLimits": {
+            "images": {
+              "resize": {
+                "maxWidth": 1568,
+                "maxHeight": 1568,
+                "maxBytes": 524288
+              }
+            }
+          },
+          "contextWindow": 32768,
+          "maxTokens": 8192,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        },
+        {
+          "id": "default-chat-onprem",
+          "name": "default-chat-onprem",
+          "reasoning": false,
+          "input": ["text", "image"],
+          "inputLimits": {
+            "images": {
+              "resize": {
+                "maxWidth": 1568,
+                "maxHeight": 1568,
+                "maxBytes": 524288
+              }
+            }
+          },
+          "contextWindow": 32768,
+          "maxTokens": 8192,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
         }
       ]
     }

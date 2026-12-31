@@ -6,6 +6,7 @@ import { imageOf, KIT_HERE, pretendDocker } from './pretend-docker.testing.js'
 const given = () => ({
   key: ['sk', 'made-up-for-this-test'].join('-'),
   baseUrl: 'http://127.0.0.1:7106/v1',
+  model: 'default-chat-large',
   stopped: () => false,
 })
 const make = (fail?: Parameters<typeof pretendDocker>[0]) => {

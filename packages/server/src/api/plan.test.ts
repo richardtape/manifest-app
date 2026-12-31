@@ -317,7 +317,7 @@ async function setUp(
     builderNamed: (name) =>
       name === 'pi'
         ? pretend(() => ({ kind: 'stopped' }), {
-            is: { name, wantsDetail: false, asksOnly: CAPABLE_MODEL },
+            is: { name, wantsDetail: false, asks: [CAPABLE_MODEL] },
           }).builder
         : builderNamed(name),
     ...(fellBack === undefined ? {} : { fellBack }),
