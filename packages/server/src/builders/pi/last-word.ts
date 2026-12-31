@@ -1,3 +1,4 @@
+import { isPassing, isSessionCode } from '../../build/round/endings.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Desk } from '../builder.js'
@@ -10,11 +11,15 @@ export interface LastWord {
   sayings: Sayings | null
 }
 
-/** Nothing was wrong with the work: the platform, its room or our models were away, or failed at what they were asked. */
+/**
+ * Nothing was wrong with the work: the platform, its room or our models were away, or failed at what they were asked, or
+ * would not have the session. After each of these the round may go on by itself (build/round/endings.ts).
+ */
 const isAway = (error: unknown) =>
   error instanceof RoomWait ||
   error instanceof ModelError ||
-  (error instanceof PlatformRefusal && (error.status === null || error.status >= 500))
+  (error instanceof PlatformRefusal &&
+    (error.status === null || isPassing(error) || isSessionCode(error.code)))
 
 /**
  * WHAT pi SAID LAST, FROM WHEN IT HAS FINISHED UNTIL ITS WORK IS SAVED, through every wait that comes between: it is not

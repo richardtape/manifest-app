@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Instance } from '../../platform/releases.js'
@@ -516,6 +516,43 @@ describe('what the platform’s own restart ended', () => {
     gone = false
     await untilStatus(h, id, 'done')
     expect(h.started).toHaveLength(1)
+  })
+
+  /** The deploy is cut, what it had begun is found starting and then failed, and we look again for its incident. */
+  it('a Stop as we look again for why a draft failed: no try is counted, and nothing is logged', async () => {
+    const logged = vi.spyOn(console, 'error')
+    let reads = 0
+    const { h, id, conversation } = await startedRound({
+      script: STRAIGHT,
+      autoBuild: true,
+      waits: waits({ incidentMs: NEVER }),
+      deploy: () => {
+        throw away()
+      },
+      listInstances: () => [
+        { id: 'instance-cut', releaseId: 'release-1', state: 'starting', serving: false },
+      ],
+      // Written only after we first looked: so the app did fail, and a try would be counted.
+      incidentsOf: () => (++reads === 1 ? [] : ['instance-cut']),
+    })
+    await until(
+      () => h.store.latestRun(id)!.detail?.instanceId === 'instance-cut',
+      () => h.did,
+    )
+    h.emit('instance.failed', { instanceId: 'instance-cut' })
+    await until(
+      () => reads === 1,
+      () => h.did,
+    )
+    h.rounds.stop(conversation)
+    await until(
+      () => !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(viewOf(h, id)?.status).toBe('stopped')
+    expect(h.store.latestRun(id)!.tries).toMatchObject({ draft: 0 })
+    expect(logged).not.toHaveBeenCalled()
+    logged.mockRestore()
   })
 
   describe('a deploy cut before it answered', () => {

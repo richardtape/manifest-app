@@ -107,10 +107,15 @@ export function draftStep(
       d.steps.draft = { note: null, changed: null, exact: null }
       return next(live, 'answers')
     }
-    if (!isAnswered && (await wasCut(live, instanceId))) {
-      d.instanceId = null
-      save(live)
-      return NEXT
+    if (!isAnswered) {
+      const isCut = await wasCut(live, instanceId)
+      // They may press Stop while we look again: no try is theirs then, and the session has gone.
+      if (live.stopped) return STOPPED
+      if (isCut) {
+        d.instanceId = null
+        save(live)
+        return NEXT
+      }
     }
     return draftFailed(live)
   }

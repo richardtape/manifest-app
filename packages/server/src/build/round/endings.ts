@@ -51,10 +51,13 @@ export const isPassing = ({ code, status }: PlatformRefusal | ModelError): boole
   code === 'SOURCE_GIT_FAILED' || status === 429 || (status ?? 0) >= 500
 
 /** `openAgentRoom`'s two for the session it was given: nothing of the app's, and another session may be well. */
+export const isSessionCode = (code: string): boolean =>
+  ['ROOM_SESSION_INVALID', 'ROOM_KEY_MISMATCH'].includes(code)
+
 export const isSessionRefused = (ending: Ending): boolean =>
   ending.kind === 'needs' &&
   ending.needs.kind === 'refused' &&
-  ['ROOM_SESSION_INVALID', 'ROOM_KEY_MISMATCH'].includes(ending.needs.code)
+  isSessionCode(ending.needs.code)
 
 /**
  * OURS, for `openAgentRoom`'s own `FORBIDDEN` (desk-rooms.ts): the conversation's token may open no room, as one from

@@ -28,6 +28,8 @@ async function begun(
   options: Parameters<typeof roomRound>[1] = {},
   /** Told of each program that is to run in the room, by its name: one that it answers ends unseen. */
   meets: (command: string[]) => Promise<void> | undefined = () => undefined,
+  /** Asked at each `open` of a room: what it answers is the platform's refusal of it. */
+  refuses: () => Error | undefined = () => undefined,
 ) {
   const platform = { gone: false }
   const there = () => {
@@ -43,7 +45,12 @@ async function begun(
         closed: cut.then(() => null),
       }
     },
-    open: async (...its) => (there(), real.open(...its)),
+    async open(...its) {
+      there()
+      const refusal = refuses()
+      if (refusal !== undefined) throw refusal
+      return real.open(...its)
+    },
     find: async (...its) => (there(), real.find(...its)),
     runs: async (...its) => (there(), real.runs(...its)),
     put: async (...its) => (there(), real.put(...its)),
@@ -128,15 +135,31 @@ describe('the platform starts again', () => {
 
   describe('its room stopped once pi has finished', () => {
     /** At the first listing of the files: the room stops, or goes with all that was in it. */
-    async function atTheList(how: 'stops' | 'goes', turns: Parameters<typeof begun>[0]) {
+    async function atTheList(
+      how: 'stops' | 'goes',
+      turns: Parameters<typeof begun>[0],
+      /** Of the first `open` after that. */
+      refusal?: Error,
+    ) {
       let isMet = false
+      let unsaid = refusal
       const has: { room?: Awaited<ReturnType<typeof begun>>['room'] } = {}
-      const round = await begun(turns, {}, (command) => {
-        const isList = command.includes('list') && !isMet
-        if (!isList) return undefined
-        isMet = true
-        return has.room![how]()
-      })
+      const round = await begun(
+        turns,
+        {},
+        (command) => {
+          const isList = command.includes('list') && !isMet
+          if (!isList) return undefined
+          isMet = true
+          return has.room![how]()
+        },
+        () => {
+          if (!isMet) return undefined
+          const said = unsaid
+          unsaid = undefined
+          return said
+        },
+      )
       has.room = round.room
       await round.reaches('done')
       expect(isMet).toBe(true)
@@ -159,6 +182,24 @@ describe('the platform starts again', () => {
       expect(h.commits).toHaveLength(1)
       expect(viewOf(h, id)?.steps[0]!.changed).toBe(DONE_WORDS)
     })
+
+    it.each([
+      ['ROOM_SESSION_INVALID', 409, 2],
+      ['ROOM_KEY_MISMATCH', 409, 2],
+      ['RATE_LIMITED', 429, 1],
+      ['SOURCE_GIT_FAILED', 409, 1],
+    ])(
+      'and its opening refused by %s: saved after, with nothing more of pi',
+      async (code, status, sessions) => {
+        const refusal = new PlatformRefusal(code, status)
+        const turns = [made(), made('never')]
+        const { h, its } = await atTheList('stops', turns, refusal)
+        // Another session only where the room would not take the one we had.
+        expect(h.sessionStarts).toHaveLength(sessions)
+        expect(its.prompts()).toHaveLength(1)
+        expect(h.commits).toHaveLength(1)
+      },
+    )
 
     it('and gone with all of the work: pi is asked, from the beginning', async () => {
       const { h, its } = await atTheList('goes', [made('lost'), made('made again')])
