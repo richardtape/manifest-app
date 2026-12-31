@@ -6,6 +6,7 @@ import {
 } from '../model/client.js'
 import type { ModelHeard } from '../builders/builder.js'
 import { answerEntry, cutShortEntry, heardEntry } from '../runtime/trace.js'
+import { caps } from './cap.js'
 import { SETTLE_MS } from './rounds.js'
 import type { Rounding } from './round/context.js'
 import { needs, type Ending } from './round/endings.js'
@@ -33,6 +34,7 @@ export function modelSessions(r: Rounding) {
     call,
   } = r
   const { store, sessions } = deps
+  const { spentBy, keepLeft, leftBefore } = caps(r)
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
   async function refreshCost(live: Live, force = false) {
@@ -202,25 +204,6 @@ export function modelSessions(r: Rounding) {
     return null
   }
 
-  /** What a session has spent; null when it is not said. */
-  async function spentBy(live: Live, id: string): Promise<number | null> {
-    const listed = await sessions.list(live.token, live.projectId)
-    return listed.find((s) => s.id === id)?.spentUsd ?? null
-  }
-
-  /** What is left of a cap, for the next session: null; or, with nothing left, they are asked. */
-  function keepLeft(live: Live, left: number): Ending | null {
-    if (left <= 0)
-      return needs({
-        kind: 'checkpoint',
-        capUsd: live.givenUsd ?? builderOf(live).limits.capUsd,
-        monthLeftUsd: null,
-      })
-    detail(live).capLeftUsd = left
-    store.saveRun(live.run)
-    return null
-  }
-
   /**
    * THE TOKEN THAT A CARRY ON BRINGS. A room takes only a session that the same token started: so for a builder that
    * works in one, the session of another token is ended here, by that token, and nobody waits for it. One that fails has
@@ -235,15 +218,6 @@ export function modelSessions(r: Rounding) {
       void endSession(live)
     }
     live.token = token
-  }
-
-  /** What is left of the session of another token. Not said, the next has a whole cap, as after a restart. */
-  async function leftBefore(live: Live): Promise<Ending | null> {
-    const { before } = live
-    if (before === null) return null
-    const spentUsd = await spentBy(live, before.id).catch(() => null)
-    live.before = null
-    return spentUsd === null ? null : keepLeft(live, before.capUsd - spentUsd)
   }
 
   /** The session a leg works on: the one it has, or another. */
