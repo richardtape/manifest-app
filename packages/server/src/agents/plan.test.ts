@@ -749,7 +749,7 @@ describe('the detail: the long half of the plan, for whoever builds it', () => {
   it('is asked for in every prompt, and never held to the short rows’ length', () => {
     for (const prompt of [PLAN_PROMPT, PLAN_FROM_LIST_PROMPT]) {
       expect(prompt).toContain(
-        'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
+        'In "detail", write the whole plan for the person who will build it: each screen and who sees it; how it looks and feels, with everything they said of it, in full; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
       )
       expect(prompt).toContain('headings of level 3 and below')
       expect(prompt).toContain('Say each of the five short parts in as few words')

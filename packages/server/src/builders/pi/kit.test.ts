@@ -283,6 +283,27 @@ describe('SYSTEM.md', () => {
       ),
     ],
     ['its own checks before it is done', /## Done/],
+    [
+      'that the plainest thing is for what the app does, and never for how it looks',
+      /silent on what the app does, choose the plainest thing[^.]*\. That is never about how it looks/,
+    ],
+    [
+      'that their words on looks are part of what they asked for',
+      /look, feel and movement is part of what they asked for\*\*, as much as any line of the list/,
+    ],
+    ['that the look is decided first, and kept', /Write it in `docs\/look\.md`/],
+    [
+      'that it looks at its pages itself, wide and narrow, mends them and looks again',
+      /take a screenshot and `read` it[^]*1440 by 900 and at 390 by 844[^]*look again: at least twice/,
+    ],
+    [
+      'the floor that holds whatever the look',
+      /easy to read[^]*keyboard[^]*ordinary HTML too[^]*`prefers-reduced-motion`[^]*smooth/,
+    ],
+    [
+      'that it is done only when it looks as they asked',
+      /7\. It looks and feels as they asked\. Go through their words on it one by one/,
+    ],
   ])('says %s', (_, words) => expect(text).toMatch(words))
 
   it('has pi tell nobody at the end that something could not be tried', () => {
@@ -297,6 +318,17 @@ describe('SYSTEM.md', () => {
   it('is we, never I', () => {
     expect(text).toMatch(/\bwe\b/)
     expect(text).not.toMatch(/\bI(?:'m|'ll|'ve)?\b/)
+  })
+
+  it('gives pi no style of ours: no colour, no named look, and nothing that is held back', () => {
+    const part = text.slice(
+      text.indexOf('## How it looks and feels'),
+      text.indexOf('## The app and its blueprint'),
+    )
+    expect(part.length).toBeGreaterThan(1000)
+    expect(part).not.toMatch(
+      /#[0-9a-f]{3,6}\b|\b(?:blue|green|dark|light|serif|minimal|clean|modern|simple|small)\b|ubc-web-components/i,
+    )
   })
 
   it('says nothing against pages/, and leaves where files go to the pack', () => {

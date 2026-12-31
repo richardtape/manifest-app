@@ -65,7 +65,7 @@ const asked = ({ answers }: Job) =>
                 ]
               : [
                   usual.trim() === ''
-                    ? 'They left it to us. Choose the plainest answer that serves the app.'
+                    ? 'They left it to us. Choose what serves the app best.'
                     : `They left it to us, and we go on with this: ${oneLine(usual)}`,
                 ]),
           ]
@@ -78,6 +78,9 @@ const ABOUT: [Story['about'], string][] = [
   ['you', 'What the instructor can do:'],
   ['edges', 'When things do not go to plan:'],
 ]
+/** The list has only what people do: looks have no line in it, and must not be thought to have been dropped. */
+const LOOK_STANDS =
+  'What they wrote on how it looks and feels stands as they wrote it, unless they have asked for another look since: the list need not speak of that.'
 const LIST_IS: Record<Job['kind'], string> = {
   first: 'This is what to build.',
   change: 'This is the whole app, as it is to be after the change.',
@@ -97,7 +100,7 @@ function agreed(job: Job): string[] {
     heading,
     firstWords(job) === null
       ? LIST_IS[kind]
-      : `${LIST_IS[kind]} Where it differs from what they first wrote, the list is right.`,
+      : `${LIST_IS[kind]} Where it differs from what they first wrote on what the app does, the list is right. ${LOOK_STANDS}`,
     ...ABOUT.flatMap(([about, title]) => {
       const lines = list.filter((story) => story.about === about)
       return lines.length === 0

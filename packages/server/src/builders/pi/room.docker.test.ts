@@ -185,3 +185,25 @@ it('a room.json that is not right: no mark, and our log says why, until a right 
   await isMarked()
   expect(await modelsAt()).toMatchObject({ baseUrl: ROOM.agentModels })
 }, 60_000)
+
+it('a page that draws with WebGL is drawn there, so pi sees what it makes', async () => {
+  // As SYSTEM.md has pi start the browser. The middle of the picture is what the page drew: red.
+  const script = `
+    const { chromium } = require('playwright-core')
+    chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--no-sandbox', '--disable-dev-shm-usage'], timeout: 20000 })
+      .then(async (browser) => {
+        const page = await browser.newPage()
+        const drawn = await page.evaluate(() => {
+          const gl = document.createElement('canvas').getContext('webgl2')
+          if (gl === null) return 'nothing'
+          gl.clearColor(1, 0, 0, 1)
+          gl.clear(gl.COLOR_BUFFER_BIT)
+          const pixel = new Uint8Array(4)
+          gl.readPixels(10, 10, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+          return [...pixel].join()
+        })
+        await browser.close()
+        console.log(drawn)
+      })`
+  expect(await inside('node', '-e', script)).toBe('255,0,0,255')
+}, 60_000)

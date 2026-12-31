@@ -168,7 +168,7 @@ const HONEST_WITHOUT_SIGN_IN =
  * short version the instructor reads; `NEVER_PAD` is about them, never this. The change planner's too.
  */
 export const DETAIL_IS = [
-  'In "detail", write the whole plan for the person who will build it: each screen and who sees it; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
+  'In "detail", write the whole plan for the person who will build it: each screen and who sees it; how it looks and feels, with everything they said of it, in full; every rule, with what happens when it is broken; what is kept and for how long; what happens when many people act at once, when something fails, and when somebody comes back later. Leave out nothing they told us, except what they took out. Say which things are your own choice.',
   '"detail" is plain Markdown, and may use headings of level 3 and below. It may name screens, never files or code.',
   'Sign-in cannot be limited to one class, course or section, so "detail" never promises that either.',
   '"detail" is not one of the short parts: write it as long as it needs. Answer it whole every time, in step with the five parts.',

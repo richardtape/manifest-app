@@ -11,7 +11,8 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 
 # fd and ripgrep: pi's `find` and `grep` use them, and would otherwise try to fetch them. nftables: for
 # closed-network, which another container of this image runs. tar: the platform puts files in a room with it.
-RUN apk add --no-cache bash git ripgrep fd curl jq openssl tar chromium font-noto nftables
+# chromium-swiftshader: without it a page that draws with WebGL is blank here, and pi cannot see what it makes.
+RUN apk add --no-cache bash git ripgrep fd curl jq openssl tar chromium chromium-swiftshader font-noto nftables
 
 # From npm itself, with a cache that is thrown away: the platform's mirror keeps what apps are built from.
 RUN npm install -g @earendil-works/pi-coding-agent@1.10.0 playwright-core@1.61.1 \
