@@ -466,6 +466,9 @@ and its E404 mapping decided, `ad6648a0`): **its front-end job, a twelfth minors
 - **F5, executed** ([`plans/2026-09-29-f5-going-live.md`](./plans/2026-09-29-f5-going-live.md)): moments 10–15, Rich's own
   app live on 7100 (*Class check-ins*, 2026-10-01 03:45Z). The platform's truncations have since removed it from 7100.
 - **Open for Rich:**
+  - **pi in the platform's rooms, 2026-12-30** ([`research/2026-12-30-pi-in-rooms-trial.md`](./research/2026-12-30-pi-in-rooms-trial.md)): merge
+    `pi-rooms-api`; pi as the default; work that a restart of the platform stops; the cap after Stop and Carry on; the words for
+    `agent:room` on *Agents*; apps that may use the on-campus model alone. Each is in [`minors.md`](./minors.md)'s *Not minors*, or in the roadmap.
   - **Decided by Rich, 2026-10-03, 14:42–15:16 PDT** (through `manifest-94`; built by `manifest-app-f6`, [`minors.md`](./minors.md)'s
     fifth-round entry): **m69/m76 *"A different email"*** (approved as drafted at ~14:51, a first build's own words at 14:52),
     **m109** and **m119** his words, **m123 *"Re-ask once"***, **m104 (a): FE-54** (~14:48; open until it lands), **FE-53
