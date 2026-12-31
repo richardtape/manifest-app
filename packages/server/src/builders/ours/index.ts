@@ -47,7 +47,8 @@ function working(job: Job, desk: Desk, memory: Memory): Working {
     /** What failed, until a commit lands. */
     let unfixed = report
     /** How many of their words the view being answered showed. */
-    let shown = desk.kept().heard
+    let shown =
+      memory.unfinished.move === null ? desk.kept().heard : memory.unfinished.shown
     let said: { account: string; cannot: string | null } | undefined
 
     const context: RoundContext = {
@@ -112,6 +113,7 @@ function working(job: Job, desk: Desk, memory: Memory): Working {
           stopped: () => desk.stopped(),
           save: ({ moves, last, sameRefusal }) =>
             desk.keep({ moves, last, sameRefusal, heard: shown }, said),
+          unfinished: memory.unfinished,
           trace: { record: (_run, entry) => desk.trace(entry) },
           stopWhen: (state) =>
             (state.sameRefusal?.count ?? 0) >= SAME_REFUSALS
@@ -119,8 +121,11 @@ function working(job: Job, desk: Desk, memory: Memory): Working {
               : null,
         })
       } catch (error) {
-        if (error instanceof PlatformRefusal && error.code === 'SOURCE_CONFLICT')
-          return { kind: 'conflict' }
+        const code = error instanceof PlatformRefusal ? error.code : null
+        // Only while the platform is away is the same move still the right one.
+        if (code === 'PLATFORM_UNAVAILABLE') memory.unfinished.shown = shown
+        else memory.unfinished.move = null
+        if (code === 'SOURCE_CONFLICT') return { kind: 'conflict' }
         throw error
       }
       switch (stop.kind) {

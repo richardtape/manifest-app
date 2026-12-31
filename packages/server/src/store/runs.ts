@@ -75,8 +75,15 @@ export interface RunDetail {
    * ourselves: null once one gives a whole answer. Absent on a run that never waited for one.
    * `reference`: its problem's, while a wait for a room is what is shown. `since` is moved on by as long as such a
    * wait was.
+   * `what`: it is the platform that was away under work, and no model of ours: null once a step is done, or a model
+   * gives a whole answer. `reference` is then its problem's while we are at work again, too.
    */
-  away?: { since: string; tries: number; reference?: string } | null
+  away?: {
+    since: string
+    tries: number
+    reference?: string
+    what?: 'platform'
+  } | null
   /**
    * Since when this round has waited for a room, and which wait it is, as `needs` says it: null once there is a room.
    * Absent on a run that never waited for one.

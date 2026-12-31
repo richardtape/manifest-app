@@ -13,8 +13,8 @@ import type { Rooms } from './rooms.js'
  * the code holds together, builds it, puts it on the draft address, counts the tries, and says
  * everything the person reads. A builder is given a `Job` and a `Desk`, and answers with `Went`.
  *
- * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it
- * waited for, at each try of our own while no model answers or there is no room, and with the new session when the
+ * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it waited for, at each
+ * try of our own while no model answers, the platform is away or there is no room, and with the new session when the
  * platform withdrew the last. In a leg the round calls, in this order:
  * 1. `open`, once, when the leg first comes to the writing (a leg may never come to it);
  * 2. `forget`, only when the app is no longer at the commit you knew;

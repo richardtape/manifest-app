@@ -368,10 +368,15 @@ function needCard(
         </NeedsCard>
       )
     case 'unreachable':
-      // Rich, 2026-12-21: our server tries again by itself, so there is nothing to carry on; only Stop.
+      // Rich, 2026-12-21, and of the platform 2026-12-30: our server tries again by itself, so there is nothing to carry
+      // on; only Stop. Of the platform it is said in the platform's own words.
       if (needs.resumes === true)
         return (
-          <NeedsCard tone="waiting" said={words.paused} reference={reference}>
+          <NeedsCard
+            tone="waiting"
+            said={needs.what === 'model' ? words.paused : said.unreachable.platform}
+            reference={reference}
+          >
             {stopHere(presses)}
           </NeedsCard>
         )

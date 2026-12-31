@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isRoomWait, NO_DETAIL } from '../../api/round-state.js'
-import type { Working } from '../../builders/builder.js'
+import type { Went, Working } from '../../builders/builder.js'
 import type { Model } from '../../model/client.js'
 import type { Guided } from '../../platform/optional.js'
 import type { Sandbox } from '../../platform/releases.js'
@@ -36,7 +36,7 @@ export interface Live {
    * has less. Null before one, and after a restart.
    */
   givenUsd: number | null
-  /** Our own next try, while no model answers, or there is no room. */
+  /** Our own next try, while no model answers, the platform is away, or there is no room. */
   again: ReturnType<typeof setTimeout> | null
   /** A try of our own is under way, and what it waits for has not come: what is shown is still the wait. */
   trying: boolean
@@ -99,6 +99,8 @@ export interface Live {
   } | null
   /** The builder's own, between legs (`Desk.memory`): never stored. */
   memory: unknown
+  /** What its builder said as it was done, until their words are in the plan: it is not asked, and paid, for it again. */
+  written: Extract<Went, { kind: 'done' }> | null
   /** Somebody else changed the app since the builder was last told. */
   moved: boolean
   plan: string
@@ -129,6 +131,13 @@ export const detail = (live: Live): RunDetail => live.run.detail as RunDetail
  */
 export const isQuiet = (live: Live): boolean =>
   live.trying && !live.stopped && isRoomWait(detail(live).needs)
+
+/** A try of ours while the platform is away, which has not answered it yet. */
+export const isOutage = (live: Live): boolean => {
+  const { needs } = detail(live)
+  const isIts = needs?.kind === 'unreachable' && needs.what === 'platform'
+  return live.trying && !live.stopped && isIts
+}
 
 export function liveOf(run: Run, conversation: Conversation, token: string): Live {
   return {
@@ -169,6 +178,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     working: null,
     lent: null,
     memory: undefined,
+    written: null,
     moved: false,
     plan: '',
     stories: null,

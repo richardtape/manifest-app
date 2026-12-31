@@ -177,13 +177,14 @@ export function harness(options: Options, file?: string, store0?: Store) {
     },
     get: async (_token, buildId) => {
       did.push(`getBuild ${buildId}`)
+      options.getBuild?.()
       const build = started.find((b) => b.id === buildId)!
       return {
         ...build,
         status: buildStatus.get(buildId) ?? 'running',
         error:
           buildStatus.get(buildId) === 'failed'
-            ? 'BUILD_FAILED: build failed (exit 1)'
+            ? (options.buildError ?? 'BUILD_FAILED: build failed (exit 1)')
             : null,
       }
     },
@@ -238,14 +239,15 @@ export function harness(options: Options, file?: string, store0?: Store) {
       return { lines: ['proof app listening'], failure: null }
     },
     incidents: async () =>
-      deployed
-        .filter((i) => i.state === 'failed')
-        .map((i, n) => ({
-          ...INCIDENT,
-          id: `incident-${n + 1}`,
-          instanceId: i.id,
-          releaseId: i.releaseId,
-        })),
+      (
+        options.incidentsOf?.() ??
+        deployed.filter((i) => i.state === 'failed').map((i) => i.id)
+      ).map((instanceId, n) => ({
+        ...INCIDENT,
+        id: `incident-${n + 1}`,
+        instanceId,
+        releaseId: 'release-1',
+      })),
     incident: async (_token, _project, environment, incidentId) => {
       did.push(`listIncidents ${environment} ${incidentId}`)
       return options.incident?.(environment, incidentId)

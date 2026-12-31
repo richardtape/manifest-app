@@ -40,19 +40,39 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   const { run } = desk
   const where = remembering(desk)
   const between = betweenThem(desk, where)
-  const levels = levelsOf(place, desk, timing)
+  /** What a leg leaves for the next (`Desk.memory`): `level` is level.ts's own. */
+  const mine = () => (desk.memory() ?? {}) as { level?: unknown; unsaved?: Sayings }
+  const levels = levelsOf(
+    place,
+    {
+      ...{ run, read: desk.read, base: desk.base },
+      memory: () => mine().level,
+      remember: (level) => desk.remember({ ...mine(), level }),
+    },
+    timing,
+  )
   let plan = job.plan
   /** Our commit of their words, straight after pi's last save: what the workspace has yet to take. */
   let joined: { from: string; to: string } | null = null
   let lastDone: string | null = null
-  /** Somebody else changed the app as we saved: what we were about to say of that save. */
-  let unsaved: Sayings | null = null
+  /**
+   * Somebody else changed the app as we saved, or the platform was away for it: what we were about to say of that save. pi
+   * is not asked, and paid, to go on with work that it has done.
+   */
+  let unsaved: Sayings | null = mine().unsaved ?? null
   let brief: Buffer | null = null
   let unheard: (() => void) | null = null
   /** The containers, as we last saw them: an `end` may have stopped them, or may not have ended pi. */
   let containers: 'run' | 'look' | 'unknown' = 'unknown'
   /** The workspace went in the middle of this `go`, with all of its work: nothing goes on before the next. */
   let isLost = false
+
+  /** For the next leg, which is another `working` than this. */
+  function remember(sayings: Sayings | null) {
+    const { level } = mine()
+    if (sayings !== null || mine().unsaved !== undefined)
+      desk.remember({ level, ...(sayings === null ? {} : { unsaved: sayings }) })
+  }
 
   /** Nothing of the work is in there, whatever we remember: neither its conversation nor a save we do not know of. */
   const nothingThere = () => where.set({ session: null, saving: null })
@@ -273,6 +293,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     const saves = savesOf({ desk, where, between, files, ready, doubt, look: pi.look })
     let sayings = unsaved
     unsaved = null
+    remember(null)
 
     for (;;) {
       if (telling !== null) {
@@ -291,7 +312,12 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
         sayings = await sayingsOf(how.last, { kind: job.kind, shown, ask })
         await pi.end()
       }
-      const out = await saves.save(sayings!)
+      const out = await saves.save(sayings!).catch((error: unknown) => {
+        const isAway =
+          error instanceof PlatformRefusal && error.code === 'PLATFORM_UNAVAILABLE'
+        if (isAway) remember(sayings)
+        throw error
+      })
       if (out === 'moved') {
         unsaved = sayings
         return { kind: 'conflict' }

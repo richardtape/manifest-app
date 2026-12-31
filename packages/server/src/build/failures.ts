@@ -19,6 +19,8 @@ export function failures(r: Rounding, parts: { signals: ReturnType<typeof signal
 
   function next(live: Live, step: BuildStep): Outcome {
     live.run.step = step
+    // The platform did all that this step asked: the next time that it is away is another.
+    detail(live).away = null
     save(live)
     return NEXT
   }
@@ -79,7 +81,11 @@ export function failures(r: Rounding, parts: { signals: ReturnType<typeof signal
     forLead: string[],
   ): Promise<Outcome> {
     const d = detail(live)
-    live.run.tries[what] = (live.run.tries[what] ?? 0) + 1
+    const tries = (live.run.tries[what] ?? 0) + 1
+    // Read before it is counted: were the platform away for it after, our next try would count, and explain, the same
+    // failure again.
+    const servingBefore = tries >= TRIES && (await servingNow(live))
+    live.run.tries[what] = tries
     const explained = await explain(live, what, words)
     d.steps[what] = { note: explained?.note ?? null, changed: null, exact: words }
     if (explained !== null)
@@ -99,9 +105,9 @@ export function failures(r: Rounding, parts: { signals: ReturnType<typeof signal
     ]
     save(live)
     if (live.stopped) return STOPPED
-    if ((live.run.tries[what] ?? 0) >= TRIES)
+    if (tries >= TRIES)
       return needs(
-        { kind: 'tries', step: what, servingBefore: await servingNow(live) },
+        { kind: 'tries', step: what, servingBefore },
         what === 'build' ? 'BUILD_FAILED' : 'DRAFT_FAILED',
       )
     const report = [

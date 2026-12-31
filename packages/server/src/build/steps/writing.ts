@@ -45,12 +45,12 @@ export function writingStep(
       if (live.stopped) return STOPPED
       if (live.moved) {
         live.moved = false
+        live.written = null
         live.working.forget()
       }
-      const went = await live.working.go({
-        report: d.unfixed ?? null,
-        failures: d.failures,
-      })
+      const went =
+        live.written ??
+        (await live.working.go({ report: d.unfixed ?? null, failures: d.failures }))
       switch (went.kind) {
         case 'done':
           // Done after Stop: its words are not said, and theirs are not added to the plan.
@@ -60,7 +60,9 @@ export function writingStep(
           said(live, went)
           d.heard = heardOf(store, live, went.heard)
           d.failures = []
+          live.written = went
           await noteTheirWords(live, live.working)
+          live.written = null
           return next(live, 'holds')
         case 'waiting':
           return { kind: 'paused' }

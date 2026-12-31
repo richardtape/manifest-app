@@ -93,6 +93,9 @@ export function modelSessions(r: Rounding) {
     live.trying = false
     live.logged.clear()
     const d = detail(live)
+    // Away again before anything was done is the same absence, and the same problem.
+    if (d.away != null && d.reference !== null)
+      d.away = { ...d.away, reference: d.reference }
     d.needs = null
     d.reference = null
     live.run.status = 'working'
@@ -189,9 +192,10 @@ export function modelSessions(r: Rounding) {
       if (pressed) return null
       throw error
     })
-    // Not said is not nothing: a wait goes on, and the next try asks again.
+    // Not said is not nothing: a wait goes on, and the next try asks again. With no wait on it is theirs to carry on, for
+    // the platform is there, and may never say it.
     if (spentUsd === null && !pressed)
-      return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
+      return needs({ kind: 'unreachable', what: 'platform' }, 'SESSION_SPEND_UNSAID')
     const early = spentUsd === null ? null : keepLeft(live, old.capUsd - spentUsd)
     if (early !== null) return early
     await endSession(live)

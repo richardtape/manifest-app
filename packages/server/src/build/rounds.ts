@@ -1,6 +1,6 @@
 import type { Hub } from '../api/events.js'
 import type { Work } from '../api/work.js'
-import { AGAIN_MS, AWAY_MS } from '../model/again.js'
+import { AGAIN_MS, AWAY_MS, SOON_MS } from '../model/again.js'
 import type { Builder } from '../builders/builder.js'
 import type { BuilderChoice } from '../builders/choice.js'
 import type { Answered, Model, OnModel } from '../model/client.js'
@@ -110,7 +110,8 @@ export interface RoundDeps {
   /**
    * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
    * stalled answer's spend (`SETTLE_MS`); how long before each try of our own while no model answers
-   * (the last again and again), and how long we go on trying; how long before each try in line for a room
+   * (the last again and again), the sooner ones that come first while the platform is away, and how long we go on
+   * trying in either; how long before each try in line for a room
    * (`LINE_MS`), and how long a fault that passes may be all we meet (`FAULT_MS`); a test shortens them.
    */
   waits?: {
@@ -119,6 +120,7 @@ export interface RoundDeps {
     draftMs: number
     settleMs?: number
     againMs?: number[]
+    soonMs?: number[]
     awayMs?: number
     lineMs?: number
     faultMs?: number
@@ -147,6 +149,7 @@ export const WAITS: NonNullable<RoundDeps['waits']> = {
   draftMs: 5 * 60_000,
   settleMs: SETTLE_MS,
   againMs: AGAIN_MS,
+  soonMs: SOON_MS,
   awayMs: AWAY_MS,
   lineMs: LINE_MS,
   faultMs: FAULT_MS,

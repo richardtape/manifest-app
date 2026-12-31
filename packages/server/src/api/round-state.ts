@@ -103,7 +103,7 @@ function stateOf(run: Run, key: BuildStep): RoundView['steps'][number]['state'] 
   if (here < at) return 'done'
   if (here > at) return 'next'
   if (run.status === 'stopped') return 'next'
-  // Waiting for our models, or for a room, which we try again ourselves: still, and nothing is stuck.
+  // Waiting for our models, for the platform or for a room, which we try again ourselves: still, and nothing is stuck.
   const needs = run.detail?.needs
   const isOurs =
     isRoomWait(needs) || (needs?.kind === 'unreachable' && needs.resumes === true)

@@ -230,22 +230,28 @@ describe('a wait for a room is no sign of a model, nor of the platform', () => {
     expect(h.store.latestRun(id)?.detail).toMatchObject({ away: { tries: 1 } })
   })
 
-  it.each([
-    ['says nothing', () => new ModelError('MODEL_STALLED', null, null), 'stalled'],
-    ['is there, and the platform is not', away, 'unreachable'],
-  ])(
-    'in line, then a room, then a model that %s: theirs to carry on, as on a first try',
-    async (_, fault, kind) => {
-      const { h, id, needs, opens } = await begun([waiting, 'room'], { work: [fault()] })
-      await needs(kind)
-      expect(viewOf(h, id)?.needs).not.toHaveProperty('resumes')
-      if (kind === 'unreachable')
-        expect(viewOf(h, id)?.needs).toEqual({ kind, what: 'platform' })
-      expect(problems(h)).toHaveLength(1)
-      await pause(WHILE)
-      expect(opens).toHaveLength(2)
-    },
-  )
+  it('in line, then a room, then a model that says nothing: theirs to carry on, as on a first try', async () => {
+    const { h, id, needs, opens } = await begun([waiting, 'room'], {
+      work: [new ModelError('MODEL_STALLED', null, null)],
+    })
+    await needs('stalled')
+    expect(viewOf(h, id)?.needs).not.toHaveProperty('resumes')
+    expect(problems(h)).toHaveLength(1)
+    await pause(WHILE)
+    expect(opens).toHaveLength(2)
+  })
+
+  it('in line, then a room, then the platform away under the work: the wait for the platform, and it goes on', async () => {
+    const { h, id } = await begun([waiting, 'room'], {
+      work: [away()],
+      waits: { ...QUICK, soonMs: [5] },
+    })
+    await untilStatus(h, id, 'done')
+    expect(shown(h)).toEqual([
+      ...['working', 'line', 'working', 'unreachable', 'working', 'done'],
+    ])
+    expect(problems(h)).toHaveLength(1)
+  })
 
   it.each(['as the app is read', 'as a room is asked for'])(
     'in line, then the platform away %s, once: it is in line still, and nothing is said',
@@ -361,12 +367,15 @@ describe('a wait for a room is no sign of a model, nor of the platform', () => {
     expect(h.trees()).toBeLessThan(12)
   })
 
-  it('the platform away before there was any wait: theirs to carry on, as ever', async () => {
-    const { h, id, needs, opens } = await begun([away()])
-    await needs('unreachable')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'platform' })
-    await pause(WHILE)
-    expect(opens).toHaveLength(1)
+  it('the platform away before there was any wait for a room: the wait for the platform, which gives way to a line', async () => {
+    const { h, id } = await begun([away(), away(), waiting, 'room'], {
+      waits: { ...QUICK, soonMs: [5, 5] },
+    })
+    await untilStatus(h, id, 'done')
+    expect(shown(h).slice(-5)).toEqual([
+      ...['unreachable', 'working', 'line', 'working', 'done'],
+    ])
+    expect(problems(h)).toHaveLength(1)
   })
 
   it('a model that is away, then in line, then away again: one wait for the model, one problem', async () => {

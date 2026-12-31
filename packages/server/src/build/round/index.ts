@@ -24,7 +24,7 @@ import {
   type Outcome,
 } from './endings.js'
 import { jobs } from './job.js'
-import { detail, liveOf, newRun, type Live } from './live.js'
+import { detail, isOutage, liveOf, newRun, type Live } from './live.js'
 import { pieces } from './piece.js'
 import { restarts } from './restart.js'
 import { roomWaits } from './room-waits.js'
@@ -41,7 +41,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, renew, takeToken, end: endSession } = modelled
+  const { working, atWork, renew, takeToken, end: endSession } = modelled
   const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
@@ -83,6 +83,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (early !== null) return early
     // Every step but the pages goes on with no model: the wait was for the session's start.
     if (live.run.step !== 'pages') working(live)
+    // Nor is a model needed to see that the platform is back.
+    else if (isOutage(live)) atWork(live)
     try {
       for (;;) {
         if (live.stopped) return STOPPED
@@ -119,7 +121,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
     live.askedAt = deps.now().getTime()
     live.answered = false
     live.trying = trying
-    live.unanswered = trying && detail(live).away != null
+    const { away } = detail(live)
+    live.unanswered = trying && away != null && away.what === undefined
     // A try of our own changes nothing they read until what it waits for has come (`working`, `hasRoom`).
     if (trying) live.pressed = false
     else {

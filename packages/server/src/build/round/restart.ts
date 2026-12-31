@@ -20,7 +20,7 @@ export function restarts(
       store.saveRun({ ...run, status: 'interrupted', detail })
       store.setState(run.conversationId, 'building')
     }
-    // Waiting for our models, or for a room, and we were to carry on by ourselves: we hold no token now, so nothing is
+    // Waiting for our models, for the platform or for a room, and we were to carry on by ourselves: we hold no token now, so nothing is
     // promised. As a refused token's: a page that watched it hands one over and carries on, with no
     // press (building.tsx); one opened later offers Carry on, with nothing of ours to report.
     for (const run of store.runsIn(['needs-you'])) {
