@@ -26,6 +26,11 @@ export interface RunState {
   sameRefusal: { reason: string; count: number } | null
 }
 
+/** The move that is being carried out, for whoever may have to begin again: paid for, so it is not asked for twice. */
+export interface Unfinished {
+  move: Moves | null
+}
+
 export interface RunOptions<Ctx, In> {
   /** Its answer is `movesOf(tools)`: one move, wrapped (Decision 1). */
   agent: AgentDef<In, Moves>
@@ -43,6 +48,8 @@ export interface RunOptions<Ctx, In> {
   /** After every move. */
   save: (state: RunState) => void
   trace: Pick<Trace, 'record'>
+  /** A move left in it is carried out first. One that throws stays in it: the caller says whether it is to be. */
+  unfinished?: Unfinished
   /**
    * A stop condition of the caller's (Vercel's `stopWhen`), checked after each save: the round's
    * third same refusal (Decision 7). A move's own stop wins over it.
@@ -77,6 +84,7 @@ function sameRefusal(
 export async function run<Ctx, In>(options: RunOptions<Ctx, In>): Promise<Stop> {
   const { agent, tools, context, view, model, maxMoves, stopped, save, trace, stopWhen } =
     options
+  const unfinished = options.unfinished ?? { move: null }
   let state = options.state
   for (;;) {
     if (stopped()) return { kind: 'stopped' }
@@ -84,11 +92,12 @@ export async function run<Ctx, In>(options: RunOptions<Ctx, In>): Promise<Stop> 
 
     let answer: Moves
     try {
-      answer = await askAgent(agent, model, view(state))
+      answer = unfinished.move ?? (await askAgent(agent, model, view(state)))
     } catch (error) {
       if (error instanceof ModelError) return { kind: 'refused', error }
       throw error
     }
+    unfinished.move = answer
     // Stop pressed while the model thought: what it answered is never done.
     if (stopped()) return { kind: 'stopped' }
 
@@ -117,6 +126,7 @@ export async function run<Ctx, In>(options: RunOptions<Ctx, In>): Promise<Stop> 
       })
     }
 
+    unfinished.move = null
     state = {
       ...state,
       moves: state.moves + 1,

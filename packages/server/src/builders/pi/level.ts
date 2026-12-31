@@ -33,7 +33,7 @@ export function levelIn(text: string): Level {
 }
 
 /**
- * What this leaves for the next leg (`Desk.memory`, which nothing else of pi's uses): the level of the app at a commit,
+ * What this leaves for the next leg (its part of `Desk.memory`, which last-word.ts keeps): the level of the app at a commit,
  * so that it is not read again; or that it could not be read, and our log has that already.
  */
 interface Before {

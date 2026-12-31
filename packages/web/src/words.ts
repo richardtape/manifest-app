@@ -1838,7 +1838,7 @@ export const words = {
    */
   agents: {
     title: (app: string) => `Agents with access to ${app}`,
-    /** What a token may do: the eleven a person may mint, in the platform's order. */
+    /** What a token may do: the eleven a person may mint, in the platform's order; and one that is ours alone. */
     capabilities: {
       'project:read': 'read the app',
       'project:write': 'change its settings',
@@ -1851,6 +1851,8 @@ export const words = {
       'release:deploy': 'put a version on the draft or trying-out address',
       'launch:draft': 'draft its launch records',
       'approval:request': "ask for a Manifest administrator's sign-off",
+      /** Rich's (2026-12-30), word for word. Nobody is offered it (`MINTABLE`): read only on a token of ours that our store has lost. */
+      'agent:room': 'work in a closed space of its own',
     } as Record<string, string>,
     ours: {
       /** Ours: the section's heading. */

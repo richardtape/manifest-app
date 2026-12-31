@@ -676,6 +676,13 @@ const CARDS: [
     [[words.building.stopHere, 'stop', ['c-1']]],
   ],
   [
+    'Manifest unreachable, and we carry on by ourselves (Rich, 2026-12-30): only Stop here',
+    { kind: 'unreachable', what: 'platform', resumes: true },
+    "We can't reach Manifest just now. Nothing is lost.",
+    true,
+    [[words.building.stopHere, 'stop', ['c-1']]],
+  ],
+  [
     'in line for a room, and we start by ourselves (Rich, 2026-12-30): only Stop here',
     { kind: 'line', place: 2 },
     "We're building a few other apps just now. Yours is in line, and will start by itself.",
@@ -809,6 +816,27 @@ describe('neither model reached (Rich, 2026-12-21)', () => {
     s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
     await waitFor(() => expect(s.called('build')).toEqual([['c-1']]))
     expect(s.called('mintToken')).toHaveLength(1)
+  })
+})
+
+describe('Manifest not reached, and we go on by ourselves (Rich, 2026-12-30)', () => {
+  it('is a wait on Manifest, never on a model, with no Carry on; and the open page renews a token that our restart forgot', async () => {
+    const s = stage()
+    await open(s)
+    s.state(
+      round({
+        status: 'needs-you',
+        needs: { kind: 'unreachable', what: 'platform', resumes: true },
+        reference: '0000-0C01',
+      }),
+    )
+    expect(screen.getByText(words.building.chip.waitingOn.platform)).toBeTruthy()
+    expect(screen.getByText(words.building.needs.unreachable.platform)).toBeTruthy()
+    expect(screen.queryByText(words.paused)).toBeNull()
+    noButton(words.building.carryOn)
+    expect(machineryIn(document.body.textContent ?? '')).toEqual([])
+    s.state(round({ status: 'needs-you', needs: { kind: 'token' } }))
+    await waitFor(() => expect(s.called('build')).toEqual([['c-1']]))
   })
 })
 

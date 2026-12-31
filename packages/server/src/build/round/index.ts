@@ -24,7 +24,7 @@ import {
   type Outcome,
 } from './endings.js'
 import { jobs } from './job.js'
-import { detail, liveOf, newRun, type Live } from './live.js'
+import { detail, isOutage, liveOf, newRun, type Live } from './live.js'
 import { pieces } from './piece.js'
 import { restarts } from './restart.js'
 import { roomWaits } from './room-waits.js'
@@ -41,7 +41,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, renew, takeToken, end: endSession } = modelled
+  const { working, atWork, renew, takeToken, anew, end: endSession } = modelled
   const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
@@ -83,6 +83,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
     if (early !== null) return early
     // Every step but the pages goes on with no model: the wait was for the session's start.
     if (live.run.step !== 'pages') working(live)
+    // Nor is a model needed to see that the platform is back.
+    else if (isOutage(live)) atWork(live)
     try {
       for (;;) {
         if (live.stopped) return STOPPED
@@ -118,8 +120,10 @@ export function createRounds(deps: RoundDeps): Rounds & {
     live.running = true
     live.askedAt = deps.now().getTime()
     live.answered = false
+    live.isSaveLost = false
     live.trying = trying
-    live.unanswered = trying && detail(live).away != null
+    const { away } = detail(live)
+    live.unanswered = trying && away != null && away.what === undefined
     // A try of our own changes nothing they read until what it waits for has come (`working`, `hasRoom`).
     if (trying) live.pressed = false
     else {
@@ -195,11 +199,14 @@ export function createRounds(deps: RoundDeps): Rounds & {
       }
       if (live.running) return
       const d = detail(live)
+      // Whether the card that they pressed named the money. Stopped there, or interrupted, the page does not.
+      const wasAsked = live.run.status === 'needs-you' && d.needs?.kind === 'checkpoint'
       closeWatch(live)
       takeToken(live, token)
       live.stopped = false
       live.refused = false
       live.renewed = false
+      live.savesLost = 0
       live.pressed = true
       live.roomless = 0
       rooms.over(live, 'other')
@@ -234,6 +241,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         case 'withdrawn':
           // Its cap is used, or the platform ended it: the next is started because they said so.
           void endSession(live)
+          if (wasAsked) anew(live)
           break
       }
       d.needs = null

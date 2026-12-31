@@ -276,7 +276,8 @@ describe('a save whose answer was lost', () => {
     await reaches('done')
     expect(h.attempts).toHaveLength(2)
     expect(h.attempts[1]!.changes).toHaveLength(1)
-    expect(its.prompts()).toHaveLength(2)
+    // What it had made and said is kept: it is asked for no more.
+    expect(its.prompts()).toHaveLength(1)
   })
 })
 
@@ -431,6 +432,9 @@ describe('a save whose answer was lost, and that is not learned of at once', () 
       },
     )
     await round.reaches('needs-you', 'unreachable')
+    // Forgotten at a Stop, what pi said of it is asked for again: so pi may change it once more.
+    round.stop()
+    await round.reaches('stopped')
     round.carryOn()
     await round.reaches('done')
     expect(round.its.prompts()[2]).toContain('there is nothing to save')

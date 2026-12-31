@@ -1,6 +1,6 @@
 import type { Hub } from '../api/events.js'
 import type { Work } from '../api/work.js'
-import { AGAIN_MS, AWAY_MS } from '../model/again.js'
+import { AGAIN_MS, AWAY_MS, SOON_MS } from '../model/again.js'
 import type { Builder } from '../builders/builder.js'
 import type { BuilderChoice } from '../builders/choice.js'
 import type { Answered, Model, OnModel } from '../model/client.js'
@@ -110,8 +110,11 @@ export interface RoundDeps {
   /**
    * The build's and the instance's waits (`WAITS`), and how long the gateway takes to settle a
    * stalled answer's spend (`SETTLE_MS`); how long before each try of our own while no model answers
-   * (the last again and again), and how long we go on trying; how long before each try in line for a room
-   * (`LINE_MS`), and how long a fault that passes may be all we meet (`FAULT_MS`); a test shortens them.
+   * (the last again and again), the sooner ones that come first while the platform is away, and how long we go on
+   * trying in either; how long before each try in line for a room
+   * (`LINE_MS`), and how long a fault that passes may be all we meet (`FAULT_MS`); how long the end of a session waits, at a
+   * Stop, to hear what it spent (`SPENT_MS`); and before a start that left no incident is taken for one that was cut
+   * (`INCIDENT_MS`); a test shortens them.
    */
   waits?: {
     pollMs: number
@@ -119,9 +122,12 @@ export interface RoundDeps {
     draftMs: number
     settleMs?: number
     againMs?: number[]
+    soonMs?: number[]
     awayMs?: number
     lineMs?: number
     faultMs?: number
+    spentMs?: number
+    incidentMs?: number
   }
 }
 
@@ -131,6 +137,10 @@ export const SETTLE_MS = 60_000
 /** Between two askings in line for a room, and how long the platform keeps a place that nobody asks about. */
 export const LINE_MS = 5_000
 export const PLACE_MS = 30_000
+/** The page has been told by then, and the session may go on spending until it ends. */
+export const SPENT_MS = 2_000
+/** The platform says that an app did not start, and only then reads its log and writes the incident. */
+export const INCIDENT_MS = 5_000
 /** For how long a fault of the platform's that passes, and nothing else, may be what our tries meet before we say so. */
 export const FAULT_MS = 60 * 60_000
 
@@ -147,7 +157,10 @@ export const WAITS: NonNullable<RoundDeps['waits']> = {
   draftMs: 5 * 60_000,
   settleMs: SETTLE_MS,
   againMs: AGAIN_MS,
+  soonMs: SOON_MS,
   awayMs: AWAY_MS,
   lineMs: LINE_MS,
   faultMs: FAULT_MS,
+  spentMs: SPENT_MS,
+  incidentMs: INCIDENT_MS,
 }

@@ -7,7 +7,7 @@ import { FAULT_MS, LINE_MS, PLACE_MS } from '../rounds.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import type { NeedsThem } from './endings.js'
-import { detail, isQuiet, type Live } from './live.js'
+import { detail, isOutage, isQuiet, type Live } from './live.js'
 import type { signals } from './signals.js'
 
 type Ended = Extract<TraceEntry, { kind: 'wait' }>['ended']
@@ -85,12 +85,16 @@ export function roomWaits(
   }
 
   /**
-   * Whether a leg ended in a fault that ends no wait: one that passes, at a try of ours, in a wait for a room or for our
-   * models. Not for ever: one that is all we were answered for an hour is ours to mend, so they are told of it. Asked once
-   * as each leg ends, since any other end begins the hour anew. Only for a builder that works in rooms: any other is refused.
+   * Whether a leg ended in a fault that ends no wait: one that passes, at a try of ours, in a wait for a room, for our
+   * models, or for a platform that may have only just begun again. Not for ever: one that is all we were answered for an hour is ours to mend, so they are told of it. Asked once
+   * as each leg ends, since any other end begins the hour anew. In a wait for our models, only for a builder that works in
+   * rooms: any other is refused.
    */
   function passes(live: Live, { code, passing }: NeedsThem): boolean {
-    const isTry = isQuiet(live) || (live.unanswered && builderOf(live).inRooms === true)
+    const isTry =
+      isQuiet(live) ||
+      isOutage(live) ||
+      (live.unanswered && builderOf(live).inRooms === true)
     if (!passing || code === null || !isTry) {
       live.fault = null
       return false
@@ -108,7 +112,7 @@ export function roomWaits(
   /**
    * Which of the two waits a leg ended in; null for neither. At a try for a room, the platform away, or a fault that
    * passes, is no other thing to tell them: we are in line still, or else cannot start just now, and go on trying. Our
-   * models away is another, with a wait of its own (`isAway`, ending.ts), but not while the place may still be ours.
+   * models away is another, with a wait of its own (`awayIs`, ending.ts), but not while the place may still be ours.
    */
   function waitOf(
     live: Live,

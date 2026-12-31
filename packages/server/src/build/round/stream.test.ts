@@ -161,7 +161,7 @@ describe('the stream (Decision 15; Review Focus 5)', () => {
     expect(viewOf(h, id)?.needs).toEqual({ kind: 'token' })
   })
 
-  it('the platform unreachable: needs you, waiting on someone, with a reference', async () => {
+  it('the platform unreachable: a wait of ours, with a reference (outage.test.ts)', async () => {
     const { h, id } = await startedRound({
       script: STRAIGHT,
       tree: () => {
@@ -169,7 +169,9 @@ describe('the stream (Decision 15; Review Focus 5)', () => {
       },
     })
     await untilStatus(h, id, 'needs-you')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'platform' })
+    expect(viewOf(h, id)?.needs).toEqual({
+      ...{ kind: 'unreachable', what: 'platform', resumes: true },
+    })
     expect(viewOf(h, id)?.reference).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/)
   })
 })

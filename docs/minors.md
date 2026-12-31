@@ -2074,6 +2074,13 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
   needs a wait of its own. Our store keeps no plan's model, so which one wrote each change was not seen. Closed by W1
   (2026-10-13), no code changed; `ASKING_DEADLINES` (`packages/server/src/app.ts`) stands.
 
+- **Four decisions of Rich's about pi in the platform's rooms** (2026-12-30), which stood in the list below. **Done**, for `ours`
+  and pi alike: after an outage of the platform a round goes on by itself, with no press, for a day; after Stop and Carry on, or
+  a restart of our server, a piece of work has what is left of its cap, and a whole one only from the card that names the money;
+  `agent:room` reads *"work in a closed space of its own"* on *Agents*. **Decided, for when pi becomes the default:** apps that
+  may use the on-campus model alone stay with `ours`, since pi asks `default-chat-large` and nothing else
+  (`ROOM_MODEL_NOT_HELD`). That is not built yet.
+
 ## Not minors: decisions waiting on Rich
 
 - **A faculty member reads *slug*.** The platform's `SLUG_TAKEN` reason (*"'x' is already a project's slug."*) is shown
@@ -2083,15 +2090,5 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
 - **F5 sitting 6's decisions, for his review**: the dry run's row as *needs you*, its words, FE-34's *"didn't come
   out"*, 5b built ahead (the first half's list); the capable model's view of 120,000, the blocking-not-built row's words,
   the intake's audience ceilings, *"A dry run is already running…"* (the second half's). ORIENTATION's *Open for Rich*.
-- **pi in the platform's rooms, two decisions** (2026-12-30, its trial on 7100). (1) **A short absence of the platform in the
-  middle of a build stops the work until somebody presses *Carry on***, though the page has said *"You can leave: it keeps
-  going"*. As written (`api/progress.ts`), and older than the rooms; but a restart of the platform now stops every piece of
-  pi's work. Recommended: go on by ourselves, as we do when no model answers. (2) **Stop and then Carry on gives a piece of work
-  a whole new cap** (10 USD for pi, 2 for `ours`), and nobody is told; so it was before. Recommended: what is left of the
-  first, and a whole one only when the page has asked.
-- **Apps that may use the on-campus model alone.** pi asks `default-chat-large` and nothing else, so a room refuses such an app's
-  work (`ROOM_MODEL_NOT_HELD`). Before pi is everybody's: keep those apps with `ours`, as recommended, or wait for pi to use another model.
-- **Words for `agent:room` on *Agents*.** A token of ours that our store has lost is drawn with the raw name. Proposed: *"work in
-  a closed space of its own"*.
 - **The ready page says the version twice** (the card's sentence and *"What goes live is…"*), both the walk-through's
   words. F5's sitting 5 entry, its decided item 12.
