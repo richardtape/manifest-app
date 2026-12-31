@@ -44,6 +44,24 @@ Three sets of three, by the real pi in the platform's closed rooms. 6.46 USD in 
 - Our components were used in all nine; `ubc-app` in six.
 - The prompts, pages, times and runner are in `.superpowers/sdd/three-designs-trial/`, which git ignores. The prompts are the ones to start from.
 
+## The test build, 2026-12-31
+
+One app through the product itself, *Equipment room bookings*, with the drawing done by hand between the plan and the build. Rich chose as the instructor would. About 4.95 USD.
+
+| | | USD |
+|---|---|---|
+| Three mock-ups, three pages each | the first after 5 min 34 s, all after 6 min 17 s | 2.08 |
+| The page before you sign in, plain and then bold | 2 min 43 s; 4 min 46 s | 1.02 |
+| The build, from Yes to the draft address | 12 min 48 s, at the first try | 1.81 |
+
+- **The built app is the mock-up, working,** at laptop and phone size: the same layout, words, panels and messages, and the drawing before sign-in with its movement. Drift was the largest risk here, and in this one build there was next to none.
+- **What no mock-up showed was designed to match:** adding an item, repairs, and every page while it is empty.
+- What pi was given: the pages' sources and pictures, and a page of instructions, in `/job/design`. It heard of the choice in its first prompt.
+- **A mock-up changed the plan:** the page before sign-in was Rich's, on seeing them. That nobody could add a camera was found by reading the list, and not by looking.
+- **The plan took 30 seconds,** so it hides little of the wait.
+- The same description gave much the same three ideas as in the trial.
+- Not tried: a student's own view, which needs another sign-in; and anything overdue, which needs a day to pass.
+
 ## Approaches
 
 | | | |
@@ -182,7 +200,7 @@ Tables and columns, names of routes and errors, how pages are stored, the prompt
 
 ## Risks
 
-- **The built app drifts from the mock-up.** Nobody has tried that step yet. It is what step 7 is for, and it could be tried earlier with one build by hand, about 3 USD.
+- **The built app drifts from the mock-up.** Not in the one test build, whose design was the most orderly of the three. A bolder one is still to be tried: step 7.
 - **Three good ones from one run each may be luck.** Step 7 shows six more.
 - **A room for nine minutes for every new app.** With two rooms on this laptop, a busy hour means a line.
 - **Two walls around a stranger's page are still ours to get wrong.** Those tests come before any screen shows one.
