@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createVite } from 'vite'
 import { buildServer } from './app.js'
 import { placeKeeper } from './build/places.js'
-import { whereSaid } from './builders/choice.js'
+import { builderSaid } from './builders/choice.js'
 import { buildersOf } from './builders/index.js'
 import { readConfig } from './config.js'
 import { createHub } from './api/events.js'
@@ -108,8 +108,7 @@ try {
 console.log(
   `manifest-app (${config.mode}) on http://127.0.0.1:${config.port}, asking ${config.platformOrigin}, who at ${config.sessionOrigin}`,
 )
-const where = whereSaid(config.builderChoice, config.piPlace)
-if (where !== null) console.log(where)
+console.log(builderSaid(config.builderChoice, config.piPlace, config.mode))
 
 // Only once the port is ours (m133): an idle watcher refused 7105 sends nothing.
 modelWatch.start()
@@ -117,7 +116,7 @@ modelWatch.start()
 const places = placeKeeper({
   store,
   builderNamed,
-  ...(config.builderChoice === undefined ? {} : { choice: config.builderChoice }),
+  choice: config.builderChoice,
 })
 places.start()
 

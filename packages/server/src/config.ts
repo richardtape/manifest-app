@@ -1,7 +1,6 @@
 import {
   choiceFrom,
   piPlaceFrom,
-  USUAL_PLACE,
   type BuilderChoice,
   type PiPlace,
 } from './builders/choice.js'
@@ -64,15 +63,16 @@ export interface Config {
   teamEmail?: string
   /**
    * WHOSE APPS WHICH BUILDER MAKES: `MANIFEST_APP_BUILDER` and `MANIFEST_APP_BUILDER_PEOPLE`
-   * (`choiceFrom`, which refuses what it cannot follow). Absent, neither is set: ours for everybody.
+   * (`choiceFrom`, which refuses what it cannot follow). With neither set, pi for everybody through the edge, and ours in
+   * mock mode.
    */
-  builderChoice?: BuilderChoice
+  builderChoice: BuilderChoice
   /**
-   * WHERE pi WORKS: `MANIFEST_APP_PI_PLACE`, `rooms` or `docker`. Absent, it is Docker. Only in rooms may everybody
+   * WHERE pi WORKS: `MANIFEST_APP_PI_PLACE`, `rooms` or `docker`. Not set, it is rooms. Only there may everybody
    * have pi. FROM DOCKER TO ROOMS, nothing clears the containers any more: clear them first, while still on Docker
    * (docs/ORIENTATION.md says how).
    */
-  piPlace?: PiPlace
+  piPlace: PiPlace
   /**
    * `MANIFEST_APP_PI_DETAIL=1`: the planner writes the long half of a plan for pi too, though pi does
    * not want it, for the one app made to compare. Anything but 1, 0 or nothing is refused.
@@ -95,8 +95,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   if (mode !== 'mock' && mode !== 'edge')
     throw new Error(`MANIFEST_APP_MODE is 'mock' or 'edge', never '${mode}'`)
   const piPlace = piPlaceFrom(env)
-  const builderChoice = choiceFrom(env, piPlace)
-  const chosen = env['MANIFEST_APP_BUILDER'] ?? env['MANIFEST_APP_BUILDER_PEOPLE']
+  const builderChoice = choiceFrom(env, piPlace, mode)
   const detail = env['MANIFEST_APP_PI_DETAIL']?.trim() ?? ''
   if (!['', '0', '1'].includes(detail))
     throw new Error('MANIFEST_APP_PI_DETAIL is 1, or 0 as when it is not set')
@@ -113,8 +112,8 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     mailFrom:
       env['MANIFEST_APP_MAIL_FROM'] ?? 'Manifest <manifest@app.manifest.internal>',
     ...(teamEmail === '' ? {} : { teamEmail }),
-    ...(chosen === undefined ? {} : { builderChoice }),
-    ...(piPlace === USUAL_PLACE ? {} : { piPlace }),
+    builderChoice,
+    piPlace,
     ...(detail === '1' ? { piDetail: true } : {}),
   }
 }

@@ -1,3 +1,4 @@
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { buildersOf } from '../builders/index.js'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -166,6 +167,8 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
   const app = buildServer(config, () => undefined, {
     store,
@@ -182,7 +185,8 @@ function setUp(script: unknown[] = [], options: { keeper?: Keeper } = {}) {
     rounds: (base) => {
       rounds = createRounds({
         onModel: () => undefined,
-        builderNamed: buildersOf('tests'),
+        builderNamed: buildersOf('tests', 'rooms'),
+        choice: OURS_FOR_EVERYBODY,
         ...base,
         sessions,
         projects,
@@ -532,6 +536,8 @@ describe('while the round works (F2 work.ts, Review Focus 4)', () => {
         planModel: 'default-chat',
         smtpUrl: 'smtp://127.0.0.1:7111',
         mailFrom: 'Manifest <manifest@app.manifest.internal>',
+        builderChoice: OURS_FOR_EVERYBODY,
+        piPlace: 'rooms',
       },
       () => undefined,
       { store: s.store },
@@ -679,6 +685,8 @@ describe('a restart (Review Focus 3, as minors m133 changed it)', () => {
         planModel: 'default-chat',
         smtpUrl: 'smtp://127.0.0.1:7111',
         mailFrom: 'Manifest <manifest@app.manifest.internal>',
+        builderChoice: OURS_FOR_EVERYBODY,
+        piPlace: 'rooms',
       },
       () => undefined,
       { store: s.store },

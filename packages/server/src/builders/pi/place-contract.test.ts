@@ -121,9 +121,8 @@ describe.each([
     away()
     const error = await place.up('r1', given()).catch((one: unknown) => one)
     expect(error).toMatchObject(wanted)
-    expect(log.mock.calls).toHaveLength(1)
     expect(String(log.mock.calls[0])).toMatch(/^pi cannot work, and we wait: /)
-    expect(String(log.mock.calls[0])).not.toContain(KEY)
+    expect(JSON.stringify(log.mock.calls)).not.toContain(KEY)
   })
 
   it('away in the middle of a leg: what is asked next says so', async () => {

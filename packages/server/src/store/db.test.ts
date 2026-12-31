@@ -1632,5 +1632,10 @@ describe('the migration (version 16: each piece of work has its builder)', () =>
     store.forgetPlace('run-1')
     store.saveRun({ ...run, place: 'a place of its own' })
     expect(store.getRun('run-1')).toEqual(run)
+    // Given to another builder: the first one's place is nothing to it.
+    store.keepPlace('run-1', 'a place of its own')
+    store.giveToBuilder('run-1', 'ours')
+    store.saveRun({ ...run, moves: 1 })
+    expect(store.getRun('run-1')).toEqual({ ...run, moves: 1, builder: 'ours' })
   })
 })

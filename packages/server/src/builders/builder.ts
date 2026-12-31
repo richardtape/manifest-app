@@ -28,21 +28,22 @@ export interface Builder {
   /** What `builderNamed` finds it by. Never shown to the person. */
   name: string
   /**
-   * What its model session may cost, in US dollars, and how long it may last. When either is used up the
-   * person is asked, and Carry on begins another as large.
+   * What its model session may cost, in US dollars, and how long. Either used up, the person is asked, and Carry on
+   * begins another as large.
    */
   limits: { capUsd: number; durationMinutes: number }
   /**
-   * Whether the plan it builds from holds the long half too, *In detail* in docs/plan.md. False: the
-   * planner writes none, and a change it plans leaves out the one there was.
+   * Whether the plan it builds from holds the long half too, *In detail* in docs/plan.md. False: the planner writes
+   * none, and a change it plans leaves out the one there was.
    */
   wantsDetail: boolean
   /**
-   * Whether it can run npm, so may add a package: package.json and package-lock.json in one commit,
-   * held by `packagesRefused` (build/checks/packages.ts). False: the desk lets neither change what
-   * is installed.
+   * Whether it can run npm, so may add a package: package.json and package-lock.json in one commit, held by
+   * `packagesRefused` (build/checks/packages.ts). False: the desk lets neither change what is installed.
    */
   mayAddPackages: boolean
+  /** The one model it asks. An app that may not use it is ours' to build (build/round/hand-over.ts). Absent: any. */
+  asksOnly?: string
   /**
    * Whether it works in a room of the platform's (`Desk.rooms`), which takes only a session that the token of now has
    * started: so with another token the round gives it another session, for what is left of the cap. Absent, it does not.
@@ -60,10 +61,9 @@ export interface Builder {
 /** One leg's work, open. */
 export interface Working {
   /**
-   * Writes until there is a reason to stop, and says which. Look at `desk.stopped()` after every
-   * wait. What the desk throws, throw on: the round knows what to say of it. So it does of a
-   * `ModelError` (see `Refusal`). Anything else is said as a fault of ours, and logged: never put
-   * the model's key in an error.
+   * Writes until there is a reason to stop, and says which. Look at `desk.stopped()` after every wait. What the desk
+   * throws, throw on: the round knows what to say of it. So it does of a `ModelError` (see `Refusal`). Anything else is
+   * said as a fault of ours, and logged: never put the model's key in an error.
    */
   go(instruction: Instruction): Promise<Went>
   /**

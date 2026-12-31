@@ -27,7 +27,7 @@ import { dumpAll } from '../store/testing.js'
 import type { Kept } from './builder.js'
 import { buildersOf } from './index.js'
 
-const builderNamed = buildersOf('tests')
+const builderNamed = buildersOf('tests', 'rooms')
 
 const PAGES = write('public/weeks.html', PAGE)
 const FAILED = { buildId: 'build-1', reason: 'npm ci failed' }

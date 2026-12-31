@@ -26,7 +26,7 @@ import {
 import { agreedChange } from '../testing/changes.js'
 import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
 
-const builderNamed = buildersOf('tests')
+const builderNamed = buildersOf('tests', 'rooms')
 
 const PAGES = write('public/weeks.html', PAGE)
 /** The setting, as our server was started with it: pi for Alice. */

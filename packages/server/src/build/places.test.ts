@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { endWork } from '../api/work-end.js'
 import type { Places } from '../builders/places.js'
 import type { Run } from '../store/db.js'
@@ -32,6 +33,7 @@ function recording(
   const did: string[] = []
   const places: Places = {
     unsaved: (place) => place === 'unsaved',
+    begun: () => true,
     async sweep(keep) {
       did.push('sweep')
       for (const run of there)
@@ -65,6 +67,7 @@ function withRuns(runs: Record<string, Partial<Run> & { state?: 'set-aside' }>) 
   }
   return h
 }
+const choice = OURS_FOR_EVERYBODY
 const PI_FOR_ALICE = { everybody: 'ours', people: { [ALICE.email]: 'pi' } }
 
 describe('as our server starts, and once an hour', () => {
@@ -82,7 +85,7 @@ describe('as our server starts, and once an hour', () => {
       'aside',
       'nobody’s',
     ])
-    const keeper = placeKeeper({ store: h.store, builderNamed })
+    const keeper = placeKeeper({ store: h.store, builderNamed, choice })
     await keeper.tidy(true)
     expect(did).toEqual([
       'sweep',
@@ -103,10 +106,12 @@ describe('as our server starts, and once an hour', () => {
     const failing = recording([], { sweep: () => Promise.reject(new Error('away')) })
     const log = vi.fn()
     const { builderNamed } = failing
-    await placeKeeper({ store: h.store, builderNamed, log }).tidy(false)
+    await placeKeeper({ store: h.store, builderNamed, choice, log }).tidy(false)
     expect(h.store.runsWithPlace()).toHaveLength(2)
     const works = recording([], {}, ['stuck'])
-    await placeKeeper({ store: h.store, builderNamed: works.builderNamed }).tidy(false)
+    await placeKeeper({ store: h.store, builderNamed: works.builderNamed, choice }).tidy(
+      false,
+    )
     expect(h.store.runsWithPlace().map(({ id }) => id)).toEqual(['stuck'])
   })
 
@@ -117,6 +122,7 @@ describe('as our server starts, and once an hour', () => {
       placeKeeper({
         store: h.store,
         builderNamed,
+        choice,
         now: () => new Date(Date.now() + ms),
       }).tidy(false)
     await after(7 * DAY - 60_000)
@@ -132,14 +138,14 @@ describe('as our server starts, and once an hour', () => {
     })
     const { builderNamed } = recording(['old', 'aside'])
     const now = () => new Date(Date.now() + 100 * DAY)
-    await placeKeeper({ store: h.store, builderNamed, now }).tidy(false)
+    await placeKeeper({ store: h.store, builderNamed, choice, now }).tidy(false)
     expect(h.store.runsWithPlace()).toHaveLength(2)
   })
 
   it('with nobody on such a builder, and no place left of one, none is ever asked', async () => {
     const h = harness({ script: {} })
     const { did, builderNamed } = recording()
-    await placeKeeper({ store: h.store, builderNamed }).tidy(true)
+    await placeKeeper({ store: h.store, builderNamed, choice }).tidy(true)
     expect(did).toEqual([])
     // Somebody has it, or somebody had: then what is left over is looked for.
     await placeKeeper({ store: h.store, builderNamed, choice: PI_FOR_ALICE }).tidy(true)
@@ -156,12 +162,13 @@ describe('as our server starts, and once an hour', () => {
       },
     })
     const log = vi.fn()
-    await placeKeeper({ store: h.store, builderNamed, log }).tidy(true)
+    await placeKeeper({ store: h.store, builderNamed, choice, log }).tidy(true)
     expect(did).toEqual(['one', 'two'])
     const away = recording([], { sweep: () => Promise.reject(new Error('no Docker')) })
     await placeKeeper({
       store: h.store,
       builderNamed: away.builderNamed,
+      choice,
       log,
     }).tidy(true)
     expect(log).toHaveBeenCalledTimes(3)

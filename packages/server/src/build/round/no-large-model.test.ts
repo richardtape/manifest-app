@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest'
+import type { Builder } from '../../builders/builder.js'
+import { buildersOf } from '../../builders/index.js'
+import { RoomWait } from '../../builders/rooms.js'
+import { CAPABLE_MODEL, ModelError } from '../../model/client.js'
+import { PlatformRefusal } from '../../platform/refusal.js'
+import {
+  ALICE,
+  NEW_TOKEN,
+  PAGE,
+  STRAIGHT,
+  TOKEN,
+  harness,
+  leadPrompts,
+  said,
+  startedRound,
+  until,
+  untilStatus,
+  viewOf,
+  write,
+  type H,
+  type Options,
+} from '../testing/harness.js'
+import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
+
+/**
+ * AN APP THAT MAY NOT USE pi's MODEL (Rich, 2026-12-30): ours builds it. The names of a session's models are known only
+ * once it has started, so the run changes hands there.
+ */
+
+const real = buildersOf('tests', 'rooms')
+const CAMPUS = ['default-chat-onprem', 'default-chat-onprem-reasoning', 'default-embed']
+const LARGE = ['default-chat', CAPABLE_MODEL, 'default-embed']
+/** The first session has pi's model, and those after it have not. */
+const withdrawnAfterOne = (n: number) => (n === 0 ? LARGE : CAMPUS)
+
+type Go = Parameters<typeof pretend>[0]
+const writes: Go = async ({ desk }) => {
+  await saves(desk, write('public/weeks.html', PAGE))
+  return finished()
+}
+/** pi for everybody, and ours the real one. `begun`: whether pi's place says that pi had begun in it. */
+async function round(go: Go, options: Partial<Options> = {}, begun = false) {
+  const pi = pretend(go, {
+    is: {
+      ...{ name: 'pi', asksOnly: CAPABLE_MODEL, wantsDetail: false, inRooms: true },
+      limits: { capUsd: 10, durationMinutes: 240 },
+      places: {
+        begun: () => begun,
+        unsaved: () => false,
+        sweep: async () => [],
+        rest: async () => undefined,
+        down: async () => undefined,
+      },
+    },
+  })
+  const builderNamed = (name: string): Builder =>
+    name === 'pi' ? pi.builder : real(name)
+  const its = await startedRound({
+    script: STRAIGHT,
+    choice: { everybody: 'pi', people: {} },
+    builderNamed,
+    autoBuild: true,
+    ...options,
+  })
+  return { ...its, did: pi.did, builderNamed }
+}
+const builderOf = (h: H, id: string) => h.store.latestRun(id)?.builder
+const caps = (h: H) =>
+  h.sessionStarts.map(({ options }) => (options as Builder['limits']).capUsd)
+const changes = (h: H, id: string) =>
+  h.store
+    .listTrace(h.store.latestRun(id)!.id)
+    .map(({ entry }) => entry as { kind: string })
+    .filter(({ kind }) => kind === 'builder')
+const campus = (h: H, id: string) => said(h, id).filter(({ kind }) => kind === 'campus')
+const press = (h: H, id: string, token = TOKEN) =>
+  h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, token)
+
+/** What pi's proxy tells of an answer: from then on pi may have written something. */
+const answers = ({ desk }: Turn) =>
+  desk.modelAnswered({
+    ...{ model: CAPABLE_MODEL, costUsd: 1, fallback: false },
+    ...{ firstWordMs: 10, longestQuietMs: 10, status: 200 },
+  })
+const withdrawn = () => new ModelError('MODEL_KEY_REFUSED', 401)
+const endReason = (n: number) => (n === 0 ? 'models_withdrawn' : null)
+
+describe('a piece of work on an app that may not use pi’s model', () => {
+  it('is ours’ from its first moment, with ours’ own cap, and pi is never opened', async () => {
+    const { h, id, did } = await round(writes, { models: CAMPUS })
+    await untilStatus(h, id, 'done')
+    expect(did).toEqual([])
+    expect(builderOf(h, id)).toBe('ours')
+    expect(leadPrompts(h).length).toBeGreaterThan(0)
+    // pi's, which could not serve: ended before the next is asked for, with nothing spent on it.
+    expect(caps(h)).toEqual([10, 2])
+    expect(h.ended[0]).toBe('session-1')
+    expect(h.models.map(({ model }) => model)).toEqual(['default-chat-onprem'])
+    expect(h.store.latestRun(id)?.detail?.cap).toMatchObject({ wholeUsd: 2 })
+    // One row for us, and for them what they are told today.
+    expect(changes(h, id)).toMatchObject([
+      { kind: 'builder', from: 'pi', to: 'ours', offered: 'default-chat-onprem' },
+    ])
+    expect(campus(h, id)).toHaveLength(1)
+    expect(JSON.stringify(said(h, id))).not.toMatch(/\bpi\b|ours|builder|default-chat/)
+  })
+
+  it('begins no second session once they have pressed Stop', async () => {
+    let letGo = () => {}
+    const ending = new Promise<void>((resolve) => (letGo = resolve))
+    const { h, id } = await round(writes, { models: CAMPUS, ending: () => ending })
+    await until(
+      () => h.ended.length === 1,
+      () => h.did,
+    )
+    h.rounds.stop(h.store.getConversation(id, ALICE.id)!)
+    letGo()
+    await until(
+      () => !h.hub.busy(id),
+      () => h.did,
+    )
+    expect(viewOf(h, id)?.status).toBe('stopped')
+    expect(caps(h)).toEqual([10])
+  })
+
+  it('goes on with the session it has, when that one was given no more than ours may spend', async () => {
+    const { h, id } = await round(writes, { models: CAMPUS, gives: () => 2 })
+    await untilStatus(h, id, 'done')
+    expect(builderOf(h, id)).toBe('ours')
+    expect(caps(h)).toEqual([10])
+  })
+
+  it('is ours’ on default-chat too, and nothing is said of a model at UBC', async () => {
+    const { h, id } = await round(writes, { models: ['default-chat', 'default-embed'] })
+    await untilStatus(h, id, 'done')
+    expect(builderOf(h, id)).toBe('ours')
+    expect(campus(h, id)).toEqual([])
+  })
+
+  it('is pi’s where the model is offered, with one session', async () => {
+    const { h, id, did } = await round(writes)
+    await untilStatus(h, id, 'done')
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+    expect(builderOf(h, id)).toBe('pi')
+    expect(caps(h)).toEqual([10])
+    expect(changes(h, id)).toEqual([])
+  })
+
+  it('with no model that we build with, is the same refusal as ever, and changes no hands', async () => {
+    const { h, id } = await round(writes, { models: ['default-embed'] })
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'refused', code: 'BUILD_MODEL_NONE' })
+    expect(builderOf(h, id)).toBe('pi')
+  })
+
+  it('stays ours’ when its next session cannot be had, and after a restart', async () => {
+    const { h, id, builderNamed } = await round(writes, {
+      models: CAMPUS,
+      startFails: (n) => (n === 1 ? new PlatformRefusal('X_REFUSED', 409) : undefined),
+    })
+    await untilStatus(h, id, 'needs-you')
+    expect(builderOf(h, id)).toBe('ours')
+    const after = harness(
+      {
+        ...{ script: STRAIGHT, choice: { everybody: 'pi', people: {} }, builderNamed },
+        ...{ autoBuild: true, sessionIds: 'after', models: CAMPUS },
+      },
+      h.file,
+    )
+    after.rounds.interruptedOnBoot()
+    press(after, id, NEW_TOKEN)
+    await untilStatus(after, id, 'done')
+    expect(builderOf(after, id)).toBe('ours')
+    expect(caps(after)).toEqual([2])
+    expect(changes(after, id)).toHaveLength(1)
+  })
+})
+
+describe('the model goes once the work has begun', () => {
+  it('in line for a room, with nothing written: it is ours’, by itself, and the wait is over', async () => {
+    let at = Date.parse('2026-12-30T10:00:00.000Z')
+    const { h, id } = await round(
+      () => {
+        throw new RoomWait({ kind: 'line', place: 2 })
+      },
+      {
+        modelsOf: withdrawnAfterOne,
+        now: () => new Date(at),
+        waits: { pollMs: 60_000, buildMs: 60_000, draftMs: 60_000, lineMs: 20 },
+      },
+    )
+    await until(
+      () => viewOf(h, id)?.needs?.kind === 'line',
+      () => viewOf(h, id),
+    )
+    // Its session is about to end, so the next try has another: which no longer has the model.
+    at += 230 * 60_000
+    await untilStatus(h, id, 'done')
+    expect(builderOf(h, id)).toBe('ours')
+    expect(changes(h, id)).toHaveLength(1)
+    expect(campus(h, id)).toHaveLength(1)
+    expect(h.store.latestRun(id)?.detail).toMatchObject({ waited: null, needs: null })
+  })
+
+  it('withdrawn before pi had an answer: they are asked, and Carry on is ours’', async () => {
+    const { h, id } = await round(
+      () => {
+        throw withdrawn()
+      },
+      { modelsOf: withdrawnAfterOne, endReason },
+    )
+    await untilStatus(h, id, 'needs-you')
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'withdrawn' })
+    expect(builderOf(h, id)).toBe('pi')
+    press(h, id)
+    await untilStatus(h, id, 'done')
+    expect(builderOf(h, id)).toBe('ours')
+    // Never more than ours may spend, though pi's first session had more to give.
+    expect(caps(h).at(-1)).toBe(2)
+  })
+
+  const REFUSED = new PlatformRefusal('ROOM_MODEL_NOT_HELD', 409)
+  it.each([
+    ['pi had an answer', false, answers],
+    ['pi had begun in its place', true, ({ desk }: Turn) => desk.keepPlace('its')],
+  ])(
+    'withdrawn once %s: the work stays pi’s, since what is unsaved is in its room alone',
+    async (_, begun, before) => {
+      const { h, id } = await round(
+        (turn) => {
+          if (turn.turn > 1) throw REFUSED
+          before(turn)
+          throw withdrawn()
+        },
+        { modelsOf: withdrawnAfterOne, endReason },
+        begun,
+      )
+      await untilStatus(h, id, 'needs-you')
+      expect(viewOf(h, id)?.needs).toEqual({ kind: 'withdrawn' })
+      press(h, id)
+      await until(
+        () => viewOf(h, id)?.needs?.kind === 'refused',
+        () => viewOf(h, id),
+      )
+      expect(viewOf(h, id)?.needs).toEqual({
+        kind: 'refused',
+        code: 'ROOM_MODEL_NOT_HELD',
+      })
+      expect(builderOf(h, id)).toBe('pi')
+      expect(changes(h, id)).toEqual([])
+    },
+  )
+})

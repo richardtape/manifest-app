@@ -15,6 +15,11 @@ export interface Places {
    */
   unsaved(place: string): boolean
   /**
+   * Whether the builder may have begun its work there, by the same. False only when it is sure that nothing is there: the
+   * work may then go to another builder (build/round/hand-over.ts).
+   */
+  begun(place: string): boolean
+  /**
    * Takes away every place that `keep` says false for. One in use stays. Answers the runs whose place is left though
    * it should have gone; thrown, when nobody could say which places there are.
    */

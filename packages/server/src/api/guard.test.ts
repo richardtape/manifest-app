@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import type { Config } from '../config.js'
 import { guard } from './guard.js'
 import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
@@ -27,6 +28,8 @@ const config = (mode: Config['mode'] = 'edge'): Config => ({
   planModel: 'default-chat',
   smtpUrl: 'smtp://127.0.0.1:7111',
   mailFrom: 'Manifest <manifest@app.manifest.internal>',
+  builderChoice: OURS_FOR_EVERYBODY,
+  piPlace: 'rooms',
 })
 
 /** An app with a guarded read and write, and a count of the times each handler went past its guard. */

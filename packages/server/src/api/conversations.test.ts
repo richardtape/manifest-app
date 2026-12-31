@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { buildServer } from '../app.js'
 import type { Config } from '../config.js'
 import { openStore, type Store } from '../store/db.js'
@@ -45,6 +46,8 @@ async function serve(): Promise<{ base: string; store: Store; file: string }> {
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
   const app: FastifyInstance = buildServer(config, (_, response) => response.end(), {
     store,

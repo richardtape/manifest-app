@@ -97,7 +97,7 @@ describe('up', () => {
 
   it.each([
     ...['ROOMS_NOT_OFFERED', 'ROOM_ENGINE', 'ROOM_IMAGE_MISSING'],
-    ...['ROOM_WALL_TOO_WEAK', 'ROOM_NOT_RUNNING'],
+    ...['ROOM_WALL_TOO_WEAK', 'ROOM_NOT_RUNNING', 'ROUTE_NOT_FOUND'],
   ])(
     'refused by %s: the wait that the round has, and one line with the code',
     async (code) => {
@@ -108,11 +108,28 @@ describe('up', () => {
       const error = await failure(place.up('r1', given()))
       expect(error).toBeInstanceOf(RoomWait)
       expect(error).toMatchObject(wanted)
-      expect(log.mock.calls).toEqual([[expect.stringContaining(code)]])
+      expect(log.mock.calls[0]).toEqual([expect.stringContaining(code)])
       // Its answer may be what was lost: so it is stopped whatever `open` said.
       expect(did).toEqual(['open', 'rest'])
     },
   )
+
+  it('with no rooms for us at all, our log names once the setting that gives everybody ours', async () => {
+    const setting = /MANIFEST_APP_BUILDER=ours/
+    for (const code of [
+      ...['ROOMS_NOT_OFFERED', 'ROOM_IMAGE_MISSING', 'ROOM_IMAGE_NOT_ALLOWED'],
+      ...['ROOM_WALL_TOO_WEAK', 'ROOM_ENGINE', 'ROUTE_NOT_FOUND', 'ROOM_NOT_RUNNING'],
+    ]) {
+      const { place, log } = await pretendRoom({
+        over: () => ({ open: () => Promise.reject(new PlatformRefusal(code, 503)) }),
+      })
+      for (let tries = 0; tries < 3; tries++) await failure(place.up('r1', given()))
+      const named = log.mock.calls.filter(([line]) => setting.test(line))
+      // One that stopped in the middle says nothing of the platform.
+      expect([code, named.length]).toEqual([code, code === 'ROOM_NOT_RUNNING' ? 0 : 1])
+      if (named.length > 0) expect(named[0]![0]).toContain(code)
+    }
+  })
 
   it.each([
     ...['PLATFORM_UNAVAILABLE', 'ROOM_TOO_LARGE', 'ROOM_IMAGE_NOT_ALLOWED'],
@@ -124,7 +141,8 @@ describe('up', () => {
     })
     expect(await failure(place.up('r1', given()))).toBe(refused)
     expect(did).toEqual(['open', 'rest'])
-    expect(log).not.toHaveBeenCalled()
+    // Nobody waits, so no line says so.
+    expect(JSON.stringify(log.mock.calls)).not.toContain('we wait')
   })
 })
 

@@ -1,3 +1,4 @@
+import { CAPABLE_MODEL } from '../../model/client.js'
 import type { Builder } from '../builder.js'
 import type { Rooms } from '../rooms.js'
 import { working } from './leg.js'
@@ -39,6 +40,7 @@ export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
     limits: { capUsd: 10, durationMinutes: 240 },
     wantsDetail: false,
     mayAddPackages: true,
+    asksOnly: CAPABLE_MODEL,
     inRooms: typeof placeFor === 'function',
     open(job, desk) {
       const { run } = desk
@@ -77,6 +79,11 @@ export function pi(placeFor: PlaceFor, timing: Partial<Timing> = {}): Builder {
     },
     places: {
       unsaved: (its) => whereFrom(its).saving !== null,
+      // Its conversation is kept as pi starts, before it is asked anything.
+      begun(its) {
+        const { session, saving } = whereFrom(its)
+        return session !== null || saving !== null
+      },
       // Which rooms go, and when, is the platform's: so none is left that should have gone.
       sweep: async (keep) =>
         typeof placeFor === 'function'

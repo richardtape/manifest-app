@@ -1,5 +1,5 @@
 import type { Builder } from './builder.js'
-import { USUAL_PLACE, type PiPlace } from './choice.js'
+import type { PiPlace } from './choice.js'
 import { ours } from './ours/index.js'
 import { pi } from './pi/index.js'
 import { dockerPlace } from './pi/place.js'
@@ -14,7 +14,7 @@ export type BuilderNamed = (name: string) => Builder
  * another server does. `piPlace`: where pi works (`MANIFEST_APP_PI_PLACE`). Made once for a server, and handed on: what
  * is in use is known to whoever clears the rest.
  */
-export function buildersOf(owner: string, piPlace: PiPlace = USUAL_PLACE): BuilderNamed {
+export function buildersOf(owner: string, piPlace: PiPlace): BuilderNamed {
   const builders = [ours, pi(piPlace === 'rooms' ? roomPlace() : dockerPlace({ owner }))]
   /** The builder of that name. A name we do not know is a mistake of ours, and thrown. */
   return (name) => {

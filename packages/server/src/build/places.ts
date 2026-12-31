@@ -1,5 +1,5 @@
 import type { Builder } from '../builders/builder.js'
-import { OURS_FOR_EVERYBODY, type BuilderChoice } from '../builders/choice.js'
+import type { BuilderChoice } from '../builders/choice.js'
 import type { Rooms } from '../builders/rooms.js'
 import type { Conversation, Store } from '../store/db.js'
 import { roomsWithNoDesk } from './desk-rooms.js'
@@ -62,14 +62,14 @@ export function placesOver(r: Rounding, log = aloud) {
 /** For our server: at its start, then once an hour. */
 export function placeKeeper({
   store,
-  choice = OURS_FOR_EVERYBODY,
+  choice,
   builderNamed: named,
   now = () => new Date(),
   log = aloud,
   everyMs = EVERY_MS,
 }: {
   store: Pick<Store, 'runsWithPlace' | 'forgetPlace' | 'conversationById'>
-  choice?: BuilderChoice
+  choice: BuilderChoice
   builderNamed: (name: string) => Builder
   now?: () => Date
   log?: Log

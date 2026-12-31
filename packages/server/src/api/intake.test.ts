@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { Schemas } from '@manifest/contract'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { TOPICS } from '../agents/asking.js'
 import { buildServer } from '../app.js'
 import { idleKeeper, type Keeper } from '../keeping/keeper.js'
@@ -137,6 +138,8 @@ async function setUp(model: Model | undefined, keeper?: Keeper) {
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
   const app: FastifyInstance = buildServer(config, () => undefined, {
     store,

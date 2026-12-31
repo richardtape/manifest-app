@@ -179,6 +179,30 @@ describe('any other fault that passes, at a try of ours', () => {
     expect(logged('SOURCE_GIT_FAILED')).toBe(1)
   })
 
+  it('but an app whose files another driver keeps is refused at once, as it begins and at a try of ours', async () => {
+    for (const first of [1, 2]) {
+      const { h, id } = await begun([waiting, 'room'], {
+        tree: (n) => {
+          if (n >= first) throw refusal('SOURCE_PROVIDER_MISMATCH', 409)()
+          return { commitSha: BASE }
+        },
+      })
+      await until(
+        () => viewOf(h, id)?.needs?.kind === 'refused',
+        () => viewOf(h, id),
+      )
+      expect(viewOf(h, id)).toMatchObject({
+        needs: { kind: 'refused', code: 'SOURCE_PROVIDER_MISMATCH' },
+        reference: expect.stringMatching(/^[0-9A-F]{4}-/),
+      })
+      // Read once, unlike git's own failure, and nothing is tried again.
+      const reads = h.trees()
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      expect([h.trees(), h.hub.busy(id)]).toEqual([reads, false])
+      expect(reads).toBe(first)
+    }
+  })
+
   it('for longer than a place is kept: we cannot start just now, and it is asked ever later', async () => {
     const { now, after } = clock()
     const { h, id, asked, opens } = await begun(

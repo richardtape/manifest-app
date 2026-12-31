@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../choice.js'
 import { placeKeeper } from '../../build/places.js'
 import { NEW_TOKEN, TOKEN, until, viewOf } from '../../build/testing/harness.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
@@ -57,7 +58,12 @@ describe('a piece of work in a room', () => {
     const log = vi.fn()
     const builderNamed = () => round.builder
     const asked = round.room.did.length
-    await placeKeeper({ store: round.h.store, builderNamed, log }).tidy(false)
+    await placeKeeper({
+      store: round.h.store,
+      builderNamed,
+      choice: OURS_FOR_EVERYBODY,
+      log,
+    }).tidy(false)
     expect(round.kept()).toBeNull()
     expect(log).not.toHaveBeenCalled()
     expect(round.room.did).toHaveLength(asked)
@@ -88,7 +94,12 @@ describe('a piece of work in a room', () => {
     const asked = round.room.did.length
     const log = vi.fn()
     const builderNamed = () => round.builder
-    const keeper = placeKeeper({ store: round.h.store, builderNamed, log })
+    const keeper = placeKeeper({
+      store: round.h.store,
+      builderNamed,
+      choice: OURS_FOR_EVERYBODY,
+      log,
+    })
     await keeper.tidy(true)
     await keeper.tidy(false)
     expect(round.kept()).not.toBeNull()

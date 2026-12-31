@@ -34,7 +34,14 @@ const FROM_NOW = Number.MAX_SAFE_INTEGER
 const NO_ROOM = new Set([
   ...['ROOMS_NOT_OFFERED', 'ROOM_ENGINE', 'ROOM_IMAGE_MISSING'],
   ...['ROOM_WALL_TOO_WEAK', 'ROOM_NOT_RUNNING'],
+  // From before there were any (contract 1.11.0).
+  'ROUTE_NOT_FOUND',
 ])
+/** Whether a refusal of `open` is of rooms for us at all, and not of one that stopped: an administrator's to put right. */
+const isNoneAtAll = (error: unknown): error is PlatformRefusal =>
+  error instanceof PlatformRefusal &&
+  (error.code === 'ROOM_IMAGE_NOT_ALLOWED' ||
+    (NO_ROOM.has(error.code) && error.code !== 'ROOM_NOT_RUNNING'))
 
 const isGone = (error: unknown) =>
   error instanceof NoRoom ||
@@ -57,10 +64,24 @@ export function roomPlace({
   timing?: Partial<RoomTiming>
 } = {}): (rooms: Rooms) => Place {
   const times = { ...ROOM_TIMING, ...timing }
-  return (rooms) => overRoom(rooms, log, times)
+  let isNamed = false
+  /** Once for our server, whoever's work meets it: everybody's does, and each tries again every few seconds. */
+  const nameSetting = (code: string) => {
+    if (isNamed) return
+    isNamed = true
+    log(
+      `The platform has no room for pi (${code}), so no work of pi’s can begin. Give it rooms (its RUNBOOK, Agents’ rooms), or start our server with MANIFEST_APP_BUILDER=ours, which gives everybody’s next work to our older builder. Work that pi has already goes on waiting for a room.`,
+    )
+  }
+  return (rooms) => overRoom(rooms, log, times, nameSetting)
 }
 
-function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming): Place {
+function overRoom(
+  rooms: Rooms,
+  log: (line: string) => void,
+  times: RoomTiming,
+  nameSetting: (code: string) => void,
+): Place {
   const listeners = hearers()
   /** Stops listening at its door. May be called again. */
   let hush = () => {}
@@ -244,7 +265,9 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
         if (asks === mine) hush()
         // `open` throws one of its own once they have pressed Stop.
         if (error === STOPPED || stopped()) return 'stopped'
-        throw meaning(error)
+        const why = meaning(error)
+        if (isNoneAtAll(error)) nameSetting(error.code)
+        throw why
       }
     },
 

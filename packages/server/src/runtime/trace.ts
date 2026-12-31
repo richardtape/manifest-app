@@ -12,7 +12,7 @@ import type { Store } from '../store/db.js'
  * WHAT HAPPENED IN A RUN, NEVER WHAT WAS SAID (F3 Decision 10; OpenAI's spans with
  * `traceIncludeSensitiveData: false`): no prompt's text, no file's content, no report. Each
  * entry is an agent's model call, a move and its guard's verdict, a platform call and what it
- * named, or a wait for a room.
+ * named, a wait for a room, or a change of builder.
  */
 export type TraceEntry =
   | {
@@ -57,6 +57,11 @@ export type TraceEntry =
       ms: number
       ended: 'room' | 'stopped' | 'restart' | 'other'
     }
+  /**
+   * The work went from one builder to another as it began, since the app's session did not offer the first one's model.
+   * `offered`: the one that it is built with.
+   */
+  | { kind: 'builder'; from: string; to: string; offered: string }
 
 /**
  * AN ENTRY AS IT IS READ BACK (m38): a model call's row written before F5 sitting 2 has no
