@@ -25,7 +25,8 @@ import { away, problems, shown, waitsIn } from '../testing/room-waits.js'
 import { finished, pretend, saves, type Turn } from '../testing/pretend.js'
 
 /**
- * AN APP THAT MAY NOT USE pi's MODEL (Rich, 2026-12-30): ours builds it. The names of a session's models are known only
+ * AN APP THAT MAY USE NONE OF THE MODELS A BUILDER ASKS (Rich, 2026-12-30): ours builds it. pi asks UBC's own models too,
+ * and goes on with them (the last part here), so a builder of one model stands for it in the rest. The names of a session's models are known only
  * once it has started, so the run changes hands there.
  */
 
@@ -41,10 +42,15 @@ const writes: Go = async ({ desk }) => {
   return finished()
 }
 /** pi for everybody, and ours the real one. `begun`: whether pi's place says that pi had begun in it. */
-async function round(go: Go, options: Partial<Options> = {}, begun = false) {
+async function round(
+  go: Go,
+  options: Partial<Options> = {},
+  begun = false,
+  asks: readonly string[] = [CAPABLE_MODEL],
+) {
   const pi = pretend(go, {
     is: {
-      ...{ name: 'pi', asksOnly: CAPABLE_MODEL, wantsDetail: false, inRooms: true },
+      ...{ name: 'pi', asks, wantsDetail: false, inRooms: true },
       limits: { capUsd: 10, durationMinutes: 240 },
       places: {
         begun: () => begun,
@@ -300,4 +306,51 @@ describe('the model goes once the work has begun', () => {
       expect(changes(h, id)).toEqual([])
     },
   )
+})
+
+describe('pi on the models that keep everything at UBC', () => {
+  const PIS = real('pi').asks
+  const AT_UBC = ['default-chat-onprem', 'ubc-qwen-27b', 'default-embed']
+
+  it('builds an app that may use no other, with the best of them, and says so once', async () => {
+    const models: string[] = []
+    const { h, id, did } = await round(
+      async (turn) => {
+        models.push(turn.desk.model.name)
+        return writes(turn)
+      },
+      { models: AT_UBC },
+      false,
+      PIS,
+    )
+    await untilStatus(h, id, 'done')
+    expect(did).toEqual(['open 1', 'go 1', 'close 1'])
+    expect([builderOf(h, id), models, caps(h)]).toEqual(['pi', ['ubc-qwen-27b'], [10]])
+    expect([changes(h, id).length, campus(h, id).length]).toEqual([0, 1])
+  })
+
+  it('goes on with one, in its own place, once the large model is withdrawn in the middle of its work', async () => {
+    const models: string[] = []
+    const { h, id } = await round(
+      async (turn) => {
+        models.push(turn.desk.model.name)
+        if (turn.turn > 1) return writes(turn)
+        answers(turn)
+        turn.desk.keepPlace('its')
+        throw withdrawn()
+      },
+      { modelsOf: (n) => (n === 0 ? LARGE : AT_UBC), endReason },
+      true,
+      PIS,
+    )
+    await untilStatus(h, id, 'needs-you')
+    // They are told, and asked: what Carry on then does is what the card says.
+    expect(viewOf(h, id)?.needs).toEqual({ kind: 'withdrawn' })
+    expect(h.store.latestRun(id)?.place).toBe('its')
+    press(h, id)
+    await untilStatus(h, id, 'done')
+    expect([builderOf(h, id), models]).toEqual(['pi', [CAPABLE_MODEL, 'ubc-qwen-27b']])
+    expect(changes(h, id)).toEqual([])
+    expect(problems(h)).toEqual([])
+  })
 })

@@ -42,8 +42,8 @@ export interface Builder {
    * `packagesRefused` (build/checks/packages.ts). False: the desk lets neither change what is installed.
    */
   mayAddPackages: boolean
-  /** The one model it asks. An app that may not use it is ours' to build (build/round/hand-over.ts). Absent: any. */
-  asksOnly?: string
+  /** The models it can ask, the best first (`modelOf`). An app that may use none is ours' (hand-over.ts). Absent: any. */
+  asks?: readonly string[]
   /**
    * Whether it works in a room of the platform's (`Desk.rooms`), which takes only a session that the token of now has
    * started: so with another token the round gives it another session, for what is left of the cap. Absent, it does not.

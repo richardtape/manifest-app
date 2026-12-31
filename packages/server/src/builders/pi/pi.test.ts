@@ -25,9 +25,9 @@ describe('pi, as one of our builders', () => {
   })
 
   it('asks one model alone, and says whether it has begun in a place by what it kept of it', () => {
-    const { asksOnly, places } = builderNamed('pi')
-    expect(asksOnly).toBe('default-chat-large')
-    expect(builderNamed('ours').asksOnly).toBeUndefined()
+    const { asks, places } = builderNamed('pi')
+    expect(asks?.[0]).toBe('default-chat-large')
+    expect(builderNamed('ours').asks).toBeUndefined()
     // Kept as pi starts, before anything is asked: no model has answered it.
     expect(places!.begun('{"session":"/sessions/a.jsonl","saving":null}')).toBe(false)
     expect(places!.begun('{"answered":true,"saving":null}')).toBe(true)

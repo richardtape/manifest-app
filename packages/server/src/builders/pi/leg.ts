@@ -1,4 +1,3 @@
-import { CAPABLE_MODEL } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { Desk, Instruction, Job, Went, Working } from '../builder.js'
 import { RoomWait } from '../rooms.js'
@@ -53,6 +52,8 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
   let lastDone: string | null = null
   let brief: Buffer | null = null
   let unheard: (() => void) | null = null
+  /** The model that pi asks since the last `up`: another session may offer another. */
+  let asks = ''
   /** The containers, as we last saw them: an `end` may have stopped them, or may not have ended pi. */
   let containers: 'run' | 'look' | 'unknown' = 'unknown'
   /** The workspace went in the middle of this `go`, with all of its work: nothing goes on before the next. */
@@ -72,14 +73,15 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     pi.look()
     // Until whoever asked has all of it: one that ends half way may leave a place that runs, and has nothing in it.
     containers = 'unknown'
-    const { key, baseUrl } = desk.model
+    const { key, baseUrl, name: model } = desk.model
+    asks = model
     unheard ??= place.heard(run, (answer) => {
       // The app pi tries has models of its own, and theirs are no answers to pi.
-      if (answer.model === CAPABLE_MODEL) pi.heard(answer)
+      if (answer.model === asks) pi.heard(answer)
     })
     const level = await levels.forUp()
     const stopped = () => desk.stopped()
-    const given = { key, baseUrl, stopped, ...level }
+    const given = { key, baseUrl, model, stopped, ...level }
     const is = await place.up(run, given).catch(async (error: unknown) => {
       // Too large to be opened, and only a mark keeps it: ours of a save that we have known of since. Without the mark the
       // work begins again from what was saved. When we do not know of a save, it may be the only copy.

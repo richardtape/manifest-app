@@ -1,4 +1,3 @@
-import { CAPABLE_MODEL } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import { NoRoom, RoomWait, type Rooms } from '../rooms.js'
 import { hearers } from './hearers.js'
@@ -231,7 +230,7 @@ function overRoom(
   return {
     mirror: ROOM_HERE.mirror,
 
-    async up(run, { stopped, level = null }) {
+    async up(run, { model, stopped, level = null }) {
       const mine = (asks += 1)
       isWaiting = false
       const before = isUp
@@ -246,7 +245,7 @@ function overRoom(
       if (before !== null) before.gone ??= gone
       try {
         goOn()
-        const is = await rooms.open({ image: IMAGE, agentModel: CAPABLE_MODEL, level })
+        const is = await rooms.open({ image: IMAGE, agentModel: model, level })
         goOn()
         if (is.state === 'waiting') {
           hush()

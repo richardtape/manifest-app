@@ -10,6 +10,7 @@ export const KEY = ['sk', 'made-up-for-this-test'].join('-')
 export const given = (over = {}) => ({
   key: KEY,
   baseUrl: 'http://127.0.0.1:7106/v1',
+  model: 'default-chat-large',
   stopped: () => false,
   ...over,
 })

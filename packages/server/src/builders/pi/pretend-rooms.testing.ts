@@ -103,7 +103,12 @@ function roomsOver(its: Pretended, mock: MockOptions) {
         })
       }
       runs.set(is.roomId, ask.work)
-      await its.place.up(ask.work, { key: ask.key, baseUrl: '', stopped: () => false })
+      await its.place.up(ask.work, {
+        key: ask.key,
+        baseUrl: '',
+        model: 'default-chat-large',
+        stopped: () => false,
+      })
       return is
     },
     find: async (_token, _project, work) =>

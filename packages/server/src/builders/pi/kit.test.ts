@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { filesRefused } from '../../build/checks/files.js'
 import { MOST } from '../../build/checks/words.js'
 import { EMBEDDING, LARGER, ON_CAMPUS, SMALL } from '../../model/app-models.js'
+import { AT_UBC } from '../../model/client.js'
 import { ASK, SAY } from './kit/agent/lib/asks.js'
 import { writeRefused } from './kit/agent/lib/guarding.js'
 import { LIMITS } from './kit/agent/lib/progress.js'
@@ -128,7 +129,7 @@ describe('the image', () => {
 })
 
 describe('what pi is set to', () => {
-  it('one model to build with, by the ordinary route, through the proxy, with no key', () => {
+  it('the models it may build with, by the ordinary route, through the proxy, with no key', () => {
     const { providers } = json('agent/models.json') as {
       providers: Record<string, { api: string; apiKey: string; models: { id: string }[] }>
     }
@@ -137,7 +138,9 @@ describe('what pi is set to', () => {
     expect(its.api).toBe('openai-completions')
     // Where it is, fresh.mjs writes: the room says.
     expect(its).not.toHaveProperty('baseUrl')
-    expect(its.models.map(({ id }) => id)).toEqual(['default-chat-large'])
+    // As `asks` has them: one that the kit has not would end pi as it starts.
+    expect(its.models.map(({ id }) => id)).toEqual(['default-chat-large', ...AT_UBC])
+    // Our own proxy, which only the Docker place has, lets it ask the one.
     expect(BUILDING).toEqual(['default-chat-large'])
     expect(its.apiKey).toBe('the-proxy-holds-the-key')
   })
@@ -146,9 +149,10 @@ describe('what pi is set to', () => {
     const { providers } = json('agent/models.json') as {
       providers: { manifest: { models: { inputLimits?: unknown }[] } }
     }
-    expect(providers.manifest.models[0]!.inputLimits).toEqual({
-      images: { resize: { maxWidth: 1568, maxHeight: 1568, maxBytes: 524288 } },
-    })
+    for (const { inputLimits } of providers.manifest.models)
+      expect(inputLimits).toEqual({
+        images: { resize: { maxWidth: 1568, maxHeight: 1568, maxBytes: 524288 } },
+      })
     // Off, pi would send a picture as it is, whatever the model's limits.
     expect(json('agent/settings.json')).toMatchObject({ images: { autoResize: true } })
   })

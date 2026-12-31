@@ -186,7 +186,13 @@ export async function placeUp(
   const its = await roomsOf(who)
   const log: string[] = []
   const place = roomPlace({ log: (line) => void log.push(line) })(its.rooms)
-  const given = { key: '', baseUrl: '', stopped: () => false, level }
+  const given = {
+    key: '',
+    baseUrl: '',
+    model: 'default-chat-large',
+    stopped: () => false,
+    level,
+  }
   const up = () => place.up(its.work, given)
   const state = await up()
   return { ...its, desk: its.rooms, place, log, up, state }

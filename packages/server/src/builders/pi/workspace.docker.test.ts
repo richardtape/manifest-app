@@ -14,7 +14,12 @@ const { place } = testPlace()
 let gateway: Awaited<ReturnType<typeof pretendGateway>>
 beforeAll(async () => {
   gateway = await pretendGateway()
-  await place.up(id, { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false })
+  await place.up(id, {
+    key: KEY,
+    baseUrl: gateway.baseUrl,
+    model: 'default-chat-large',
+    stopped: () => false,
+  })
 }, 60_000)
 afterAll(async () => {
   await place.down(id)
@@ -371,7 +376,12 @@ describe('somebody else’s commit', () => {
     await does('echo ours > ours.js')
     await place.rest(id)
     expect(
-      await place.up(id, { key: KEY, baseUrl: gateway.baseUrl, stopped: () => false }),
+      await place.up(id, {
+        key: KEY,
+        baseUrl: gateway.baseUrl,
+        model: 'default-chat-large',
+        stopped: () => false,
+      }),
     ).toBe('as-it-was')
     expect(await anew().base()).toBe(ONE)
     expect(await anew().changes()).toEqual([

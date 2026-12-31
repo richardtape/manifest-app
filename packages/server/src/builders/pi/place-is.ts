@@ -36,11 +36,18 @@ export interface Place {
    *   runs. Ask again every few seconds: a place in the line is lost after 30.
    *
    * Docker: at most two runs are up at once, and a third waits here, in the order they came. `key` and `baseUrl` are
-   * for Docker, since a room is given the session's own by our side (`Rooms`); `level` is for a room.
+   * for Docker, since a room is given the session's own by our side (`Rooms`); `level` is for a room, and so is `model`, the
+   * one that pi may ask in it.
    */
   up(
     run: string,
-    given: { key: string; baseUrl: string; stopped: () => boolean; level?: Level },
+    given: {
+      key: string
+      baseUrl: string
+      model: string
+      stopped: () => boolean
+      level?: Level
+    },
   ): Promise<'new' | 'as-it-was' | 'stopped' | { waiting: number }>
   /**
    * Starts a program in the workspace, as pi's user, with both its ends. After `end()`, `closed` comes within 5
