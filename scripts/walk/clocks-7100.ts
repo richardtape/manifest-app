@@ -19,7 +19,7 @@
  *                                  description, the questions answered, the name and blueprint (at
  *                                  the offered name's own slug, or at <slug>: an edited address), the
  *                                  project (a REAL private GitHub repository nothing deletes), the plan
- *                                  agreed, the first round built by the real lead; then trying-out
+ *                                  agreed, the first round built for real; then trying-out
  *                                  (A3: the new instance named by listEnvironments at once)
  *   node $W change <words> [--stop-at-plan]
  *                                  a change, through our API: planned (by which model: A1), its words

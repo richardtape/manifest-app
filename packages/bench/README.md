@@ -53,6 +53,8 @@ From the main checkout, in its own terminal or with `nohup`:
 cd /Users/rich/Developer/manifest-app && pnpm dev
 ```
 
+It is pi that builds then, in the platform's rooms (since 2026-12-30), and our server's log says so as it starts. Every result from before that day is our older builder's: to compare with one, start our server with `MANIFEST_APP_BUILDER=ours pnpm dev`.
+
 It must be `pnpm dev`, not `pnpm dev:mock`. If a mock server holds 7105, stop it first (by its process id). `docs/ORIENTATION.md`, _Doing a sitting on 7100_, also moves our database aside when changing from mock to real; the benchmark's code does not require that.
 
 ### A checkout for the run

@@ -21,7 +21,7 @@
  *   node $W theirs           colleague asks a change; instructor reads it, read-only, and stops it;
  *                            colleague reads who stopped it
  *   node $W change           instructor asks a change that needs an administrator's look (a host it
- *                            can reach): planned, agreed, built (the real lead), on trying-out; the
+ *                            can reach): planned, agreed, built for real, on trying-out; the
  *                            sign-off asked on the Overview, approved by operator, let through with
  *                            the second sign-in
  *   node $W agent            Agents: an agent of instructor's own made, its key shown once; it asks
