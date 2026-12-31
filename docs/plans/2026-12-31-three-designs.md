@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**NOT YET APPROVED.** For Rich, 2026-12-31. No product code before his yes.
+**APPROVED BY RICH, 2026-12-31,** with its *New words* and *My calls*.
 
 **Goal:** Before the build, a faculty member sees three live mock-ups of their app, chooses or changes one, and pi builds the app to it.
 
@@ -70,9 +70,9 @@ The spec's words are approved. These are new, and each is where it is first need
 
 ### Task 1: New apps have `ubc-web-components` 0.5.6 *(platform; Rich's restart)*
 
-**Files (manifest, branch `components-056`):** `packages/kits/guides.json`, `blueprints/node-ts-mongo/{blueprint.yaml,skeleton/package.json,skeleton/package-lock.json}`, `blueprints/node-ts-mongo/agents/optional/live/{package.json,package-lock.json}`, `blueprints/node-ts-mongo/agents/pieces/components/{SKILL,GUIDE,EXTRAS}.md`
+**Files (manifest, branch `components-056`):** `packages/kits/guides.json`, `blueprints/node-ts-mongo/{blueprint.yaml,skeleton/package.json,skeleton/package-lock.json}`, `blueprints/node-ts-mongo/agents/optional/live/{package.json,package-lock.json}`, `blueprints/node-ts-mongo/agents/pieces/components/{SKILL,GUIDE,EXTRAS}.md`, `blueprints/node-ts-mongo/agents/AGENTS.md` (one sentence)
 
-- [ ] **Step 1:** Follow `packages/kits/README.md`, *Changing one*, for the components, from npm's 0.5.6 and never from the working folder of `ubc-web-components`. `AGENTS.md`'s *"`EXTRAS.md` holds from version 0.3.0 on"* stays true.
+- [ ] **Step 1:** Follow `packages/kits/README.md`, *Changing one*, for the components, from npm's 0.5.6 and never from the working folder of `ubc-web-components`. *(Corrected while building: `AGENTS.md` said that `EXTRAS.md` holds from version 0.3.0 on. The new one has elements that 0.3.1 has not, so the sentence now says 0.5.6.)*
 - [ ] **Step 2:** `components.test.ts`, `kits-lock.test.ts` and `optional.test.ts` pass, by their own files alone. *Ask Rich before any wider run there.*
 - [ ] **Step 3:** Commit. **STOP: Rich merges it and names the time of 7100's restart.** The other tasks do not wait for it; Task 12 does.
 
