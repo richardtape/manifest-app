@@ -18,6 +18,8 @@ export type Ending =
       reason: string | null
       /** An answer began, and is paid for, and broke off: theirs to ask again, never ours. */
       brokeOff: boolean
+      /** A fault of the platform's that a later try may not meet (`isPassing`). */
+      passing: boolean
     }
 export type NeedsThem = Extract<Ending, { kind: 'needs' }>
 export type Outcome = Ending | { kind: 'next' }
@@ -30,6 +32,7 @@ export const needs = (
   requestId: string | null = null,
   reason: string | null = null,
   brokeOff = false,
+  passing = false,
 ): Ending => ({
   kind: 'needs',
   needs: what,
@@ -37,7 +40,15 @@ export const needs = (
   requestId,
   reason,
   brokeOff,
+  passing,
 })
+
+/**
+ * WHETHER A LATER TRY MAY BE WELL: the platform failed at it, or was asked too often, and refused nothing. git's own
+ * failure is a 409 there, whose remedy is to try again (`gitRetried`).
+ */
+export const isPassing = ({ code, status }: PlatformRefusal | ModelError): boolean =>
+  code === 'SOURCE_GIT_FAILED' || status === 429 || (status ?? 0) >= 500
 
 /** `openAgentRoom`'s two for the session it was given: nothing of the app's, and another session may be well. */
 export const isSessionRefused = (ending: Ending): boolean =>

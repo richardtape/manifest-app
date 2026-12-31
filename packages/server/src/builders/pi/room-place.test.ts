@@ -559,6 +559,25 @@ describe('its door', () => {
     expect(all.listening()).toBe(0)
   })
 
+  it('an up that a newer one took the room from leaves the newer’s listener alone', async () => {
+    // Long between two looks: the first finds out only once the second is up.
+    const all = await pretendRoom({ timing: { lookMs: 400 } })
+    const { place, steps, did, says, listening } = all
+    steps.mark = () => null
+    const first = failure(place.up('r1', given()))
+    await until(() => did.filter((one) => one.includes('/tmp/.fresh')).length)
+    delete steps.mark
+    expect(await place.up('r1', given())).toBe('as-it-was')
+    expect(await first).toMatchObject(wanted)
+    expect(listening()).toBe(1)
+    const on = vi.fn()
+    place.heard('r1', on)
+    await vi.waitFor(() => {
+      says(doorLine({ model: 'now' }))
+      expect(on).toHaveBeenCalled()
+    })
+  })
+
   it('has none after a stop that the platform refused', async () => {
     const { place, listening, log } = await pretendRoom({
       over: () => ({

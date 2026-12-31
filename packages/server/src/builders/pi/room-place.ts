@@ -239,7 +239,9 @@ function overRoom(rooms: Rooms, log: (line: string) => void, times: RoomTiming):
         // Whatever `open` said: its answer may have been lost. When this fails too, whoever closes asks again. Not when
         // they closed meanwhile: that has stopped it, and the room may be the next leg's by now.
         begun(asks === mine && (await sure(stop(rooms.rest))))
-        hush()
+        // Looked at again, since that took a while. One that came later has ended our listener as it began its own, or
+        // will, and so has whoever closed: the one there is now may be theirs.
+        if (asks === mine) hush()
         // `open` throws one of its own once they have pressed Stop.
         if (error === STOPPED || stopped()) return 'stopped'
         throw meaning(error)

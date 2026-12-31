@@ -54,6 +54,12 @@ export interface Live {
   askedAt: number
   /** When it was asked for the room that it was last given a place in the line for; null once there was a room. */
   placeAt: number | null
+  /** The passing fault that every try has met since then (`passes`, round/room-waits.ts); null after any other end. */
+  fault: { code: string; since: number } | null
+  /** The codes of those that our log has already, for the wait at hand. */
+  logged: Set<string>
+  /** This leg began by a press of Carry on, and not by a try of our own. */
+  pressed: boolean
   /** Its session was ended for another: never a second time for a room's refusal of it, before there is a room. */
   renewed: boolean
   /** What a try for a room did, for the trace: told once something came of it, and else forgotten. */
@@ -139,6 +145,9 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     roomless: 0,
     askedAt: 0,
     placeAt: null,
+    fault: null,
+    logged: new Set(),
+    pressed: false,
     renewed: false,
     held: [],
     readAt: null,

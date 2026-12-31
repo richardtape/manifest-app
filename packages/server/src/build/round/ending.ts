@@ -8,6 +8,7 @@ import { PlatformRefusal } from '../../platform/refusal.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import {
+  isPassing,
   needs,
   ROOM_TOKEN_REFUSED,
   STOPPED,
@@ -150,6 +151,8 @@ export function legEnding(
         error.code,
         error.requestId,
         error.reason,
+        false,
+        isPassing(error),
       )
     }
     if (error instanceof PlatformRefusal) {
@@ -167,7 +170,14 @@ export function legEnding(
           error.code,
           error.requestId,
         )
-      return needs({ kind: 'refused', code: error.code }, error.code, error.requestId)
+      return needs(
+        { kind: 'refused', code: error.code },
+        error.code,
+        error.requestId,
+        null,
+        false,
+        isPassing(error),
+      )
     }
     if (error instanceof Refused)
       return needs({ kind: 'refused', code: error.code }, error.code)
@@ -180,11 +190,12 @@ export function legEnding(
    * ours that no model has answered, the platform away, or a model that takes the request and says
    * nothing, is the same wait: it is not over. An answer that began and broke off is no wait: a model
    * was reached, and each try would pay for it again. A wait for a room is another (room-waits.ts), and no sign of a
-   * model: so what is asked is `unanswered`, and not `trying`.
+   * model: so what is asked is `unanswered`, and not `trying`. `passes`: a fault that does not end a wait (`rooms.passes`).
    */
-  const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem) =>
+  const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem, passes: boolean) =>
     !brokeOff &&
-    ((what.kind === 'unreachable' && (what.what === 'model' || live.unanswered)) ||
+    (passes ||
+      (what.kind === 'unreachable' && (what.what === 'model' || live.unanswered)) ||
       (what.kind === 'stalled' && live.unanswered))
 
   /** The wait, kept with the round: true while we go on trying. One problem, however many tries. */
@@ -269,7 +280,8 @@ export function legEnding(
         break
       case 'needs': {
         live.run.status = 'needs-you'
-        const wait = rooms.waitOf(live, final)
+        const passes = rooms.passes(live, final)
+        const wait = rooms.waitOf(live, final, passes)
         if (wait !== null) {
           const isNews = rooms.wait(live, wait)
           tryLater(live, rooms.nextIn(live))
@@ -278,7 +290,7 @@ export function legEnding(
           return 'as-it-was'
         }
         rooms.over(live, 'other')
-        if (isAway(live, final)) {
+        if (isAway(live, final, passes)) {
           if (away(live, final))
             tryLater(live, againIn(d.away?.tries ?? 1, waits.againMs))
           break

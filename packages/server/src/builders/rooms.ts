@@ -36,7 +36,8 @@ export class RoomWait extends Error {
  * called as you closed, and did not wait for, is over before the next leg's `open` begins. `set` and `put` begin once
  * those before them are over, and hold up nothing after them: a `rest` cuts a long `put` short.
  *
- * What the platform refuses is thrown as its `PlatformRefusal`: throw it on, as what the desk throws.
+ * What the platform refuses is thrown as its `PlatformRefusal`, or from `open` as a `ModelError` when our models are what
+ * is away: throw it on, as what the desk throws.
  */
 export interface Rooms {
   /**

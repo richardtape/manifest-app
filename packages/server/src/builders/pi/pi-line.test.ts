@@ -175,6 +175,27 @@ describe('no room to be had', () => {
   })
 })
 
+describe('our models’ gateway away as its room is asked for', () => {
+  it('pi waits for our models, and begins by itself once the gateway is back', async () => {
+    let isAway = true
+    const over = (real: PlatformRooms): Partial<PlatformRooms> => ({
+      async open(...its) {
+        if (isAway) throw new PlatformRefusal('AI_BACKEND_UNAVAILABLE', 503)
+        return real.open(...its)
+      },
+    })
+    const round = await begun([made()], { waits: SOON }, { over })
+    await round.reaches('needs-you', 'unreachable')
+    expect(viewOf(round.h, round.id)?.needs).toEqual({
+      ...{ kind: 'unreachable', what: 'model', resumes: true },
+    })
+    isAway = false
+    await round.reaches('done')
+    await round.forgotten()
+    expect(problems(round)).toHaveLength(1)
+  })
+})
+
 describe('a room that is too large, and marked as in doubt', () => {
   const tooLarge = () => Promise.reject(new PlatformRefusal('ROOM_TOO_LARGE', 409))
 

@@ -141,6 +141,37 @@ describe('the session of a leg that waits', () => {
         },
       )
 
+      it.each([
+        ['is not said', { spent: [null] }],
+        ['cannot be read', { listFails: away }],
+      ])(
+        'and what it spent %s: a press of Carry on ends it, and begins a whole cap',
+        async (_, options) => {
+          const { h, id, needs } = await begun([refused(), refused(), 'room'], options)
+          await needs('unreachable')
+          expect(h.sessionStarts).toHaveLength(1)
+          h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+          await untilStatus(h, id, 'done')
+          expect(h.sessionStarts.map((s) => s.options)).toEqual([
+            { capUsd: 2, durationMinutes: 240 },
+            { capUsd: 2, durationMinutes: 240 },
+          ])
+          expect(h.ended[0]).toBe('session-1')
+        },
+      )
+
+      it('and what it spent is not said, at a try of ours after a press: it waits, and starts no other', async () => {
+        const { h, id, needs, asked } = await begun(
+          [new PlatformRefusal('SOMETHING_ELSE', 409), waiting, refused()],
+          { spent: [null] },
+        )
+        await needs('refused')
+        h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
+        await asked(5)
+        expect(viewOf(h, id)?.needs?.kind).toBe('line')
+        expect(h.sessionStarts).toHaveLength(1)
+      })
+
       it('after one that was only near its end: that was no renewal of this kind, so it has its one', async () => {
         let at = Date.parse('2026-12-30T10:00:00.000Z')
         const late = async () => {

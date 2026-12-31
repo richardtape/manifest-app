@@ -3,7 +3,7 @@ import type { RoomWait } from '../../builders/rooms.js'
 import { waitFor as againIn } from '../../model/again.js'
 import type { TraceEntry } from '../../runtime/trace.js'
 import type { RunDetail } from '../../store/db.js'
-import { LINE_MS, PLACE_MS } from '../rounds.js'
+import { FAULT_MS, LINE_MS, PLACE_MS } from '../rounds.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import type { NeedsThem } from './endings.js'
@@ -31,7 +31,7 @@ export function roomWaits(
     sessions: Pick<ReturnType<typeof modelSessions>, 'atWork' | 'refreshCost'>
   },
 ) {
-  const { deps, waits, tell } = r
+  const { deps, waits, tell, builderOf } = r
   const { openWatch } = parts.signals
   const { atWork, refreshCost } = parts.sessions
 
@@ -85,14 +85,42 @@ export function roomWaits(
   }
 
   /**
-   * Which of the two waits a leg ended in; null for neither. At a try for a room, the platform away is no other thing to
-   * tell them: we are in line still, or else cannot start just now, and go on trying.
+   * Whether a leg ended in a fault that ends no wait: one that passes, at a try of ours, in a wait for a room or for our
+   * models. Not for ever: one that is all we were answered for an hour is ours to mend, so they are told of it. Asked once
+   * as each leg ends, since any other end begins the hour anew. Only for a builder that works in rooms: any other is refused.
    */
-  function waitOf(live: Live, { needs }: NeedsThem): RoomWait['needs'] | null {
+  function passes(live: Live, { code, passing }: NeedsThem): boolean {
+    const isTry = isQuiet(live) || (live.unanswered && builderOf(live).inRooms === true)
+    if (!passing || code === null || !isTry) {
+      live.fault = null
+      return false
+    }
+    const now = deps.now().getTime()
+    if (live.fault?.code !== code) live.fault = { code, since: now }
+    if (now - live.fault.since >= (waits.faultMs ?? FAULT_MS)) return false
+    if (!live.logged.has(code)) {
+      live.logged.add(code)
+      console.warn(`Work that waits met a fault of the platform’s, and waits on: ${code}`)
+    }
+    return true
+  }
+
+  /**
+   * Which of the two waits a leg ended in; null for neither. At a try for a room, the platform away, or a fault that
+   * passes, is no other thing to tell them: we are in line still, or else cannot start just now, and go on trying. Our
+   * models away is another, with a wait of its own (`isAway`, ending.ts), but not while the place may still be ours.
+   */
+  function waitOf(
+    live: Live,
+    { needs }: NeedsThem,
+    passes: boolean,
+  ): RoomWait['needs'] | null {
     if (needs.kind === 'line') return needs
-    const isAway = needs.kind === 'unreachable' && needs.what === 'platform'
-    if (needs.kind !== 'rooms' && !(isAway && isQuiet(live))) return null
-    return placeKept(live) ?? { kind: 'rooms' }
+    const none = { kind: 'rooms' } as const
+    if (needs.kind === 'rooms') return placeKept(live) ?? none
+    if (!isQuiet(live)) return null
+    if (needs.kind === 'unreachable' && needs.what === 'model') return placeKept(live)
+    return needs.kind === 'unreachable' || passes ? (placeKept(live) ?? none) : null
   }
 
   /** The wait, kept with the round. False: it is as it was, so nothing is to be saved or said. */
@@ -125,5 +153,5 @@ export function roomWaits(
     return Math.min(soon, Math.max(0, soon - gone))
   }
 
-  return { asks, inLine, over, hasRoom, waitOf, wait, nextIn }
+  return { asks, inLine, over, hasRoom, passes, waitOf, wait, nextIn }
 }

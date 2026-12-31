@@ -121,7 +121,9 @@ export function createRounds(deps: RoundDeps): Rounds & {
     live.trying = trying
     live.unanswered = trying && detail(live).away != null
     // A try of our own changes nothing they read until what it waits for has come (`working`, `hasRoom`).
-    if (!trying) {
+    if (trying) live.pressed = false
+    else {
+      live.logged.clear()
       live.run.status = 'working'
       store.saveRun(live.run)
       publishState(hub, store, store.setState(live.conversation.id, 'building'))
@@ -146,7 +148,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         // A room takes a session only as the platform has it: another, once, for what is left of this one's cap.
         if (isSessionRefused(ending) && !live.stopped && !live.renewed) {
           const early = renew(live).then((why) => {
-            // Only now: when its spend could not be read it goes on, and the next try asks again.
+            // Only now: when it goes on, since its spend could not be read, the next try asks again.
             live.renewed = why === null
             return why
           })
@@ -198,6 +200,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
       live.stopped = false
       live.refused = false
       live.renewed = false
+      live.pressed = true
       live.roomless = 0
       rooms.over(live, 'other')
       switch (d.needs?.kind) {

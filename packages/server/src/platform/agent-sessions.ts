@@ -65,15 +65,22 @@ const AS_MODEL: Record<string, ModelCode> = {
   AGENT_BUDGET_EXHAUSTED: 'MODEL_BUDGET_EXHAUSTED',
 }
 
+/** Also for `openAgentRoom`, which asks the gateway whose a key is: the same codes mean the same there. */
+export function asOfModels(
+  refusal: PlatformRefusal,
+  limit: Limit | null = null,
+): PlatformRefusal | ModelError {
+  const model = AS_MODEL[refusal.code]
+  return model === undefined
+    ? refusal
+    : new ModelError(model, refusal.status, null, refusal.requestId, limit)
+}
+
 async function asked<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (error) {
-    const refusal: PlatformRefusal = refusalFrom(error)
-    const model = AS_MODEL[refusal.code]
-    throw model === undefined
-      ? refusal
-      : new ModelError(model, refusal.status, null, refusal.requestId, limitOf(error))
+    throw asOfModels(refusalFrom(error), limitOf(error))
   }
 }
 

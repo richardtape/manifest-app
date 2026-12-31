@@ -1,4 +1,5 @@
 import { NoRoom, type Rooms } from '../builders/rooms.js'
+import { asOfModels } from '../platform/agent-sessions.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { PlatformRooms } from '../platform/rooms.js'
 import { codeOf, ROOM_TOKEN_REFUSED } from './round/endings.js'
@@ -203,11 +204,16 @@ function unlessGone(error: unknown) {
   if (!isGone(error)) throw error
 }
 
-/** What the platform refused of an `open`, with a code of ours where it is the token that may open none. */
-const ofOpen = (error: unknown) =>
-  error instanceof PlatformRefusal && error.code === 'FORBIDDEN'
+/**
+ * What the platform refused of an `open`: with a code of ours where it is the token that may open none, and as our
+ * models' where it is the gateway.
+ */
+function ofOpen(error: unknown): unknown {
+  if (!(error instanceof PlatformRefusal)) return error
+  return error.code === 'FORBIDDEN'
     ? new PlatformRefusal(ROOM_TOKEN_REFUSED, error.status, error.requestId)
-    : error
+    : asOfModels(error)
+}
 
 /** As the desk's `model` says it. */
 const ended = () => new Error('the model session has ended')

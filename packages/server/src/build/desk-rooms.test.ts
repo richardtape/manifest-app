@@ -218,6 +218,24 @@ describe('an open that brings no room', () => {
     )
   })
 
+  it.each([
+    ['AI_BACKEND_UNAVAILABLE', { name: 'ModelError', code: 'MODEL_UNREACHABLE' }],
+    ['AI_CATALOGUE_DISABLED', { name: 'ModelError', code: 'MODEL_NOT_AVAILABLE' }],
+    ['AI_CATALOGUE_EMPTY', { name: 'PlatformRefusal', code: 'AI_CATALOGUE_EMPTY' }],
+    ['AI_UNMAPPED', { name: 'PlatformRefusal', code: 'AI_UNMAPPED' }],
+  ])('refused by %s: as the start of a session is', async (code, as) => {
+    const refused = new PlatformRefusal(code, 503, 'req-1')
+    const platform = pretendRooms(() => ({ open: () => Promise.reject(refused) }))
+    await atTheDesk(
+      async (desk) => {
+        await expect(desk.rooms().open(ASK)).rejects.toMatchObject({
+          ...{ ...as, status: 503, requestId: 'req-1' },
+        })
+      },
+      { rooms: platform.rooms },
+    )
+  })
+
   it('waiting has its place; refused is thrown; and the next one opens', async () => {
     let asked = 0
     const platform = pretendRooms((real) => ({

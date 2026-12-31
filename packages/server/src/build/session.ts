@@ -91,6 +91,7 @@ export function modelSessions(r: Rounding) {
   function atWork(live: Live) {
     if (!live.trying || live.stopped) return
     live.trying = false
+    live.logged.clear()
     const d = detail(live)
     d.needs = null
     d.reference = null
@@ -176,15 +177,22 @@ export function modelSessions(r: Rounding) {
   /**
    * Ends the session, and keeps what is left of its cap for the next, which `start` begins. It is kept with the round
    * before the old one ends, since the next may take more than one try to start. Null, or why it was not done.
+   *
+   * What it spent may never be said: so once they have pressed Carry on it is ended all the same, and the next has a whole
+   * cap, as in `leftBefore`. Else each press would begin with the same dead session.
    */
   async function renew(live: Live): Promise<Ending | null> {
     const old = live.session
     if (old === null) return null
-    const spentUsd = await spentBy(live, old.id)
+    const { pressed } = live
+    const spentUsd = await spentBy(live, old.id).catch((error: unknown) => {
+      if (pressed) return null
+      throw error
+    })
     // Not said is not nothing: a wait goes on, and the next try asks again.
-    if (spentUsd === null)
+    if (spentUsd === null && !pressed)
       return needs({ kind: 'unreachable', what: 'platform' }, 'PLATFORM_UNAVAILABLE')
-    const early = keepLeft(live, old.capUsd - spentUsd)
+    const early = spentUsd === null ? null : keepLeft(live, old.capUsd - spentUsd)
     if (early !== null) return early
     await endSession(live)
     return null
