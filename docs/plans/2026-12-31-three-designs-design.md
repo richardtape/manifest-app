@@ -67,6 +67,8 @@ It opens with their own words about looks, copied from their description, when t
 > We're drawing three mock-ups while you read. Next you pick one, and then we build it.
 > [Yes, show me the mock-ups] [Not quite — let me correct it]
 
+**The box says how far we are, as it happens** (Rich, 2026-12-31): *"Drawing three mock-ups"*, then *"The first mock-up is ready"*, and so on, so nobody wonders whether anything is going on. In the test build the plan came in 30 seconds and the first mock-up takes 5 minutes or more, so most people will meet this.
+
 **3. The mock-ups.** They come one at a time, each shown as it is ready. Until all have come: *"We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back."* **Until the first has come there is also [Build it without them]**: in the trial the first took 6 to 7 minutes, and a line has no end that we can promise.
 > **Which one feels right?**
 > These are mock-ups: still pages with made-up people and content, and nothing on them works yet. Use them to get the feel right, and to check that everyone can see and do what they need to.
@@ -146,7 +148,7 @@ We keep the chosen design with the conversation, so that later work on pi improv
 | The month's money runs out | What is ready is shown. With none, as the plan says it today |
 | They stop at the plan and never return | About 2 USD was spent for nothing. Accepted, for the time it saves everybody else |
 | They press *Build it without them* | The drawing stops, and the build is today's |
-| They choose before all three are ready | Allowed. The drawing stops, and the build begins |
+| They choose before all three are ready | Allowed, from the first one on, and the page says so: *"Like this one? You can choose it now."* The drawing stops, and the build begins (Rich, 2026-12-31) |
 
 One person has one room at a time. So the drawing's room is gone before the build asks for its own, and somebody whose other app is being built waits in line for their mock-ups. **The reverse happens too:** a build gives up its room each time it tries the app, so mock-ups for a second app may take it, and the build waits until they are drawn. Accepted: both say that they are in line.
 
