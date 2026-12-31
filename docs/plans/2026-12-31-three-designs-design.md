@@ -19,7 +19,7 @@ Rich, 2026-12-31: before the full build, pi makes three genuinely different desi
 ## Decided by Rich
 
 1. **Live HTML and CSS, not pictures,** in a sealed frame. Three side by side; each opens at full size, for laptop and phone.
-2. **Before you sign in, the front page, and at least one page for each kind of person who uses the app: 3 to 7,** the same pages in all three designs. *Before you sign in* is what anybody sees who opens the app's address: what the app is, who it is for, and one clear way to sign in. It is not the front page, which is for somebody signed in. An app that nobody signs in to has no such page, so 2 to 6. *(Added by Rich in the test build.)*
+2. **Before you sign in, the front page, and at least one page for each kind of person who uses the app: 3 to 7,** the same pages in all three designs. *Before you sign in* is what anybody sees who opens the app's address: what the app is, who it is for, and one clear way to sign in. It is not the front page, which is for somebody signed in. **It is where a design may show off** (Rich): *"more adventurous and showy … It still needs to represent the vibe of the design, but first impressions matter."* The working pages stay calm. Told only what such a page is for, pi drew a plain one: it has to be asked for more. An app that nobody signs in to has no such page, so 2 to 6. *(Added by Rich in the test build.)*
 3. **We draw while the plan is written and read.** They agree the plan, then choose. Choosing starts the build.
 4. **None quite right?** They say what to change in their own words. Two redraws at most. *Choose for me* is there. There is no *three more*.
 5. **One optional box about looks,** where they name the app, filled in for them when their description speaks of looks.
@@ -77,8 +77,9 @@ Each has its name, a sentence, small views of its pages, [Look closer] and [Choo
 
 **4. Look closer.** One design at full size: its pages by name, laptop or phone, the other two a press away. **Above the page, always in sight, never inside it:**
 > **Mock-up.** Nothing here can be pressed yet. Is everything here that *students* need to see and do?
+> Where does all this come from? Who adds it, and who changes it?
 
-The person named is the page's own: *students*, *you*, *judges*. That question is asked where they can answer it: the box of step 5 is beside the page.
+The person named is the page's own: *students*, *you*, *judges*. Those questions are asked where they can be answered: the box of step 5 is beside the page. *The second is Rich's yes of 2026-12-31: made-up content hides what is missing. The test's list had no way to add a camera, and the mock-ups, full of cameras, did not show it.*
 
 **5. Something to change.** In both views:
 > **Anything missing, or not quite right?**
