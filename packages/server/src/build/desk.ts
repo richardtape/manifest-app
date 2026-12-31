@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { heardIn } from '../api/round-state.js'
-import { unionOf } from '../api/sensitive.js'
 import type { Desk, Saved, Touched } from '../builders/builder.js'
 import { CommitRefused, PlatformRefusal } from '../platform/refusal.js'
-import type { Change, Committed, Sent, Source } from '../platform/source.js'
+import type { Change, Committed } from '../platform/source.js'
 import type { Store } from '../store/db.js'
 import { CREDENTIAL } from '../store/runs.js'
 import { LOCK_FILE } from '../platform/optional.js'
@@ -27,10 +26,10 @@ import {
 import { askRefused, saidRefused } from './checks/words.js'
 import { deskRooms, type RoomsHeard } from './desk-rooms.js'
 import type { Rounding } from './round/context.js'
-import { codeOf } from './round/endings.js'
 import { detail, type Live } from './round/live.js'
 import type { pieces } from './round/piece.js'
 import type { modelSessions } from './session.js'
+import { tracedSources } from './traced-source.js'
 
 /** What a builder can put right itself, each in a few words; anything else is thrown. */
 const ANSWERABLE: Record<string, string> = {
@@ -56,56 +55,10 @@ export function desks(
     waits: RoomsHeard
   },
 ) {
-  const { deps, source, gone, publish, save, record, traced, builderOf } = r
+  const { deps, gone, publish, save, traced, builderOf } = r
   const { store, members } = deps
   const { theirWords } = parts.piece
-
-  /** The source a builder commits through: each createCommit traced by what it was made on. */
-  function tracedSource(live: Live): Source {
-    return {
-      ...source,
-      // Each file a read asks for, by its path and never its content (sitting 6: a lead that read in a
-      // loop until the move limit, and the trace could not say what it read).
-      async file(token, projectId, path, ref, encoding) {
-        let code: string | null = null
-        try {
-          return await source.file(token, projectId, path, ref, encoding)
-        } catch (error) {
-          code = codeOf(error)
-          throw error
-        } finally {
-          record(live, 'getFile', path, code)
-        }
-      },
-      async commit(token, projectId, body, sent = []) {
-        const calls: Sent[] = []
-        let code: string | null = null
-        try {
-          const made = await source.commit(token, projectId, body, calls)
-          // F6b Decision 8: the round's union, said with the move's own save; and FE-54's word,
-          // the newest commit's against the release last approved (m104).
-          const d = detail(live)
-          d.sensitive = unionOf(d.sensitive ?? [], made.sensitive)
-          d.sinceApproved =
-            made.sinceApproved === null ? null : unionOf([], made.sinceApproved)
-          return made
-        } catch (error) {
-          code = codeOf(error)
-          throw error
-        } finally {
-          calls.forEach((made, i) =>
-            record(
-              live,
-              'createCommit',
-              `${made.dryRun ? 'dry run on' : 'on'} ${made.baseCommit}`,
-              i === calls.length - 1 ? code : null,
-            ),
-          )
-          sent.push(...calls)
-        }
-      },
-    }
-  }
+  const { tracedSource } = tracedSources(r)
 
   /** A commit landed: the round learns what it changed, so `paths()` and `packageJson()` follow. */
   function wrote(

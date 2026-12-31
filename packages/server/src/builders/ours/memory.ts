@@ -1,6 +1,7 @@
 import { partAsked } from '../../agents/parts.js'
 import { PLAN_FILE } from '../../platform/authoring.js'
 import type { Change } from '../../platform/source.js'
+import type { Unfinished } from './loop.js'
 
 /** What the lead has in mind, from one leg to the next (`Desk.memory`): what its view shows. */
 export interface Memory {
@@ -15,6 +16,8 @@ export interface Memory {
   proposal: { changes: Change[]; summary: string } | null
   /** Every path of the specialist's last proposal is committed, or was already so. */
   settled: boolean
+  /** The move it was at as the platform went away, and how many of their words it had been shown for it. */
+  unfinished: Unfinished & { shown: number }
 }
 
 export const nothingYet = (): Memory => ({
@@ -22,6 +25,7 @@ export const nothingYet = (): Memory => ({
   known: new Set(),
   proposal: null,
   settled: false,
+  unfinished: { move: null, shown: 0 },
 })
 
 /** The files a read answered, kept for the lead's view, newest first (Decision 3). */
@@ -77,4 +81,5 @@ export function forgetPlan(memory: Memory) {
 export function forgetFiles(memory: Memory) {
   memory.known.clear()
   memory.files = []
+  memory.unfinished.move = null
 }

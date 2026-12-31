@@ -46,6 +46,7 @@ while two others work with a real model. Midnight itself, in the app that has a 
 
 ## What came of it
 - For the platform: FE-66, FE-67 and FE-68 ([`../api-findings.md`](../api-findings.md)).
-- Ours: m302 to m309, and two decisions for Rich ([`../minors.md`](../minors.md)).
+- Ours: m302 to m309, and two decisions for Rich, who took them the same day ([`../minors.md`](../minors.md)): work now goes on by
+  itself after a restart of the platform, and Carry on after a Stop has what is left of the cap.
 - **To run the tests in real rooms again:** the platform's `scripts/rooms-test-server.sh`, a pretend model, and
   `MANIFEST_APP_TEST_ROOMS=<its answers file>` with `room.live.docker.test.ts` (`packages/server/src/builders/pi/`).

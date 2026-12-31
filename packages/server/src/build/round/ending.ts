@@ -2,7 +2,7 @@ import { publishState } from '../../api/events.js'
 import type { ConversationState } from '../../api/progress.js'
 import { Refused } from '../../api/work.js'
 import { RoomWait } from '../../builders/rooms.js'
-import { AWAY_MS, waitFor as againIn } from '../../model/again.js'
+import { AGAIN_MS, AWAY_MS, SOON_MS, waitFor as againIn } from '../../model/again.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
 import type { modelSessions } from '../session.js'
@@ -20,6 +20,13 @@ import { tellOfLarger } from './own-ai.js'
 import type { roomWaits } from './room-waits.js'
 import type { signals } from './signals.js'
 
+/**
+ * A SAVE THAT IS NEVER ANSWERED, THOUGH ALL ELSE IS, is no outage: it is tried so many times more, and then it is theirs.
+ * These are the soon tries (`SOON_MS`), about half a minute in all: a platform that has only just begun has settled by then,
+ * and one that takes longer over a save than we wait for it will take as long at the next.
+ */
+const MOST_LOST = 3
+
 /** How a leg of a round ends, and our own next try. */
 export function legEnding(
   r: Rounding,
@@ -31,10 +38,10 @@ export function legEnding(
     begin: (live: Live, trying: boolean) => void
   },
 ) {
-  const { deps, waits, lives, builderOf, gone, say, reference } = r
+  const { deps, waits, lives, gone, say, reference } = r
   const { store, hub, sessions } = deps
   const { closeWatch } = parts.signals
-  const { refreshCost, end: endSession } = parts.sessions
+  const { refreshCost, usedUp, end: endSession } = parts.sessions
   const { begin, rooms } = parts
 
   /**
@@ -112,26 +119,10 @@ export function legEnding(
           'MODEL_BUDGET_EXHAUSTED',
           error.requestId,
         )
-      if (error.code === 'MODEL_BUDGET_EXHAUSTED' || error.code === 'MODEL_KEY_REFUSED') {
-        // The gateway's 429 is the session's cap or the month alike; an expired key is the
-        // session's clock. The budget says which (Decision 9).
-        const budget = await sessions.budget(live.token).catch(() => undefined)
-        if (
-          budget?.remainingUsd !== null &&
-          budget !== undefined &&
-          budget.remainingUsd <= 0
-        )
-          return needs(
-            { kind: 'month', resetsAt: budget.resetsAt },
-            'MODEL_BUDGET_EXHAUSTED',
-            error.requestId,
-          )
-        return needs({
-          kind: 'checkpoint',
-          capUsd: live.givenUsd ?? builderOf(live).limits.capUsd,
-          monthLeftUsd: budget?.remainingUsd ?? null,
-        })
-      }
+      // The gateway's 429 is the session's cap or the month alike; an expired key is the
+      // session's clock. The budget says which (Decision 9).
+      if (error.code === 'MODEL_BUDGET_EXHAUSTED' || error.code === 'MODEL_KEY_REFUSED')
+        return usedUp(live, error.requestId)
       if (error.code === 'MODEL_UNREACHABLE')
         return needs(
           { kind: 'unreachable', what: 'model' },
@@ -186,27 +177,51 @@ export function legEnding(
   }
 
   /**
-   * NEITHER MODEL CAN BE REACHED, SO WE PAUSE AND TRY AGAIN OURSELVES (Rich, 2026-12-21). At a try of
-   * ours that no model has answered, the platform away, or a model that takes the request and says
+   * NEITHER MODEL CAN BE REACHED, OR THE PLATFORM CANNOT, SO WE PAUSE AND TRY AGAIN OURSELVES (Rich, 2026-12-21 and
+   * 2026-12-30): which of the two is waited for; null when the end is theirs to answer.
+   * At a try of ours that no model has answered, the platform away, or a model that takes the request and says
    * nothing, is the same wait: it is not over. An answer that began and broke off is no wait: a model
    * was reached, and each try would pay for it again. A wait for a room is another (room-waits.ts), and no sign of a
    * model: so what is asked is `unanswered`, and not `trying`. `passes`: a fault that does not end a wait (`rooms.passes`).
    */
-  const isAway = (live: Live, { needs: what, brokeOff }: NeedsThem, passes: boolean) =>
-    !brokeOff &&
-    (passes ||
-      (what.kind === 'unreachable' && (what.what === 'model' || live.unanswered)) ||
-      (what.kind === 'stalled' && live.unanswered))
+  function awayIs(
+    live: Live,
+    { needs: its, code, brokeOff }: NeedsThem,
+    passes: boolean,
+  ): 'model' | 'platform' | null {
+    if (brokeOff) return null
+    const isUnreachable = its.kind === 'unreachable'
+    if (live.unanswered)
+      return passes || isUnreachable || its.kind === 'stalled' ? 'model' : null
+    // The try it met was one of ours for the platform: any other wait has been told of already.
+    if (passes) return 'platform'
+    if (!isUnreachable) return null
+    if (its.what === 'model') return 'model'
+    // Any other code is of a build, or a draft, that does not end though the platform is there.
+    return code === 'PLATFORM_UNAVAILABLE' ? 'platform' : null
+  }
 
-  /** The wait, kept with the round: true while we go on trying. One problem, however many tries. */
-  function away(live: Live, final: NeedsThem): boolean {
+  /**
+   * The wait, kept with the round: true while we go on trying. One problem, however many tries; but the platform back, and
+   * no model there, is another wait, with a problem and a day of its own.
+   */
+  function away(live: Live, final: NeedsThem, what: 'model' | 'platform'): boolean {
     const d = detail(live)
     const now = deps.now()
-    const wait = d.away ?? { since: now.toISOString(), tries: 0 }
-    const resumes = now.getTime() - Date.parse(wait.since) < (waits.awayMs ?? AWAY_MS)
+    const isSame = d.away != null && (d.away.what ?? 'model') === what
+    if (d.away != null && !isSame) {
+      d.away = null
+      d.reference = null
+    }
+    const wait = d.away ?? {
+      ...{ since: now.toISOString(), tries: 0 },
+      ...(what === 'platform' ? { what } : {}),
+    }
+    const isDay = now.getTime() - Date.parse(wait.since) >= (waits.awayMs ?? AWAY_MS)
+    const resumes = !isDay && live.savesLost <= MOST_LOST
     d.needs = {
       kind: 'unreachable',
-      what: 'model',
+      what,
       ...(resumes ? { resumes } : {}),
     }
     d.reference ??= wait.reference ?? null
@@ -214,6 +229,14 @@ export function legEnding(
       d.reference = reference(live, final.code, final.requestId, final.reason)
     d.away = resumes ? { ...wait, tries: wait.tries + 1 } : null
     return resumes
+  }
+
+  /** How long before the next try, of either wait. */
+  function nextIn(live: Live): number {
+    const { tries = 1, what } = detail(live).away ?? {}
+    const again = waits.againMs ?? AGAIN_MS
+    const soon = what === 'platform' ? (waits.soonMs ?? SOON_MS) : []
+    return againIn(tries, [...soon, ...again])
   }
 
   /**
@@ -290,9 +313,11 @@ export function legEnding(
           return 'as-it-was'
         }
         rooms.over(live, 'other')
-        if (isAway(live, final, passes)) {
-          if (away(live, final))
-            tryLater(live, againIn(d.away?.tries ?? 1, waits.againMs))
+        const what = awayIs(live, final, passes)
+        if (what !== null) {
+          // Lost in a row means with nothing else that the platform did not answer between them.
+          if (!live.isSaveLost) live.savesLost = 0
+          if (away(live, final, what)) tryLater(live, nextIn(live))
           break
         }
         d.away = null

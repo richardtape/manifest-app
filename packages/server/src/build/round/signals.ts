@@ -2,6 +2,9 @@ import { PLATFORM_TIMEOUT_MS } from '../../platform/refusal.js'
 import type { Rounding } from './context.js'
 import { detail, type Live } from './live.js'
 
+/** `build.failed`'s code, and how a failed build's own error begins, when the platform stopped in the middle of it. */
+export const INTERRUPTED = 'BUILD_INTERRUPTED'
+
 /** What a round hears from the platform, and its waits for it. */
 export function signals(r: Rounding) {
   const { deps, waits, call } = r
@@ -118,7 +121,7 @@ export function signals(r: Rounding) {
         live.builds.set(buildId, {
           ok: build.status === 'succeeded',
           reason: null,
-          code: null,
+          code: build.error?.startsWith(`${INTERRUPTED}:`) === true ? INTERRUPTED : null,
         })
     }
     const instanceId = d.instanceId

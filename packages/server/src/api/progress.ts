@@ -273,8 +273,9 @@ export type Needs =
   /** 40 moves in one step, or the same refusal three times in a row (Review Focus 2). */
   | { kind: 'moves' }
   /**
-   * `resumes`: our models, and we try again by ourselves until one answers (Rich, 2026-12-21): nobody
-   * is needed. Absent once we have tried for a day, or the wait is the platform's: Carry on is theirs.
+   * `resumes`: we try again by ourselves, until a model of ours answers (Rich, 2026-12-21) or the platform does (Rich,
+   * 2026-12-30): nobody is needed. Absent once we have tried for a day, or when the platform is there and a build or the
+   * draft does not end: Carry on is theirs.
    */
   | { kind: 'unreachable'; what: 'platform' | 'model'; resumes?: true }
   /**

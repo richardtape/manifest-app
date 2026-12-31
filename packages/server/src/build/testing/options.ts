@@ -23,6 +23,11 @@ export interface Options {
   spent?: (number | null)[]
   /** What startBuild waits for before it answers. */
   startBuild?: () => Promise<void>
+  /** Each reading of a build, before it answers: may throw. And what a failed one says of itself. */
+  getBuild?: () => void
+  buildError?: string
+  /** The instances that left an incident, when it is not each that a deploy answered as failed. */
+  incidentsOf?: () => string[]
   deploy?: (releaseId: string, n: number) => Promise<Instance> | Instance
   commit?: (n: number, body: { baseCommit: string; changes: Change[] }) => void
   /** The sensitive fields each landed commit (its nth) changes, as the platform names them (F6b Task 8). */
@@ -72,6 +77,8 @@ export interface Options {
   endReason?: (n: number) => string | null
   /** Each reading of the project's sessions: refused by what this answers, or let through (undefined). */
   listFails?: () => Error | undefined
+  /** What each reading of them waits for first, if anything. */
+  listWaits?: () => Promise<unknown> | undefined
   /** Each asking to end a session, before it is answered: may throw, or never answer. */
   ending?: (token: string, sessionId: string) => Promise<void> | void
   /** A session's start refused, as `platformAgentSessions` throws it (m125). */

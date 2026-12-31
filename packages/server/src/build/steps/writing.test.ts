@@ -32,7 +32,7 @@ describe('m204: a commit that landed with its answer lost', () => {
       autoBuild: true,
     })
     await untilStatus(h, id, 'needs-you')
-    expect(viewOf(h, id)?.needs).toEqual({ kind: 'unreachable', what: 'platform' })
+    expect(viewOf(h, id)?.needs).toMatchObject({ kind: 'unreachable', what: 'platform' })
     h.rounds.carryOn(h.store.getConversation(id, ALICE.id)!, TOKEN)
     await untilStatus(h, id, 'done')
     expect(h.attempts).toHaveLength(2)

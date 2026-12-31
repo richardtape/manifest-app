@@ -11,6 +11,7 @@ import {
   releasesAsked,
   rowsOf,
 } from './model.js'
+import { capabilitiesOf, PRESETS } from './presets.js'
 
 /**
  * F6b TASK 11: *AGENTS*' WORDS AND ROWS, pure. What a token may do in words (the eleven a person
@@ -40,6 +41,15 @@ const token = (id: string, over: Partial<Schemas['Token']> = {}): Schemas['Token
 const NONE: KeptTokens = { ours: [], agents: [] }
 
 describe('what a token may do, in words', () => {
+  it('has words for the closed space of an agent of ours (Rich, 2026-12-30), which nobody is offered', () => {
+    expect(capabilityWords(['agent:room'])).toEqual(['work in a closed space of its own'])
+    expect(MINTABLE).not.toContain('agent:room')
+    for (const { capabilities } of PRESETS)
+      expect(capabilities ?? []).not.toContain('agent:room')
+    // Not even when it is named as one that was ticked.
+    expect(capabilitiesOf('choose', new Set(['agent:room']))).toEqual([])
+  })
+
   it('names exactly the eleven a person may mint, in the platform’s order', () => {
     expect(MINTABLE).toEqual([
       'project:read',
@@ -54,7 +64,9 @@ describe('what a token may do, in words', () => {
       'launch:draft',
       'approval:request',
     ])
-    expect(Object.keys(CAPABILITY_WORDS).sort()).toEqual([...MINTABLE].sort())
+    expect(Object.keys(CAPABILITY_WORDS).sort()).toEqual(
+      [...MINTABLE, 'agent:room'].sort(),
+    )
   })
 
   it('says each in the plan’s words', () => {

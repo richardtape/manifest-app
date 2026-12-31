@@ -167,6 +167,9 @@ describe('a save whose answer was lost', () => {
       },
     )
     await round.reaches('needs-you', 'unreachable')
+    // Forgotten at a Stop, what pi said of it is asked for again: so pi may change it once more.
+    round.stop()
+    await round.reaches('stopped')
     round.carryOn()
     await round.reaches('done')
     expect(round.its.doubts).toEqual([true, false, true, false])

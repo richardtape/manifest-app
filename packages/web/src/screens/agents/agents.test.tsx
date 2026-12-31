@@ -435,7 +435,7 @@ describe('the list (design §4)', () => {
   it('says no machinery, every capability and an unknown one in it', async () => {
     const every = token('20000000-0000-4000-8000-000000000009', {
       name: 'production staging sandbox bot',
-      capabilities: [...MINTABLE, 'environment:peek'],
+      capabilities: [...MINTABLE, 'agent:room', 'environment:peek'],
       lastUsedAt: '2026-10-01T16:00:00Z',
     })
     open(stage({ tokens: [every, ...TOKENS] }))
