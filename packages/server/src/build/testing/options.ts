@@ -1,7 +1,8 @@
 import type { Builder } from '../../builders/builder.js'
 import type { Incident } from '../../platform/instances.js'
 import type { Instance } from '../../platform/releases.js'
-import type { Change } from '../../platform/source.js'
+import type { AgentSessions } from '../../platform/agent-sessions.js'
+import type { Change, Source } from '../../platform/source.js'
 import type { Conversation } from '../../store/db.js'
 import type { Guided, Optional } from '../../platform/optional.js'
 import type { RoundDeps } from '../rounds.js'
@@ -86,6 +87,9 @@ export interface Options {
   modelFor?: RoundDeps['modelFor']
   /** The platform's rooms: `pretendRooms`, for a test that looks at them; its own, by default. */
   rooms?: RoundDeps['rooms']
+  /** The platform's sessions and its source, in place of the harness's: a real server's (builders/pi/room.live.testing.ts). */
+  sessions?: AgentSessions
+  source?: Source
   /** Told of each attempt at a model, as the model watch is. */
   onModel?: RoundDeps['onModel']
   /** Whether the last answer this server heard of a model fell back (the slower model). */
