@@ -19,7 +19,7 @@ Rich, 2026-12-31: before the full build, pi makes three genuinely different desi
 ## Decided by Rich
 
 1. **Live HTML and CSS, not pictures,** in a sealed frame. Three side by side; each opens at full size, for laptop and phone.
-2. **The front page, and at least one page for each kind of person who uses the app: 2 to 6,** the same pages in all three designs.
+2. **Before you sign in, the front page, and at least one page for each kind of person who uses the app: 3 to 7,** the same pages in all three designs. *Before you sign in* is what anybody sees who opens the app's address: what the app is, who it is for, and one clear way to sign in. It is not the front page, which is for somebody signed in. An app that nobody signs in to has no such page, so 2 to 6. *(Added by Rich in the test build.)*
 3. **We draw while the plan is written and read.** They agree the plan, then choose. Choosing starts the build.
 4. **None quite right?** They say what to change in their own words. Two redraws at most. *Choose for me* is there. There is no *three more*.
 5. **One optional box about looks,** where they name the app, filled in for them when their description speaks of looks.
@@ -107,7 +107,7 @@ Their words may be about looks, about what the app does, or both. **A model sort
 
 1. **It starts when the project is made and its token is ours,** at the same moment as the plan. It has the description, the answers, the words in the box, and the agreed list. Somebody who pressed *Name it yourself* has no list: then it waits for the plan, and draws from that. Only for a first app, and only for people whose apps pi builds. Everybody else sees exactly what they do today.
 2. **Its own room, and at most 8 USD for one app,** over all its sessions: the three, a beginning again, redraws and restarts. The trial's dearest three were 2.30, and a redraw should be under 1. When the 8 are spent, what is ready is shown, and the change box says what it says after two redraws. It counts towards the person's month like any other work.
-3. **Ideas first:** the pages, eight ideas, and three chosen, in a fixed form that our server checks: 2 to 6 pages, three designs, and the first like UBC unless their words rule that out. Their words decide over everything.
+3. **Ideas first:** the pages, eight ideas, and three chosen, in a fixed form that our server checks: the pages by the rule above, three designs, and the first like UBC unless their words rule that out. Their words decide over everything.
 4. **Three conversations draw at once,** each begun from a copy of the first and writing in a folder of its own. Our server allows one pi in a room today, on purpose (`room-program.ts`): that rule becomes *one for each conversation*.
 5. **pi looks at its own pages** at both sizes, and mends them once or twice. It is told to look for its own habits, which the trial showed: tiny capital labels, small tags everywhere, numbered sections, cream paper. *Habits to notice, never things forbidden: when the instructor asks for one, it is right.*
 6. **A design is ready only when every page of it exists and passes our check.** One that was cut off goes on, three times at most. One that still has a page missing is not shown.
@@ -124,6 +124,7 @@ What comes out of a room is a stranger's, the freezing included, since that ran 
 - **The browser** shows it in a frame with every permission withheld (`sandbox=""`): no script, no form, no window, no way to us or to their session.
 - **Tried in Chrome in the trial:** a planted script did not run, a picture from elsewhere was never asked for, and our page was not touched. Links and forms were not tried: they are tests to write, each beside a twin that shows it would otherwise have worked.
 - Our own label stands outside the frame, so no page can hide it or pass for ours.
+- **Nothing in a mock-up can be pressed, followed, typed in or reached by keyboard,** and the pointer does not change over it. In the test build its links could still be pressed, and jumped about the page: *"that kinda makes things weird"* (Rich). Its words can still be scrolled, and read by a screen reader.
 
 By keyboard and screen reader: each frame has a name, the small views are skipped, and the words of a mock-up can be read.
 
