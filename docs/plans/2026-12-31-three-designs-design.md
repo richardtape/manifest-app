@@ -60,7 +60,9 @@ One app through the product itself, *Equipment room bookings*, with the drawing 
 - **A mock-up changed the plan:** the page before sign-in was Rich's, on seeing them. That nobody could add a camera was found by reading the list, and not by looking.
 - **The plan took 30 seconds,** so it hides little of the wait.
 - The same description gave much the same three ideas as in the trial.
-- Not tried: a student's own view, which needs another sign-in; and anything overdue, which needs a day to pass.
+- **As a student:** no way to the desk in the menu, and nobody's name. The staff page and every staff action answer 403, and the server itself refuses a day already taken, a loan too long, and dates in the past.
+- **What it lacks:** a way to cancel a booking, which neither the list nor a mock-up spoke of; and somebody who opens a page that is not for them gets one bare line on an empty page. So the pages drawn never show what a *refusal* looks like.
+- Not tried: anything overdue, which needs a day to pass.
 
 ## Approaches
 
