@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { createHub, type Hub } from '../../api/events.js'
 import type { Progress } from '../../api/progress.js'
 import { createWork } from '../../api/work.js'
+import { OURS_FOR_EVERYBODY } from '../../builders/choice.js'
 import { buildersOf } from '../../builders/index.js'
 import type { AgentSessions } from '../../platform/agent-sessions.js'
 import type { Build, Builds } from '../../platform/builds.js'
@@ -347,9 +348,9 @@ export function harness(options: Options, file?: string, store0?: Store) {
     builderNamed:
       options.builderNamed ??
       (options.builder === undefined
-        ? buildersOf(store.ownId())
+        ? buildersOf(store.ownId(), 'rooms')
         : () => options.builder!),
-    ...(options.choice === undefined ? {} : { choice: options.choice }),
+    choice: options.choice ?? OURS_FOR_EVERYBODY,
     ...(options.waits === undefined ? {} : { waits: options.waits }),
     onModel: options.onModel ?? (() => undefined),
     ...(options.fellBack === undefined ? {} : { fellBack: options.fellBack }),

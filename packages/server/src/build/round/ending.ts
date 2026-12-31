@@ -155,6 +155,9 @@ export function legEnding(
         if (why === 'models_withdrawn') return needs({ kind: 'withdrawn' })
         if (why === 'member_removed') return needs({ kind: 'token' })
       }
+      // And that it narrowed the session: a room is asked for our model, which the key no longer holds.
+      if (error.code === 'ROOM_MODEL_NOT_HELD' && (await narrowedAway(live)))
+        return needs({ kind: 'withdrawn' })
       if (error.code === 'PLATFORM_UNAVAILABLE')
         return needs(
           { kind: 'unreachable', what: 'platform' },

@@ -3,6 +3,7 @@ import { sessionCookieFor } from '@manifest/contract'
 import { createMockServer, fixtures } from '@manifest/mock'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
+import { OURS_FOR_EVERYBODY } from './builders/choice.js'
 import { buildServer, type WebHandler } from './app.js'
 import type { Rounds } from './build/rounds.js'
 import { readConfig, type Config } from './config.js'
@@ -57,6 +58,8 @@ const mock = (platformOrigin: string): Config => ({
   planModel: 'default-chat',
   smtpUrl: 'smtp://127.0.0.1:7111',
   mailFrom: 'Manifest <manifest@app.manifest.internal>',
+  builderChoice: OURS_FOR_EVERYBODY,
+  piPlace: 'rooms',
 })
 const edge = (platformOrigin: string): Config => ({
   mode: 'edge',
@@ -68,6 +71,8 @@ const edge = (platformOrigin: string): Config => ({
   planModel: 'default-chat',
   smtpUrl: 'smtp://127.0.0.1:7111',
   mailFrom: 'Manifest <manifest@app.manifest.internal>',
+  builderChoice: OURS_FOR_EVERYBODY,
+  piPlace: 'rooms',
 })
 const SESSION = { cookie: 'theme=dark; manifest_session=mock-session' }
 const json = async (response: Response) =>
@@ -94,6 +99,8 @@ describe('readConfig', () => {
       planModel: 'default-chat-large',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
+      builderChoice: { everybody: 'pi', people: {} },
+      piPlace: 'rooms',
     })
   })
   it('is mock when asked, served on 7105 itself, asking manifest-mock', () => {
@@ -107,6 +114,8 @@ describe('readConfig', () => {
       planModel: 'default-chat-large',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
+      builderChoice: OURS_FOR_EVERYBODY,
+      piPlace: 'rooms',
     })
   })
   it('asks who someone is through the edge in edge mode, never 7100 itself (FE-28; the platform’s d4291dd)', () => {
@@ -152,10 +161,21 @@ describe('readConfig', () => {
       'capable-chat',
     )
   })
-  it('says whose apps which builder makes only when told, and refuses to start on what it cannot follow', () => {
+  it('has pi build everybody’s apps, in rooms, with no setting at all; and ours in mock mode', () => {
+    expect(readConfig({})).toMatchObject({
+      piPlace: 'rooms',
+      builderChoice: { everybody: 'pi', people: {} },
+    })
+    expect(readConfig({ MANIFEST_APP_MODE: 'mock' })).toMatchObject({
+      piPlace: 'rooms',
+      builderChoice: { everybody: 'ours', people: {} },
+    })
+  })
+  it('gives each person the builder they are named with, and refuses to start on what it cannot follow', () => {
     expect(readConfig({ MANIFEST_APP_PI_DETAIL: '0' })).toEqual(readConfig({}))
     expect(
       readConfig({
+        MANIFEST_APP_BUILDER: 'ours',
         MANIFEST_APP_BUILDER_PEOPLE: 'instructor@example.ca=pi',
         MANIFEST_APP_PI_DETAIL: '1',
       }),
@@ -163,19 +183,17 @@ describe('readConfig', () => {
       builderChoice: { everybody: 'ours', people: { 'instructor@example.ca': 'pi' } },
       piDetail: true,
     })
-    expect(() => readConfig({ MANIFEST_APP_BUILDER: 'pi' })).toThrow(
+  })
+  it('has pi in our own containers when told, and then for named people alone', () => {
+    const docker = { MANIFEST_APP_PI_PLACE: 'docker' }
+    expect(readConfig(docker)).toEqual({
+      ...readConfig({}),
+      piPlace: 'docker',
+      builderChoice: { everybody: 'ours', people: {} },
+    })
+    expect(() => readConfig({ ...docker, MANIFEST_APP_BUILDER: 'pi' })).toThrow(
       /MANIFEST_APP_BUILDER /,
     )
-  })
-  it('has pi in Docker unless told, and in rooms when told: then everybody may have it', () => {
-    expect(readConfig({ MANIFEST_APP_PI_PLACE: 'docker' })).toEqual(readConfig({}))
-    expect(readConfig({ MANIFEST_APP_PI_PLACE: 'rooms' })).toEqual({
-      ...readConfig({}),
-      piPlace: 'rooms',
-    })
-    expect(
-      readConfig({ MANIFEST_APP_BUILDER: 'pi', MANIFEST_APP_PI_PLACE: 'rooms' }),
-    ).toMatchObject({ piPlace: 'rooms', builderChoice: { everybody: 'pi', people: {} } })
     expect(() => readConfig({ MANIFEST_APP_PI_PLACE: 'room' })).toThrow(
       /^MANIFEST_APP_PI_PLACE /,
     )

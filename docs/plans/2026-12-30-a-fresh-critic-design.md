@@ -2,6 +2,8 @@
 
 **NOT APPROVED, and nothing of it is built.** By `integrating-pi`, 2026-12-30, for Rich. It came of one demanding app built twice, *Constellations* A and B. The tester (`2026-12-23-the-tester-design.md`, on the branch `tester`) asks whether an app *works*. This asks only whether it *looks and feels as they asked*.
 
+**2026-12-30, Rich, on how to make the design better:** Rich likes the idea that pi makes three design ideas first, and they are presented to the faculty member; and agrees with pi looking at its own work afterwards, to improve on it. Both are to be discussed separately. **Neither is approved to build.**
+
 ## Why
 
 With every limit on looks lifted, pi made a better app, and not a bold one. It opened 23 pictures of its own pages, wrote down five weak points and mended them. Its second look found "nothing new". Then a judge who had only the instructor's words and 22 pictures named the worst faults in under a minute, and several were in pictures that pi had looked at and passed. **Whoever made a thing sees what they meant. Somebody fresh sees what is there.**

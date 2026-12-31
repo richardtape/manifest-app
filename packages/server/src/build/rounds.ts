@@ -96,8 +96,8 @@ export interface RoundDeps {
    * `modelFor`'s own tells of each: for the model watch, and for whoever starts next.
    */
   onModel: OnModel
-  /** Whose apps which builder makes, read as each run is made: ours for everybody, unless told. */
-  choice?: BuilderChoice
+  /** Whose apps which builder makes, read as each run is made. */
+  choice: BuilderChoice
   /** Each builder by its name: the one set of this server (`buildersOf`). */
   builderNamed: (name: string) => Builder
   /** Whether the last answer our server heard of this model fell back, just now (`last-heard.ts`). */

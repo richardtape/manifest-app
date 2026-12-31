@@ -9,6 +9,7 @@ import type { Rounding } from './context.js'
 import { needs, type Ending } from './endings.js'
 import { detail, isQuiet, type Live } from './live.js'
 import type { pieces } from './piece.js'
+import type { roomWaits } from './room-waits.js'
 import type { signals } from './signals.js'
 
 /** How each leg of a round starts. */
@@ -18,12 +19,13 @@ export function starting(
     signals: ReturnType<typeof signals>
     sessions: ReturnType<typeof modelSessions>
     piece: ReturnType<typeof pieces>
+    rooms: Pick<ReturnType<typeof roomWaits>, 'over'>
   },
 ) {
-  const { deps, source, save, record, call } = r
+  const { deps, source, save, record, call, builderOf } = r
   const { store, releases } = deps
   const { openWatch, servingNow } = parts.signals
-  const { start, refreshCost } = parts.sessions
+  const { start, atWork, refreshCost } = parts.sessions
   const { pieceFor, agreedAnswers } = parts.piece
 
   /** At a try for a room: nobody has changed the app since all of it was read. */
@@ -66,6 +68,12 @@ export function starting(
     live.slug = project.slug
     const early = await start(live)
     if (early !== null) return early
+    // The work is now that of one that waits for no room (hand-over.ts): what the page said of one goes, as when there is a
+    // room. Perhaps handed over at an earlier try, whose own session could not be had.
+    if (isQuiet(live) && builderOf(live).inRooms !== true) {
+      parts.rooms.over(live, 'other')
+      atWork(live)
+    }
     // F6b (the review's I1): whether this run began after the app first reached its students, read
     // once a run. Unread, nothing is said of the kind of change.
     if (d.launched === undefined) {

@@ -25,7 +25,7 @@ export function pretend(
     open?: () => Promise<void>
     close?: () => Promise<void>
     /** Its name, and what it is given, where they are not these. */
-    is?: Partial<Pick<Builder, 'name' | 'limits' | 'wantsDetail' | 'mayAddPackages'>>
+    is?: Partial<Omit<Builder, 'open'>>
   } = {},
 ) {
   const did: string[] = []

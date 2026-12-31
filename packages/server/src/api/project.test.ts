@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { buildServer } from '../app.js'
 import type { Config } from '../config.js'
 import { createIntakeKeys } from '../platform/intake.js'
@@ -89,6 +90,8 @@ async function setUp() {
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
   const app = buildServer(config, () => undefined, { store, hub, tokens, intakeKeys })
   cleanups.push(

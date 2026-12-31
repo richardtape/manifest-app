@@ -1,3 +1,4 @@
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { HAS_IT, NO_AI, PRIVATE, THERE } from '../agents/larger.js'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -9,6 +10,7 @@ import { pretend } from '../build/testing/pretend.js'
 import { buildersOf } from '../builders/index.js'
 import { readConfig, type Config } from '../config.js'
 import {
+  CAPABLE_MODEL,
   ModelError,
   openAiCompatible,
   type Hearing,
@@ -40,7 +42,7 @@ import { chipOf } from './apps.js'
 import { lineOf } from './line-state.js'
 import { ALICE, AS_ALICE, BOB, fakeControlPlane } from './testing.js'
 
-const builderNamed = buildersOf('tests')
+const builderNamed = buildersOf('tests', 'rooms')
 
 /**
  * MOMENT 5 ON OUR SERVER (F2 Task 9): the plan written on the person's agent session, with the
@@ -118,6 +120,8 @@ function fakes(
     listFile?: () => Promise<string | null>
     /** A1: what the draft printed last; nothing read, by default. */
     printed?: () => Promise<Awaited<ReturnType<DraftOutput['sandboxOutput']>>>
+    /** Each reading of the tree, before it answers (its nth): may throw. */
+    treeRead?: (n: number) => void
   } = {},
 ) {
   const calls: Call[] = []
@@ -173,6 +177,7 @@ function fakes(
     },
   }
   let packageReads = 0
+  let treeReads = 0
   const authoring: Authoring = {
     readPackage: (token, projectId, ref) => {
       calls.push(['readPackage', token, projectId, ref])
@@ -186,15 +191,16 @@ function fakes(
         Promise.resolve('manifest: 1\ndata:\n  classification: low\n')
       )
     },
-    tree: (token, projectId) => {
+    tree: async (token, projectId) => {
       calls.push(['tree', token, projectId])
-      return Promise.resolve({
+      options.treeRead?.(++treeReads)
+      return {
         commitSha: 'a'.repeat(40),
         paths: [
           'package.json',
           ...(options.listFile === undefined ? [] : ['docs/stories.md']),
         ],
-      })
+      }
     },
     readPlan: (token, projectId, ref) => {
       calls.push(['readPlan', token, projectId, ref])
@@ -289,6 +295,8 @@ async function setUp(
     planModel,
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
     ...building,
   }
   const app = buildServer(config, () => undefined, {
@@ -308,8 +316,9 @@ async function setUp(
     // pi, as far as a plan is concerned: a builder that wants no detail.
     builderNamed: (name) =>
       name === 'pi'
-        ? pretend(() => ({ kind: 'stopped' }), { is: { name, wantsDetail: false } })
-            .builder
+        ? pretend(() => ({ kind: 'stopped' }), {
+            is: { name, wantsDetail: false, asksOnly: CAPABLE_MODEL },
+          }).builder
         : builderNamed(name),
     ...(fellBack === undefined ? {} : { fellBack }),
     ...(again === undefined ? {} : { again }),
@@ -2652,8 +2661,13 @@ describe('a plan for whoever will build it', () => {
   const FOR_PI: Partial<Config> = {
     builderChoice: { everybody: 'ours', people: { [ALICE.email]: 'pi' } },
   }
-  const setUpFor = (model: Model, building: Partial<Config>) =>
-    setUp(model, {}, undefined, undefined, undefined, undefined, undefined, building)
+  /** On an app that may use pi's model, unless a test says otherwise. */
+  const setUpFor = (
+    model: Model,
+    building: Partial<Config>,
+    options: Parameters<typeof fakes>[0] = offering(['default-chat', CAPABLE_MODEL]),
+    again?: { againMs: number[]; awayMs: number },
+  ) => setUp(model, options, undefined, undefined, undefined, undefined, again, building)
   const SHORT = { ...PLAN, detail: undefined }
   const CHANGE = {
     ...SHORT,
@@ -2683,6 +2697,57 @@ describe('a plan for whoever will build it', () => {
     s.tokens.put(change.id, TOKEN)
     return s.store.setState(change.id, 'planning')
   }
+
+  describe('a change to an app whose files another driver keeps (SOURCE_PROVIDER_MISMATCH)', () => {
+    const MISMATCH = () => new PlatformRefusal('SOURCE_PROVIDER_MISMATCH', 409)
+
+    it('is refused at once, with its session ended and nothing asked of a model: never a wait', async () => {
+      const { model, fields } = shaped({ change: [CHANGE] })
+      const s = await setUpFor(
+        model,
+        FOR_PI,
+        {
+          treeRead: () => {
+            throw MISMATCH()
+          },
+        },
+        { againMs: [5], awayMs: 60_000 },
+      )
+      const { id } = changing(s)
+      const { refusal } = await post(s, id, 'plan')
+      expect(refusal).toMatchObject({ code: 'SOURCE_PROVIDER_MISMATCH' })
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      expect(s.named('tree')).toHaveLength(1)
+      expect(s.named('end')).toHaveLength(1)
+      expect([fields, s.hub.working(id), s.hub.doing(id)]).toEqual([[], [], false])
+    })
+
+    it('ends a wait for our models too, at the try that meets it', async () => {
+      const down: Model = {
+        complete: () => Promise.reject(new ModelError('MODEL_UNREACHABLE', 401)),
+      }
+      const s = await setUpFor(
+        down,
+        FOR_PI,
+        {
+          treeRead: (n) => {
+            if (n > 1) throw MISMATCH()
+          },
+        },
+        { againMs: [5], awayMs: 60_000 },
+      )
+      const { id } = changing(s)
+      const frames: Progress[] = []
+      s.hub.subscribe(id, (frame) => void frames.push(frame))
+      await post(s, id, 'plan')
+      await vi.waitFor(() =>
+        expect(frames.filter((f) => f.kind === 'refusal')).toMatchObject([
+          { code: 'SOURCE_PROVIDER_MISMATCH' },
+        ]),
+      )
+      expect([s.named('tree').length, s.hub.working(id)]).toEqual([2, []])
+    })
+  })
 
   it('writes no detail when pi will build, and docs/plan.md has no In detail', async () => {
     // One is answered all the same: it is not kept.
@@ -2719,6 +2784,16 @@ describe('a plan for whoever will build it', () => {
     const { piDetail } = readConfig({ MANIFEST_APP_PI_DETAIL: '1' })
     const { model, fields } = shaped({ plan: [PLAN] })
     const s = await setUpFor(model, { ...FOR_PI, piDetail: piDetail! })
+    const { id } = made(s)
+    await post(s, id, 'plan')
+    expect(fields[0]).toContain('detail')
+    await post(s, id, 'plan/agree', { version: 1, answers: {} })
+    expect(committed(s)).toContain(`## In detail\n\n${PLAN.detail}`)
+  })
+
+  it('writes it when the app may not use pi’s model, since ours will then build it', async () => {
+    const { model, fields } = shaped({ plan: [PLAN] })
+    const s = await setUpFor(model, FOR_PI, offering(['default-chat', 'default-embed']))
     const { id } = made(s)
     await post(s, id, 'plan')
     expect(fields[0]).toContain('detail')

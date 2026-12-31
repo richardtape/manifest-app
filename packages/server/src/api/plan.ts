@@ -14,7 +14,7 @@ import {
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
 import type { Rounds } from '../build/rounds.js'
 import type { Builder } from '../builders/builder.js'
-import { builderOfPerson } from '../builders/choice.js'
+import { builderOfPerson, canWorkWith, OURS } from '../builders/choice.js'
 import type { Config } from '../config.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
@@ -184,10 +184,12 @@ export function registerPlan(
 
   /**
    * Whether the plan's long half is written: when the person's builder, as the setting is now, wants
-   * it. The builder itself is taken when the round begins, and may be another by then.
+   * it. The builder itself is taken when the round begins, and may be another by then. `offered`: the models this app
+   * may use now. Without its builder's own, ours will build it (build/round/hand-over.ts), so the plan is ours'.
    */
-  const wantsDetail = ({ personId }: Conversation) => {
-    const builder = builderNamed(builderOfPerson(store, personId, config.builderChoice))
+  const wantsDetail = ({ personId }: Conversation, offered: string[]) => {
+    const theirs = builderNamed(builderOfPerson(store, personId, config.builderChoice))
+    const builder = canWorkWith(theirs, offered) ? theirs : builderNamed(OURS)
     return builder.wantsDetail || (builder.name === 'pi' && config.piDetail === true)
   }
 
@@ -456,7 +458,6 @@ export function registerPlan(
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
     if (project === null) throw new Refused('PROJECT_MISSING')
-    const detailed = wantsDetail(conversation)
     const budget = await asked(conversation, () => sessions.budget(token))
     const allowance = { monthlyUsd: budget.monthlyUsd, resetsAt: budget.resetsAt }
     // A budget the gateway could not read (null) starts anyway: the platform refuses a spent
@@ -492,6 +493,7 @@ export function registerPlan(
         ? config.planModel
         : modelFor(session.models)
       if (model === undefined) throw new Refused('PLAN_MODEL_NONE')
+      const detailed = wantsDetail(conversation, session.models)
       // THE SLOWER MODEL: whether the fallback is answering, as each attempt's headers say. The last
       // attempt's is the one whose plan is kept.
       let smaller = false

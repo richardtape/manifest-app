@@ -12,7 +12,7 @@ import { buildersOf } from '../index.js'
 import { asks, DONE_WORDS, LINE, made, piRound, say, works } from './pi-round.testing.js'
 import { OUR_OWN } from './telling.js'
 
-const builderNamed = buildersOf('tests')
+const builderNamed = buildersOf('tests', 'rooms')
 
 describe('pi, as one of our builders', () => {
   it('is found by its name, with Rich’s limits; and may add a package', () => {
@@ -24,8 +24,18 @@ describe('pi, as one of our builders', () => {
     })
   })
 
-  it('works in Docker unless told, and in the platform’s rooms when told: then the round is to know', () => {
-    expect(builderNamed('pi').inRooms).toBe(false)
+  it('asks one model alone, and says whether it has begun in a place by what it kept of it', () => {
+    const { asksOnly, places } = builderNamed('pi')
+    expect(asksOnly).toBe('default-chat-large')
+    expect(builderNamed('ours').asksOnly).toBeUndefined()
+    // Kept as pi starts, before anything is asked: no model has answered it.
+    expect(places!.begun('{"session":"/sessions/a.jsonl","saving":null}')).toBe(false)
+    expect(places!.begun('{"answered":true,"saving":null}')).toBe(true)
+    // Nobody can say what was in it.
+    expect(places!.begun('not to be read')).toBe(true)
+  })
+
+  it('works in Docker or in the platform’s rooms, as it is told: in a room the round is to know', () => {
     expect(buildersOf('tests', 'docker')('pi').inRooms).toBe(false)
     expect(buildersOf('tests', 'rooms')('pi').inRooms).toBe(true)
     expect(buildersOf('tests', 'rooms')('ours').inRooms).toBeUndefined()

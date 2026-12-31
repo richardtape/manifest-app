@@ -79,6 +79,18 @@ export function caps(r: Rounding) {
   }
 
   /**
+   * The work has gone to a builder that may spend `mostUsd`, before the first had made anything: it has that, or what is
+   * left where that is less. What was spent already is counted in it, so none of the sessions before is any more.
+   */
+  function handed(live: Live, mostUsd: number) {
+    const d = detail(live)
+    const left = d.capLeftUsd ?? null
+    if (left === null) return
+    d.capLeftUsd = Math.min(left, mostUsd)
+    d.cap = { wholeUsd: d.capLeftUsd, spent: {} }
+  }
+
+  /**
    * AT A STOP, ONCE THE PAGE HAS BEEN TOLD, and before the session is ended: what it has spent. Not waited for long, since
    * until it has ended it may spend more. They may have carried on meanwhile, with another `Live` and a row of its own.
    */
@@ -158,7 +170,7 @@ export function caps(r: Rounding) {
   }
 
   return {
-    ...{ heardSpent, heardCost, given, anew },
+    ...{ heardSpent, heardCost, given, anew, handed },
     ...{ readAtStop, usedUp, keepLeft, leftBefore, isKnown },
   }
 }

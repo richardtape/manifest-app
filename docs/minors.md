@@ -2077,11 +2077,23 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
 - **Four decisions of Rich's about pi in the platform's rooms** (2026-12-30), which stood in the list below. **Done**, for `ours`
   and pi alike: after an outage of the platform a round goes on by itself, with no press, for a day; after Stop and Carry on, or
   a restart of our server, a piece of work has what is left of its cap, and a whole one only from the card that names the money;
-  `agent:room` reads *"work in a closed space of its own"* on *Agents*. **Decided, for when pi becomes the default:** apps that
-  may use the on-campus model alone stay with `ours`, since pi asks `default-chat-large` and nothing else
-  (`ROOM_MODEL_NOT_HELD`). That is not built yet.
+  `agent:room` reads *"work in a closed space of its own"* on *Agents*. And, **built the same day, as pi became the default**: apps
+  that may use the on-campus model alone stay with `ours`, since pi asks `default-chat-large` and nothing else
+  (`build/round/hand-over.ts`). What it leaves is m310.
 
 ## Not minors: decisions waiting on Rich
+
+- **m310** (2026-12-30, as pi became the default): *an app that loses pi's model in the middle of pi's work cannot be carried on*. Its
+  data rose to a level where `default-chat-large` is withdrawn, once a model had answered pi. They read *"The model we were using is no
+  longer allowed to work on your app. Carry on continues with the on-campus model."*, and Carry on does not: pi asks its room for
+  the large model, the platform answers `ROOM_MODEL_NOT_HELD`, and they read *"Something went wrong on our side. Nothing of yours has
+  changed."*, at every press. The work is not given to `ours` there, since what pi has not saved is in its room alone. Their way out
+  is Stop, then a new change, which `ours` builds. To decide: give it to `ours` at that Carry on, and lose what is unsaved; or have
+  pi's work saved first, which takes no model. Before a model has answered pi the work goes to
+  `ours` by itself, with nothing to press.
+- **A change to an app whose files another source driver keeps** (`409 SOURCE_PROVIDER_MISMATCH`: older projects on this laptop) ends at
+  once, as it should, and says *"Something went wrong on our side. Nothing of yours has changed."* with a *Carry on* that can never
+  help. A sentence of its own is Rich's to choose.
 
 - **A faculty member reads *slug*.** The platform's `SLUG_TAKEN` reason (*"'x' is already a project's slug."*) is shown
   verbatim under *Its address*, by F2's rule that the platform's words are never rewritten

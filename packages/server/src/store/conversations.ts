@@ -186,6 +186,8 @@ export interface Store
   keepPlace(id: string, place: string): void
   /** Its place has gone. */
   forgetPlace(id: string): void
+  /** Another builder has the work from now on, and nothing of the first one's place. */
+  giveToBuilder(id: string, builder: string): void
   /** F3 Decision 10: a question a round asked; its default is its answer until they give one. */
   addQuestion(question: Omit<AskedQuestion, 'answer' | 'answered'>): void
   /** Their answer. A secret's is null: it never reaches this store. */

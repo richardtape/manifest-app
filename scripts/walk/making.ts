@@ -405,7 +405,7 @@ interface RoundQuestion {
  * MAKING IT, AS THE PAGE DRIVES IT, by the conversation's state, so a run that stops is resumed
  * (`resume`) and never begun again. Each state's press is the page's: the questions answered, as
  * many rounds as there are, the list read and agreed or put right, names asked, a blueprint, the project made in their session (a REAL repository), the plan
- * asked and agreed, the first round built by the real lead and its own questions answered.
+ * asked and agreed, the first round built for real and its own questions answered.
  *
  * A REFUSAL is read from our problems, on every read of the conversation until it has a round
  * (a round says its own in `needs`): it can land long after the press. It is asked again as the

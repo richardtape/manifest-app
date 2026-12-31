@@ -9,7 +9,8 @@ import { answerEntry, cutShortEntry, heardEntry } from '../runtime/trace.js'
 import { caps } from './cap.js'
 import { SETTLE_MS } from './rounds.js'
 import type { Rounding } from './round/context.js'
-import { needs, type Ending } from './round/endings.js'
+import { needs, STOPPED, type Ending } from './round/endings.js'
+import { handingOver } from './round/hand-over.js'
 import { detail, type Live } from './round/live.js'
 
 /** Decision 14: spend lands a few seconds after a call. */
@@ -35,6 +36,7 @@ export function modelSessions(r: Rounding) {
   } = r
   const { store, sessions } = deps
   const cap = caps(r)
+  const toOurs = handingOver(r, cap)
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
   async function refreshCost(live: Live, force = false) {
@@ -221,6 +223,14 @@ export function modelSessions(r: Rounding) {
     live.token = token
   }
 
+  /** By its id: one that nobody will ask anything of, or whose key is gone. */
+  async function endUnused(live: Live, id: string) {
+    live.ended.add(id)
+    await call(live, 'endAgentSession', id, () => sessions.end(live.token, id)).catch(
+      () => undefined,
+    )
+  }
+
   /** The session a leg works on: the one it has, or another. */
   async function start(live: Live): Promise<Ending | null> {
     const d = detail(live)
@@ -242,12 +252,7 @@ export function modelSessions(r: Rounding) {
       if (early !== null) return early
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
       for (const id of live.run.sessionIds)
-        if (!live.ended.has(id)) {
-          live.ended.add(id)
-          await call(live, 'endAgentSession', id, () =>
-            sessions.end(live.token, id),
-          ).catch(() => undefined)
-        }
+        if (!live.ended.has(id)) await endUnused(live, id)
       const capUsd = d.capLeftUsd ?? limits.capUsd
       const budget = await sessions.budget(live.token)
       if (budget.remainingUsd !== null && budget.remainingUsd <= 0)
@@ -261,19 +266,26 @@ export function modelSessions(r: Rounding) {
         current(live).title.slice(0, 64),
         { ...limits, capUsd },
       )
-      cap.given(
-        live,
-        { id: started.sessionId, capUsd: started.capUsd },
-        { askedUsd: capUsd, monthLeftUsd: budget.remainingUsd },
-      )
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
       const name = mostCapable(started.models)
+      const isHanded = name !== undefined && toOurs(live, started.models, name)
+      // Nothing was made with the model that is gone, so there is nothing to ask them first, as below.
+      if (isHanded) live.renewing = null
+      const most = isHanded ? builderOf(live).limits.capUsd : capUsd
+      // Its cap is the gateway's to hold, so one that may spend more than ours may cannot serve. Nothing was asked of it.
+      if (isHanded && started.capUsd > (d.capLeftUsd ?? most)) {
+        await endUnused(live, started.sessionId)
+        // Pressed meanwhile: no second one is begun for work that is over.
+        return live.stopped ? STOPPED : start(live)
+      }
+      cap.given(
+        live,
+        { id: started.sessionId, capUsd: started.capUsd },
+        { askedUsd: Math.min(capUsd, most), monthLeftUsd: budget.remainingUsd },
+      )
       if (name === undefined) {
-        live.ended.add(started.sessionId)
-        await call(live, 'endAgentSession', started.sessionId, () =>
-          sessions.end(live.token, started.sessionId),
-        ).catch(() => undefined)
+        await endUnused(live, started.sessionId)
         // MINORS m140: none of the models we build with, offered by the app's session: Manifest's
         // to put right, as A1's PLAN_MODEL_NONE is the plan's; no administrator holds it.
         return needs({ kind: 'refused', code: 'BUILD_MODEL_NONE' }, 'BUILD_MODEL_NONE')
@@ -281,10 +293,7 @@ export function modelSessions(r: Rounding) {
       if (live.renewing !== null) {
         if (name !== live.renewing) {
           // The model we were using is gone (Rich: stop and ask first). Nothing was spent on it.
-          live.ended.add(started.sessionId)
-          await call(live, 'endAgentSession', started.sessionId, () =>
-            sessions.end(live.token, started.sessionId),
-          ).catch(() => undefined)
+          await endUnused(live, started.sessionId)
           return needs({ kind: 'withdrawn' })
         }
         say(live, 'we', { kind: 'carried', round: live.run.round })

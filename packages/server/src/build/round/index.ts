@@ -48,6 +48,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
     signals: heardBy,
     sessions: modelled,
     piece,
+    rooms,
   })
   const { prepare } = started
   const failing = failures(r, { signals: heardBy })

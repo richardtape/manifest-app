@@ -2,6 +2,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
+import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import { TOPICS } from '../agents/asking.js'
 import { understand } from '../agents/understanding.js'
 import { suggestNames } from '../agents/naming.js'
@@ -637,6 +638,8 @@ describe('the intake key (FE-1, as it landed)', () => {
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
   const later = new Date(Date.now() + 30 * 60_000).toISOString()
   const HANDED = {
@@ -741,6 +744,8 @@ describe('each mode’s intake model', () => {
       planModel: 'default-chat',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
+      builderChoice: OURS_FOR_EVERYBODY,
+      piPlace: 'rooms',
     }
     const keys = createIntakeKeys()
     keys.put('c-1', {
@@ -770,6 +775,8 @@ describe('each mode’s intake model', () => {
       planModel: 'default-chat',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
+      builderChoice: OURS_FOR_EVERYBODY,
+      piPlace: 'rooms',
     }
     const keys = createIntakeKeys()
     const model = intakeModelFor(config, keys)({ id: 'c-1' })
@@ -824,6 +831,8 @@ describe('POST /api/conversations/:id/intake-key: the handover', () => {
       planModel: 'default-chat',
       smtpUrl: 'smtp://127.0.0.1:7111',
       mailFrom: 'Manifest <manifest@app.manifest.internal>',
+      builderChoice: OURS_FOR_EVERYBODY,
+      piPlace: 'rooms',
     }
     const understood = {
       topics: TOPICS.map((topic) => ({ topic, state: 'usual' })),
@@ -1113,6 +1122,8 @@ describe("each use's deadlines (F5 Decision 14; F4 Step 3, Rich's click)", () =>
     planModel: 'default-chat',
     smtpUrl: 'smtp://127.0.0.1:7111',
     mailFrom: 'Manifest <manifest@app.manifest.internal>',
+    builderChoice: OURS_FOR_EVERYBODY,
+    piPlace: 'rooms',
   }
 
   /**

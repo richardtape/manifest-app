@@ -215,7 +215,7 @@ export function buildServer(
         fellBack,
         signIn: roundSignInFor(config),
         builderNamed,
-        ...(config.builderChoice === undefined ? {} : { choice: config.builderChoice }),
+        choice: config.builderChoice,
       }))
   )({ store, hub, work, tokens })
   // Moment 5, and a change's plan (F4 Decision 7): the same routes, and the same work.

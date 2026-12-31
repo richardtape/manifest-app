@@ -770,27 +770,45 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       `model/app-models.ts`, with the kit's own copy in `kit/proxy-models.mjs`. Our server, never a builder, tells the
       instructor once an app that a larger one is there (`build/round/own-ai.ts`). The platform must list both at `high`
       (its `MANIFEST_GATEWAY_MODELS`), and nothing tells us if it does not (**FE-65**).
-    - **`builders/pi/` is the second builder: pi**, a coding agent in Docker containers on this laptop, **for Rich and the
-      test accounts alone**: it has never been tested as a safe place. `builders/choice.ts` says who gets which:
-      `MANIFEST_APP_BUILDER_PEOPLE=<email>=pi,…`; everybody has `ours` unless `MANIFEST_APP_BUILDER=pi`, with which our
-      server starts only when pi works in rooms.
-      `MANIFEST_APP_PI_DETAIL=1` has the long plan written for it too. The builder is written on the run when it begins (store
-      version 17), so a setting changed later never changes it part-way.
-      `MANIFEST_APP_PI_PLACE` says where pi works: `docker` (as when it is not set), our own containers, or `rooms`, the
-      platform's closed rooms. Our log says which as our server starts, when anybody has pi. For rooms the platform must
-      have a wall and pi's image (its RUNBOOK, *Agents' rooms*; `scripts/pi-image.sh` prints the line for the image).
+    - **`builders/pi/` is pi, a coding agent, and it builds everybody's apps** (Rich, 2026-12-30: *"Make Pi the default."*), in the
+      platform's closed rooms. `builders/ours/` is our older builder. `builders/choice.ts` says who gets which, and our log says at
+      each start which builder everybody has:
+
+      | Setting | Not set | What it may be |
+      |---|---|---|
+      | `MANIFEST_APP_BUILDER` | `pi` (`pnpm dev`); `ours` in mock mode, where there is no pi | **`ours` gives everybody the older builder**; `pi` |
+      | `MANIFEST_APP_BUILDER_PEOPLE` | nobody | `<email>=ours,<email>=pi`: one person's own |
+      | `MANIFEST_APP_PI_PLACE` | `rooms`, the platform's | `docker`: containers of our own, never tested as a safe place, so for named people alone. With no builder named everybody else then has `ours`; with `MANIFEST_APP_BUILDER=pi` our server does not start |
+      | `MANIFEST_APP_PI_DETAIL` | pi's plans have no long half | `1`: they have |
+
+      - **What the platform must have for it:** a wall (`MANIFEST_ROOM_WALL`) and pi's image (`MANIFEST_ROOM_IMAGES`) in its `.env`: its
+        RUNBOOK, *Agents' rooms*. `bash scripts/pi-image.sh` makes the image and prints its line. With no wall, everybody whose
+        app is to be built reads *"We can't start work on your app just now…"*, and our log says, once for each reason, which refusal it was and that
+        `MANIFEST_APP_BUILDER=ours` is the way round it.
+      - **On this laptop "everybody" means the test accounts.** Its wall is `container`, which is not for real instructors. They
+        need `MANIFEST_ROOM_WALL=gvisor`, which this laptop cannot give, and nothing in our server checks which wall there is. pi was
+        tried under gVisor once, for one small app, in the spike of 2026-12-23 and 24; never in the platform's rooms with this code.
+      - The builder is written on the run when it begins (store version 17), so a setting changed later never changes it
+        part-way. A change to an app that `ours` made is a new piece of work, and so is pi's.
+      - **An app whose model session offers no `default-chat-large` is built by `ours`** (`build/round/hand-over.ts`), with `ours`' cap
+        of 2 USD: the run changes hands as a session starts, and its trace has a `builder` row. So it does by itself when the model
+        goes later, ended or narrowed by the platform, while no model has answered pi: in line for a room, say. Once one has, the
+        work stays pi's: see [`minors.md`](./minors.md), m310.
       - **Whatever these settings are, the platform must be at contract 1.11.0 or later:** every conversation's token asks
         for `agent:room`, and an older platform refuses each of them, so nobody could begin or carry on an app.
-      - **Before you change `docker` to `rooms`, clear Docker's containers while still on `docker`:** nothing of ours looks at
+      - **Before you change `docker` to `rooms`, or leave the setting out where it was `docker`, clear Docker's containers while still on `docker`:** nothing of ours looks at
         them afterwards, and what pi had not saved there is lost to it. Let the work under way end, or Stop it; stop our
         server; list what is left with `docker ps -a --filter label=manifest-app.builder=pi`, look at its label
         `manifest-app.store` for whose each is, and remove our own store's alone, with their volumes (`docker rm -f -v`).
       - A conversation whose token is from before there were rooms gets another from its person's page, once by itself, and
         nobody is told. After that only their Carry on brings another, one for each press. With another token pi gets
         another model session, for what is left of the old one's cap.
-      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. Our server takes only an image
-        made from its own kit. Without one, a person on pi sees the wait for our models, and our log says what to run.
-        `place.ts` and the files only it imports are all that know of Docker.
+      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. In rooms, the
+        platform takes only the image whose digest its `.env` names, so put the script's new line there and start the platform again.
+        Named but not there, the person reads *"We can't start work on your app just now…"*; not named, *"Something went wrong on our
+        side…"*; our log names the refusal and the setting either way. On `docker`, our server takes only an image made from its own
+        kit: without one, a person on pi sees the wait for our models, and our log says what to run. `place.ts` and the files only it
+        imports are all that know of Docker.
       - Its tests with real containers: `pnpm --filter @manifest-app/server test:docker`. `pnpm test` uses no Docker.
         Both need the image, and the platform's npm mirror on 7108.
       - Its containers are named `mfa-pi-<run>-{agent,proxy,mongo}`, and `-rules` for a moment as they start. They and their
@@ -957,7 +975,7 @@ that runs.
 
 ```bash
 pnpm mock        # manifest-mock on 7102, from source (never manifest's own `dev`, which builds in manifest)
-pnpm dev:mock    # our server on 7105: the app, /api/*, and /v1 + /auth proxied to the mock
+pnpm dev:mock    # our server on 7105: the app, /api/*, and /v1 + /auth proxied to the mock; our older builder builds
 ```
 
 - The mock fakes CWL, so *Continue with CWL* signs you straight in as Instructor One.
@@ -968,7 +986,8 @@ pnpm dev:mock    # our server on 7105: the app, /api/*, and /v1 + /auth proxied 
 control plane*; ask Rich first, and check with the platform session):
 
 ```bash
-pnpm dev         # our server on 7105, edge mode; open https://app.manifest.internal
+pnpm dev         # our server on 7105, edge mode; open https://app.manifest.internal. pi builds, in the platform's rooms;
+                 # MANIFEST_APP_BUILDER=ours pnpm dev: our older builder, for everybody
 ```
 
 **The checks:**

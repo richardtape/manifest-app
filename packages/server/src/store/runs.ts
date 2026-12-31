@@ -27,10 +27,10 @@ export interface Run {
   detail: RunDetail | null
   /**
    * Who writes the app in it, by name: `ours` for a run kept from before there was another. Said once,
-   * as the run is made, and never changed: a later save leaves it as it was.
+   * as the run is made: a later save leaves it as it was, and `giveToBuilder` alone changes it.
    */
   builder: string
-  /** The builder's own: where it works. Null for ours. Changed by `keepPlace` and `forgetPlace` alone. */
+  /** The builder's own: where it works. Null for ours. Never changed by a save: `keepPlace`, `forgetPlace`. */
   place: string | null
 }
 
@@ -379,6 +379,17 @@ export function runStatements(db: DatabaseSync, now: () => string) {
     /** Its builder's place has gone. That is no use of the run: when it was last saved stays. */
     forgetPlace(id: string): void {
       db.prepare('update runs set place = null where id = ?').run(id)
+    },
+
+    /**
+     * Another builder has the work from now on (build/round/hand-over.ts), and nothing of the first one's place: said by
+     * this alone, so that no other save of a run can change whose it is.
+     */
+    giveToBuilder(id: string, builder: string): void {
+      db.prepare('update runs set builder = ?, place = null where id = ?').run(
+        builder,
+        id,
+      )
     },
 
     /** The default, if any, is its answer until they give one. */

@@ -11,6 +11,7 @@ import {
   type H,
   type Options,
 } from '../../build/testing/harness.js'
+import { buildersOf } from '../index.js'
 import { pi, type PlaceFor } from './index.js'
 import { pretendPlace, type Pretended, type Step } from './pretend-place.testing.js'
 import type { Timing } from './work.js'
@@ -20,6 +21,7 @@ import type { Timing } from './work.js'
 /** Each round starts a few processes: on a busy machine that takes longer than a test usually may. */
 vi.setConfig({ testTimeout: 40_000 })
 const PATIENCE_MS = 30_000
+const ourBuilders = buildersOf('tests', 'rooms')
 
 export const DONE_WORDS = 'Students can now post a response to each week.'
 export const LINE = 'Writing the page students open first.'
@@ -114,6 +116,10 @@ export async function piRound(
   const begun = await startedRound({
     script: {},
     builder,
+    // Named for everybody, it has ours beside it, for an app that is to change hands.
+    ...(options.choice?.everybody === 'pi'
+      ? { builderNamed: (name) => (name === 'pi' ? builder : ourBuilders(name)) }
+      : {}),
     autoBuild: true,
     tree: () => ({ commitSha: headOf(made.h) }),
     ...options,
