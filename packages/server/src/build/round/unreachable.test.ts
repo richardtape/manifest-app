@@ -429,6 +429,8 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
     it('our server restarted before a session started with it: the next is still for what was left', async () => {
       const kept: unknown[] = []
       const { h, id, conversation } = await nearItsEnd({
+        // Enough for a Carry on to begin with (cap.test.ts).
+        spent: [1.5],
         waits: again([30, 60_000], 24 * 60 * 60_000),
         startFails: (n) => {
           if (n === 0) return undefined
@@ -441,7 +443,7 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
         () => h.ended.length === 1 && !h.hub.busy(id),
         () => h.did,
       )
-      expect(kept).toEqual([LEFT.capUsd])
+      expect(kept).toEqual([0.5])
       const after = harness(
         { script: STRAIGHT, autoBuild: true, sessionIds: 'after' },
         h.file,
@@ -449,7 +451,7 @@ describe('neither model can be reached: we pause, and carry on by ourselves (Ric
       after.rounds.interruptedOnBoot()
       after.rounds.carryOn(conversation, NEW_TOKEN)
       await untilStatus(after, id, 'done')
-      expect(starts(after)).toEqual([LEFT])
+      expect(starts(after)).toEqual([{ ...FULL, capUsd: 0.5 }])
     })
 
     it('none left: the $2 is theirs to give again, as ever, and Carry on gives it whole', async () => {

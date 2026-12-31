@@ -5,6 +5,7 @@ import { RoomWait } from '../../builders/rooms.js'
 import { AGAIN_MS, AWAY_MS, SOON_MS, waitFor as againIn } from '../../model/again.js'
 import { ModelError } from '../../model/client.js'
 import { PlatformRefusal } from '../../platform/refusal.js'
+import { wholeCap } from '../cap.js'
 import type { modelSessions } from '../session.js'
 import type { Rounding } from './context.js'
 import {
@@ -128,7 +129,7 @@ export function legEnding(
           )
         return needs({
           kind: 'checkpoint',
-          capUsd: live.givenUsd ?? builderOf(live).limits.capUsd,
+          capUsd: wholeCap(live, builderOf(live)),
           monthLeftUsd: budget?.remainingUsd ?? null,
         })
       }

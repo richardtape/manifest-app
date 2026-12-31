@@ -34,7 +34,7 @@ export function modelSessions(r: Rounding) {
     call,
   } = r
   const { store, sessions } = deps
-  const { spentBy, keepLeft, leftBefore } = caps(r)
+  const cap = caps(r)
 
   /** Decision 14: the conversation's spend and the month's, at most every 5 seconds. */
   async function refreshCost(live: Live, force = false) {
@@ -50,6 +50,7 @@ export function modelSessions(r: Rounding) {
         sessions.list(live.token, live.projectId),
         sessions.budget(live.token),
       ])
+      cap.heardSpent(live, listed)
       const ours = new Set(
         store.listRuns(live.conversation.id).flatMap((r) => r.sessionIds),
       )
@@ -131,6 +132,7 @@ export function modelSessions(r: Rounding) {
    */
   function modelAnswered(live: Live, answer: ModelHeard) {
     tellOf(answer)
+    if (answer.costUsd !== null) cap.heardCost(live, answer.costUsd)
     const whole = answer.status === 200
     if (!whole && answer.firstWordMs === null) return
     // Stopped: nothing more is said to them, but it is paid for all the same.
@@ -172,6 +174,8 @@ export function modelSessions(r: Rounding) {
     live.ended.add(session.id)
     // The token of this moment: only the one that started a session may end it.
     const { token } = live
+    // A piece of work that is stopped may go on, with what is left.
+    if (live.stopped) await cap.readAtStop(live, token)
     await call(live, 'endAgentSession', session.id, () =>
       sessions.end(token, session.id),
     ).catch(() => undefined)
@@ -183,22 +187,22 @@ export function modelSessions(r: Rounding) {
    * Ends the session, and keeps what is left of its cap for the next, which `start` begins. It is kept with the round
    * before the old one ends, since the next may take more than one try to start. Null, or why it was not done.
    *
-   * What it spent may never be said: so once they have pressed Carry on it is ended all the same, and the next has a whole
-   * cap, as in `leftBefore`. Else each press would begin with the same dead session.
+   * What it spent may never be said: so once they have pressed Carry on it is ended all the same, and counts as nothing, as
+   * in `leftBefore`. Else each press would begin with the same dead session.
    */
   async function renew(live: Live): Promise<Ending | null> {
     const old = live.session
     if (old === null) return null
     const { pressed } = live
-    const spentUsd = await spentBy(live, old.id).catch((error: unknown) => {
-      if (pressed) return null
+    const isKnown = await cap.isKnown(live, old.id).catch((error: unknown) => {
+      if (pressed) return false
       throw error
     })
     // Not said is not nothing: a wait goes on, and the next try asks again. With no wait on it is theirs to carry on, for
     // the platform is there, and may never say it.
-    if (spentUsd === null && !pressed)
+    if (!isKnown && !pressed)
       return needs({ kind: 'unreachable', what: 'platform' }, 'SESSION_SPEND_UNSAID')
-    const early = spentUsd === null ? null : keepLeft(live, old.capUsd - spentUsd)
+    const early = cap.keepLeft(live)
     if (early !== null) return early
     await endSession(live)
     return null
@@ -207,16 +211,13 @@ export function modelSessions(r: Rounding) {
   /**
    * THE TOKEN THAT A CARRY ON BRINGS. A room takes only a session that the same token started: so for a builder that
    * works in one, the session of another token is ended here, by that token, and nobody waits for it. One that fails has
-   * its own end. The next session is for what is left of its cap; but for a whole one when they have just been asked, and
-   * carried on. Any other builder goes on with the session it has, whose key is as good as before.
+   * its own end. The next session is for what is left of the cap (cap.ts). Any other builder goes on with the session it
+   * has, whose key is as good as before.
    */
   function takeToken(live: Live, token: string) {
     const { session } = live
-    if (session !== null && token !== live.token && builderOf(live).inRooms === true) {
-      const asked = ['checkpoint', 'withdrawn'].includes(detail(live).needs?.kind ?? '')
-      if (!asked) live.before = { id: session.id, capUsd: session.capUsd }
+    if (session !== null && token !== live.token && builderOf(live).inRooms === true)
       void endSession(live)
-    }
     live.token = token
   }
 
@@ -237,7 +238,7 @@ export function modelSessions(r: Rounding) {
       if (early !== null) return early
     }
     if (live.session === null) {
-      const early = await leftBefore(live)
+      const early = await cap.leftBefore(live)
       if (early !== null) return early
       // A restart's sessions, or the checkpoint's spent one: their keys are gone. Ended by id.
       for (const id of live.run.sessionIds)
@@ -260,7 +261,7 @@ export function modelSessions(r: Rounding) {
         current(live).title.slice(0, 64),
         { ...limits, capUsd },
       )
-      if (d.capLeftUsd == null) live.givenUsd = started.capUsd
+      cap.given(live, { id: started.sessionId, capUsd: started.capUsd })
       record(live, 'startAgentSession', started.sessionId, null)
       live.run.sessionIds = [...live.run.sessionIds, started.sessionId]
       const name = mostCapable(started.models)
@@ -311,7 +312,6 @@ export function modelSessions(r: Rounding) {
         key: started.key,
         baseUrl: started.baseUrl,
         startedAt: deps.now().getTime(),
-        capUsd: started.capUsd,
         model: {
           complete(agent, schema, messages, check) {
             live.agent = agent
@@ -345,6 +345,7 @@ export function modelSessions(r: Rounding) {
     start,
     renew,
     takeToken,
+    anew: cap.anew,
     end: endSession,
     refreshCost,
     working,

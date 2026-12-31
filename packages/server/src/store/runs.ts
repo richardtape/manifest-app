@@ -95,8 +95,14 @@ export interface RunDetail {
    */
   roomForbidden?: boolean
   /**
-   * What is left of the round's cap, from the end of a session a wait outlasted until the next has
-   * started with it, however many tries that takes. Absent or null: the next session has a cap of its own.
+   * What this piece of work may cost in all, as the platform gave it to its first session, and the most that each session
+   * since is known to have spent; null for one of which nobody has said (build/cap.ts). Null once they were asked, and
+   * carried on: the next session has a whole cap. Absent before the first, and on a run saved before it.
+   */
+  cap?: { wholeUsd: number; spent: Record<string, number | null> } | null
+  /**
+   * What is left of the cap, from the end of a session until the next has started with it, however many tries that takes.
+   * Absent or null: the next session has a whole one.
    */
   capLeftUsd?: number | null
   /** How many of their messages and answers the lead has been shown. */

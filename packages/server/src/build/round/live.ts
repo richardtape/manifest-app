@@ -24,18 +24,9 @@ export interface Live {
     key: string
     baseUrl: string
     startedAt: number
-    capUsd: number
   } | null
-  /**
-   * The session that another token started, ended when this one came, until the next has started: what is left of its
-   * cap is the next one's (`takeToken`, build/session.ts).
-   */
-  before: { id: string; capUsd: number } | null
-  /**
-   * What the platform let this piece of work cost, as its first session was given it: one renewed for what is left
-   * has less. Null before one, and after a restart.
-   */
-  givenUsd: number | null
+  /** What its builder was told that the answers of its last session cost, in US dollars (build/cap.ts). */
+  toldUsd: number
   /** Our own next try, while no model answers, the platform is away, or there is no room. */
   again: ReturnType<typeof setTimeout> | null
   /** A try of our own is under way, and what it waits for has not come: what is shown is still the wait. */
@@ -146,8 +137,7 @@ export function liveOf(run: Run, conversation: Conversation, token: string): Liv
     token,
     run: { ...run, detail: run.detail ?? structuredClone(NO_DETAIL) },
     session: null,
-    before: null,
-    givenUsd: null,
+    toldUsd: 0,
     again: null,
     trying: false,
     unanswered: false,

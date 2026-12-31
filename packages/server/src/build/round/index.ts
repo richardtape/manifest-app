@@ -41,7 +41,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
   const heardBy = signals(r)
   const { wake, closeWatch } = heardBy
   const modelled = modelSessions(r)
-  const { working, atWork, renew, takeToken, end: endSession } = modelled
+  const { working, atWork, renew, takeToken, anew, end: endSession } = modelled
   const rooms = roomWaits(r, { signals: heardBy, sessions: modelled })
   const piece = pieces(r)
   const started = starting(r, {
@@ -198,6 +198,8 @@ export function createRounds(deps: RoundDeps): Rounds & {
       }
       if (live.running) return
       const d = detail(live)
+      // Whether the card that they pressed named the money. Stopped there, or interrupted, the page does not.
+      const wasAsked = live.run.status === 'needs-you' && d.needs?.kind === 'checkpoint'
       closeWatch(live)
       takeToken(live, token)
       live.stopped = false
@@ -237,6 +239,7 @@ export function createRounds(deps: RoundDeps): Rounds & {
         case 'withdrawn':
           // Its cap is used, or the platform ended it: the next is started because they said so.
           void endSession(live)
+          if (wasAsked) anew(live)
           break
       }
       d.needs = null
