@@ -782,16 +782,18 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       | `MANIFEST_APP_PI_DETAIL` | pi's plans have no long half | `1`: they have |
 
       - **What the platform must have for it:** a wall (`MANIFEST_ROOM_WALL`) and pi's image (`MANIFEST_ROOM_IMAGES`) in its `.env`: its
-        RUNBOOK, *Agents' rooms*. `bash scripts/pi-image.sh` makes the image and prints its line. With neither, everybody whose
-        app is to be built reads *"We can't start work on your app just now…"*, and our log says once which refusal it was and that
+        RUNBOOK, *Agents' rooms*. `bash scripts/pi-image.sh` makes the image and prints its line. With no wall, everybody whose
+        app is to be built reads *"We can't start work on your app just now…"*, and our log says, once for each reason, which refusal it was and that
         `MANIFEST_APP_BUILDER=ours` is the way round it.
       - **On this laptop "everybody" means the test accounts.** Its wall is `container`, which is not for real instructors. They
-        need the `gvisor` wall, which this laptop does not have, and pi has not been tried under it.
+        need `MANIFEST_ROOM_WALL=gvisor`, which this laptop cannot give, and nothing in our server checks which wall there is. pi was
+        tried under gVisor once, for one small app, in the spike of 2026-12-23 and 24; never in the platform's rooms with this code.
       - The builder is written on the run when it begins (store version 17), so a setting changed later never changes it
         part-way. A change to an app that `ours` made is a new piece of work, and so is pi's.
       - **An app whose model session offers no `default-chat-large` is built by `ours`** (`build/round/hand-over.ts`), with `ours`' cap
-        of 2 USD: the run changes hands as its session starts, while pi has made nothing, and its trace has a `builder` row. Once a
-        model has answered pi the work stays pi's: see [`minors.md`](./minors.md), m310.
+        of 2 USD: the run changes hands as a session starts, and its trace has a `builder` row. So it does by itself when the model
+        goes later, ended or narrowed by the platform, while no model has answered pi: in line for a room, say. Once one has, the
+        work stays pi's: see [`minors.md`](./minors.md), m310.
       - **Whatever these settings are, the platform must be at contract 1.11.0 or later:** every conversation's token asks
         for `agent:room`, and an older platform refuses each of them, so nobody could begin or carry on an app.
       - **Before you change `docker` to `rooms`, or leave the setting out where it was `docker`, clear Docker's containers while still on `docker`:** nothing of ours looks at
@@ -801,9 +803,12 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       - A conversation whose token is from before there were rooms gets another from its person's page, once by itself, and
         nobody is told. After that only their Carry on brings another, one for each press. With another token pi gets
         another model session, for what is left of the old one's cap.
-      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. Our server takes only an image
-        made from its own kit. Without one, a person on pi sees the wait for our models, and our log says what to run.
-        `place.ts` and the files only it imports are all that know of Docker.
+      - `kit/` is what is in its image: **after any change there run `bash scripts/pi-image.sh`**. In rooms, the
+        platform takes only the image whose digest its `.env` names, so put the script's new line there and start the platform again.
+        Named but not there, the person reads *"We can't start work on your app just now…"*; not named, *"Something went wrong on our
+        side…"*; our log names the refusal and the setting either way. On `docker`, our server takes only an image made from its own
+        kit: without one, a person on pi sees the wait for our models, and our log says what to run. `place.ts` and the files only it
+        imports are all that know of Docker.
       - Its tests with real containers: `pnpm --filter @manifest-app/server test:docker`. `pnpm test` uses no Docker.
         Both need the image, and the platform's npm mirror on 7108.
       - Its containers are named `mfa-pi-<run>-{agent,proxy,mongo}`, and `-rules` for a moment as they start. They and their

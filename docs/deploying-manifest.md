@@ -42,10 +42,10 @@ flowchart TB
   edge --> app
   front --> cp
   front --> llm
-  front -.->|starts, today| room
   cp --> pg
   cp -->|creates| app
   cp -->|creates| build
+  cp -->|creates| room
   build --> supply
   app --> llm
   room --> llm
@@ -220,7 +220,7 @@ An AI coding agent installs packages, runs programs and opens a browser, all by 
 | Could the agent reach what it must not? | **No.** About 140 attempts on the internet, the platform, its database, the laptop and another room were all refused |
 | Could it still build apps? | **Yes**, in four runs out of four, of two different apps. The larger had 26 agreed features. The door refused nothing it needed |
 | What if it is killed, or the room stops? | It was working again within 13 seconds, in the same conversation |
-| Does it work under **gVisor**, a stronger wall? | **Yes**, for one small app. A large one has not been tried |
+| Does it work under **gVisor**, a stronger wall? | **Yes**, once, for one small app in this trial. A large one has not been tried, nor the rooms as they are built now |
 | How long, and how much? | 6 to 20 minutes, and about 0.60 to 2.60 USD in AI use for each app |
 
 **What a room needs from a cluster:**
@@ -237,7 +237,14 @@ An AI coding agent installs packages, runs programs and opens a browser, all by 
 
 Under gVisor, running out of memory or processes ends the whole room, not only the program. Its files survive, and the work can go on.
 
-**This is not in the product yet.** Today the coding agent runs in an ordinary container that can reach the internet, and only for our own test accounts. Instructors would get it once the closed room is built into the platform. We also have an older builder, which writes code without running anything and needs no room at all, so **the rooms need not hold up a first deployment.**
+**The closed room is in the product now** (since 2026-12-30), on Docker. The control plane makes the rooms, and the coding agent builds everybody's apps in them unless the Manifest app is told otherwise. It has run only on our laptop, for our own test accounts. The Kubernetes half of it is not written.
+
+**Two settings matter before anybody uses it:**
+
+| Setting | On | What to know |
+|---|---|---|
+| `MANIFEST_APP_BUILDER=ours` | Manifest app | **Set this on a first deployment that has no rooms.** It gives everybody our older builder, which writes code without running anything and needs no room. Without it every instructor waits, and reads that we can't start work on their app just now. So **the rooms need not hold up a first deployment**, but this setting must be there |
+| `MANIFEST_ROOM_WALL=gvisor` | Control plane | **Real instructors need this one** *(Decided)*. The other value, `container`, is for a developer's machine and test accounts. With neither, no room opens. **The Manifest app does not check which wall there is**, so a wrong value here gives no warning there |
 
 ## 9. What is not ready
 
@@ -291,7 +298,7 @@ We would rather you heard this from us now.
 4. **Non-production Manifest, test environment only.** Made-up users, no UBC registration needed. This proves the network rules, builds and deploys.
 5. **Add staging**, once UBC IAM has registered Manifest and a first app.
 6. **Add production**, with backups, monitoring, a security review and one real course.
-7. **Add coding rooms** under gVisor.
+7. **Add coding rooms** under gVisor, and take `MANIFEST_APP_BUILDER=ours` away. Until then it stays set ([section 8](#8-the-room-where-the-coding-agent-works)).
 
 ## Words we use
 

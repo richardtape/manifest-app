@@ -2089,7 +2089,8 @@ in a browser**: the GO asked none; the band and the tab are held by their tests 
   the large model, the platform answers `ROOM_MODEL_NOT_HELD`, and they read *"Something went wrong on our side. Nothing of yours has
   changed."*, at every press. The work is not given to `ours` there, since what pi has not saved is in its room alone. Their way out
   is Stop, then a new change, which `ours` builds. To decide: give it to `ours` at that Carry on, and lose what is unsaved; or have
-  pi's work saved first, which takes no model. Before pi has had an answer, Carry on is `ours`' already.
+  pi's work saved first, which takes no model. Before a model has answered pi the work goes to
+  `ours` by itself, with nothing to press.
 - **A change to an app whose files another source driver keeps** (`409 SOURCE_PROVIDER_MISMATCH`: older projects on this laptop) ends at
   once, as it should, and says *"Something went wrong on our side. Nothing of yours has changed."* with a *Carry on* that can never
   help. A sentence of its own is Rich's to choose.

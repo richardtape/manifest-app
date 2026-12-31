@@ -41,7 +41,7 @@ in line is not counted, and the restart's 51 s are.
 | Refusals at the door | none | |
 
 ## Not tried
-gVisor, which real instructors need. A room over its 4 GB of disk. A large app, as *Answer in class* (step 4 of the design). A person waiting in line
+gVisor, which real instructors need: it was tried once, for one small app, in the spike of 2026-12-23 and 24, and never in these rooms. A room over its 4 GB of disk. A large app, as *Answer in class* (step 4 of the design). A person waiting in line
 while two others work with a real model. Midnight itself, in the app that has a deadline at midnight.
 
 ## What came of it
