@@ -101,6 +101,7 @@ const told = {
 const on: DrawEvents = {
   ideas: (ideas) => void (told.ideas = ideas),
   session: (id, session) => void (told.sessions[id] = session),
+  written: () => undefined,
   drawn: (design) => void told.drawn.push(design),
   lost: (id, why) => void told.lost.push(`${id}: ${why}`),
   heard: () => void (told.heard += 1),

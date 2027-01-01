@@ -6,7 +6,7 @@ import { DESIGNS, ideasIn, type Ideas } from './ideas.js'
 
 /**
  * MOCK MODE'S DRAWER: no pi, no room and no money, but three real designs of the trial's, of a booking app, whatever was
- * asked for. One comes every 4 seconds, and a redraw is the second again, by another name. In any other mode this throws
+ * asked for. One comes every 4 seconds, with its pages counted up to that, and a redraw is the second again, by another name. In any other mode this throws
  * as our server starts: an instructor must never be shown a mock-up of an app that is not theirs.
  *
  * `ready-made/` was made once, by hand: each page as it was frozen in the trial, through `cleanPage`. The pages before
@@ -27,8 +27,14 @@ export function readyMade(mode: Config['mode'], everyMs = EVERY_MS): Drawer {
       if (from === undefined) on.ideas(ideas)
       const ids =
         from === undefined ? DESIGNS.filter((id) => !done.includes(id)) : [from.id]
-      for (const id of ids) {
-        if (await isStopped(on.stopped, everyMs)) return 'stopped'
+      const of = ideas.pages.length
+      for (const [n, id] of ids.entries()) {
+        for (let step = 1; step <= of; step += 1) {
+          if (await isStopped(on.stopped, everyMs / of)) return 'stopped'
+          // As if all were drawn at once, each to its own end.
+          for (const [more, one] of ids.slice(n).entries())
+            on.written(one, { ready: Math.floor((n * of + step) / (n + more + 1)), of })
+        }
         on.drawn(from === undefined ? designOf(ideas, id, id) : again(ideas, id))
       }
       return 'done'

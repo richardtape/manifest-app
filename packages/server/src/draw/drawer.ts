@@ -4,7 +4,7 @@ import type { ModelHeard } from '../builders/builder.js'
 import { RoomWait, type Rooms } from '../builders/rooms.js'
 import { ModelError } from '../model/client.js'
 import { asking, isSession, type AskTiming, type Ended } from './asking.js'
-import { designGoOn, ideasGoOn, lastly, MOST_UNBEGUN, neverBegan } from './go-on.js'
+import { designGoOn, ideasGoOn, lastly, neverBegan, unbegunOnes } from './go-on.js'
 import { filesFor, inRoom, mustBeOurs } from './in-room.js'
 import {
   DESIGNS,
@@ -17,6 +17,7 @@ import {
   type PageKey,
 } from './ideas.js'
 import { drawKit } from './kit.js'
+import { looking } from './looking.js'
 import { madeOf, PRINTED_MOST } from './made.js'
 import { programsIn } from './programs.js'
 
@@ -52,6 +53,8 @@ export interface DrawEvents {
   ideas(ideas: Ideas): void
   /** A design's conversation, once there is one that can be gone on with. Another for the same id takes its place. */
   session(id: string, session: string): void
+  /** How many pages of a design that is being drawn are there, of those it will have: now and then, and maybe never. */
+  written(id: string, pages: { ready: number; of: number }): void
   drawn(design: Drawn): void
   /** In words of ours, for our records. */
   lost(id: string, why: string): void
@@ -73,16 +76,17 @@ export interface Drawer {
 
 /**
  * `stepMs`: how long a small program of ours may take in there. `installMs`: the same of npm. `againMs`: before pi is
- * asked again when it ended before it had begun.
+ * asked again when it ended before it had begun. `pagesMs`: between two looks at how far the designs are.
  */
 export interface DrawTiming extends AskTiming {
   stepMs: number
   installMs: number
   againMs: number
+  pagesMs: number
 }
 const TIMING: DrawTiming = {
   ...{ lookMs: 250, quietMs: 10 * 60_000, stuckMs: 5 * 60_000 },
-  ...{ stepMs: 60_000, installMs: 5 * 60_000, againMs: 5_000 },
+  ...{ stepMs: 60_000, installMs: 5 * 60_000, againMs: 5_000, pagesMs: 15_000 },
 }
 /** How often a design, or the ideas, is gone on with. */
 const MOST_AGAIN = 3
@@ -141,7 +145,7 @@ async function drawing(
   const tell = (what: () => void) => {
     if (!isOver) what()
   }
-  const looks = setInterval(
+  const stops = setInterval(
     () => orHalt(() => void (on.stopped() && halt(STOPPED))),
     timing.lookMs,
   )
@@ -154,6 +158,13 @@ async function drawing(
     heard: (answer) => orHalt(() => tell(() => on.heard(answer))),
   })
 
+  const looks = looking({
+    ...{ run: (command) => place.run(work, command), everyMs: timing.pagesMs },
+    told: (id, pages) => tell(() => on.written(id, pages)),
+  })
+  const shortly = () =>
+    during(new Promise<void>((done) => setTimeout(done, timing.againMs)))
+
   /** The room, running, with all that pi needs in it. What ran there before has been ended. */
   async function ready() {
     const stopped = () => on.stopped()
@@ -165,19 +176,6 @@ async function drawing(
     // Also in a room that is as it was: it may have been lost, or cut off, before it had any.
     await during(place.put(work, filesFor(orders)))
     await room.install(orders.components)
-  }
-
-  /** Counts how often in a row pi ended before it had begun, and waits a little after each but the last. */
-  function unbegunOnes() {
-    let row = 0
-    return {
-      async isOften({ hasBegun }: Ended): Promise<boolean> {
-        row = hasBegun ? 0 : row + 1
-        if (row > 0 && row < MOST_UNBEGUN)
-          await during(new Promise((done) => setTimeout(done, timing.againMs)))
-        return row >= MOST_UNBEGUN
-      },
-    }
   }
 
   /**
@@ -201,7 +199,7 @@ async function drawing(
         )
       return orders.ideas
     }
-    const unbegun = unbegunOnes()
+    const unbegun = unbegunOnes(shortly)
     let last: Ended | null = null
     for (let asked = 0, refused = 0; its === null || 'refused' in its; asked += 1) {
       if (last !== null && (await unbegun.isOften(last)))
@@ -286,7 +284,7 @@ async function drawing(
       session !== undefined && all.has(session)
     let all = await room.conversations()
     let goneOn = 0
-    const unbegun = unbegunOnes()
+    const unbegun = unbegunOnes(shortly)
     let last: Ended | null = null
     let is: Awaited<ReturnType<typeof whole>> | null = null
     // It may have been whole already when we were cut off.
@@ -337,6 +335,7 @@ async function drawing(
       return tell(() => left.forEach((id) => on.lost(id, why)))
     }
     const refused: ModelError[] = []
+    looks.at(left, its.pages)
     await Promise.all(
       left.map(async (id) => {
         const { name, say, organised, look } = its.designs.find((one) => one.id === id)!
@@ -347,6 +346,8 @@ async function drawing(
           // The others go on to their own end: what they are at is paid for, and may be whole. Anything else ends all.
           if (!(error instanceof ModelError)) throw error
           refused.push(error)
+        } finally {
+          looks.done(id)
         }
       }),
     )
@@ -356,9 +357,11 @@ async function drawing(
   async function again({ from: begins, id, designs }: NonNullable<DrawOrders['from']>) {
     if (orders.done.includes(id)) return
     const names = designs.map(({ design }) => design.name)
+    const first = designs.find((one) => one.id === begins)!
     await room.unfreeze(designs.map((one) => one.id))
+    looks.at([id], first.is, begins)
     await one({
-      from: designs.find((one) => one.id === begins)!,
+      from: first,
       ...{ id, prompt: kit.redraw(begins, id), forks: false },
       async is() {
         const text = await room.file(`${id}/design.json`)
@@ -379,7 +382,8 @@ async function drawing(
     if (error === STOPPED) return 'stopped'
     throw error
   } finally {
-    clearInterval(looks)
+    clearInterval(stops)
+    looks.over()
     // Whatever is still at something in there stops at its next step, and tells nobody anything.
     halt(OVER)
     await programs.end()

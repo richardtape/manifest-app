@@ -140,6 +140,8 @@ export async function drawingRoom(
   /** What happened in there, in order, each in a few words. */
   const did: string[] = []
   const ends = { code: 0 }
+  /** `is`: a look at how far the designs are never answers, and never ends by itself. */
+  const silent = { is: false, asked: 0 }
   const commands: string[][] = []
   const pis: PiHere[] = []
   const alive: PiHere[] = []
@@ -288,6 +290,11 @@ export async function drawingRoom(
     if (own.includes('--session-dir')) return pi(own, mark, its)
     if (own[1]?.endsWith('/read-out.mjs'))
       did.push(`read out: ${own[2]!.split('/').at(-1)}`)
+    if (silent.is && own[1]?.endsWith('/written.mjs')) {
+      silent.asked += 1
+      await new Promise<void>((done) => inside.set(mark, done))
+      return its.exit(137)
+    }
     const child = spawn(own[0]!, own.slice(1).map(real), {
       cwd: real('/workspace'),
       env: {
@@ -335,6 +342,7 @@ export async function drawingRoom(
   const on: DrawEvents = {
     ideas: () => void told.push('ideas'),
     session: (id, its) => void told.push(`session ${id} ${its}`),
+    written: (id, { ready, of }) => void told.push(`written ${id} ${ready}/${of}`),
     drawn(design) {
       drawn.push(design)
       told.push(`drawn ${design.id}`)
@@ -350,21 +358,8 @@ export async function drawingRoom(
     ...over,
   })
   return {
-    ...{
-      did,
-      root,
-      pis,
-      alive,
-      seen,
-      ends,
-      commands,
-      told,
-      drawn,
-      wants,
-      on,
-      orders,
-      log,
-    },
+    ...{ did, root, pis, alive, seen, ends, silent },
+    ...{ commands, told, drawn, wants, on, orders, log },
     drawer,
     draw: (over: Partial<DrawOrders> = {}, events: Partial<DrawEvents> = {}) =>
       drawer.draw(orders(over), { ...on, ...events }),

@@ -35,6 +35,8 @@ export interface Live {
   spent: { limit: Limit | null; requestId: string | null } | null
   /** What the wish at hand is drawn from, read once for all its tries. */
   from: { wish: string; designs: NonNullable<DrawOrders['from']>['designs'] } | null
+  /** How many pages of each design there are in its room, as last told: for the page alone, and in no table. */
+  written: Map<string, { ready: number; of: number }>
   /** They stopped it. Nothing more is drawn, and its room goes. */
   stopped: boolean
   /** Our server stops: it is left as it is, for the next start to find. */

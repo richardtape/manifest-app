@@ -4,7 +4,7 @@ import type { Conversation, ConversationState } from '../store/db.js'
 import type { Drawing } from '../store/drawings.js'
 import { drawingCourse } from './course.js'
 import type { DrawDeps, DrawingsDeps } from './deps.js'
-import { leftOf, loseWish } from './left.js'
+import { comingOf, leftOf, loseWish } from './left.js'
 import { wake, type Live } from './live.js'
 import { redrawsLeft } from './money.js'
 import { canBegin, planVersionOf } from './orders.js'
@@ -17,8 +17,13 @@ export { DRAWING_MOST_USD, redrawsLeft } from './money.js'
  * One conversation has one at most. Nothing here waits: each is taken at once, and what follows is heard by `changed`.
  */
 export interface Drawings {
-  /** Whether this conversation has mock-ups at all: before its app is made, whether it will. */
+  /**
+   * Whether this conversation has mock-ups at all: before its app is made, whether it will. Those of a server in the other
+   * mode are none here: mock mode's own pages are of no app, and a real drawing could not be gone on with there.
+   */
   draws(conversation: Conversation): boolean
+  /** How many pages there are of each design still to come, where anybody has looked: of a drawing at work, in its order. */
+  howFar(conversationId: string): { id: string; ready: number; of: number }[]
   /**
    * At the tie, and again as a plan is saved: it begins as soon as there is an agreed list or a plan. Once begun it does
    * nothing, so it may be called twice.
@@ -110,7 +115,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
     })
     const live: Live = {
       ...{ id, conversation, projectId: conversation.projectId!, token, work, hasRoom },
-      ...{ session: null, begun: [], spent: null, from: null },
+      ...{ session: null, begun: [], spent: null, from: null, written: new Map() },
       ...{ stopped, isAnew, closing: isClosed, followed: false },
       ...{ settled: false, renewed: false, wait: null, askedAt: 0, components: null },
       ...{ wakers: new Set(), gone: promise, over: Promise.resolve() },
@@ -167,14 +172,22 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       ? null
       : drawing
   }
-  /** Mock mode's own pages are shown in mock mode alone. */
-  const isShown = ({ readyMade }: Drawing) => given.readyMade || !readyMade
 
   const drawings: Drawings = {
     draws(conversation) {
       const drawing = store.drawing(conversation.id)
-      if (drawing !== undefined) return isShown(drawing)
+      if (drawing !== undefined) return isOwn(drawing)
       return conversation.projectId === null && given.mayDraw(conversation.personId)
+    },
+
+    howFar(id) {
+      const live = lives.get(id)
+      const drawing = store.drawing(id)
+      if (live === undefined || drawing === undefined) return []
+      return comingOf(store, drawing).flatMap((one) => {
+        const its = live.written.get(one)
+        return its === undefined ? [] : [{ id: one, ...its }]
+      })
     },
 
     start(conversation, token) {
@@ -238,6 +251,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       const live = lives.get(id)
       if (isActive && live !== undefined && !live.settled) {
         live.isAnew = true
+        live.written.clear()
         wake(live)
         changed(id)
       } else goOn(conversation, token, true)

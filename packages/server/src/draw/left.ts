@@ -10,6 +10,12 @@ export function leftOf(store: Pick<Store, 'mockups'>, drawing: Drawing): string[
   return DESIGNS.filter((id) => !drawn.includes(id) && !Object.hasOwn(drawing.lost, id))
 }
 
+/** All that will come, in order: what is left of the three, and then the redraws. */
+export const comingOf = (store: Pick<Store, 'mockups'>, drawing: Drawing): string[] => [
+  ...leftOf(store, drawing),
+  ...drawing.wishes.map(({ id }) => id),
+]
+
 /** What one `draw` is asked for: those of the three, or the next redraw. */
 export interface Job {
   ids: string[]

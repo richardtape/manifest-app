@@ -34,6 +34,7 @@ describe('the kit', () => {
     expect(kit.files.map(({ path }) => path)).toEqual([
       ...['/job/bash.mjs', '/job/freeze.mjs', '/job/hides.mjs', '/job/in-page.mjs'],
       ...['/job/moves.mjs', '/job/pi.mjs', '/job/read-out.mjs'],
+      '/job/written.mjs',
     ])
     expect(inFolders(kit.files)).toHaveLength(1)
     for (const { path, bytes } of kit.files)
@@ -44,6 +45,7 @@ describe('the kit', () => {
     expect(readdirSync(KIT).sort()).toEqual([
       ...['SYSTEM.md', 'bash.mjs', 'draw.md', 'freeze.mjs', 'hides.mjs', 'ideas.md'],
       ...['in-page.mjs', 'moves.mjs', 'pi.mjs', 'read-out.mjs', 'redraw.md'],
+      'written.mjs',
     ])
   })
 

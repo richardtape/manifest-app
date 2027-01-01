@@ -266,6 +266,8 @@ export function drawingCourse(deps: DrawDeps) {
       try {
         await roomsOf(live, null).remove()
         live.hasRoom = false
+        // What was written was in it.
+        live.written.clear()
       } catch (error) {
         const next = whatNext(error)
         // No such app any more, and so no room of it.

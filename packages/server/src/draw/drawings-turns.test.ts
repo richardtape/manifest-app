@@ -490,7 +490,7 @@ describe('a restart of our server', () => {
     expect(s.status()).toBe('stopped')
   })
 
-  it('mock mode’s own pages are shown, and gone on with, in mock mode alone', async () => {
+  it('what was drawn in one mode is shown, and gone on with, in that mode alone', async () => {
     const mock = drawingSetUp({ readyMade: true })
     mock.start()
     await mock.over()
@@ -498,6 +498,11 @@ describe('a restart of our server', () => {
     const edge = await restarted(mock)
     expect(edge.drawings.draws(edge.conversation())).toBe(false)
     expect(() => edge.drawings.redraw(edge.conversation(), TOKEN, WISH)).toThrow()
+    const real = drawingSetUp()
+    real.start()
+    await real.over()
+    const mocked = await restarted(real, { readyMade: true })
+    expect(mocked.drawings.draws(mocked.conversation())).toBe(false)
   })
 
   // Both directions: a server with one file goes from either mode to the other.

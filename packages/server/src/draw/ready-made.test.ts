@@ -16,6 +16,7 @@ function hearing() {
   const wants = { stop: false }
   const on = {
     ideas: (its: Ideas) => void ideas.push(its),
+    written: () => undefined,
     drawn: (its: Drawn) => void drawn.push(its),
     stopped: () => wants.stop,
   } as unknown as DrawEvents

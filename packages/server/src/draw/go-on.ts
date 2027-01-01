@@ -35,5 +35,16 @@ export function lastly({ end, code }: Ended): string {
 }
 /** So often in a row pi may end before it has begun. */
 export const MOST_UNBEGUN = 2
+/** Counts how often in a row pi ended before it had begun, and waits a little after each but the last. */
+export function unbegunOnes(wait: () => Promise<void>) {
+  let row = 0
+  return {
+    async isOften({ hasBegun }: Ended): Promise<boolean> {
+      row = hasBegun ? 0 : row + 1
+      if (row > 0 && row < MOST_UNBEGUN) await wait()
+      return row >= MOST_UNBEGUN
+    },
+  }
+}
 export const neverBegan = ({ code }: Ended) =>
   `pi ended with code ${code} before it had begun, ${MOST_UNBEGUN} times in a row`
