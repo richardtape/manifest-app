@@ -6,7 +6,7 @@ Read /job/brief.md. Do not draw yet.
    - `front.html`, always: the front page, for somebody who has signed in, or for everybody when nobody does.
    - The main page of each kind of person who uses the app, at least one for each. A screen that a whole room watches counts as a kind of person. Name each file in small letters, as `judge.html`.
 
-   From 3 to 7 pages with `welcome.html`, and from 2 to 6 without. Two things are not drawn: what a page looks like while it is empty, and what somebody sees who opens a page that is not for them. Give them no page and no idea.
+   From 3 to 7 pages with `welcome.html`, and from 2 to 6 without: with no room for another, put what they need on the page that suits it best. Two things are not drawn: what a page looks like while it is empty, and what somebody sees who opens a page that is not for them. Give them no page and no idea.
 
 3. Write down eight ideas for how this app could be ORGANISED: what fills the screen, what a person takes hold of, how they get about. An idea is not a colour, a mood or a typeface. Leave out the arrangement you would give any app.
 4. Choose three that would never be mistaken for one another, even in grey and with the words blurred. For each say what fills the front page, how people get about, and how much is on the screen at once: no two may share an answer.

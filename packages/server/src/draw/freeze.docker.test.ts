@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { kitHere } from '../builders/pi/kit-hash.mjs'
 import { cleanPage } from './clean.js'
 import { drawKit } from './kit.js'
@@ -48,9 +48,19 @@ interface Frozen {
   said: string[]
 }
 /** What freezing says of each page, by size; and how it ended. */
-function freeze(folder: string, ...pages: string[]) {
-  const { status, out, why } = inRoom(['node', '/job/freeze.mjs', folder, ...pages])
+const freeze = (folder: string, ...pages: string[]) => freezeWithin({}, folder, ...pages)
+/** The same, with its limits of time made short. One that never ended would be ended here, after 40 s. */
+function freezeWithin(
+  limits: { FREEZE_PAGE_MS?: number; FREEZE_ALL_MS?: number },
+  folder: string,
+  ...pages: string[]
+) {
+  const env = Object.entries(limits).map(([key, ms]) => `${key}=${ms}`)
+  const { status, out, why } = inRoom([
+    ...['env', ...env, 'timeout', '40', 'node', '/job/freeze.mjs', folder, ...pages],
+  ])
   expect(why).toBe('')
+  expect(status, 'it ended by itself').toBeLessThan(2)
   const lines = out.toString().split('\n').filter(Boolean)
   return { status, its: lines.map((line) => JSON.parse(line) as Frozen) }
 }
@@ -151,7 +161,7 @@ document.querySelector('ubc-chart').rows = [{ label: 'Discussion', count: 7 }, {
       `@import "parts/wide.css" (min-width: 700px);
 /* A comment with url(nowhere.png) in it, and @import "nowhere.css"; */
 :root { --edge: #0055b7 }
-h1 { letter-spacing: .02em; background: url( 'mark.svg' ) right / 30px no-repeat }
+h1 { border: dotted var(--edge); border-width: 0 0 3px; letter-spacing: .02em; background: url( 'mark.svg' ) right / 30px no-repeat }
 .note/* between */.note { border-color: currentColor; &:has(.in) { font-size: 22px } }`,
     )
     put(
@@ -200,6 +210,150 @@ h1 { letter-spacing: .02em; background: url( 'mark.svg' ) right / 30px no-repeat
     expect(its[2]!.said.join()).toMatch(/404/)
     expect(its.at(-1)).toMatchObject({ page: 'front.html', size: 'phone', said: [] })
   }, 90_000)
+})
+
+describe('a page that would stop the others', () => {
+  const PLAIN = `${HEAD}</head><body><p>Plain</p></body></html>`
+  const isPlain = (size: 'laptop' | 'phone') => ({ page: 'plain.html', size, said: [] })
+  const BOTH = [isPlain('laptop'), isPlain('phone')]
+  const busy = (after: number) =>
+    `${HEAD}</head><body><p>Busy</p><script>setTimeout(() => { for (;;); }, ${after})</script></body></html>`
+  beforeAll(() => {
+    put('/workspace/odd/plain.html', PLAIN)
+    put('/workspace/odd/busy.html', busy(900))
+    put('/workspace/odd/busy-later.html', busy(1500))
+  })
+  const browsers = () => inRoom(['pgrep', '-f', 'chromium']).out.toString().trim()
+  afterEach(() => void inRoom(['pkill', '-9', '-f', 'chromium']))
+
+  it('because it never settles: it is named, and the next is frozen', () => {
+    const { status, its } = freezeWithin(
+      { FREEZE_PAGE_MS: 6000 },
+      ...(['odd', 'busy.html', 'busy-later.html', 'plain.html'] as const),
+    )
+    const said = ['not frozen: it never settles']
+    expect(its.slice(0, 2)).toEqual([
+      { page: 'busy.html', size: 'laptop', said },
+      { page: 'busy.html', size: 'phone', said },
+    ])
+    expect(its.slice(4)).toMatchObject(BOTH)
+    expect(status).toBe(1)
+    expect(browsers()).toBe('')
+  }, 60_000)
+
+  it('because there is no time left: each that is not done has its line', () => {
+    const { status, its } = freezeWithin(
+      { FREEZE_ALL_MS: 9000 },
+      ...(['odd', 'plain.html', 'busy.html', 'plain.html'] as const),
+    )
+    const said = ['not frozen: there was no time left for it']
+    expect(its).toMatchObject([
+      ...BOTH,
+      { page: 'busy.html', size: 'laptop', said },
+      { page: 'busy.html', size: 'phone', said },
+      { page: 'plain.html', size: 'laptop', said },
+      { page: 'plain.html', size: 'phone', said },
+    ])
+    expect(status).toBe(1)
+    expect(browsers()).toBe('')
+  }, 60_000)
+
+  it.each([
+    ['an address that cannot be read', '100%.png', null, /^400: \S+100%\.png$/],
+    ['a picture of 3 GB', 'vast.png', 'truncate -s 3G vast.png', /^413: \S+vast\.png$/],
+    ['a link out', 'out.png', 'ln -s /etc/hosts out.png', /^404: \S+out\.png$/],
+    ['a file it may not read', 'shut.png', '>shut.png; chmod 0 shut.png', /^404: /],
+  ])(
+    'because it asks for %s',
+    (_, url, make, answer) => {
+      if (make !== null) must(inRoom(['sh', '-c', `cd odd && ${make}`]))
+      const page = PLAIN.replace('<body>', `<body style="background:url(${url})">`)
+      put('/workspace/odd/asks.html', page)
+      const { its } = freeze('odd', 'asks.html', 'plain.html')
+      expect(its[0]!.said).toEqual([expect.stringMatching(answer)])
+      expect(its.slice(2)).toMatchObject(BOTH)
+    },
+    60_000,
+  )
+
+  it('because one of its styles is in no language of styles', () => {
+    const odd = '<style type="text/x">p { color: red }</style>'
+    put('/workspace/odd/style.html', PLAIN.replace('<body>', `<body>${odd}`))
+    expect(freeze('odd', 'style.html').its).toMatchObject([{ said: [] }, { said: [] }])
+  }, 60_000)
+
+  it('says a thing once, and about ten things of a page', () => {
+    const script = (what: string) =>
+      `<script>let n = 0; setInterval(() => { throw new Error(${what}) }, 1)</script>`
+    put('/workspace/odd/same.html', PLAIN.replace('<body>', `<body>${script(`'same'`)}`))
+    put('/workspace/odd/many.html', PLAIN.replace('<body>', `<body>${script('n++')}`))
+    const { its } = freeze('odd', 'same.html', 'many.html')
+    for (const { said } of its.slice(0, 2)) expect(said).toEqual(['Error: same'])
+    for (const { said } of its.slice(2)) {
+      expect(said[0]).toBe('Error: 0')
+      expect(said.length).toBeLessThanOrEqual(11)
+      expect(said.at(-1)).toBe('and more like these')
+    }
+  }, 60_000)
+})
+
+describe('a style that is not as it was written', () => {
+  const same = (body: string) => {
+    put('/workspace/odd/changed.html', `${HEAD}${body}</body></html>`)
+    const { its } = freeze('odd', 'changed.html')
+    expect(its).toMatchObject([{ said: [] }, { said: [] }])
+    for (const size of ['laptop', 'phone'] as const)
+      expect(
+        get(`odd/changed.${size}.png`).equals(seen('/odd/changed.html', size)),
+        size,
+      ).toBe(true)
+  }
+  const BOXES = '<p class="a">One</p><p class="b">Two</p><p class="c">Three</p>'
+
+  it('since a script changed a rule in place, in the page or in a file', () => {
+    put('/workspace/odd/linked.css', '@media all { .b { background: red } }')
+    same(`<link rel="stylesheet" href="linked.css"><style>.a { background: red }</style></head><body>${BOXES}<script>
+      const [linked, own] = document.styleSheets
+      own.cssRules[0].style.background = 'blue'
+      addEventListener('load', () => { linked.cssRules[0].cssRules[0].style.background = 'lime' })</script>`)
+  }, 60_000)
+
+  const OPEN = '.a { --e: red; border: solid var(--e); border-width: 0 0 9px'
+  it.each([
+    ['without its last }', OPEN],
+    ['without its last }, and brought in with no condition', OPEN, ''],
+    ['with a comment that does not end', '.a { background: lime } /* and'],
+    ['with a } too many', '.a { background: lime } } .d { color: red }'],
+  ])(
+    'in a file %s: the styles after it are their own',
+    (_, css, when = '(min-width: 300px)') => {
+      put('/workspace/odd/open.css', css)
+      same(`<style>@import "open.css" ${when}; .b { background: blue }</style>
+      <style>.c { background: orange }</style></head><body>${BOXES}`)
+    },
+    60_000,
+  )
+})
+
+describe('a folder of odd things', () => {
+  it('at the top of the workspace freezes as any other', () => {
+    put('/workspace/top.html', `${HEAD}</head><body><p>Top</p></body></html>`)
+    expect(freeze('.', 'top.html').its).toMatchObject([{ said: [] }, { said: [] }])
+  }, 60_000)
+
+  it('is read out but for a file whose name cannot be read', () => {
+    must(
+      inRoom([
+        'sh',
+        '-c',
+        `mkdir names && cd names && >a.html && >"$(printf 'b\\377').html"`,
+      ]),
+    )
+    const { status, out, why } = inRoom(['node', '/job/read-out.mjs', 'names'])
+    expect(out.toString()).toBe('{"path":"a.html","base64":""}\n')
+    expect(why).toMatch(/^left out: b.*\.html\n$/)
+    expect(status).toBe(3)
+  })
 })
 
 describe('what nobody can scroll to', () => {

@@ -65,18 +65,32 @@ const Said = z.object({
 })
 
 const THE_THREE = 'the designs are "one", "two" and "three", each once'
-/** What a line cannot hold: another line, or a sign that turns the words round. */
-const NOT_ONE_LINE = /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u
+/**
+ * What nobody would see in a line, or what would change how the rest of it is seen: another line, half a character, a
+ * sign that turns the words round, and all that shows as nothing or as a blank. Accents and every script's letters are
+ * none of these.
+ */
+const UNSEEN =
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1d159}]/u
+/** The one honest use of such a sign: after an emoji, for whether it has its colours. */
+const EMOJI_AS = /(?<=\p{Emoji})[\ufe0e\ufe0f]/gu
+const A_WORD = /[\p{L}\p{N}]/u
 
-/** What a person reads, or why they may not. `wordsRefused` alone would quote a model's name as it was written. */
+/** Two names that a person would take for one are the same here. */
+const plain = (name: string) =>
+  name.normalize('NFKC').replace(EMOJI_AS, '').trim().replace(/\s+/g, ' ').toLowerCase()
+const TAKEN = 'name: another design has it already'
+
+/**
+ * What a person reads, or why they may not. Its length comes first: a pattern may take seconds over a long one, and our
+ * server with it. `wordsRefused` alone would quote a model's name as it was written.
+ */
 function readRefused(said: string, most: number): string | null {
-  if (said === '') return 'it is empty: say it in words'
-  if (NOT_ONE_LINE.test(said)) return 'say it in one line of plain text'
+  if (said.length > most) return `say it in fewer words: at most ${most} characters`
+  if (UNSEEN.test(said.replace(EMOJI_AS, ''))) return 'say it in one line of plain text'
+  if (!A_WORD.test(said)) return 'it is empty: say it in words'
   if (modelOrLevelNamed(said)) return "never a model's name, or a level of data"
-  return (
-    wordsRefused(said) ??
-    (said.length > most ? `say it in fewer words: at most ${most} characters` : null)
-  )
+  return wordsRefused(said)
 }
 
 /** Never leaves this file. */
@@ -135,9 +149,7 @@ export const redrawnIn = (text: string, names: string[]): Redrawn | { refused: s
   orRefused(() => {
     const { signsIn, pages, ...said } = formOf('design.json', SaidAgain, text)
     const design = designOf('', said)
-    const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
-    if (names.some((name) => plain(name) === plain(design.name)))
-      refuse('name: another design has it already')
+    if (names.some((name) => plain(name) === plain(design.name))) refuse(TAKEN)
     return { design, pages: pagesOf(pages, signsIn) }
   })
 
@@ -203,8 +215,13 @@ const designOf = (
 
 function designsOf(designs: z.infer<typeof Said>['designs']): DesignIs[] {
   if (designs.length !== DESIGNS.length) refuse(THE_THREE)
+  const names = new Set<string>()
   return DESIGNS.map((id) => {
     const n = designs.findIndex((design) => design.id === id)
-    return { id, ...designOf(`design ${n + 1}, `, designs[n] ?? refuse(THE_THREE)) }
+    const at = `design ${n + 1}, `
+    const its = designOf(at, designs[n] ?? refuse(THE_THREE))
+    if (names.has(plain(its.name))) refuse(at + TAKEN)
+    names.add(plain(its.name))
+    return { id, ...its }
   })
 }

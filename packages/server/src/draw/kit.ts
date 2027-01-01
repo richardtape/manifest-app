@@ -18,7 +18,7 @@ const REDRAW = read('redraw.md').toString()
 
 /** By whole path, as a room's files are given (builders/pi/goes-to.ts, which only a builder may import). */
 type Files = { path: string; bytes: Buffer }[]
-const FILES = ['freeze.mjs', 'hides.mjs', 'read-out.mjs'].map((file) => ({
+const FILES = ['freeze.mjs', 'hides.mjs', 'in-page.mjs', 'read-out.mjs'].map((file) => ({
   path: `/job/${file}`,
   bytes: read(file),
 }))

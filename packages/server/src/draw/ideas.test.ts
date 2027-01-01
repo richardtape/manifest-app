@@ -194,6 +194,64 @@ describe('is refused', () => {
     },
   )
 
+  it('by its length before its words are looked at, so a long one costs us nothing', () => {
+    const long = 'a.'.repeat(30_000)
+    for (const [at, set] of PLACES) {
+      const began = performance.now()
+      const why = refused(some((file) => void set(file, long)))
+      expect(performance.now() - began, at).toBeLessThan(500)
+      expect(why).toMatch(new RegExp(`^${at}: say it in fewer words`))
+    }
+  }, 60_000)
+
+  it.each([
+    ['a space of no width', 'Gear\u200bby date'],
+    ['a joiner', 'Gear\u200dby date'],
+    ['a direction mark', 'Gear\u200f by date'],
+    ['a soft hyphen', 'Ge\u00adar'],
+    ['half a character', 'Gear \ud83c'],
+    ['a Hangul filler', 'Gear\u3164'],
+    ['its half-width one', 'Gear\uffa0'],
+    ['a blank of Braille', 'Gear \u2800'],
+    ['a tag', 'Gear\u{e0041}'],
+    ['a variation of nothing', 'Gear\ufe0f'],
+    ['a joiner of marks', 'Gear\u034f'],
+    ['nothing but fillers', '\u3164\u3164'],
+    ['nothing but a mark', '\u0301'],
+    ['nothing but signs', ' \u2014 '],
+  ])('what nobody would see, in every place they read: %s', (_, words) => {
+    for (const [at, set] of PLACES)
+      expect(refused(some((file) => void set(file, words))), at).toMatch(
+        new RegExp(`^${at}: `),
+      )
+  })
+
+  it.each([
+    ...[
+      'L’été à Noël, ça\u00a0!',
+      'E\u0301te\u0301',
+      '日程表',
+      '한국어',
+      'العربية',
+      'हिन्दी',
+    ],
+    ...['Gear ☀\ufe0f by date', 'Top 1\ufe0f\u20e3', 'Gear 🎥', '24 hours'],
+  ])('and takes what is honest: %s', (words) => {
+    for (const [at, set] of PLACES)
+      expect(ideasIn(some((file) => void set(file, words))), at).not.toHaveProperty(
+        'refused',
+      )
+  })
+
+  it.each([
+    ...['Equipment Wall', ' equipment  WALL', 'Equipment\u00a0Wall'],
+    ...['Ｅｑｕｉｐｍｅｎｔ Wall'],
+  ])('two designs of one name, however it is written: %j', (name) => {
+    expect(now('booking').designs[1]!['name']).toBe('Equipment Wall')
+    const text = some((file) => void (file.designs[2]!['name'] = name))
+    expect(refused(text)).toBe('design 3, name: another design has it already')
+  })
+
   it('and never says a word of what it read', () => {
     const word = 'Zanzibar'
     for (const change of [
@@ -278,7 +336,10 @@ describe('what pi answers of a design drawn again', () => {
   })
 
   it('has a name that no other has, however it is written', () => {
-    for (const name of ['Gear by Date', ' gear  BY date ', 'Equipment Wall'])
+    for (const name of [
+      ...['Gear by Date', ' gear  BY date ', 'Equipment Wall'],
+      ...['Gear\u00a0by Date', 'Ｇｅａｒ by Date', 'Loan Slip Stac\u212a'],
+    ])
       expect(
         why((file) => void (file.name = name)),
         name,

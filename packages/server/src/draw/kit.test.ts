@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from 'node:child_process'
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -31,7 +32,7 @@ const each = Object.entries(PROMPTS).map(([name, text]) => [name, flat(text)] as
 describe('the kit', () => {
   it('puts its programs where the room’s user can only read them', () => {
     expect(kit.files.map(({ path }) => path)).toEqual([
-      ...['/job/freeze.mjs', '/job/hides.mjs', '/job/read-out.mjs'],
+      ...['/job/freeze.mjs', '/job/hides.mjs', '/job/in-page.mjs', '/job/read-out.mjs'],
     ])
     expect(inFolders(kit.files)).toHaveLength(1)
     for (const { path, bytes } of kit.files)
@@ -40,8 +41,8 @@ describe('the kit', () => {
 
   it('uses every file of its folder', () => {
     expect(readdirSync(KIT).sort()).toEqual([
-      ...['SYSTEM.md', 'draw.md', 'freeze.mjs', 'hides.mjs', 'ideas.md', 'read-out.mjs'],
-      'redraw.md',
+      ...['SYSTEM.md', 'draw.md', 'freeze.mjs', 'hides.mjs', 'ideas.md', 'in-page.mjs'],
+      ...['read-out.mjs', 'redraw.md'],
     ])
   })
 
@@ -163,6 +164,11 @@ describe('what pi is told', () => {
     ],
     [
       'ideas',
+      'what to do when there are more kinds of person than pages',
+      /from 2 to 6 without: with no room for another, put what they need on the page that suits it best\./,
+    ],
+    [
+      'ideas',
       'what is not drawn',
       /not drawn: what a page looks like while it is empty, and what somebody sees who opens a page that is not for them/,
     ],
@@ -204,6 +210,11 @@ describe('what pi is told', () => {
       'the same pages, unless the brief needs another',
       /The same pages, by the same file names\. Only \/job\/brief\.md can change that/,
     ],
+    [
+      'redraw',
+      'a page left out leaves nothing behind',
+      /leave that page out and delete its files, the frozen ones too;/,
+    ],
     ['redraw', 'a name that no other has', /a name that none of the others has/],
   ] as const)('%s says %s', (name, _, words) =>
     expect(flat(PROMPTS[name])).toMatch(words),
@@ -217,7 +228,11 @@ describe('what pi is told', () => {
       pick: { id: string }
     }
     its.pages.push({ file: 'desk.html', title: 'The desk', for: 'you' })
-    its.designs = ['one', 'two', 'three'].map((id) => ({ ...its.designs[0]!, id }))
+    its.designs = ['one', 'two', 'three'].map((id) => ({
+      ...its.designs[0]!,
+      id,
+      name: `Design ${id}`,
+    }))
     its.pick.id = 'one'
     expect(ideasIn(JSON.stringify(its))).not.toHaveProperty('refused')
     expect(form.match(/at most 140 characters/g)).toHaveLength(2)
@@ -311,6 +326,22 @@ describe('read-out.mjs', () => {
     ])
     expect(status).toBe(3)
     expect(stderr).toContain('b.png')
+  })
+
+  it('what it cannot read is left out and named, and the rest is printed', () => {
+    for (const path of ['front.html', 'shut.html', 'style.css', 'shut/a.css']) put(path)
+    chmodSync(join(folder, 'shut.html'), 0)
+    chmodSync(join(folder, 'shut'), 0)
+    try {
+      const { files, stderr, status } = out()
+      expect(files.map(({ path }) => path)).toEqual(['front.html', 'style.css'])
+      expect(stderr.split('\n').sort()).toEqual([
+        ...['', 'left out: shut', 'left out: shut.html'],
+      ])
+      expect(status).toBe(3)
+    } finally {
+      chmodSync(join(folder, 'shut'), 0o700)
+    }
   })
 
   it('a folder that is not there is said, with nothing printed', () => {
