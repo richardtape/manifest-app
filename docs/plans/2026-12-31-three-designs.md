@@ -4,6 +4,8 @@
 
 **APPROVED BY RICH, 2026-12-31,** with its *New words* and *My calls*.
 
+**DONE, Tasks 1 to 12, 2027-01-01:** each reviewed, and the whole branch too. Merged into `main` (`716137c`), pushed, and live on 7105 since 03:35 that day. **Task 13 is under way:** two of its three apps are built, and then Rich looks. See *What executing this plan found*, at the end.
+
 **Goal:** Before the build, a faculty member sees three live mock-ups of their app, chooses or changes one, and pi builds the app to it.
 
 **Architecture:** Drawing is a piece of work of its own on our server (`draw/`), beside the plan: its own room, session and cap, three pi conversations at once. What comes out is cleaned by us, kept in our store, and shown in a sealed frame. Yes to the plan now leads to the mock-ups; choosing one commits the plan and starts today's round, whose pi is given the chosen pages in `/job/design`.
@@ -89,9 +91,9 @@ The last nine rows: approved by Rich, 2026-12-31, the first five of them on the 
 
 **Files (manifest, branch `components-056`):** `packages/kits/guides.json`, `blueprints/node-ts-mongo/{blueprint.yaml,skeleton/package.json,skeleton/package-lock.json}`, `blueprints/node-ts-mongo/agents/optional/live/{package.json,package-lock.json}`, `blueprints/node-ts-mongo/agents/pieces/components/{SKILL,GUIDE,EXTRAS}.md`, `blueprints/node-ts-mongo/agents/AGENTS.md` (one sentence)
 
-- [ ] **Step 1:** Follow `packages/kits/README.md`, *Changing one*, for the components, from npm's 0.5.6 and never from the working folder of `ubc-web-components`. *(Corrected while building: `AGENTS.md` said that `EXTRAS.md` holds from version 0.3.0 on. The new one has elements that 0.3.1 has not, so the sentence now says 0.5.6.)*
-- [ ] **Step 2:** `components.test.ts`, `kits-lock.test.ts` and `optional.test.ts` pass, by their own files alone. *Ask Rich before any wider run there.*
-- [ ] **Step 3:** Commit. **STOP: Rich merges it and names the time of 7100's restart.** The other tasks do not wait for it; Task 12 does.
+- [x] **Step 1:** Follow `packages/kits/README.md`, *Changing one*, for the components, from npm's 0.5.6 and never from the working folder of `ubc-web-components`. *(Corrected while building: `AGENTS.md` said that `EXTRAS.md` holds from version 0.3.0 on. The new one has elements that 0.3.1 has not, so the sentence now says 0.5.6.)*
+- [x] **Step 2:** `components.test.ts`, `kits-lock.test.ts` and `optional.test.ts` pass, by their own files alone. *Ask Rich before any wider run there.*
+- [x] **Step 3:** Commit. **STOP: Rich merges it and names the time of 7100's restart.** The other tasks do not wait for it; Task 12 does.
 
 ### Task 2: A stranger's page, made safe
 
@@ -106,7 +108,7 @@ export function cleanPage(bytes: Uint8Array): { html: string } | { refused: stri
 ```
 What it keeps is a list, and all else goes: HTML and SVG elements that show something, `style`, `template` with `shadowrootmode`; attributes by a list, with `href` only as `#…`, `src` only as `data:image/…`. Gone whole: `script`, `iframe`, `frame`, `object`, `embed`, `base`, `link`, `meta` but `charset` and `viewport`, `form`'s `action`, every `on…`, `srcdoc`, `ping`, `target`. In CSS, a `url(` that is neither `data:` nor `#`, and `@import`, are taken out. The first child of `head` is our policy. **Nothing can be pressed or reached, and every word can still be read:** `tabindex="-1"` on whatever takes focus, and a last style of ours, `html *{pointer-events:none!important}`, there and as `*{…}` in each shadow template. Never `inert`, which would hide the words from a screen reader (the test build used it).
 
-- [ ] **Step 1: Failing tests,** each bad thing beside a twin that is kept:
+- [x] **Step 1: Failing tests,** each bad thing beside a twin that is kept:
 ```ts
 expect(clean('<p onclick="x()">a</p>')).not.toContain('onclick')
 expect(clean('<svg><a xlink:href="https://x.ca">b</a></svg>')).not.toContain('x.ca')
@@ -124,9 +126,9 @@ expect(cleanPage(new Uint8Array(PAGE_MOST + 1))).toEqual({ refused: 'too large' 
 expect(cleanPage(Buffer.from([0xff, 0xfe, 0x00]))).toEqual({ refused: 'not text' })
 expect(clean(clean(page))).toBe(clean(page))
 ```
-- [ ] **Step 2:** FAIL. Implement with `parse5`'s `parse` and `serialize`, walking `template.content` too. PASS.
-- [ ] **Step 3: In a real browser** (`clean.live.test.ts`, skipped unless `MANIFEST_APP_TEST_CHROME` names a Chrome; drive it as `scripts/walk/chrome.ts` does). A page that tries a script, an outside picture, a form, a link and a refresh is put in `<iframe sandbox="">` **twice: uncleaned with the sandbox off, where a small server of the test hears all five; and cleaned, where it hears none**. In the cleaned one nothing takes focus by Tab or by a click, the page still scrolls by wheel and by keyboard, and its words are in the accessibility tree.
-- [ ] **Step 4:** Run it with Chrome, write the result in the commit. **Commit:** `feat(draw): a stranger's page, made safe to show`
+- [x] **Step 2:** FAIL. Implement with `parse5`'s `parse` and `serialize`, walking `template.content` too. PASS.
+- [x] **Step 3: In a real browser** (`clean.live.test.ts`, skipped unless `MANIFEST_APP_TEST_CHROME` names a Chrome; drive it as `scripts/walk/chrome.ts` does). A page that tries a script, an outside picture, a form, a link and a refresh is put in `<iframe sandbox="">` **twice: uncleaned with the sandbox off, where a small server of the test hears all five; and cleaned, where it hears none**. In the cleaned one nothing takes focus by Tab or by a click, the page still scrolls by wheel and by keyboard, and its words are in the accessibility tree.
+- [x] **Step 4:** Run it with Chrome, write the result in the commit. **Commit:** `feat(draw): a stranger's page, made safe to show`
 
 ### Task 3: What the room is given, and what pi answers
 
@@ -149,9 +151,9 @@ export function drawKit(): { system: string; ideas: string; draw(id: string): st
 - `freeze.mjs` is the trial's second one, which freezes once for each size. `read-out.mjs <folder>` prints one JSON line a file, `{ path, base64 }`: of a design's folder only `.html`, `.css`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff2`, none a link, 8 MiB in all.
 - **`signsIn` is pi's own answer,** from the list: drawing begins before there is a plan to say it. `ideas.md`: *does anybody sign in to it, the instructor included?*
 - `ideasIn` refuses: a number of pages outside the constraint; no `front`; no `welcome` when its own `signsIn` is true, or one when not; two of a key; not exactly the three ids; a `say` or `why` over 140 characters; anything `saidRefused` (`build/checks/words.ts`) refuses in a name, `say`, `why` or title.
-- [ ] **Step 1: Failing tests:** each refusal above; the trial's own three `ideas.json` with a `welcome` added are taken; their words with a heading or U+2028 stay inside the quotation (`builders/pi/briefing.ts`'s `quoted`: move it to `builders/quoting.ts` and use it in both); no looks says *"They added nothing here on how it looks. Anything they wrote above about it stands."* *(corrected while building: the description may speak of it)*; **the prompts name no colour, typeface or layout as wanted, and name the habits only as habits** (a list of forbidden words, as `kit.test.ts` holds SYSTEM.md).
-- [ ] **Step 2:** `freeze.mjs` in pi's image, behind `MANIFEST_APP_TEST_DOCKER` as `docker.test.ts` is: a page with `ubc-choice`, `ubc-chart` and `ubc-app` from the installed package freezes at both sizes, and the picture of the frozen page is the picture of the live one, byte for byte.
-- [ ] **Step 3:** FAIL, implement, PASS. **Commit:** `feat(draw): what a drawing is told, and what it may answer`
+- [x] **Step 1: Failing tests:** each refusal above; the trial's own three `ideas.json` with a `welcome` added are taken; their words with a heading or U+2028 stay inside the quotation (`builders/pi/briefing.ts`'s `quoted`: move it to `builders/quoting.ts` and use it in both); no looks says *"They added nothing here on how it looks. Anything they wrote above about it stands."* *(corrected while building: the description may speak of it)*; **the prompts name no colour, typeface or layout as wanted, and name the habits only as habits** (a list of forbidden words, as `kit.test.ts` holds SYSTEM.md).
+- [x] **Step 2:** `freeze.mjs` in pi's image, behind `MANIFEST_APP_TEST_DOCKER` as `docker.test.ts` is: a page with `ubc-choice`, `ubc-chart` and `ubc-app` from the installed package freezes at both sizes, and the picture of the frozen page is the picture of the live one, byte for byte.
+- [x] **Step 3:** FAIL, implement, PASS. **Commit:** `feat(draw): what a drawing is told, and what it may answer`
 
 ### Task 4: Drawing in a room
 
@@ -187,8 +189,8 @@ export function roomDrawer(place: PlaceFor): Drawer
 - `/workspace/ui` is `ubc-web-components`, installed in the room from its mirror before pi begins, at the version of the app's own `package.json`: never a copy of ours.
 - **A design is drawn when every page is there at both sizes and `cleanPage` takes each.** Otherwise it goes on, told what is missing, three times at most; then `lost`.
 - A refusal of the model's and `RoomWait` are thrown on, for Task 5.
-- [ ] **Step 1: Failing tests,** over a pretend `Rooms` (`builders/pi/pretend-rooms.testing.ts`) whose pi is a script: three at once, all three running at the same moment; one that ends with `stopReason: 'length'` and no page goes on in its own conversation and is drawn; one that never makes a page is `lost` after three, and the other two are `drawn`; a page of 5 MB is as one missing; ideas refused twice end it as `lost` for all three; `stopped()` ends all of them within 5 s; a restart with `ideas`, one `done` and one `sessions` asks for no ideas, draws two, and goes on in the one it knows; a redraw draws one, given the files it starts from.
-- [ ] **Step 2:** FAIL, implement, PASS. **Commit:** `feat(draw): three at once, in one room`
+- [x] **Step 1: Failing tests,** over a pretend `Rooms` (`builders/pi/pretend-rooms.testing.ts`) whose pi is a script: three at once, all three running at the same moment; one that ends with `stopReason: 'length'` and no page goes on in its own conversation and is drawn; one that never makes a page is `lost` after three, and the other two are `drawn`; a page of 5 MB is as one missing; ideas refused twice end it as `lost` for all three; `stopped()` ends all of them within 5 s; a restart with `ideas`, one `done` and one `sessions` asks for no ideas, draws two, and goes on in the one it knows; a redraw draws one, given the files it starts from.
+- [x] **Step 2:** FAIL, implement, PASS. **Commit:** `feat(draw): three at once, in one room`
 
 ### Task 5: The piece of work, and what is kept of it
 
@@ -217,8 +219,8 @@ export const DRAWING_MOST_USD = 8
 - **Money:** each session is started with what is left of the 8; `sessions.list` read at each end. At none left: what is drawn stands, `done`, or `failed` with none. A spent month is `failed` with `MODEL_BUDGET_EXHAUSTED`.
 - **Waits** ask again as a round does: `line` and `away` by `RoomWait` and `ModelError`, with `model/again.ts`'s times. Never a problem shown.
 - **`ready-made.ts`:** mock mode's `Drawer`: the trial's three booking designs, cleaned, with a plain `welcome` each, from `draw/ready-made/`, gzipped and under 1.5 MB in all, one every 4 s. A redraw is the second design again, by another name.
-- [ ] **Step 1: Failing tests:** a store of version 17 opens, and keeps its conversations; pages come back byte for byte; no key or token in any table (extend `db.test.ts`'s dump); a drawing and a plan at the same time in one conversation; each start's cap is what is left; a restart marks `drawing` as `interrupted` and keeps what was drawn; `resume` with another token starts another session and draws only the rest; a design `lost` is in no list; an app deleted, a person taken off it, and `choosing` set aside each stop it and remove the room; somebody whose builder is ours: `draws` false, and not one call more to the platform than today.
-- [ ] **Step 2:** FAIL, implement, PASS. **Commit:** `feat(draw): the drawing, as a piece of work`
+- [x] **Step 1: Failing tests:** a store of version 17 opens, and keeps its conversations; pages come back byte for byte; no key or token in any table (extend `db.test.ts`'s dump); a drawing and a plan at the same time in one conversation; each start's cap is what is left; a restart marks `drawing` as `interrupted` and keeps what was drawn; `resume` with another token starts another session and draws only the rest; a design `lost` is in no list; an app deleted, a person taken off it, and `choosing` set aside each stop it and remove the room; somebody whose builder is ours: `draws` false, and not one call more to the platform than today.
+- [x] **Step 2:** FAIL, implement, PASS. **Commit:** `feat(draw): the drawing, as a piece of work`
 
 ### Task 6: Their words about looks
 
@@ -227,7 +229,7 @@ export const DRAWING_MOST_USD = 8
 **Produces:** `Understood.looks: string | null`, copied from their words (checked as `audience.from` is, by `plain(theirs).includes`); `Said` gains `{ kind: 'looks'; words: string | null }`; `Intake.looks: string | null` and `Intake.asksLooks: boolean`; `POST /api/conversations/:id/looks` `{ words }`, in `naming`, `204`, at most `LIMITS.sentence`.
 - `UNDERSTANDING_PROMPT`'s *"Never ask how it looks"* stays, with *"we ask that ourselves"* after it.
 - The box is on *Name it*, above *Worth knowing now*, only when `asksLooks`. It is sent with **Make it**, before the project is made. One that fails to be sent stops nothing.
-- [ ] **Step 1: Failing tests:** a description that speaks of looks opens the box with those very words, and one that does not opens it empty; words the model made up are dropped, not shown; what they typed survives a reload; the drawing's brief and the build's brief both have the words, quoted; `asksLooks` false shows no box. **FAIL, implement, PASS. Commit:** `feat: anything in mind for how it looks`
+- [x] **Step 1: Failing tests:** a description that speaks of looks opens the box with those very words, and one that does not opens it empty; words the model made up are dropped, not shown; what they typed survives a reload; the drawing's brief and the build's brief both have the words, quoted; `asksLooks` false shows no box. **FAIL, implement, PASS. Commit:** `feat: anything in mind for how it looks`
 
 ### Task 7: The plan's page says how far we are, and Yes leads to the mock-ups
 
@@ -249,7 +251,7 @@ and the routes, each with the page's own `Origin` and person's guard:
 - `write()` answers `choosing` in place of `plan-ready` once they have been to the mock-ups. `choosing` holds the app's line; it waits on the person once a design is ready or the drawing is over.
 - *(Added while building; Rich, 2026-12-31: a wait is fine when we say so and show what happens.)* `mockups` also says how far each design still being drawn is, `pages: { ready, of }` or null, from what is there in the room: pages written, and in a redraw pages that differ from those it began from. Told as it changes, kept nowhere, no more than one look each 15 s. The words for it are Task 8's stop.
 - **The page asks for `resume` by itself** on opening an `interrupted` drawing, and on `TOKEN_MISSING` mints one and asks again, once, as `plan.tsx`'s `RENEW` does.
-- [ ] **Step 1: Failing tests:** the box beside the plan says each of the four lines as designs come; its button is *Yes, show me the mock-ups* only when `mockups` is not null, else the page is today's, byte for byte; *Yes* commits nothing (no `createCommit` sent); a member who is not its person reads and presses nothing; a page not of this conversation is `404`; opening an interrupted one mints and goes on without a press. **FAIL, implement, PASS. Commit:** `feat: the plan says how far the mock-ups are`
+- [x] **Step 1: Failing tests:** the box beside the plan says each of the four lines as designs come; its button is *Yes, show me the mock-ups* only when `mockups` is not null, else the page is today's, byte for byte; *Yes* commits nothing (no `createCommit` sent); a member who is not its person reads and presses nothing; a page not of this conversation is `404`; opening an interrupted one mints and goes on without a press. **FAIL, implement, PASS. Commit:** `feat: the plan says how far the mock-ups are`
 
 ### Task 8: The mock-ups, on screen. A STOP
 
@@ -258,9 +260,9 @@ and the routes, each with the page's own `Origin` and person's guard:
 - **`frame.tsx`:** `<iframe sandbox="" srcDoc={html}>`, its title *"<design>: <page>"*. Drawn at its true size and scaled to fit, as the trial's `choose/index.html` does. Small views have `tabIndex={-1}`, and a real button over each.
 - **`mockups.tsx`:** the title, the lead, the three with their places kept while they come, *Like this one? You can choose it now.*, [Build it without them] until the first has come. *(While building: it stays after that too, as the only way on, until Task 10 brings [Choose this one] and takes it away.)*
 - **`closer.tsx`:** pages by name, *Laptop* and *Phone*, the others a press away; above the frame, always, *"Mock-up. Nothing here can be pressed yet. Is everything here that <who> need to see and do? Where does all this come from? Who adds it, and who changes it?"* On *Before you sign in*, only the first two sentences and *"…that somebody new needs…"*.
-- [ ] **Step 1: Failing tests:** each word exactly; one, two and three ready; the label stands outside the frame, on every page and size; no design's page is asked for before it is looked at (small views at the front page and two more); by keyboard alone to a design, a page, a size and back; at 390 px wide nothing scrolls sideways; `mode-banner` as today. **FAIL, implement, PASS.**
-- [ ] **Step 2:** Mock mode on another port than 7105, and the walk through it: describe, name, plan, mock-ups. **Commit:** `feat(web): the mock-ups`
-- [ ] **Step 3: STOP. Rich looks at it running,** and at the *New words*.
+- [x] **Step 1: Failing tests:** each word exactly; one, two and three ready; the label stands outside the frame, on every page and size; no design's page is asked for before it is looked at (small views at the front page and two more); by keyboard alone to a design, a page, a size and back; at 390 px wide nothing scrolls sideways; `mode-banner` as today. **FAIL, implement, PASS.**
+- [x] **Step 2:** Mock mode on another port than 7105, and the walk through it: describe, name, plan, mock-ups. **Commit:** `feat(web): the mock-ups`
+- [x] **Step 3: STOP. Rich looks at it running,** and at the *New words*.
 
 ### Task 9: Something to change
 
@@ -283,7 +285,7 @@ export function sortWish(model: Model, input: { words: string; plan: PlanView; p
 - **A correction on the plan's own page while we draw** is sorted too: `redraw` true calls `drawings.again`, once an app. After that they are `old`.
 - `onlyYouKnow` of a corrected plan is asked above the three, by the plan page's own fields.
 - *Choose for me* opens `pick` in *Look closer* with its `why`. It chooses nothing.
-- [ ] **Step 1: Failing tests** (a scripted model): looks alone leaves the plan's version as it was, and draws one; does alone, with nothing to see, corrects the plan, draws none and uses no redraw; both do both, the plan first; *"looks great!"* does nothing, and says *Nothing changed.*; a third that needs a drawing is refused with the approved sentence, and one that only corrects the plan is taken; `does` that a page would show marks the older three; a change while two are still being drawn is drawn after them, in the same room; two presses at once: one `202`, one `409`; what they typed is still there after a failure. **FAIL, implement, PASS. Commit:** `feat: anything missing, or not quite right`
+- [x] **Step 1: Failing tests** (a scripted model): looks alone leaves the plan's version as it was, and draws one; does alone, with nothing to see, corrects the plan, draws none and uses no redraw; both do both, the plan first; *"looks great!"* does nothing, and says *Nothing changed.*; a third that needs a drawing is refused with the approved sentence, and one that only corrects the plan is taken; `does` that a page would show marks the older three; a change while two are still being drawn is drawn after them, in the same room; two presses at once: one `202`, one `409`; what they typed is still there after a failure. **FAIL, implement, PASS. Commit:** `feat: anything missing, or not quite right`
 
 ### Task 10: Choosing, and the build that keeps to it
 
@@ -294,22 +296,22 @@ export function sortWish(model: Model, input: { words: string; plan: PlanView; p
 - **Order in `choose`:** the version checked; `chosen` kept; `await drawings.stop` (at most 10 s, then the round waits in line as today); the plan committed; `rounds.start`. The pages of the others are dropped from the store, and the chosen kept.
 - **`/job/design/README.md`** is the test build's (`handover/design/README.md`), with: *"The page before signing in is meant to show off: keep its drawing and its movement whole."* · *"Where a mock-up and the plan differ on what the app does, the plan is right."* · *"They are still pictures with made-up content: the app has none of it."* · **new:** *"What no mock-up shows is yours to design to match: a page while it is empty, a failure, and what somebody sees who opens a page that is not for them."* · *"Write `docs/look.md` from these pages."* · *"Put each page beside its mock-up at both sizes before you are done."* · *(added while building)* that each page scrolls as a whole was a limit of the mock-up, and not something they chose.
 - The brief gains a part before the list, only with a design: *"## The design they chose"*, which names the folder and says to read it before deciding on any look.
-- [ ] **Step 1: Failing tests:** a job with no design gives today's brief byte for byte; with one, the files are there at a first `up` and at one after a room was lost; a plan corrected in another window: `409`, nothing committed, the drawing goes on; two presses at once start one round; the round's `open` is asked only after the drawing's `remove` was answered; an old mock-up may be chosen; `skip` starts a round with no design; ours as the builder is given none; the building page shows a small view of the front page of the chosen one, under *The mock-up you chose*. **FAIL, implement, PASS. Commit:** `feat: the build keeps to the mock-up they chose`
+- [x] **Step 1: Failing tests:** a job with no design gives today's brief byte for byte; with one, the files are there at a first `up` and at one after a room was lost; a plan corrected in another window: `409`, nothing committed, the drawing goes on; two presses at once start one round; the round's `open` is asked only after the drawing's `remove` was answered; an old mock-up may be chosen; `skip` starts a round with no design; ours as the builder is given none; the building page shows a small view of the front page of the chosen one, under *The mock-up you chose*. **FAIL, implement, PASS. Commit:** `feat: the build keeps to the mock-up they chose`
 
 ### Task 11: When it goes wrong
 
 **Files:** Modify `screens/mockups/*`, `draw/drawings.ts`, `api/mockups.ts`; tests; create `scripts/walk/mockups.ts`
 
-- [ ] **Step 1: Failing tests,** a row of the spec's table each: all three failed offers [Try again] and [Build it without them]; one or two failed says nothing; `line` shows Rich's sentence and `away` his other; the month spent, with some and with none; a page that cannot be fetched says so in its place and offers it again; coming back after a restart, after a room was cleared, and after 7 days. **FAIL, implement, PASS.**
+- [x] **Step 1: Failing tests,** a row of the spec's table each: all three failed offers [Try again] and [Build it without them]; one or two failed says nothing; `line` shows Rich's sentence and `away` his other; the month spent, with some and with none; a page that cannot be fetched says so in its place and offers it again; coming back after a restart, after a room was cleared, and after 7 days. **FAIL, implement, PASS.**
 - *(Carried here while building:)* the approved sentence for a change asked in a second window; a design's count of goings-on begins again when its files have changed (`draw/course.ts`), so that stuck is told from slow by a sign; our records count the stuck commands that were ended; the drawing's [Try again] is back after a second failed save; a server stop in the middle of a sorting or a correction; two redraws lost together; *"It doesn't count…"* beside *"That's as many…"* when the money is spent; a colleague who watches an interrupted drawing reads *"it keeps going"*.
-- [ ] **Step 2:** `scripts/walk/mockups.ts` walks it in mock mode at 1440 and 390: each screen, a change, a choice, and *Build it without them*, with `axe` on ours and never inside the frame. **Commit:** `feat: mock-ups, when something goes wrong`
+- [x] **Step 2:** `scripts/walk/mockups.ts` walks it in mock mode at 1440 and 390: each screen, a change, a choice, and *Build it without them*, with `axe` on ours and never inside the frame. **Commit:** `feat: mock-ups, when something goes wrong`
 
 ### Task 12: What we shall know, a review, and live
 
-- [ ] **Step 1:** One row an app in the trace, by our own words alone: times to the first and last design, cost, which place was chosen, redraws, whether a mock-up changed the plan. Never theirs. `docs/ORIENTATION.md` (the rules it adds, and mock mode's exception), `docs/deploying-manifest.md`'s pointer (two rooms are taken for longer), `docs/plans/roadmap.md`. **Commit.**
-- [ ] **Step 2:** A review of the whole branch on the most capable model, with the *Review Focus* and Task 2 named first. The four gates.
-- [ ] **Step 3: With real rooms and a pretend model** (`room.live.testing.ts`'s way): three at once, a Stop, a restart, a redraw, and a build after them.
-- [ ] **Step 4: Ask Rich:** to merge both branches; the restart of 7100, if Task 1's has not been; `manifest-app-rooms` brought to it; and 15 USD for Task 13.
+- [x] **Step 1:** One row an app in the trace, by our own words alone: times to the first and last design, cost, which place was chosen, redraws, whether a mock-up changed the plan. Never theirs. `docs/ORIENTATION.md` (the rules it adds, and mock mode's exception), `docs/deploying-manifest.md`'s pointer (two rooms are taken for longer), `docs/plans/roadmap.md`. **Commit.**
+- [x] **Step 2:** A review of the whole branch on the most capable model, with the *Review Focus* and Task 2 named first. The four gates.
+- [x] **Step 3: With real rooms and a pretend model** (`room.live.testing.ts`'s way): three at once, a Stop, a restart, a redraw, and a build after them.
+- [x] **Step 4: Ask Rich:** to merge both branches; the restart of 7100, if Task 1's has not been; `manifest-app-rooms` brought to it; and 15 USD for Task 13.
 
 ### Task 13: Three apps, as an instructor would. A STOP
 
@@ -323,3 +325,39 @@ export function sortWish(model: Model, input: { words: string; plan: PlanView; p
 - **One saved design an app.** The two not chosen are dropped when the build starts.
 - **No email says that the mock-ups are ready.** The page does, when they come back. An email would be new words, and is easy to add.
 - **Only an app's first build has mock-ups.** *"Give it another look"*, later, stays an ordinary change.
+
+## What executing this plan found
+
+*2027-01-01. What was corrected while building is said in the tasks above, each at its place.*
+
+**Before the merge.** The review of the whole branch found nothing critical and three important things; its re-reviews found two more. All were mended. Three at once, a Stop, a restart and a redraw were tried in real rooms with a pretend model (4 of 4), and the walk in mock mode passed at both sizes (201 of 201). What was left is in [`../minors.md`](../minors.md), m311 to m323.
+
+**Going live.** The store went from version 17 to 18 with every row kept. The way back is in [`../ORIENTATION.md`](../ORIENTATION.md), *Version 18*.
+
+### Task 13: the three apps
+
+From three descriptions of Rich's, through the product on 7100, as `instructor`. Times are a person's, from the press to the answer.
+
+| | The creek | Jazz | The trial day |
+|---|---|---|---|
+| What it is for | Says nothing of looks; the plan is changed from the mock-ups | Says how it should look; the boldest is chosen | Four kinds of people |
+| Words to the first questions | 1 min 20 s, with one refusal of ours | 10 s | |
+| Questions to the list | 35 s | 30 s | |
+| The plan | 20 s | 21 s | |
+| The first mock-up | 7 min 45 s | 7 min 48 s | |
+| All three | 8 min 16 s | 8 min 49 s | |
+| A change, drawn again | 6 min 19 s | none | |
+| The build | 13 min 52 s | 13 min 5 s, each step at the first try | |
+| Plan and mock-ups | 2.60 USD: 2.03, and 0.57 for the change | 1.96 USD | |
+| The build | 1.56 USD | 1.51 USD | |
+| In all | 4.16 USD | 3.47 USD | |
+| Chosen | *Creek Check In*, the one drawn again from *Along the Creek* | *Follow the Players*, the third | |
+| Near its mock-up? | **Yes, very:** side by side the four pages can hardly be told apart, at both sizes | **Yes:** the design and the plan were both kept | |
+
+**TASK 13, TRIAL DAY: TO FILL** (its column above, and the sum below)
+
+- **Spent on the first two: 7.95 USD of 15,** with a little counted for the describing. The mock-ups came within the *"about ten minutes"* that the page promises.
+- Other tests ran on the same machine from 03:56 to 04:21, during the creek's build and the beginning of jazz, so those times may be a little long.
+- **Where the chosen mock-up of jazz lacked something that the plan had, pi built it all the same,** in the design's own manner.
+- **What the two showed of our own screens, waits and words** is in `minors.md`, m324 to m336 (m337 is the trial day's). None of it stopped an app, and none is mended yet.
+- **Open, Step 3:** Rich looks. What is wrong in the apps themselves is not written here on purpose: he uses them first (the tester's design, section 8, step 4).

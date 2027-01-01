@@ -1,6 +1,6 @@
 # Three designs to choose from: design
 
-**APPROVED BY RICH, 2026-12-31, and built since,** by [its plan](./2026-12-31-three-designs.md), which says how far that is. His answers are at the end. A fresh reader has checked it against the code of both repositories. It replaces `2026-12-23-how-an-app-looks-design.md` and its plan of 12-25 (*What we keep of the older plan*, below).
+**APPROVED BY RICH, 2026-12-31. BUILT, merged and live on 7105 since 2027-01-01,** by [its plan](./2026-12-31-three-designs.md), which ends with what the first real apps showed. His answers are at the end. A fresh reader has checked it against the code of both repositories. It replaces `2026-12-23-how-an-app-looks-design.md` and its plan of 12-25 (*What we keep of the older plan*, below).
 
 ## Why
 
