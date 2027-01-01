@@ -223,10 +223,21 @@ describe('a page that would stop the others', () => {
     put('/workspace/odd/busy.html', busy(900))
     put('/workspace/odd/busy-later.html', busy(1500))
   })
+  /** Frozen before, as a folder that was copied from another design has them. */
+  const OLDER = ['laptop.html', 'laptop.png', 'phone.html', 'phone.png']
+  const older = (page: string) => {
+    for (const one of OLDER) put(`/workspace/odd/${page}.${one}`, 'older')
+  }
+  const left = (page: string) =>
+    must(inRoom(['sh', '-c', `cd odd && ls | grep '^${page}[.]' || true`]))
+      .toString()
+      .split('\n')
+      .filter(Boolean)
   const browsers = () => inRoom(['pgrep', '-f', 'chromium']).out.toString().trim()
   afterEach(() => void inRoom(['pkill', '-9', '-f', 'chromium']))
 
-  it('because it never settles: it is named, and the next is frozen', () => {
+  it('because it never settles: it is named, with no older one left, and the next is frozen', () => {
+    for (const page of ['busy', 'plain']) older(page)
     const { status, its } = freezeWithin(
       { FREEZE_PAGE_MS: 6000 },
       ...(['odd', 'busy.html', 'busy-later.html', 'plain.html'] as const),
@@ -237,23 +248,29 @@ describe('a page that would stop the others', () => {
       { page: 'busy.html', size: 'phone', said },
     ])
     expect(its.slice(4)).toMatchObject(BOTH)
+    expect(left('busy')).toEqual(['busy.html'])
+    expect(left('plain')).toEqual(['plain.html', ...OLDER.map((one) => `plain.${one}`)])
+    expect(get('odd/plain.phone.html').toString()).toContain('Plain')
     expect(status).toBe(1)
     expect(browsers()).toBe('')
   }, 60_000)
 
-  it('because there is no time left: each that is not done has its line', () => {
+  it('because there is no time left: each that is not done has its line, and no older one is left', () => {
+    put('/workspace/odd/last.html', PLAIN)
+    for (const page of ['busy', 'last']) older(page)
     const { status, its } = freezeWithin(
       { FREEZE_ALL_MS: 9000 },
-      ...(['odd', 'plain.html', 'busy.html', 'plain.html'] as const),
+      ...(['odd', 'plain.html', 'busy.html', 'last.html'] as const),
     )
     const said = ['not frozen: there was no time left for it']
     expect(its).toMatchObject([
       ...BOTH,
       { page: 'busy.html', size: 'laptop', said },
       { page: 'busy.html', size: 'phone', said },
-      { page: 'plain.html', size: 'laptop', said },
-      { page: 'plain.html', size: 'phone', said },
+      { page: 'last.html', size: 'laptop', said },
+      { page: 'last.html', size: 'phone', said },
     ])
+    for (const page of ['busy', 'last']) expect(left(page)).toEqual([`${page}.html`])
     expect(status).toBe(1)
     expect(browsers()).toBe('')
   }, 60_000)

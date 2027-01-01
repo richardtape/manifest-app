@@ -2,7 +2,8 @@
 // Writes <page>.laptop.html (1440x900) and <page>.phone.html (390x844) beside it, each with a picture taken from it
 // with scripts off, and prints a line for each: `said` is what is wrong with it, for pi to mend. Ends with 1 when
 // anything was said. It runs in the room, so nothing it makes is trusted for having come from here (draw/clean.ts).
-// It always ends, and one page never stops the others: each has its time, and so has the whole.
+// It always ends, and one page never stops the others: each has its time, and so has the whole. A page that is not frozen
+// has no frozen files, for an older one would be taken for it.
 import { createRequire } from 'node:module'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -89,6 +90,17 @@ async function kill() {
     ).catch(() => {})
 }
 
+/** Where a page at one size goes, without its ending. */
+const frozenAs = (page, as) => path.join(root, `${page.replace(/\.html$/, '')}.${as}`)
+function remove(page, as) {
+  for (const ending of ['html', 'png'])
+    try {
+      fs.rmSync(`${frozenAs(page, as)}.${ending}`, { recursive: true, force: true })
+    } catch {
+      // Then it cannot be written either, and that is said.
+    }
+}
+
 /** One page at one size: what it makes, and what there is to say of it. */
 async function freeze(page, [as, width, height], trouble) {
   const { browser } = await (running ??= start())
@@ -110,7 +122,7 @@ async function freeze(page, [as, width, height], trouble) {
   const { page: html, lost } = await tab.evaluate(frozen, CSP)
   const said = lost.length > 0 ? [`never shown to anybody: ${lost.join(', ')}`] : []
 
-  const file = path.join(root, `${page.replace(/\.html$/, '')}.${as}`)
+  const file = frozenAs(page, as)
   fs.writeFileSync(`${file}.html`, html)
   await still.goto('file://' + `${file}.html`)
   await still.waitForTimeout(300)
@@ -130,6 +142,7 @@ async function inTime(page, size) {
   const trouble = troubles()
   const not = async (why) => {
     await kill()
+    remove(page, its.size)
     return { ...its, said: short([why, ...trouble.its]) }
   }
   try {
@@ -181,6 +194,8 @@ const server = http
   .listen(0, '127.0.0.1')
 await new Promise((done) => server.once('listening', done))
 const from = `http://127.0.0.1:${server.address().port}/${path.relative(above, root)}/`
+// All of them first, whatever then becomes of this.
+for (const page of pages) for (const [as] of SIZES) remove(page, as)
 for (const page of pages)
   for (const size of SIZES) {
     const its = await inTime(page, size)
