@@ -14,6 +14,9 @@ export interface Made {
   lacks: string[]
 }
 
+/** All the files of one, together (kit/read-out.mjs). */
+const TOO_LARGE =
+  'the design’s files are too large together: all of them, with the pictures, may be 8 MiB at most'
 /** Of all that one design prints: 8 MiB of files, in base64, and their names. */
 export const PRINTED_MOST = 12 * 1024 * 1024
 const FILES_MOST = 500
@@ -40,17 +43,18 @@ function bytesIn(base64: string): Buffer | null {
   return bytes.toString('base64') === base64 ? bytes : null
 }
 
-function fileIn(line: string): { path: string; base64: string } | null {
+/** `base64` null: it is there, and there was no room for it. */
+function fileIn(line: string): { path: string; base64: string | null } | null {
   let said: unknown
   try {
     said = JSON.parse(line)
   } catch {
     return null
   }
-  const { path, base64 } = (said ?? {}) as { path?: unknown; base64?: unknown }
-  return typeof path === 'string' && typeof base64 === 'string' && isPath(path)
-    ? { path, base64 }
-    : null
+  const { path, base64, size } = (said ?? {}) as Record<string, unknown>
+  if (typeof path !== 'string' || !isPath(path)) return null
+  if (typeof base64 === 'string') return { path, base64 }
+  return typeof size === 'number' ? { path, base64: null } : null
 }
 
 /** Base64 has four characters for three bytes. */
@@ -60,15 +64,17 @@ const isLarge = (base64: string) => base64.length > (PAGE_MOST / 3) * 4 + 4
 const breath = () => new Promise<void>((done) => setImmediate(done))
 
 export async function madeOf(lines: string[], pages: PageIs[]): Promise<Made> {
-  const frozen = new Map<string, string>()
+  const frozen = new Map<string, string | null>()
   const files = new Map<string, string>()
   for (const line of lines.slice(0, FILES_MOST)) {
     const file = fileIn(line)
     if (file === null) continue
     const into = /^[^/]+\.(?:laptop|phone)\.html$/.test(file.path) ? frozen : files
     // The first of two: read-out prints none twice.
-    if (!into.has(file.path) && (into === frozen || bytesIn(file.base64) !== null))
-      into.set(file.path, file.base64)
+    if (into.has(file.path)) continue
+    if (into === frozen) frozen.set(file.path, file.base64)
+    else if (file.base64 !== null && bytesIn(file.base64) !== null)
+      files.set(file.path, file.base64)
   }
 
   const made: Made = {
@@ -76,19 +82,23 @@ export async function madeOf(lines: string[], pages: PageIs[]): Promise<Made> {
     files: [...files].map(([path, base64]) => ({ path, base64 })),
     lacks: [],
   }
+  let isTooLarge = false
   for (const { key } of pages)
     for (const size of SIZES) {
       await breath()
       const base64 = frozen.get(`${key}.${size}.html`)
       const page = pageIn(base64)
+      isTooLarge ||= base64 === null
       if ('html' in page) made.pages.push({ key, size, html: page.html })
       else made.lacks.push(`${key}.html, frozen for a ${size}: ${page.refused}`)
     }
+  if (isTooLarge) made.lacks.unshift(TOO_LARGE)
   return made
 }
 
-function pageIn(base64: string | undefined): ReturnType<typeof cleanPage> {
+function pageIn(base64: string | null | undefined): ReturnType<typeof cleanPage> {
   if (base64 === undefined) return { refused: 'it is not there' }
+  if (base64 === null) return { refused: 'there was no room for it' }
   // Before a byte of it is read.
   if (isLarge(base64)) return { refused: 'it is too large' }
   const bytes = bytesIn(base64)

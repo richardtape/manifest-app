@@ -3,7 +3,7 @@ import { DESIGNS } from './ideas.js'
 
 /**
  * WHAT THE ROOM IS GIVEN OF OURS, for every app alike: the instructions pi is started with, the prompts, and the small
- * programs it runs. They go in with the job and are no part of pi's image, so a change to one makes no new image. Our
+ * programs it runs, or is run by. They go in with the job and are no part of pi's image, so a change to one makes no new image. Our
  * server runs from its source, so they are read from beside this file, once, as it starts.
  *
  * What it does not give, and whoever draws must put there: `/job/brief.md`, and `/workspace/ui`, the components. For a
@@ -18,7 +18,10 @@ const REDRAW = read('redraw.md').toString()
 
 /** By whole path, as a room's files are given (builders/pi/goes-to.ts, which only a builder may import). */
 type Files = { path: string; bytes: Buffer }[]
-const FILES = ['freeze.mjs', 'hides.mjs', 'in-page.mjs', 'read-out.mjs'].map((file) => ({
+const FILES = [
+  ...['bash.mjs', 'freeze.mjs', 'hides.mjs', 'in-page.mjs', 'moves.mjs', 'pi.mjs'],
+  'read-out.mjs',
+].map((file) => ({
   path: `/job/${file}`,
   bytes: read(file),
 }))

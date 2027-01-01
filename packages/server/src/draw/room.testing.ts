@@ -16,7 +16,7 @@ import { fixtures, type MockOptions, type RoomIo } from '@manifest/mock'
 import { roomsFor } from '../build/desk-rooms.js'
 import { cleanups } from '../build/testing/fixtures.js'
 import { doorLine, mockRooms, stepOf } from '../builders/pi/pretend-room.testing.js'
-import { roomPlace } from '../builders/pi/room-place.js'
+import { roomPlace, type RoomTiming } from '../builders/pi/room-place.js'
 import type { Rooms } from '../builders/rooms.js'
 import {
   roomDrawer,
@@ -72,6 +72,8 @@ export interface PiHere {
   draws(id?: string, pages?: string[]): void
   /** Resolves once it is ended by somebody else, and never otherwise. */
   ended: Promise<void>
+  /** Starts a program that stays when pi has gone, and that takes so long to go once it is ended. */
+  leaves(ms: number): void
 }
 /** pi's argument before those that say which conversation it is. */
 const SYSTEM_ENDS = '--append-system-prompt'
@@ -103,7 +105,11 @@ for one in SKILL.md GUIDE.md EXTRAS.md README.md dist/theme.css dist/ubc.js dist
  */
 export async function drawingRoom(
   script: PiScript,
-  { mock = {}, ...timing }: Partial<DrawTiming> & { mock?: MockOptions } = {},
+  {
+    mock = {},
+    place = {},
+    ...timing
+  }: Partial<DrawTiming> & { mock?: MockOptions; place?: Partial<RoomTiming> } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'pretend-drawing-'))
   cleanups.push(() => rmSync(root, { recursive: true, force: true }))
@@ -114,7 +120,9 @@ export async function drawingRoom(
   mkdirSync(join(root, 'bin'))
   writeFileSync(join(root, 'bin/npm'), NPM)
   chmodSync(join(root, 'bin/npm'), 0o755)
-  const write = (path: string, bytes: string | Buffer) => {
+  /** `bytes` null: it is taken away. */
+  const write = (path: string, bytes: string | Buffer | null) => {
+    if (bytes === null) return rmSync(real(path))
     mkdirSync(dirname(real(path)), { recursive: true })
     writeFileSync(real(path), bytes)
   }
@@ -127,6 +135,10 @@ export async function drawingRoom(
 
   /** Every program that runs, by its mark. */
   const inside = new Map<string, () => void>()
+  /** What a pi left running, by the same marks: each answers once it has gone. */
+  const left = new Map<string, () => Promise<void>>()
+  /** What happened in there, in order, each in a few words. */
+  const did: string[] = []
   const ends = { code: 0 }
   const commands: string[][] = []
   const pis: PiHere[] = []
@@ -205,6 +217,12 @@ export async function drawingRoom(
       },
       read: (path) => readFileSync(real(path), 'utf8'),
       door: (heard = {}) => its.ask(doorLine(heard)),
+      leaves: (ms) =>
+        void left.set(mark, async () => {
+          left.delete(mark)
+          await new Promise((done) => setTimeout(done, ms))
+          did.push(`gone: what ${id} left`)
+        }),
       draws(at = id, pages = PAGES) {
         for (const key of pages) {
           one.write(`/workspace/${at}/${key}.html`, `<p>the source of ${key}</p>`)
@@ -221,6 +239,7 @@ export async function drawingRoom(
     }
     if (alive.some(({ session }) => session === one.session))
       seen.together.push(one.session)
+    did.push(`pi: ${id}`)
     pis.push(one)
     alive.push(one)
     seen.most = Math.max(seen.most, alive.length)
@@ -258,6 +277,7 @@ export async function drawingRoom(
     if (step !== null) return its.exit(0)
     if (command[1]!.endsWith('/ended.mjs')) {
       if (ends.code === 0) end(command[2]!)
+      await Promise.all([...left].map(([its, go]) => its.startsWith(command[2]!) && go()))
       return its.exit(ends.code)
     }
     const mark = command[1]!.split('=')[1]!
@@ -266,6 +286,8 @@ export async function drawingRoom(
     const own = command.slice(command.findIndex((one) => one.endsWith('/in-room')) + 1)
     commands.push(own)
     if (own.includes('--session-dir')) return pi(own, mark, its)
+    if (own[1]?.endsWith('/read-out.mjs'))
+      did.push(`read out: ${own[2]!.split('/').at(-1)}`)
     const child = spawn(own[0]!, own.slice(1).map(real), {
       cwd: real('/workspace'),
       env: {
@@ -301,9 +323,9 @@ export async function drawingRoom(
   const drawer = roomDrawer(
     roomPlace({
       log: (line) => void log.push(line),
-      timing: { lookMs: 10, stepMs: 5_000, byItselfMs: 300, letGoMs: 300 },
+      timing: { lookMs: 10, stepMs: 5_000, byItselfMs: 300, letGoMs: 300, ...place },
     }),
-    { lookMs: 10, ...timing },
+    { lookMs: 10, againMs: 10, ...timing },
   )
 
   /** What we were told, in order, each in a few words; and the designs that came. */
@@ -328,13 +350,28 @@ export async function drawingRoom(
     ...over,
   })
   return {
-    ...{ root, pis, alive, seen, ends, commands, told, drawn, wants, on, orders, log },
+    ...{
+      did,
+      root,
+      pis,
+      alive,
+      seen,
+      ends,
+      commands,
+      told,
+      drawn,
+      wants,
+      on,
+      orders,
+      log,
+    },
     drawer,
     draw: (over: Partial<DrawOrders> = {}, events: Partial<DrawEvents> = {}) =>
       drawer.draw(orders(over), { ...on, ...events }),
     /** The pis asked for one design, or for the ideas. */
     of: (id: string) => pis.filter(({ design }) => design === id),
     read: (path: string) => readFileSync(real(path), 'utf8'),
+    has: (path: string) => existsSync(real(path)),
     list: (path: string) => readdirSync(real(path)).sort(),
     write,
     npm: {

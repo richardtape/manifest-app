@@ -5,6 +5,9 @@ Where things are
 - /job/brief.md: what the instructor wrote, and the list of what people can do. Read it first, whole.
 - /workspace/ui: a set of ready parts for pages (`ubc-web-components`): `SKILL.md`, then `GUIDE.md` for any part you use, and `EXTRAS.md` for rarer ones. In a page: `<link rel="stylesheet" href="../ui/theme.css">` and `<script type="module" src="../ui/ubc.js"></script>`.
 - `node /job/freeze.mjs <folder> <page>.html ...` turns finished pages into what the instructor will see: two still files each, with no script: one as it is on a laptop (1440 by 900) and one on a phone (390 by 844). It also takes a picture of the first screen of each: `<page>.laptop.png` and `<page>.phone.png`. Under `said` it names what is wrong with a page: something that did not load, a page wider than its screen or too large, and each box that hides part of what is in it.
+- To see what is below the first screen, take a picture of one screen at a time, never one of a whole long page: it is made too small to read. A real browser is there. In a script such as `/tmp/look.cjs`: `const { chromium } = require('playwright-core')`, then `chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--no-sandbox', '--disable-dev-shm-usage'] })`, a page with the screen's own `viewport`, `goto('file:///workspace/<folder>/<page>.laptop.html')`, and `scrollTo(0, 900)` inside it before the second picture. Give each browser script a time limit of its own, and close each browser that it opens.
+- Notes and scripts that are not part of a design go in /tmp.
+- A command that never returns, as a server or a watcher, holds up the design: run such a one in the background, with its output in a file in /tmp. One that changes nothing of the design for 5 minutes is ended, and its result says so.
 
 What a page is
 

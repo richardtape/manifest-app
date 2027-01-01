@@ -74,16 +74,20 @@ describe('three at once', () => {
     )
   })
 
-  it('pi is started with its input closed, never with `pi` first, and with nothing of ours but the prompts', async () => {
+  it('pi is started by our own program, never with `pi` first, and with nothing of ours but the prompts and its `bash`', async () => {
     const room = await drawingRoom(draws)
     await room.draw()
     const asked = room.commands.filter((one) => one.includes('--session-dir'))
     expect(asked[0]).toEqual([
-      ...['sh', '-c', 'exec "$@" </dev/null', 'pi', 'pi', '-p', '--mode', 'json'],
-      ...['--no-approve', '-nc', '-ns', '-ne', '--model', 'manifest/default-chat-large'],
+      ...['node', '/job/pi.mjs', 'ideas', '300000', 'pi', '-p', '--mode', 'json'],
+      ...['--no-approve', '-nc', '-ns', '-ne', '-e', '/job/bash.mjs'],
+      ...['--model', 'manifest/default-chat-large'],
       ...['--session-dir', '/sessions', '--system-prompt', KIT.system],
       ...['--append-system-prompt', ''],
       ...['--session-id', 'ideas', '--', KIT.ideas],
+    ])
+    expect(asked.map((command) => command[2]).sort()).toEqual([
+      ...['ideas', 'one', 'three', 'two'],
     ])
     for (const command of room.commands) {
       expect(command[0]).not.toBe('pi')
@@ -211,7 +215,10 @@ describe('the ideas', () => {
   })
 
   it('refused twice: all three are lost, and nothing is drawn', async () => {
-    const room = await drawingRoom((pi) => pi.write('/workspace/ideas.json', wrong))
+    // Wrong in another way the second time, or it would have written nothing new.
+    const room = await drawingRoom((pi) =>
+      pi.write('/workspace/ideas.json', wrong + ' '.repeat(pi.again)),
+    )
     expect(await room.draw()).toBe('done')
     expect(room.pis).toHaveLength(2)
     expect(room.told).toEqual(

@@ -173,7 +173,7 @@ describe('what its model says', () => {
         pi.say({ type: 'tool_execution_start', toolCallId: 'a', toolName: 'bash' })
         await pi.ended
       },
-      { quietMs: 150 },
+      { quietMs: 150, stuckMs: 50 },
     )
     expect(await room.draw()).toBe('done')
     expect(room.of('one')[1]!.into[0]).toBe('--session')
@@ -205,11 +205,14 @@ describe('the room', () => {
   })
 
   it('cannot say that a pi has gone: nothing goes on in its conversation, and the room is stopped', async () => {
-    const room = await drawingRoom((pi) => {
-      if (pi.design === 'ideas') return draws(pi)
-      room.ends.code = 1
-      return { stop: 'length' }
-    })
+    const room = await drawingRoom(
+      (pi) => {
+        if (pi.design === 'ideas') return draws(pi)
+        room.ends.code = 1
+        return { stop: 'length' }
+      },
+      { place: { calmMs: 300 } },
+    )
     expect(await thrown(room.draw())).toMatchObject(ROOMS)
     expect(room.pis.filter(({ into }) => into[0] === '--session')).toEqual([])
     expect(await room.runs()).toBe(false)

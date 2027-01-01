@@ -69,6 +69,13 @@ const BEGINNINGS = `for one in ${SESSIONS}/*.jsonl; do
   if [ -f "$one" ]; then head -n 1 "$one" | head -c 4096; echo; fi
 done`
 
+/** What freezing makes, and a link by such a name, taken out of each folder: neither this nor `find` follows a link. */
+const UNFREEZES = `for one in "$@"; do
+  if [ -d "$one" ] && [ ! -L "$one" ]; then
+    find "$one" ! -type d \\( -name '*.laptop.html' -o -name '*.phone.html' \\) -exec rm -f {} +
+  fi
+done`
+
 const IS_NOT_THERE = 4
 /** Any file of pi's, which may be anything: one that can be read is, and only so much of it. */
 const READS = `[ -f "$1" ] && [ -r "$1" ] || exit ${IS_NOT_THERE}
@@ -112,6 +119,16 @@ export function inRoom(
         }
       })
       return new Set(ids)
+    },
+
+    /**
+     * Takes the frozen pages out of these designs' folders. A new one begins as a copy of one of them, and a page that came
+     * with the copy would be taken for the new one's own. What cannot be taken out is left: the drawer also refuses a
+     * design whose pages are all those of the one that it was drawn from.
+     */
+    async unfreeze(ids: string[]): Promise<void> {
+      const folders = ids.map((id) => `${WORKSPACE}/${id}`)
+      await sh(UNFREEZES, folders, 64 * 1024)
     },
 
     /** A file of pi's in the workspace; null when it is not there, or cannot be read. */

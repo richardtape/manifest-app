@@ -1,4 +1,5 @@
-// read-out.mjs <folder>: a design's files, for our server to keep: one JSON line each, { path, base64 }.
+// read-out.mjs <folder>: a design's files, for our server to keep: one JSON line each, { path, base64 }, or { path, size }
+// for a finished page that there was no room for.
 // Only the kinds a page is made of, none of them a link, 8 MiB in all. The finished pages come first, then what they
 // were made from, then pictures: so what does not fit is what is least missed. Ends with 3 when something was left
 // out, for want of room or because it cannot be read, and with 1 when there is no such folder. It runs beside pi and may be fooled: our server checks what it is sent.
@@ -55,9 +56,14 @@ if (!fs.lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
   let left = MOST
   for (const [n, file] of files.entries()) {
     const whole = path.join(root, file)
-    const fits = () => n < MOST_FILES && fs.lstatSync(whole).size <= left
+    let size = 0
+    const fits = () => n < MOST_FILES && (size = fs.lstatSync(whole).size) <= left
     const bytes = orLeftOut(whole, () => (fits() ? fs.readFileSync(whole) : null), null)
-    if (bytes === null) continue
+    if (bytes === null) {
+      if (size > left && rank(file) === 0)
+        process.stdout.write(`${JSON.stringify({ path: file, size })}\n`)
+      continue
+    }
     left -= bytes.length
     process.stdout.write(
       `${JSON.stringify({ path: file, base64: bytes.toString('base64') })}\n`,

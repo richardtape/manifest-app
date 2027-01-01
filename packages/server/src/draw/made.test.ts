@@ -39,6 +39,18 @@ describe('what a room prints of a design', () => {
     ])
   })
 
+  it('a page that there was no room for is there, and all the files are too large together', async () => {
+    const left = JSON.stringify({ path: 'front.phone.html', size: 9e6 })
+    const { lacks, pages } = await madeOf([WHOLE[0]!, left], PAGES)
+    expect(pages).toHaveLength(1)
+    expect(lacks).toEqual([
+      'the design’s files are too large together: all of them, with the pictures, may be 8 MiB at most',
+      'front.html, frozen for a phone: there was no room for it',
+    ])
+    // A stranger's line: no file of theirs is made of it.
+    expect(await paths(JSON.stringify({ path: 'a.css', size: 1 }))).toEqual([])
+  })
+
   it('takes a name as pi may write one', async () => {
     const names = ['fonts/Open Sans-400.woff2', 'a_b/c.d/e@2x.png', 'x+y.svg']
     expect(await paths(...names.map((name) => of(name, 'x')))).toEqual(names)

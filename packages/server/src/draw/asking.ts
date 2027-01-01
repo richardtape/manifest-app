@@ -1,6 +1,7 @@
 import {
   brokeOff,
   isFailed,
+  JOB,
   refusedBy,
   SESSIONS,
   stalled,
@@ -16,13 +17,16 @@ import type { Programs } from './programs.js'
  */
 
 /**
- * Its input is closed, or it waits for ever. Never with `pi` first: a room then ends every other pi that runs in it
- * (builders/pi/room-program.ts), and here three draw at once.
+ * By a program of ours (kit/pi.mjs), which closes its input, or it waits for ever, and sends on only what is read here.
+ * Never with `pi` first: a room then ends every other pi that runs in it (builders/pi/room-program.ts), and here three
+ * draw at once. Of pi's extensions it has one, ours: its `bash`, which ends a command that is stuck (kit/moves.mjs).
  */
 const PI = [
-  ...['sh', '-c', 'exec "$@" </dev/null', 'pi'],
   ...['pi', '-p', '--mode', 'json', '--no-approve', '-nc', '-ns', '-ne'],
+  ...['-e', `${JOB}/bash.mjs`],
 ]
+/** What pi then ends with, when command after command was stuck (kit/bash.mjs). */
+export const STUCK = 75
 /** A conversation's id, as pi makes one. It is given to a command. */
 const SESSION = /^[0-9a-z](?:[0-9a-z._-]{0,98}[0-9a-z])?$/i
 export const isSession = (id: unknown): id is string =>
@@ -36,10 +40,23 @@ const PIECE = '{"type":"message_update"'
 const LOOKS_FOR_A_LINE = 4
 const SAID_MOST = 2000
 
-/** `lookMs`: between two looks. `quietMs`: how long pi may give no sign. */
+/** Past so many tools at once, more are a stranger's. */
+const MANY_TOOLS = 100
+/** An id of pi's, which is kept: so never a long one. */
+const isId = (id: unknown): id is string =>
+  typeof id === 'string' && id !== '' && id.length <= 200
+/** With a command under way pi says something at each look at it: so many looks without one, and nobody looks. */
+const UNLOOKED = 3
+
+/**
+ * `lookMs`: between two looks. `quietMs`: how long pi may give no sign, while it waits for its model or for a tool that is
+ * no command. `stuckMs`: between two looks at whether a command of pi's moves its design on: there is no limit on how
+ * long one that does may take.
+ */
 export interface AskTiming {
   lookMs: number
   quietMs: number
+  stuckMs: number
 }
 
 /**
@@ -49,6 +66,12 @@ export interface AskTiming {
 export interface Ended {
   /** Its model refused, was away or broke off: for the round's own ways of waiting, as a builder throws it. */
   error: ModelError | null
+  /** pi's own, unless we ended it. */
+  code: number
+  /** Whether the conversation has its prompt in it. */
+  hasBegun: boolean
+  /** `stuck`: it ran one command after another that changed nothing. `hung`: we ended it, for a tool of its never came back. */
+  end: 'stuck' | 'hung' | null
 }
 
 /** pi's last answer. `since`: how many had failed before it was asked for. */
@@ -82,7 +105,7 @@ export function asking({
   programs,
   during,
   heard,
-  timing: { lookMs, quietMs },
+  timing: { lookMs, quietMs, stuckMs },
 }: {
   place: Place
   work: string
@@ -123,9 +146,10 @@ export function asking({
     /**
      * One prompt, to its end: when this answers, that pi has gone, with all that it started. So two are never at work in
      * one conversation. `into`: pi's own arguments for which that is. `began`: the conversation has this prompt in it,
-     * and can be gone on with by that id.
+     * and can be gone on with by that id. `design`: whose folder its commands are to change; or `ideas`.
      */
     async ask(
+      design: string,
       prompt: string,
       into: string[],
       began: (session: string) => void,
@@ -134,8 +158,11 @@ export function asking({
       let header: string | null = null
       let end: End | null = null
       let sign = false
-      const tools = new Set<unknown>()
+      let hasBegun = false
+      /** Those under way, and whether each is a command. */
+      const tools = new Map<string, boolean>()
       const pipe = programs.start([
+        ...['node', `${JOB}/pi.mjs`, design, String(stuckMs)],
         ...PI,
         ...['--model', `manifest/${model}`],
         // Ours at UBC spent a whole answer on its thinking.
@@ -147,13 +174,19 @@ export function asking({
       ])
 
       function read(event: Fields) {
-        const { type, message, toolCallId } = event
+        const { type, message, toolCallId: id, toolName } = event
         if (type === 'session' && header === null && isSession(event['id']))
           header = event['id']
-        if (type === 'tool_execution_start') tools.add(toolCallId)
-        if (type === 'tool_execution_end') tools.delete(toolCallId)
+        if (type === 'tool_execution_start' && isId(id) && tools.size < MANY_TOOLS)
+          tools.set(id, toolName === 'bash')
+        if (type === 'tool_execution_end' && isId(id)) tools.delete(id)
+        // None runs over that: the line of its end was lost.
+        if (type === 'turn_start') tools.clear()
         if (type !== 'message_end' || !isFields(message)) return
-        if (message['role'] === 'user' && header !== null) began(header)
+        if (message['role'] === 'user' && header !== null) {
+          hasBegun = true
+          began(header)
+        }
         if (message['role'] === 'assistant') {
           const said = message['errorMessage']
           end = {
@@ -178,21 +211,27 @@ export function asking({
       const looks = setInterval(() => {
         quiet = sign ? 0 : quiet + 1
         sign = false
-        if (hung !== null || quiet * lookMs < quietMs) return
+        const isCommand = [...tools.values()].includes(true)
+        const most = isCommand ? Math.max(quietMs, UNLOOKED * stuckMs) : quietMs
+        if (hung !== null || quiet * lookMs < most) return
         hung = tools.size > 0 ? 'tool' : 'model'
-        pipe.end()
+        pipe.end('calmly')
       }, lookMs)
       try {
         await during(lines())
       } finally {
         clearInterval(looks)
       }
-      await programs.gone(pipe)
-      // A program of its own that never ended is no fault of the model's: it goes on without it.
-      if (hung === 'model') return { error: stalled(last) }
+      const code = await programs.gone(pipe)
       // Said again, for what a closure sets is not seen here.
+      const how = hung as 'model' | 'tool' | null
       const its = end as End | null
-      return { error: its?.reason === 'error' ? await meaning(its) : null }
+      const all = { code, hasBegun, end: null }
+      if (how === 'model') return { ...all, error: stalled(last) }
+      // No fault of the model's: it goes on without that.
+      if (how === 'tool') return { ...all, error: null, end: 'hung' }
+      if (code === STUCK) return { ...all, error: null, end: 'stuck' }
+      return { ...all, error: its?.reason === 'error' ? await meaning(its) : null }
     },
   }
 }

@@ -3,7 +3,8 @@ import { JOB, WORKSPACE, type Place, type PlaceFor } from '../builders/index.js'
 import type { ModelHeard } from '../builders/builder.js'
 import { RoomWait, type Rooms } from '../builders/rooms.js'
 import { ModelError } from '../model/client.js'
-import { asking, isSession, type AskTiming } from './asking.js'
+import { asking, isSession, type AskTiming, type Ended } from './asking.js'
+import { designGoOn, ideasGoOn, lastly, MOST_UNBEGUN, neverBegan } from './go-on.js'
 import { filesFor, inRoom, mustBeOurs } from './in-room.js'
 import {
   DESIGNS,
@@ -70,14 +71,18 @@ export interface Drawer {
   draw(orders: DrawOrders, on: DrawEvents): Promise<'done' | 'stopped'>
 }
 
-/** `stepMs`: how long a small program of ours may take in there. `installMs`: the same of npm. */
+/**
+ * `stepMs`: how long a small program of ours may take in there. `installMs`: the same of npm. `againMs`: before pi is
+ * asked again when it ended before it had begun.
+ */
 export interface DrawTiming extends AskTiming {
   stepMs: number
   installMs: number
+  againMs: number
 }
 const TIMING: DrawTiming = {
-  ...{ lookMs: 250, quietMs: 10 * 60_000 },
-  ...{ stepMs: 60_000, installMs: 5 * 60_000 },
+  ...{ lookMs: 250, quietMs: 10 * 60_000, stuckMs: 5 * 60_000 },
+  ...{ stepMs: 60_000, installMs: 5 * 60_000, againMs: 5_000 },
 }
 /** How often a design, or the ideas, is gone on with. */
 const MOST_AGAIN = 3
@@ -89,17 +94,6 @@ const IDEAS_FILE = 'ideas.json'
 
 const STOPPED = Symbol('they pressed Stop')
 const OVER = Symbol('it is over')
-
-const ideasGoOn = (why: string | null) =>
-  why === null
-    ? 'There is no /workspace/ideas.json yet: your last answer was cut off. Think briefly, and write that file as you were asked, and nothing else.'
-    : `We cannot use /workspace/ideas.json: ${why}. Put that right, and write the whole file again, and nothing else.`
-const designGoOn = (id: string, lacks: string[]) =>
-  `Go on with design "${id}", in /workspace/${id}/. Your last answer was cut off, or something is not there yet. What is missing:
-
-${lacks.map((one) => `- ${one}`).join('\n')}
-
-Think briefly, and write one file at a time. Then freeze the pages, and look at them, as you were asked.`
 
 /** A drawing, over a place for each (`roomPlace()`), or one for all of them. */
 export function roomDrawer(placeFor: PlaceFor, timing: Partial<DrawTiming> = {}): Drawer {
@@ -173,16 +167,27 @@ async function drawing(
     await room.install(orders.components)
   }
 
+  /** Counts how often in a row pi ended before it had begun, and waits a little after each but the last. */
+  function unbegunOnes() {
+    let row = 0
+    return {
+      async isOften({ hasBegun }: Ended): Promise<boolean> {
+        row = hasBegun ? 0 : row + 1
+        if (row > 0 && row < MOST_UNBEGUN)
+          await during(new Promise((done) => setTimeout(done, timing.againMs)))
+        return row >= MOST_UNBEGUN
+      },
+    }
+  }
+
   /**
    * The ideas: those we kept, those that pi had written before we were cut off, or new ones; else why there
    * are none to be had. One conversation has them all, by a name of ours, so that it is the same after a restart.
    */
   async function ideas(): Promise<Ideas | { refused: string }> {
-    const read = async () => {
-      const text = await room.file(IDEAS_FILE)
-      return text === null ? null : ideasIn(text)
-    }
-    let its = await read()
+    let text = await room.file(IDEAS_FILE)
+    const read = () => (text === null ? null : ideasIn(text))
+    let its = read()
     if (orders.ideas !== null) {
       // pi draws from its own file, which a room that was lost has no more.
       if (!isDeepStrictEqual(its, orders.ideas))
@@ -196,19 +201,29 @@ async function drawing(
         )
       return orders.ideas
     }
+    const unbegun = unbegunOnes()
+    let last: Ended | null = null
     for (let asked = 0, refused = 0; its === null || 'refused' in its; asked += 1) {
-      if (refused === MOST_REFUSED || asked > MOST_AGAIN)
-        return its ?? { refused: 'pi did not write them' }
+      if (last !== null && (await unbegun.isOften(last)))
+        return { refused: neverBegan(last) }
+      if (refused === MOST_REFUSED || asked > MOST_AGAIN) {
+        const why = its?.refused ?? 'pi did not write them'
+        return { refused: why + (last === null ? '' : lastly(last)) }
+      }
       const isGoingOn = (await room.conversations()).has(IDEAS)
-      const { error } = await pi.ask(
-        isGoingOn ? ideasGoOn(its?.refused ?? null) : kit.ideas,
+      last = await pi.ask(
+        IDEAS,
+        isGoingOn ? ideasGoOn(its?.refused ?? null, last) : kit.ideas,
         ['--session-id', IDEAS],
         () => undefined,
       )
-      its = await read()
+      const before = text
+      text = await room.file(IDEAS_FILE)
+      its = read()
       // Whatever became of its last answer, what it wrote is what we asked for.
-      if (error !== null && (its === null || 'refused' in its)) throw error
-      if (its !== null) refused += 1
+      if (last.error !== null && (its === null || 'refused' in its)) throw last.error
+      // One that it wrote before, and has not touched since, was refused once.
+      if (its !== null && text !== before) refused += 1
     }
     const made = its
     tell(() => on.ideas(made))
@@ -233,6 +248,8 @@ async function drawing(
     forks: boolean
     /** What it is, and its pages; or what it lacks before we can say. */
     is(): Promise<Pick<Drawn, 'design' | 'is'> | { lacks: string }>
+    /** The design that it is drawn from: one with all of its pages, as they were, is no new one. */
+    from?: Drawn
   }
 
   /** The design, when all of it is there; else what is missing, for pi, and the same for our records. */
@@ -249,9 +266,17 @@ async function drawing(
     // 3: all but what it had no room for, or could not read.
     const made = await during(madeOf(code === 0 || code === 3 ? lines : [], its.is))
     const { pages, files, lacks } = made
+    if (pages.length > 0 && isDeepStrictEqual(pages, draw.from?.pages))
+      return {
+        lacks: [
+          `nothing has changed: every frozen page is the same as in ${WORKSPACE}/${draw.from!.id}. Make the change they ask for, and freeze the pages again`,
+          ...lacks,
+        ],
+        why: 'it was the same as the one that it was drawn from,',
+      }
     if (lacks.length === 0) return { design: { id: draw.id, ...its, pages, files } }
-    const all = lacks.length + pages.length
-    return { lacks, why: `${lacks.length} of its ${all} pages were not there` }
+    const all = 2 * its.is.length
+    return { lacks, why: `${all - pages.length} of its ${all} pages were not there` }
   }
 
   /** One design, until it is `drawn` or `lost`. Each pi has gone before the next of the same conversation begins. */
@@ -261,6 +286,8 @@ async function drawing(
       session !== undefined && all.has(session)
     let all = await room.conversations()
     let goneOn = 0
+    const unbegun = unbegunOnes()
+    let last: Ended | null = null
     let is: Awaited<ReturnType<typeof whole>> | null = null
     // It may have been whole already when we were cut off.
     if (isThere(sessions.get(id), all)) is = await whole(draw)
@@ -269,12 +296,19 @@ async function drawing(
         const { design } = is
         return tell(() => on.drawn(design))
       }
+      if (last !== null && (await unbegun.isOften(last))) {
+        const why = neverBegan(last)
+        return tell(() => on.lost(id, why))
+      }
+      // It would end so again: the next begins as if there had been none.
+      if (last?.hasBegun === false) sessions.delete(id)
       const session = sessions.get(id)
       const goesOn = isThere(session, all)
       if (goesOn || is !== null) goneOn += 1
       if (goneOn > MOST_AGAIN) break
-      const { error } = await pi.ask(
-        goesOn ? designGoOn(id, is?.lacks ?? []) : prompt,
+      last = await pi.ask(
+        id,
+        goesOn ? designGoOn(id, is?.lacks ?? [], last) : prompt,
         goesOn
           ? ['--session', session]
           : forks && all.has(IDEAS)
@@ -286,10 +320,11 @@ async function drawing(
       )
       is = await whole(draw)
       if ('design' in is) continue
-      if (error !== null) throw error
+      if (last.error !== null) throw last.error
       all = await room.conversations()
     }
-    tell(() => on.lost(id, `${is?.why} after it had gone on ${MOST_AGAIN} times`))
+    const how = last === null ? '' : lastly(last)
+    tell(() => on.lost(id, `${is?.why} after it had gone on ${MOST_AGAIN} times${how}`))
   }
 
   /** The three, at once; only those that are not done. */
@@ -321,7 +356,9 @@ async function drawing(
   async function again({ from: begins, id, designs }: NonNullable<DrawOrders['from']>) {
     if (orders.done.includes(id)) return
     const names = designs.map(({ design }) => design.name)
+    await room.unfreeze(designs.map((one) => one.id))
     await one({
+      from: designs.find((one) => one.id === begins)!,
       ...{ id, prompt: kit.redraw(begins, id), forks: false },
       async is() {
         const text = await room.file(`${id}/design.json`)

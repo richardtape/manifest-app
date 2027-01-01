@@ -32,7 +32,8 @@ const each = Object.entries(PROMPTS).map(([name, text]) => [name, flat(text)] as
 describe('the kit', () => {
   it('puts its programs where the room’s user can only read them', () => {
     expect(kit.files.map(({ path }) => path)).toEqual([
-      ...['/job/freeze.mjs', '/job/hides.mjs', '/job/in-page.mjs', '/job/read-out.mjs'],
+      ...['/job/bash.mjs', '/job/freeze.mjs', '/job/hides.mjs', '/job/in-page.mjs'],
+      ...['/job/moves.mjs', '/job/pi.mjs', '/job/read-out.mjs'],
     ])
     expect(inFolders(kit.files)).toHaveLength(1)
     for (const { path, bytes } of kit.files)
@@ -41,8 +42,8 @@ describe('the kit', () => {
 
   it('uses every file of its folder', () => {
     expect(readdirSync(KIT).sort()).toEqual([
-      ...['SYSTEM.md', 'draw.md', 'freeze.mjs', 'hides.mjs', 'ideas.md', 'in-page.mjs'],
-      ...['read-out.mjs', 'redraw.md'],
+      ...['SYSTEM.md', 'bash.mjs', 'draw.md', 'freeze.mjs', 'hides.mjs', 'ideas.md'],
+      ...['in-page.mjs', 'moves.mjs', 'pi.mjs', 'read-out.mjs', 'redraw.md'],
     ])
   })
 
@@ -149,6 +150,26 @@ describe('what pi is told', () => {
       'system',
       'the app’s own name',
       /The app is called what \/job\/brief\.md calls it, on every page, and nothing else/,
+    ],
+    [
+      'system',
+      'what becomes of a command that never returns, and of one that changes nothing',
+      /A command that never returns, as a server or a watcher, holds up the design: run such a one in the background, with its output in a file in \/tmp\. One that changes nothing of the design for 5 minutes is ended, and its result says so\./,
+    ],
+    [
+      'system',
+      'a limit for each script, and each browser closed',
+      /Give each browser script a time limit of its own, and close each browser that it opens\./,
+    ],
+    [
+      'system',
+      'where what is no part of a design goes',
+      /Notes and scripts that are not part of a design go in \/tmp\./,
+    ],
+    [
+      'system',
+      'how to see below the first screen',
+      /take a picture of one screen at a time[^]*require\('playwright-core'\)[^]*executablePath: process\.env\.CHROMIUM, args: \['--no-sandbox', '--disable-dev-shm-usage'\][^]*file:\/\/\/workspace\/<folder>\/<page>\.laptop\.html/,
     ],
     ['system', 'no logo', /No logo or crest of the university/],
     ['system', 'less movement', /still for people who ask for less/],
@@ -327,6 +348,22 @@ describe('read-out.mjs', () => {
     ])
     expect(status).toBe(3)
     expect(stderr).toContain('b.png')
+  })
+
+  it('a finished page that there is no room for is said to be there, with its size', () => {
+    const MiB = 1024 * 1024
+    for (const page of ['a', 'b', 'c']) put(`${page}.laptop.html`, Buffer.alloc(3 * MiB))
+    put('a.png', Buffer.alloc(3 * MiB))
+    const { files, status } = out()
+    expect(files.map(({ path, base64 }) => [path, typeof base64])).toEqual([
+      ...[
+        ['a.laptop.html', 'string'],
+        ['b.laptop.html', 'string'],
+      ],
+      ['c.laptop.html', 'undefined'],
+    ])
+    expect(files[2]).toEqual({ path: 'c.laptop.html', size: 3 * MiB })
+    expect(status).toBe(3)
   })
 
   it('what it cannot read is left out and named, and the rest is printed', () => {

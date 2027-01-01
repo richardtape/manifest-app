@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { aRun, docker, KEY, testPlace } from '../builders/pi/docker.testing.js'
 import type { Rooms } from '../builders/rooms.js'
 import { roomDrawer, type DrawEvents, type DrawOrders, type Drawn } from './drawer.js'
@@ -42,6 +42,8 @@ const said = ({ messages }: Asked) =>
 
 /** What the model answers to a prompt: a command to run, and then that it is done; or an answer that is cut off. */
 let answers: (prompt: string) => { run: string } | 'cut off'
+/** What it answers to what a command said; null, as unless a test says otherwise: that it is done. */
+let goesOn: (result: string, prompt: string) => { run: string } | null = () => null
 /** How many new drawings must have asked before any is answered. */
 let together = 1
 const waiting: (() => void)[] = []
@@ -61,7 +63,10 @@ const model = createServer((req, res) => {
 })
 function answer(one: Asked, res: ServerResponse) {
   const isNew = one.messages.at(-1)!.role === 'user'
-  const how = isNew ? answers(said(one).at(-1)!) : null
+  const prompt = said(one).at(-1)!
+  const how = isNew
+    ? answers(prompt)
+    : goesOn(textOf(one.messages.at(-1)!.content), prompt)
   const call = (command: string) => ({
     tool_calls: [
       {
@@ -85,6 +90,8 @@ function answer(one: Asked, res: ServerResponse) {
 const work = aRun()
 const { place, log } = testPlace()
 const drawer = roomDrawer(place)
+/** One that looks every 3 seconds at whether a command moves its design on. */
+const looker = roomDrawer(place, { stuckMs: 3_000 })
 let orders: DrawOrders
 const told = {
   ideas: null as Ideas | null,
@@ -233,3 +240,71 @@ it('Stop ends all of them and what they started; and each goes on later in the c
       .sort(),
   ).toEqual(['three', 'two'])
 }, 240_000)
+
+describe('a command that holds a design up', () => {
+  const ENDED = 'We ended this command'
+  const idOf = (prompt: string) => /design "(\w+)"/.exec(prompt)![1]!
+  const fresh = () => {
+    asked.length = told.drawn.length = told.lost.length = 0
+    return { ...orders, ideas: told.ideas, sessions: {}, done: [] as string[] }
+  }
+  const wiped = async () => {
+    await place.up(work, { ...orders, stopped: () => false })
+    const wipe = place.run(work, ['sh', '-c', 'rm -rf one two three'])
+    expect(await wipe.closed).toBe(0)
+  }
+
+  it('is ended alone, and pi goes on; one that is silent and writes its design is left alone', async () => {
+    await wiped()
+    together = 1
+    const results: Record<string, string[]> = { one: [], two: [], three: [] }
+    answers = (prompt) =>
+      ({
+        // A server in the foreground, which prints without end.
+        one: { run: 'while true; do echo GET /; sleep 0.2; done' },
+        // Real work over four looks, and not a word.
+        two: {
+          run: `mkdir -p two; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo $n$n > two/n$n.svg; sleep 1; done; ${drawing('two')}`,
+        },
+        // Silent, and changes nothing, while the second changes its own.
+        three: { run: 'sleep 603' },
+      })[idOf(prompt)]!
+    goesOn = (result, prompt) => {
+      const id = idOf(prompt)
+      results[id]!.push(result)
+      return result.includes(ENDED) ? { run: drawing(id) } : null
+    }
+    expect(await looker.draw(fresh(), on), log.join('\n')).toBe('done')
+    expect(told.drawn.map(({ id }) => id).sort()).toEqual(['one', 'three', 'two'])
+    for (const id of ['one', 'three']) {
+      expect(results[id]).toHaveLength(2)
+      expect(results[id]![0]).toContain(ENDED)
+      expect(results[id]![0]).toContain('exited with code 124')
+    }
+    expect(results['one']![0]).toContain('GET /')
+    expect(results['two']).toHaveLength(1)
+    expect(results['two']![0]).not.toContain(ENDED)
+    // No pi was asked to go on: each got over it by itself.
+    expect(asked.some((one) => /^Go on/.test(said(one).at(-1)!))).toBe(false)
+  }, 240_000)
+
+  it('again and again: pi is ended after three, and goes on in its conversation, told so', async () => {
+    await wiped()
+    let stuck = 0
+    answers = (prompt) => {
+      if (prompt.startsWith('Now draw')) return { run: 'sleep 604' }
+      expect(prompt).toContain('Three commands in a row never returned')
+      return { run: drawing(idOf(prompt)) }
+    }
+    goesOn = (result) => {
+      if (!result.includes(ENDED)) return null
+      stuck += 1
+      return { run: 'sleep 604' }
+    }
+    const left = { ...fresh(), done: ['two', 'three'] }
+    expect(await looker.draw(left, on), log.join('\n')).toBe('done')
+    expect(stuck).toBe(2)
+    expect(told.lost).toEqual([])
+    expect(told.drawn.map(({ id }) => id)).toEqual(['one'])
+  }, 120_000)
+})

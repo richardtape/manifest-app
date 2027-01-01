@@ -44,7 +44,7 @@ export function programsIn(
 
     /** Ends it and all that it started. Once this is answered none of that runs, and what it wrote is whole. */
     async gone(pipe: Pipe): Promise<number> {
-      pipe.end()
+      pipe.end('calmly')
       return during(codeOf(pipe))
     },
 
@@ -56,7 +56,7 @@ export function programsIn(
       let isOurs = false
       const end = () => {
         isOurs = true
-        pipe.end()
+        pipe.end('calmly')
       }
       const late = setTimeout(end, ms)
       async function read() {
@@ -75,7 +75,7 @@ export function programsIn(
       }
     },
 
-    /** All of them, at once, and what they started. Nothing begins after this. */
+    /** All of them, at once, and what they started, as for a Stop. Nothing begins after this. */
     async end(): Promise<void> {
       over = true
       await Promise.all(
