@@ -67,7 +67,8 @@ export function SegmentedControl(props: SegmentedControlProps) {
         const on = o.value === props.value
         return (
           <button
-            key={i}
+            // By its value: when another comes before it, the focus stays on the one it was on.
+            key={o.value}
             type="button"
             role={radio ? 'radio' : 'tab'}
             className={cx('mf-seg__tab', on && 'mf-seg__tab--on')}

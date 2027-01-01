@@ -15,10 +15,11 @@ import { useRenewal } from '../making/renew.js'
 import { SupportReference } from '../reference.js'
 import { troubleOf, type GoingOn } from './going-on.js'
 import { Again, CouldNot, HowFar, WaysOn } from './how-far.js'
-import { Closer, type LookedAt } from './closer.js'
+import { Closer } from './closer.js'
+import { useLookedAt } from './looked-at.js'
 import { isDrawnOn, isTenMinutes, standingOf } from './model.js'
 import { usePages } from './pages.js'
-import { closerId, Three } from './three.js'
+import { closerId, Three, type Spoken } from './three.js'
 
 const w = words.mockups
 
@@ -63,21 +64,27 @@ export function MockupsScreen({
   const [notice, setNotice] = useState<Notice>()
   const pages = usePages(ours, conversation.id, expire)
   /** The one looked at closely. Null: side by side. */
-  const [at, setAt] = useState<LookedAt | null>(null)
+  const { at, open, look, back } = useLookedAt(conversation.id)
   const closer = mockups?.designs.find(({ id }) => id === at?.design)
-  /** Where the focus goes as they come back: what they pressed, or the one they went on to. */
-  const backTo = useRef('')
   const title = useRef<HTMLHeadingElement>(null)
+  /** What is open, or was until now: where the focus goes as they come back. */
+  const last = useRef(at)
   const wasCloser = useRef(false)
   const isCloser = closer !== undefined
   useEffect(() => {
-    if (wasCloser.current && !isCloser) {
-      // Theirs by a press, or the one they looked at was taken away.
-      setAt(null)
-      ;(document.getElementById(backTo.current) ?? title.current)?.focus()
-    }
+    if (at !== null) last.current = at
+  }, [at])
+  useEffect(() => {
+    if (wasCloser.current && !isCloser)
+      (document.getElementById(last.current?.from ?? '') ?? title.current)?.focus()
     wasCloser.current = isCloser
   }, [isCloser])
+  // The one they looked at was taken away, or a step forward leads to one that was.
+  const isGone = at !== null && !isCloser
+  useEffect(() => {
+    if (isGone) back()
+  }, [isGone])
+  const spoken = useRef<Spoken>({ line: null, at: -Infinity })
   /** The refusal already on the stream when this screen came: another moment's. */
   const before = useRef(refusal)
   /** What they agreed to by their press, while it is under way: a refusal on the stream may be of another window's. */
@@ -163,11 +170,12 @@ export function MockupsScreen({
           designs={mockups?.designs ?? []}
           design={closer}
           {...{ pages, at, isEarly, canChoose: canPress, disabled: pressed }}
-          onLook={(next) => {
-            if (next.design !== at.design) backTo.current = closerId(next.design)
-            setAt(next)
-          }}
-          onBack={() => setAt(null)}
+          onLook={(next) =>
+            look(
+              next.design === at.design ? next : { ...next, from: closerId(next.design) },
+            )
+          }
+          onBack={back}
         />
       ) : standing === 'some' && mockups !== null ? (
         <>
@@ -190,11 +198,9 @@ export function MockupsScreen({
               isDrawn: isEarly,
               canChoose: canPress,
               disabled: pressed,
+              spoken,
             }}
-            onOpen={(design, page, from) => {
-              backTo.current = from
-              setAt({ design, page, size: 'laptop' })
-            }}
+            onOpen={(design, page, from) => open({ design, page, size: 'laptop', from })}
           />
         </>
       ) : null}

@@ -1,21 +1,16 @@
 import type { MockupView } from '@manifest-app/server/progress'
 import { Button, SegmentedControl } from '@manifest-app/ui'
-import { useEffect, useId, useRef, type Ref } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { words } from '../../words.js'
 import { ChooseThis } from './choose.js'
 import { frameName, SealedFrame } from './frame.js'
 import { askOf, frontOf } from './model.js'
+import type { LookedAt } from './looked-at.js'
 import { keyOf, usePage, type Pages, type Size } from './pages.js'
 
 const w = words.mockups
 const SIZES: Size[] = ['laptop', 'phone']
 
-/** What is looked at: a design, one of its pages (its front page, when it has not that one), and a size. */
-export interface LookedAt {
-  design: string
-  page: string | undefined
-  size: Size
-}
 const pageOf = (design: MockupView, key: string | undefined) =>
   design.pages.find((page) => page.key === key) ?? frontOf(design.pages)
 
@@ -44,7 +39,6 @@ export function Closer({
   const ids = useId()
   const [name, label, panel] = [`${ids}-name`, `${ids}-label`, `${ids}-panel`]
   const heading = useRef<HTMLHeadingElement>(null)
-  const frame = useRef<HTMLIFrameElement>(null)
   // What was pressed is gone with the page it stood on: the focus goes to what came.
   useEffect(() => heading.current?.focus(), [])
   const page = pageOf(design, at.page)
@@ -100,7 +94,12 @@ export function Closer({
               onChange={(size) => onLook({ ...at, size: size as Size })}
             />
           </div>
-          <div id={panel} className="closer__panel">
+          <div
+            id={panel}
+            role="tabpanel"
+            aria-label={page.title}
+            className="closer__panel"
+          >
             {/*
              * OURS, AND OUTSIDE THE FRAME, so no page can hide it or pass for us. It stays in sight as the page is
              * scrolled (app.css): a mock-up must never be taken for an app that is broken.
@@ -113,20 +112,9 @@ export function Closer({
               {page.key === 'welcome' ? null : <p>{w.label.from}</p>}
             </div>
             <div className={`closer__frame closer__frame--${at.size}`}>
-              {/*
-               * Nothing in a cleaned page takes the keyboard, so Tab goes past it. This puts the keyboard in it: then
-               * the arrows scroll it, and Tab leads out again.
-               */}
-              <button
-                type="button"
-                className="closer__scroll"
-                onClick={() => frame.current?.focus()}
-              >
-                {w.proposed.scroll}
-              </button>
               <Page
                 key={keyOf({ design, page, size: at.size })}
-                {...{ pages, design, page, size: at.size, label, frame }}
+                {...{ pages, design, page, size: at.size, label }}
               />
             </div>
           </div>
@@ -136,24 +124,36 @@ export function Closer({
   )
 }
 
-/** The page itself. Another page is another one of these, and so another frame. */
+/** The page itself, and the keyboard's way into it. Another page is another one of these, and so another frame. */
 function Page({
   pages,
   label,
-  frame,
   ...of
-}: Parameters<Pages>[0] & {
-  pages: Pages
-  label: string
-  frame: Ref<HTMLIFrameElement>
-}) {
+}: Parameters<Pages>[0] & { pages: Pages; label: string }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const html = usePage(pages, of, true)
   return (
-    <SealedFrame
-      name={frameName(of.design, of.page)}
-      size={of.size}
-      html={usePage(pages, of, true)}
-      describedBy={label}
-      frame={frame}
-    />
+    <>
+      {/*
+       * Nothing in a cleaned page takes the keyboard, so Tab goes past it. This puts the keyboard in it: then the arrows
+       * scroll it, and Tab leads out again.
+       */}
+      {html === null ? null : (
+        <button
+          type="button"
+          className="closer__scroll"
+          onClick={() => frame.current?.focus()}
+        >
+          {w.proposed.scroll}
+        </button>
+      )}
+      <SealedFrame
+        name={frameName(of.design, of.page)}
+        size={of.size}
+        html={html}
+        describedBy={label}
+        frame={frame}
+      />
+    </>
   )
 }

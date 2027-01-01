@@ -9,6 +9,7 @@ const CSS = readFileSync(new URL('./app.css', import.meta.url), 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 )
+const BASE = readFileSync(new URL('../../ui/src/base.css', import.meta.url), 'utf8')
 
 /** The declarations of every top-level rule whose selectors include `selector`. */
 function declarationsFor(selector: string): string {
@@ -78,8 +79,14 @@ describe('app.css', () => {
       '.mockups',
       '.app-main',
       '.app-shell',
+      '.mock-frame',
+      '.mock-frame > :not(.mock-banner)',
+      'body',
     ])
-      expect(declarationsFor(one), one).not.toMatch(/overflow/)
+      expect(declarationsFor(one), one).not.toMatch(/overflow(?!-wrap)/)
+    // The page beneath is the design system's.
+    expect(BASE).toMatch(/body\s*\{/)
+    expect(BASE).not.toMatch(/overflow(?!-wrap)/)
   })
 
   it('a small view takes no press of its own: the button over it does', () => {

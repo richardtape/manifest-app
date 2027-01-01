@@ -75,6 +75,7 @@ beforeEach(() => {
   window.history.pushState({}, '', '/new/c-1')
 })
 afterEach(() => {
+  window.history.replaceState({}, '', '/')
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -219,6 +220,41 @@ describe('PROPOSED: how far each one is, and how long', () => {
     }
     await wait(20_000)
     expect(heard()).toEqual(['Three of six pages drawn so far'])
+  })
+
+  it('nor more often for a visit to one of them', async () => {
+    vi.useFakeTimers()
+    const s = stage()
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const heard = () =>
+      [...document.querySelectorAll('main [role=status]')].some((one) =>
+        one.textContent?.includes('pages'),
+      )
+    const two = (ready: number) => ({
+      ...ready1,
+      drawing: [{ id: 'two', ready, of: 6 }],
+    })
+    const ready1 = ready('one')
+    await opened(s, two(1), at)
+    await wait(0)
+    expect(heard()).toBe(true)
+    await wait(10_000)
+    await press('The one: The front page')
+    await s.state(two(2), at)
+    const back = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Back to the mock-ups' }))
+        await vi.advanceTimersByTimeAsync(1_000)
+      })
+    await back()
+    expect([has(TITLE), heard()]).toEqual([true, false])
+    await wait(50_000)
+    expect(heard()).toBe(true)
+    // Nor are the same words said again, however long they stay away.
+    await press('The one: The front page')
+    await wait(120_000)
+    await back()
+    expect([has(TITLE), heard()]).toEqual([true, false])
   })
 
   it('in line it hears nothing of them, whatever was counted before', async () => {
