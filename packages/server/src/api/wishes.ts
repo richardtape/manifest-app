@@ -110,38 +110,30 @@ function asOne(its: Undrawn[]): Wish | null {
 /**
  * THE SAME WISH, SENT AGAIN: how it was sorted, when all that it lacks is its drawing; else null. Its part of the plan was
  * saved then, and a plan that is corrected by it a second time would say it twice: "one more item each" made two more.
+ * So whichever mock-up they mean by now: it is drawn from that one.
  */
 export function sortedAlready(
-  store: Pick<Store, 'listMessages' | 'latestPlan'>,
+  store: Pick<Store, 'listMessages'>,
   drawing: Pick<Drawing, 'conversationId' | 'lost'>,
-  { from, words }: { from: string; words: string },
+  words: string,
 ): Wish | null {
-  const { conversationId } = drawing
-  const version = store.latestPlan(conversationId)?.version ?? 0
   const undrawn = undrawnIn(store, drawing)
-  const all = undrawnOf(store, drawing)
-  if (undrawn.length > 1 && all?.from === from && all.words === words)
+  if (undrawn.length > 1 && undrawnOf(store, drawing)?.words === words)
     return asOne(undrawn)
   const isUndrawn = (redraw: string) => undrawn.some(({ id }) => id === redraw)
   let isIt = false
   let sorted: Wish | null = null
-  /** The plan that it corrects; null when it corrects none. */
-  let after: number | null = null
   let already: Wish | null = null
-  for (const said of saidIn(store, conversationId))
+  for (const said of saidIn(store, drawing.conversationId))
     if (said.kind === 'wish') {
-      isIt = said.from === from && said.words === words
+      isIt = said.words === words
       sorted = null
-      after = null
     } else if (said.kind === 'wish-sorted') sorted = said.sorted
-    else if (said.kind === 'correction') after = said.after
     else if (said.kind === 'wish-done') {
       if (isIt && said.redraw != null && isUndrawn(said.redraw)) already = sorted
       isIt = false
     }
-  // The last of them, cut off after the plan was saved.
-  if (isIt && after !== null && version > after) already = sorted
-  // Or one sent again like this already, that failed before it was asked to be drawn.
+  // Or the last of them: one sent again like this already, that failed before it was asked to be drawn.
   if (isIt && sorted !== null && sorted.does === null) already = sorted
   return already === null ? null : { ...already, does: null }
 }
@@ -271,22 +263,25 @@ export function createWishes(
     isToKeep: ({ state }: Conversation, plan: Plan, before: Plan | undefined): boolean =>
       state !== 'choosing' || before === undefined || isAltered(plan, before),
 
-    /** The plan is saved, or stays as it was: now what is to be drawn. */
+    /** What is to be drawn, once the plan is saved by `save`; without one it stays as it was. */
     seenTo(
       conversation: Conversation,
       token: string,
       wish: Wish | null,
-      isPlanChanged: boolean,
+      save?: () => void,
     ): void {
-      if (wish === null) return
-      if (conversation.state !== 'choosing') {
-        if (isToDraw(wish)) drawings.again(conversation, token)
+      if (wish === null || conversation.state !== 'choosing') {
+        save?.()
+        if (wish !== null && isToDraw(wish)) drawings.again(conversation, token)
         return
       }
       const { id } = conversation
       const asked = askedOf(store, id)!
-      // Cut off between the two, one would be drawn of which nobody knows that it was asked for: and so asked for again.
+      const isPlanChanged = save !== undefined
+      // All of it, or nothing. Cut off in between, a plan would have changed and nobody know it, or one be drawn of which
+      // nobody knows that it was asked for: and so asked for again.
       store.atOnce(() => {
+        save?.()
         const drawing = store.drawing(id)
         if (isPlanChanged && drawing !== undefined)
           store.keepDrawing({ ...drawing, planChanged: true })

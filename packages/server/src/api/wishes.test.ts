@@ -445,10 +445,7 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     expect(steps(s)).toEqual(['sorting: now', 'sorting: done'])
   })
 
-  it.each([
-    ['in other words', { words: 'students see who has it now' }],
-    ['of another mock-up', { from: 'three' }],
-  ])('sent again %s: it is another, and sorted anew', async (_, other) => {
+  it('sent again in other words: it is another, and sorted anew', async () => {
     const s = await choosing(
       {
         wish: [WHO, { ...NONE, looks: 'see who has it', redraw: false }],
@@ -460,10 +457,26 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     await vi.waitFor(() => expect(undrawn(s)).not.toBeNull(), LANDS)
     await over(s)
     await s.post('mockups/change', {
-      ...{ version: 2, from: 'two', words: 'students see who has it', ...other },
+      ...{ version: 2, from: 'two', words: 'students see who has it now' },
     })
     await seenTo(s)
     expect(s.asks).toEqual(['wish', 'plan', 'wish'])
+  })
+
+  // "Start from" changes by itself as they open another one.
+  it('sent again from another mock-up: drawn from that one, and the plan is not corrected a second time', async () => {
+    const s = await choosing(
+      { wish: [WHO, WHO], plan: [CORRECTED, CORRECTED] },
+      { script: lostOnce },
+    )
+    await s.wish('students see who has it', { from: 'two' })
+    await vi.waitFor(() => expect(undrawn(s)).not.toBeNull(), LANDS)
+    await over(s)
+    await s.wish('students see who has it', { from: 'three', version: 2 })
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-2'), LANDS)
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan']])
+    expect(s.draws.at(-1)!.from).toMatchObject({ from: 'three', id: 'redraw-2' })
   })
 
   it('sent again, and that fails before it is drawn: the next is no second correction either', async () => {
@@ -521,26 +534,35 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     )
   })
 
-  it('two lost together, and sent again as the one text we put back: one is drawn, and nothing is corrected twice', async () => {
-    const more = { ...PLAN, studentsSee: 'One more item each.' }
-    const s = await choosing(
-      { wish: [WHO, { ...BLUE, cannot: ['send email'] }], plan: [more] },
-      { script: redraws(true, true, 'stays') },
-    )
-    await s.wish('students see who has it')
-    await seenTo(s)
-    await s.wish('Blue', { from: 'two', version: 2 })
-    const words = 'students see who has it\nBlue'
-    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words }), LANDS)
-    await seenTo(s)
-    expect(s.row().redraws).toBe(0)
-    await s.wish(words, { from: 'two', version: 2 })
-    await vi.waitFor(() => expect(s.draws.at(-1)!.from).toMatchObject({ words }), LANDS)
-    await seenTo(s)
-    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan', 'wish']])
-    expect(change(s)!.cannot).toEqual(['send email'])
-    expect(s.row()).toMatchObject({ redraws: 1, wishes: [{ id: 'redraw-3', words }] })
-  })
+  it.each([
+    ['the one text we put back', 'two'],
+    ['it, from another mock-up', 'three'],
+  ])(
+    'two lost together, and sent again as %s: one is drawn, and nothing is corrected twice',
+    async (_, from) => {
+      const more = { ...PLAN, studentsSee: 'One more item each.' }
+      const s = await choosing(
+        { wish: [WHO, { ...BLUE, cannot: ['send email'] }], plan: [more] },
+        { script: redraws(true, true, 'stays') },
+      )
+      await s.wish('students see who has it')
+      await seenTo(s)
+      await s.wish('Blue', { from: 'two', version: 2 })
+      const words = 'students see who has it\nBlue'
+      await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words }), LANDS)
+      await seenTo(s)
+      expect(s.row().redraws).toBe(0)
+      await s.wish(words, { from, version: 2 })
+      await vi.waitFor(
+        () => expect(s.draws.at(-1)!.from).toMatchObject({ from, words }),
+        LANDS,
+      )
+      await seenTo(s)
+      expect([version(s), s.asks]).toEqual([2, ['wish', 'plan', 'wish']])
+      expect(change(s)!.cannot).toEqual(['send email'])
+      expect(s.row()).toMatchObject({ redraws: 1, wishes: [{ id: 'redraw-3', words }] })
+    },
+  )
 
   it('the first of two lost together, sent again by itself, is not corrected twice either', async () => {
     const s = await choosing(
@@ -689,22 +711,33 @@ describe('our server stops in the middle of it', { timeout: 15_000 }, () => {
     expect(next.row().redraws).toBe(1)
   })
 
-  it('as it is asked to be drawn: that is kept with its being seen to, or not at all', async () => {
-    const cut: string[] = []
-    const s = await choosing({ wish: [WHO], plan: [CORRECTED] })
-    const keep = s.store.keepDrawing
-    s.store.keepDrawing = (drawing) => {
-      keep(drawing)
-      if (drawing.wishes.length > 0) cut.push(s.asItIs())
-    }
-    await s.wish(words)
-    await seenTo(s)
-    const next = await after(cut[0]!, {})
-    expect([version(next), next.row().wishes]).toEqual([2, []])
-    await next.wish(words, { version: 2 })
-    await seenTo(next)
-    expect([version(next), next.asks, next.row().redraws]).toEqual([2, [], 1])
-  })
+  it.each(['savePlan', 'keepDrawing'] as const)(
+    'at %s: the corrected plan is kept with its being seen to, or not at all',
+    async (at) => {
+      const cut: string[] = []
+      const s = await choosing({ wish: [WHO], plan: [CORRECTED] })
+      const keep = s.store[at] as (...given: unknown[]) => unknown
+      Object.assign(s.store, {
+        [at](...given: unknown[]) {
+          const kept = keep(...given)
+          cut.push(s.asItIs())
+          return kept
+        },
+      })
+      await s.wish(words)
+      await seenTo(s)
+      expect(s.row().planChanged).toBe(true)
+      const next = await after(cut[0]!, { wish: [WHO], plan: [CORRECTED] })
+      expect([version(next), next.row().wishes]).toEqual([1, []])
+      await next.wish(words)
+      await seenTo(next)
+      expect([version(next), next.row().redraws]).toEqual([2, 1])
+      expect([next.row().planChanged, change(next)!.done]).toEqual([
+        true,
+        { did: true, noneLeft: false },
+      ])
+    },
+  )
 })
 
 describe('what a corrected plan asks', () => {

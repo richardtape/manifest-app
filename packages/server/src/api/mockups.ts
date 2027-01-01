@@ -153,7 +153,7 @@ export function registerMockups(
       const token = tokens.get(id)
       if (token === undefined) return refuse(reply, 409, 'TOKEN_MISSING')
       const drawing = store.drawing(id)!
-      const sorted = sortedAlready(store, drawing, { from, words })
+      const sorted = sortedAlready(store, drawing, words)
       const known = Object.keys(drawing.lost)
       store.addMessage(id, 'person', { kind: 'wish', words, from, known } satisfies Said)
       if (sorted !== null)
