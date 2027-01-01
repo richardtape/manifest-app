@@ -12,7 +12,7 @@ says which plan is current. This file states where things stand and the rules. I
 - **What a faculty member has now:** they describe an app, agree a list and a plan, choose one of three live mock-ups, and pi
   builds the app to it, in the platform's closed rooms.
 - **Last finished: three designs to choose from**, merged and pushed on 2027-01-01
-  ([its plan](./plans/2026-12-31-three-designs.md), which ends with the three apps made as a test, for Rich to look at).
+  ([its plan](./plans/2026-12-31-three-designs.md), which ends with the three apps made as a test: Rich has still to look at them).
 - **THE NEXT JOB IS THE TESTER** ([its design](./plans/2027-01-01-the-tester-design.md), approved by Rich 2027-01-01): a second pi
   uses a copy of each new app, as the instructor and as students, before we say that it is built. Nothing is built, and there is
   no plan yet, on purpose. **Its first step is a try by hand** (the design's section 8, step 1): four goes in rooms, 10 USD at
