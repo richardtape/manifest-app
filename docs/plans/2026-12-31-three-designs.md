@@ -49,6 +49,7 @@ The spec's words are approved. These are new, and each is where it is first need
 | After [Change it], when the sorting or the correction failed | *We couldn't make that change just now. Nothing is lost.* |
 | A redraw that came to nothing | *We couldn't draw that one. It doesn't count as one of your changes.* |
 | A correction that altered only the plan's detail or what we assumed | *We've changed the details of your plan.* |
+| A change asked in a second window, while the first one's is under way | *We're already working on a change from another window. Send this one when it's done.* (approved 2026-12-31) |
 
 The last nine rows: approved by Rich, 2026-12-31, the first five of them on the running screens.
 
@@ -295,6 +296,7 @@ export function sortWish(model: Model, input: { words: string; plan: PlanView; p
 **Files:** Modify `screens/mockups/*`, `draw/drawings.ts`, `api/mockups.ts`; tests; create `scripts/walk/mockups.ts`
 
 - [ ] **Step 1: Failing tests,** a row of the spec's table each: all three failed offers [Try again] and [Build it without them]; one or two failed says nothing; `line` shows Rich's sentence and `away` his other; the month spent, with some and with none; a page that cannot be fetched says so in its place and offers it again; coming back after a restart, after a room was cleared, and after 7 days. **FAIL, implement, PASS.**
+- *(Carried here while building:)* the approved sentence for a change asked in a second window; a design's count of goings-on begins again when its files have changed (`draw/course.ts`), so that stuck is told from slow by a sign; our records count the stuck commands that were ended; the drawing's [Try again] is back after a second failed save; a server stop in the middle of a sorting or a correction; two redraws lost together; *"It doesn't count…"* beside *"That's as many…"* when the money is spent; a colleague who watches an interrupted drawing reads *"it keeps going"*.
 - [ ] **Step 2:** `scripts/walk/mockups.ts` walks it in mock mode at 1440 and 390: each screen, a change, a choice, and *Build it without them*, with `axe` on ours and never inside the frame. **Commit:** `feat: mock-ups, when something goes wrong`
 
 ### Task 12: What we shall know, a review, and live
