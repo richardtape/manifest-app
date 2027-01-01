@@ -21,6 +21,7 @@ import {
   has,
   INTAKE,
   opened,
+  PAGES,
   PLAN,
   press,
   pressOf,
@@ -117,6 +118,21 @@ describe('a page that did not load', () => {
     expect(machineryIn(text())).toEqual([])
   })
 
+  it('as it is asked for again, it is not said that it did not load', async () => {
+    let n = 0
+    const s = stage({}, async () => {
+      if ((n += 1) < 2) throw new OurRefusal('INTERNAL', 500)
+      return new Promise<string>(() => undefined)
+    })
+    await opened(
+      s,
+      { ...ready('one'), designs: [{ ...design('one'), pages: [PAGES[1]!] }] },
+      at,
+    )
+    await press(AGAIN)
+    expect([has(NOT_LOADED), s.pages.length]).toEqual([false, 2])
+  })
+
   it('another page of it, or another size, is as it was', async () => {
     const { s } = failing('one/front/laptop')
     await opened(s, ALL, at)
@@ -196,6 +212,19 @@ describe('some are there and some are missing', () => {
     await step(s, 'agreeing', 'halted')
     await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0001' })
     expect([agains().length, agains(MISSING).length]).toEqual([1, 1])
+  })
+
+  it('and the save keeps its own, however often it fails: no other press does that', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    for (let n = 1; n < 4; n += 1) {
+      await press(n === 1 ? 'The one: The front page' : AGAIN)
+      if (n === 1) await press('Choose this one')
+      await step(s, 'agreeing', 'now')
+      await step(s, 'agreeing', 'halted')
+      await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: `AAAA-000${n}` })
+      expect(agains()).toHaveLength(1)
+    }
   })
 
   it('one or two that failed: the others are there, and nothing is said', async () => {
@@ -396,6 +425,20 @@ describe('our server stopped in the middle of a change', () => {
       screen.getByRole('radio', { name: 'The second' }).getAttribute('aria-checked'),
     ).toBe('true')
     expect(s.calls).toEqual([])
+  })
+
+  it('one that failed, and was said: that stays, with its reference', async () => {
+    vi.useFakeTimers()
+    const s = stage()
+    await opened(s, cut, at)
+    await step(s, 'sorting', 'now')
+    await step(s, 'sorting', 'halted')
+    await s.say({ kind: 'refusal', code: 'MODEL_TOO_LONG', reference: 'AAAA-0001' })
+    await s.drops(1)
+    await s.state(cut, at)
+    await wait(10_000)
+    expect(alerts()).toHaveLength(1)
+    expect(alerts()[0]).toContain('AAAA-0001')
   })
 
   it('a stream that only blinks: our server is at it still, and says so at once', async () => {

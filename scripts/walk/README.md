@@ -29,6 +29,7 @@ report.finish([page]) // adds: nothing thrown, no error logged, nothing written
 node walk.mjs <your-scratchpad>/out
 node scripts/walk/self-test.ts      # the library's own proof: every check red, then green
 node scripts/walk/read-only.ts      # our screens at 1280 and 375; presses nothing
+node scripts/walk/mockups.ts <base> # the mock-ups at 1440 and 390, in mock mode alone: it makes apps, and forgets them
 ```
 
 ## What each piece closes

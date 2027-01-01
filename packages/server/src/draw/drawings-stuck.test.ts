@@ -120,6 +120,23 @@ describe('a design’s count of goings-on', () => {
     expect([s.status(), s.draws.length]).toEqual(['failed', 4])
   })
 
+  it('nor is a room that is empty where the last one had something in it', async () => {
+    const at = room()
+    const s = drawingSetUp({
+      script(here) {
+        here.pays()
+        at.asked(here, THREE)
+        if (here.n === 1) throw away()
+        at.lost()
+        if (here.n < 20) throw new RoomWait({ kind: 'rooms' })
+      },
+    })
+    s.start()
+    await s.over()
+    // One that got on, and the four that came to nothing.
+    expect([s.status(), s.draws.length]).toEqual(['failed', 5])
+  })
+
   it('nor is filling the room, which goes with all that is in it', async () => {
     const at = room()
     const s = drawingSetUp({
