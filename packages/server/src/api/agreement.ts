@@ -63,6 +63,12 @@ export const hasSeenMockups = (
   conversationId: string,
 ): boolean => wentOn(store, conversationId).length > 0
 
+/** The plan that they said yes to as they went on to the mock-ups; null before that. */
+export const yesVersion = (
+  store: Pick<Store, 'listMessages'>,
+  conversationId: string,
+): number | null => wentOn(store, conversationId).at(-1)?.version ?? null
+
 /**
  * What they answered before they went on, of the questions that this plan still asks. A corrected one may ask another under
  * the same id, and that has no answer yet.

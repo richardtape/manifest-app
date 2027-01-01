@@ -218,6 +218,8 @@ export const words = {
     writing: 'Writing the plan',
     /** Rich's (2026-09-27, F2 sitting 5): the agreed plan committed as docs/plan.md. */
     agreeing: 'Saving the plan with your app',
+    /** At the mock-ups, what they ask to change (Rich's, 2026-12-31). */
+    sorting: 'Reading what you said',
   },
   /**
    * WHAT PEOPLE WILL BE ABLE TO DO, TO AGREE OR PUT RIGHT (asking better questions): Rich's words,
@@ -355,6 +357,22 @@ export const words = {
     pagesDrawn: (ready: number, of: number) =>
       `${upperFirst(inWords(ready))} of ${inWords(of)} pages drawn so far`,
     sizes: { laptop: 'Laptop', phone: 'Phone' },
+    /** Something to change: in both views. */
+    change: {
+      title: 'Anything missing, or not quite right?',
+      help: "How it looks, or what people should be able to see or do. For example: the first one with the third's colours, or students should also see who has an item.",
+      button: 'Change it',
+      pick: 'Choose for me',
+      startFrom: 'Start from:',
+      ordinals: { one: 'The first', two: 'The second', three: 'The third' },
+      nothing: 'Nothing changed.',
+      noMore:
+        "That's as many mock-ups as we can draw for one app. Choose the closest: you can ask for changes once it's built.",
+    },
+    /** `why` is pi's sentence. */
+    wePick: (why: string) => `We'd pick this one: ${why}`,
+    /** On each that is older than the plan. */
+    old: "Drawn before your last change. We'd still build what you asked for.",
     /** Above a mock-up looked at closely, never inside it. */
     label: {
       mockUp: 'Mock-up.',

@@ -16,7 +16,6 @@ import type { Platform } from '../../platform/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 import { countProp, LIMITS, tooLong } from '../limits.js'
 import { words } from '../../words.js'
-import { monthResetsAt, whenWords } from '../describe/model.js'
 import { Making } from '../making/making.js'
 import { useRenewal } from '../making/renew.js'
 import { StartedBy, type Theirs } from '../change/together.js'
@@ -24,94 +23,21 @@ import type { GoingOn } from '../mockups/going-on.js'
 import { Again, CouldNot, MockupsLead, WaysOn } from '../mockups/how-far.js'
 import { standingOf } from '../mockups/model.js'
 import { SupportReference } from '../reference.js'
+import { AlteredLines } from './altered.js'
 import { WholePlan } from './detail.js'
+import { givenTo, OnlyYouKnow, type Answers } from './only-you-know.js'
+import { planRefused, type Said } from './refused.js'
 
 const ROWS: PlanRow[] = ['studentsSee', 'youSee', 'itKeeps', 'whoGetsIn', 'ai']
-/** An answer belongs to its question: its id and its words. */
-const answerKey = (q: { id: string; ask: string }) => `${q.id}\n${q.ask}`
 
 /**
  * A problem shown, with its reference (Decision 11), and the one way on: `retry` is the very
  * thing that failed, never whatever the state suggests (the final review: a failed correction's
  * Carry on once agreed the uncorrected plan).
  */
-type Problem = {
-  words: string
-  reference: string
-  tone: 'attention' | 'waiting'
-  button: 'carryOn' | 'tryAgain'
-  retry: () => void
-}
+type Problem = Said & { reference: string; retry: () => void }
 /** Or words alone, when nothing failed: another window corrected the plan (a deferred Minor). */
 type Notice = Problem | { words: string; tone: 'attention' }
-type Said = Omit<Problem, 'reference' | 'retry'>
-
-const COULDNT_WRITE: Said = {
-  words: words.plan.couldntWrite,
-  tone: 'attention',
-  button: 'carryOn',
-}
-
-/**
- * WHAT STOPPED THE PLAN BEING WRITTEN, IN WORDS: Rich's for a spent allowance (whose, and when
- * it resets, in their own time) and for what waits on an administrator; the walk-through's
- * for a plan that came back wrong. By code, never by message.
- */
-export function planRefused(
-  code: string,
-  allowance: Allowance | undefined,
-  now: Date,
-  timeZone: string | undefined,
-  /** The slower model: the smaller one was writing it when it stopped. */
-  smaller = false,
-): Said {
-  if (smaller && (code === 'MODEL_STALLED' || code === 'MODEL_TOO_LONG'))
-    return {
-      words: words.stalled.smaller(words.describe.tryAgain),
-      tone: 'attention',
-      button: 'tryAgain',
-    }
-  switch (code) {
-    case 'MODEL_BUDGET_EXHAUSTED': {
-      if (allowance === undefined) return COULDNT_WRITE
-      // Before a first session there is no reset: the contract's rule, the first of the month.
-      const resets =
-        allowance.resetsAt === null ? monthResetsAt(now) : new Date(allowance.resetsAt)
-      return {
-        words: words.plan.allowanceUsed(
-          `$${allowance.monthlyUsd.toFixed(2)}`,
-          whenWords(resets, timeZone),
-        ),
-        tone: 'attention',
-        button: 'carryOn',
-      }
-    }
-    case 'MODEL_NOT_AVAILABLE':
-    case 'MODEL_GATEWAY_REFUSED':
-      return { words: words.plan.waitingOnAdmin, tone: 'waiting', button: 'carryOn' }
-    // A1: our own, when the session offers no model we write plans with: Manifest's, not an
-    // administrator's.
-    case 'PLAN_MODEL_NONE':
-      return { words: words.plan.noModel, tone: 'waiting', button: 'carryOn' }
-    case 'MODEL_ANSWER_INVALID':
-      return { words: words.plan.didntComeOut, tone: 'attention', button: 'tryAgain' }
-    // F5 Decision 14: the model's answer stopped coming, or went on too long.
-    case 'MODEL_STALLED':
-      return { words: words.stalled.quiet, tone: 'attention', button: 'tryAgain' }
-    case 'MODEL_TOO_LONG':
-      return { words: words.stalled.ceiling, tone: 'attention', button: 'tryAgain' }
-    case 'MODEL_UNREACHABLE':
-    case 'MODEL_KEY_REFUSED':
-    case 'PLATFORM_UNAVAILABLE':
-    case 'UNREACHABLE':
-    case 'TOKEN_MISSING':
-    case 'TOKEN_REFUSED':
-      return COULDNT_WRITE
-    default:
-      return { words: words.refused.body, tone: 'attention', button: 'carryOn' }
-  }
-}
-
 const COULDNT_SAVE: Said = {
   words: words.plan.couldntSave,
   tone: 'attention',
@@ -184,7 +110,7 @@ export function PlanScreen({
   /** What was pressed, and is not yet answered. */
   const [pressed, setPressed] = useState<string | false>(false)
   const [notice, setNotice] = useState<Notice>()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Answers>({})
   const [correcting, setCorrecting] = useState(false)
   const [correction, setCorrection] = useState('')
   const renewal = useRenewal({
@@ -343,18 +269,7 @@ export function PlanScreen({
     sawWait.current = false
     void send('plan', () => ours.plan(id), 'write')
   }
-  /**
-   * Their answers to what THIS plan asks, and nothing else: a correction can change the
-   * questions, and our server refuses an answer to one it never asked (the final review).
-   */
-  // Found on the real platform: a correction can ask a new question under an old id, so an
-  // answer is kept by the question it was typed for, its id and its words together.
-  const given = () =>
-    Object.fromEntries(
-      (plan?.plan.onlyYouKnow ?? [])
-        .map((q) => [q.id, (answers[answerKey(q)] ?? '').trim()] as const)
-        .filter(([, answer]) => answer !== ''),
-    )
+  const given = () => givenTo(plan?.plan.onlyYouKnow ?? [], answers)
   /** Yes to the plan on screen, by its version: our server refuses a window behind. */
   const agreement = () => ({ version: plan?.version ?? 0, answers: given() })
   const agreeIt = () => {
@@ -535,29 +450,6 @@ export function PlanScreen({
     </Card>
   )
 
-  // The lines of the list that this correction, or this change, alters: said above the parts.
-  const marks = shown.storyMarks ?? { changed: [], removed: [] }
-  const altered = [
-    ...(shown.stories ?? [])
-      .filter((line) => marks.changed.includes(line.id))
-      .map(({ id, text }) => ({ key: id, text, mark: words.plan.changed })),
-    ...marks.removed.map((text) => ({ key: text, text, mark: words.stories.takenOut })),
-  ]
-  const lines =
-    altered.length === 0 ? null : (
-      <section className="plan__section">
-        <h3 className="subheading">{words.plan.alsoChanges}</h3>
-        <ul className="stories__list">
-          {altered.map(({ key, text, mark }) => (
-            <li key={key} className="stories__line">
-              <span className="plan__changed">{mark}</span>{' '}
-              <span className="stories__text">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-
   // On the way to the mock-ups nothing is saved, and so nothing says it is.
   const isGoing = pressed === 'showMockups'
   const saving = (pressed !== false && !isGoing) || working('agreeing')
@@ -568,7 +460,7 @@ export function PlanScreen({
   const about =
     nothing === undefined ? (
       <>
-        {lines}
+        <AlteredLines plan={shown} />
         {rows}
         {/* Said only when something is left as agreed: never about nothing. */}
         {change && shown.changed.length < ROWS.length ? (
@@ -586,39 +478,12 @@ export function PlanScreen({
             </ul>
           </section>
         ) : null}
-        {theirs !== null && shown.onlyYouKnow.length > 0 ? (
-          // Another's: what it asks them, to read; only they answer (F6b D3).
-          <Card
-            tone="waiting"
-            title={words.together.onlyTheyKnow(shown.onlyYouKnow.length, theirs.name)}
-          >
-            <ul className="plan__assumed">
-              {shown.onlyYouKnow.map((q) => (
-                <li key={q.id}>{q.ask}</li>
-              ))}
-            </ul>
-            <p className="body">{words.together.onlyThey(theirs.name)}</p>
-          </Card>
-        ) : null}
-        {theirs === null && shown.onlyYouKnow.length > 0 ? (
-          <Card tone="waiting" title={words.plan.onlyYouKnow(shown.onlyYouKnow.length)}>
-            {shown.onlyYouKnow.map((q) => (
-              <FormField
-                key={q.id}
-                id={`plan-answer-${q.id}`}
-                label={q.ask}
-                value={answers[answerKey(q)] ?? ''}
-                onChange={(e) =>
-                  setAnswers((current) => ({
-                    ...current,
-                    [answerKey(q)]: e.target.value,
-                  }))
-                }
-                {...countProp(answers[answerKey(q)] ?? '')}
-              />
-            ))}
-          </Card>
-        ) : null}
+        <OnlyYouKnow
+          asks={shown.onlyYouKnow}
+          theirs={theirs}
+          answers={answers}
+          onAnswers={setAnswers}
+        />
       </>
     ) : null
   return (

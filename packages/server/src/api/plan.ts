@@ -12,6 +12,7 @@ import {
   type Plan,
 } from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
+import { sortWish } from '../agents/wish.js'
 import type { Rounds } from '../build/rounds.js'
 import type { Builder } from '../builders/builder.js'
 import { builderOfPerson, canWorkWith, OURS } from '../builders/choice.js'
@@ -36,7 +37,7 @@ import {
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
-import type { Conversation, Store } from '../store/db.js'
+import type { Conversation, ConversationState, Store } from '../store/db.js'
 import { agreementOf, drawingOver, hasSeenMockups, keptAnswers } from './agreement.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
@@ -51,6 +52,7 @@ import {
 import { pieceOf } from './piece-state.js'
 import { LIMITS, type StepKey } from './progress.js'
 import { problem } from './problems.js'
+import { createWishes } from './wishes.js'
 import { Paused, Refused, type Work } from './work.js'
 
 /**
@@ -60,6 +62,8 @@ import { Paused, Refused, type Work } from './work.js'
 export interface Planning {
   begin(conversation: Conversation): void
   agreeing: Agreeing
+  /** What they ask to change at the mock-ups, kept already: sorted, the plan corrected, and drawn (`api/wishes.ts`). */
+  changing(conversation: Conversation, token: string): void
 }
 /**
  * YES TO THE PLAN, and the build: `body` is `{ version, answers }`. It answers the request. Whoever calls it has the
@@ -93,6 +97,9 @@ export type Agreeing = (
  */
 const refuse = (reply: FastifyReply, status: number, code: string) =>
   reply.code(status).send({ error: { code } })
+
+/** Where a plan is written: in `choosing`, as they correct it from the mock-ups, and the conversation stays there. */
+const WRITTEN_IN = new Set<ConversationState>(['planning', 'choosing'])
 
 /** A1: the draft's last lines a change's planner is given, as many as a round reads. */
 const PRINTED_LINES = 50
@@ -138,7 +145,7 @@ export function registerPlan(
   }: {
     config: Config
     store: Store
-    hub: Pick<Hub, 'busy'>
+    hub: Pick<Hub, 'busy' | 'publish'>
     work: Work
     tokens: ConversationTokens
     sessions: AgentSessions
@@ -153,7 +160,10 @@ export function registerPlan(
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
     /** The mock-ups of an app with no list to draw from wait for its plan. */
-    drawings: Pick<Drawings, 'start' | 'draws' | 'stop'>
+    drawings: Pick<
+      Drawings,
+      'start' | 'draws' | 'stop' | 'again' | 'mayBeginAgain' | 'redraw'
+    >
     /** Each builder by its name: the plan is written for whoever will build it. */
     builderNamed: (name: string) => Builder
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -165,6 +175,7 @@ export function registerPlan(
   const check = guard(config)
   // The slower model: the planner's calls, kept under their conversation (it has no run).
   const trace = conversationTrace(store)
+  const wishes = createWishes(store, drawings)
   const say = (conversation: Conversation, from: 'person' | 'we', said: Said) =>
     store.addMessage(conversation.id, from, said)
 
@@ -308,6 +319,10 @@ export function registerPlan(
     answering: () => void
   }
 
+  /** At the mock-ups, what they ask for is read first. */
+  const firstOf = (conversation: Conversation): StepKey =>
+    wishes.isToSort(conversation) ? 'sorting' : 'reading'
+
   /** The plans waiting for our models, each with its next try: in memory, as our tokens are. */
   type Wait = {
     since: number
@@ -324,6 +339,16 @@ export function registerPlan(
   }
 
   /**
+   * At the mock-ups, where the conversation stays as it is: a step that waited, and that what comes now may never come to,
+   * must not look as if it still did.
+   */
+  const noLonger = ({ id, state }: Conversation, next: StepKey[]) => {
+    const step = waits.get(id)?.step
+    if (state === 'choosing' && step !== undefined && !next.includes(step))
+      hub.publish(id, { kind: 'step', step, state: 'halted' })
+  }
+
+  /**
    * NEITHER MODEL CAN BE REACHED, SO THE PLAN WAITS AND CARRIES ON BY ITSELF (Rich, 2026-12-21), as a
    * round does. A try is the plan itself, asked again; it says nothing until a model answers. At a try,
    * the platform away, or silence, is the same wait. Anything else, or a day of it, is said as ever:
@@ -337,12 +362,14 @@ export function registerPlan(
   ) {
     const { id } = conversation
     let quiet = trying
-    let key: StepKey = 'reading'
+    const first = firstOf(conversation)
+    let key = first
     const answering = () => {
       if (!quiet) return
       quiet = false
-      steps.next('reading')
-      if (key !== 'reading') steps.next(key)
+      noLonger(conversation, [first, key])
+      steps.next(first)
+      if (key !== first) steps.next(key)
     }
     try {
       if (token === undefined) throw new Refused('TOKEN_MISSING')
@@ -356,6 +383,8 @@ export function registerPlan(
         },
         answering,
       })
+      // The conversation stays where it is, so nothing else would say that the wait is over.
+      if (conversation.state === 'choosing') answering()
       forget(id)
       return state
     } catch (error) {
@@ -370,10 +399,10 @@ export function registerPlan(
       const waited = waits.get(id)
       const over = waited !== undefined && at - waited.since >= again.awayMs
       // Set aside, or its app deleted, while we asked: nothing waits.
-      const planning = store.conversationById(id)?.state === 'planning'
-      if (!away || over || !planning) {
+      const isAtIt = store.conversationById(id)?.state === conversation.state
+      if (!away || over || !isAtIt) {
         forget(id)
-        if (!planning) return undefined
+        if (!isAtIt) return undefined
         // The step that waited is the one that stops: said, so the page never shows it waiting on.
         if (quiet && waited !== undefined) key = waited.step
         answering()
@@ -409,7 +438,8 @@ export function registerPlan(
         try {
           if (waits.get(id) !== wait) return
           const conversation = store.conversationById(id)
-          if (conversation?.state !== 'planning') return forget(id)
+          if (conversation === undefined || !WRITTEN_IN.has(conversation.state))
+            return forget(id)
           if (hub.busy(id)) return later(id, wait)
           work.run(conversation, null, (next, by) =>
             writing(conversation, tokens.get(id), { next, by }, true),
@@ -429,8 +459,11 @@ export function registerPlan(
 
   /** The plan, asked for: by a press, or by the line. A wait under way is over: this is its next try. */
   const ask = (conversation: Conversation, token: string) => {
-    forget(conversation.id)
-    work.run(conversation, 'reading', (next, by) =>
+    const { id } = conversation
+    const first = firstOf(conversation)
+    noLonger(conversation, [first])
+    forget(id)
+    work.run(conversation, first, (next, by) =>
       writing(conversation, token, { next, by }, false),
     )
   }
@@ -500,6 +533,21 @@ export function registerPlan(
       }
       const keep = (plan: Plan) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
+      const isToSort = wishes.isToSort(conversation)
+      const wish = await wishes.sorted(
+        conversation,
+        pendingCorrection(store, conversation.id),
+        (input) => spending(token, () => sortWish(planner, input)),
+      )
+      if (!isStill(conversation)) return undefined
+      if (conversation.state === 'choosing') {
+        // Nothing in it that the plan has to say.
+        if (wish === null || wish.does === null) {
+          wishes.seenTo(conversation, token, wish, false)
+          return 'choosing'
+        }
+        if (isToSort) next('reading')
+      }
       const {
         text: pack,
         optional,
@@ -627,14 +675,22 @@ export function registerPlan(
             : {}),
         }),
       )
-      keep(plan)
+      if (!isStill(conversation)) return undefined
+      const isNew = wishes.isToKeep(conversation, plan, previous?.plan)
+      if (isNew) keep(plan)
       drawings.start(conversation, token)
+      // After the plan is kept: what is drawn is drawn by it.
+      wishes.seenTo(conversation, token, wish, isNew)
       // Corrected from there: they read it there.
       return hasSeenMockups(store, conversation.id) ? 'choosing' : 'plan-ready'
     } finally {
       await sessions.end(token, session.sessionId).catch(() => undefined)
     }
   }
+
+  /** Where it was when this began: not set aside since, nor its app deleted. */
+  const isStill = ({ id, state }: Conversation) =>
+    store.conversationById(id)?.state === state
 
   /** A model's answer; the gateway's 429 is a session's cap or a spent month alike: the budget says which. */
   async function spending<T>(token: string, call: () => Promise<T>): Promise<T> {
@@ -741,6 +797,7 @@ export function registerPlan(
   /** The plan step, begun: its planner runs now if the token is ours, else Carry on hands one over. */
   const planning: Planning = {
     agreeing,
+    changing: ask,
     begin(conversation) {
       const moved = work.moveTo(conversation, 'planning')
       const token = tokens.get(conversation.id)

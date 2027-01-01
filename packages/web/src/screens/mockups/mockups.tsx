@@ -12,10 +12,15 @@ import type { Platform } from '../../platform/api.js'
 import { words } from '../../words.js'
 import { StartedBy, type Theirs } from '../change/together.js'
 import { useRenewal } from '../making/renew.js'
+import { LIMITS, tooLong } from '../limits.js'
+import { givenTo, type Answers } from '../plan/only-you-know.js'
 import { SupportReference } from '../reference.js'
 import { troubleOf, type GoingOn } from './going-on.js'
 import { Again, CouldNot, HowFar, WaysOn } from './how-far.js'
-import { Closer } from './closer.js'
+import { SomethingToChange } from './change.js'
+import { isOfChange, useChanging } from './changing.js'
+import { Closer, CLOSER_NAME } from './closer.js'
+import { Corrected } from './corrected.js'
 import { useLookedAt } from './looked-at.js'
 import { isDrawnOn, isTenMinutes, standingOf } from './model.js'
 import { usePages } from './pages.js'
@@ -91,10 +96,29 @@ export function MockupsScreen({
   const asked = useRef<Agreement | null>(null)
   const renewal = useRenewal({ platform, ours, conversation, steps })
   const saving = steps.some((s) => s.step === 'agreeing' && s.state === 'now')
+  const name = intake.project?.name ?? conversation.title
+  const changing = useChanging({
+    ...{ platform, ours, conversation, mockups, version: plan?.version ?? 0, steps },
+    ...{ theirs, expire, now, timeZone, name },
+  })
+  /** What they answer of a plan that was corrected from here: it goes with what they say yes to. */
+  const [answers, setAnswers] = useState<Answers>({})
+  const given = givenTo(mockups?.corrected?.asks ?? [], answers)
+  const isTooLong = Object.values(given).some((one) => tooLong(one, LIMITS.sentence))
+  // Each opened is the one they start from next.
+  const opened = closer?.id
+  useEffect(() => {
+    if (opened !== undefined) changing.setFrom(opened)
+  }, [opened])
   useEffect(() => setPressed(false), [saving])
   useEffect(() => {
     if (theirs !== null || refusal === undefined || refusal === before.current) return
     const agreed = asked.current
+    // Of two that may fail here, which it is: the one pressed here, or else the one whose step stopped.
+    const isSave = steps.some((s) => s.step === 'agreeing' && s.state === 'halted')
+    const isChange = steps.some((s) => isOfChange(s) && s.state === 'halted')
+    if (agreed === null && (changing.isSent() || (isChange && !isSave)))
+      return changing.onStream(refusal)
     // Our server had a token, and the platform refused it: as on the plan's page, renewed without a word.
     if (agreed !== null && renewal.may(refusal.code)) return void send(agreed, true)
     asked.current = null
@@ -106,10 +130,11 @@ export function MockupsScreen({
     )
   }, [refusal])
 
-  /** What they answered on the plan's page, our server has kept. */
+  /** What they answered on the plan's page, our server has kept: here is what was asked since. */
   function without() {
     renewal.anew()
-    void send({ version: plan?.version ?? 0, answers: {} })
+    changing.clear()
+    void send({ version: plan?.version ?? 0, answers: given })
   }
   async function send(agreed: Agreement, isRenewing = false): Promise<void> {
     asked.current = agreed
@@ -142,10 +167,38 @@ export function MockupsScreen({
   /** More are to come. */
   const isEarly = mockups !== null && isDrawnOn(mockups, gaveUp)
   /** One [Try again] at a time: while the save has its own, the drawing's waits. */
-  const isNoticeAgain = notice !== undefined && notice.reference !== null
+  const isNoticeAgain =
+    (notice !== undefined && notice.reference !== null) ||
+    changing.notice?.button === 'tryAgain'
+  /** Nobody says yes to a plan that is being corrected. */
+  const isOff = pressed || changing.isAtWork || isTooLong
+
+  const pick = mockups?.pick ?? null
+  const isPickThere = mockups?.designs.some(({ id }) => id === pick?.id) === true
+  /** How often they asked us: each time the focus goes to the name of the one we opened. */
+  const [picks, setPicks] = useState(0)
+  useEffect(() => {
+    if (picks > 0) document.getElementById(CLOSER_NAME)?.focus()
+  }, [picks])
+  function showPick(id: string) {
+    const from = closerId(id)
+    if (at === null)
+      open({ design: id, page: undefined, size: 'laptop', from, isPick: true })
+    else look({ ...at, design: id, from, isPick: true })
+    setPicks((n) => n + 1)
+  }
+  const toChange =
+    standing === 'some' && mockups !== null && canPress ? (
+      <SomethingToChange
+        {...{ mockups, changing }}
+        closer={closer?.id ?? null}
+        disabled={pressed}
+        onPick={pick !== null && isPickThere ? () => showPick(pick.id) : null}
+      />
+    ) : null
   return (
     <div className="mockups">
-      <h1 className="page-title">{intake.project?.name ?? conversation.title}</h1>
+      <h1 className="page-title">{name}</h1>
       <StartedBy theirs={theirs} />
       {notice === undefined ? null : (
         <div role="alert">
@@ -165,18 +218,27 @@ export function MockupsScreen({
         </div>
       )}
       {standing === 'some' && mockups !== null ? <HowFar mockups={mockups} /> : null}
+      <Corrected
+        plan={plan?.plan ?? null}
+        corrected={mockups?.corrected ?? null}
+        {...{ theirs, answers }}
+        onAnswers={setAnswers}
+      />
       {closer !== undefined && at !== null ? (
         <Closer
           designs={mockups?.designs ?? []}
           design={closer}
-          {...{ pages, at, isEarly, canChoose: canPress, disabled: pressed }}
+          {...{ pages, at, isEarly, canChoose: canPress, disabled: isOff }}
+          why={at.isPick === true && pick?.id === closer.id ? pick.why : null}
           onLook={(next) =>
             look(
               next.design === at.design ? next : { ...next, from: closerId(next.design) },
             )
           }
           onBack={back}
-        />
+        >
+          {toChange}
+        </Closer>
       ) : standing === 'some' && mockups !== null ? (
         <>
           <div className="mockups__lead">
@@ -197,14 +259,14 @@ export function MockupsScreen({
               mockups,
               isDrawn: isEarly,
               canChoose: canPress,
-              disabled: pressed,
+              disabled: isOff,
               spoken,
             }}
             onOpen={(design, page, from) => open({ design, page, size: 'laptop', from })}
           />
+          {toChange}
         </>
       ) : null}
-      {/* FOR THE PLAN'S TASK 9: *Anything missing, or not quite right?* goes here, under both. */}
       {standing === 'failed' ? (
         <Card tone="attention">
           <CouldNot {...{ mockups, goingOn, theirs, now, timeZone }} />
@@ -213,7 +275,7 @@ export function MockupsScreen({
               <WaysOn
                 goingOn={goingOn}
                 isAgain={!isNoticeAgain}
-                disabled={pressed}
+                disabled={isOff}
                 onWithout={without}
               />
             </div>
@@ -229,7 +291,7 @@ export function MockupsScreen({
            * come; it stays after that while nothing can be chosen, or there would be no way on. Once [Choose this one]
            * chooses, it goes as the first comes.
            */}
-          <Button kind="secondary" disabled={pressed} onClick={without}>
+          <Button kind="secondary" disabled={isOff} onClick={without}>
             {w.without}
           </Button>
         </div>

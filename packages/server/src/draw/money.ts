@@ -16,6 +16,8 @@ const SESSION_MINUTES = 240
 const SESSION_LEFT_MS = 15 * 60_000
 /** The most redraws of one app. */
 export const MOST_REDRAWS = 2
+/** Those that came to nothing among them: an id of ours ends in one digit (draw/kit.ts). */
+const MOST_IDS = 9
 
 /** What is left of the 8. `unsaid`: what a session counts as, whose spend the platform has not said. */
 const leftOf = (
@@ -28,8 +30,13 @@ const leftOf = (
 const mayBeLeft = (drawing: Drawing) => leftOf(drawing, () => 0)
 
 /** How many redraws they may ask for still: none once the money for them is known to be spent. */
-export const redrawsLeft = (drawing: Drawing): number =>
-  mayBeLeft(drawing) < LEAST_USD ? 0 : Math.max(0, MOST_REDRAWS - drawing.redraws)
+export function redrawsLeft(drawing: Drawing): number {
+  if (mayBeLeft(drawing) < LEAST_USD) return 0
+  const { redraws, lost } = drawing
+  const asked =
+    redraws + Object.keys(lost).filter((id) => id.startsWith('redraw-')).length
+  return Math.max(0, Math.min(MOST_REDRAWS - redraws, MOST_IDS - asked))
+}
 
 /** Nothing more may be spent: of this app's 8, or of their month. */
 export type NoMoney =

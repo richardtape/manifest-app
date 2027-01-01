@@ -39,6 +39,8 @@ export interface Drawings {
    * drawn; else it does nothing.
    */
   again(conversation: Conversation, token: string): void
+  /** Whether `again` would do anything now. */
+  mayBeginAgain(conversation: Conversation): boolean
   /**
    * One new design, from one there is: next, while others are drawn, in the same room. Throws `Refused`: `NO_REDRAWS`, or
    * `MOCKUP_UNKNOWN` for a `from` that is not kept.
@@ -72,6 +74,11 @@ const DRAWS_IN: ReadonlySet<ConversationState> = new Set([
 /** Where something is at it, or would be had our server not begun again. */
 const UNDER_WAY = ['drawing', 'line', 'away'] as const
 const isUnderWay = ({ status }: Drawing) => UNDER_WAY.some((one) => one === status)
+/** Once an app, and only while the three are being drawn. */
+const isToBeginAgain = (drawing: Drawing) =>
+  !drawing.begunAgain &&
+  drawing.redraws === 0 &&
+  (isUnderWay(drawing) || drawing.status === 'interrupted')
 
 export function createDrawings(given: DrawingsDeps): Drawings {
   const { store, tokens } = given
@@ -233,9 +240,8 @@ export function createDrawings(given: DrawingsDeps): Drawings {
 
     again(conversation, token) {
       const drawing = open(conversation)
-      if (drawing === null || drawing.begunAgain || drawing.redraws > 0) return
+      if (drawing === null || !isToBeginAgain(drawing)) return
       const isActive = isUnderWay(drawing)
-      if (!isActive && drawing.status !== 'interrupted') return
       const { id } = conversation
       store.forgetMockups(id)
       change(id, (its) => {
@@ -257,6 +263,11 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       } else goOn(conversation, token, true)
     },
 
+    mayBeginAgain(conversation) {
+      const drawing = open(conversation)
+      return drawing !== null && isToBeginAgain(drawing)
+    },
+
     redraw(conversation, token, { from, words }) {
       const { id } = conversation
       const drawing = open(conversation)
@@ -265,8 +276,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       const asked = [...kept, ...drawing.wishes.map((one) => one.id)]
         .concat(Object.keys(drawing.lost))
         .filter((one) => one.startsWith('redraw-')).length
-      // An id of ours ends in one digit (draw/kit.ts).
-      if (redrawsLeft(drawing) === 0 || asked >= 9) throw new Refused('NO_REDRAWS')
+      if (redrawsLeft(drawing) === 0) throw new Refused('NO_REDRAWS')
       change(id, (its) => {
         its.redraws += 1
         its.wishes.push({ id: `redraw-${asked + 1}`, from, words })

@@ -86,6 +86,7 @@ function Ready({
           {design.name}
         </h3>
         <p className="body-lead">{design.say}</p>
+        {design.old ? <p className="body mockup__old">{w.old}</p> : null}
         <div className="mockup__actions">
           <Button
             id={id}

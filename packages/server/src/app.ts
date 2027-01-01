@@ -276,8 +276,7 @@ export function buildServer(
     drawings,
     builderNamed,
   })
-  const { agreeing } = planning
-  registerMockups(app, { config, store, hub, work, tokens, drawings, agreeing })
+  registerMockups(app, { config, store, hub, work, tokens, drawings, planning })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
   // change is planned.
   const line: Line = createLine({

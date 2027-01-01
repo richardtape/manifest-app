@@ -34,9 +34,9 @@ export const isDrawnOn = (mockups: MockupsView, gaveUp: boolean) =>
 export const isWaiting = ({ status }: MockupsView) =>
   status === 'line' || status === 'away'
 
-/** Whether to say how long it takes: while one of the three is being drawn. One drawn again is quicker. */
+/** Whether to say how long it takes: while one is being drawn, for one drawn again takes as long. */
 export const isTenMinutes = (mockups: MockupsView, gaveUp: boolean) =>
-  isDrawnOn(mockups, gaveUp) && !isWaiting(mockups) && !mockups.coming.every(isRedraw)
+  isDrawnOn(mockups, gaveUp) && !isWaiting(mockups)
 
 /** How far we are, in one line: as each comes; and while the first has not, what it waits for. */
 export function howFar(mockups: MockupsView): string {
@@ -85,6 +85,18 @@ export function placesOf(mockups: MockupsView, isDrawn: boolean): Place[] {
   ]
   const at = ({ id }: Place) => (isRedraw(id) ? THREE.length : THREE.indexOf(id))
   return all.toSorted((a, b) => at(a) - at(b))
+}
+
+/**
+ * The ones they may start from, as they are spoken of: by their place on the screen, and one drawn again by its name. With
+ * one of the three lost, the third stands second: then each goes by its name.
+ */
+export function startsOf({ designs, coming }: MockupsView) {
+  const areAll = THREE.every(
+    (id) => coming.includes(id) || designs.some((one) => one.id === id),
+  )
+  const ordinals: Record<string, string> = areAll ? w.change.ordinals : {}
+  return designs.map(({ id, name }) => ({ value: id, label: ordinals[id] ?? name }))
 }
 
 /** *"Three of six pages drawn so far"*; null while there is none to speak of. */

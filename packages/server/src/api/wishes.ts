@@ -1,0 +1,206 @@
+import type { Plan } from '../agents/plan.js'
+import type { sortWish, Wish } from '../agents/wish.js'
+import type { Drawings } from '../draw/drawings.js'
+import { ModelError } from '../model/client.js'
+import type { Conversation, Store } from '../store/db.js'
+import { intakeOf, shownPlanOf, type Said } from './intake-state.js'
+import { LIMITS, type PlanView } from './progress.js'
+import { Refused } from './work.js'
+
+/**
+ * SOMETHING TO CHANGE, FROM THEIR WORDS TO WHAT COMES OF THEM. What writes the plan is `api/plan.ts`'s, and what draws is
+ * draw/drawings.ts's: here is what is asked of each, and in which order.
+ * - **At the mock-ups**: their words are kept, sorted, and the plan corrected and saved if they change what the app does.
+ *   Only then is one drawn, if a page would show it.
+ * - **On the plan's own page**, a correction is as it was. While we draw, and may still begin again, it is sorted too, to
+ *   know whether we must.
+ * Each step is a message of the conversation, so one that is tried again pays for none of them twice.
+ */
+
+/** `{ version, from, words }` and nothing else, or undefined. */
+export function wishIn(
+  body: unknown,
+): { version: number; from: string; words: string } | undefined {
+  if (typeof body !== 'object' || body === null || Object.keys(body).length !== 3)
+    return undefined
+  const { version, from, words } = body as Record<string, unknown>
+  if (typeof version !== 'number' || !Number.isInteger(version)) return undefined
+  if (typeof from !== 'string' || typeof words !== 'string') return undefined
+  if (words.trim() === '' || words.length > LIMITS.sentence) return undefined
+  return { version, from, words: words.trim() }
+}
+
+type Done = Omit<Extract<Said, { kind: 'wish-done' }>, 'kind'>
+/** What they last asked to change at the mock-ups, and how far that is. */
+export interface Asked {
+  from: string
+  words: string
+  sorted: Wish | null
+  /** Null while it is not seen to: we are at it, or it failed, and may be sent again. */
+  done: Done | null
+}
+
+const saidIn = (store: Pick<Store, 'listMessages'>, conversationId: string) =>
+  store.listMessages(conversationId).map(({ body }) => body as Said)
+
+export function askedOf(
+  store: Pick<Store, 'listMessages'>,
+  conversationId: string,
+): Asked | null {
+  let asked: Asked | null = null
+  for (const said of saidIn(store, conversationId))
+    if (said.kind === 'wish')
+      asked = { from: said.from, words: said.words, sorted: null, done: null }
+    else if (said.kind === 'wish-sorted' && asked !== null) asked.sorted = said.sorted
+    else if (said.kind === 'wish-done' && asked !== null)
+      asked.done = { did: said.did, noneLeft: said.noneLeft }
+  return asked
+}
+
+/** How the correction last made on the plan's page was sorted; null when it was not. */
+function sortedSince(store: Store, conversationId: string): Wish | null {
+  let sorted: Wish | null = null
+  for (const said of saidIn(store, conversationId))
+    if (said.kind === 'correction') sorted = null
+    else if (said.kind === 'wish-sorted') sorted = said.sorted
+  return sorted
+}
+
+/** Whether a corrected plan says anything that the one before it did not. */
+function isAltered(plan: Plan, before: Plan): boolean {
+  const { changed, storyMarks } = plan
+  const rest = ({ assumed, onlyYouKnow, detail }: Plan) =>
+    JSON.stringify([assumed, onlyYouKnow, detail?.trim()])
+  return (
+    changed.length > 0 ||
+    (storyMarks?.changed.length ?? 0) > 0 ||
+    (storyMarks?.removed.length ?? 0) > 0 ||
+    rest(plan) !== rest(before)
+  )
+}
+
+type Sorting = (input: Parameters<typeof sortWish>[1]) => Promise<Wish>
+
+export function createWishes(
+  store: Store,
+  drawings: Pick<Drawings, 'again' | 'mayBeginAgain' | 'redraw'>,
+) {
+  const say = ({ id }: Conversation, from: 'person' | 'we', said: Said) =>
+    store.addMessage(id, from, said)
+
+  async function atTheMockups(
+    conversation: Conversation,
+    plan: { version: number; plan: PlanView },
+    sort: Sorting,
+  ): Promise<Wish | null> {
+    const { id } = conversation
+    const asked = askedOf(store, id)
+    if (asked === null || asked.done !== null) return null
+    if (asked.sorted !== null) return asked.sorted
+    const from = store.mockups(id).find((one) => one.id === asked.from)
+    const sorted = await sort({
+      ...{ words: asked.words, plan: plan.plan },
+      ...{ pages: from?.pages ?? [], from: from?.name ?? null },
+    })
+    say(conversation, 'we', { kind: 'wish-sorted', sorted })
+    // Theirs, and from here on a correction as any other.
+    if (sorted.does !== null)
+      say(conversation, 'person', {
+        ...{ kind: 'correction', text: sorted.does, after: plan.version },
+      })
+    return sorted
+  }
+
+  async function onThePlan(
+    conversation: Conversation,
+    plan: { plan: PlanView },
+    words: string,
+    sort: Sorting,
+  ): Promise<Wish | null> {
+    const { id } = conversation
+    const before = sortedSince(store, id)
+    if (before !== null || !drawings.mayBeginAgain(conversation)) return before
+    const pages = store.drawing(id)?.ideas?.pages ?? []
+    const sorted = await sort({ words, plan: plan.plan, pages, from: null }).catch(
+      (error: unknown) => {
+        if (!(error instanceof ModelError || error instanceof Refused)) throw error
+        // The correction is theirs all the same, and whatever stands in its way the planner meets too.
+        console.warn(`A correction could not be sorted (${error.code}): we draw on.`)
+        return null
+      },
+    )
+    if (sorted === null) return null
+    say(conversation, 'we', { kind: 'wish-sorted', sorted })
+    // The drawing that begins again reads what they say of looks there, and not in the plan.
+    if (sorted.redraw && sorted.looks !== null) {
+      const { looks } = intakeOf(store, id)
+      const words = looks === null ? sorted.looks : `${looks}\n${sorted.looks}`
+      say(conversation, 'person', { kind: 'looks', words })
+    }
+    return sorted
+  }
+
+  return {
+    /** Whether their words at the mock-ups are still to be sorted. */
+    isToSort: ({ id, state }: Conversation): boolean =>
+      state === 'choosing' && askedOf(store, id)?.sorted === null,
+
+    /** What they ask for, sorted once; null when there is nothing to sort. `correction`: the plan page's, if one waits. */
+    async sorted(
+      conversation: Conversation,
+      correction: string | undefined,
+      sort: Sorting,
+    ): Promise<Wish | null> {
+      const plan = shownPlanOf(store, conversation.id)
+      if (plan === null) return null
+      if (conversation.state === 'choosing') return atTheMockups(conversation, plan, sort)
+      return correction === undefined
+        ? null
+        : onThePlan(conversation, plan, correction, sort)
+    },
+
+    /** A plan corrected from the mock-ups, that says what the last one did, is not kept: nothing has changed. */
+    isToKeep: ({ state }: Conversation, plan: Plan, before: Plan | undefined): boolean =>
+      state !== 'choosing' || before === undefined || isAltered(plan, before),
+
+    /** The plan is saved, or stays as it was: now what is to be drawn. */
+    seenTo(
+      conversation: Conversation,
+      token: string,
+      wish: Wish | null,
+      isPlanChanged: boolean,
+    ): void {
+      if (wish === null) return
+      if (conversation.state !== 'choosing') {
+        if (wish.redraw) drawings.again(conversation, token)
+        return
+      }
+      const { id } = conversation
+      const asked = askedOf(store, id)!
+      if (isPlanChanged) {
+        const drawing = store.drawing(id)
+        if (drawing !== undefined) store.keepDrawing({ ...drawing, planChanged: true })
+      }
+      const isDrawn = wish.redraw && drawn(conversation, token, asked)
+      say(conversation, 'we', {
+        ...{ kind: 'wish-done', did: isPlanChanged || isDrawn },
+        noneLeft: wish.redraw && !isDrawn,
+      })
+    },
+  }
+
+  /** Whether it is to be drawn: not when they have had as many as we draw. */
+  function drawn(
+    conversation: Conversation,
+    token: string,
+    { from, words }: Asked,
+  ): boolean {
+    try {
+      drawings.redraw(conversation, token, { from, words })
+      return true
+    } catch (error) {
+      if (error instanceof Refused && error.code === 'NO_REDRAWS') return false
+      throw error
+    }
+  }
+}

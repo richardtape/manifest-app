@@ -2,16 +2,44 @@ import type { Drawings } from '../draw/drawings.js'
 import { comingOf } from '../draw/left.js'
 import { redrawsLeft } from '../draw/money.js'
 import type { Conversation, Store } from '../store/db.js'
+import { keptAnswers, yesVersion } from './agreement.js'
+import { planOf } from './intake-state.js'
 import type { MockupPage, MockupsView } from './mockups-view.js'
+import { askedOf } from './wishes.js'
 
 const pageOf = ({ key, title, who }: MockupPage): MockupPage => ({ key, title, who })
+
+function changeOf(
+  store: Pick<Store, 'listMessages'>,
+  conversationId: string,
+): MockupsView['change'] {
+  const asked = askedOf(store, conversationId)
+  if (asked === null) return null
+  const { from, words, done, sorted } = asked
+  return {
+    ...{ from, words },
+    done: done === null ? null : { ...done, cannot: sorted?.cannot ?? [] },
+  }
+}
+
+function correctedOf(
+  store: Pick<Store, 'latestPlan' | 'listMessages'>,
+  conversationId: string,
+): MockupsView['corrected'] {
+  const latest = planOf(store, conversationId)
+  const yes = yesVersion(store, conversationId)
+  if (latest === null || yes === null || latest.version <= yes) return null
+  const { onlyYouKnow } = latest.plan
+  const answers = keptAnswers(store, conversationId, latest.plan)
+  return { asks: onlyYouKnow.filter(({ id }) => answers[id] === undefined) }
+}
 
 /**
  * A CONVERSATION'S MOCK-UPS, as the page is sent them; null for one that has none. Only what is named here goes out: a
  * drawing's row also has what it cost, what was lost, and where it is made.
  */
 export function mockupsOf(
-  store: Pick<Store, 'drawing' | 'mockups' | 'latestPlan'>,
+  store: Pick<Store, 'drawing' | 'mockups' | 'latestPlan' | 'listMessages'>,
   drawings: Pick<Drawings, 'draws' | 'howFar'>,
   conversation: Conversation,
 ): MockupsView | null {
@@ -39,6 +67,8 @@ export function mockupsOf(
     coming,
     drawing: drawings.howFar(id),
     redrawsLeft: redrawsLeft(drawing),
+    change: changeOf(store, id),
+    corrected: correctedOf(store, id),
     pick: pick !== null && isThere(pick.id) ? { id: pick.id, why: pick.why } : null,
     failure:
       failure === null

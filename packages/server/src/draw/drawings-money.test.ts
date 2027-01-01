@@ -346,15 +346,20 @@ it('a session with a gateway that is not ours, or no model that pi may use, is a
 })
 
 it('redraws that are left: two, less those drawn or under way', () => {
-  const of = (redraws: number, spent: number | null) =>
+  const of = (redraws: number, spent: number | null, lost = {}) =>
     redrawsLeft({
       redraws,
       agentSessions: { a: spent },
-      caps: { a: 8 },
+      ...{ caps: { a: 8 }, lost },
     } as unknown as Drawing)
   expect([of(0, 1), of(1, 1), of(2, 1), of(3, 1)]).toEqual([2, 1, 0, 0])
   // Not said is not spent: they may ask, and it waits until it is said.
   expect([of(0, null), of(0, 7.7), of(0, 7.8)]).toEqual([2, 2, 0])
+  // One that came to nothing was given back, but its id is used up, and there are nine.
+  const came = (n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`redraw-${i + 1}`, 'no']))
+  expect([of(0, 1, came(7)), of(0, 1, came(8)), of(1, 1, came(8))]).toEqual([2, 1, 0])
+  expect(of(0, 1, { one: 'no', two: 'no' })).toBe(2)
 })
 
 async function started(s: ReturnType<typeof drawingSetUp>, n: number): Promise<string> {

@@ -65,8 +65,12 @@ afterEach(() => {
 })
 
 /** What there is to press but for looking at a mock-up, and choosing it. */
+/** What is beside them, and leads nowhere on. */
+const NO_WAYS_ON = ['', 'Look closer', 'Choose this one', 'Change it']
 const waysOn = () =>
-  buttons().filter((one) => !['', 'Look closer', 'Choose this one'].includes(one ?? ''))
+  buttons().filter(
+    (one) => !NO_WAYS_ON.includes(one ?? '') && !one?.match(/^The (first|second|third)$/),
+  )
 const missing = new OurRefusal('TOKEN_MISSING', 409)
 
 describe('the box beside the plan', () => {

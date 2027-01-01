@@ -6,13 +6,14 @@ import type { ConversationState, Store } from '../store/db.js'
 import { agreementOf, toMockups } from './agreement.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
-import { planOf } from './intake-state.js'
-import type { Agreeing } from './plan.js'
+import { planOf, type Said } from './intake-state.js'
+import type { Planning } from './plan.js'
 import { mayAct, mayRead, reachable } from './sharing.js'
+import { wishIn } from './wishes.js'
 import type { Work } from './work.js'
 
 /**
- * THE MOCK-UPS, FROM THE PAGE: on to them, past them, on with them, and a page of one. What they are, and how far, is in the
+ * THE MOCK-UPS, FROM THE PAGE: on to them, past them, on with them, something to change in them, and a page of one. What they are, and how far, is in the
  * state frame (`mockups-state.ts`).
  * - **Yes to the plan commits nothing**: their answers are kept, and nothing is saved in the app until they choose.
  * - **Nothing here waits for a drawing.** One goes on beside the plan, and claims no conversation.
@@ -37,15 +38,15 @@ export function registerMockups(
     work,
     tokens,
     drawings,
-    agreeing,
+    planning,
   }: {
     config: Config
     store: Store
-    hub: Pick<Hub, 'busy'>
+    hub: Pick<Hub, 'working'>
     work: Work
     tokens: ConversationTokens
     drawings: Pick<Drawings, 'draws' | 'resume'>
-    agreeing: Agreeing
+    planning: Pick<Planning, 'agreeing' | 'changing'>
   },
 ): void {
   const check = guard(config)
@@ -89,7 +90,38 @@ export function registerMockups(
       // Not by `draws`: for those of a server in the other mode this is the only way on.
       if (store.drawing(conversation.id) === undefined)
         return refuse(reply, 409, 'CONVERSATION_STATE')
-      return agreeing(conversation, request.body, reply)
+      return planning.agreeing(conversation, request.body, reply)
+    },
+  )
+
+  /**
+   * Anything missing, or not quite right: their words, and the mock-up they mean. Taken at once; what comes of them is in
+   * the state frame (`MockupsView.change`), and a third that wants a drawing is told there that there is none to be had.
+   */
+  app.post<Of>(
+    '/api/conversations/:id/mockups/change',
+    invalid('CHANGE_INVALID'),
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      // From here on nothing is waited for: of two presses, the second finds the first at work.
+      const conversation = work.mine(request, reply, who, ['choosing'])
+      if (conversation === undefined) return reply
+      const { id } = conversation
+      if (!drawings.draws(conversation)) return refuse(reply, 409, 'CONVERSATION_STATE')
+      const latest = planOf(store, id)
+      if (latest === null) return refuse(reply, 409, 'PLAN_MISSING')
+      const wish = wishIn(request.body)
+      if (wish === undefined) return refuse(reply, 400, 'CHANGE_INVALID')
+      const { version, from, words } = wish
+      if (version !== latest.version) return refuse(reply, 409, 'PLAN_CHANGED')
+      if (!store.mockups(id).some((one) => one.id === from))
+        return refuse(reply, 409, 'MOCKUP_UNKNOWN')
+      const token = tokens.get(id)
+      if (token === undefined) return refuse(reply, 409, 'TOKEN_MISSING')
+      store.addMessage(id, 'person', { kind: 'wish', words, from } satisfies Said)
+      planning.changing(conversation, token)
+      return reply.code(202).send()
     },
   )
 
@@ -110,8 +142,8 @@ export function registerMockups(
         !BEFORE_THE_BUILD.has(state)
       )
         return refuse(reply, 409, 'CONVERSATION_STATE')
-      // The plan being written is no matter: the plan being saved, for the build, is.
-      if (hub.busy(id) && state !== 'planning')
+      // The plan being written, or corrected, is no matter: the plan being saved, for the build, is.
+      if (hub.working(id).some((one) => one.kind === 'step' && one.step === 'agreeing'))
         return refuse(reply, 409, 'CONVERSATION_BUSY')
       if (MAY_GO_ON.has(drawing.status)) {
         const token = tokens.get(id)

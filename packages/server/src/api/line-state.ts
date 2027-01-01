@@ -82,7 +82,7 @@ export function waitsOnPerson(
     case 'paused':
       return true
     case 'choosing':
-      // Busy: the plan is being saved, for the build.
+      // Busy: the plan is being saved for the build, or what they asked to change is being read.
       return !busy && !noMockup
     case 'planning':
       // No planner at work: a restart forgot it, and the page offers Carry on.

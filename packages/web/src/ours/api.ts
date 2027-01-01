@@ -263,6 +263,11 @@ export interface Ours {
   ): Promise<void>
   /** On with a drawing that was cut off, or that failed. TOKEN_MISSING when a restart forgot the token. */
   resumeMockups(id: string): Promise<void>
+  /** Something to change, in their words, in one of the mock-ups: read with the plan on screen, as `agree` is. */
+  changeMockup(
+    id: string,
+    wish: { version: number; from: string; words: string },
+  ): Promise<void>
   /** One page of a mock-up, whole: a stranger's HTML, to be shown in a sealed frame and nowhere else. */
   mockupPage(
     id: string,
@@ -490,6 +495,9 @@ export function createOurs(): Ours {
     },
     resumeMockups: async (id) => {
       await call('POST', at(id, '/mockups/resume'), {})
+    },
+    changeMockup: async (id, wish) => {
+      await call('POST', at(id, '/mockups/change'), wish)
     },
     mockupPage: async (id, { design, page, size }) => {
       const path = [design, page, size].map(encodeURIComponent).join('/')

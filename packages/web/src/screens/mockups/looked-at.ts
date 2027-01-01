@@ -8,18 +8,24 @@ export interface LookedAt {
   size: Size
   /** The id of what the focus goes back to: what they pressed, or the one they went on to. */
   from: string
+  /** We opened it for them: [Choose for me]. */
+  isPick?: boolean | undefined
 }
 
 /** What this step of the browser's history has open, in this conversation. Whatever else stands there is not ours. */
 function inHistory(conversationId: string): LookedAt | null {
   const its = (window.history.state as { mockup?: unknown } | null)?.mockup
   if (typeof its !== 'object' || its === null) return null
-  const { conversation, design, page, size, from } = its as Record<string, unknown>
+  const { conversation, design, page, size, from, isPick } = its as Record<
+    string,
+    unknown
+  >
   if (conversation !== conversationId || typeof design !== 'string') return null
   if (size !== 'laptop' && size !== 'phone') return null
   return {
     ...{ design, size, page: typeof page === 'string' ? page : undefined },
     from: typeof from === 'string' ? from : '',
+    isPick: isPick === true,
   }
 }
 

@@ -145,7 +145,7 @@ describe('as they come', () => {
       ...[true, true, true, false],
     ])
     expect([has('Drawing it with your change'), has(PLACE), has(TEN)]).toEqual([
-      ...[true, false, false],
+      ...[true, false, true],
     ])
     const again = { ...design('redraw-1'), from: 'one', words: 'w' }
     await s.state({ ...ALL, designs: [...ALL.designs, again] }, at)

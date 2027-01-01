@@ -224,6 +224,7 @@ function stage(
     showMockups: never,
     skipMockups: never,
     resumeMockups: never,
+    changeMockup: never,
     mockupPage: never,
     names: never,
     blueprint: never,

@@ -16,7 +16,8 @@ it('only what is named goes out: what a row has more, of a design or of its page
       ...{ failure: null, agentSessions: {}, caps: {}, ...more },
     }),
     mockups: () => [{ ...design, pages, ...more }],
-    latestPlan: () => null,
+    latestPlan: () => undefined,
+    listMessages: () => [],
   } as unknown as Parameters<typeof mockupsOf>[0]
   const sent = mockupsOf(store, { draws: () => true, howFar: () => [] }, {
     id: 'c-1',

@@ -29,6 +29,21 @@ export interface MockupsView {
    */
   drawing: { id: string; ready: number; of: number }[]
   redrawsLeft: number
+  /**
+   * What they last asked to change, and from which one. `done` null: we are at it, or it failed and their words are still to
+   * be sent again. `did`: something came of it. `noneLeft`: it wanted another drawing, and there is none to be had.
+   * `cannot`: what in it no app of ours can do, each as it ends a sentence of ours.
+   */
+  change: {
+    from: string
+    words: string
+    done: { did: boolean; noneLeft: boolean; cannot: string[] } | null
+  } | null
+  /**
+   * The plan was corrected from here, so that they have not read it on its own page: what it asks that they have not
+   * answered. Null while it is the one they said yes to.
+   */
+  corrected: { asks: { id: string; ask: string }[] } | null
   /** The one that we would pick, while it is ready or to come. `why` is a sentence to them. */
   pick: { id: string; why: string } | null
   /** For `failed`: the reference they may quote; and of a spent month, whose allowance it is and when it comes back. */

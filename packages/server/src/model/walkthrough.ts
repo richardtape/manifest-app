@@ -200,6 +200,18 @@ function plan(user: string): unknown {
   }
 }
 
+/** What they say of a mock-up, sorted by a word or two in it, so that each way it may go can be seen. A mock. */
+function wish(user: string): unknown {
+  const words = (user.split('What they say:\n').at(-1) ?? '').replace(/^> ?/gm, '').trim()
+  const none = { looks: null, does: null, cannot: [], redraw: false }
+  if (/\bcanvas\b/i.test(words)) return { ...none, cannot: ['send marks to Canvas'] }
+  const does = /\b(?:see|do|add|cancel|keep|who|students?)\b/i.test(words) ? words : null
+  if (does !== null) return { ...none, does, redraw: !/\bkeep\b/i.test(words) }
+  const isLooks =
+    /\b(?:colou?rs?|big|bigger|small|smaller|dark|darker|light|lighter|blue|green|red)\b/i
+  return isLooks.test(words) ? { ...none, looks: words, redraw: true } : none
+}
+
 /**
  * F4's CHANGE PLANNER, as mock mode plays it (Task 7): the agreement it was given, with what they
  * asked added to "What students see" and "What you see", titled by their words, and no new
@@ -375,6 +387,7 @@ export function walkthroughModel(): Model {
     naming,
     blueprint,
     plan,
+    wish,
     change,
     lead,
     cwl,

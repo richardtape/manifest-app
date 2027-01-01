@@ -1,6 +1,6 @@
 import type { MockupView } from '@manifest-app/server/progress'
 import { Button, SegmentedControl } from '@manifest-app/ui'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { words } from '../../words.js'
 import { ChooseThis } from './choose.js'
 import { frameName, SealedFrame } from './frame.js'
@@ -14,6 +14,9 @@ const SIZES: Size[] = ['laptop', 'phone']
 const pageOf = (design: MockupView, key: string | undefined) =>
   design.pages.find((page) => page.key === key) ?? frontOf(design.pages)
 
+/** The id of the name of the one that is open: where the focus goes as it opens. */
+export const CLOSER_NAME = 'mockup-closer'
+
 /** ONE MOCK-UP, AS LARGE AS THERE IS ROOM FOR: its pages by name, both sizes, and the others a press away. */
 export function Closer({
   pages,
@@ -23,8 +26,10 @@ export function Closer({
   isEarly,
   canChoose,
   disabled,
+  why,
   onLook,
   onBack,
+  children,
 }: {
   pages: Pages
   designs: MockupView[]
@@ -33,11 +38,16 @@ export function Closer({
   isEarly: boolean
   canChoose: boolean
   disabled: boolean
+  /** Why we would pick this one, when they asked us to; else null. */
+  why: string | null
   onLook: (at: LookedAt) => void
   onBack: () => void
+  /** Beside the page: what they would change. */
+  children?: ReactNode
 }) {
   const ids = useId()
-  const [name, label, panel] = [`${ids}-name`, `${ids}-label`, `${ids}-panel`]
+  const [label, panel, reason] = [`${ids}-label`, `${ids}-panel`, `${ids}-why`]
+  const name = CLOSER_NAME
   const heading = useRef<HTMLHeadingElement>(null)
   // What was pressed is gone with the page it stood on: the focus goes to what came.
   useEffect(() => heading.current?.focus(), [])
@@ -51,10 +61,22 @@ export function Closer({
       </div>
       <div className="closer__about">
         <div>
-          <h2 className="moment" id={name} ref={heading} tabIndex={-1}>
+          <h2
+            className="moment"
+            id={name}
+            ref={heading}
+            tabIndex={-1}
+            aria-describedby={why === null ? undefined : reason}
+          >
             {design.name}
           </h2>
           <p className="body-lead">{design.say}</p>
+          {why === null ? null : (
+            <p className="body-lead" id={reason}>
+              {w.wePick(why)}
+            </p>
+          )}
+          {design.old ? <p className="body mockup__old">{w.old}</p> : null}
         </div>
         {canChoose ? (
           <div className="mockup__actions">
@@ -94,28 +116,31 @@ export function Closer({
               onChange={(size) => onLook({ ...at, size: size as Size })}
             />
           </div>
-          <div
-            id={panel}
-            role="tabpanel"
-            aria-label={page.title}
-            className="closer__panel"
-          >
-            {/*
-             * OURS, AND OUTSIDE THE FRAME, so no page can hide it or pass for us. It stays in sight as the page is
-             * scrolled (app.css): a mock-up must never be taken for an app that is broken.
-             */}
-            <div className="closer__label" id={label}>
-              <p>
-                <strong>{w.label.mockUp}</strong> {w.label.still} {askOf(page)}
-              </p>
-              {/* Nobody adds what stands before signing in: it is ours to write. */}
-              {page.key === 'welcome' ? null : <p>{w.label.from}</p>}
-            </div>
-            <div className={`closer__frame closer__frame--${at.size}`}>
-              <Page
-                key={keyOf({ design, page, size: at.size })}
-                {...{ pages, design, page, size: at.size, label }}
-              />
+          <div className={children ? 'closer__beside' : undefined}>
+            {children}
+            <div
+              id={panel}
+              role="tabpanel"
+              aria-label={page.title}
+              className="closer__panel"
+            >
+              {/*
+               * OURS, AND OUTSIDE THE FRAME, so no page can hide it or pass for us. It stays in sight as the page is
+               * scrolled (app.css): a mock-up must never be taken for an app that is broken.
+               */}
+              <div className="closer__label" id={label}>
+                <p>
+                  <strong>{w.label.mockUp}</strong> {w.label.still} {askOf(page)}
+                </p>
+                {/* Nobody adds what stands before signing in: it is ours to write. */}
+                {page.key === 'welcome' ? null : <p>{w.label.from}</p>}
+              </div>
+              <div className={`closer__frame closer__frame--${at.size}`}>
+                <Page
+                  key={keyOf({ design, page, size: at.size })}
+                  {...{ pages, design, page, size: at.size, label }}
+                />
+              </div>
             </div>
           </div>
         </>

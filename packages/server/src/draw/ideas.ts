@@ -103,7 +103,7 @@ const TAKEN = 'name: another design has it already'
  * What a person reads, or why they may not. Its length comes first: a pattern may take seconds over a long one, and our
  * server with it. `wordsRefused` alone would quote a model's name as it was written.
  */
-function readRefused(said: string, most: number): string | null {
+export function readRefused(said: string, most: number): string | null {
   if (said.length > most) return `say it in fewer words: at most ${most} characters`
   if (LINE_END.test(said)) return 'say it in one line of plain text'
   if (UNSEEN.test(said.replace(HONEST, '')))

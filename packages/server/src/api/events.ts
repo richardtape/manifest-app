@@ -102,8 +102,12 @@ export function createHub(): Hub {
         if (now.size === 0) working.delete(conversationId)
         else working.set(conversationId, now)
       }
-      // A plan's wait ends with its planning (Stop set it aside): no step says so.
-      if (frame.kind === 'state' && frame.conversation.state !== 'planning') {
+      // A plan's wait ends with its planning (Stop set it aside), or with the mock-ups it is corrected from: no step says so.
+      if (
+        frame.kind === 'state' &&
+        frame.conversation.state !== 'planning' &&
+        frame.conversation.state !== 'choosing'
+      ) {
         const now = working.get(conversationId)
         for (const [step, one] of now ?? [])
           if (one.kind === 'step' && one.state === 'waiting') now?.delete(step)

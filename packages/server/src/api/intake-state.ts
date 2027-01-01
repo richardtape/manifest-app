@@ -3,6 +3,7 @@ import { Plan } from '../agents/plan.js'
 import type { Named } from '../agents/naming.js'
 import { applyEdits, type Edits, type Story } from '../agents/stories.js'
 import type { Asked, Understood } from '../agents/understanding.js'
+import type { Wish } from '../agents/wish.js'
 import type { Sent } from '../platform/authoring.js'
 import type { Made } from '../platform/project.js'
 import type { Store } from '../store/db.js'
@@ -55,6 +56,12 @@ export type Said =
       version: number
       answers: { id: string; ask: string; answer: string }[]
     }
+  /** What they ask to change at the mock-ups, and from which of them (`api/wishes.ts`). */
+  | { kind: 'wish'; words: string; from: string }
+  /** The same, or a correction on the plan's own page, as we sorted it. */
+  | { kind: 'wish-sorted'; sorted: Wish }
+  /** A wish, seen to. `did`: something came of it. `noneLeft`: it wanted another drawing, and there is none to be had. */
+  | { kind: 'wish-done'; did: boolean; noneLeft: boolean }
   /**
    * The plan agreed, with their answers, the commit that put it in the app, and every
    * `createCommit` made on the way, as it was sent (Tasks 9 and 10).
@@ -234,7 +241,7 @@ export const agreedList = (intake: Pick<Intake, 'stories'>): Story[] | null =>
  * parses is no plan, never a crash.
  */
 export function planOf(
-  store: Store,
+  store: Pick<Store, 'latestPlan'>,
   conversationId: string,
 ): { version: number; plan: Plan; smaller: boolean } | null {
   const latest = store.latestPlan(conversationId)

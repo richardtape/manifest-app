@@ -765,6 +765,10 @@ s.stories__text {
   margin-top: auto;
   padding-top: var(--space-3);
 }
+.mockup__old {
+  margin: 0;
+  color: var(--ink-secondary);
+}
 .mockup__early {
   flex-basis: 100%;
   margin: 0;
@@ -823,6 +827,68 @@ s.stories__text {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-5);
+}
+/* SOMETHING TO CHANGE, in both views. */
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 760px;
+  padding: var(--space-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  overflow-wrap: anywhere;
+}
+.change p {
+  margin: 0;
+}
+.change__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.corrected {
+  max-width: 760px;
+}
+/* What is said there is heard as it comes, so its place is always there: empty, it takes no room. */
+.mockups > [role='status']:empty {
+  margin-top: calc(-1 * var(--space-5));
+}
+.change > [role='status']:empty {
+  margin-top: calc(-1 * var(--space-4));
+}
+/* It stands beside the page where there is room, and stays in sight as that is scrolled; else before it. */
+.closer__beside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.closer__panel {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .closer__beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+  .closer__beside > .closer__panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .closer__beside > .change {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100vh - var(--space-6));
+    overflow-y: auto;
+  }
 }
 /* OUR LABEL STAYS IN SIGHT as the page is scrolled: a mock-up must never be taken for an app that is broken. */
 .closer__label {

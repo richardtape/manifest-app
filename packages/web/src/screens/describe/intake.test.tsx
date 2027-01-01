@@ -289,6 +289,7 @@ function stage(
     showMockups: () => new Promise<never>(() => undefined),
     skipMockups: () => new Promise<never>(() => undefined),
     resumeMockups: () => new Promise<never>(() => undefined),
+    changeMockup: () => new Promise<never>(() => undefined),
     mockupPage: () => new Promise<never>(() => undefined),
     blueprint: record('blueprint') as Ours['blueprint'],
     handProject: record('handProject') as Ours['handProject'],

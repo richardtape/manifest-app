@@ -284,6 +284,13 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
       '/api/conversations/c-1/mockups/resume',
       {},
     ],
+    [
+      'changeMockup',
+      (o: ReturnType<typeof createOurs>) =>
+        o.changeMockup('c-1', { version: 2, from: 'one', words: 'Blue' }),
+      '/api/conversations/c-1/mockups/change',
+      { version: 2, from: 'one', words: 'Blue' },
+    ],
     // F3 Task 11: moment 6's four, as api/build.ts reads them.
     [
       'build (Carry on, Try again)',

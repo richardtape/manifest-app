@@ -426,6 +426,8 @@ export type StepKey =
   | 'writing'
   /** The plan agreed, and committed as docs/plan.md. */
   | 'agreeing'
+  /** What they ask to change at the mock-ups, read before anything is done about it. */
+  | 'sorting'
   /** F3: the round's steps travel whole in `RoundView`, never as step frames. */
   | BuildStep
 
