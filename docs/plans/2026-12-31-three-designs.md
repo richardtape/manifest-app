@@ -50,6 +50,8 @@ The spec's words are approved. These are new, and each is where it is first need
 | A redraw that came to nothing | *We couldn't draw that one. It doesn't count as one of your changes.* |
 | A correction that altered only the plan's detail or what we assumed | *We've changed the details of your plan.* |
 | A change asked in a second window, while the first one's is under way | *We're already working on a change from another window. Send this one when it's done.* (approved 2026-12-31) |
+| Another window changed the plan as they press [Choose this one] | *Your plan changed in another window, so we haven't started building. Read it, then choose again.* (approved 2027-01-01) |
+| On the building page, for a colleague | *The mock-up they chose* (approved 2027-01-01) |
 
 The last nine rows: approved by Rich, 2026-12-31, the first five of them on the running screens.
 
