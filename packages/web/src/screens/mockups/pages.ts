@@ -23,7 +23,7 @@ export function usePages(ours: Ours, conversationId: string, expire: () => void)
   useEffect(() => void (signedOut.current = expire))
   const [pages] = useState<Pages>(() => {
     const kept = new Map<string, Promise<string>>()
-    return (of) => {
+    return (of: PageOf) => {
       const key = keyOf(of)
       const there = kept.get(key)
       if (there !== undefined) return there
