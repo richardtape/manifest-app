@@ -4,7 +4,7 @@ import { packed, type Wish } from '../store/drawings.js'
 import type { DrawDeps } from './deps.js'
 import type { DrawEvents, Drawn } from './drawer.js'
 import { comingOf, loseOf } from './left.js'
-import type { Draw, Live } from './live.js'
+import { remember, type Draw, type Live } from './live.js'
 
 /** What the course of a drawing (course.ts) knows, and its hearing asks. */
 export interface Hearing {
@@ -26,8 +26,8 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
     planVersion: number | null,
     wish: Wish | null,
   ) {
-    /** The designs that were looked at in this `draw`. */
-    const looked = new Set<string>()
+    /** The designs that were looked at in this `draw`; true: its room was empty, where something had counted before. */
+    const looked = new Map<string, boolean>()
     const counts = () => !draw.over && !live.isAnew && !isOver(live)
     /** Packed first, which takes a while: in that time it may have been stopped, or begun again. Told once it is kept. */
     async function keep(design: Drawn) {
@@ -64,7 +64,11 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
       stopped: () => !counts(),
       ideas(ideas) {
         if (!counts()) return
-        change(live.id, (drawing) => void (drawing.ideas = ideas))
+        change(live.id, (drawing) => {
+          drawing.ideas = ideas
+          // They are kept here, whatever becomes of the room: each design's count begins again.
+          drawing.goes = {}
+        })
         changed(live.id)
       },
       session(id, session) {
@@ -85,13 +89,20 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
       },
       sign(id, sign) {
         if (!counts()) return
-        const last = live.signs.get(id)
-        const isAnother = last !== undefined && sign !== null && sign !== last
-        if (looked.has(id)) return void (isAnother && draw.moved.add(id))
-        looked.add(id)
-        live.signs.set(id, sign)
+        const seen = live.signs.get(id)
+        // Only what its files have never been: not what is made again in another room, nor what goes to and fro.
+        const isNew = seen !== undefined && sign !== null && !seen.has(sign)
+        const isEmptied = looked.get(id)
+        if (isEmptied !== undefined) {
+          // In a room that was empty again it is done over, and may be lost again: it counts once it still stands.
+          if (isNew && !isEmptied)
+            draw.moved.set(id, [...(draw.moved.get(id) ?? []), sign])
+          return
+        }
+        looked.set(id, sign === null && seen !== undefined && seen.size > 0)
+        remember(live, id, sign === null ? [] : [sign])
         // The last asking ended before anybody could look; but the room stands, and so does what was done in it.
-        if (isAnother) change(live.id, ({ goes }) => void delete goes[id])
+        if (isNew) change(live.id, ({ goes }) => void delete goes[id])
       },
       stuck(many) {
         if (counts()) change(live.id, (drawing) => void (drawing.stuck += many))

@@ -3,9 +3,17 @@ import { RoomWait } from '../builders/rooms.js'
 import { ModelError } from '../model/client.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { dumpAll } from '../store/testing.js'
-import { all, drawingSetUp, TOKEN, type Here, type Script } from './drawings.testing.js'
+import {
+  all,
+  drawingSetUp,
+  IDEAS,
+  TOKEN,
+  type Here,
+  type Script,
+} from './drawings.testing.js'
+import { remember } from './live.js'
 
-/** STUCK IS TOLD FROM SLOW BY A SIGN: whether anything of a design is another in its room than when it was last asked for. */
+/** STUCK IS TOLD FROM SLOW BY A SIGN: whether the files of a design are as they never were before. */
 afterEach(() => void vi.restoreAllMocks())
 const THREE = ['one', 'two', 'three']
 const away = () => new ModelError('MODEL_UNREACHABLE', null)
@@ -152,6 +160,70 @@ describe('a design’s count of goings-on', () => {
     expect([s.status(), s.draws.length]).toEqual(['failed', 4])
   })
 
+  it.each<[string, (n: number) => [string | null, string], () => Error, number]>([
+    ['to and fro between two', (n) => (n % 2 ? ['b', 'a'] : ['a', 'b']), away, 6],
+    ['the same again in each new room', () => [null, 'a'], away, 5],
+    ['another each time, in a room that is empty again', (n) => [null, `${n}`], away, 5],
+    [
+      'the same again, in a room that is lost every second time',
+      (n) => (n % 2 ? [null, 'a'] : ['a', 'a']),
+      platformAway,
+      5,
+    ],
+  ])('its files go %s: that is no getting on', async (_, files, what, asked) => {
+    const s = drawingSetUp({
+      costs: Array(40).fill(0.1),
+      script(here) {
+        here.pays()
+        const [before, after] = files(here.n)
+        for (const id of THREE) here.on.sign(id, here.n === 1 ? null : before)
+        for (const id of THREE) here.on.sign(id, after)
+        if (here.n < 30) throw what()
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.status(), s.draws.length]).toEqual(['failed', asked])
+  })
+
+  it('the ideas that come at the last asking are a getting on: the three are drawn', async () => {
+    const s = drawingSetUp({
+      script(here) {
+        here.pays()
+        if (here.n === 4) here.on.ideas(IDEAS)
+        if (here.n < 7) throw away()
+        here.draws()
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.status(), s.drawn(), s.row().lost]).toEqual(['done', THREE, {}])
+  })
+
+  it('once the last is given up nothing is waited for, nor said to be', async () => {
+    const againMs = [5]
+    const said: (string | undefined)[] = []
+    const s = drawingSetUp({
+      waits: { againMs },
+      script(here) {
+        here.pays()
+        if (here.n === 4) {
+          said.length = 0
+          againMs[0] = 60_000
+        }
+        throw away()
+      },
+    })
+    const keep = s.store.keepDrawing
+    s.store.keepDrawing = (drawing) => {
+      said.push(drawing.status)
+      keep(drawing)
+    }
+    s.start()
+    await s.over()
+    expect([s.draws.length, new Set(said)]).toEqual([4, new Set(['drawing', 'failed'])])
+  })
+
   it('a redraw has its own', async () => {
     const at = room()
     const script: Script = (here) => {
@@ -204,4 +276,11 @@ it('the commands that were stuck are counted in our records, over every asking',
   expect(s.row().stuck).toBe(0)
   await s.over()
   expect(s.row().stuck).toBe(1 + 2 + 3 + 1)
+})
+
+it('of the words of a design’s files the last are kept, and no more', () => {
+  const live = { signs: new Map<string, Set<string>>() }
+  for (let n = 0; n < 1_000; n += 1) remember(live, 'one', [`${n}`])
+  const kept = [...live.signs.get('one')!]
+  expect([kept.length, kept.at(-1)]).toEqual([200, '999'])
 })

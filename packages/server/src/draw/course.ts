@@ -7,7 +7,7 @@ import type { DrawDeps } from './deps.js'
 import type { DrawOrders } from './drawer.js'
 import { drawingHeard } from './heard.js'
 import { leftOf, loseOf, loseWish, nextJob, type Job } from './left.js'
-import { pause, type Draw, type Live } from './live.js'
+import { pause, remember, type Draw, type Live } from './live.js'
 import { drawingMoney, type NoMoney } from './money.js'
 import { briefOf, componentsOf } from './orders.js'
 import { whatNext, type Next } from './what-next.js'
@@ -15,8 +15,9 @@ import { whatNext, type Next } from './what-next.js'
 /**
  * HOW OFTEN A DESIGN IS ASKED FOR AGAIN BY US, when what was paid for came to nothing: so often in a row, and it will not
  * come. The drawer goes on with each three times by itself, and counts from none at every `draw`.
- * - **Stuck is told from slow by a sign**: once anything of a design is another in its room, the count begins again, however
- *   often our models or the platform went away. One that never gets on ends here, and before the 8 USD do.
+ * - **Stuck is told from slow by a sign**: once the files of a design are as they never were before, its count begins again,
+ *   however often our models or the platform went away; and every count does as the ideas come. One that only does the same
+ *   over, or that begins in an empty room each time, ends here, and before the 8 USD do.
  * - Not counted: a wait before anything was paid for; a restart of ours, another token, a session at its end, or the money.
  */
 const MOST_GOES = 4
@@ -145,7 +146,7 @@ export function drawingCourse(deps: DrawDeps) {
   /**
    * What was paid for came to nothing: for each that is still to come and has not got on, once more. `isRoomLost`: it may
    * be, and all that was done in it. Then each is counted; if it stands after all, that is seen as it is next asked for
-   * (heard.ts), and the count begins again there.
+   * (heard.ts), and the count begins again there. Answers whether anything is left to draw.
    */
   function count(
     live: Live,
@@ -153,14 +154,19 @@ export function drawingCourse(deps: DrawDeps) {
     { moved }: Draw,
     { code }: Next,
     isRoomLost = false,
-  ) {
+  ): boolean {
     const drawing = store.drawing(live.id)
     const left = drawing === undefined ? [] : (nextJob(store, drawing)?.ids ?? [])
     const still = ids.filter((id) => left.includes(id))
     change(live.id, ({ goes }) => {
-      for (const id of still)
-        if (isRoomLost || !moved.has(id)) goes[id] = (goes[id] ?? 0) + 1
-        else delete goes[id]
+      for (const id of still) {
+        const words = moved.get(id)
+        if (isRoomLost || words === undefined) goes[id] = (goes[id] ?? 0) + 1
+        else {
+          remember(live, id, words)
+          delete goes[id]
+        }
+      }
     })
     for (const id of still)
       if ((store.drawing(live.id)?.goes[id] ?? 0) >= MOST_GOES)
@@ -169,6 +175,8 @@ export function drawingCourse(deps: DrawDeps) {
           id,
           `we had asked for it ${MOST_GOES} times, the last ended by ${code}`,
         )
+    const after = store.drawing(live.id)
+    return after !== undefined && nextJob(store, after) !== null
   }
 
   /** How long until the next asking, by what is waited for. A place in the line is soon lost, so it is counted from the last. */
@@ -191,7 +199,8 @@ export function drawingCourse(deps: DrawDeps) {
     switch (next.kind) {
       case 'wait': {
         // The room, or the platform, went with a design half drawn: that may be the design's doing.
-        if (draw.paid) count(live, job, draw, next, next.on !== 'model')
+        // And when that was the last of them, there is nothing to wait for.
+        if (draw.paid && !count(live, job, draw, next, next.on !== 'model')) return null
         const wait = {
           on: next.on,
           tries: live.wait?.on === next.on ? live.wait.tries + 1 : 1,
@@ -202,18 +211,15 @@ export function drawingCourse(deps: DrawDeps) {
         return null
       }
       case 'again':
-        count(live, job, draw, next)
-        await pause(live, waitFor(1, waits.soonMs))
+        if (count(live, job, draw, next)) await pause(live, waitFor(1, waits.soonMs))
         return null
       case 'session':
         if (live.renewed) return failed
         live.renewed = true
         // `money.session` ends it, and begins another.
         live.session = null
-        if (draw.paid) {
-          count(live, job, draw, next)
+        if (draw.paid && count(live, job, draw, next))
           await pause(live, waitFor(1, waits.soonMs))
-        }
         return null
       case 'room':
         count(live, job, draw, next, true)
@@ -246,7 +252,7 @@ export function drawingCourse(deps: DrawDeps) {
       }
       const job = nextJob(store, store.drawing(live.id)!)
       if (job === null) return { kind: 'done' }
-      const draw: Draw = { over: false, paid: false, moved: new Set(), keeping: [] }
+      const draw: Draw = { over: false, paid: false, moved: new Map(), keeping: [] }
       let none: NoMoney | null = null
       let next: Next | null = null
       try {

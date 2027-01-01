@@ -260,6 +260,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       if (isActive && live !== undefined && !live.settled) {
         live.isAnew = true
         live.written.clear()
+        live.signs.clear()
         wake(live)
         changed(id)
       } else goOn(conversation, token, true)

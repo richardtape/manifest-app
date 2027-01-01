@@ -8,8 +8,8 @@ export interface Draw {
   over: boolean
   /** A model began to answer in it, so it is paid for. */
   paid: boolean
-  /** The designs that have got on in it: something of each is another in the room than when it was asked for. */
-  moved: Set<string>
+  /** The designs that have got on in it, each with the words of its files that had never been heard (`Live.signs`). */
+  moved: Map<string, string[]>
   /** Its designs that are being packed, and then kept: it is not over before they are. */
   keeping: Promise<void>[]
 }
@@ -39,8 +39,8 @@ export interface Live {
   from: { wish: string; designs: NonNullable<DrawOrders['from']>['designs'] } | null
   /** How many pages of each design there are in its room, as last told: for the page alone, and in no table. */
   written: Map<string, { ready: number; of: number }>
-  /** What stood of each design in its room as it was last asked for: a stranger's word, compared and nothing else. */
-  signs: Map<string, string | null>
+  /** The words heard of each design's files that have counted: a stranger's, compared and nothing else (`remember`). */
+  signs: Map<string, Set<string>>
   /** They stopped it. Nothing more is drawn, and its room goes. */
   stopped: boolean
   /** Our server stops: it is left as it is, for the next start to find. */
@@ -62,6 +62,16 @@ export interface Live {
   gone: Promise<void>
   /** Once all of it is over. Never rejects. */
   over: Promise<void>
+}
+
+/** So many words of one design are kept: a few come with each asking, and a design has some dozen askings at most. */
+const MOST_SIGNS = 200
+/** These have counted, and count no second time. The oldest go first. */
+export function remember({ signs }: Pick<Live, 'signs'>, id: string, words: string[]) {
+  const seen = signs.get(id) ?? new Set()
+  signs.set(id, seen)
+  for (const word of words) seen.add(word)
+  for (const word of [...seen].slice(0, -MOST_SIGNS)) seen.delete(word)
 }
 
 export const wake = (live: Live) => {
