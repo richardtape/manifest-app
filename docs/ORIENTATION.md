@@ -713,7 +713,8 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       serve a state they have no page for, and cannot delete an app that has mock-ups. So **to go back from version 18
       to 17**, stop our server first. Then either put back the copy made before, in place of all there is (`app.sqlite`,
       and its `-wal` and `-shm`: take away one that the copy has not; what was made since is lost); or keep the data and,
-      after a copy of those files, run this with `sqlite3 -bail packages/server/.data/app.sqlite`, as tried on 2027-01-01:
+      after a copy of those files, put this in a file and run `sqlite3 -bail packages/server/.data/app.sqlite < that-file`, as tried on 2027-01-01
+      (`-bail` stops at a mistake only when it reads a file):
 
       ```sql
       pragma foreign_keys = on;
