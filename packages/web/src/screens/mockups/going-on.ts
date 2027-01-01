@@ -38,7 +38,8 @@ const NO_PROBLEM = new Set(['CONVERSATION_STATE', 'CONVERSATION_BUSY', 'NOT_FOUN
 /** How often a page asks by itself with nothing drawn in between, and how long it waits before each but the first. */
 const MOST = 3
 const AGAIN_MS = 2_000
-const BEFORE_THE_BUILD = ['making', 'planning', 'plan-ready', 'choosing']
+/** A copy of our server's (progress.ts), which this page imports for its types only: held equal by going-on.test.ts. */
+export const BEFORE_THE_BUILD = ['making', 'planning', 'plan-ready', 'choosing']
 
 export interface GoingOn {
   /** We could not go on by ourselves: the reference of why. */

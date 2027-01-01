@@ -40,6 +40,14 @@ export const WAITS_ON_OTHERS = {
 
 export type { MockupPage, MockupsView, MockupView } from './mockups-view.js'
 
+/**
+ * WHERE AN APP MAY HAVE ITS MOCK-UPS DRAWN: from the tie until they have chosen. Our server reads it here; the page keeps
+ * its own copy, held equal by a test of its own.
+ */
+export const BEFORE_THE_BUILD = [
+  ...(['making', 'planning', 'plan-ready', 'choosing'] as const),
+] satisfies ConversationState[]
+
 export type ConversationState =
   | 'describing'
   | 'questions'

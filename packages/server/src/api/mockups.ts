@@ -2,12 +2,13 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Config } from '../config.js'
 import type { Drawings } from '../draw/drawings.js'
 import type { ConversationTokens } from '../platform/project.js'
-import type { ConversationState, Store } from '../store/db.js'
+import type { Store } from '../store/db.js'
 import { agreementOf, choiceOf, toMockups } from './agreement.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
 import { planOf, type Said } from './intake-state.js'
 import type { Planning } from './plan.js'
+import { BEFORE_THE_BUILD } from './progress.js'
 import { mayAct, mayRead, reachable } from './sharing.js'
 import { sortedAlready, wishIn } from './wishes.js'
 import type { Work } from './work.js'
@@ -22,10 +23,6 @@ import type { Work } from './work.js'
 const refuse = (reply: FastifyReply, status: number, code: string) =>
   reply.code(status).send({ error: { code } })
 
-/** Where there are mock-ups to go on with: until they have chosen. */
-const BEFORE_THE_BUILD = new Set<ConversationState>([
-  ...(['making', 'planning', 'plan-ready', 'choosing'] as const),
-])
 /** What waits for somebody to bring a token, or to ask again. In any other a drawing is under way, or done. */
 const MAY_GO_ON = new Set(['interrupted', 'failed', 'stopped'])
 
@@ -177,7 +174,7 @@ export function registerMockups(
       if (
         drawing === undefined ||
         !drawings.draws(conversation) ||
-        !BEFORE_THE_BUILD.has(state)
+        !BEFORE_THE_BUILD.some((one) => one === state)
       )
         return refuse(reply, 409, 'CONVERSATION_STATE')
       // The plan being written, or corrected, is no matter: the plan being saved, for the build, is.

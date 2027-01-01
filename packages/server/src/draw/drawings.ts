@@ -1,5 +1,6 @@
 import { Refused } from '../api/work.js'
 import { pieceOf } from '../api/piece-state.js'
+import { BEFORE_THE_BUILD } from '../api/progress.js'
 import type { Conversation, ConversationState } from '../store/db.js'
 import type { Drawing } from '../store/drawings.js'
 import { cameTo } from './came-to.js'
@@ -73,12 +74,8 @@ export interface Drawings {
   close(): Promise<void>
 }
 
-/** Where a conversation may have its mock-ups drawn: from the tie to its choice. */
-const DRAWS_IN: ReadonlySet<ConversationState> = new Set([
-  ...(['making', 'planning', 'plan-ready', 'choosing'] as const),
-])
 const isOpen = (state: ConversationState | undefined) =>
-  state !== undefined && DRAWS_IN.has(state)
+  BEFORE_THE_BUILD.some((one) => one === state)
 /** Where something is at it, or would be had our server not begun again. */
 const UNDER_WAY = ['drawing', 'line', 'away'] as const
 const isUnderWay = ({ status }: Drawing) => UNDER_WAY.some((one) => one === status)
