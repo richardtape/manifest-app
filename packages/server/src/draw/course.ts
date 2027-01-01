@@ -18,8 +18,9 @@ import { whatNext, type Next } from './what-next.js'
  * - **Stuck is told from slow by a sign**: once the files of a design are as they never were before, its count begins again,
  *   however often our models or the platform went away; and every count does as the ideas come. One that only does the same
  *   over, or that begins in an empty room each time, ends here, and before the 8 USD do.
- * - Not counted: a wait before anything was paid for; the first time in a row that a small program of ours gave no answer;
- *   a restart of ours, another token, a session at its end, or the money.
+ * - Not counted: a wait before anything was paid for, but for the next; the first time in a row that a small program of ours
+ *   gave no answer; a restart of ours, another token, a session at its end, or the money.
+ * - Every second time in a row that one gave none is counted, paid for or not: npm's too, as our components are installed.
  */
 const MOST_GOES = 4
 /** So many rounds in a row in which a small program of ours gave no answer: its room is then given up, and it is counted. */

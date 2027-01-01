@@ -102,7 +102,9 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
         looked.set(id, sign === null && seen !== undefined && seen.size > 0)
         remember(live, id, sign === null ? [] : [sign])
         // The last asking ended before anybody could look; but the room stands, and so does what was done in it.
-        if (isNew) change(live.id, ({ goes }) => void delete goes[id])
+        // Not after one in which nobody could read them: that they are there is no answer yet, and each room has others.
+        if (isNew && live.silent === 0)
+          change(live.id, ({ goes }) => void delete goes[id])
       },
       stuck(many) {
         if (counts()) change(live.id, (drawing) => void (drawing.stuck += many))

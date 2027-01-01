@@ -307,7 +307,9 @@ describe('a redraw that is an exact copy', () => {
       await pi.ended
     })
     const first = room.draw({ from })
-    await expect.poll(() => room.has('/workspace/redraw-1/style.css')).toBe(true)
+    await expect
+      .poll(() => room.has('/workspace/redraw-1/style.css'), { timeout: 10_000 })
+      .toBe(true)
     room.wants.stop = true
     await first
     room.wants.stop = false

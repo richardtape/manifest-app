@@ -282,6 +282,60 @@ describe('rounds with no answer', () => {
     })
   })
 
+  it('nor is it a getting on that pi wrote other files in each new room, which nobody could read: 8 rounds, 4 paid for', async () => {
+    let [files, paid] = ['', 0]
+    const s = drawingSetUp({
+      costs: Array(40).fill(0.1),
+      // In the order of drawer.ts: what there is, pi when it has no conversation there, what there is then, and the reading.
+      script(here) {
+        if (here.n === 1) here.draws('one', 'two')
+        if (here.n === 40) return
+        const isNew = here.orders.sessions['three'] === undefined
+        here.on.sign('three', isNew ? null : files)
+        if (isNew) {
+          here.pays()
+          paid += 1
+          here.on.session('three', `pi-${here.n}`)
+          files = `the files of ${here.n}`
+          here.on.sign('three', files)
+        }
+        throw new Unanswered()
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.draws.length, paid, s.drawn()]).toEqual([8, 4, ['one', 'two']])
+    expect(Object.keys(s.row().lost)).toEqual(['three'])
+  })
+
+  it('and so it is with the drawer itself', async () => {
+    const room = await drawingRoom(
+      (pi) => {
+        draws(pi)
+        // Other words each time, as a real pi has.
+        if (pi.design === 'three') pi.write('/workspace/three/style.css', `${pi.again}`)
+      },
+      { stepMs: 250 },
+    )
+    room.silent.others.set('read-out.mjs /workspace/three', ALWAYS)
+    const s = drawingSetUp({
+      script: ({ n, orders, on }) =>
+        n > 12
+          ? undefined
+          : room.drawer.draw({ ...orders, rooms: room.orders().rooms }, on),
+      rooms: (real) => ({
+        async remove(...given) {
+          await room.remove()
+          return real.remove(...given)
+        },
+      }),
+    })
+    s.start()
+    await vi.waitFor(() => expect(s.status()).toBe('done'), 60_000)
+    expect([s.draws.length, room.of('three').length]).toEqual([8, 4])
+    expect([s.drawn(), Object.keys(s.row().lost)]).toEqual([['one', 'two'], ['three']])
+  }, 70_000)
+
   it('and with none drawn it has failed, which may be tried again', async () => {
     const s = drawingSetUp({ costs: Array(40).fill(0.1), script: silent })
     s.start()
