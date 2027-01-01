@@ -2124,6 +2124,22 @@ from the control plane's log.*
 - **Why it matters:** little: nobody can use them. Whoever checks a deletion would take them for left behind.
 - **Asked:** a sentence in the guide.
 
+### FE-69 — After a restart of ours nobody can end the sessions we had: a token ends only what it started itself
+
+*Found 2026-12-31 by reading, in the review of how mock-ups are drawn. Not tried on 7100.*
+
+- **Screen and moment:** none is shown. Our server begins again while mock-ups are drawn; their page mints another token, and the
+  work goes on.
+- **What we call:** `endAgentSession`, with the new token, for the session that the old token started.
+- **What is wrong:** `403 FORBIDDEN`. The old token was in our memory alone and is gone, though both are of the same person, on the
+  same app. A room may be removed in the same case: there a token may act on those of the person it acts for.
+- **Cause, by reading:** `packages/control-plane/src/api/routes/agents.ts`, `requestedByToken !== actor.tokenId`; for rooms,
+  `removeAgentRoom`'s description in `rooms.ts`.
+- **Why it matters:** little. Nobody has the key any more, but it stays good until its time, up to 4 hours, where it should be
+  revoked at once.
+- **Meanwhile:** we try once, and leave it to end at its time. What it spent is read from the list, and counts.
+- **Asked:** a token may end any session of the person it acts for, on its project, as it may a room. Additive.
+
 ## Not a gap: decisions that are Rich's
 
 - **The building agent's model on the laptop is `qwen3.5:4b`**, a 4B-parameter model ✓ (`infra/models.txt`;
