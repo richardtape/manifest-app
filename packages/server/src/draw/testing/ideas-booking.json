@@ -1,0 +1,61 @@
+{
+  "pages": [
+    {
+      "file": "front.html",
+      "title": "The front page",
+      "for": "everybody"
+    },
+    {
+      "file": "student.html",
+      "title": "Book gear and see what’s due",
+      "for": "students"
+    },
+    {
+      "file": "instructor.html",
+      "title": "Run the equipment room",
+      "for": "instructor"
+    }
+  ],
+  "considered": [
+    "Cross gear rows with date columns; pick open days on the row for the item you want.",
+    "Open a camera, sound or lighting tray on an equipment wall, then pick a piece of gear from its slot.",
+    "Fill a blank loan slip to book gear, or flip to an existing slip to check what’s due.",
+    "Start with your shoot dates, then turn through the gear that’s free for the whole shoot.",
+    "Climb a next-free ladder from gear ready today to gear due back later; open an item at the date it frees up.",
+    "Follow gear through pickup, out, return and repair; open a station to see what’s there.",
+    "Turn the tabs of a gear-tag binder; every item has a page for its availability and handoffs.",
+    "Open a borrower’s record to see all their loans together; students see only their own, beside a shared gear index."
+  ],
+  "designs": [
+    {
+      "id": "one",
+      "name": "Gear by Date",
+      "say": "We put the gear and dates on one board so you can see what’s free without opening items one by one.",
+      "organised": "Each item has a row and each day has a column. Students book up to four days from a free stretch and check due dates or cancel unstarted bookings in a My Loans strip. The instructor’s board names borrowers on loan bars, marks late returns, and opens checkout, return notes and repair controls on the relevant row; new gear gets a new row.",
+      "front": "A week-wide availability grid spans the page, with gear down the left and reserved runs drawn across the days. Every item shows its next free date if it’s not free today; no borrower names appear here.",
+      "about": "Step the board a week at a time, then select a date cell or loan bar to open details in place. If another booking takes those dates, offer the nearest open stretch on that row.",
+      "density": "Dense: many gear rows and seven days sit in view together; thin bars carry the booking status and details stay closed until needed.",
+      "look": "Use the UBC theme as written: deep navy, blue actions, white and pale grey-blue surfaces, plain system sans, and even spacing around a close-set grid."
+    },
+    {
+      "id": "two",
+      "name": "Equipment Wall",
+      "say": "We lay out the cameras, microphones and lights like trays in the equipment room, with a slot for each piece of gear.",
+      "organised": "Gear lives in labelled tray slots with a picture, gear tag and free or next-free date. Students book from the slot and keep their bookings in a separate pocket on the wall. The instructor gets an Out tray with borrowers and late returns first, and can open a slot for checkout, return notes or repair, or add another slot for a new item.",
+      "front": "Three broad equipment trays fill the page. Each has a handful of large gear silhouettes in fitted slots, plus an opening for the rest of that tray.",
+      "about": "Open a tray to browse its slots, then open a slot for dates and actions. A persistent trail leads from the item back to its tray or the whole wall.",
+      "density": "Moderate: a few tags are readable in each tray at a glance, with room around every silhouette and only one item’s details open at a time.",
+      "look": "Charcoal case foam, warm grey dividers and yellow gear tags; sturdy sans type and broad gutters between trays. Use words and cutout shapes as well as colour for status."
+    },
+    {
+      "id": "three",
+      "name": "Loan Slip Stack",
+      "say": "We keep one loan slip in front of you at a time, from choosing gear to writing down its condition on return.",
+      "organised": "The current slip holds one item and its dates. A student’s stack holds their bookings and due dates and lets them cancel an unstarted slip. The instructor’s stack puts overdue slips first, names the borrower and takes checkout or return notes. An inventory index opens an item slip for repairs or a blank one for new gear.",
+      "front": "One large blank loan slip sits at the centre with an item picker that shows whether the item is free and when it’s next free. Signing in lets students continue the slip or takes the instructor to the counter stack.",
+      "about": "Turn to the previous or next slip, or swap the slip for its index to jump to any item or loan. The instructor’s loan index lists everything out, with borrowers and due dates.",
+      "density": "Sparse: one slip or its index takes the space, never both; on the slip only the current task and the fields it needs are visible.",
+      "look": "Cream checkout paper, plum ink and brick-red overdue stamps; a readable serif with clear sans labels, ruled fields and wide blank margins."
+    }
+  ]
+}

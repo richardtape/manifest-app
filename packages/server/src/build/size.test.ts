@@ -50,16 +50,16 @@ const cycleOf = (file: string) => {
   return null
 }
 
-it.each(sourcesIn('build', 'builders'))('%s is at most 400 lines', (file) =>
+it.each(sourcesIn('build', 'builders', 'draw'))('%s is at most 400 lines', (file) =>
   expect(linesOf(file)).toBeLessThanOrEqual(400),
 )
 
-it.each(testsIn('build', 'builders'))('%s is at most 800 lines', (file) =>
+it.each(testsIn('build', 'builders', 'draw'))('%s is at most 800 lines', (file) =>
   expect(linesOf(file)).toBeLessThanOrEqual(800),
 )
 
-it('no file in build/ or builders/ is in an import cycle', () => {
-  const cycles = sourcesIn('build', 'builders').flatMap(
+it('no file in build/, builders/ or draw/ is in an import cycle', () => {
+  const cycles = sourcesIn('build', 'builders', 'draw').flatMap(
     (file) => cycleOf(file)?.join(' -> ') ?? [],
   )
   expect(cycles).toEqual([])
@@ -68,5 +68,6 @@ it('no file in build/ or builders/ is in an import cycle', () => {
 it('finds the files it is meant to hold', () => {
   expect(sourcesIn('build')).not.toEqual([])
   expect(testsIn('build')).not.toEqual([])
+  expect(sourcesIn('draw')).not.toEqual([])
   expect(sourcesIn('build').flatMap(loadedBy)).not.toEqual([])
 })
