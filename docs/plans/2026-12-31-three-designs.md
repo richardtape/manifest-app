@@ -4,7 +4,7 @@
 
 **APPROVED BY RICH, 2026-12-31,** with its *New words* and *My calls*.
 
-**DONE, Tasks 1 to 12, 2027-01-01:** each reviewed, and the whole branch too. Merged into `main` (`716137c`), pushed, and live on 7105 since 03:35 that day. **Task 13 is under way:** two of its three apps are built, and then Rich looks. See *What executing this plan found*, at the end.
+**DONE, Tasks 1 to 12, 2027-01-01:** each reviewed, and the whole branch too. Merged into `main` (`716137c`), pushed, and live on 7105 since 03:35 that day. **Task 13:** its three apps are built, each near its mock-up. **Open: Rich looks at them** (its Step 3). See *What executing this plan found*, at the end.
 
 **Goal:** Before the build, a faculty member sees three live mock-ups of their app, chooses or changes one, and pi builds the app to it.
 
@@ -315,8 +315,8 @@ export function sortWish(model: Model, input: { words: string; plan: PlanView; p
 
 ### Task 13: Three apps, as an instructor would. A STOP
 
-- [ ] **Step 1:** Three descriptions of Rich's, through the product on 7100, as `instructor`: one that says nothing of looks, one that does, one with four kinds of people. **In at least one the boldest design is chosen,** and in one the plan is changed from the mock-ups. At most 15 USD, stopped at 14.
-- [ ] **Step 2:** Each built app beside its mock-up, at both sizes, page by page; used as staff and as a student; a page opened by somebody it is not for.
+- [x] **Step 1:** Three descriptions of Rich's, through the product on 7100, as `instructor`: one that says nothing of looks, one that does, one with four kinds of people. **In at least one the boldest design is chosen,** and in one the plan is changed from the mock-ups. At most 15 USD, stopped at 14.
+- [x] **Step 2:** Each built app beside its mock-up, at both sizes, page by page; used as staff and as a student; a page opened by somebody it is not for.
 - [ ] **Step 3: Rich looks.** Is each the one that was chosen? Do any two look alike? Would he show it to faculty?
 
 ## My calls, to overrule
@@ -340,24 +340,24 @@ From three descriptions of Rich's, through the product on 7100, as `instructor`.
 
 | | The creek | Jazz | The trial day |
 |---|---|---|---|
-| What it is for | Says nothing of looks; the plan is changed from the mock-ups | Says how it should look; the boldest is chosen | Four kinds of people |
-| Words to the first questions | 1 min 20 s, with one refusal of ours | 10 s | |
-| Questions to the list | 35 s | 30 s | |
-| The plan | 20 s | 21 s | |
-| The first mock-up | 7 min 45 s | 7 min 48 s | |
-| All three | 8 min 16 s | 8 min 49 s | |
-| A change, drawn again | 6 min 19 s | none | |
-| The build | 13 min 52 s | 13 min 5 s, each step at the first try | |
-| Plan and mock-ups | 2.60 USD: 2.03, and 0.57 for the change | 1.96 USD | |
-| The build | 1.56 USD | 1.51 USD | |
-| In all | 4.16 USD | 3.47 USD | |
-| Chosen | *Creek Check In*, the one drawn again from *Along the Creek* | *Follow the Players*, the third | |
-| Near its mock-up? | **Yes, very:** side by side the four pages can hardly be told apart, at both sizes | **Yes:** the design and the plan were both kept | |
+| The app | *Weekly creek readings* | *Jazz listening guide* | *Mock trial schedules and scores* |
+| What it is for | Says nothing of looks; the plan is changed from the mock-ups | Says how it should look; the boldest is chosen | Four kinds of people, and the instructor |
+| First words to the list | 1 min 55 s, with one refusal of ours | 30 s | 1 min 15 s |
+| The plan | 20 s | 21 s | 21 s |
+| The first mock-up | 7 min 45 s | 7 min 48 s | 7 min 29 s |
+| All three | 8 min 16 s, of four pages each | 8 min 49 s, of four | 10 min 34 s, of seven |
+| A change, drawn again | 6 min 19 s | none | none |
+| The build | 13 min 52 s | 13 min 5 s | 21 min 8 s |
+| Plan and mock-ups | 2.60 USD: 2.03, and 0.57 for the change | 1.96 USD | 2.25 USD |
+| The build | 1.56 USD | 1.51 USD | 2.68 USD |
+| In all | 4.16 USD | 3.47 USD | 4.93 USD |
+| Chosen | *Creek Check In*, the one drawn again from *Along the Creek* | *Follow the Players*, the third | *Next on the Stand*, the second: most people that day stand in a corridor with a phone |
+| Near its mock-up? | **Yes, very:** side by side the four pages can hardly be told apart, at both sizes | **Yes:** the design and the plan were both kept | **Yes,** on all seven pages at both sizes. The instructor's one long page became three tabs |
 
-**TASK 13, TRIAL DAY: TO FILL** (its column above, and the sum below)
-
-- **Spent on the first two: 7.95 USD of 15,** with a little counted for the describing. The mock-ups came within the *"about ten minutes"* that the page promises.
-- Other tests ran on the same machine from 03:56 to 04:21, during the creek's build and the beginning of jazz, so those times may be a little long.
+- **Spent: 13.00 USD of 15,** with an estimate for the describing, which the platform pays. By the month's own count it was 12.70, and by the three apps' sessions 12.56.
+- The plan and mock-up times are from *Make it*, and the build's from *Choose this one*. Each step of each build passed at the first try. The mock-ups came in about the ten minutes that the page promises; a build takes much longer than its *"a few minutes"* (m330).
+- Other tests ran on the same machine from about 03:56 to 04:21, during the creek's build and the beginning of jazz, so those times may be a little long.
+- **Somebody without a UBC login does their part in the trial day's app** by a private link of their own.
 - **Where the chosen mock-up of jazz lacked something that the plan had, pi built it all the same,** in the design's own manner.
-- **What the two showed of our own screens, waits and words** is in `minors.md`, m324 to m336 (m337 is the trial day's). None of it stopped an app, and none is mended yet.
+- **What the three showed of our own screens, waits and words** is in `minors.md`, m324 to m337, m339 and m340. None of it stopped an app, and none is mended yet.
 - **Open, Step 3:** Rich looks. What is wrong in the apps themselves is not written here on purpose: he uses them first (the tester's design, section 8, step 4).
