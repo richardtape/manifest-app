@@ -1,17 +1,14 @@
-import type { Story } from '../agents/stories.js'
-import type { Asked } from '../agents/understanding.js'
-import type { Changed, Fix } from '../build/round/piece.js'
 import type { Model } from '../model/client.js'
-import type { Guided } from '../platform/optional.js'
 import type { Change, Committed, Unreadable } from '../platform/source.js'
 import type { TraceEntry } from '../runtime/trace.js'
+import type { Job } from './job.js'
 import type { Places } from './places.js'
 import type { Rooms } from './rooms.js'
 
 /**
  * A BUILDER WRITES THE APP: the first of a round's five steps, and nothing else. The round checks
  * the code holds together, builds it, puts it on the draft address, counts the tries, and says
- * everything the person reads. A builder is given a `Job` and a `Desk`, and answers with `Went`.
+ * everything the person reads. A builder is given a `Job` (job.ts) and a `Desk`, and answers with `Went`.
  *
  * A round has one or more LEGS. One begins at the round's start, at each Carry on, at each answer it waited for, at each
  * try of our own while no model answers, the platform is away or there is no room, and with the new session when the
@@ -178,38 +175,6 @@ export interface ModelHeard {
    * spent cap from too many requests at once, since both are 429.
    */
   refused?: string
-}
-
-/** What is to be made, read once a leg. Nothing in it is a credential. */
-export interface Job {
-  kind: 'first' | 'change' | 'fix'
-  /**
-   * Theirs, in order: what this conversation began with; then, for a change, what they asked since.
-   * For a fix, the one line is ours, and names it: see `fix`.
-   */
-  words: string[]
-  /**
-   * What we asked before the work, and what they said. `answer` null: left to us. `usual`: our
-   * guess, or '' where none was kept.
-   */
-  answers: Asked[]
-  /** What they agreed the app does, a line each. Empty for an app from before there was a list. */
-  list: Story[]
-  /** docs/plan.md, as the app holds it. */
-  plan: string
-  /** docs/stories.md, the same; null for an app that has none. */
-  stories: string | null
-  /** For a change: what was asked, and what it altered. */
-  change: Changed | null
-  /** For a fix: what went wrong. */
-  fix: Fix | null
-  /** `slug` is manifest.yaml's `name`. Neither ever changes. */
-  app: { name: string; slug: string }
-  /**
-   * The blueprint's guide, and the guide of each piece an app may have. `withGuides`
-   * (platform/optional.ts) keeps the pieces this app has.
-   */
-  guides: { pack: string; pieces: Guided[] }
 }
 
 /**

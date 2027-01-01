@@ -1,7 +1,7 @@
 import type { Asked } from '../../agents/understanding.js'
 import { intakeOf, planOf } from '../../api/intake-state.js'
 import { pieceOf } from '../../api/piece-state.js'
-import type { Job } from '../../builders/builder.js'
+import type { Job } from '../../builders/job.js'
 import type { Rounding } from './context.js'
 import type { Live } from './live.js'
 import type { pieces } from './piece.js'

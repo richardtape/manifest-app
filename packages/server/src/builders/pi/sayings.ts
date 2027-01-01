@@ -1,5 +1,5 @@
 import { MOST, saidRefused } from '../../build/checks/words.js'
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
 import { OUR_OWN, sayAgain, sayCannotAgain } from './telling.js'
 
 /** What the person reads when a piece of work is done, each already fit to be shown. */

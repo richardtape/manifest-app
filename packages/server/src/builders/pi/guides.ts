@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 import { packageOfPiece, piecesOf } from '../../platform/optional.js'
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
 import { PI } from './paths.js'
 
 /**

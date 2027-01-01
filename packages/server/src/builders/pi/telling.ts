@@ -1,4 +1,4 @@
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
 import { inPisTerms } from './reports.js'
 
 /**

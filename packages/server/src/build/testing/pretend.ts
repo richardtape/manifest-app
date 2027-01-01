@@ -2,11 +2,11 @@ import type {
   Builder,
   Desk,
   Instruction,
-  Job,
   Saved,
   Went,
   Working,
 } from '../../builders/builder.js'
+import type { Job } from '../../builders/job.js'
 import type { Change } from '../../platform/source.js'
 
 /** What a pretend builder's `go` is given: its `turn` is 1 at its first, over every leg. */

@@ -1,5 +1,6 @@
 import { PlatformRefusal } from '../../platform/refusal.js'
-import type { Desk, Instruction, Job, Went, Working } from '../builder.js'
+import type { Desk, Instruction, Went, Working } from '../builder.js'
+import type { Job } from '../job.js'
 import { RoomWait } from '../rooms.js'
 import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'

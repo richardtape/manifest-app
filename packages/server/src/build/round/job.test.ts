@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Job } from '../../builders/builder.js'
+import type { Job } from '../../builders/job.js'
 import type { Conversation } from '../../store/db.js'
 import { agreedChange, fixing, STAGING, started, TREE_PLAN } from '../testing/changes.js'
 import {

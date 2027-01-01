@@ -1,5 +1,5 @@
 import { readPlanMarkdown } from '../../agents/plan.js'
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
 import { asked, linesOfList, oneLine, quoted } from '../quoting.js'
 
 /**

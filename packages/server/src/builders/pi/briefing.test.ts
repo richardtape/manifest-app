@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { planMarkdown, type Plan } from '../../agents/plan.js'
 import type { Story } from '../../agents/stories.js'
 import type { Changed, Fix } from '../../build/round/piece.js'
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
 import { briefOf } from './briefing.js'
 
 const STAFF = [{ puid: 'ins000001', email: 'instructor@ubc.ca' }]
