@@ -40,6 +40,13 @@ The spec's words are approved. These are new, and each is where it is first need
 | After [Change it], when there was nothing in it to do | *Nothing changed.* |
 | Names of pages | *Before you sign in* · *The front page* · else *What … see*, with the list's own word for them |
 | On the building page | *The mock-up you chose* |
+| Under *Drawing this one* | *Three of six pages drawn so far* |
+| While we draw | *This usually takes about ten minutes.* |
+| When fewer than three will come | *Your mock-up is ready* · *Your mock-ups are ready* |
+| The plan's box, when drawing failed | *No mock-ups yet* |
+| In *Look closer* | *Back to the mock-ups* · *Scroll this page with the arrow keys* |
+
+The last five rows: approved by Rich on the running screens, 2026-12-31.
 
 ## Review Focus
 
