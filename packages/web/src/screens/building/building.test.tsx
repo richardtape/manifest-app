@@ -221,6 +221,10 @@ function stage(
     stories: never,
     storiesWrong: never,
     looks: never,
+    showMockups: never,
+    skipMockups: never,
+    resumeMockups: never,
+    mockupPage: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],
@@ -281,6 +285,7 @@ function stage(
       thread,
       piece: null,
       line: null,
+      mockups: null,
     })
   const called = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))
@@ -1902,6 +1907,7 @@ describe("the rail's project section, on a conversation", () => {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(nav().querySelector('.mf-rail__over')).toBeNull()

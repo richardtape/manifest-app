@@ -209,6 +209,10 @@ function stage(
     stories: never,
     storiesWrong: never,
     looks: never,
+    showMockups: never,
+    skipMockups: never,
+    resumeMockups: never,
+    mockupPage: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],
@@ -286,6 +290,7 @@ function stage(
       thread: [],
       piece: extra.piece === undefined ? PIECE : extra.piece,
       line: extra.line ?? null,
+      mockups: null,
     })
   const called = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))
@@ -768,6 +773,7 @@ describe('a change set aside, and the box after built', () => {
       thread: [],
       piece: PIECE,
       line: null,
+      mockups: null,
     })
     fireEvent.change(await screen.findByLabelText('What should change next?'), {
       target: { value: 'Now sort them by length.' },

@@ -312,6 +312,23 @@ export const words = {
       "This was already made in another window. We're carrying on with that one.",
     startBuilding: 'Start building',
   },
+  /** THE MOCK-UPS of a first app, drawn beside its plan: the design's words and the plan's, Rich's (2026-12-31). */
+  mockups: {
+    yesTitle: 'Say yes and choose how it looks',
+    whileYouRead: "We're drawing three mock-ups while you read.",
+    next: 'Next you pick one, and then we build it.',
+    yes: 'Yes, show me the mock-ups',
+    drawing: 'Drawing three mock-ups',
+    ready: {
+      1: 'The first mock-up is ready',
+      2: 'Two mock-ups are ready',
+      3: 'All three mock-ups are ready',
+    },
+    stillDrawing:
+      "We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back.",
+    without: 'Build it without them',
+    failed: "We couldn't draw the mock-ups just now. Nothing is lost.",
+  },
   /**
    * MOMENT 5, THE PLAN (F2 Task 9): the walk-through's words; Rich's for the allowance and
    * for what the plan waits on, and for the few sitting 5 worded (2026-09-27), marked.

@@ -183,6 +183,10 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     stories: never,
     storiesWrong: never,
     looks: never,
+    showMockups: never,
+    skipMockups: never,
+    resumeMockups: never,
+    mockupPage: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],
@@ -242,6 +246,7 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
   const called = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))

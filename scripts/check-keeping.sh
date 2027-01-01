@@ -114,7 +114,7 @@ half_one() {
   fi
   # The app must be free: the outage's fix (check 6) is a round on it.
   call GET "/api/apps/$PROJECT/conversations"
-  HELD=$(jq -c '[.[] | select((.state | IN("making","planning","plan-ready","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]' "$BODY")
+  HELD=$(jq -c '[.[] | select((.state | IN("making","planning","plan-ready","choosing","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]' "$BODY")
   if [ "$HELD" != '[]' ]; then
     echo "The mock's app is held or waited on by an older conversation: $HELD" >&2
     echo "Run this after the other acceptance scripts, on a dev database whose app is free (ORIENTATION §7)." >&2

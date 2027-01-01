@@ -165,7 +165,7 @@ fi
 
 # The app must be free: an older conversation holding it would keep every change here waiting.
 call GET "/api/apps/$PROJECT/conversations"
-HELD=$(jq -c '[.[] | select((.state | IN("making","planning","plan-ready","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]' "$BODY")
+HELD=$(jq -c '[.[] | select((.state | IN("making","planning","plan-ready","choosing","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]' "$BODY")
 if [ "$HELD" != '[]' ]; then
   echo "The mock's app is held or waited on by an older conversation: $HELD" >&2
   echo "Start from a fresh dev database (ORIENTATION §7): stop our server, move packages/server/.data/app.sqlite aside, pnpm dev:mock." >&2

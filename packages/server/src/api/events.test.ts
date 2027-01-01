@@ -210,6 +210,7 @@ describe('GET /api/conversations/:id/events', () => {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
   })
 
@@ -241,6 +242,7 @@ describe('GET /api/conversations/:id/events', () => {
           thread: [],
           piece: null,
           line: null,
+          mockups: null,
         },
       ])
     }
@@ -402,6 +404,7 @@ describe('Review Focus 5, the stream’s half: our server restarts', () => {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
   })
 })

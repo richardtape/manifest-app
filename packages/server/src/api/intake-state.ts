@@ -49,6 +49,12 @@ export type Said =
   | { kind: 'project'; project: Made }
   /** Their sentence, correcting the plan whose version it follows (Task 9). */
   | { kind: 'correction'; text: string; after: number }
+  /** Yes to this plan, and on to the mock-ups: nothing is agreed until they choose. */
+  | {
+      kind: 'to-mockups'
+      version: number
+      answers: { id: string; ask: string; answer: string }[]
+    }
   /**
    * The plan agreed, with their answers, the commit that put it in the app, and every
    * `createCommit` made on the way, as it was sent (Tasks 9 and 10).

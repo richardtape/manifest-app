@@ -286,6 +286,10 @@ function stage(
     storiesWrong: record('storiesWrong') as Ours['storiesWrong'],
     names: record('names') as Ours['names'],
     looks: record('looks') as Ours['looks'],
+    showMockups: () => new Promise<never>(() => undefined),
+    skipMockups: () => new Promise<never>(() => undefined),
+    resumeMockups: () => new Promise<never>(() => undefined),
+    mockupPage: () => new Promise<never>(() => undefined),
     blueprint: record('blueprint') as Ours['blueprint'],
     handProject: record('handProject') as Ours['handProject'],
     plan: record('plan') as Ours['plan'],
@@ -349,6 +353,7 @@ function stage(
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
   const called = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))

@@ -264,6 +264,26 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
       '/api/conversations/c-1/plan/agree',
       { version: 2, answers: { late: 'Closed.' } },
     ],
+    [
+      'showMockups',
+      (o: ReturnType<typeof createOurs>) =>
+        o.showMockups('c-1', { version: 2, answers: { late: 'Closed.' } }),
+      '/api/conversations/c-1/mockups/show',
+      { version: 2, answers: { late: 'Closed.' } },
+    ],
+    [
+      'skipMockups',
+      (o: ReturnType<typeof createOurs>) =>
+        o.skipMockups('c-1', { version: 2, answers: {} }),
+      '/api/conversations/c-1/mockups/skip',
+      { version: 2, answers: {} },
+    ],
+    [
+      'resumeMockups',
+      (o: ReturnType<typeof createOurs>) => o.resumeMockups('c-1'),
+      '/api/conversations/c-1/mockups/resume',
+      {},
+    ],
     // F3 Task 11: moment 6's four, as api/build.ts reads them.
     [
       'build (Carry on, Try again)',
@@ -301,6 +321,21 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
     await call(createOurs())
     const [seen, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect([seen, JSON.parse(String(init.body))]).toEqual([url, body])
+  })
+
+  it('mockupPage reads one page of a mock-up, at one size, and sends nothing', async () => {
+    const fetch = answer(200, { html: '<p>a</p>' })
+    vi.stubGlobal('fetch', fetch)
+    const page = { design: 'redraw-1', page: 'front', size: 'phone' } as const
+    expect(await createOurs().mockupPage('c/1', page)).toBe('<p>a</p>')
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect([url, init.method, init.body]).toEqual([
+      '/api/conversations/c%2F1/mockups/redraw-1/front/phone',
+      'GET',
+      undefined,
+    ])
+    vi.stubGlobal('fetch', answer(200, {}))
+    await expect(createOurs().mockupPage('c-1', page)).rejects.toThrow('UNEXPECTED')
   })
 
   it('askedSecrets reads the names we asked for, and each question, and sends nothing (F4 Task 10)', async () => {

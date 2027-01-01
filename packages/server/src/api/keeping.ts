@@ -19,6 +19,7 @@ import type { KeptApp } from '../store/keeping.js'
 import { chipOf } from './apps.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
+import { awaitsMockup } from './line-state.js'
 import type { AppRef, Line, Need, SinceLine, Whose } from './progress.js'
 import { secretNames } from './token-names.js'
 
@@ -177,6 +178,7 @@ export function registerKeeping(
         store.latestRun(conversation.id),
         hub.doing(conversation.id),
         change,
+        awaitsMockup(store, conversation),
       )
       if (chip === 'attention')
         needs.push({

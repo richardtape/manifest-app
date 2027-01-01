@@ -6,6 +6,7 @@ import { guard } from './guard.js'
 import { intakeOf, shownPlanOf } from './intake-state.js'
 import { lineOf, type Doing } from './line-state.js'
 import { pieceOf } from './piece-state.js'
+import type { MockupsView } from './mockups-view.js'
 import { problem } from './problems.js'
 import type { Allowance, Progress } from './progress.js'
 import { roundOf, threadOf } from './round-state.js'
@@ -54,6 +55,9 @@ export interface Hub {
   asksLooks(conversation: Conversation): boolean
   /** The app's own, once: `Drawings.draws`, which is made after the hub. */
   asksLooksBy(asks: (conversation: Conversation) => boolean): void
+  /** Its mock-ups, as the page is sent them, by what `mockupsBy` was given; none, until it is. */
+  mockups(conversation: Conversation): MockupsView | null
+  mockupsBy(of: (conversation: Conversation) => MockupsView | null): void
 }
 
 export function createHub(): Hub {
@@ -63,9 +67,12 @@ export function createHub(): Hub {
   const working = new Map<string, Map<string, Progress>>()
   const claims = new Map<string, symbol>()
   let asks: (conversation: Conversation) => boolean = () => false
+  let mockupsOf: (conversation: Conversation) => MockupsView | null = () => null
   return {
     asksLooks: (conversation) => asks(conversation),
     asksLooksBy: (by) => void (asks = by),
+    mockups: (conversation) => mockupsOf(conversation),
+    mockupsBy: (of) => void (mockupsOf = of),
     claim(conversationId) {
       const claim = Symbol(conversationId)
       claims.set(conversationId, claim)
@@ -120,13 +127,14 @@ export function createHub(): Hub {
 
 /**
  * The whole state: the conversation, its intake so far, its latest plan, its latest round, what
- * the rounds said, its piece of work and its place in the app's line (F4).
+ * the rounds said, its piece of work, its place in the app's line (F4), and its mock-ups.
  */
 export function stateFrame(
   store: Store,
   conversation: Conversation,
   busy: Doing,
   asksLooks = false,
+  mockups: MockupsView | null = null,
 ): Progress {
   const piece = pieceOf(store, conversation.id)
   return {
@@ -155,15 +163,23 @@ export function stateFrame(
                   },
           },
     line: lineOf(store, conversation, busy),
+    mockups,
   }
 }
 
 /** The same, by what this hub knows. */
 const frameOf = (
-  hub: Pick<Hub, 'doing' | 'asksLooks'>,
+  hub: Pick<Hub, 'doing' | 'asksLooks' | 'mockups'>,
   store: Store,
   conversation: Conversation,
-) => stateFrame(store, conversation, hub.doing, hub.asksLooks(conversation))
+) =>
+  stateFrame(
+    store,
+    conversation,
+    hub.doing,
+    hub.asksLooks(conversation),
+    hub.mockups(conversation),
+  )
 
 /**
  * EVERY CHANGE OF STATE IS PUBLISHED WHOLE, and with it each waiting conversation of the same
@@ -176,7 +192,7 @@ export function publishState(hub: Hub, store: Store, conversation: Conversation)
 
 /** Each waiting conversation of an app, told its place and its holder afresh. */
 export function publishLine(
-  hub: Pick<Hub, 'publish' | 'doing' | 'asksLooks'>,
+  hub: Pick<Hub, 'publish' | 'doing' | 'asksLooks' | 'mockups'>,
   store: Store,
   projectId: string | null,
   except?: string,

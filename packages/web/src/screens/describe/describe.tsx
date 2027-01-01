@@ -13,6 +13,8 @@ import { BuildingScreen } from '../building/building.js'
 import type { Theirs } from '../change/together.js'
 import { SetAsideScreen, WaitingScreen } from '../change/waiting.js'
 import { useRole } from '../keeping/role.js'
+import { useGoingOn } from '../mockups/going-on.js'
+import { MockupsScreen } from '../mockups/mockups.js'
 import { NameIt } from '../name-it/name-it.js'
 import { PlanScreen } from '../plan/plan.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
@@ -85,6 +87,12 @@ export function Describing({
     view.conversation.personId === me.id
       ? null
       : { name: view.conversation.byName, mayStop: role === 'owner' }
+  const mockups = view.mockups ?? null
+  // Here, above both of its screens: what was asked is asked once, whichever of them is open.
+  const goingOn = useGoingOn({
+    ...{ platform, ours, conversation: view.conversation, mockups, expire },
+    theirs: whose,
+  })
   const projectKey = project === null ? '' : `${project.slug}\n${project.name}`
   useEffect(() => {
     onProject?.(project === null ? null : { name: project.name, slug: project.slug })
@@ -527,12 +535,35 @@ export function Describing({
         intake={intake}
         plan={view.plan ?? null}
         piece={view.piece ?? null}
+        mockups={mockups}
+        goingOn={goingOn}
         steps={view.steps}
         refusal={view.refusal}
         expire={expire}
         now={now}
         timeZone={timeZone}
         theirs={whose}
+      />
+    )
+
+  // Yes to the plan, and nothing saved yet: one of them is to be chosen first.
+  if (state === 'choosing' && view.conversation !== undefined && intake !== undefined)
+    return (
+      <MockupsScreen
+        key={view.conversation.id}
+        platform={platform}
+        ours={ours}
+        conversation={view.conversation}
+        intake={intake}
+        plan={view.plan ?? null}
+        mockups={mockups}
+        goingOn={goingOn}
+        steps={view.steps}
+        refusal={view.refusal}
+        theirs={whose}
+        expire={expire}
+        now={now}
+        timeZone={timeZone}
       />
     )
 

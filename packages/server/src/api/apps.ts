@@ -10,6 +10,7 @@ import type { Conversation, Run, Store } from '../store/db.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
 import {
+  awaitsMockup,
   lineOf,
   waitsOnOf,
   waitsOnOthersOf,
@@ -253,6 +254,8 @@ export function chipOf(
   run: Run | undefined,
   busy: ReturnType<Doing>,
   change: ChangeWaits = null,
+  /** `awaitsMockup`: only one that has no round yet may be there. */
+  noMockup = false,
 ): Chip {
   if (
     conversation.state === 'building' &&
@@ -269,9 +272,10 @@ export function chipOf(
     case 'making':
     case 'agreed':
       return 'working'
+    case 'choosing':
     case 'building':
       if (run?.status === 'stopped') return 'notyet'
-      return waitsOnPerson(conversation, run, busy) ? 'attention' : 'working'
+      return waitsOnPerson(conversation, run, busy, noMockup) ? 'attention' : 'working'
     case 'planning':
       if (busy === 'waiting') return 'waiting'
       return busy ? 'working' : 'attention'
@@ -412,7 +416,13 @@ export function registerApps(
             id: conversation.id,
             title: conversation.title,
             state: conversation.state,
-            chip: chipOf(conversation, run, busy, change),
+            chip: chipOf(
+              conversation,
+              run,
+              busy,
+              change,
+              awaitsMockup(store, conversation),
+            ),
             updatedAt: conversation.updatedAt,
             line: lineOf(store, conversation, hub.doing),
             by: {

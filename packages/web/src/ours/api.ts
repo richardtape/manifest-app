@@ -251,6 +251,23 @@ export interface Ours {
     id: string,
     agreement: { version: number; answers: Record<string, string> },
   ): Promise<void>
+  /** Yes to the plan, and on to the mock-ups: nothing is saved in the app yet, and our server keeps the answers. */
+  showMockups(
+    id: string,
+    agreement: { version: number; answers: Record<string, string> },
+  ): Promise<void>
+  /** Build it without them: `agree`, from the plan's page or from theirs, once the drawing has been stopped. */
+  skipMockups(
+    id: string,
+    agreement: { version: number; answers: Record<string, string> },
+  ): Promise<void>
+  /** On with a drawing that was cut off, or that failed. TOKEN_MISSING when a restart forgot the token. */
+  resumeMockups(id: string): Promise<void>
+  /** One page of a mock-up, whole: a stranger's HTML, to be shown in a sealed frame and nowhere else. */
+  mockupPage(
+    id: string,
+    of: { design: string; page: string; size: 'laptop' | 'phone' },
+  ): Promise<string>
   /**
    * MOMENT 6 (F3 Task 11): Carry on and Try again are `{}`; Try a different way is
    * `{ way: 'different' }`. Our server refuses TOKEN_MISSING when a restart forgot the token.
@@ -464,6 +481,22 @@ export function createOurs(): Ours {
     },
     agree: async (id, agreement) => {
       await call('POST', at(id, '/plan/agree'), agreement)
+    },
+    showMockups: async (id, agreement) => {
+      await call('POST', at(id, '/mockups/show'), agreement)
+    },
+    skipMockups: async (id, agreement) => {
+      await call('POST', at(id, '/mockups/skip'), agreement)
+    },
+    resumeMockups: async (id) => {
+      await call('POST', at(id, '/mockups/resume'), {})
+    },
+    mockupPage: async (id, { design, page, size }) => {
+      const path = [design, page, size].map(encodeURIComponent).join('/')
+      const answer = (await call('GET', at(id, `/mockups/${path}`))) as
+        { html?: unknown } | undefined
+      if (typeof answer?.html !== 'string') throw new OurRefusal('UNEXPECTED', 200)
+      return answer.html
     },
     handProject: async (id, made) => {
       await call('POST', at(id, '/project'), {

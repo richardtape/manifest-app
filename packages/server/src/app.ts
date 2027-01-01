@@ -9,6 +9,8 @@ import { createHub, publishState, registerEvents, type Hub } from './api/events.
 import { registerIntake } from './api/intake.js'
 import { registerKeeping } from './api/keeping.js'
 import { registerMinted } from './api/minted.js'
+import { registerMockups } from './api/mockups.js'
+import { mockupsOf } from './api/mockups-state.js'
 import { registerPlan } from './api/plan.js'
 import { problem, registerProblems } from './api/problems.js'
 import { registerProject } from './api/project.js'
@@ -255,6 +257,7 @@ export function buildServer(
   })
   // Whoever will have them is asked how their app should look, and nobody else.
   hub.asksLooksBy((conversation) => drawings.draws(conversation))
+  hub.mockupsBy((conversation) => mockupsOf(store, drawings, conversation))
   // Moment 5, and a change's plan (F4 Decision 7): the same routes, and the same work.
   const planning = registerPlan(app, {
     config,
@@ -273,6 +276,8 @@ export function buildServer(
     drawings,
     builderNamed,
   })
+  const { agreeing } = planning
+  registerMockups(app, { config, store, hub, work, tokens, drawings, agreeing })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
   // change is planned.
   const line: Line = createLine({

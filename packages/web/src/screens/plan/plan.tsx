@@ -2,6 +2,7 @@ import type {
   Allowance,
   Conversation,
   Intake,
+  MockupsView,
   PieceView,
   PlanRow,
   PlanView,
@@ -19,6 +20,9 @@ import { monthResetsAt, whenWords } from '../describe/model.js'
 import { Making } from '../making/making.js'
 import { handOverToken } from '../making/token.js'
 import { StartedBy, type Theirs } from '../change/together.js'
+import type { GoingOn } from '../mockups/going-on.js'
+import { CouldNot, MockupsLead, WaysOn } from '../mockups/how-far.js'
+import { standingOf } from '../mockups/model.js'
 import { SupportReference } from '../reference.js'
 import { WholePlan } from './detail.js'
 
@@ -134,6 +138,8 @@ const COULDNT_LEAVE: Said = {
  *   others, "Everything else stays as we agreed.", Yes, change it, and Not now, which sets it aside.
  * - **A change with nothing to do** says so and why, and offers no Yes, which would start a round that
  *   could only end as a problem.
+ * - **While mock-ups are drawn beside it**, the box says how far they are, and Yes leads to them: nothing is
+ *   saved until one is chosen. For whoever has none, all of it is as it was.
  */
 export function PlanScreen({
   platform,
@@ -142,6 +148,8 @@ export function PlanScreen({
   intake,
   plan,
   piece = null,
+  mockups,
+  goingOn,
   steps,
   refusal,
   expire,
@@ -161,6 +169,9 @@ export function PlanScreen({
   plan: { version: number; plan: PlanView; smaller: boolean } | null
   /** F4: the piece of work; a change's plan shows only what changes. */
   piece?: PieceView | null
+  /** Null for whoever has none. */
+  mockups: MockupsView | null
+  goingOn: GoingOn
   steps: Step[]
   refusal:
     { code: string; reference: string; allowance?: Allowance; smaller?: true } | undefined
@@ -173,7 +184,8 @@ export function PlanScreen({
   const projectId = conversation.projectId
   const name = intake.project?.name ?? conversation.title
   const change = piece?.kind === 'change'
-  const [pressed, setPressed] = useState(false)
+  /** What was pressed, and is not yet answered. */
+  const [pressed, setPressed] = useState<string | false>(false)
   const [notice, setNotice] = useState<Notice>()
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [correcting, setCorrecting] = useState(false)
@@ -307,7 +319,7 @@ export function PlanScreen({
     during: 'write' | 'agree' | 'leave',
   ) => {
     setNotice(undefined)
-    setPressed(true)
+    setPressed(operation)
     try {
       await call()
       busyTries.current = 0
@@ -321,6 +333,13 @@ export function PlanScreen({
         setNotice({ words: words.plan.changedElsewhere, tone: 'attention' })
         return
       }
+      // Another window went on to the mock-ups: the stream leads there.
+      if (
+        operation === 'showMockups' &&
+        error instanceof OurRefusal &&
+        error.code === 'CONVERSATION_STATE'
+      )
+        return setPressed(false)
       if (
         error instanceof OurRefusal &&
         error.code === 'CONVERSATION_BUSY' &&
@@ -355,6 +374,15 @@ export function PlanScreen({
   const agreeIt = () => {
     const agreed = agreement()
     void send('agree', () => ours.agree(id, agreed), 'agree')
+  }
+  /** Yes, and on to the mock-ups: our server keeps the answers, and saves nothing yet. */
+  const showThem = () => {
+    const agreed = agreement()
+    void send('showMockups', () => ours.showMockups(id, agreed), 'agree')
+  }
+  const withoutThem = () => {
+    const agreed = agreement()
+    void send('skipMockups', () => ours.skipMockups(id, agreed), 'agree')
   }
   /** Not now (F4): the change set aside. Nothing is working meanwhile, so nothing says it is. */
   const leave = () => {
@@ -440,7 +468,7 @@ export function PlanScreen({
     )
 
   if (state === 'planning' || plan === null) {
-    const writing = pressed || working('reading') || working('writing')
+    const writing = pressed !== false || working('reading') || working('writing')
     // A step that waits is still: nothing of ours is moving.
     const stateOf = (key: StepKey) => {
       const at = steps.find((s) => s.step === key)?.state
@@ -541,7 +569,11 @@ export function PlanScreen({
       </section>
     )
 
-  const saving = pressed || working('agreeing')
+  // On the way to the mock-ups nothing is saved, and so nothing says it is.
+  const isGoing = pressed === 'showMockups'
+  const saving = (pressed !== false && !isGoing) || working('agreeing')
+  const standing = standingOf(mockups, goingOn.gaveUp !== null)
+  const isTooLong = Object.values(given()).some((a) => tooLong(a, LIMITS.sentence))
   // Only when the plan says so: one that marks no part may still be real work, whose Yes stays.
   const nothing = change ? shown.nothing : undefined
   const about =
@@ -635,9 +667,22 @@ export function PlanScreen({
       ) : (
         <Card
           className="plan__aside"
-          title={nothing === undefined ? words.plan.yesTitle : words.change.nothingBuilt}
+          {...(standing === 'failed'
+            ? {}
+            : {
+                title:
+                  standing === 'some'
+                    ? words.mockups.yesTitle
+                    : nothing === undefined
+                      ? words.plan.yesTitle
+                      : words.change.nothingBuilt,
+              })}
         >
-          {nothing === undefined ? (
+          {standing === 'some' && mockups !== null ? (
+            <MockupsLead mockups={mockups} />
+          ) : standing === 'failed' ? (
+            <CouldNot {...{ mockups, goingOn, now, timeZone }} />
+          ) : nothing === undefined ? (
             <p className="body-lead">
               {change ? words.change.yesBody : words.plan.yesBody}
             </p>
@@ -646,20 +691,21 @@ export function PlanScreen({
             <StateChip state="working" label={words.steps.agreeing} />
           ) : (
             <div className="plan__actions">
-              {nothing === undefined ? (
-                <Button
-                  kind="primary"
-                  disabled={Object.values(given()).some((a) =>
-                    tooLong(a, LIMITS.sentence),
-                  )}
-                  onClick={agreeIt}
-                >
+              {standing === 'some' ? (
+                <Button kind="primary" disabled={isTooLong || isGoing} onClick={showThem}>
+                  {words.mockups.yes}
+                </Button>
+              ) : standing === 'failed' ? (
+                <WaysOn goingOn={goingOn} disabled={isTooLong} onWithout={withoutThem} />
+              ) : nothing === undefined ? (
+                <Button kind="primary" disabled={isTooLong} onClick={agreeIt}>
                   {change ? words.change.yes : words.plan.yes}
                 </Button>
               ) : null}
               {/* The main way on when there is no Yes. */}
               <Button
                 kind={nothing === undefined ? 'secondary' : 'primary'}
+                disabled={isGoing}
                 onClick={() => setCorrecting(true)}
               >
                 {words.plan.notQuite}

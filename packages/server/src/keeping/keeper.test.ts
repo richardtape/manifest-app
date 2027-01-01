@@ -212,6 +212,7 @@ function setUp(
       busy: (id) => working.has(id),
       doing: (id) => working.has(id),
       asksLooks: () => false,
+      mockups: () => null,
       publish: (id, frame) => void published.push({ id, frame }),
     },
     wait: async () => undefined,

@@ -1,7 +1,9 @@
+import type { MockupsView } from './mockups-view.js'
+
 /**
  * OUR OWN CONTRACT WITH THE PAGE (F2 Decision 4), exported as
  * `@manifest-app/server/progress`. The web app imports it with `import type` only, so this
- * file imports nothing: the page's program never pulls in the server's source.
+ * file imports nothing but types: the page's program never pulls in the server's source.
  */
 
 /** Where a conversation is, from the person's words to the agreed plan (moments 3–5). */
@@ -35,6 +37,8 @@ export const WAITS_ON_OTHERS = {
   admin: ['MODEL_NOT_AVAILABLE', 'MODEL_GATEWAY_REFUSED'],
   platform: ['SIGN_IN_REFUSED', 'BUILD_MODEL_NONE'],
 } as const
+
+export type { MockupPage, MockupsView, MockupView } from './mockups-view.js'
 
 export type ConversationState =
   | 'describing'
@@ -444,6 +448,8 @@ export type Progress =
       piece: PieceView | null
       /** Its place in the app's line (F4): null unless it waits. */
       line: LineView | null
+      /** Its mock-ups, drawn beside the plan of a first app: null for whoever has none. */
+      mockups: MockupsView | null
     }
   /** A step, by its key, ticking on real completion. */
   | {
