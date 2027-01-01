@@ -1,0 +1,52 @@
+{
+  "signsIn": true,
+  "pages": [
+    {
+      "file": "welcome.html",
+      "title": "Before you sign in",
+      "for": "somebody new"
+    },
+    {
+      "file": "front.html",
+      "title": "The front page",
+      "for": "everyone"
+    },
+    {
+      "file": "student.html",
+      "title": "What students see",
+      "for": "students"
+    },
+    {
+      "file": "desk.html",
+      "title": "What you see",
+      "for": "you"
+    }
+  ],
+  "designs": [
+    {
+      "id": "one",
+      "name": "Gear by Date",
+      "say": "We put gear on a shared calendar so students can find a free stretch and you can spot a late return before the next pickup.",
+      "organised": "Each item has a row and each day has a column. Students start on a free cell and choose a return date; if it goes past three days, the grid explains the limit. Staff see who has each item, what's late and where to record a pickup or return. A late loan and the next booking stay visible as separate bars; the next student sees that the gear is still out.",
+      "look": "The UBC theme as supplied: white, pale blue-grey, deep navy and brand blue, with plain system type, crisp rules and tidy spacing. Bars use labels and patterns as well as colour."
+    },
+    {
+      "id": "two",
+      "name": "Open Gear Cage",
+      "say": "We make browsing feel like looking into the gear cage: open a bay, recognise the kit and pull its tag to see when it’s free.",
+      "organised": "Equipment is grouped into three bays, with a tag for each numbered kit. Students open a tag to check availability and choose a return date, with the three-day limit beside it. If a booked kit is still out, its tag says so without dropping the booking. Staff see out and overdue tags at the top of their cage and open them for the borrower's name and pickup or return controls.",
+      "look": "Graphite case-foam surfaces, mint inventory tags and warm white lettering; sturdy sans-serif type and numbered labels, with deep gaps between bays and room around each silhouette."
+    },
+    {
+      "id": "three",
+      "name": "The Checkout Slip",
+      "say": "We turn the binder into a checkout slip that takes students and staff through one decision at a time.",
+      "organised": "Students follow a slip from dates to available gear to booking, with a three-day limit message at the date step. A saved slip stays booked and says if the gear is still out. At the desk, a short queue for pickups, returns or overdue loans leads to one slip at a time; out and overdue entries show the current borrower's name, and staff stamp the pickup or return on the slip.",
+      "look": "Warm ivory paper, carbon-black ink and brick-red stamps, with condensed headings, plain sans-serif body type, ruled fields and generous blank margins."
+    }
+  ],
+  "pick": {
+    "id": "one",
+    "why": "Students can find a free stretch, and you can see who has overdue gear and which pickup it may delay."
+  }
+}

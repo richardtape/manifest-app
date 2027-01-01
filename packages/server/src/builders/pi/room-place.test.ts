@@ -422,6 +422,55 @@ describe('a program', () => {
     expect(all.log).not.toHaveBeenCalled()
   })
 
+  it('ended calmly on a busy machine: it is seen to go though that takes long, and the room stays', async () => {
+    const all = await pretendRoom({ timing: { endedMs: 40, calmMs: 5_000 } })
+    await all.place.up('r1', given())
+    const ordinary = all.place.run('r1', ['node', 'x.js'])
+    const hangs = all.place.run('r1', ['node', 'y.js'])
+    const beside = all.place.run('r1', ['node', 'z.js'])
+    await until(() => all.programs.length, 3)
+    all.inside.ms = 300
+    all.programs[0]!.go(3)
+    ordinary.end('calmly')
+    hangs.end('calmly')
+    expect(await ordinary.closed).toBe(3)
+    expect(await hangs.closed).toBe(137)
+    expect(all.programs[2]!.gone).toBe(false)
+    expect(await all.runs()).toBe(true)
+    // For a Stop it is as it was: what is not seen in time takes the room with it.
+    beside.end()
+    expect(await beside.closed).toBe(137)
+    expect(await all.runs()).toBe(false)
+  })
+
+  it('ended calmly, and something of it is still there as we look: we look again', async () => {
+    const all = await pretendRoom({ timing: { calmMs: 5_000 } })
+    await all.place.up('r1', given())
+    const pipe = all.place.run('r1', ['node', 'x.js'])
+    await until(() => all.programs.length)
+    Object.assign(all.inside, { ends: false, code: 1 })
+    pipe.end('calmly')
+    await until(() => Number(all.did.at(-1)!.includes('ended.mjs')))
+    Object.assign(all.inside, { ends: true, code: 0 })
+    expect(await pipe.closed).toBe(137)
+    expect(await all.runs()).toBe(true)
+  })
+
+  it('ended calmly, and then they press Stop: that does not wait for it', async () => {
+    const all = await pretendRoom({ timing: { endedMs: 100, calmMs: 60_000 } })
+    await all.place.up('r1', given())
+    const pipe = all.place.run('r1', ['node', 'x.js'])
+    await until(() => all.programs.length)
+    all.inside.ms = 60_000
+    pipe.end('calmly')
+    await wait(300)
+    const pressed = performance.now()
+    pipe.end()
+    expect(await pipe.closed).toBe(137)
+    expect(performance.now() - pressed).toBeLessThan(5_000)
+    expect(await all.runs()).toBe(false)
+  }, 20_000)
+
   it('has ended, sure or not, within the 5 seconds that a Stop may take', () => {
     const { byItselfMs, endedMs, letGoMs, restedMs } = ROOM_TIMING
     expect(byItselfMs + endedMs + letGoMs + restedMs).toBeLessThan(5_000)

@@ -358,7 +358,7 @@ const INTAKE = ['describing', 'questions', 'stories', 'naming']
 /** Where a conversation in this state is. */
 function stageOf(state: string): 'intake' | 'plan' | 'build' {
   if (INTAKE.includes(state)) return 'intake'
-  if (['making', 'planning', 'plan-ready'].includes(state)) return 'plan'
+  if (['making', 'planning', 'plan-ready', 'choosing'].includes(state)) return 'plan'
   return 'build'
 }
 

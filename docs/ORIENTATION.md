@@ -698,13 +698,40 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     (the screen, and `/new`'s two sentences), and `not-open.ts`, the signal a `BUILDING_NOT_OPEN` met part-way raises
     (from the platform's fetch or our `call()`), on which `session.ts` reads `getMe` again; Describing and Name it say
     nothing of it.
+    **Mock-ups (2026-12-31):** `screens/mockups/`, between the yes to a first plan and its build: `mockups.tsx` the three,
+    `closer.tsx` one of them, `change.tsx` what they want changed, `model.ts` what is said of how far we are (pure), and
+    **`frame.tsx`, the only place where a mock-up is shown**.
   - `packages/server` is 7105. `/api/me` replays the session to `GET /v1/me` and nothing else (FE-2), **under the name our
     origin reads and at `Config.sessionOrigin`**: `__Host-manifest_session` through the edge in edge mode, the plain name to
     the mock in mock mode (`identity.ts`; the `__Host-` adoption); `Person` carries the
     platform's `mayBuild` (a `getMe` without it builds), never stored, and `POST /api/conversations` refuses a new start
     `403 BUILDING_NOT_OPEN` (F4a). **`Person.email`** (F6) is kept in `persons`: an address is not a credential.
     - `store/` is its only database reader: one SQLite file in `.data/`, git-ignored, holding no credential **but F6's
-      sealed watch tokens** (D2; `watch_tokens.sealed`, never in the clear). **Version 8** (the adoption note's question 10):
+      sealed watch tokens** (D2; `watch_tokens.sealed`, never in the clear). **Version 18**: `drawings`, `mockups` and
+      `mockup_pages`, and the conversation's state `choosing`. **A program refuses a store of a later version than its
+      own, and does not start; but those from before version 18 (27f0997 and older) do not know to**: they open it,
+      serve a state they have no page for, and cannot delete an app that has mock-ups. So **to go back from version 18
+      to 17**, stop our server first. Then either put back the copy made before, in place of all there is (`app.sqlite`,
+      and its `-wal` and `-shm`: take away one that the copy has not; what was made since is lost); or keep the data and,
+      after a copy of those files, put this in a file and run `sqlite3 -bail packages/server/.data/app.sqlite < that-file`, as tried on 2027-01-01
+      (`-bail` stops at a mistake only when it reads a file):
+
+      ```sql
+      pragma foreign_keys = on;
+      begin;
+      update conversations set state = 'plan-ready' where state = 'choosing';
+      delete from mockup_pages;
+      delete from mockups;
+      delete from drawings;
+      pragma user_version = 17;
+      commit;
+      pragma foreign_key_check; -- prints nothing
+      ```
+
+      Then check out the older program and start it. Whoever was at the mock-ups reads their plan again, and every mock-up
+      is gone. A room that a drawing had is forgotten with its row: the platform stops it after 45 minutes without use, and
+      until then that person's build may stand in line. Going forward again needs nothing. **Version 8** (the adoption
+      note's question 10):
       `history.actor`, who acted on each event as the platform sent it. **Version 7** (F6b sitting 5, the review's I2):
       `watched`, the id and expiry of every watch token we were handed (never one we did not read the project with), so
       *Agents* calls an older one ours until it expires. **Version 6** (F6b D5): `minted`
@@ -752,7 +779,9 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       `ASKING_DEADLINES`: a first word, words or reasoning arriving, a ceiling); an answer is counted (`received`), never
       kept. `agents/` are the agents, each a schema and a prompt: the three intake agents, the plan, the change planner,
       the lead, the CWL specialist and the explaining agent.
-    - **`runtime/`** asks an agent for one structured answer (`agent.ts`) and keeps the trace (`trace.ts`). It knows no platform.
+    - **`runtime/`** asks an agent for one structured answer (`agent.ts`) and keeps the trace (`trace.ts`). It knows no platform. What an app's mock-ups
+      came to is one row there, of kind `mockups`, under its conversation's id, in numbers and our own words
+      (`draw/came-to.ts`): none for mock mode's, and an app that is deleted takes its own with it.
     - **`build/` is the round of work, whichever builder writes the app** (the split, 2026-12-23): `round/` its order, Stop,
       Carry on and restarts (`round/index.ts` is the way in; it renews a session the platform withdrew, once a leg);
       `steps/` one file a step; `session.ts` the model session and its cost; `cap.ts` the one cap of a piece of work, over all of
@@ -819,7 +848,24 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
         gone for good leaves its own behind: list them by its store's label, and remove those.
       - It asks for 10 USD a piece of work, which is the most the platform gives one session by itself. Where 7100 is
         started with a lower `MANIFEST_AGENT_SESSION_CAP_USD` it gets that, and stops there. Docker needs 12 GB or more.
-    - **No source file in `build/` or `builders/` is over 400 lines, no test over 800, and none is in an import cycle**:
+    - **`draw/` is the drawing of three live mock-ups of a first app**, before it is built (2026-12-31;
+      [`plans/2026-12-31-three-designs-design.md`](./plans/2026-12-31-three-designs-design.md)). Whose: a first app of somebody
+      whose builder is pi in the platform's rooms. Whoever has `ours`, or pi on `docker`, goes from the plan to the build as before. Its rules:
+      - **Drawing is a piece of work of its own** (`drawings.ts`, `course.ts`): it goes on beside the plan, never claims the
+        conversation, and has its own room, sessions and money, 8 USD an app. **Its room is gone before the build asks for
+        one**, since a person has one at a time.
+      - **A page that comes out of a room is a stranger's.** Our server writes it anew from what is on its lists
+        (`clean.ts`, `allowed.ts`, `clean-css.ts`), and the browser shows it in `<iframe sandbox="">`. It is never logged, never
+        opened as a page of ours, and nothing in it can be pressed. What is not on a list is added there, never let past.
+      - **Stuck is told from slow by a sign, not a clock** (Rich): a design whose files change is left alone.
+      - **Yes to the plan saves nothing in the app** when there are mock-ups. Choosing one saves the plan and starts the build, whose pi
+        is given that one in `/job/design` (`builders/pi/design.ts`). What the plan says the app does is right, where they differ.
+      - **The prompts and the programs in the room** are `draw/kit/`: `SYSTEM.md`, `ideas.md`, `draw.md`, `redraw.md`, and
+        the `.mjs` files. They go into `/job` as a room is opened, so **pi's image is not made again for a change there**.
+      - **Mock mode is the exception:** there every first app has mock-ups, whoever builds it, and they are always the same three, of a
+        booking app (`ready-made.ts`, `ready-made/`), one every 4 seconds, with no room and no money. In any other mode
+        that drawer refuses to start.
+    - **No source file in `build/`, `builders/` or `draw/` is over 400 lines, no test over 800, and none is in an import cycle**:
       `build/size.test.ts` holds it. Split by what a file is for; do not raise the number.
     - `platform/` is every call our server makes, **always with the conversation's token or a model key**, never
       the person's session, and **never a deploy anywhere but the sandbox**. `platform/sign-in.ts` follows a draft's
@@ -835,6 +881,8 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
       running. Run `check-seeing.sh` first, then `check-going-live.sh`, while the mock's app is free; `check-together.sh`
       after `check-building.sh`; **`check-keeping.sh` last** (its `DELETE` forgets the mock's app, every conversation on it
       included).
+    - **The mock-ups' walk: `node scripts/walk/mockups.ts <base>`**, in mock mode alone, at 1440 and 390, with `axe` on our own
+      parts. It forgets the app that it finds, so give its server a database of its own.
     - **The walk on 7100 for F6: `scripts/walk/keeping-7100.ts`** (proved on 7100, 2026-10-02: `check`, `people`, `make`,
       `launch`, `quiet`, `members`, `fall --stop`, `again` (the fall's second half alone), `switch`, `draft`, `mail`, `stop
       --stop`; Rich's word, every time; the helper is `operator`).
@@ -917,6 +965,7 @@ that runs.
 | [`plans/2026-10-01-f5b-the-clocks.md`](./plans/2026-10-01-f5b-the-clocks.md) | F5b, approved by Rich, native: part one on today's contract (**sittings 1, 2, 3 and 4 done** — 3 by the coordinated run's A5, `b836ba2`, 4 by its A6, `bc3df1e`; the measurements on 7100 corrected Tasks 2–8, marked **(S1)**), part two when FE-46 lands. Its design, [`…-design.md`](./plans/2026-10-01-f5b-the-clocks-design.md) |
 | [`plans/2026-10-01-f6b-working-together-design.md`](./plans/2026-10-01-f6b-working-together-design.md) | F6b's design (moments 17, 18, *Agents*), approved by Rich |
 | [`plans/2026-10-02-f6b-working-together.md`](./plans/2026-10-02-f6b-working-together.md) | **F6b, executed 2026-10-03** (Rich's click on 7100): seven sittings, fifteen tasks; sittings 1–6 done (the measurements; our server; the page's People and working together; a change after launch; *Agents*; the acceptance); **sitting 7 waits for FE-47 and FE-5 (a)** |
+| [`plans/2026-12-31-three-designs.md`](./plans/2026-12-31-three-designs.md) | Three live mock-ups before the build: its plan, with every approved word. Why it is as it is: [its design](./plans/2026-12-31-three-designs-design.md) |
 | [`minors.md`](./minors.md) | Every deferred minor, checked against the code, for Rich to choose from |
 | [`research/2026-10-01-faculty-ready-adoption.md`](./research/2026-10-01-faculty-ready-adoption.md) | What the platform's faculty-ready plan (1.6.0, `__Host-` cookies) moves of ours, and the order to adopt it |
 | [`plans/2026-09-29-f5-going-live.md`](./plans/2026-09-29-f5-going-live.md) | F5, executed: its sittings, Rich's decisions and ours, and what waits on the platform (F5b) |
@@ -978,7 +1027,8 @@ that runs.
 
 ```bash
 pnpm mock        # manifest-mock on 7102, from source (never manifest's own `dev`, which builds in manifest)
-pnpm dev:mock    # our server on 7105: the app, /api/*, and /v1 + /auth proxied to the mock; our older builder builds
+pnpm dev:mock    # our server on 7105: the app, /api/*, and /v1 + /auth proxied to the mock; our older builder builds,
+                 # and a first app's mock-ups are always the same three
 ```
 
 - The mock fakes CWL, so *Continue with CWL* signs you straight in as Instructor One.

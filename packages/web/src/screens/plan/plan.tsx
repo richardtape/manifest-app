@@ -2,6 +2,7 @@ import type {
   Allowance,
   Conversation,
   Intake,
+  MockupsView,
   PieceView,
   PlanRow,
   PlanView,
@@ -15,101 +16,34 @@ import type { Platform } from '../../platform/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 import { countProp, LIMITS, tooLong } from '../limits.js'
 import { words } from '../../words.js'
-import { monthResetsAt, whenWords } from '../describe/model.js'
 import { Making } from '../making/making.js'
-import { handOverToken } from '../making/token.js'
+import { useRenewal } from '../making/renew.js'
 import { StartedBy, type Theirs } from '../change/together.js'
+import type { GoingOn } from '../mockups/going-on.js'
+import {
+  Again,
+  CouldNot,
+  MockupsLead,
+  useDrawnAgain,
+  WaysOn,
+} from '../mockups/how-far.js'
+import { mayTryAgain, standingOf } from '../mockups/model.js'
 import { SupportReference } from '../reference.js'
+import { AlteredLines } from './altered.js'
 import { WholePlan } from './detail.js'
+import { givenTo, OnlyYouKnow, type Answers } from './only-you-know.js'
+import { planRefused, type Said } from './refused.js'
 
 const ROWS: PlanRow[] = ['studentsSee', 'youSee', 'itKeeps', 'whoGetsIn', 'ai']
-/** An answer belongs to its question: its id and its words. */
-const answerKey = (q: { id: string; ask: string }) => `${q.id}\n${q.ask}`
-/** Our server has no token, or the platform refused it: a new one, once, without a word. */
-const RENEW = new Set(['TOKEN_MISSING', 'TOKEN_REFUSED'])
 
 /**
  * A problem shown, with its reference (Decision 11), and the one way on: `retry` is the very
  * thing that failed, never whatever the state suggests (the final review: a failed correction's
  * Carry on once agreed the uncorrected plan).
  */
-type Problem = {
-  words: string
-  reference: string
-  tone: 'attention' | 'waiting'
-  button: 'carryOn' | 'tryAgain'
-  retry: () => void
-}
+type Problem = Said & { reference: string; retry: () => void }
 /** Or words alone, when nothing failed: another window corrected the plan (a deferred Minor). */
 type Notice = Problem | { words: string; tone: 'attention' }
-type Said = Omit<Problem, 'reference' | 'retry'>
-
-const COULDNT_WRITE: Said = {
-  words: words.plan.couldntWrite,
-  tone: 'attention',
-  button: 'carryOn',
-}
-
-/**
- * WHAT STOPPED THE PLAN BEING WRITTEN, IN WORDS: Rich's for a spent allowance (whose, and when
- * it resets, in their own time) and for what waits on an administrator; the walk-through's
- * for a plan that came back wrong. By code, never by message.
- */
-export function planRefused(
-  code: string,
-  allowance: Allowance | undefined,
-  now: Date,
-  timeZone: string | undefined,
-  /** The slower model: the smaller one was writing it when it stopped. */
-  smaller = false,
-): Said {
-  if (smaller && (code === 'MODEL_STALLED' || code === 'MODEL_TOO_LONG'))
-    return {
-      words: words.stalled.smaller(words.describe.tryAgain),
-      tone: 'attention',
-      button: 'tryAgain',
-    }
-  switch (code) {
-    case 'MODEL_BUDGET_EXHAUSTED': {
-      if (allowance === undefined) return COULDNT_WRITE
-      // Before a first session there is no reset: the contract's rule, the first of the month.
-      const resets =
-        allowance.resetsAt === null ? monthResetsAt(now) : new Date(allowance.resetsAt)
-      return {
-        words: words.plan.allowanceUsed(
-          `$${allowance.monthlyUsd.toFixed(2)}`,
-          whenWords(resets, timeZone),
-        ),
-        tone: 'attention',
-        button: 'carryOn',
-      }
-    }
-    case 'MODEL_NOT_AVAILABLE':
-    case 'MODEL_GATEWAY_REFUSED':
-      return { words: words.plan.waitingOnAdmin, tone: 'waiting', button: 'carryOn' }
-    // A1: our own, when the session offers no model we write plans with: Manifest's, not an
-    // administrator's.
-    case 'PLAN_MODEL_NONE':
-      return { words: words.plan.noModel, tone: 'waiting', button: 'carryOn' }
-    case 'MODEL_ANSWER_INVALID':
-      return { words: words.plan.didntComeOut, tone: 'attention', button: 'tryAgain' }
-    // F5 Decision 14: the model's answer stopped coming, or went on too long.
-    case 'MODEL_STALLED':
-      return { words: words.stalled.quiet, tone: 'attention', button: 'tryAgain' }
-    case 'MODEL_TOO_LONG':
-      return { words: words.stalled.ceiling, tone: 'attention', button: 'tryAgain' }
-    case 'MODEL_UNREACHABLE':
-    case 'MODEL_KEY_REFUSED':
-    case 'PLATFORM_UNAVAILABLE':
-    case 'UNREACHABLE':
-    case 'TOKEN_MISSING':
-    case 'TOKEN_REFUSED':
-      return COULDNT_WRITE
-    default:
-      return { words: words.refused.body, tone: 'attention', button: 'carryOn' }
-  }
-}
-
 const COULDNT_SAVE: Said = {
   words: words.plan.couldntSave,
   tone: 'attention',
@@ -134,6 +68,8 @@ const COULDNT_LEAVE: Said = {
  *   others, "Everything else stays as we agreed.", Yes, change it, and Not now, which sets it aside.
  * - **A change with nothing to do** says so and why, and offers no Yes, which would start a round that
  *   could only end as a problem.
+ * - **While mock-ups are drawn beside it**, the box says how far they are, and Yes leads to them: nothing is
+ *   saved until one is chosen. For whoever has none, all of it is as it was.
  */
 export function PlanScreen({
   platform,
@@ -142,6 +78,8 @@ export function PlanScreen({
   intake,
   plan,
   piece = null,
+  mockups,
+  goingOn,
   steps,
   refusal,
   expire,
@@ -161,6 +99,9 @@ export function PlanScreen({
   plan: { version: number; plan: PlanView; smaller: boolean } | null
   /** F4: the piece of work; a change's plan shows only what changes. */
   piece?: PieceView | null
+  /** Null for whoever has none. */
+  mockups: MockupsView | null
+  goingOn: GoingOn
   steps: Step[]
   refusal:
     { code: string; reference: string; allowance?: Allowance; smaller?: true } | undefined
@@ -170,28 +111,27 @@ export function PlanScreen({
 }) {
   const id = conversation.id
   const state = conversation.state
-  const projectId = conversation.projectId
   const name = intake.project?.name ?? conversation.title
   const change = piece?.kind === 'change'
-  const [pressed, setPressed] = useState(false)
+  /** What was pressed, and is not yet answered. */
+  const [pressed, setPressed] = useState<string | false>(false)
   const [notice, setNotice] = useState<Notice>()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  /** How often what they agreed to was not saved. */
+  const [unsaved, setUnsaved] = useState(0)
+  const [answers, setAnswers] = useState<Answers>({})
   const [correcting, setCorrecting] = useState(false)
   const [correction, setCorrection] = useState('')
-  const renewed = useRef(false)
+  const renewal = useRenewal({
+    ...{ platform, ours, conversation, steps },
+    purpose: change ? 'changing' : 'building',
+  })
   /** The refusal already on the stream when this screen came: another moment's. */
   const before = useRef(refusal)
-  const doneBefore = useRef(new Set<string>())
 
-  // A press is over once a step begins, ends or halts: from then on, the steps say. A step
-  // newly done is progress, so a token may be renewed again for a later failure (the final
-  // review: once per failure, never once per page); a step done long ago is not.
+  // A press is over once a step begins, ends or halts: from then on, the steps say.
   const stepsKey = steps.map((s) => `${s.step}:${s.state}`).join()
   useEffect(() => {
     setPressed(false)
-    const done = new Set(steps.filter((s) => s.state === 'done').map((s) => s.step))
-    if ([...done].some((key) => !doneBefore.current.has(key))) renewed.current = false
-    doneBefore.current = done
   }, [stepsKey])
 
   const working = (key: StepKey) => steps.some((s) => s.step === key && s.state === 'now')
@@ -237,6 +177,7 @@ export function PlanScreen({
         : during === 'leave'
           ? COULDNT_LEAVE
           : planRefused(code, undefined, now(), timeZone)
+    if (said === COULDNT_SAVE) setUnsaved((n) => n + 1)
     show(said, { ...report, operation }, retry)
   }
 
@@ -246,17 +187,9 @@ export function PlanScreen({
     operation: string,
     during: 'write' | 'agree' | 'leave',
   ) => {
-    renewed.current = true
     let step = 'mintToken'
     try {
-      if (projectId === null) throw new OurRefusal('PROJECT_MISSING', null)
-      await handOverToken(
-        platform,
-        ours,
-        { id, title: conversation.title },
-        projectId,
-        change ? 'changing' : 'building',
-      )
+      await renewal.renew()
       step = operation
       await call()
     } catch (error) {
@@ -307,12 +240,12 @@ export function PlanScreen({
     during: 'write' | 'agree' | 'leave',
   ) => {
     setNotice(undefined)
-    setPressed(true)
+    setPressed(operation)
     try {
       await call()
       busyTries.current = 0
     } catch (error) {
-      if (error instanceof OurRefusal && RENEW.has(error.code) && !renewed.current)
+      if (error instanceof OurRefusal && renewal.may(error.code))
         return renewThen(call, operation, during)
       // A WINDOW BEHIND (a deferred Minor, Rich's word): nothing failed and nothing was
       // saved. The stream brings the plan as it is now, and Yes agrees to that.
@@ -321,6 +254,13 @@ export function PlanScreen({
         setNotice({ words: words.plan.changedElsewhere, tone: 'attention' })
         return
       }
+      // Another window went on to the mock-ups: the stream leads there.
+      if (
+        operation === 'showMockups' &&
+        error instanceof OurRefusal &&
+        error.code === 'CONVERSATION_STATE'
+      )
+        return setPressed(false)
       if (
         error instanceof OurRefusal &&
         error.code === 'CONVERSATION_BUSY' &&
@@ -338,23 +278,21 @@ export function PlanScreen({
     sawWait.current = false
     void send('plan', () => ours.plan(id), 'write')
   }
-  /**
-   * Their answers to what THIS plan asks, and nothing else: a correction can change the
-   * questions, and our server refuses an answer to one it never asked (the final review).
-   */
-  // Found on the real platform: a correction can ask a new question under an old id, so an
-  // answer is kept by the question it was typed for, its id and its words together.
-  const given = () =>
-    Object.fromEntries(
-      (plan?.plan.onlyYouKnow ?? [])
-        .map((q) => [q.id, (answers[answerKey(q)] ?? '').trim()] as const)
-        .filter(([, answer]) => answer !== ''),
-    )
+  const given = () => givenTo(plan?.plan.onlyYouKnow ?? [], answers)
   /** Yes to the plan on screen, by its version: our server refuses a window behind. */
   const agreement = () => ({ version: plan?.version ?? 0, answers: given() })
   const agreeIt = () => {
     const agreed = agreement()
     void send('agree', () => ours.agree(id, agreed), 'agree')
+  }
+  /** Yes, and on to the mock-ups: our server keeps the answers, and saves nothing yet. */
+  const showThem = () => {
+    const agreed = agreement()
+    void send('showMockups', () => ours.showMockups(id, agreed), 'agree')
+  }
+  const withoutThem = () => {
+    const agreed = agreement()
+    void send('skipMockups', () => ours.skipMockups(id, agreed), 'agree')
   }
   /** Not now (F4): the change set aside. Nothing is working meanwhile, so nothing says it is. */
   const leave = () => {
@@ -368,7 +306,7 @@ export function PlanScreen({
     // Another's: its own person's page answers what its work met (F6b D3).
     if (theirs !== null || refusal === undefined || refusal === before.current) return
     setPressed(false)
-    if (RENEW.has(refusal.code) && !renewed.current) {
+    if (renewal.may(refusal.code)) {
       const agreed = agreement()
       void renewThen(
         context === 'agree' ? () => ours.agree(id, agreed) : () => ours.plan(id),
@@ -390,6 +328,7 @@ export function PlanScreen({
             timeZone,
             refusal.smaller === true,
           )
+    if (said === COULDNT_SAVE) setUnsaved((n) => n + 1)
     // On the stream, what failed is the state's own work: agreeing, or writing (which carries
     // on a correction our server already holds).
     setNotice({
@@ -407,6 +346,18 @@ export function PlanScreen({
     writeIt()
   }
 
+  const standing = standingOf(mockups, goingOn.gaveUp !== null)
+  const drawn = useDrawnAgain(goingOn, mockups)
+  /**
+   * One [Try again] at a time, where no mock-up could be drawn: the save has it first, and the drawing once that has failed
+   * again. The save's is [Build it without them] then, which stands there too.
+   */
+  const isSavedByItsOwn = standing === 'failed' && state === 'plan-ready' && unsaved > 1
+  const isNoticeAgain =
+    notice !== undefined &&
+    'retry' in notice &&
+    notice.button === 'tryAgain' &&
+    !isSavedByItsOwn
   const noticeCard =
     notice === undefined ? null : (
       <div role="alert">
@@ -415,11 +366,13 @@ export function PlanScreen({
           {'retry' in notice ? (
             <>
               <SupportReference reference={notice.reference} />
-              <div className="describe__actions">
-                <Button kind="secondary" onClick={notice.retry}>
-                  {words.describe[notice.button]}
-                </Button>
-              </div>
+              {notice.button === 'tryAgain' && !isNoticeAgain ? null : (
+                <div className="describe__actions">
+                  <Button kind="secondary" onClick={notice.retry}>
+                    {words.describe[notice.button]}
+                  </Button>
+                </div>
+              )}
             </>
           ) : null}
         </Card>
@@ -440,7 +393,7 @@ export function PlanScreen({
     )
 
   if (state === 'planning' || plan === null) {
-    const writing = pressed || working('reading') || working('writing')
+    const writing = pressed !== false || working('reading') || working('writing')
     // A step that waits is still: nothing of ours is moving.
     const stateOf = (key: StepKey) => {
       const at = steps.find((s) => s.step === key)?.state
@@ -518,36 +471,16 @@ export function PlanScreen({
     </Card>
   )
 
-  // The lines of the list that this correction, or this change, alters: said above the parts.
-  const marks = shown.storyMarks ?? { changed: [], removed: [] }
-  const altered = [
-    ...(shown.stories ?? [])
-      .filter((line) => marks.changed.includes(line.id))
-      .map(({ id, text }) => ({ key: id, text, mark: words.plan.changed })),
-    ...marks.removed.map((text) => ({ key: text, text, mark: words.stories.takenOut })),
-  ]
-  const lines =
-    altered.length === 0 ? null : (
-      <section className="plan__section">
-        <h3 className="subheading">{words.plan.alsoChanges}</h3>
-        <ul className="stories__list">
-          {altered.map(({ key, text, mark }) => (
-            <li key={key} className="stories__line">
-              <span className="plan__changed">{mark}</span>{' '}
-              <span className="stories__text">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-
-  const saving = pressed || working('agreeing')
+  // On the way to the mock-ups nothing is saved, and so nothing says it is.
+  const isGoing = pressed === 'showMockups'
+  const saving = (pressed !== false && !isGoing) || working('agreeing')
+  const isTooLong = Object.values(given()).some((a) => tooLong(a, LIMITS.sentence))
   // Only when the plan says so: one that marks no part may still be real work, whose Yes stays.
   const nothing = change ? shown.nothing : undefined
   const about =
     nothing === undefined ? (
       <>
-        {lines}
+        <AlteredLines plan={shown} />
         {rows}
         {/* Said only when something is left as agreed: never about nothing. */}
         {change && shown.changed.length < ROWS.length ? (
@@ -565,39 +498,12 @@ export function PlanScreen({
             </ul>
           </section>
         ) : null}
-        {theirs !== null && shown.onlyYouKnow.length > 0 ? (
-          // Another's: what it asks them, to read; only they answer (F6b D3).
-          <Card
-            tone="waiting"
-            title={words.together.onlyTheyKnow(shown.onlyYouKnow.length, theirs.name)}
-          >
-            <ul className="plan__assumed">
-              {shown.onlyYouKnow.map((q) => (
-                <li key={q.id}>{q.ask}</li>
-              ))}
-            </ul>
-            <p className="body">{words.together.onlyThey(theirs.name)}</p>
-          </Card>
-        ) : null}
-        {theirs === null && shown.onlyYouKnow.length > 0 ? (
-          <Card tone="waiting" title={words.plan.onlyYouKnow(shown.onlyYouKnow.length)}>
-            {shown.onlyYouKnow.map((q) => (
-              <FormField
-                key={q.id}
-                id={`plan-answer-${q.id}`}
-                label={q.ask}
-                value={answers[answerKey(q)] ?? ''}
-                onChange={(e) =>
-                  setAnswers((current) => ({
-                    ...current,
-                    [answerKey(q)]: e.target.value,
-                  }))
-                }
-                {...countProp(answers[answerKey(q)] ?? '')}
-              />
-            ))}
-          </Card>
-        ) : null}
+        <OnlyYouKnow
+          asks={shown.onlyYouKnow}
+          theirs={theirs}
+          answers={answers}
+          onAnswers={setAnswers}
+        />
       </>
     ) : null
   return (
@@ -635,9 +541,27 @@ export function PlanScreen({
       ) : (
         <Card
           className="plan__aside"
-          title={nothing === undefined ? words.plan.yesTitle : words.change.nothingBuilt}
+          title={
+            standing === 'failed'
+              ? words.mockups.noneTitle
+              : standing === 'some'
+                ? words.mockups.yesTitle
+                : nothing === undefined
+                  ? words.plan.yesTitle
+                  : words.change.nothingBuilt
+          }
         >
-          {nothing === undefined ? (
+          {/* Where the keyboard goes as the drawing is asked for again. */}
+          {mockups === null ? null : (
+            <div className="plan__drawn" role="status" ref={drawn.status} tabIndex={-1}>
+              {drawn.said}
+            </div>
+          )}
+          {standing === 'some' && mockups !== null ? (
+            <MockupsLead mockups={mockups} goingOn={goingOn} />
+          ) : standing === 'failed' ? (
+            <CouldNot {...{ mockups, goingOn, theirs, now, timeZone }} />
+          ) : nothing === undefined ? (
             <p className="body-lead">
               {change ? words.change.yesBody : words.plan.yesBody}
             </p>
@@ -646,20 +570,40 @@ export function PlanScreen({
             <StateChip state="working" label={words.steps.agreeing} />
           ) : (
             <div className="plan__actions">
-              {nothing === undefined ? (
-                <Button
-                  kind="primary"
-                  disabled={Object.values(given()).some((a) =>
-                    tooLong(a, LIMITS.sentence),
-                  )}
-                  onClick={agreeIt}
-                >
+              {standing === 'some' ? (
+                <>
+                  <Button
+                    kind="primary"
+                    disabled={isTooLong || isGoing}
+                    onClick={showThem}
+                  >
+                    {words.mockups.yes}
+                  </Button>
+                  {goingOn.gaveUp !== null ? (
+                    <Again
+                      kind="secondary"
+                      isSomeThere
+                      goingOn={drawn.goingOn}
+                      disabled={isGoing}
+                    />
+                  ) : null}
+                </>
+              ) : standing === 'failed' ? (
+                <WaysOn
+                  goingOn={drawn.goingOn}
+                  isAgain={!isNoticeAgain && mayTryAgain(mockups)}
+                  disabled={isTooLong}
+                  onWithout={withoutThem}
+                />
+              ) : nothing === undefined ? (
+                <Button kind="primary" disabled={isTooLong} onClick={agreeIt}>
                   {change ? words.change.yes : words.plan.yes}
                 </Button>
               ) : null}
               {/* The main way on when there is no Yes. */}
               <Button
                 kind={nothing === undefined ? 'secondary' : 'primary'}
+                disabled={isGoing}
                 onClick={() => setCorrecting(true)}
               >
                 {words.plan.notQuite}

@@ -12,10 +12,12 @@ import {
   type Plan,
 } from '../agents/plan.js'
 import { readStoriesMarkdown, storiesMarkdown } from '../agents/stories.js'
+import { sortWish } from '../agents/wish.js'
 import type { Rounds } from '../build/rounds.js'
 import type { Builder } from '../builders/builder.js'
 import { builderOfPerson, canWorkWith, OURS } from '../builders/choice.js'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
@@ -35,8 +37,15 @@ import {
 import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
-import type { Conversation, Store } from '../store/db.js'
-import type { Hub } from './events.js'
+import type { Conversation, ConversationState, Store } from '../store/db.js'
+import {
+  agreementOf,
+  drawingOver,
+  hasSeenMockups,
+  keptAnswers,
+  toMockups,
+} from './agreement.js'
+import { publishState, type Hub } from './events.js'
 import { guard } from './guard.js'
 import {
   agreedList,
@@ -47,8 +56,11 @@ import {
   type Said,
 } from './intake-state.js'
 import { pieceOf } from './piece-state.js'
-import { LIMITS, type PlanView, type StepKey } from './progress.js'
+import { LIMITS, type StepKey } from './progress.js'
 import { problem } from './problems.js'
+import { mayAct, reachable } from './sharing.js'
+import { unmadeOf } from './unmade.js'
+import { createWishes } from './wishes.js'
 import { Paused, Refused, type Work } from './work.js'
 
 /**
@@ -57,7 +69,27 @@ import { Paused, Refused, type Work } from './work.js'
  */
 export interface Planning {
   begin(conversation: Conversation): void
+  agreeing: Agreeing
+  /** What they ask to change at the mock-ups, kept already: sorted, the plan corrected, and drawn (`api/wishes.ts`). */
+  changing(conversation: Conversation, token: string): void
+  /**
+   * Nothing but a wait for our models, also while a try of ours is under way that no model has answered: a yes may end it
+   * (`agreeing`).
+   */
+  isWaiting(conversationId: string): boolean
 }
+/**
+ * YES TO THE PLAN, and the build: `body` is `{ version, answers }`. It answers the request. Whoever calls it has the
+ * conversation from `Work.mine`, and has waited for nothing since. A wait for our models ends by it; and a drawing of its
+ * mock-ups is over before the plan is saved, for the build wants the one room there is. `design`: the mock-up that they
+ * chose with it; without, the build is given none.
+ */
+export type Agreeing = (
+  conversation: Conversation,
+  body: unknown,
+  reply: FastifyReply,
+  design?: string,
+) => FastifyReply
 
 /**
  * MOMENT 5 ON OUR SERVER (F2 Task 9): the plan, written on the person's agent session with
@@ -81,6 +113,9 @@ export interface Planning {
 const refuse = (reply: FastifyReply, status: number, code: string) =>
   reply.code(status).send({ error: { code } })
 
+/** Where a plan is written: in `choosing`, as they correct it from the mock-ups, and the conversation stays there. */
+const WRITTEN_IN = new Set<ConversationState>(['planning', 'choosing'])
+
 /** A1: the draft's last lines a change's planner is given, as many as a round reads. */
 const PRINTED_LINES = 50
 
@@ -96,36 +131,6 @@ function correctionOf(body: unknown): string | undefined {
   if (typeof correction !== 'string' || correction.length > LIMITS.sentence)
     return undefined
   return correction.trim() === '' ? undefined : correction.trim()
-}
-
-/** `{ answers }`, each a short answer to a question the plan asked, or undefined. */
-/**
- * YES TO THE PLAN THE WINDOW SHOWS: `{ version, answers }` and nothing else. The version is
- * the one on screen, so a window behind never agrees to a plan it has not shown (a deferred
- * Minor, Rich's word).
- */
-function agreementOf(
-  body: unknown,
-  latest: { version: number; plan: PlanView },
-): { answers: Record<string, string> } | 'changed' | undefined {
-  if (!isObject(body) || Object.keys(body).length !== 2 || !isObject(body['answers']))
-    return undefined
-  const version = body['version']
-  if (typeof version !== 'number' || !Number.isInteger(version)) return undefined
-  // Before the answers: a window behind answers questions the latest may no longer ask.
-  if (version !== latest.version) return 'changed'
-  const asked = latest.plan.onlyYouKnow.map((q) => q.id)
-  const answers: Record<string, string> = {}
-  for (const [id, answer] of Object.entries(body['answers'])) {
-    if (
-      !asked.includes(id) ||
-      typeof answer !== 'string' ||
-      answer.length > LIMITS.sentence
-    )
-      return undefined
-    answers[id] = answer
-  }
-  return { answers }
 }
 
 const empty = (body: unknown) =>
@@ -148,13 +153,14 @@ export function registerPlan(
     planModel,
     fellBack,
     rounds,
+    drawings,
     builderNamed,
     now = () => new Date(),
     again = { againMs: AGAIN_MS, awayMs: AWAY_MS },
   }: {
     config: Config
     store: Store
-    hub: Pick<Hub, 'busy'>
+    hub: Hub
     work: Work
     tokens: ConversationTokens
     sessions: AgentSessions
@@ -168,6 +174,11 @@ export function registerPlan(
     fellBack: (model: string) => boolean
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
+    /** The mock-ups of an app with no list to draw from wait for its plan. */
+    drawings: Pick<
+      Drawings,
+      'start' | 'draws' | 'stop' | 'again' | 'mayBeginAgain' | 'redraw' | 'record'
+    >
     /** Each builder by its name: the plan is written for whoever will build it. */
     builderNamed: (name: string) => Builder
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -179,6 +190,7 @@ export function registerPlan(
   const check = guard(config)
   // The slower model: the planner's calls, kept under their conversation (it has no run).
   const trace = conversationTrace(store)
+  const wishes = createWishes(store, drawings)
   const say = (conversation: Conversation, from: 'person' | 'we', said: Said) =>
     store.addMessage(conversation.id, from, said)
 
@@ -320,7 +332,13 @@ export function registerPlan(
     next: (key: StepKey) => void
     by: (smaller: boolean) => void
     answering: () => void
+    /** They said yes as this try was made: it asks nothing more, and nothing that it finds is kept or drawn. */
+    isOver: () => boolean
   }
+
+  /** At the mock-ups, what they ask for is read first. */
+  const firstOf = (conversation: Conversation): StepKey =>
+    wishes.isToWrite(conversation) ? 'reading' : 'sorting'
 
   /** The plans waiting for our models, each with its next try: in memory, as our tokens are. */
   type Wait = {
@@ -329,12 +347,28 @@ export function registerPlan(
     /** The step that waits: the one to stop, if a try ends before it reaches it. */
     step: StepKey
     reference: string
+    /** A model answers the try under way: from then on it is at work, and not a wait. */
+    isAnswered: boolean
+    /** They said yes, and wait for it no more: a try under way comes to nothing. */
+    isEnded: boolean
     timer: ReturnType<typeof setTimeout> | undefined
   }
   const waits = new Map<string, Wait>()
   const forget = (id: string) => {
     clearTimeout(waits.get(id)?.timer)
     waits.delete(id)
+  }
+
+  const isWaiting = (id: string) => waits.get(id)?.isAnswered === false
+
+  /**
+   * At the mock-ups, where the conversation stays as it is: a step that waited, and that what comes now may never come to,
+   * must not look as if it still did.
+   */
+  const noLonger = ({ id, state }: Conversation, next: StepKey[]) => {
+    const step = waits.get(id)?.step
+    if (state === 'choosing' && step !== undefined && !next.includes(step))
+      hub.publish(id, { kind: 'step', step, state: 'halted' })
   }
 
   /**
@@ -346,17 +380,23 @@ export function registerPlan(
   async function writing(
     conversation: Conversation,
     token: string | undefined,
-    steps: Omit<Steps, 'answering'>,
+    steps: Omit<Steps, 'answering' | 'isOver'>,
     trying: boolean,
   ) {
     const { id } = conversation
     let quiet = trying
-    let key: StepKey = 'reading'
+    const first = firstOf(conversation)
+    let key = first
+    /** The wait that this is a try of. */
+    const its = trying ? waits.get(id) : undefined
+    const isOver = () => its?.isEnded === true
     const answering = () => {
-      if (!quiet) return
+      if (!quiet || isOver()) return
       quiet = false
-      steps.next('reading')
-      if (key !== 'reading') steps.next(key)
+      if (its !== undefined) its.isAnswered = true
+      noLonger(conversation, [first, key])
+      steps.next(first)
+      if (key !== first) steps.next(key)
     }
     try {
       if (token === undefined) throw new Refused('TOKEN_MISSING')
@@ -369,10 +409,15 @@ export function registerPlan(
           if (!quiet) steps.by(smaller)
         },
         answering,
+        isOver,
       })
+      if (isOver()) return undefined
+      // The conversation stays where it is, so nothing else would say that the wait is over.
+      if (conversation.state === 'choosing') answering()
       forget(id)
       return state
     } catch (error) {
+      if (isOver()) return undefined
       const away =
         (error instanceof ModelError &&
           ((error.code === 'MODEL_UNREACHABLE' && error.fallback === null) ||
@@ -384,10 +429,10 @@ export function registerPlan(
       const waited = waits.get(id)
       const over = waited !== undefined && at - waited.since >= again.awayMs
       // Set aside, or its app deleted, while we asked: nothing waits.
-      const planning = store.conversationById(id)?.state === 'planning'
-      if (!away || over || !planning) {
+      const isAtIt = store.conversationById(id)?.state === conversation.state
+      if (!away || over || !isAtIt) {
         forget(id)
-        if (!planning) return undefined
+        if (!isAtIt) return undefined
         // The step that waited is the one that stops: said, so the page never shows it waiting on.
         if (quiet && waited !== undefined) key = waited.step
         answering()
@@ -406,9 +451,10 @@ export function registerPlan(
           platformRequestId: error.requestId,
           reason: null,
         }),
-        timer: undefined,
+        ...{ isAnswered: false, isEnded: false, timer: undefined },
       }
       wait.tries += 1
+      wait.isAnswered = false
       if (!quiet) wait.step = key
       waits.set(id, wait)
       later(id, wait)
@@ -423,7 +469,8 @@ export function registerPlan(
         try {
           if (waits.get(id) !== wait) return
           const conversation = store.conversationById(id)
-          if (conversation?.state !== 'planning') return forget(id)
+          if (conversation === undefined || !WRITTEN_IN.has(conversation.state))
+            return forget(id)
           if (hub.busy(id)) return later(id, wait)
           work.run(conversation, null, (next, by) =>
             writing(conversation, tokens.get(id), { next, by }, true),
@@ -443,8 +490,11 @@ export function registerPlan(
 
   /** The plan, asked for: by a press, or by the line. A wait under way is over: this is its next try. */
   const ask = (conversation: Conversation, token: string) => {
-    forget(conversation.id)
-    work.run(conversation, 'reading', (next, by) =>
+    const { id } = conversation
+    const first = firstOf(conversation)
+    noLonger(conversation, [first])
+    forget(id)
+    work.run(conversation, first, (next, by) =>
       writing(conversation, token, { next, by }, false),
     )
   }
@@ -453,12 +503,14 @@ export function registerPlan(
   async function write(
     conversation: Conversation,
     token: string,
-    { next, by, answering }: Steps,
+    { next, by, answering, isOver }: Steps,
   ) {
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
     if (project === null) throw new Refused('PROJECT_MISSING')
     const budget = await asked(conversation, () => sessions.budget(token))
+    // No session of its own beside the build's.
+    if (isOver()) return undefined
     const allowance = { monthlyUsd: budget.monthlyUsd, resetsAt: budget.resetsAt }
     // A budget the gateway could not read (null) starts anyway: the platform refuses a spent
     // month itself (the walk-through).
@@ -514,6 +566,35 @@ export function registerPlan(
       }
       const keep = (plan: Plan) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
+      /** What a model makes of it; for a try that is over, nothing is asked, and no answer is kept. */
+      const answerOf = async <T>(call: () => Promise<T>): Promise<T> => {
+        const over = () => {
+          if (isOver()) throw new Error('This try is over.')
+        }
+        over()
+        const answer = await spending(token, call)
+        over()
+        return answer
+      }
+      const isToSort = wishes.isToSort(conversation)
+      const wish = await wishes.sorted(
+        conversation,
+        pendingCorrection(store, conversation.id),
+        (input) => answerOf(() => sortWish(planner, input)),
+      )
+      // Sorted before, and no model was asked: nothing above has looked.
+      if (isOver()) return undefined
+      if (!isStill(conversation)) return undefined
+      if (conversation.state === 'choosing') {
+        // What we cannot do is said now, whatever becomes of the rest.
+        if (isToSort) publishState(hub, store, conversation)
+        // Nothing in it that the plan has to say.
+        if (wish === null || wish.does === null) {
+          seeTo(conversation, token, wish)
+          return 'choosing'
+        }
+        if (isToSort) next('reading')
+      }
       const {
         text: pack,
         optional,
@@ -616,7 +697,7 @@ export function registerPlan(
         ...(intake.understood?.cannot ?? []),
         ...(intake.stories?.cannot ?? []),
       ])
-      const plan = await spending(token, () =>
+      const plan = await answerOf(() =>
         writePlan(planner, {
           description: conversation.description,
           restatement: intake.understood?.restatement ?? conversation.description,
@@ -641,12 +722,35 @@ export function registerPlan(
             : {}),
         }),
       )
-      keep(plan)
-      return 'plan-ready' as const
+      if (!isStill(conversation)) return undefined
+      const isNew = wishes.isToKeep(conversation, plan, previous?.plan)
+      // After the plan is kept: what is drawn is drawn by it.
+      seeTo(conversation, token, wish, isNew ? () => keep(plan) : undefined)
+      drawings.start(conversation, token)
+      // Corrected from there: they read it there.
+      return hasSeenMockups(store, conversation.id) ? 'choosing' : 'plan-ready'
     } finally {
       await sessions.end(token, session.sessionId).catch(() => undefined)
     }
   }
+
+  /** What is drawn is told as it is asked for: when that could not be kept with the rest, the page is told that it is not. */
+  const seeTo: typeof wishes.seenTo = (conversation, ...rest) => {
+    try {
+      wishes.seenTo(conversation, ...rest)
+    } catch (error) {
+      publishState(hub, store, store.conversationById(conversation.id) ?? conversation)
+      throw error
+    }
+  }
+
+  /** Where it was when this began: not set aside since, nor its app deleted. */
+  const isStill = ({ id, state }: Conversation) =>
+    store.conversationById(id)?.state === state
+
+  /** The same, and they may still say yes to it: nobody has taken them off its app. */
+  const isStillTheirs = ({ id, personId, state }: Conversation) =>
+    reachable(store, id, personId, mayAct)?.state === state
 
   /** A model's answer; the gateway's 429 is a session's cap or a spent month alike: the budget says which. */
   async function spending<T>(token: string, call: () => Promise<T>): Promise<T> {
@@ -665,8 +769,148 @@ export function registerPlan(
     }
   }
 
+  /**
+   * Whether the first plan is in the app already, as we would save it now: our server was cut off, or the answer lost,
+   * between that commit and our hearing of it. Then it is not committed a second time. An app has none before its first.
+   */
+  async function isInApp(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+    commitSha: string,
+    paths: string[],
+    files: { path: string; content: string }[],
+  ): Promise<boolean> {
+    if (!files.every(({ path }) => paths.includes(path))) return false
+    for (const { path, content } of files) {
+      const read = path === STORIES_FILE ? authoring.readStories : authoring.readPlan
+      if (
+        (await asked(conversation, () => read(token, projectId, commitSha))) !== content
+      )
+        return false
+    }
+    return true
+  }
+
+  /** docs/plan.md, with their answers, the list it keeps to, and the piece it needs, in one commit (D6). */
+  const agreeing: Agreeing = (conversation, body, reply, design) => {
+    const { id } = conversation
+    const latest = planOf(store, conversation.id)
+    const project = intakeOf(store, conversation.id).project
+    if (latest === null || project === null) return refuse(reply, 409, 'PLAN_MISSING')
+    const agreement = agreementOf(body, latest)
+    if (agreement === undefined)
+      return refuse(reply, 400, design === undefined ? 'AGREE_INVALID' : 'CHOICE_INVALID')
+    if (agreement === 'changed') return refuse(reply, 409, 'PLAN_CHANGED')
+    // The page offers no Yes to it; one open since before it could would start a round that builds nothing.
+    if (latest.plan.nothing !== undefined) return refuse(reply, 409, 'NOTHING_TO_DO')
+    if (design !== undefined && !store.mockups(id).some((one) => one.id === design))
+      return refuse(reply, 409, 'MOCKUP_UNKNOWN')
+    const answers = { ...keptAnswers(store, id, latest.plan), ...agreement.answers }
+    const token = tokenFor(conversation, reply)
+    if (token === undefined) return reply
+    // Before anything is stopped or saved, so that whatever cuts this off, the same press again goes on from there.
+    const drawing = store.drawing(id)
+    if (design !== undefined)
+      say(conversation, 'person', {
+        ...toMockups(latest, answers),
+        unmade: drawing === undefined ? [] : unmadeOf(store, drawing, isWaiting(id)),
+      })
+    // A change of theirs that waits for our models holds nobody: from here on no try of it is made, or heard.
+    noLonger(conversation, [])
+    const wait = waits.get(id)
+    if (wait !== undefined) wait.isEnded = true
+    forget(id)
+    if (drawing !== undefined) store.keepDrawing({ ...drawing, chosen: design ?? null })
+    const piece = pieceOf(store, conversation.id)
+    work.run(conversation, 'agreeing', async () => {
+      await drawingOver(drawings, conversation)
+      // Set aside, its app deleted, or they taken off it, as we waited: nothing of it is saved.
+      if (!isStillTheirs(conversation)) return undefined
+      const { commitSha, paths } = await asked(conversation, () =>
+        authoring.tree(token, project.id),
+      )
+      let markdown = planMarkdown(project.name, latest.plan, answers)
+      let message: string | undefined
+      let stories = latest.plan.stories ?? null
+      if (piece.kind !== 'first') {
+        // F4 Decision 7: the agreement as it now stands, and its Changes, before the round.
+        const text = await asked(conversation, () =>
+          authoring.readPlan(token, project.id, commitSha),
+        )
+        markdown = changedPlanMarkdown(
+          project.name,
+          text === null ? null : readPlanMarkdown(text),
+          latest.plan,
+          answers,
+          { at: dayOf(now()), words: piece.asked.join(' ') },
+        )
+        message = `The change we agreed: ${conversation.title}`
+        // Not the file it was planned from: edited by hand since, and left as they made it.
+        const file =
+          stories === null
+            ? null
+            : await listAt(conversation, token, project.id, commitSha, paths)
+        if (file === null || file.hash !== latest.plan.storiesFrom) stories = null
+      }
+      // The one hard check on a plan (Rich, 2026-12-22): on the very files, before either is sent.
+      const files = [
+        { path: PLAN_FILE, content: markdown },
+        ...(stories === null
+          ? []
+          : [{ path: STORIES_FILE, content: storiesMarkdown(project.name, stories) }]),
+      ]
+      if (tooLong(...files.map(({ content }) => content)) !== null)
+        throw new Refused('PLAN_TOO_LONG')
+      const isSaved =
+        piece.kind === 'first' &&
+        (await isInApp(conversation, token, project.id, commitSha, paths, files))
+      // In the same commit as the plan that needs them; none, if the app can no longer take the piece.
+      if (!isSaved)
+        files.push(
+          ...(await packageFilesFor(
+            conversation,
+            token,
+            project,
+            commitSha,
+            latest.plan.pieces ?? [],
+          )),
+        )
+      // Once more on either side of the saving, for each takes its time: no build begins that nobody is at any more.
+      if (!isStillTheirs(conversation)) return undefined
+      const committed = isSaved
+        ? { commitSha, sent: [] }
+        : await asked(conversation, () =>
+            authoring.commitPlan(token, project.id, commitSha, files, message),
+          )
+      if (!isStillTheirs(conversation)) return undefined
+      say(conversation, 'person', {
+        kind: 'agreed',
+        version: latest.version,
+        answers,
+        commitSha: committed.commitSha,
+        sent: committed.sent,
+      })
+      // The chosen one alone is kept: for the build, and to be looked at.
+      if (design !== undefined) store.forgetMockups(id, design)
+      // F3 Decision 11: agreed, and round 1 starts at once, on our server. A page closed
+      // right after Yes still gets its build. The round holds its own claim (Task 9).
+      rounds.start(work.moveTo(conversation, 'agreed'), token)
+      drawings.record(id)
+      return undefined
+    })
+    return reply.code(202).send()
+  }
+
   /** The plan step, begun: its planner runs now if the token is ours, else Carry on hands one over. */
   const planning: Planning = {
+    agreeing,
+    isWaiting,
+    changing(conversation, token) {
+      ask(conversation, token)
+      // After its first step, so that no page takes it for idle: every window hears what is asked.
+      publishState(hub, store, conversation)
+    },
     begin(conversation) {
       const moved = work.moveTo(conversation, 'planning')
       const token = tokens.get(conversation.id)
@@ -720,7 +964,7 @@ export function registerPlan(
     },
   )
 
-  /** Yes, build that: docs/plan.md, with their answers, the list it keeps to, and the piece it needs, in one commit (D6). */
+  /** Yes, build that. */
   app.post<{ Params: { id: string } }>(
     '/api/conversations/:id/plan/agree',
     { errorHandler: (_error, _request, reply) => refuse(reply, 400, 'AGREE_INVALID') },
@@ -729,80 +973,7 @@ export function registerPlan(
       if (who === undefined) return reply
       const conversation = work.mine(request, reply, who, ['plan-ready'])
       if (conversation === undefined) return reply
-      const latest = planOf(store, conversation.id)
-      const project = intakeOf(store, conversation.id).project
-      if (latest === null || project === null) return refuse(reply, 409, 'PLAN_MISSING')
-      const agreement = agreementOf(request.body, latest)
-      if (agreement === undefined) return refuse(reply, 400, 'AGREE_INVALID')
-      if (agreement === 'changed') return refuse(reply, 409, 'PLAN_CHANGED')
-      // The page offers no Yes to it; one open since before it could would start a round that builds nothing.
-      if (latest.plan.nothing !== undefined) return refuse(reply, 409, 'NOTHING_TO_DO')
-      const { answers } = agreement
-      const token = tokenFor(conversation, reply)
-      if (token === undefined) return reply
-      const piece = pieceOf(store, conversation.id)
-      work.run(conversation, 'agreeing', async () => {
-        const { commitSha, paths } = await asked(conversation, () =>
-          authoring.tree(token, project.id),
-        )
-        let markdown = planMarkdown(project.name, latest.plan, answers)
-        let message: string | undefined
-        let stories = latest.plan.stories ?? null
-        if (piece.kind !== 'first') {
-          // F4 Decision 7: the agreement as it now stands, and its Changes, before the round.
-          const text = await asked(conversation, () =>
-            authoring.readPlan(token, project.id, commitSha),
-          )
-          markdown = changedPlanMarkdown(
-            project.name,
-            text === null ? null : readPlanMarkdown(text),
-            latest.plan,
-            answers,
-            { at: dayOf(now()), words: piece.asked.join(' ') },
-          )
-          message = `The change we agreed: ${conversation.title}`
-          // Not the file it was planned from: edited by hand since, and left as they made it.
-          const file =
-            stories === null
-              ? null
-              : await listAt(conversation, token, project.id, commitSha, paths)
-          if (file === null || file.hash !== latest.plan.storiesFrom) stories = null
-        }
-        // The one hard check on a plan (Rich, 2026-12-22): on the very files, before either is sent.
-        const files = [
-          { path: PLAN_FILE, content: markdown },
-          ...(stories === null
-            ? []
-            : [{ path: STORIES_FILE, content: storiesMarkdown(project.name, stories) }]),
-        ]
-        if (tooLong(...files.map(({ content }) => content)) !== null)
-          throw new Refused('PLAN_TOO_LONG')
-        // In the same commit as the plan that needs them; none, if the app can no longer take the piece.
-        files.push(
-          ...(await packageFilesFor(
-            conversation,
-            token,
-            project,
-            commitSha,
-            latest.plan.pieces ?? [],
-          )),
-        )
-        const committed = await asked(conversation, () =>
-          authoring.commitPlan(token, project.id, commitSha, files, message),
-        )
-        say(conversation, 'person', {
-          kind: 'agreed',
-          version: latest.version,
-          answers,
-          commitSha: committed.commitSha,
-          sent: committed.sent,
-        })
-        // F3 Decision 11: agreed, and round 1 starts at once, on our server. A page closed
-        // right after Yes still gets its build. The round holds its own claim (Task 9).
-        rounds.start(work.moveTo(conversation, 'agreed'), token)
-        return undefined
-      })
-      return reply.code(202).send()
+      return agreeing(conversation, request.body, reply)
     },
   )
 

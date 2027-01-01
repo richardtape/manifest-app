@@ -3,6 +3,7 @@ import { Plan } from '../agents/plan.js'
 import type { Named } from '../agents/naming.js'
 import { applyEdits, type Edits, type Story } from '../agents/stories.js'
 import type { Asked, Understood } from '../agents/understanding.js'
+import type { Wish } from '../agents/wish.js'
 import type { Sent } from '../platform/authoring.js'
 import type { Made } from '../platform/project.js'
 import type { Store } from '../store/db.js'
@@ -43,10 +44,32 @@ export type Said =
   | { kind: 'skip' }
   | { kind: 'names'; names: Named['names']; taken: string[] }
   | { kind: 'blueprint'; chosen: Chosen }
+  /** What they say of how it looks, where they name the app; null: nothing, whatever we had found. */
+  | { kind: 'looks'; words: string | null }
   /** The project Make it made, as its token's `getProject` answered (Task 8). */
   | { kind: 'project'; project: Made }
   /** Their sentence, correcting the plan whose version it follows (Task 9). */
   | { kind: 'correction'; text: string; after: number }
+  /** Yes to this plan, and on to the mock-ups: nothing is agreed until they choose. */
+  | {
+      kind: 'to-mockups'
+      version: number
+      answers: { id: string; ask: string; answer: string }[]
+      /** As they chose one: the words of theirs that it stopped, which no mock-up shows, the oldest first (`api/unmade.ts`). */
+      unmade?: Unmade[]
+    }
+  /**
+   * What they ask to change at the mock-ups, and from which of them (`api/wishes.ts`). `known`: the redraws that had come to
+   * nothing by then, which they have been told of.
+   */
+  | { kind: 'wish'; words: string; from: string; known?: string[] }
+  /** The same, or a correction on the plan's own page, as we sorted it. */
+  | { kind: 'wish-sorted'; sorted: Wish }
+  /**
+   * A wish, seen to. `did`: something came of it. `noneLeft`: it wanted another drawing, and there is none to be had.
+   * `redraw`: the id of the one that is drawn for it.
+   */
+  | { kind: 'wish-done'; did: boolean; noneLeft: boolean; redraw?: string | null }
   /**
    * The plan agreed, with their answers, the commit that put it in the app, and every
    * `createCommit` made on the way, as it was sent (Tasks 9 and 10).
@@ -59,7 +82,16 @@ export type Said =
       sent: Sent[]
     }
 
-export const NOTHING_YET: Intake = {
+/** Words of theirs that nothing came of, and the mock-up that they were of. */
+export interface Unmade {
+  from: string
+  words: string[]
+}
+
+/** What the messages say. Who is asked how it looks is not in them (`Hub.asksLooks`). */
+export type IntakeSaid = Omit<Intake, 'asksLooks'>
+
+export const NOTHING_YET: IntakeSaid = {
   round: null,
   understood: null,
   answers: {},
@@ -70,6 +102,7 @@ export const NOTHING_YET: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
 }
 
 const noEdits = ({ changed, removed, added }: Edits) =>
@@ -91,7 +124,7 @@ export interface ListTalk {
 function folded(
   store: Store,
   conversationId: string,
-): { intake: Intake; talk: ListTalk } {
+): { intake: IntakeSaid; talk: ListTalk } {
   let intake = NOTHING_YET
   // By the version it was said of: said again after a failure, it is one word of theirs, not two.
   const wrong = new Map<number, string>()
@@ -106,7 +139,12 @@ function folded(
     const said = body as Said
     switch (said.kind) {
       case 'understood':
-        intake = { ...intake, round: said.round, understood: said.understood }
+        intake = {
+          ...intake,
+          ...{ round: said.round, understood: said.understood },
+          // One stored before we looked for it has none.
+          looks: said.understood.looks ?? null,
+        }
         break
       case 'answers': {
         const asked = said.asked ?? [
@@ -178,6 +216,9 @@ function folded(
       case 'blueprint':
         intake = { ...intake, blueprint: said.chosen }
         break
+      case 'looks':
+        intake = { ...intake, looks: said.words }
+        break
       case 'project':
         intake = { ...intake, project: said.project }
         break
@@ -199,14 +240,14 @@ function folded(
 }
 
 /** The intake so far, folded from the conversation's messages, oldest first. */
-export const intakeOf = (store: Store, conversationId: string): Intake =>
+export const intakeOf = (store: Store, conversationId: string): IntakeSaid =>
   folded(store, conversationId).intake
 
 export const listTalkOf = (store: Store, conversationId: string): ListTalk =>
   folded(store, conversationId).talk
 
 /** The lines they agreed to, or null: the list is work of ours until they say yes to it. */
-export const agreedList = (intake: Intake): Story[] | null =>
+export const agreedList = (intake: Pick<Intake, 'stories'>): Story[] | null =>
   intake.stories?.agreed === true ? intake.stories.list : null
 
 /**
@@ -214,7 +255,7 @@ export const agreedList = (intake: Intake): Story[] | null =>
  * parses is no plan, never a crash.
  */
 export function planOf(
-  store: Store,
+  store: Pick<Store, 'latestPlan'>,
   conversationId: string,
 ): { version: number; plan: Plan; smaller: boolean } | null {
   const latest = store.latestPlan(conversationId)
@@ -249,6 +290,8 @@ export function pendingCorrection(
     const said = body as Said
     if (said.kind === 'correction')
       pending = said.after === version ? said.text : undefined
+    // They said yes without it: it is no part of what they ask for later.
+    else if (said.kind === 'agreed') pending = undefined
   }
   return pending
 }

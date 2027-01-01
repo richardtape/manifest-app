@@ -1,0 +1,76 @@
+{
+  "pages": [
+    {
+      "file": "front.html",
+      "title": "The front page",
+      "for": "everybody; also the main page for visitors"
+    },
+    {
+      "file": "team.html",
+      "title": "Our Project Table",
+      "for": "student teams"
+    },
+    {
+      "file": "judge.html",
+      "title": "My Six Visits",
+      "for": "judges"
+    },
+    {
+      "file": "floor.html",
+      "title": "Running the Floor",
+      "for": "TAs"
+    },
+    {
+      "file": "instructor.html",
+      "title": "Scores and Results",
+      "for": "the instructor"
+    },
+    {
+      "file": "atrium.html",
+      "title": "Live from the Atrium",
+      "for": "everyone watching the atrium screen"
+    }
+  ],
+  "considered": [
+    "Atrium Floor Plan: grab a numbered table on the room map; highlight a theme without losing the aisles.",
+    "The Afternoon Clock: move a now marker along the afternoon; open the showcase or a visit at its time.",
+    "One Project Onstage: put one project in the spotlight; step forward or back or call up a table directly.",
+    "Theme pavilions: enter a theme through a large doorway, then open a project from the tables inside.",
+    "Flip placards: turn a project's table sign from its photo and pitch to the details and actions for your role.",
+    "Team handoffs: follow a team marker from check-in through judging to results; open it to handle the current step.",
+    "Pick a trail: take hold of a string of stops and follow it in theme order or, for judges, appointment order.",
+    "Theme by table: cross a theme column with a table-number range and open the projects at that intersection."
+  ],
+  "designs": [
+    {
+      "id": "one",
+      "name": "Atrium Floor Plan",
+      "say": "We put the atrium in your hands, so you can see where the projects are and go straight to any table.",
+      "organised": "The physical table is the anchor. Teams return to their own table, judges see their six stops numbered across the floor, and TAs open check-in and issues where they happen. The instructor can see scoring coverage across the room and open a table's score detail.",
+      "front": "An edge-to-edge plan of the atrium fills the page: numbered tables, clear aisles and theme keys. It is also the unsigned-in visitor view; selecting a table opens its pitch, pictures and comment box without taking away the map.",
+      "about": "Pick a place on the map by tapping or using the keyboard, highlight tables by theme, or jump straight to a table number. Close the detail to resume from the same spot.",
+      "density": "Room-wide overview: about 45 compact table markers and their aisle groupings at once on a wide screen, with space for a detail sheet beside the plan.",
+      "look": "UBC theme.css defaults: deep navy text and header, white and pale blue surfaces, blue actions and plain system sans. Broad aisle gaps and oversized table numbers make the plan read like atrium signage."
+    },
+    {
+      "id": "two",
+      "name": "The Afternoon Clock",
+      "say": "We make the afternoon the guide, so you can see what is on now, what comes next and where judging is running late.",
+      "organised": "Time is the anchor. A team sees its appointments, a judge sees all six visits in order, a TA opens a visit in its slot to move it, and the instructor lines up incoming scores against expected visit times. Private visit times stay out of the public programme.",
+      "front": "A horizontal time ruler and broad programme bands fill the page, cut by a tall now marker. The open showcase band is the visitor directory, with project previews, theme and table finders, and a way into each pitch and comment box.",
+      "about": "Move along the time ruler to an earlier or later part of the afternoon, then expand a band or visit in place. The public showcase band lets visitors find any project by theme or table without stepping through times.",
+      "density": "A rolling window shows a few neighbouring time bands or visits together, with room for useful details on each; the rest of the afternoon stays on the ruler.",
+      "look": "Warm white, dark plum and bright raspberry time marks. Oversized clock numerals and open sans-serif type sit in long, generously spaced bands like a festival programme."
+    },
+    {
+      "id": "three",
+      "name": "One Project Onstage",
+      "say": "We give each project the whole stage, with a close-up of what the team built and a clear way to move to the next one.",
+      "organised": "A project-sized frame is the anchor: a visitor reads and comments on one project, a team edits its own frame, and a judge scores one visit before stepping to the next. TAs and the instructor get a focused frame for the selected table, visit or tie; the instructor can switch to judge progress. The atrium screen advances on its own.",
+      "front": "One project photo fills the frame, with its pitch and table number set in a large caption. Visitors can open the comment box on that frame; a small control strip holds previous, next, theme and table.",
+      "about": "Step from frame to frame with previous and next controls; narrow the visitor sequence by theme or call up a table directly. The atrium screen follows the public sequence without controls and switches to winners when results are released.",
+      "density": "One project or task occupies the screen at a time, with just a slim control strip; there are no neighbouring previews competing for attention.",
+      "look": "Charcoal, white and signal yellow pulled from workshop markings. Tall condensed titles and plain sans-serif captions sit over a solid dark edge, leaving most of the space to one large prototype image."
+    }
+  ]
+}

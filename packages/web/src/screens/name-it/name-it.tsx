@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Choice,
+  FieldCount,
   FormField,
   StateChip,
   type FieldMessage,
@@ -17,12 +18,16 @@ import { refusalOf, reported } from '../../platform/refusal.js'
 import { linkTo } from '../../router.js'
 import { words } from '../../words.js'
 import {
+  forgetLooks,
   forgetMadeProject,
   recallIntakeSession,
+  recallLooks,
   recallMadeProject,
+  rememberLooks,
   rememberMadeProject,
   type MadeProject,
 } from '../describe/memory.js'
+import { countOf, LIMITS, tooLong } from '../limits.js'
 import { MakingSteps } from '../making/making.js'
 import { mintRequest } from '../making/token.js'
 import { ReferenceLine, SupportReference } from '../reference.js'
@@ -118,6 +123,10 @@ export function NameIt({
   const [scale, setScale] = useState<Scale | undefined>(understood?.audience.scale)
   const [burst, setBurst] = useState<Burst | undefined>(understood?.audience.burst)
   const [why, setWhy] = useState('')
+  /** What they typed, over what we found in their words; emptied, it is nothing. */
+  const [looks, setLooks] = useState(() => recallLooks(id) ?? intake.looks ?? '')
+  /** What our server has of it: what we found, until it takes what they typed. Null: a send failed, so nobody knows. */
+  const looksSent = useRef<string | null>(intake.looks ?? '')
   /** Making it: from the press until our server holds the token. */
   const [making, setMaking] = useState(false)
   /** The project, once made: from then on, Make it is never pressed again. */
@@ -359,7 +368,8 @@ export function NameIt({
     addressFree &&
     refusedHere === undefined &&
     scale !== undefined &&
-    burst !== undefined
+    burst !== undefined &&
+    !(intake.asksLooks && tooLong(looks, LIMITS.sentence))
 
   /** Said, with its reference, and reported (Decision 11). */
   const said = (
@@ -384,6 +394,24 @@ export function NameIt({
   }
 
   /**
+   * THE BOX, SENT WITH MAKE IT: before the project is made, since the drawing begins as it is handed over. One that fails
+   * stops nothing, and nothing is said of it: it is reported, and sent once more before the handover.
+   */
+  async function sendLooks() {
+    if (!intake.asksLooks || looksSent.current === looks) return
+    try {
+      await ours.looks(id, looks)
+      looksSent.current = looks
+      forgetLooks(id)
+    } catch (error) {
+      const refusal =
+        error instanceof OurRefusal ? error : new OurRefusal('UNEXPECTED', null)
+      looksSent.current = null
+      reportProblem({ ...ourReported(refusal), operation: 'sendLooks' })
+    }
+  }
+
+  /**
    * THE CONVERSATION'S TOKEN, MINTED AND HANDED OVER. A mint takes its own key every time (a
    * repeated key is TOKEN_ALREADY_MINTED, and the secret is never answered again), and is
    * tried once more by itself. A handover refused is not minted again: that is the person's.
@@ -393,6 +421,7 @@ export function NameIt({
     setMaking(true)
     let failure:
       { code: string; operation: string; status?: number; requestId?: string } | undefined
+    await sendLooks()
     for (let attempt = 0; attempt < 2; attempt++) {
       let minted: Schemas['MintedToken']
       try {
@@ -473,6 +502,7 @@ export function NameIt({
     if (session !== undefined)
       void platform.endIntakeSession(session, crypto.randomUUID()).catch(() => undefined)
     try {
+      await sendLooks()
       let created: Schemas['CreatedProject']
       let operation = 'listBlueprints'
       try {
@@ -570,6 +600,7 @@ export function NameIt({
   const cannot = understood?.cannot ?? []
   // A list they agreed to has said all this already, and *That's not it* is on it.
   const sayBack = understood !== null && intake.stories?.agreed !== true
+  const looksCount = countOf(looks, LIMITS.sentence)
   const isWorking = (key: StepKey) => working.includes(key)
   return (
     <div className="name-it">
@@ -702,6 +733,36 @@ export function NameIt({
         value={why}
         onChange={(e) => setWhy(e.target.value)}
       />
+
+      {intake.asksLooks ? (
+        <div className="mf-field">
+          <label className="mf-field__label" htmlFor="name-it-looks">
+            {words.nameIt.looksLabel}{' '}
+            <span className="name-it__optional">{words.nameIt.looksOptional}</span>
+          </label>
+          <p id="name-it-looks-hint" className="mf-field__hint">
+            {words.nameIt.looksHint}
+          </p>
+          <textarea
+            id="name-it-looks"
+            className="mf-field__input name-it__looks"
+            rows={3}
+            value={looks}
+            onChange={(e) => {
+              setLooks(e.target.value)
+              rememberLooks(id, e.target.value)
+            }}
+            aria-describedby={
+              looksCount === undefined
+                ? 'name-it-looks-hint'
+                : 'name-it-looks-hint name-it-looks-count'
+            }
+          />
+          {looksCount === undefined ? null : (
+            <FieldCount id="name-it-looks-count" {...looksCount} />
+          )}
+        </div>
+      ) : null}
 
       <Card tone="waiting" title={words.nameIt.worthKnowingTitle}>
         <p className="body-lead">{words.nameIt.worthKnowing}</p>

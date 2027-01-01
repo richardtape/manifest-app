@@ -5,6 +5,17 @@ import { pi } from './pi/index.js'
 import { dockerPlace } from './pi/place.js'
 import { roomPlace } from './pi/room-place.js'
 
+/**
+ * For a drawing (draw/), which is pi's work too and no builder's: where pi works, where its conversations are, and what
+ * an answer of its model's that failed means. The round and the drawing then act on the same errors.
+ */
+export type { PlaceFor } from './pi/index.js'
+export type { Place } from './pi/place-is.js'
+export type { Pipe } from './pi/rpc.js'
+export { brokeOff, isFailed, mustWait, refusedBy, stalled } from './pi/heard.js'
+export { JOB, SESSIONS, WORKSPACE } from './pi/paths.js'
+export { roomPlace } from './pi/room-place.js'
+
 /** Finds a builder by its name. */
 export type BuilderNamed = (name: string) => Builder
 

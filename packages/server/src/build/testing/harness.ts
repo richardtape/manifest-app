@@ -60,6 +60,7 @@ export const leadPrompts = (h: H) =>
 export async function startedRound(options: Options) {
   const h = harness(options)
   const conversation = agreed(h)
+  await options.before?.(h.store, conversation.id)
   h.tokens.put(conversation.id, TOKEN)
   h.rounds.start(conversation, TOKEN)
   return { h, id: conversation.id, conversation }

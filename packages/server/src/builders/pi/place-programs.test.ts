@@ -122,6 +122,21 @@ describe('a program, both ways', () => {
     expect(containers.get('mfa-pi-r1-agent')!.state).toBe('exited')
   })
 
+  it('end, calmly: what takes longer to be seen gone than a Stop may is waited for, and the container stays', async () => {
+    const { place, containers, docker, programs } = make()
+    const { ask } = docker
+    docker.ask = async (args, more) =>
+      args.includes('/opt/manifest-pi/ended.mjs') && (more?.within ?? 0) < 5_000
+        ? { code: null, out: '', why: '' }
+        : ask(args, more)
+    await place.up('r1', given())
+    const pipe = place.run('r1', ['node', 'x'])
+    programs[0]!.go(4)
+    pipe.end('calmly')
+    expect(await pipe.closed).toBe(4)
+    expect(containers.get('mfa-pi-r1-agent')!.state).toBe('running')
+  })
+
   it('end: one that says it is gone and is not takes the container with it', async () => {
     const { place, containers, inside } = make()
     await place.up('r1', given())

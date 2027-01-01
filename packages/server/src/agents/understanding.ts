@@ -10,6 +10,7 @@ import {
   type Dropped,
   type Question,
 } from './asking.js'
+import { theirOwn } from './their-words.js'
 
 /**
  * THE UNDERSTANDING AGENT (agents.md; walk-through moment 3): where each of the six things an app
@@ -50,8 +51,13 @@ export const Understanding = z.object({
   cannot: z.array(z.string().min(1).max(320)),
 })
 type Answer = z.infer<typeof Understanding>
-/** What we made of it: the questions left to ask, and those dropped, with why, for us to learn from. */
-export type Understood = Answer & { dropped: Dropped[] }
+/** For somebody who will have mock-ups (draw/): what they said of how it looks, too. No ceiling, as above. */
+const WithLooks = Understanding.extend({ looks: z.string().nullable() })
+/**
+ * What we made of it: the questions left to ask, and those dropped, with why, for us to learn from. `looks`: their own
+ * words on how it looks, as they wrote them, or null.
+ */
+export type Understood = Answer & { looks: string | null; dropped: Dropped[] }
 
 /** A question already put to them. `answer` null: they left it to us, and we go with `usual`. */
 export interface Asked {
@@ -65,21 +71,29 @@ export interface Asked {
 /** The longest guess: it is read in passing, under its question. */
 const USUAL_MOST = 120
 
+/** What the prompt adds for somebody who will have mock-ups. Nobody else's has a word of it. */
+const LOOKS =
+  'In "looks", copy the words of theirs that say how they want it to look or feel, such as a colour, a mood, a site they like, or something they do not want: one passage, exactly as they wrote it, and under 400 characters. null when they said nothing of that. We cannot open a site they name, and go by their words about it: never put that in "cannot".'
+
 /** How a restatement begins, as the prompt shows it: never a restatement by itself (m188). */
 const EXAMPLE = 'A page where your students'
 
-export const UNDERSTANDING_PROMPT = [
-  'You help a university instructor describe a small web app they need. You are one of a team, and you always speak as "we".',
-  'Read what they wrote.',
-  'Six things decide what we build: who sees what, and when; who may do what, and who puts things in; what happens at the edges, when something is late, done twice, full, cancelled or changed; how many, how long and how often; what the instructor needs to do their job; and what is kept. For each, say whether they told us (said), there is a usual answer nobody would mind (usual), it does not arise (none), or it is open: two answers would give two different apps, and you cannot tell which they want.',
-  'Ask only about what is open, the one that would change the app most first. Never ask something whose answer would undo what they said. Never ask how it looks, or anything technical. When most people would give one of a few answers, offer two to four choices that cover them, the opposite included; otherwise offer none. Each choice says all of itself, so that it is clear without the others: "Text, a link or a file", never "Any of these". In "usual", say in a few words what we would do if they leave it to us.',
-  'Ask at most three questions at a time, each one short sentence ending in a question mark. "usual" is under 120 characters, and never a question. Never offer a choice like "something else": our page adds that itself.',
-  WHAT_WE_KNOW,
-  `Say back what you understood in one sentence, to them, beginning "${EXAMPLE}" and finishing with what they asked for. Say only what they asked for, and add nothing they did not say.`,
-  'Guess who it is for, by how many people and these rough ceilings. scale: solo (just them, or them and a few colleagues: up to about 25), class (one course section: up to about 400), large_course (a large course, or several sections: up to about 5,000), public (anyone with the link, people outside UBC included). burst: synchronised when everyone arrives at once, as for a deadline or a class; steady otherwise. In "from", copy the few words of theirs you guessed from, exactly as they wrote them.',
-  'In "cannot", list anything they asked for that we cannot do, such as sending marks to Canvas, emailing students, or reaching any other university system. Leave it empty when there is nothing.',
-  'Never use technical words: say what people see and do.',
-].join('\n')
+const promptFor = (asksLooks: boolean) =>
+  [
+    'You help a university instructor describe a small web app they need. You are one of a team, and you always speak as "we".',
+    'Read what they wrote.',
+    'Six things decide what we build: who sees what, and when; who may do what, and who puts things in; what happens at the edges, when something is late, done twice, full, cancelled or changed; how many, how long and how often; what the instructor needs to do their job; and what is kept. For each, say whether they told us (said), there is a usual answer nobody would mind (usual), it does not arise (none), or it is open: two answers would give two different apps, and you cannot tell which they want.',
+    `Ask only about what is open, the one that would change the app most first. Never ask something whose answer would undo what they said. Never ask how it looks${asksLooks ? ' (we ask that ourselves)' : ''}, or anything technical. When most people would give one of a few answers, offer two to four choices that cover them, the opposite included; otherwise offer none. Each choice says all of itself, so that it is clear without the others: "Text, a link or a file", never "Any of these". In "usual", say in a few words what we would do if they leave it to us.`,
+    'Ask at most three questions at a time, each one short sentence ending in a question mark. "usual" is under 120 characters, and never a question. Never offer a choice like "something else": our page adds that itself.',
+    WHAT_WE_KNOW,
+    `Say back what you understood in one sentence, to them, beginning "${EXAMPLE}" and finishing with what they asked for. Say only what they asked for, and add nothing they did not say.`,
+    'Guess who it is for, by how many people and these rough ceilings. scale: solo (just them, or them and a few colleagues: up to about 25), class (one course section: up to about 400), large_course (a large course, or several sections: up to about 5,000), public (anyone with the link, people outside UBC included). burst: synchronised when everyone arrives at once, as for a deadline or a class; steady otherwise. In "from", copy the few words of theirs you guessed from, exactly as they wrote them.',
+    'In "cannot", list anything they asked for that we cannot do, such as sending marks to Canvas, emailing students, or reaching any other university system. Leave it empty when there is nothing.',
+    ...(asksLooks ? [LOOKS] : []),
+    'Never use technical words: say what people see and do.',
+  ].join('\n')
+export const UNDERSTANDING_PROMPT = promptFor(false)
+export const UNDERSTANDING_WITH_LOOKS_PROMPT = promptFor(true)
 
 /** Lower case, one kind of apostrophe, single spaces. */
 export const plain = (text: string) =>
@@ -161,9 +175,13 @@ export async function understand(
     wrong: string[]
     /** The list they were reading when they said so, as they had left it. */
     list: { about: string; text: string }[]
+    /** Whether they will have mock-ups (`Drawings.draws`). Absent or false: the model is asked nothing of looks. */
+    asksLooks?: boolean
+    /** What an earlier reading found of looks: it stays while it is in their words, whatever this one misses. */
+    looks?: string | null
   },
 ): Promise<Understood> {
-  const { description, asked, wrong, list } = input
+  const { description, asked, wrong, list, asksLooks = false } = input
   const told = [
     `What they wrote:\n${description}`,
     ...(asked.length === 0
@@ -190,7 +208,10 @@ export async function understand(
         ]),
   ].join('\n\n')
   const messages: Message[] = [
-    { role: 'system', content: UNDERSTANDING_PROMPT },
+    {
+      role: 'system',
+      content: asksLooks ? UNDERSTANDING_WITH_LOOKS_PROMPT : UNDERSTANDING_PROMPT,
+    },
     { role: 'user', content: user },
   ]
   // Their words are all they wrote, answered or put right: a guess may come from any of them.
@@ -198,13 +219,14 @@ export async function understand(
     description,
     ...asked.flatMap(({ answer }) => (answer === null ? [] : [answer])),
     ...wrong,
-  ].join('\n')
-  const answer = await model.complete(
-    'understanding',
-    Understanding,
-    messages,
-    checkedAgainst(theirs),
-  )
+  ]
+  const check = checkedAgainst(theirs.join('\n'))
+  const answer = asksLooks
+    ? await model.complete('understanding', WithLooks, messages, check)
+    : {
+        ...(await model.complete('understanding', Understanding, messages, check)),
+        looks: null,
+      }
 
   const stateOf = (question: Question) =>
     answer.topics.find(({ topic }) => topic === question.topic)!.state
@@ -227,6 +249,9 @@ export async function understand(
   return {
     ...answer,
     restatement: input.restatement ?? answer.restatement,
+    looks: asksLooks
+      ? (theirOwn(answer.looks, theirs) ?? theirOwn(input.looks ?? null, theirs))
+      : null,
     questions: read.ask.slice(0, Math.max(0, room)),
     dropped: [...dropped, ...read.dropped],
   }

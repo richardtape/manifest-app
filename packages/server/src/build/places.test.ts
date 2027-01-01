@@ -279,7 +279,8 @@ describe('a change set aside', () => {
     h.store.saveRun({ ...made, id: 'aside', builder: 'pi', place })
     const waiting = h.store.setState(conversation.id, 'waiting')
     const line = { released: () => undefined } as unknown as Line
-    endWork({ store: h.store, hub: h.hub, rounds: h.rounds, line }, waiting, {
+    const drawings = { stop: async () => undefined, record: () => undefined }
+    endWork({ store: h.store, hub: h.hub, rounds: h.rounds, line, drawings }, waiting, {
       by: ALICE.id,
       why: 'stopped',
     })

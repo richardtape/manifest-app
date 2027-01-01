@@ -822,6 +822,10 @@
 
 .mf-seg {
   display: inline-flex;
+  /* Many segments, or long ones, go to another line: never past the page (the mock-ups' pages, at 390). */
+  flex-wrap: wrap;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: 4px;
   padding: 3px;
   border-radius: var(--radius-md);
@@ -829,7 +833,9 @@
   border: 1px solid var(--border-subtle);
 }
 .mf-seg__tab {
-  height: 32px;
+  min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0 14px;
   border-radius: var(--radius-sm);
   border: none;

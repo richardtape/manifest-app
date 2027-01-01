@@ -67,6 +67,8 @@ const INTAKE: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: PROJECT,
+  looks: null,
+  asksLooks: false,
 }
 const PLAN: PlanView = {
   studentsSee: 'One page listing the weeks.',
@@ -180,6 +182,13 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     intake: never,
     stories: never,
     storiesWrong: never,
+    looks: never,
+    showMockups: never,
+    skipMockups: never,
+    chooseMockup: never,
+    resumeMockups: never,
+    changeMockup: never,
+    mockupPage: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],
@@ -239,6 +248,7 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
     })
   const called = (name: string) =>
     calls.filter((c) => c[0] === name).map((c) => c.slice(1))

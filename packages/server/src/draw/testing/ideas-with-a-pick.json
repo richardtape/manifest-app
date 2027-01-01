@@ -1,0 +1,65 @@
+{
+  "pages": [
+    {
+      "file": "front.html",
+      "title": "The front page",
+      "for": "everybody"
+    },
+    {
+      "file": "student.html",
+      "title": "Borrow equipment",
+      "for": "students"
+    },
+    {
+      "file": "desk.html",
+      "title": "Equipment room desk",
+      "for": "the instructor and equipment room staff"
+    }
+  ],
+  "considered": [
+    "Week grid: pick a date cell beside a piece of gear and read across its row from pickup to return.",
+    "Gear cage: open a camera, microphone or light bay and pull an item tag.",
+    "Checkout slip: choose what you came to do, then fill or stamp one part of the slip at a time.",
+    "Day dividers: flip to a day to see what can go out and what should come back.",
+    "Borrower folders: students open their own folder to book; staff use overdue tabs to find the right borrower.",
+    "Handoff pairs: open two linked tags to see a piece of gear's expected return beside its next pickup.",
+    "Status trays: look through bookable, out-on-time or overdue gear without hunting through the whole inventory.",
+    "Shoot window: pick a one-, two- or three-day stretch first, then see all the gear free for that whole stretch."
+  ],
+  "designs": [
+    {
+      "id": "one",
+      "name": "Gear by Date",
+      "say": "We put gear on a shared calendar so students can find a free stretch and you can spot a late return before the next pickup.",
+      "organised": "Each item has a row and each day has a column. Students start on a free cell and choose a return date; if it goes past three days, the grid explains the limit. Staff see who has each item, what's late and where to record a pickup or return. A late loan and the next booking stay visible as separate bars; the next student sees that the gear is still out.",
+      "front": "A wide, read-only week grid fills the page, with rows for cameras, microphones and lights and no borrower names.",
+      "about": "Move to earlier or later dates without leaving the grid. Select a free cell to continue to student booking; staff open their working grid from the desk link.",
+      "density": "Dense overview: many compact item rows across seven days on a laptop; a day at a time with the same compact rows on a phone.",
+      "look": "The UBC theme as supplied: white, pale blue-grey, deep navy and brand blue, with plain system type, crisp rules and tidy spacing. Bars use labels and patterns as well as colour."
+    },
+    {
+      "id": "two",
+      "name": "Open Gear Cage",
+      "say": "We make browsing feel like looking into the gear cage: open a bay, recognise the kit and pull its tag to see when it’s free.",
+      "organised": "Equipment is grouped into three bays, with a tag for each numbered kit. Students open a tag to check availability and choose a return date, with the three-day limit beside it. If a booked kit is still out, its tag says so without dropping the booking. Staff see out and overdue tags at the top of their cage and open them for the borrower's name and pickup or return controls.",
+      "front": "Three tall equipment bays fill the page: an open camera bay shows large kit silhouettes with hanging availability tags, while the microphone and lighting bays have closed doors.",
+      "about": "Open a bay, then open the tag hanging from a kit. Back out to the same bay to compare kits, or return to the cage doors to switch gear types.",
+      "density": "A mid-sized display: one bay of four to six large kit tags on a laptop, fewer on a phone, with the details on the selected tag only.",
+      "look": "Graphite case-foam surfaces, mint inventory tags and warm white lettering; sturdy sans-serif type and numbered labels, with deep gaps between bays and room around each silhouette."
+    },
+    {
+      "id": "three",
+      "name": "The Checkout Slip",
+      "say": "We turn the binder into a checkout slip that takes students and staff through one decision at a time.",
+      "organised": "Students follow a slip from dates to available gear to booking, with a three-day limit message at the date step. A saved slip stays booked and says if the gear is still out. At the desk, a short queue for pickups, returns or overdue loans leads to one slip at a time; out and overdue entries show the current borrower's name, and staff stamp the pickup or return on the slip.",
+      "front": "One oversized, centred loan slip fills the middle of the screen, with two starting lines: borrow gear or work the desk. No inventory is shown until a task is chosen.",
+      "about": "Choose a starting line and follow numbered steps with Back and Continue. At the desk, return from a slip to the queue you opened it from.",
+      "density": "Sparse: one decision on one slip at a time, or one short queue at the desk, with no other work competing for space.",
+      "look": "Warm ivory paper, carbon-black ink and brick-red stamps, with condensed headings, plain sans-serif body type, ruled fields and generous blank margins."
+    }
+  ],
+  "pick": {
+    "id": "one",
+    "why": "We’d choose Gear by Date: students can find a free stretch, and you can see who has overdue gear and which pickup it may delay."
+  }
+}

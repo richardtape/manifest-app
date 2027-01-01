@@ -10,6 +10,8 @@ export interface ButtonProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void
   type?: 'button' | 'submit' | 'reset'
   disabled?: boolean
+  /** OURS: for a page that puts the focus back on what was pressed. */
+  id?: string
   /** The id of what says which one this is, beside it (`aria-describedby`): two of one name. */
   describedBy?: string
   /** Whether what it opens is open (`aria-expanded`), and that thing's id (`aria-controls`). */
@@ -31,6 +33,7 @@ export function Button(props: ButtonProps) {
   if (props.href)
     return (
       <a
+        id={props.id}
         className={className}
         style={props.style}
         onClick={props.onClick}
@@ -42,6 +45,7 @@ export function Button(props: ButtonProps) {
     )
   return (
     <button
+      id={props.id}
       className={className}
       style={props.style}
       onClick={props.onClick}

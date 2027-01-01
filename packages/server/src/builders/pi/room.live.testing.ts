@@ -17,6 +17,7 @@ import { platformAgentSessions } from '../../platform/agent-sessions.js'
 import { tokenClient } from '../../platform/refusal.js'
 import { platformRooms, type PlatformRooms } from '../../platform/rooms.js'
 import { platformSource, type Source } from '../../platform/source.js'
+import type { Store } from '../../store/db.js'
 import { pi } from './index.js'
 import { roomPlace } from './room-place.js'
 
@@ -241,10 +242,13 @@ export function realRound(
   {
     over,
     source = (real) => real,
+    given = () => undefined,
     ...options
   }: Partial<Omit<Options, 'source'>> & {
     over?: Parameters<typeof recorded>[0]
     source?: (real: Source) => Source
+    /** What its conversation has besides the plan, before the round begins: a mock-up that was chosen. */
+    given?: (store: Store, conversationId: string) => void
   } = {},
 ) {
   const { url, projectId, tokens } = served()
@@ -272,6 +276,7 @@ export function realRound(
   })
   const { id } = agreed(h)
   const conversation = h.store.setState(id, 'agreed', { projectId })
+  given(h.store, id)
   h.tokens.put(id, tokens[who])
   h.rounds.start(conversation, tokens[who])
   const work = h.store.latestRun(id)!.id

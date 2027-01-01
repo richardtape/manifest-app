@@ -1,6 +1,7 @@
 import { readPlanMarkdown } from '../../agents/plan.js'
-import type { Story } from '../../agents/stories.js'
-import type { Job } from '../builder.js'
+import type { Job } from '../job.js'
+import { asked, linesOfList, NO_SITES, oneLine, quoted } from '../quoting.js'
+import { chosenDesign } from './design.js'
 
 /**
  * THE JOB, AS pi IS TOLD IT: `/job/brief.md`, which SYSTEM.md has pi read first, whole. It says what is
@@ -10,15 +11,6 @@ import type { Job } from '../builder.js'
  * quotations, every line of them, and what we set in a line of ours is made one line first.
  */
 
-/** Every way a line may end, U+2028 and U+2029 from a pasted document too. */
-const LINE_END = /\r\n|[\n\r\u2028\u2029]/
-const quoted = (text: string) =>
-  text
-    .trim()
-    .split(LINE_END)
-    .map((line) => `> ${line}`.trimEnd())
-    .join('\n')
-const oneLine = (text: string) => text.trim().replace(/\s+/g, ' ')
 /** A name, in code: a backtick in it would end that. */
 const code = (name: string) => `\`${oneLine(name).replaceAll('`', '')}\``
 const codes = (names: string[]) =>
@@ -40,47 +32,25 @@ const firstWords = ({ kind, words, change }: Job): string | null =>
     ? null
     : words[0]
 
-/** What an answer was picked from, where it was: "Use any of these" says nothing alone. */
-const choicesOf = (one: Job['answers'][number]): string[] =>
-  'choices' in one && Array.isArray(one.choices)
-    ? one.choices.filter((choice): choice is string => typeof choice === 'string')
-    : []
-
-const asked = ({ answers }: Job) =>
-  answers.length === 0
+/** Their words on how it looks, in a part of their own. None adds nothing. */
+const looking = ({ looks, design }: Job): string[] =>
+  looks === null || looks.trim() === ''
     ? []
     : [
-        '## What we asked, and what they said',
-        ...answers.flatMap((one) => {
-          const { ask, answer, usual } = one
-          const choices = choicesOf(one)
-          return [
-            `We asked: ${oneLine(ask)}`,
-            ...(answer !== null && answer.trim() !== ''
-              ? [
-                  quoted(answer),
-                  ...(choices.length === 0
-                    ? []
-                    : ['Chosen from:', ...choices.map(quoted)]),
-                ]
-              : [
-                  usual.trim() === ''
-                    ? 'They left it to us. Choose what serves the app best.'
-                    : `They left it to us, and we go on with this: ${oneLine(usual)}`,
-                ]),
-          ]
-        }),
+        '## How they want it to look',
+        // Said before they saw anything: the design that they then chose wins (design.ts).
+        design === null
+          ? 'The instructor said this of how the app is to look and feel. These words decide, over your own taste, and over anything else here that says otherwise of its looks:'
+          : 'The instructor said this of how the app is to look and feel, before there was a design to look at. Where the one they chose, below, shows nothing of it, these words decide, over your own taste:',
+        quoted(looks),
+        NO_SITES,
       ]
 
-/** The list's own headings speak to the instructor as "you", and here that would be pi. */
-const ABOUT: [Story['about'], string][] = [
-  ['students', 'What students can do:'],
-  ['you', 'What the instructor can do:'],
-  ['edges', 'When things do not go to plan:'],
-]
 /** The list has only what people do: looks have no line in it, and must not be thought to have been dropped. */
 const LOOK_STANDS =
   'What they wrote on how it looks and feels stands as they wrote it, unless they have asked for another look since: the list need not speak of that.'
+const LOOK_IS_CHOSEN =
+  'How it looks is the design they chose: the list need not speak of that.'
 const LIST_IS: Record<Job['kind'], string> = {
   first: 'This is what to build.',
   change: 'This is the whole app, as it is to be after the change.',
@@ -100,13 +70,8 @@ function agreed(job: Job): string[] {
     heading,
     firstWords(job) === null
       ? LIST_IS[kind]
-      : `${LIST_IS[kind]} Where it differs from what they first wrote on what the app does, the list is right. ${LOOK_STANDS}`,
-    ...ABOUT.flatMap(([about, title]) => {
-      const lines = list.filter((story) => story.about === about)
-      return lines.length === 0
-        ? []
-        : [title, lines.map(({ id, text }) => `- ${id}. ${oneLine(text)}`).join('\n')]
-    }),
+      : `${LIST_IS[kind]} Where it differs from what they first wrote on what the app does, the list is right. ${job.design === null ? LOOK_STANDS : LOOK_IS_CHOSEN}`,
+    ...linesOfList(list),
   ]
 }
 
@@ -249,7 +214,9 @@ export function briefOf(
   const parts = [
     ...opening(job),
     ...(first === null ? [] : ['## What they first wrote', quoted(first)]),
-    ...asked(job),
+    ...asked(job.answers),
+    ...looking(job),
+    ...chosenDesign(job.design),
     ...agreed(job),
     ...detailed(job),
     ...changing(job),

@@ -1,9 +1,11 @@
 import { PlatformRefusal } from '../../platform/refusal.js'
-import type { Desk, Instruction, Job, Went, Working } from '../builder.js'
+import type { Desk, Instruction, Went, Working } from '../builder.js'
+import type { Job } from '../job.js'
 import { RoomWait } from '../rooms.js'
 import { wholeApp } from './app-files.js'
 import { briefOf } from './briefing.js'
 import { hasTheBrief } from './conversation.js'
+import { designFiles } from './design.js'
 import { guideFiles } from './guides.js'
 import { mustWait } from './heard.js'
 import { lastWordOf } from './last-word.js'
@@ -104,6 +106,7 @@ export function working(place: Place, job: Job, desk: Desk, timing: Timing): Wor
     pi.look()
     await place.put(run, [
       { path: `${JOB}/brief.md`, bytes: brief },
+      ...designFiles(job.design),
       ...guideFiles(job.guides, desk.packageJson()),
     ])
     return is

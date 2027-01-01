@@ -93,6 +93,11 @@ function understanding(user: string): unknown {
         : WALKTHROUGH_RESTATEMENT,
     audience: { scale: 'class', burst: 'synchronised', from: about ?? firstWords },
     cannot: [],
+    // The sentence of theirs that speaks of it. Left out of an answer that was not asked for it.
+    looks:
+      words
+        .split(/(?<=[.!?])\s/)
+        .find((one) => /\b(looks?|feels?|colou?rs?|styled?)\b/i.test(one)) ?? null,
   }
 }
 
@@ -193,6 +198,21 @@ function plan(user: string): unknown {
         ]
       : [],
   }
+}
+
+/** What they say of a mock-up, sorted by a word or two in it, so that each way it may go can be seen. A mock. */
+function wish(user: string): unknown {
+  const words = (user.split('What they say:\n').at(-1) ?? '').replace(/^> ?/gm, '').trim()
+  const none = { looks: null, does: null, cannot: [], redraw: false }
+  if (/\bcanvas\b/i.test(words)) return { ...none, cannot: ['send marks to Canvas'] }
+  const looks =
+    /\b(?:colou?rs?|big|bigger|small|smaller|dark|darker|light|lighter|blue|green|red)\b/i.test(
+      words,
+    )
+      ? words
+      : null
+  const does = /\b(?:see|do|add|cancel|keep|who|students?)\b/i.test(words) ? words : null
+  return { ...none, looks, does, redraw: does !== null && !/\bkeep\b/i.test(words) }
 }
 
 /**
@@ -370,6 +390,7 @@ export function walkthroughModel(): Model {
     naming,
     blueprint,
     plan,
+    wish,
     change,
     lead,
     cwl,

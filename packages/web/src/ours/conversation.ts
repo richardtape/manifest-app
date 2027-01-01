@@ -3,6 +3,7 @@ import type {
   Conversation,
   Intake,
   LineView,
+  MockupsView,
   PieceView,
   PlanView,
   Progress,
@@ -38,6 +39,8 @@ export interface ConversationView {
   /** F4: the piece of work it is on (null in the intake), and its place in the app's line. */
   piece?: PieceView | null
   line?: LineView | null
+  /** Its mock-ups, as they are drawn: null for whoever has none. */
+  mockups?: MockupsView | null
   /** Each step at its latest, in the order they began. */
   steps: Step[]
   /** Our code, and the reference the person may quote (Decision 11); whose allowance, if spent. */
@@ -63,6 +66,7 @@ function apply(view: ConversationView, frame: Progress): ConversationView {
         thread: frame.thread,
         piece: frame.piece,
         line: frame.line,
+        mockups: frame.mockups,
         status: 'live',
       }
     case 'step': {

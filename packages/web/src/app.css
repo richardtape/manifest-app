@@ -470,7 +470,8 @@
 s.stories__text {
   color: var(--ink-secondary);
 }
-.stories__box {
+.stories__box,
+.name-it__looks {
   height: auto;
   padding-top: var(--space-3);
   resize: vertical;
@@ -511,6 +512,9 @@ s.stories__text {
 .name-it__names .mf-choice__note {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
+}
+.name-it__optional {
+  font-weight: 400;
 }
 .name-it__guess,
 .name-it__footer {
@@ -656,6 +660,381 @@ s.stories__text {
   flex-direction: column;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+/*
+ * THE MOCK-UPS, between the plan and the build: three side by side where there is room, and one below the other on a
+ * phone. Every column may be narrower than what is in it, so a long name never widens the page.
+ */
+.mockups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 1500px;
+}
+.mockups__lead,
+.closer__about > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 760px;
+  overflow-wrap: anywhere;
+}
+.mockups .moment,
+.mockups .heading {
+  margin: 0;
+}
+/* The focus is put there for whoever hears the page; there is nothing to press. */
+.mockups .moment:focus {
+  outline: none;
+}
+.mockups__three {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.mockup {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+/* The front page across, and two more beneath it. */
+.mockup__views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border-default);
+  border-bottom: 1px solid var(--border-default);
+}
+.mockup__view {
+  position: relative;
+  min-width: 0;
+  background: var(--surface-raised);
+}
+.mockup__view:first-child {
+  grid-column: 1 / -1;
+}
+.mockup__page {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+}
+/* The button is the whole of it, over the sealed page, which takes no press. */
+.mockup__open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.mockup__open:hover {
+  box-shadow: inset 0 0 0 2px var(--border-hover);
+}
+/* Within its place, whose edge would cut it off. */
+.mockup__open:focus-visible {
+  outline-offset: -3px;
+}
+.mockup__about {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+.mockup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* Along the foot of each, however long its sentence. */
+.mockup__about .mockup__actions {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+.mockup__old {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.mockup__early {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.mockup__empty {
+  flex-grow: 1;
+  min-height: 220px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface-sunken);
+}
+.mockup__empty p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+/* A STRANGER'S PAGE at its true size, and made smaller as a whole (`--fit`, frame.tsx). */
+.sealed {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  background: var(--surface-sunken);
+}
+.sealed__frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: #ffffff;
+  transform: scale(var(--fit, 0));
+  transform-origin: 0 0;
+}
+.sealed--small .sealed__frame {
+  pointer-events: none;
+}
+/* OURS, in the place of a page that did not load: as large as that, and larger where its words need it. */
+.not-loaded {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-sunken);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.not-loaded p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.not-loaded--small {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.not-loaded--small p {
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* Above the button that is the whole of a small view. */
+.mockup__view .not-loaded .mf-btn {
+  position: relative;
+  z-index: 1;
+}
+/* The focus is put there as the button that had it goes; there is nothing to press. */
+.chosen:focus,
+.closer__panel:focus {
+  outline: none;
+}
+/* The one they chose, under what they asked for: on their side, no wider than a message, and never pressed. */
+.chosen {
+  align-self: flex-end;
+  width: 100%;
+  max-width: min(88%, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chosen__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.chosen__view {
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+}
+/* One looked at closely. */
+.closer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.closer__about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.closer__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+/* SOMETHING TO CHANGE, in both views. */
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 760px;
+  padding: var(--space-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  overflow-wrap: anywhere;
+}
+/* What is said there, one below the other. */
+.change > [role='status'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.change p {
+  margin: 0;
+}
+.change__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.corrected {
+  max-width: 760px;
+}
+/* What is said there is heard as it comes, so its place is always there: with nothing to be seen in it, it takes no room. */
+.mockups > [role='status']:empty,
+.mockups > .is-only-heard {
+  margin-top: calc(-1 * var(--space-5));
+}
+/* In the box beside the plan, for whoever hears the page alone. */
+.plan__drawn {
+  margin-top: calc(-1 * var(--space-3));
+}
+/* The focus is put there after a press, so that it is not lost; there is nothing to press. */
+.mockups > [role='status']:focus,
+.plan__drawn:focus,
+.change > [role='status']:focus {
+  outline: none;
+}
+.change > [role='status']:empty {
+  margin-top: calc(-1 * var(--space-4));
+}
+/* It stands beside the page where there is room, and stays in sight as that is scrolled; else below it. */
+.closer__beside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.closer__panel {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .closer__beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+  .closer__beside > .closer__panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .closer__beside > .change {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100vh - var(--space-6));
+    overflow-y: auto;
+  }
+}
+/* OUR LABEL STAYS IN SIGHT as the page is scrolled: a mock-up must never be taken for an app that is broken. */
+.closer__label {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--waiting-border);
+  border-radius: var(--radius-md);
+  background: var(--waiting-tint);
+  color: var(--waiting-deep);
+  overflow-wrap: anywhere;
+}
+.closer__label p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.closer__frame {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.closer__frame--phone {
+  max-width: 406px;
+  margin-inline: auto;
+  border: 8px solid var(--ink);
+  border-radius: 28px;
+}
+/* The keyboard is in the page: the frame's own ring would be cut off at its edge. */
+.closer__frame:has(iframe:focus) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+/* Out of sight until the keyboard comes to it, as the skip link is. */
+.closer__scroll {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  z-index: 1;
+  min-height: 44px;
+  max-width: calc(100% - var(--space-6));
+  /* Clear of our label, which stays over whatever is scrolled beneath it. */
+  scroll-margin-top: 200px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.closer__scroll:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+@media (max-width: 1099px) {
+  .mockups__three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 799px) {
+  .mockups__three {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /*
@@ -815,7 +1194,8 @@ s.stories__text {
     max-height: none;
     overflow-y: visible;
   }
-  .said {
+  .said,
+  .chosen {
     max-width: 100%;
   }
   .describe {

@@ -24,6 +24,14 @@ function ordinal(place: number, capital: boolean): string {
   return capital ? said.charAt(0).toUpperCase() + said.slice(1) : said
 }
 
+const NUMBERS = [
+  ...['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
+  'ten',
+]
+/** To ten in words; beyond, a number. */
+const inWords = (count: number) => NUMBERS[count] ?? String(count)
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 export const words = {
   signIn: {
     /** The tab's title, as the prototype names it. */
@@ -210,6 +218,8 @@ export const words = {
     writing: 'Writing the plan',
     /** Rich's (2026-09-27, F2 sitting 5): the agreed plan committed as docs/plan.md. */
     agreeing: 'Saving the plan with your app',
+    /** At the mock-ups, what they ask to change (Rich's, 2026-12-31). */
+    sorting: 'Reading what you said',
   },
   /**
    * WHAT PEOPLE WILL BE ABLE TO DO, TO AGREE OR PUT RIGHT (asking better questions): Rich's words,
@@ -284,6 +294,10 @@ export const words = {
     whyLabel: 'In a sentence, why',
     whyHint:
       'Optional. Shown to the people who size it, for a large course or an open app.',
+    /** Rich's (2026-12-31): only for whoever will have mock-ups to choose from. */
+    looksLabel: 'Anything in mind for how it looks?',
+    looksOptional: '(optional)',
+    looksHint: "A colour, a mood, a site you like, or something you don't want.",
     worthKnowingTitle: 'Worth knowing now',
     worthKnowing:
       "You can rename it whenever you like. Its address can't change once it's live, because UBC registers it.",
@@ -307,6 +321,94 @@ export const words = {
     madeElsewhere:
       "This was already made in another window. We're carrying on with that one.",
     startBuilding: 'Start building',
+  },
+  /** THE MOCK-UPS of a first app, drawn beside its plan: the design's words and the plan's, Rich's (2026-12-31). */
+  mockups: {
+    yesTitle: 'Say yes and choose how it looks',
+    whileYouRead: "We're drawing three mock-ups while you read.",
+    next: 'Next you pick one, and then we build it.',
+    yes: 'Yes, show me the mock-ups',
+    drawing: 'Drawing three mock-ups',
+    ready: {
+      1: 'The first mock-up is ready',
+      2: 'Two mock-ups are ready',
+      3: 'All three mock-ups are ready',
+    },
+    /** All that will come have come, and they are fewer than three. */
+    allThere: { 1: 'Your mock-up is ready', 2: 'Your mock-ups are ready' },
+    stillDrawing:
+      "We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back.",
+    tenMinutes: 'This usually takes about ten minutes.',
+    without: 'Build it without them',
+    failed: "We couldn't draw the mock-ups just now. Nothing is lost.",
+    /** The plan's box, when none could be drawn. */
+    noneTitle: 'No mock-ups yet',
+    title: 'Which one feels right?',
+    lead: 'These are mock-ups: still pages with made-up people and content, and nothing on them works yet. Use them to get the feel right, and to check that everyone can see and do what they need to.',
+    likeThis: 'Like this one? You can choose it now.',
+    lookCloser: 'Look closer',
+    back: 'Back to the mock-ups',
+    /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
+    scroll: 'Scroll this page with the arrow keys',
+    /** Rich's, 2027-01-01, with [Try again]: in the place of a page that could not be fetched. */
+    notLoaded: "This page didn't load.",
+    /** Rich's, 2027-01-01: the drawing's own button, when some are there and others are not. */
+    drawMissing: 'Draw the missing ones',
+    choose: 'Choose this one',
+    /** Beside the build. */
+    chosen: 'The mock-up you chose',
+    /** The same, for a colleague of whoever chose it. */
+    chosenByThem: 'The mock-up they chose',
+    /** Another window corrected the plan as they pressed [Choose this one]. */
+    changedElsewhere:
+      "Your plan changed in another window, so we haven't started building. Read it, then choose again.",
+    /** In a place still empty: one of the three, and one drawn again. */
+    drawingThis: 'Drawing this one',
+    drawingAgain: 'Drawing it with your change',
+    pagesDrawn: (ready: number, of: number) =>
+      `${upperFirst(inWords(ready))} of ${inWords(of)} pages drawn so far`,
+    sizes: { laptop: 'Laptop', phone: 'Phone' },
+    /** Something to change: in both views. */
+    change: {
+      title: 'Anything missing, or not quite right?',
+      help: "How it looks, or what people should be able to see or do. For example: the first one with the third's colours, or students should also see who has an item.",
+      button: 'Change it',
+      pick: 'Choose for me',
+      startFrom: 'Start from:',
+      ordinals: { one: 'The first', two: 'The second', three: 'The third' },
+      nothing: 'Nothing changed.',
+      /** Rich's, these four, 2026-12-31. Above the mock-ups, when it is in none of the plan's parts and no line. */
+      details: "We've changed the details of your plan.",
+      /** Another window corrected the plan as they pressed [Change it]. */
+      changedElsewhere:
+        "Your plan changed in another window, so we haven't changed anything. Read it, then ask again.",
+      /** What they asked could not be read, or the plan not corrected. */
+      failed: "We couldn't make that change just now. Nothing is lost.",
+      /** Rich's, 2026-12-31: as another window's is under way. */
+      elsewhere:
+        "We're already working on a change from another window. Send this one when it's done.",
+      /** Rich's, 2027-01-01: under a change that waits for our models, while they may choose. */
+      mayChoose:
+        "You can choose now. We'd build what's already agreed, and you can ask for this again once it's built.",
+      /** A redraw that came to nothing. */
+      undrawn: "We couldn't draw that one. It doesn't count as one of your changes.",
+      noMore:
+        "That's as many mock-ups as we can draw for one app. Choose the closest: you can ask for changes once it's built.",
+    },
+    /** `why` is pi's sentence. */
+    wePick: (why: string) => `We'd pick this one: ${why}`,
+    /** On each that is older than the plan. */
+    old: "Drawn before your last change. We'd still build what you asked for.",
+    /** Above a mock-up looked at closely, never inside it. */
+    label: {
+      mockUp: 'Mock-up.',
+      still: 'Nothing here can be pressed yet.',
+      /** `who` is the page's own: *students*, *you*, *everybody*. */
+      ask: (who: string, isOne: boolean) =>
+        `Is everything here that ${who} ${isOne ? 'needs' : 'need'} to see and do?`,
+      somebodyNew: 'somebody new',
+      from: 'Where does all this come from? Who adds it, and who changes it?',
+    },
   },
   /**
    * MOMENT 5, THE PLAN (F2 Task 9): the walk-through's words; Rich's for the allowance and

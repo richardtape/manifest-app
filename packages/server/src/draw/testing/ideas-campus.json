@@ -1,0 +1,61 @@
+{
+  "pages": [
+    {
+      "file": "front.html",
+      "title": "The room",
+      "for": "everybody"
+    },
+    {
+      "file": "mine.html",
+      "title": "My gear",
+      "for": "students"
+    },
+    {
+      "file": "desk.html",
+      "title": "The desk",
+      "for": "the instructor"
+    }
+  ],
+  "considered": [
+    "The shelf — the screen is a wall of cubbies; you grab a cubby and walk down the rows by kit type.",
+    "The call sheet — a strip of the next four days across the top; every item is a row; you grab a run of days to book.",
+    "The floor plan — the room drawn from above; gear sits where it lives; the late stuff piles at the return counter.",
+    "The binder — the paper binder kept digital: tabs per kit, index cards, a due tab.",
+    "The ledger — a two-column in/out board at the centre of everything; everyone reads the same ledger.",
+    "The flight case — an open case with foam-cut compartments; a closed lid means out on loan.",
+    "The deadline wall — everything ordered by return time, the most urgent biggest and first.",
+    "The shot list — a working list grouped by kit, tallied out and tallied in."
+  ],
+  "designs": [
+    {
+      "id": "one",
+      "name": "The Shelf",
+      "say": "The room's shelf, made real: every item a cubby you can see at a glance, and the desk shows who has what.",
+      "organised": "The screen is the room's shelf: rows of equal cubbies, one per item, walked down by kit type.",
+      "front": "The whole shelf: rows of cubbies for cameras, mics and lights, each with its name and a free or out label.",
+      "about": "Tabs walk you down the wall by kit; you grab a cubby and its four-day label opens for booking; the desk is the same shelf seen from behind the counter, with name cards in the cubbies.",
+      "density": "Everything at once: a full shelf of cubbies, one square per item, all statuses legible across the room.",
+      "look": "The university theme as it is: UBC blue on a white page, plain system type, even squares and clear labels."
+    },
+    {
+      "id": "two",
+      "name": "The Call Sheet",
+      "say": "A call sheet for the room: the next four days across the top, every item a row, and you grab days to book it.",
+      "organised": "A call sheet: a strip of the next four days, each item a row under it, and a booking is a run of days you take.",
+      "front": "The grid: four day-columns and every item a row, filled where booked, open where free, the late ones flagged.",
+      "about": "You move along the days at the top; rows are grouped by kit; a stretch of days in a row is grabbed to book; your own bookings sit in a strip set apart, like your line on the sheet.",
+      "density": "The densest of the three: every item across every day in one grid, small cells, the most going on at a glance.",
+      "look": "A night shoot: near-black slate, tungsten amber where gear is out, signal red for the late, a condensed face with mono call times."
+    },
+    {
+      "id": "three",
+      "name": "The Floor Plan",
+      "say": "A floor plan of the room: gear sits where it lives, and anything late is stacked at the return counter for all to see.",
+      "organised": "A floor plan: the room drawn from above, gear placed where it lives, and the return counter holding what is due.",
+      "front": "The room itself: bins and tables seen from above, every item in its place, and the counter at the bottom with what is due back.",
+      "about": "The whole room fits one screen; you grab any item to lift its tag; the counter collects what is due; the desk is the same room seen from behind the counter.",
+      "density": "The calmest: one room at a time, objects placed in space, the counter taking the noise.",
+      "look": "A location scout's plot: warm paper, ink-blue lines like a blueprint, a drafting typeface, tags in plain print."
+    }
+  ]
+}

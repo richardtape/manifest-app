@@ -6,6 +6,7 @@ import { guard } from './guard.js'
 import { intakeOf, shownPlanOf } from './intake-state.js'
 import { lineOf, type Doing } from './line-state.js'
 import { pieceOf } from './piece-state.js'
+import type { MockupsView } from './mockups-view.js'
 import { problem } from './problems.js'
 import type { Allowance, Progress } from './progress.js'
 import { roundOf, threadOf } from './round-state.js'
@@ -50,6 +51,13 @@ export interface Hub {
    * colleague's page may hold it too, and that is not its person watching (the review's I1).
    */
   watched(conversationId: string, personId: string): boolean
+  /** Whether we ask them how it looks (`Intake.asksLooks`), by what `asksLooksBy` was given; nobody, until it is. */
+  asksLooks(conversation: Conversation): boolean
+  /** The app's own, once: `Drawings.draws`, which is made after the hub. */
+  asksLooksBy(asks: (conversation: Conversation) => boolean): void
+  /** Its mock-ups, as the page is sent them, by what `mockupsBy` was given; none, until it is. */
+  mockups(conversation: Conversation): MockupsView | null
+  mockupsBy(of: (conversation: Conversation) => MockupsView | null): void
 }
 
 export function createHub(): Hub {
@@ -58,7 +66,13 @@ export function createHub(): Hub {
   const readers = new Map<(frame: Progress) => void, string | undefined>()
   const working = new Map<string, Map<string, Progress>>()
   const claims = new Map<string, symbol>()
+  let asks: (conversation: Conversation) => boolean = () => false
+  let mockupsOf: (conversation: Conversation) => MockupsView | null = () => null
   return {
+    asksLooks: (conversation) => asks(conversation),
+    asksLooksBy: (by) => void (asks = by),
+    mockups: (conversation) => mockupsOf(conversation),
+    mockupsBy: (of) => void (mockupsOf = of),
     claim(conversationId) {
       const claim = Symbol(conversationId)
       claims.set(conversationId, claim)
@@ -88,8 +102,12 @@ export function createHub(): Hub {
         if (now.size === 0) working.delete(conversationId)
         else working.set(conversationId, now)
       }
-      // A plan's wait ends with its planning (Stop set it aside): no step says so.
-      if (frame.kind === 'state' && frame.conversation.state !== 'planning') {
+      // A plan's wait ends with its planning (Stop set it aside), or with the mock-ups it is corrected from: no step says so.
+      if (
+        frame.kind === 'state' &&
+        frame.conversation.state !== 'planning' &&
+        frame.conversation.state !== 'choosing'
+      ) {
         const now = working.get(conversationId)
         for (const [step, one] of now ?? [])
           if (one.kind === 'step' && one.state === 'waiting') now?.delete(step)
@@ -113,18 +131,20 @@ export function createHub(): Hub {
 
 /**
  * The whole state: the conversation, its intake so far, its latest plan, its latest round, what
- * the rounds said, its piece of work and its place in the app's line (F4).
+ * the rounds said, its piece of work, its place in the app's line (F4), and its mock-ups.
  */
 export function stateFrame(
   store: Store,
   conversation: Conversation,
   busy: Doing,
+  asksLooks = false,
+  mockups: MockupsView | null = null,
 ): Progress {
   const piece = pieceOf(store, conversation.id)
   return {
     kind: 'state',
     conversation: { ...conversation, byName: store.personName(conversation.personId) },
-    intake: intakeOf(store, conversation.id),
+    intake: { ...intakeOf(store, conversation.id), asksLooks },
     plan: shownPlanOf(store, conversation.id),
     round: roundOf(store, conversation.id),
     thread: threadOf(store, conversation.id),
@@ -147,29 +167,43 @@ export function stateFrame(
                   },
           },
     line: lineOf(store, conversation, busy),
+    mockups,
   }
 }
+
+/** The same, by what this hub knows. */
+const frameOf = (
+  hub: Pick<Hub, 'doing' | 'asksLooks' | 'mockups'>,
+  store: Store,
+  conversation: Conversation,
+) =>
+  stateFrame(
+    store,
+    conversation,
+    hub.doing,
+    hub.asksLooks(conversation),
+    hub.mockups(conversation),
+  )
 
 /**
  * EVERY CHANGE OF STATE IS PUBLISHED WHOLE, and with it each waiting conversation of the same
  * app: their frames say who holds it, and whether it waits for them (F4 Decision 5).
  */
 export function publishState(hub: Hub, store: Store, conversation: Conversation): void {
-  hub.publish(conversation.id, stateFrame(store, conversation, hub.doing))
+  hub.publish(conversation.id, frameOf(hub, store, conversation))
   publishLine(hub, store, conversation.projectId, conversation.id)
 }
 
 /** Each waiting conversation of an app, told its place and its holder afresh. */
 export function publishLine(
-  hub: Pick<Hub, 'publish' | 'doing'>,
+  hub: Pick<Hub, 'publish' | 'doing' | 'asksLooks' | 'mockups'>,
   store: Store,
   projectId: string | null,
   except?: string,
 ): void {
   if (projectId === null) return
   for (const waiting of store.waitingOn(projectId))
-    if (waiting.id !== except)
-      hub.publish(waiting.id, stateFrame(store, waiting, hub.doing))
+    if (waiting.id !== except) hub.publish(waiting.id, frameOf(hub, store, waiting))
 }
 
 /**
@@ -268,7 +302,7 @@ export function registerEvents(
       })
       // THE STATE FIRST, then each change: nothing can be published between the two lines,
       // which run without a pause between them.
-      response.write(data(stateFrame(store, conversation, hub.doing)))
+      response.write(data(frameOf(hub, store, conversation)))
       for (const frame of hub.working(conversation.id)) response.write(data(frame))
       const unsubscribe = hub.subscribe(
         conversation.id,

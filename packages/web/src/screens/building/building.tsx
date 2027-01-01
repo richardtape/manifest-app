@@ -1,5 +1,11 @@
 import type { Schemas } from '@manifest/contract'
-import type { Conversation, Intake, RoundView, Said } from '@manifest-app/server/progress'
+import type {
+  Conversation,
+  Intake,
+  MockupsView,
+  RoundView,
+  Said,
+} from '@manifest-app/server/progress'
 import { Button, Card } from '@manifest-app/ui'
 import { linkTo, navigate } from '../../router.js'
 import { useEffect, useRef, useState } from 'react'
@@ -12,6 +18,7 @@ import { handOverToken, mintRequest } from '../making/token.js'
 import { alsoOf, askedOf, freshOf, sameAlso, type Also, type Asked } from './asked.js'
 import { leaveOutWords } from './detail.js'
 import { kindWords } from './kind.js'
+import { ChosenMockup, chosenOf } from '../mockups/chosen.js'
 import { SupportReference } from '../reference.js'
 import { StartedBy, type Theirs } from '../change/together.js'
 import { PutOnTryingOut } from '../trying-out/put.js'
@@ -76,11 +83,14 @@ export function BuildingScreen({
   now,
   timeZone,
   theirs = null,
+  mockups = null,
 }: {
   platform: Platform
   ours: Ours
   conversation: Conversation
   intake: Intake
+  /** Those of a first app as it is first built: the one they chose stands beside the build. */
+  mockups?: MockupsView | null
   /**
    * F6b D3: not the reader's (another member's): read-only, nothing handed over for it, and only
    * an owner's Stop.
@@ -505,6 +515,7 @@ export function BuildingScreen({
     )
 
   const state = conversation.state
+  const chosen = chosenOf(mockups)
   return (
     <div className="building">
       <h1 className="page-title">{name}</h1>
@@ -541,6 +552,15 @@ export function BuildingScreen({
           onMessage={(said) => void send('message', () => ours.message(id, said))}
           theirs={theirs?.name ?? null}
           timeZone={timeZone}
+          chosen={
+            chosen === null ? null : (
+              <ChosenMockup
+                {...{ ours, chosen, expire }}
+                conversationId={id}
+                isTheirs={theirs !== null}
+              />
+            )
+          }
         />
       </div>
     </div>

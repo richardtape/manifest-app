@@ -59,7 +59,9 @@ async function refusedWith(promise: Promise<unknown>): Promise<string> {
 describe('understand (moment 3)', () => {
   it('sends its prompt and the person’s words, and answers the understanding', async () => {
     const model = scripted({ understanding: [UNDERSTOOD], 'worth-asking': [PASSED] })
-    expect(await understand(model, FIRST)).toEqual({ ...UNDERSTOOD, dropped: [] })
+    expect(await understand(model, FIRST)).toEqual({
+      ...{ ...UNDERSTOOD, looks: null, dropped: [] },
+    })
     const messages = model.calls[0]!.messages
     expect(messages[0]).toEqual({ role: 'system', content: UNDERSTANDING_PROMPT })
     expect(messages[1]!.role).toBe('user')

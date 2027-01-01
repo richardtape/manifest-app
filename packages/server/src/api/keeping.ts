@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import type { Person } from '../identity.js'
 import {
   changeWaitsOf,
@@ -18,6 +19,7 @@ import type { KeptApp } from '../store/keeping.js'
 import { chipOf } from './apps.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
+import { awaitsMockup } from './line-state.js'
 import type { AppRef, Line, Need, SinceLine, Whose } from './progress.js'
 import { secretNames } from './token-names.js'
 
@@ -82,12 +84,14 @@ export function registerKeeping(
     keeper,
     hub,
     rounds,
+    drawings,
   }: {
     config: Config
     store: Store
     keeper: Keeper
     hub: Pick<Hub, 'doing'>
     rounds: Pick<Rounds, 'stop'>
+    drawings: Pick<Drawings, 'stop' | 'record'>
   },
 ): void {
   const check = guard(config)
@@ -174,6 +178,7 @@ export function registerKeeping(
         store.latestRun(conversation.id),
         hub.doing(conversation.id),
         change,
+        awaitsMockup(store, conversation),
       )
       if (chip === 'attention')
         needs.push({
@@ -320,9 +325,12 @@ export function registerKeeping(
         return refuse(reply, 404, 'NOT_FOUND')
       // m69: whoever's round it stops is told first, while their runs still say they were working.
       keeper.deleting(projectId)
-      for (const conversation of store.conversationsOn(projectId))
+      for (const conversation of store.conversationsOn(projectId)) {
+        // The platform takes the app's rooms with it: one that it refuses to take twice is no fault.
+        void drawings.stop(conversation).catch(() => undefined)
         if (conversation.state === 'building' || conversation.state === 'paused')
           rounds.stop(conversation)
+      }
       keeper.forget(projectId)
       return reply.code(204).send()
     },

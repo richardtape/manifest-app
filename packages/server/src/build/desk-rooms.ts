@@ -6,11 +6,11 @@ import { codeOf, ROOM_TOKEN_REFUSED } from './round/endings.js'
 import type { Live } from './round/live.js'
 
 /** Whose room it is. The token and the session are asked for at each call: Carry on brings others. */
-interface Whose {
+export interface Whose {
   token(): string
   projectId: string
-  /** The run's id, by which the platform knows the room (`work`). */
-  run: string
+  /** What the platform knows the room by: a run's id, or a name of its own for work that is no round's. */
+  work: string
   /** The model session of now; null once nothing may be opened. */
   session(): { id: string; key: string } | null
 }
@@ -32,7 +32,7 @@ export function deskRooms(
   const rooms = bound(platform, {
     token: () => live.token,
     projectId: live.projectId,
-    run: live.run.id,
+    work: live.run.id,
     session: () => (live.stopped || lent.shut !== null ? null : live.session),
   })
   return {
@@ -56,13 +56,26 @@ export function roomsWithNoDesk(
   platform: PlatformRooms,
   { token, projectId, run }: { token: string; projectId: string; run: string },
 ): Rooms {
-  return bound(platform, { token: () => token, projectId, run, session: () => null })
+  return bound(platform, {
+    token: () => token,
+    projectId,
+    work: run,
+    session: () => null,
+  })
 }
 
 /**
- * THE TURNS OF EACH RUN, for every binding of it on the same platform's rooms, with a desk or without. A builder may
- * `rest` as it closes and wait for it no more: the next leg has a binding of its own, and the same room. A run is here
- * only while something of it is under way.
+ * A ROOM FOR WORK THAT IS NO ROUND'S, as a drawing is (draw/drawer.ts). `work` names it on the platform, so it is no
+ * run's id, and nobody else's. `session` answers null once nothing may be opened: then `open` throws, and stops a room
+ * that it had got meanwhile.
+ */
+export const roomsFor = (platform: PlatformRooms, whose: Whose): Rooms =>
+  bound(platform, whose)
+
+/**
+ * THE TURNS OF EACH RUN, or other work, for every binding of it on the same platform's rooms, with a desk or without. A
+ * builder may `rest` as it closes and wait for it no more: the next leg has a binding of its own, and the same room. A
+ * run is here only while something of it is under way.
  */
 const turns = new WeakMap<PlatformRooms, Map<string, Promise<void>>>()
 
@@ -92,9 +105,9 @@ export const runsInTurn = (platform: PlatformRooms): string[] => [
   ...(turns.get(platform)?.keys() ?? []),
 ]
 
-/** The platform's rooms, bound to one run. The room's id is known here alone, and never stored. */
+/** The platform's rooms, bound to one piece of work. The room's id is known here alone, and never stored. */
 function bound(platform: PlatformRooms, whose: Whose): Rooms {
-  const { projectId, run: work } = whose
+  const { projectId, work } = whose
   /**
    * Once `open` or `find` has answered it, until `remove`, or until the platform has no such room. Another binding may
    * have removed it meanwhile: then the platform says so, and no id is ever given to a second room.

@@ -72,6 +72,8 @@ const NOTHING_YET: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
+  asksLooks: false,
 }
 const state = (
   patch: Partial<Conversation> = {},
@@ -86,6 +88,7 @@ const state = (
   thread: [],
   piece: null,
   line: null,
+  mockups: null,
 })
 
 beforeEach(() => {
@@ -109,6 +112,7 @@ describe('useConversation', () => {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
       steps: [],
       status: 'live',
     })
@@ -195,6 +199,7 @@ describe('useConversation', () => {
       thread: [],
       piece: null,
       line: null,
+      mockups: null,
       steps: [
         { step: 'understanding', state: 'done' },
         { step: 'naming', state: 'now' },

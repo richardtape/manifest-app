@@ -464,6 +464,13 @@ export function keepingStatements(
         db.prepare(`delete from messages where conversation_id in (${ON_APP})`).run(
           projectId,
         )
+        // Its mock-ups, and with each its pages.
+        db.prepare(`delete from mockups where conversation_id in (${ON_APP})`).run(
+          projectId,
+        )
+        db.prepare(`delete from drawings where conversation_id in (${ON_APP})`).run(
+          projectId,
+        )
         db.prepare(`delete from plans where conversation_id in (${ON_APP})`).run(
           projectId,
         )

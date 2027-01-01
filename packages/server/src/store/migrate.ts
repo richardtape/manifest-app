@@ -35,11 +35,28 @@ import type { DatabaseSync } from 'node:sqlite'
  * - 16: a second builder. `runs` gains `builder`, who writes the app in it, ours for every run kept
  *   before; and `place`, the builder's own.
  * - 17: `own`, this store's own id, is a new table, which `schema.sql` makes.
+ * - 18: the mock-ups. `conversations` gains `choosing`: rebuilt again, as for 15. `drawings`, `mockups` and `mockup_pages`
+ *   are new tables, which `schema.sql` makes.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 17
+export const VERSION = 18
+
+const versionOf = (db: DatabaseSync): number =>
+  (db.prepare('pragma user_version').get() as { user_version: number }).user_version
+
+/**
+ * A STORE THAT A NEWER PROGRAM OF OURS HAS WRITTEN IS NOT OPENED: it may hold what this one does not know, and would be
+ * served wrongly without a word. Asked first of all, before anything is changed in it.
+ */
+export function refuseNewer(db: DatabaseSync): void {
+  const version = versionOf(db)
+  if (version > VERSION)
+    throw new Error(
+      `Our server has not started. Its store is at version ${version}, and this program knows versions up to ${VERSION}: a newer program of ours has used it. Nothing in it was changed. Start the newer program, or go back as its docs/ORIENTATION.md says beside "Version ${version}".`,
+    )
+}
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -57,10 +74,8 @@ const COLUMNS =
   'id, person_id, project_id, title, state, description, created_at, updated_at'
 
 export function migrate(db: DatabaseSync, schema: string): void {
-  const { user_version: version } = db.prepare('pragma user_version').get() as {
-    user_version: number
-  }
-  if (version < 15) rebuildConversations(db, schema)
+  const version = versionOf(db)
+  if (version < 18) rebuildConversations(db, schema)
   if (version < 3) {
     // A new file's runs already have it (schema.sql); sitting 2's do not.
     const columns = db.prepare('pragma table_info(runs)').all() as { name: string }[]

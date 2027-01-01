@@ -123,7 +123,7 @@ const conversation = (overrides: Partial<Conversation>): Conversation => ({
 })
 
 describe('holds: Decision 5, in one place', () => {
-  it.each(['making', 'planning', 'plan-ready', 'agreed', 'paused'] as const)(
+  it.each(['making', 'planning', 'plan-ready', 'choosing', 'agreed', 'paused'] as const)(
     'a conversation %s holds its app',
     (state) => {
       expect(holds(conversation({ state }), undefined)).toBe(true)

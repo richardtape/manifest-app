@@ -16,6 +16,7 @@
     "@manifest/contract": "link:../../../manifest/packages/contract",
     "fastify": "5.12.3",
     "nodemailer": "10.0.13",
+    "parse5": "8.1.1",
     "vite": "8.3.0",
     "ws": "8.22.0",
     "zod": "3.25.76"

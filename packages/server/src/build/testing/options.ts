@@ -3,13 +3,15 @@ import type { Incident } from '../../platform/instances.js'
 import type { Instance } from '../../platform/releases.js'
 import type { AgentSessions } from '../../platform/agent-sessions.js'
 import type { Change, Source } from '../../platform/source.js'
-import type { Conversation } from '../../store/db.js'
+import type { Conversation, Store } from '../../store/db.js'
 import type { Guided, Optional } from '../../platform/optional.js'
 import type { RoundDeps } from '../rounds.js'
 import type { Script } from './fixtures.js'
 
 export interface Options {
   script: Script
+  /** What is in the store before the round starts, beside its plan: `startedRound` waits for it. */
+  before?: (store: Store, conversationId: string) => Promise<void>
   /** Who writes the app, in place of ours: whatever builder is asked for. */
   builder?: Builder
   /** Or each builder by its name, for a test of which one is asked for. */

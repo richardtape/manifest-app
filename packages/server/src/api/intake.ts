@@ -15,12 +15,20 @@ import {
 } from '../agents/stories.js'
 import { understand, type Understood } from '../agents/understanding.js'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import type { Model } from '../model/client.js'
 import type { Conversation, ConversationState, Store } from '../store/db.js'
 import { intakeKeyFrom, type IntakeKeys } from '../platform/intake.js'
 import { guard } from './guard.js'
-import { LIMITS, type Intake, type StepKey } from './progress.js'
-import { agreedList, intakeOf, listTalkOf, type Said } from './intake-state.js'
+import { LIMITS, type StepKey } from './progress.js'
+import {
+  agreedList,
+  intakeOf,
+  listTalkOf,
+  type IntakeSaid,
+  type Said,
+} from './intake-state.js'
+import { mayAct, reachable } from './sharing.js'
 import type { Work } from './work.js'
 
 /**
@@ -43,7 +51,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** What the app is, for its name and its starting point: the lines they agreed to, one a line. */
-const aboutIt = (conversation: Conversation, intake: Intake) =>
+const aboutIt = (conversation: Conversation, intake: IntakeSaid) =>
   agreedList(intake)
     ?.map(({ text }) => text)
     .join('\n') ??
@@ -121,6 +129,14 @@ function fits(list: Story[], edits: Edits): boolean {
   )
 }
 
+/** `{ words }`, what the box holds, and nothing else. Nothing in it is an answer: null. */
+function looksOf(body: unknown): { words: string | null } | undefined {
+  if (!isObject(body) || Object.keys(body).length !== 1) return undefined
+  const { words } = body
+  if (typeof words !== 'string' || words.length > LIMITS.sentence) return undefined
+  return { words: words.trim() || null }
+}
+
 /** The blueprints the browser read, as much of each as the choice needs, or undefined. */
 function blueprintsOf(body: unknown): Schemas['BlueprintList'] | undefined {
   if (!isObject(body) || Object.keys(body).length !== 1) return undefined
@@ -145,12 +161,14 @@ export function registerIntake(
     work,
     intakeModel,
     intakeKeys,
+    drawings,
   }: {
     config: Config
     store: Store
     work: Work
     intakeModel: (conversation: Conversation) => Model
     intakeKeys: IntakeKeys
+    drawings: Pick<Drawings, 'draws'>
   },
 ): void {
   const check = guard(config)
@@ -189,7 +207,7 @@ export function registerIntake(
 
   const sayUnderstood = (
     conversation: Conversation,
-    intake: Intake,
+    intake: IntakeSaid,
     understood: Understood,
   ) =>
     say(conversation, 'we', {
@@ -209,6 +227,8 @@ export function registerIntake(
         restatement: intake.understood?.restatement ?? null,
         wrong: talk.wrong,
         list: talk.list,
+        asksLooks: drawings.draws(conversation),
+        looks: intake.looks,
       })
       if (understood.questions.length > 0) {
         sayUnderstood(conversation, intake, understood)
@@ -437,6 +457,28 @@ export function registerIntake(
         return undefined
       })
       return reply
+    },
+  )
+
+  /**
+   * What they have in mind for how it looks, as they press Make it. It wins over what we found. Taken while a name or a
+   * starting point is being chosen too: it is one message, which touches nothing of that, and a refusal would lose it.
+   */
+  app.post<{ Params: { id: string } }>(
+    '/api/conversations/:id/looks',
+    invalid('LOOKS_INVALID'),
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      const said = looksOf(request.body)
+      if (said === undefined) return refuse(reply, 400, 'LOOKS_INVALID')
+      const conversation = reachable(store, request.params.id, who.person.id, mayAct)
+      if (conversation === undefined) return refuse(reply, 404, 'NOT_FOUND')
+      // Somebody who will have no mock-ups is not asked, so has nothing to answer.
+      if (conversation.state !== 'naming' || !drawings.draws(conversation))
+        return refuse(reply, 409, 'CONVERSATION_STATE')
+      say(conversation, 'person', { kind: 'looks', ...said })
+      return reply.code(204).send()
     },
   )
 

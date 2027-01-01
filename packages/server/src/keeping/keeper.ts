@@ -68,7 +68,7 @@ export interface KeeperDeps {
    * Whether a page holds a conversation's stream, and whether work holds it (Decision 14); and its
    * frames, for a waiting conversation's line when production's registration moves (minors m191).
    */
-  hub: Pick<Hub, 'watched' | 'busy' | 'doing' | 'publish'>
+  hub: Pick<Hub, 'watched' | 'busy' | 'doing' | 'publish' | 'asksLooks' | 'mockups'>
   /** A retry's wait (`deliver`'s); setTimeout's by default. */
   wait?: (ms: number) => Promise<void>
   /** Task 6: one look at a students' address (`probeAddress`, through the edge). */

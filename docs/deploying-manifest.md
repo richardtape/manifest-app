@@ -221,7 +221,7 @@ An AI coding agent installs packages, runs programs and opens a browser, all by 
 | Could it still build apps? | **Yes**, in four runs out of four, of two different apps. The larger had 26 agreed features. The door refused nothing it needed |
 | What if it is killed, or the room stops? | It was working again within 13 seconds, in the same conversation |
 | Does it work under **gVisor**, a stronger wall? | **Yes**, once, for one small app in this trial. A large one has not been tried, nor the rooms as they are built now |
-| How long, and how much? | 6 to 20 minutes, and about 0.60 to 2.60 USD in AI use for each app |
+| How long, and how much? | 6 to 20 minutes, and about 0.60 to 2.60 USD in AI use, to build each app |
 
 **What a room needs from a cluster:**
 
@@ -238,6 +238,14 @@ An AI coding agent installs packages, runs programs and opens a browser, all by 
 Under gVisor, running out of memory or processes ends the whole room, not only the program. Its files survive, and the work can go on.
 
 **The closed room is in the product now** (since 2026-12-30), on Docker. The control plane makes the rooms, and the coding agent builds everybody's apps in them unless the Manifest app is told otherwise. It has run only on our laptop, for our own test accounts. The Kubernetes half of it is not written.
+
+**A room is taken for longer than the build.** Before a new app is built, the agent draws three mock-ups of it, in a room of its own. That takes about eight to ten minutes, and about 2 USD in AI use. Each change that the instructor asks for there takes some 6 to 12 minutes more, and there are two at most. Each room goes when its drawing is done, before the build asks for one, and the instructor looks at the mock-ups with no room held.
+
+So for the number of rooms:
+
+- One person still has one room at a time, and their drawing and their build never run together.
+- A new app uses rooms for about twice as long as its build alone. **Where you would have planned for 10 rooms for builds at a busy hour, plan for about 20** *(Proposed: it is worked out from a few runs on a laptop)*.
+- With too few, nothing fails. People wait in line, and read that they do.
 
 **Two settings matter before anybody uses it:**
 

@@ -118,7 +118,7 @@ half_one() {
     echo "The mock listed no project: $(body)" >&2
     return 2
   fi
-  HELD_RULE='[.[] | select((.state | IN("making","planning","plan-ready","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]'
+  HELD_RULE='[.[] | select((.state | IN("making","planning","plan-ready","choosing","agreed","paused","waiting")) or (.state == "building" and .chip != "notyet")) | {title, state}]'
   call GET "/api/apps/$PROJECT/conversations"
   HELD=$(jq -c "$HELD_RULE" "$BODY")
   if [ "$HELD" != '[]' ]; then

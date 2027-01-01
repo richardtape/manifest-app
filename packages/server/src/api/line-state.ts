@@ -1,5 +1,6 @@
 import { changeWaitsOf, type ChangeWaits } from '../keeping/happenings.js'
 import type { Conversation, Run, Store } from '../store/db.js'
+import type { DrawStatus } from '../store/drawings.js'
 import { WAITS_ON_OTHERS, type LineView } from './progress.js'
 import { isRoomWait } from './round-state.js'
 
@@ -21,7 +22,7 @@ const LET_GO = new Set(['stopped', 'done'])
 
 /**
  * DOES THIS CONVERSATION HOLD ITS APP NOW? From the moment it reaches the front until its latest
- * piece of work is built, stopped or set aside: planning, waiting for Yes, a round's question, a
+ * piece of work is built, stopped or set aside: planning, waiting for Yes, the mock-ups, a round's question, a
  * checkpoint and an interruption all hold it (Rich's rule). The first conversation holds it from
  * Make it. A conversation still in its intake has no app to hold.
  */
@@ -31,6 +32,7 @@ export function holds(conversation: Conversation, run: Run | undefined): boolean
     case 'making':
     case 'planning':
     case 'plan-ready':
+    case 'choosing':
     case 'agreed':
     case 'paused':
       return true
@@ -54,16 +56,34 @@ export function holderOf(
   return on.find((c) => holds(c, store.latestRun(c.id))) ?? on.find((c) => busy(c.id))
 }
 
-/** The holder waits on the person: its plan wants their Yes, its round a question or a Carry on. */
+/** In these somebody is at work on the mock-ups, or we ask again by ourselves. Interrupted, a drawing wants their page. */
+const AT_WORK = new Set<DrawStatus>(['waiting-for-plan', 'drawing', 'line', 'away'])
+/** They are at the mock-ups, and there is none to look at yet: so it is we who are at work. */
+export function awaitsMockup(
+  store: Pick<Store, 'drawing' | 'mockups'>,
+  { id, state }: Conversation,
+): boolean {
+  if (state !== 'choosing') return false
+  const drawing = store.drawing(id)
+  return (
+    drawing !== undefined && AT_WORK.has(drawing.status) && store.mockups(id).length === 0
+  )
+}
+
+/** `noMockup`: `awaitsMockup`. The holder waits on the person: its plan wants their Yes, its round a question or a Carry on. */
 export function waitsOnPerson(
   conversation: Conversation,
   run: Run | undefined,
   busy: ReturnType<Doing>,
+  noMockup = false,
 ): boolean {
   switch (conversation.state) {
     case 'plan-ready':
     case 'paused':
       return true
+    case 'choosing':
+      // Busy: the plan is being saved for the build, or what they asked to change is being read.
+      return !busy && !noMockup
     case 'planning':
       // No planner at work: a restart forgot it, and the page offers Carry on.
       return !busy
@@ -136,7 +156,9 @@ export function lineOf(
       id: holder.id,
       title: holder.title,
       by: { id: holder.personId, name: store.personName(holder.personId) },
-      waitingForYou: on === null && waitsOnPerson(holder, run, busy(holder.id)),
+      waitingForYou:
+        on === null &&
+        waitsOnPerson(holder, run, busy(holder.id), awaitsMockup(store, holder)),
       ...(on === null ? {} : { waitingOn: on }),
     },
   }

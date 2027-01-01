@@ -3,6 +3,7 @@ import type { Conversation, ConversationState } from '../api/progress.js'
 import type { AskedQuestion, Run, RunStatus } from './runs.js'
 import type { KeepingStatements } from './keeping.js'
 import type { AssessmentStatements } from './assessment.js'
+import type { DrawingStatements } from './drawings.js'
 import type { MintedStatements } from './minted.js'
 import type { ModelOutageStatements } from './model-outage.js'
 
@@ -43,7 +44,13 @@ export interface Store
     KeepingStatements,
     MintedStatements,
     AssessmentStatements,
-    ModelOutageStatements {
+    ModelOutageStatements,
+    DrawingStatements {
+  /**
+   * All that is kept in it is kept together, or none of it is: our server may be cut off at any moment. It waits for
+   * nothing, and nothing in it begins another.
+   */
+  atOnce(work: () => void): void
   /**
    * Their name and address, never the decision (FE-39): that is read again with every request.
    * Their visits are kept (F6 Decision 7).

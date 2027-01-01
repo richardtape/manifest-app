@@ -323,7 +323,7 @@ STOPPED=$STATUS
 call GET "/api/apps/$PROJECT/attributes/$DETAIL/conversation"
 GONE=$STATUS
 call GET "/api/apps/$PROJECT/conversations"
-HELD=$(jq -c '[.[] | select(.state | IN("making","planning","plan-ready","agreed","paused","waiting"))] | length' "$BODY")
+HELD=$(jq -c '[.[] | select(.state | IN("making","planning","plan-ready","choosing","agreed","paused","waiting"))] | length' "$BODY")
 if [ "$NONE_YET" = 404 ] && [ "$STARTED_CHANGE" = 201 ] && [ "$FOUND" = "200 $CHANGE" ] &&
   [ "$TAKEN" = "$(jq -nc --arg w "$TAKE_OUT" --arg d "$DETAIL" '{words: $w, attribute: {name: $d}}')" ] &&
   { [ "$SETTLED" = plan-ready ] || [ "$SETTLED" = waiting ]; }; then

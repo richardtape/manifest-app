@@ -1,7 +1,9 @@
+import type { MockupsView } from './mockups-view.js'
+
 /**
  * OUR OWN CONTRACT WITH THE PAGE (F2 Decision 4), exported as
  * `@manifest-app/server/progress`. The web app imports it with `import type` only, so this
- * file imports nothing: the page's program never pulls in the server's source.
+ * file imports nothing but types: the page's program never pulls in the server's source.
  */
 
 /** Where a conversation is, from the person's words to the agreed plan (moments 3–5). */
@@ -36,6 +38,16 @@ export const WAITS_ON_OTHERS = {
   platform: ['SIGN_IN_REFUSED', 'BUILD_MODEL_NONE'],
 } as const
 
+export type { MockupPage, MockupsView, MockupView } from './mockups-view.js'
+
+/**
+ * WHERE AN APP MAY HAVE ITS MOCK-UPS DRAWN: from the tie until they have chosen. Our server reads it here; the page keeps
+ * its own copy, held equal by a test of its own.
+ */
+export const BEFORE_THE_BUILD = [
+  ...(['making', 'planning', 'plan-ready', 'choosing'] as const),
+] satisfies ConversationState[]
+
 export type ConversationState =
   | 'describing'
   | 'questions'
@@ -45,6 +57,8 @@ export type ConversationState =
   | 'making'
   | 'planning'
   | 'plan-ready'
+  /** They said yes to the plan, and have gone on to the mock-ups: nothing is committed until they choose. */
+  | 'choosing'
   | 'agreed'
   /** F3 Decision 12: a round of work is under way, or its questions wait; then it is built. */
   | 'building'
@@ -212,6 +226,13 @@ export interface Intake {
   blueprint: { blueprint: string; starter: string | null; why: string } | null
   /** What *Make it* made (F2 Task 8), as the platform answered it: null until then. */
   project: { id: string; name: string; slug: string; blueprint: string } | null
+  /**
+   * Their own words on how it looks: what they typed where the app is named, or, until they have, what we found in what
+   * they wrote. Null for none, and for a box they emptied.
+   */
+  looks: string | null
+  /** Whether we ask them: whoever will have mock-ups. */
+  asksLooks: boolean
 }
 
 /** One of the plan's five rows (moment 5). */
@@ -413,6 +434,8 @@ export type StepKey =
   | 'writing'
   /** The plan agreed, and committed as docs/plan.md. */
   | 'agreeing'
+  /** What they ask to change at the mock-ups, read before anything is done about it. */
+  | 'sorting'
   /** F3: the round's steps travel whole in `RoundView`, never as step frames. */
   | BuildStep
 
@@ -435,6 +458,8 @@ export type Progress =
       piece: PieceView | null
       /** Its place in the app's line (F4): null unless it waits. */
       line: LineView | null
+      /** Its mock-ups, drawn beside the plan of a first app: null for whoever has none. */
+      mockups: MockupsView | null
     }
   /** A step, by its key, ticking on real completion. */
   | {

@@ -39,13 +39,15 @@ export interface Work {
   /**
    * The person's conversation in one of `states`, not already working; else it has replied.
    * Synchronous on purpose: nothing may run between its busy check and `run`'s claim, or two
-   * presses at once would both pass.
+   * presses at once would both pass. `yields`: whether what is at it gives way to this press; whoever says so sees to it
+   * that nothing more comes of that, and begins its own with `run`, which takes the claim.
    */
   mine(
     request: { params: { id: string } },
     reply: FastifyReply,
     who: { person: { id: string } },
     states: ConversationState[],
+    yields?: (conversationId: string) => boolean,
   ): Conversation | undefined
   /**
    * The work, from its first step: `next` ends one step and begins another. Its answer is the
@@ -114,11 +116,12 @@ export function createWork(
 
   return {
     moveTo,
-    mine(request, reply, who, states) {
+    mine(request, reply, who, states, yields = () => false) {
       // Its own person's alone (D3); someone taken off the app no longer (F6b Decision 5).
       const conversation = reachable(store, request.params.id, who.person.id, mayAct)
       if (conversation === undefined) return void refuse(reply, 404, 'NOT_FOUND')
-      if (hub.busy(conversation.id)) return void refuse(reply, 409, 'CONVERSATION_BUSY')
+      if (hub.busy(conversation.id) && !yields(conversation.id))
+        return void refuse(reply, 409, 'CONVERSATION_BUSY')
       if (!states.includes(conversation.state))
         return void refuse(reply, 409, 'CONVERSATION_STATE')
       return conversation

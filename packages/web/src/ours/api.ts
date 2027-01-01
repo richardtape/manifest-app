@@ -230,6 +230,8 @@ export interface Ours {
   ): Promise<void>
   names(id: string, taken: string[]): Promise<void>
   blueprint(id: string, blueprints: Schemas['BlueprintList']): Promise<void>
+  /** What they have in mind for how it looks, as they typed it; blank is nothing. */
+  looks(id: string, words: string): Promise<void>
   /**
    * MAKE IT'S HANDOVER (Task 8): the project made and the conversation's token minted, both
    * in the person's session, for our server to check and hold in memory; the token's id beside
@@ -249,6 +251,33 @@ export interface Ours {
     id: string,
     agreement: { version: number; answers: Record<string, string> },
   ): Promise<void>
+  /** Yes to the plan, and on to the mock-ups: nothing is saved in the app yet, and our server keeps the answers. */
+  showMockups(
+    id: string,
+    agreement: { version: number; answers: Record<string, string> },
+  ): Promise<void>
+  /** Yes to the plan on screen and to this mock-up together: the plan is saved, and the build begins. */
+  chooseMockup(
+    id: string,
+    choice: { version: number; design: string; answers: Record<string, string> },
+  ): Promise<void>
+  /** Build it without them: `agree`, from the plan's page or from theirs, once the drawing has been stopped. */
+  skipMockups(
+    id: string,
+    agreement: { version: number; answers: Record<string, string> },
+  ): Promise<void>
+  /** On with a drawing that was cut off, or that failed. TOKEN_MISSING when a restart forgot the token. */
+  resumeMockups(id: string): Promise<void>
+  /** Something to change, in their words, in one of the mock-ups: read with the plan on screen, as `agree` is. */
+  changeMockup(
+    id: string,
+    wish: { version: number; from: string; words: string },
+  ): Promise<void>
+  /** One page of a mock-up, whole: a stranger's HTML, to be shown in a sealed frame and nowhere else. */
+  mockupPage(
+    id: string,
+    of: { design: string; page: string; size: 'laptop' | 'phone' },
+  ): Promise<string>
   /**
    * MOMENT 6 (F3 Task 11): Carry on and Try again are `{}`; Try a different way is
    * `{ way: 'different' }`. Our server refuses TOKEN_MISSING when a restart forgot the token.
@@ -451,6 +480,9 @@ export function createOurs(): Ours {
     blueprint: async (id, blueprints) => {
       await call('POST', at(id, '/blueprint'), { blueprints })
     },
+    looks: async (id, words) => {
+      await call('POST', at(id, '/looks'), { words })
+    },
     plan: async (id) => {
       await call('POST', at(id, '/plan'), {})
     },
@@ -459,6 +491,28 @@ export function createOurs(): Ours {
     },
     agree: async (id, agreement) => {
       await call('POST', at(id, '/plan/agree'), agreement)
+    },
+    showMockups: async (id, agreement) => {
+      await call('POST', at(id, '/mockups/show'), agreement)
+    },
+    chooseMockup: async (id, choice) => {
+      await call('POST', at(id, '/mockups/choose'), choice)
+    },
+    skipMockups: async (id, agreement) => {
+      await call('POST', at(id, '/mockups/skip'), agreement)
+    },
+    resumeMockups: async (id) => {
+      await call('POST', at(id, '/mockups/resume'), {})
+    },
+    changeMockup: async (id, wish) => {
+      await call('POST', at(id, '/mockups/change'), wish)
+    },
+    mockupPage: async (id, { design, page, size }) => {
+      const path = [design, page, size].map(encodeURIComponent).join('/')
+      const answer = (await call('GET', at(id, `/mockups/${path}`))) as
+        { html?: unknown } | undefined
+      if (typeof answer?.html !== 'string') throw new OurRefusal('UNEXPECTED', 200)
+      return answer.html
     },
     handProject: async (id, made) => {
       await call('POST', at(id, '/project'), {

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Line } from '../build/line.js'
 import type { Rounds } from '../build/rounds.js'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import type { ConversationTokens } from '../platform/project.js'
 import type { Conversation, Store } from '../store/db.js'
 import { publishState, type Hub } from './events.js'
@@ -77,6 +78,7 @@ export function registerBuild(
     tokens,
     rounds,
     line,
+    drawings,
   }: {
     config: Config
     store: Store
@@ -85,6 +87,7 @@ export function registerBuild(
     tokens: ConversationTokens
     rounds: Rounds
     line: Line
+    drawings: Pick<Drawings, 'stop' | 'record'>
   },
 ): void {
   const check = guard(config)
@@ -225,14 +228,14 @@ export function registerBuild(
         return refuse(reply, 409, 'CONVERSATION_STATE')
       // Not now: only a change is set aside; the first plan has nothing to go back to.
       if (
-        (conversation.state === 'planning' || conversation.state === 'plan-ready') &&
+        ['planning', 'plan-ready', 'choosing'].includes(conversation.state) &&
         pieceOf(store, conversation.id).kind === 'first'
       )
         return refuse(reply, 409, 'CONVERSATION_STATE')
       // Who pressed it is named on the round from our persons (minors m78): heard here, never
       // "Someone" for an owner whose page never read the band.
       store.rememberPerson(who.person)
-      endWork({ store, hub, rounds, line }, conversation, {
+      endWork({ store, hub, rounds, line, drawings }, conversation, {
         by: who.person.id,
         why: 'stopped',
       })
