@@ -1,5 +1,6 @@
 import { cleanPage, PAGE_MOST } from './clean.js'
 import type { Drawn } from './drawer.js'
+import { isPath } from './file-path.js'
 import type { PageIs } from './ideas.js'
 
 /**
@@ -21,21 +22,6 @@ const TOO_LARGE =
 export const PRINTED_MOST = 12 * 1024 * 1024
 const FILES_MOST = 500
 const SIZES = ['laptop', 'phone'] as const
-
-const PATH_MOST = 200
-/** One name of a path. It begins with no dot, so none is `..` or hidden. */
-const PART = /^[\w@+](?:[\w@+.\- ]*[\w@+\-])?$/
-const KIND = /\.(?:html|css|svg|woff2|png|jpg|webp)$/
-/** Within its own folder, of a kind that a page is made of, and in no folder that could also be a file. */
-function isPath(path: string): boolean {
-  const parts = path.split('/')
-  return (
-    path.length <= PATH_MOST &&
-    parts.every(
-      (part, n) => PART.test(part) && KIND.test(part) === (n === parts.length - 1),
-    )
-  )
-}
 
 /** A whole number of bytes, written as base64 is written: null for anything else. */
 function bytesIn(base64: string): Buffer | null {

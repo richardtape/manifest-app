@@ -29,6 +29,7 @@ export function Closer({
   why,
   onLook,
   onBack,
+  onChoose,
   children,
 }: {
   pages: Pages
@@ -42,6 +43,7 @@ export function Closer({
   why: string | null
   onLook: (at: LookedAt) => void
   onBack: () => void
+  onChoose: (design: string) => void
   /** Beside the page, or below it: what they would change. */
   children?: ReactNode
 }) {
@@ -80,7 +82,11 @@ export function Closer({
         </div>
         {canChoose ? (
           <div className="mockup__actions">
-            <ChooseThis isEarly={isEarly} disabled={disabled} describedBy={name} />
+            <ChooseThis
+              {...{ isEarly, disabled }}
+              describedBy={name}
+              onChoose={() => onChoose(design.id)}
+            />
           </div>
         ) : null}
       </div>

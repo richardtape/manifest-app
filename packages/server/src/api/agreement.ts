@@ -40,6 +40,15 @@ export function agreementOf(
   return { answers }
 }
 
+/** Yes to one of the mock-ups too: `{ version, design, answers }` and nothing else. The rest of it is `agreementOf`'s to read. */
+export function choiceOf(
+  body: unknown,
+): { design: string; agreement: unknown } | undefined {
+  if (!isObject(body) || typeof body['design'] !== 'string') return undefined
+  const { design, ...agreement } = body
+  return { design, agreement }
+}
+
 /** What we keep as they go on to the mock-ups: each answer with the question that it was typed for. */
 export const toMockups = (
   { version, plan }: Asks,

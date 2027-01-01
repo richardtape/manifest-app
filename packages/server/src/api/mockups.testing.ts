@@ -16,7 +16,7 @@ import type { Authoring } from '../platform/authoring.js'
 import { createConversationTokens, type Projects } from '../platform/project.js'
 import { openStore } from '../store/db.js'
 import type { Drawing } from '../store/drawings.js'
-import { scratchDir } from '../store/testing.js'
+import { execOn, scratchDir } from '../store/testing.js'
 import { createHub, publishState } from './events.js'
 import type { Progress } from './progress.js'
 import { ALICE, AS_ALICE, BOB, fakeControlPlane } from './testing.js'
@@ -75,6 +75,9 @@ export function setUp({
   script = all,
   file,
   commit,
+  landed,
+  starts,
+  app: files = new Map(),
   answers = {},
   model,
   again,
@@ -85,7 +88,13 @@ export function setUp({
   script?: Script
   /** Of the server before, for one after a restart. */
   file?: string
+  /** As the plan is to be saved in the app, and once it is, before we hear of it: each may throw. */
   commit?: () => void
+  landed?: () => void
+  /** As the round is asked to begin. */
+  starts?: () => void
+  /** What we have saved in the app: that of the server before, for one after a restart. */
+  app?: Map<string, string>
   /** What the models answer, by agent: a plan three times over, where it is not said. */
   answers?: Record<string, unknown[]>
   /** In the place of that. */
@@ -121,12 +130,16 @@ export function setUp({
     knowledgePack: async () => ({ text: '## AGENTS.md', optional: [], installed: [] }),
   }
   const authoring = {
-    tree: async () => ({ commitSha: 'a'.repeat(40), paths: [] }),
+    tree: async () => ({ commitSha: 'a'.repeat(40), paths: [...files.keys()] }),
+    readPlan: async () => files.get('docs/plan.md') ?? null,
+    readStories: async () => files.get('docs/stories.md') ?? null,
     readPackage: async () => '{"dependencies":{"ubc-web-components":"0.5.6"}}',
-    async commitPlan(_token, _project, _base, files) {
+    async commitPlan(_token, _project, _base, its) {
       calls.push('commit')
       commit?.()
-      commits.push(files[0]!.content)
+      commits.push(its[0]!.content)
+      for (const { path, content } of its) files.set(path, content)
+      landed?.()
       return { commitSha: 'b'.repeat(40), sent: [] }
     },
   } as Partial<Authoring> as Authoring
@@ -149,7 +162,10 @@ export function setUp({
     },
   }
   const rounds = {
-    start: ({ state }) => void calls.push(`round: ${state}`),
+    start({ state }) {
+      calls.push(`round: ${state}`)
+      starts?.()
+    },
     ...{ stop: () => undefined, interruptedOnBoot: () => undefined },
     ...{ setAside: () => undefined },
   } as Partial<Rounds> as Rounds
@@ -208,7 +224,13 @@ export function setUp({
   const state = () => store.conversationById(id)?.state
   const s = {
     ...{ store, hub, id, calls, commits, draws, rooms, ask, at, post, state, tokens },
-    ...{ file: its, app, close: closeOnce, asked: asked.calls },
+    ...{ file: its, app, files, close: closeOnce, asked: asked.calls },
+    /** What is stored at this moment, in a file of its own: for a server that begins after this one is cut off now. */
+    asItIs() {
+      const to = join(dir, `${calls.length}-${Math.random()}.sqlite`)
+      execOn(its, `vacuum into '${to}'`)
+      return to
+    },
     /** The room does not go, until what is answered here is called. */
     holdRoom() {
       isHeld.now = true
@@ -229,6 +251,8 @@ export function setUp({
       post('mockups/show', body, cookie),
     skip: (body: unknown = { version: 1, answers: {} }, cookie?: string) =>
       post('mockups/skip', body, cookie),
+    choose: (design = 'one', over: Record<string, unknown> = {}, cookie?: string) =>
+      post('mockups/choose', { version: 1, design, answers: {}, ...over }, cookie),
     resume: (cookie?: string) => post('mockups/resume', {}, cookie),
     wish: (words: string, over: Record<string, unknown> = {}, cookie?: string) =>
       post('mockups/change', { version: 1, from: 'one', words, ...over }, cookie),

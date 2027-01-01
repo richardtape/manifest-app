@@ -3,7 +3,7 @@ import type { Config } from '../config.js'
 import type { Drawings } from '../draw/drawings.js'
 import type { ConversationTokens } from '../platform/project.js'
 import type { ConversationState, Store } from '../store/db.js'
-import { agreementOf, toMockups } from './agreement.js'
+import { agreementOf, choiceOf, toMockups } from './agreement.js'
 import type { Hub } from './events.js'
 import { guard } from './guard.js'
 import { planOf, type Said } from './intake-state.js'
@@ -13,8 +13,8 @@ import { sortedAlready, wishIn } from './wishes.js'
 import type { Work } from './work.js'
 
 /**
- * THE MOCK-UPS, FROM THE PAGE: on to them, past them, on with them, something to change in them, and a page of one. What they are, and how far, is in the
- * state frame (`mockups-state.ts`).
+ * THE MOCK-UPS, FROM THE PAGE: on to them, one of them chosen, past them, on with them, something to change in them, and a
+ * page of one. What they are, and how far, is in the state frame (`mockups-state.ts`).
  * - **Yes to the plan commits nothing**: their answers are kept, and nothing is saved in the app until they choose.
  * - **Nothing here waits for a drawing.** One goes on beside the plan, and claims no conversation.
  * - **Every change is its own person's**; whoever may read the conversation may look.
@@ -75,6 +75,26 @@ export function registerMockups(
       store.addMessage(conversation.id, 'person', toMockups(latest, agreement.answers))
       work.moveTo(conversation, 'choosing')
       return reply.code(204).send()
+    },
+  )
+
+  /**
+   * Choose this one: yes to the plan as it stands, and to that design, together; and the build begins. Refused as busy
+   * while a change of theirs is read, or waits for our models: it is theirs, and nothing of it is dropped.
+   */
+  app.post<Of>(
+    '/api/conversations/:id/mockups/choose',
+    invalid('CHOICE_INVALID'),
+    async (request, reply) => {
+      const who = await check(request, reply)
+      if (who === undefined) return reply
+      // From here on nothing is waited for: of two windows, the second finds the first at work.
+      const conversation = work.mine(request, reply, who, ['choosing'])
+      if (conversation === undefined) return reply
+      if (!drawings.draws(conversation)) return refuse(reply, 409, 'CONVERSATION_STATE')
+      const choice = choiceOf(request.body)
+      if (choice === undefined) return refuse(reply, 400, 'CHOICE_INVALID')
+      return planning.agreeing(conversation, choice.agreement, reply, choice.design)
     },
   )
 

@@ -7,6 +7,7 @@ import { words as all } from '../../words.js'
 import { machineryIn } from '../machinery.js'
 import {
   asked,
+  button,
   buttons,
   design,
   DRAWING,
@@ -103,7 +104,8 @@ describe('as they come', () => {
     expect([count(LIKE), has(STILL), has(TEN)]).toEqual([
       ...(n === 3 ? [0, false, false] : [n, true, true]),
     ])
-    expect(screen.getAllByRole('button', { name: WITHOUT })).toHaveLength(1)
+    // There is a way on from the first: choosing it.
+    expect(button(WITHOUT)).toBeNull()
     expect(machineryIn(text())).toEqual([])
   })
 
@@ -113,6 +115,7 @@ describe('as they come', () => {
     expect([has(TITLE), count(PLACE), count(LIKE), has(CHOOSE)]).toEqual([
       ...[true, 3, 0, false],
     ])
+    expect(button(WITHOUT)).toBeTruthy()
   })
 
   it('each has its own place, and nothing moves as another comes', async () => {
@@ -202,13 +205,6 @@ describe('as they come', () => {
     await opened(s, ready('one'), { ...at, personId: SOMEBODY })
     expect(new Set(buttons())).toEqual(new Set(['', CLOSER]))
     expect(has(LIKE)).toBe(false)
-  })
-
-  it('Choose this one is there, and sends nothing yet: Task 10', async () => {
-    const s = stage()
-    await opened(s, ready('one'), at)
-    await press(CHOOSE)
-    expect(s.calls).toEqual([])
   })
 })
 

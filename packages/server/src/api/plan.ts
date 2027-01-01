@@ -38,7 +38,13 @@ import type { ConversationTokens, Projects } from '../platform/project.js'
 import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
 import type { Conversation, ConversationState, Store } from '../store/db.js'
-import { agreementOf, drawingOver, hasSeenMockups, keptAnswers } from './agreement.js'
+import {
+  agreementOf,
+  drawingOver,
+  hasSeenMockups,
+  keptAnswers,
+  toMockups,
+} from './agreement.js'
 import { publishState, type Hub } from './events.js'
 import { guard } from './guard.js'
 import {
@@ -68,12 +74,14 @@ export interface Planning {
 /**
  * YES TO THE PLAN, and the build: `body` is `{ version, answers }`. It answers the request. Whoever calls it has the
  * conversation from `Work.mine`, and has waited for nothing since. A drawing of its mock-ups is over before the plan is
- * saved, for the build wants the one room there is.
+ * saved, for the build wants the one room there is. `design`: the mock-up that they chose with it; without, the build is
+ * given none.
  */
 export type Agreeing = (
   conversation: Conversation,
   body: unknown,
   reply: FastifyReply,
+  design?: string,
 ) => FastifyReply
 
 /**
@@ -711,22 +719,52 @@ export function registerPlan(
     }
   }
 
+  /**
+   * Whether the first plan is in the app already, as we would save it now: our server was cut off, or the answer lost,
+   * between that commit and our hearing of it. Then it is not committed a second time. An app has none before its first.
+   */
+  async function isInApp(
+    conversation: Conversation,
+    token: string,
+    projectId: string,
+    commitSha: string,
+    paths: string[],
+    files: { path: string; content: string }[],
+  ): Promise<boolean> {
+    if (!files.every(({ path }) => paths.includes(path))) return false
+    for (const { path, content } of files) {
+      const read = path === STORIES_FILE ? authoring.readStories : authoring.readPlan
+      if (
+        (await asked(conversation, () => read(token, projectId, commitSha))) !== content
+      )
+        return false
+    }
+    return true
+  }
+
   /** docs/plan.md, with their answers, the list it keeps to, and the piece it needs, in one commit (D6). */
-  const agreeing: Agreeing = (conversation, body, reply) => {
+  const agreeing: Agreeing = (conversation, body, reply, design) => {
+    const { id } = conversation
     const latest = planOf(store, conversation.id)
     const project = intakeOf(store, conversation.id).project
     if (latest === null || project === null) return refuse(reply, 409, 'PLAN_MISSING')
     const agreement = agreementOf(body, latest)
-    if (agreement === undefined) return refuse(reply, 400, 'AGREE_INVALID')
+    if (agreement === undefined)
+      return refuse(reply, 400, design === undefined ? 'AGREE_INVALID' : 'CHOICE_INVALID')
     if (agreement === 'changed') return refuse(reply, 409, 'PLAN_CHANGED')
     // The page offers no Yes to it; one open since before it could would start a round that builds nothing.
     if (latest.plan.nothing !== undefined) return refuse(reply, 409, 'NOTHING_TO_DO')
-    const answers = {
-      ...keptAnswers(store, conversation.id, latest.plan),
-      ...agreement.answers,
-    }
+    if (design !== undefined && !store.mockups(id).some((one) => one.id === design))
+      return refuse(reply, 409, 'MOCKUP_UNKNOWN')
+    // A change of theirs that waits for our models is made by itself as one answers: the plan is not final yet.
+    if (waits.has(id)) return refuse(reply, 409, 'CONVERSATION_BUSY')
+    const answers = { ...keptAnswers(store, id, latest.plan), ...agreement.answers }
     const token = tokenFor(conversation, reply)
     if (token === undefined) return reply
+    // Before anything is stopped or saved, so that whatever cuts this off, the same press again goes on from there.
+    if (design !== undefined) say(conversation, 'person', toMockups(latest, answers))
+    const drawing = store.drawing(id)
+    if (drawing !== undefined) store.keepDrawing({ ...drawing, chosen: design ?? null })
     const piece = pieceOf(store, conversation.id)
     work.run(conversation, 'agreeing', async () => {
       await drawingOver(drawings, conversation)
@@ -768,19 +806,25 @@ export function registerPlan(
       ]
       if (tooLong(...files.map(({ content }) => content)) !== null)
         throw new Refused('PLAN_TOO_LONG')
+      const isSaved =
+        piece.kind === 'first' &&
+        (await isInApp(conversation, token, project.id, commitSha, paths, files))
       // In the same commit as the plan that needs them; none, if the app can no longer take the piece.
-      files.push(
-        ...(await packageFilesFor(
-          conversation,
-          token,
-          project,
-          commitSha,
-          latest.plan.pieces ?? [],
-        )),
-      )
-      const committed = await asked(conversation, () =>
-        authoring.commitPlan(token, project.id, commitSha, files, message),
-      )
+      if (!isSaved)
+        files.push(
+          ...(await packageFilesFor(
+            conversation,
+            token,
+            project,
+            commitSha,
+            latest.plan.pieces ?? [],
+          )),
+        )
+      const committed = isSaved
+        ? { commitSha, sent: [] }
+        : await asked(conversation, () =>
+            authoring.commitPlan(token, project.id, commitSha, files, message),
+          )
       say(conversation, 'person', {
         kind: 'agreed',
         version: latest.version,
@@ -788,6 +832,8 @@ export function registerPlan(
         commitSha: committed.commitSha,
         sent: committed.sent,
       })
+      // The chosen one alone is kept: for the build, and to be looked at.
+      if (design !== undefined) store.forgetMockups(id, design)
       // F3 Decision 11: agreed, and round 1 starts at once, on our server. A page closed
       // right after Yes still gets its build. The round holds its own claim (Task 9).
       rounds.start(work.moveTo(conversation, 'agreed'), token)

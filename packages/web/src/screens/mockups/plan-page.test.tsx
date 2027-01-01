@@ -355,7 +355,7 @@ describe('a drawing that waits for their page', () => {
       await opened(s, one, { state })
       const drawn = state === 'choosing' ? STILL : WE_DRAW
       expect([has(FAR[1]!), has(drawn), has(COULDNT)]).toEqual([true, false, false])
-      const on = state === 'choosing' ? [WITHOUT] : [YES, NOT_QUITE]
+      const on = state === 'choosing' ? [] : [YES, NOT_QUITE]
       expect(waysOn().toSorted()).toEqual(['Try again', ...on].toSorted())
       await press('Try again')
       expect(s.called('mintToken')).toHaveLength(2)
@@ -445,6 +445,7 @@ describe('at the mock-ups: how far, and the way on without them', () => {
     await opened(s, DRAWING, at)
     expect(screen.getByRole('heading', { name: PROJECT.name })).toBeTruthy()
     expect([has(FAR[0]!), has(STILL)]).toEqual([true, true])
+    expect(waysOn()).toEqual([WITHOUT])
     // A redraw is one more to see, and none of the three.
     const redraw = { ...design('redraw-1'), from: 'one', words: 'w' }
     const one = ready('one')
@@ -452,8 +453,8 @@ describe('at the mock-ups: how far, and the way on without them', () => {
     expect([has(FAR[1]!), has('The redraw-1')]).toEqual([true, true])
     await s.state(ready('one', 'two', 'three'), at)
     expect([has(FAR[3]!), has(STILL), has('The three')]).toEqual([true, false, true])
-    // INTERIM: it stays after the first has come until [Choose this one] chooses. Task 10 takes it away, and this line.
-    expect(waysOn()).toEqual([WITHOUT])
+    // By choosing one, and no other way.
+    expect(waysOn()).toEqual([])
     expect(machineryIn(text())).toEqual([])
   })
 

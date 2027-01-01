@@ -4,7 +4,7 @@ import type { Conversation, ConversationState } from '../store/db.js'
 import type { Drawing } from '../store/drawings.js'
 import { drawingCourse } from './course.js'
 import type { DrawDeps, DrawingsDeps } from './deps.js'
-import { comingOf, leftOf, loseWish } from './left.js'
+import { comingOf, leftOf, loseWish, STOPPED_BY_US } from './left.js'
 import { wake, type Live } from './live.js'
 import { redrawsLeft } from './money.js'
 import { canBegin, planVersionOf } from './orders.js'
@@ -297,8 +297,8 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         const left = leftOf(store, drawing)
         if (left.length > 0 || drawing.wishes.length > 0 || isUnderWay(drawing)) {
           change(id, (its) => {
-            for (const one of left) its.lost[one] = 'it was stopped'
-            for (const wish of its.wishes) loseWish(its, wish.id, 'it was stopped')
+            for (const one of left) its.lost[one] = STOPPED_BY_US
+            for (const wish of its.wishes) loseWish(its, wish.id, STOPPED_BY_US)
             its.status = 'stopped'
           })
           changed(id)

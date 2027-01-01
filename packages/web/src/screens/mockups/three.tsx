@@ -65,6 +65,7 @@ function Ready({
   isEarly,
   disabled,
   onOpen,
+  onChoose,
 }: {
   pages: Pages
   design: MockupView
@@ -72,6 +73,7 @@ function Ready({
   isEarly: boolean
   disabled: boolean
   onOpen: Open
+  onChoose: (design: string) => void
 }) {
   const id = closerId(design.id)
   const name = `mockup-${design.id}`
@@ -98,7 +100,11 @@ function Ready({
             {w.lookCloser}
           </Button>
           {canChoose ? (
-            <ChooseThis isEarly={isEarly} disabled={disabled} describedBy={name} />
+            <ChooseThis
+              {...{ isEarly, disabled }}
+              describedBy={name}
+              onChoose={() => onChoose(design.id)}
+            />
           ) : null}
         </div>
       </div>
@@ -135,6 +141,7 @@ export function Three({
   canChoose,
   disabled,
   onOpen,
+  onChoose,
 }: {
   pages: Pages
   mockups: MockupsView
@@ -143,6 +150,7 @@ export function Three({
   canChoose: boolean
   disabled: boolean
   onOpen: Open
+  onChoose: (design: string) => void
 }) {
   const places = placesOf(mockups, isDrawn)
   const waits = isWaiting(mockups)
@@ -155,7 +163,7 @@ export function Three({
             <Ready
               design={place.design}
               isEarly={isDrawn && isOfThree(mockups)}
-              {...{ pages, canChoose, disabled, onOpen }}
+              {...{ pages, canChoose, disabled, onOpen, onChoose }}
             />
           ) : (
             <Coming place={place} isWaiting={waits} />

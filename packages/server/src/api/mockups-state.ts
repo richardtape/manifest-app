@@ -64,6 +64,8 @@ export function mockupsOf(
     coming,
     drawing: drawings.howFar(id),
     redrawsLeft: redrawsLeft(drawing),
+    // Before that it may be one whose yes was not saved, and they may choose another.
+    chosen: conversation.state === 'choosing' ? null : drawing.chosen,
     change: changeOf(store, id),
     undrawn: undrawnOf(store, drawing),
     corrected: correctedOf(store, id),

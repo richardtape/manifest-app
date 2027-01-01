@@ -38,6 +38,7 @@ const job = (over: Partial<Job> = {}): Job => ({
   change: null,
   fix: null,
   looks: null,
+  design: null,
   app: { name: 'Chapter this week', slug: 'chapter-this-week' },
   guides: { pack: 'THE PACK', pieces: [] },
   ...over,
@@ -477,5 +478,34 @@ describe('their words on how it looks', () => {
     const from = brief.indexOf(PART)
     const to = brief.indexOf('## What the app does')
     expect(brief.slice(0, from) + brief.slice(to)).toBe(without)
+  })
+})
+
+describe('the design they chose', () => {
+  const design: Job['design'] = {
+    ...{ name: 'Week', organised: 'By week.', look: 'Blue.', pages: [], files: [] },
+    ...{ asked: [], undrawn: [], isOld: false },
+  }
+  const headings = (text: string) => text.match(/^## .*$/gm)
+
+  it('stands before the list, and after what they said of its looks', () => {
+    expect(headings(briefOf(job({ design, looks: 'Calm.' }), STAFF))).toEqual([
+      '## What they first wrote',
+      '## How they want it to look',
+      '## The design they chose',
+      '## What the app does: the list we agreed',
+      '## Who the instructor is',
+    ])
+  })
+
+  it('wins over what they had written of looks: nothing in the brief says otherwise', () => {
+    const looks = 'In red.'
+    const before = briefOf(job({ looks }), STAFF)
+    const brief = briefOf(job({ design, looks }), STAFF)
+    for (const words of ['over anything else here', 'stands as they wrote it']) {
+      expect(before).toContain(words)
+      expect(brief).not.toContain(words)
+    }
+    expect(brief).toContain('> In red.')
   })
 })

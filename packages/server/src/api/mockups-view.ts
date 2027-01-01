@@ -29,6 +29,8 @@ export interface MockupsView {
    */
   drawing: { id: string; ready: number; of: number }[]
   redrawsLeft: number
+  /** The one that they chose, once the plan is agreed with it: then it is the only one there is. */
+  chosen: string | null
   /**
    * What they last asked to change, and from which one. `cannot`: what in it no app of ours can do, each as it ends a
    * sentence of ours; empty until it is sorted. `done` null: we are at it, or it failed and their words are still to be sent

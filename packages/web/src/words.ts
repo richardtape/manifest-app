@@ -351,6 +351,8 @@ export const words = {
     /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
     scroll: 'Scroll this page with the arrow keys',
     choose: 'Choose this one',
+    /** Beside the build. */
+    chosen: 'The mock-up you chose',
     /** In a place still empty: one of the three, and one drawn again. */
     drawingThis: 'Drawing this one',
     drawingAgain: 'Drawing it with your change',

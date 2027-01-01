@@ -256,6 +256,11 @@ export interface Ours {
     id: string,
     agreement: { version: number; answers: Record<string, string> },
   ): Promise<void>
+  /** Yes to the plan on screen and to this mock-up together: the plan is saved, and the build begins. */
+  chooseMockup(
+    id: string,
+    choice: { version: number; design: string; answers: Record<string, string> },
+  ): Promise<void>
   /** Build it without them: `agree`, from the plan's page or from theirs, once the drawing has been stopped. */
   skipMockups(
     id: string,
@@ -489,6 +494,9 @@ export function createOurs(): Ours {
     },
     showMockups: async (id, agreement) => {
       await call('POST', at(id, '/mockups/show'), agreement)
+    },
+    chooseMockup: async (id, choice) => {
+      await call('POST', at(id, '/mockups/choose'), choice)
     },
     skipMockups: async (id, agreement) => {
       await call('POST', at(id, '/mockups/skip'), agreement)

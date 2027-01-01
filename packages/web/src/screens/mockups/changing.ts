@@ -196,7 +196,11 @@ export function useChanging({
       if (wish !== null && renewal.may(refusal.code)) return void send(wish, true)
       refused(refusal, wish ?? open)
     },
-    clear: () => setNotice(undefined),
+    /** Something else was pressed: a refusal from now on is of that, also where one of ours was never answered. */
+    clear() {
+      sent.current = null
+      setNotice(undefined)
+    },
   }
 }
 export type Changing = ReturnType<typeof useChanging>

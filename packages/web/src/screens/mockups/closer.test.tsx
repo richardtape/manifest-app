@@ -278,14 +278,6 @@ describe('going about', () => {
     expect(frame()).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Choose this one' })).toBeNull()
   })
-
-  it('choosing is there, and sends nothing yet: Task 10', async () => {
-    const s = stage()
-    await opened(s, ALL, at)
-    await click(closerOf('The one'))
-    await press('Choose this one')
-    expect(s.calls).toEqual([])
-  })
 })
 
 describe('the browser’s own Back', () => {

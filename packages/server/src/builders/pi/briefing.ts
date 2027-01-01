@@ -1,6 +1,7 @@
 import { readPlanMarkdown } from '../../agents/plan.js'
 import type { Job } from '../job.js'
 import { asked, linesOfList, NO_SITES, oneLine, quoted } from '../quoting.js'
+import { chosenDesign } from './design.js'
 
 /**
  * THE JOB, AS pi IS TOLD IT: `/job/brief.md`, which SYSTEM.md has pi read first, whole. It says what is
@@ -32,12 +33,15 @@ const firstWords = ({ kind, words, change }: Job): string | null =>
     : words[0]
 
 /** Their words on how it looks, in a part of their own. None adds nothing. */
-const looking = ({ looks }: Job): string[] =>
+const looking = ({ looks, design }: Job): string[] =>
   looks === null || looks.trim() === ''
     ? []
     : [
         '## How they want it to look',
-        'The instructor said this of how the app is to look and feel. These words decide, over your own taste, and over anything else here that says otherwise of its looks:',
+        // Said before they saw anything: the design that they then chose wins (design.ts).
+        design === null
+          ? 'The instructor said this of how the app is to look and feel. These words decide, over your own taste, and over anything else here that says otherwise of its looks:'
+          : 'The instructor said this of how the app is to look and feel, before there was a design to look at. Where the one they chose, below, shows nothing of it, these words decide, over your own taste:',
         quoted(looks),
         NO_SITES,
       ]
@@ -45,6 +49,8 @@ const looking = ({ looks }: Job): string[] =>
 /** The list has only what people do: looks have no line in it, and must not be thought to have been dropped. */
 const LOOK_STANDS =
   'What they wrote on how it looks and feels stands as they wrote it, unless they have asked for another look since: the list need not speak of that.'
+const LOOK_IS_CHOSEN =
+  'How it looks is the design they chose: the list need not speak of that.'
 const LIST_IS: Record<Job['kind'], string> = {
   first: 'This is what to build.',
   change: 'This is the whole app, as it is to be after the change.',
@@ -64,7 +70,7 @@ function agreed(job: Job): string[] {
     heading,
     firstWords(job) === null
       ? LIST_IS[kind]
-      : `${LIST_IS[kind]} Where it differs from what they first wrote on what the app does, the list is right. ${LOOK_STANDS}`,
+      : `${LIST_IS[kind]} Where it differs from what they first wrote on what the app does, the list is right. ${job.design === null ? LOOK_STANDS : LOOK_IS_CHOSEN}`,
     ...linesOfList(list),
   ]
 }
@@ -210,6 +216,7 @@ export function briefOf(
     ...(first === null ? [] : ['## What they first wrote', quoted(first)]),
     ...asked(job.answers),
     ...looking(job),
+    ...chosenDesign(job.design),
     ...agreed(job),
     ...detailed(job),
     ...changing(job),

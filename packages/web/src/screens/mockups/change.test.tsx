@@ -19,6 +19,7 @@ import {
   has,
   opened,
   press,
+  pressOf,
   ready,
   SOMEBODY,
   stage,
@@ -41,7 +42,6 @@ const NO_MORE =
   "That's as many mock-ups as we can draw for one app. Choose the closest: you can ask for changes once it's built."
 const OLD = "Drawn before your last change. We'd still build what you asked for."
 const ALSO = 'This also changes what you agreed'
-const WITHOUT = 'Build it without them'
 const CHOOSE = 'Choose this one'
 /** Approved by Rich, 2026-12-31. */
 const COULDNT = "We couldn't make that change just now. Nothing is lost."
@@ -59,6 +59,7 @@ const ALL = ready('one', 'two', 'three')
 const box = () => screen.getByLabelText<HTMLTextAreaElement>(TITLE)
 const type = (words: string) =>
   act(async () => void fireEvent.change(box(), { target: { value: words } }))
+const chooses = () => screen.getAllByRole<HTMLButtonElement>('button', { name: CHOOSE })
 const starts = () => screen.queryByRole('radiogroup', { name: 'Start from:' })
 const from = () =>
   within(starts()!)
@@ -179,9 +180,7 @@ describe('as we are at it', () => {
       screen
         .getAllByRole<HTMLButtonElement>('button', { name })
         .every((one) => one.disabled)
-    expect([has(READING), isOff(CHANGE), isOff(CHOOSE), isOff(WITHOUT)]).toEqual([
-      ...[true, true, true, true],
-    ])
+    expect([has(READING), isOff(CHANGE), isOff(CHOOSE)]).toEqual([true, true, true])
     await step(s, 'sorting', 'now')
     await s.state({ ...ALL, change: change() }, at)
     expect([has(READING), box().value]).toEqual([true, 'Blue'])
@@ -196,7 +195,7 @@ describe('as we are at it', () => {
     expect(has('Writing the plan')).toBe(true)
     await step(s, 'writing', 'done')
     await s.state({ ...ALL, coming: ['redraw-1'], change: change({ done }) }, at)
-    expect([box().value, isOff(WITHOUT), isOff(CHOOSE)]).toEqual(['', false, false])
+    expect([box().value, isOff(CHOOSE)]).toEqual(['', false])
     expect([has('Writing the plan'), has(NOTHING)]).toEqual([false, false])
     expect(has('Drawing it with your change')).toBe(true)
     expect(has('This usually takes about ten minutes.')).toBe(true)
@@ -218,7 +217,7 @@ describe('as we are at it', () => {
     const s = stage()
     await opened(s, { ...ALL, change: change() }, at)
     await step(s, 'sorting', 'now')
-    expect([has(READING), button(WITHOUT)]).toMatchObject([true, { disabled: true }])
+    expect([has(READING), chooses()[0]]).toMatchObject([true, { disabled: true }])
   })
 
   it('pressed in two windows: the second shows how far the first one’s is, and keeps its own words', async () => {
@@ -547,16 +546,16 @@ describe('when the plan changed', () => {
           target: { value: 'a'.repeat(501) },
         }),
     )
-    expect(button(WITHOUT)).toHaveProperty('disabled', true)
+    expect(chooses()[0]).toHaveProperty('disabled', true)
     await act(
       async () =>
         void fireEvent.change(screen.getByLabelText('How many at a time?'), {
           target: { value: ' Three ' },
         }),
     )
-    await press(WITHOUT)
-    expect(s.called('skipMockups')).toEqual([
-      ['c-1', { version: 2, answers: { new: 'Three' } }],
+    await pressOf(CHOOSE, 1)
+    expect(s.called('chooseMockup')).toEqual([
+      ['c-1', { version: 2, design: 'two', answers: { new: 'Three' } }],
     ])
   })
 
@@ -699,7 +698,7 @@ describe('when it goes wrong', () => {
     expect([box().value, button('Try again')]).toEqual(['Blue', null])
   })
 
-  it('no model to be reached: it says that we wait, and the ways on stay open', async () => {
+  it('no model to be reached: it says that we wait, and nobody chooses before their change is made', async () => {
     const s = stage()
     await opened(s, ALL, at)
     await type('Blue')
@@ -709,7 +708,11 @@ describe('when it goes wrong', () => {
     await step(s, 'sorting', 'waiting')
     expect(text()).toMatch(PAUSED)
     expect([has(READING), button(CHANGE)]).toMatchObject([false, { disabled: true }])
-    expect(button(WITHOUT)).toHaveProperty('disabled', false)
+    expect(chooses().every(({ disabled }) => disabled)).toBe(true)
+    // Our server began again, and waits no more: the words are in the box, and the choice is theirs.
+    await s.drops(1)
+    await s.state({ ...ALL, change: change() }, at)
+    expect(chooses().every(({ disabled }) => disabled)).toBe(false)
   })
 
   it('our server began again as it waited: the page asks once more by itself', async () => {
@@ -733,7 +736,7 @@ describe('when it goes wrong', () => {
     await type('Blue')
     await press(CHANGE)
     await failed(s)
-    await press(WITHOUT)
+    await pressOf(CHOOSE, 0)
     expect(has(COULDNT)).toBe(false)
     await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
     await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
@@ -745,7 +748,7 @@ describe('when it goes wrong', () => {
   it('and what is asked after a save that failed is said as that', async () => {
     const s = stage()
     await opened(s, ALL, at)
-    await press(WITHOUT)
+    await pressOf(CHOOSE, 0)
     await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
     await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
     await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0002' })

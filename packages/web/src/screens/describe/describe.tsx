@@ -586,6 +586,7 @@ export function Describing({
         round={view.round ?? null}
         thread={view.thread ?? []}
         purpose={view.piece?.kind === 'change' ? 'changing' : 'building'}
+        mockups={view.piece?.kind === 'first' ? mockups : null}
         connecting={view.status === 'connecting'}
         expire={expire}
         now={now}

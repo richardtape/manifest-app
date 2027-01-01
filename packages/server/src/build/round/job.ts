@@ -1,8 +1,10 @@
 import type { Asked } from '../../agents/understanding.js'
 import { intakeOf, planOf } from '../../api/intake-state.js'
 import { pieceOf } from '../../api/piece-state.js'
+import { OURS } from '../../builders/choice.js'
 import type { Job } from '../../builders/job.js'
 import type { Rounding } from './context.js'
+import { designFor } from './design.js'
 import type { Live } from './live.js'
 import type { pieces } from './piece.js'
 
@@ -11,7 +13,7 @@ export function jobs(
   r: Rounding,
   parts: { piece: Pick<ReturnType<typeof pieces>, 'agreedAnswers'> },
 ) {
-  const { deps, current } = r
+  const { deps, current, builderOf } = r
   const { store } = deps
   const { agreedAnswers } = parts.piece
 
@@ -41,6 +43,8 @@ export function jobs(
       list: plan?.stories ?? [],
       // A later change reads docs/look.md, and may ask for another look.
       looks: kind === 'first' ? looks : null,
+      design:
+        kind === 'first' && builderOf(live).name !== OURS ? designFor(store, id) : null,
       plan: live.plan,
       stories: live.stories,
       change: live.change,

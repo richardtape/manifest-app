@@ -272,6 +272,13 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
       { version: 2, answers: { late: 'Closed.' } },
     ],
     [
+      'chooseMockup',
+      (o: ReturnType<typeof createOurs>) =>
+        o.chooseMockup('c-1', { version: 2, design: 'two', answers: { late: 'No.' } }),
+      '/api/conversations/c-1/mockups/choose',
+      { version: 2, design: 'two', answers: { late: 'No.' } },
+    ],
+    [
       'skipMockups',
       (o: ReturnType<typeof createOurs>) =>
         o.skipMockups('c-1', { version: 2, answers: {} }),

@@ -29,12 +29,21 @@ import { closerId, Three } from './three.js'
 const w = words.mockups
 
 /** `reference` null: nothing failed, and there is nothing to quote. */
-type Notice = { words: string; reference: string | null }
-type Agreement = Parameters<Ours['skipMockups']>[1]
+type Notice = {
+  words: string
+  reference: string | null
+  /** What [Try again] sends: what was pressed here. Without it there is none: another window's is not ours to send. */
+  again?: Yes
+}
+/** Yes to the plan, and to the one they chose with it; null: built without them. */
+interface Yes {
+  design: string | null
+  agreed: Parameters<Ours['skipMockups']>[1]
+}
 
 /**
  * THE MOCK-UPS, between the yes to the plan and the build: all of them side by side (`three.tsx`), or one looked at
- * closely (`closer.tsx`); how far we are; and the way on without them.
+ * closely (`closer.tsx`); how far we are; and the way on: one of them, or none, while there is none to choose.
  */
 export function MockupsScreen({
   platform,
@@ -92,7 +101,7 @@ export function MockupsScreen({
   /** The refusal already on the stream when this screen came: another moment's. */
   const before = useRef(refusal)
   /** What they agreed to by their press, while it is under way: a refusal on the stream may be of another window's. */
-  const asked = useRef<Agreement | null>(null)
+  const asked = useRef<Yes | null>(null)
   const renewal = useRenewal({ platform, ours, conversation, steps })
   const saving = steps.some((s) => s.step === 'agreeing' && s.state === 'now')
   const name = intake.project?.name ?? conversation.title
@@ -112,39 +121,44 @@ export function MockupsScreen({
   useEffect(() => setPressed(false), [saving])
   useEffect(() => {
     if (theirs !== null || refusal === undefined || refusal === before.current) return
-    const agreed = asked.current
+    const yes = asked.current
     // Of two that may fail here, which it is: the one pressed here, or else the one whose step stopped.
     const isSave = steps.some((s) => s.step === 'agreeing' && s.state === 'halted')
     const isChange = steps.some((s) => isOfChange(s) && s.state === 'halted')
-    if (agreed === null && (changing.isSent() || (isChange && !isSave)))
-      return changing.onStream(refusal)
+    // What they pressed last is the one that waits for its answer: a build is never begun for anything else.
+    if (changing.isSent() || (isChange && !isSave)) return changing.onStream(refusal)
     // Our server had a token, and the platform refused it: as on the plan's page, renewed without a word.
-    if (agreed !== null && renewal.may(refusal.code)) return void send(agreed, true)
+    if (yes !== null && isSave && renewal.may(refusal.code)) return void send(yes, true)
     asked.current = null
     setPressed(false)
     setNotice(
       refusal.code === 'PLAN_TOO_LONG'
         ? { words: words.plan.tooLong, reference: null }
-        : { words: words.plan.couldntSave, reference: refusal.reference },
+        : {
+            words: words.plan.couldntSave,
+            reference: refusal.reference,
+            ...(yes === null ? {} : { again: yes }),
+          },
     )
   }, [refusal])
 
   /** What they answered on the plan's page, our server has kept: here is what was asked since. */
-  function without() {
+  function goOnWith(design: string | null) {
     renewal.anew()
     changing.clear()
-    void send({ version: plan?.version ?? 0, answers: given })
+    void send({ design, agreed: { version: plan?.version ?? 0, answers: given } })
   }
-  async function send(agreed: Agreement, isRenewing = false): Promise<void> {
-    asked.current = agreed
+  async function send(yes: Yes, isRenewing = false): Promise<void> {
+    asked.current = yes
     setNotice(undefined)
     setPressed(true)
     try {
       if (isRenewing) await renewal.renew()
-      await ours.skipMockups(conversation.id, agreed)
+      const { design, agreed } = yes
+      if (design === null) await ours.skipMockups(conversation.id, agreed)
+      else await ours.chooseMockup(conversation.id, { ...agreed, design })
     } catch (error) {
-      if (error instanceof OurRefusal && renewal.may(error.code))
-        return send(agreed, true)
+      if (error instanceof OurRefusal && renewal.may(error.code)) return send(yes, true)
       asked.current = null
       setPressed(false)
       const trouble = troubleOf(error)
@@ -155,7 +169,11 @@ export function MockupsScreen({
         return setNotice({ words: words.plan.changedElsewhere, reference: null })
       setNotice({
         words: words.plan.couldntSave,
-        reference: reportProblem({ ...trouble, operation: 'skipMockups' }),
+        reference: reportProblem({
+          ...trouble,
+          operation: yes.design === null ? 'skipMockups' : 'chooseMockup',
+        }),
+        again: yes,
       })
     }
   }
@@ -167,10 +185,15 @@ export function MockupsScreen({
   const isEarly = mockups !== null && isDrawnOn(mockups, gaveUp)
   /** One [Try again] at a time: while the save has its own, the drawing's waits. */
   const isNoticeAgain =
-    (notice !== undefined && notice.reference !== null) ||
-    changing.notice?.button === 'tryAgain'
-  /** Nobody says yes to a plan that is being corrected. */
-  const isOff = pressed || changing.isAtWork || isTooLong
+    notice?.again !== undefined || changing.notice?.button === 'tryAgain'
+  /** Nobody says yes to a plan that is being corrected, nor while a change of theirs waits to be made. */
+  const isOff = pressed || changing.isAtWork || changing.waits !== undefined || isTooLong
+  /** From their press: what they pressed is off then, and goes, so the keyboard is taken to where it is said. */
+  const isSaving = saving || pressed
+  const status = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isSaving && asked.current !== null) status.current?.focus()
+  }, [isSaving])
 
   const pick = mockups?.pick ?? null
   const isPickThere = mockups?.designs.some(({ id }) => id === pick?.id) === true
@@ -207,19 +230,26 @@ export function MockupsScreen({
     <div className="mockups">
       <h1 className="page-title">{name}</h1>
       <StartedBy theirs={theirs} />
+      <div role="status" ref={status} tabIndex={-1}>
+        {isSaving ? <StateChip state="working" label={words.steps.agreeing} /> : null}
+      </div>
       {notice === undefined ? null : (
         <div role="alert">
           <Card tone="attention">
             <p className="body-lead">{notice.words}</p>
             {notice.reference === null ? null : (
-              <>
-                <SupportReference reference={notice.reference} />
-                <div className="describe__actions">
-                  <Button kind="secondary" disabled={pressed} onClick={without}>
-                    {words.describe.tryAgain}
-                  </Button>
-                </div>
-              </>
+              <SupportReference reference={notice.reference} />
+            )}
+            {notice.again === undefined ? null : (
+              <div className="describe__actions">
+                <Button
+                  kind="secondary"
+                  disabled={isOff}
+                  onClick={() => goOnWith(notice.again!.design)}
+                >
+                  {words.describe.tryAgain}
+                </Button>
+              </div>
             )}
           </Card>
         </div>
@@ -249,6 +279,7 @@ export function MockupsScreen({
             )
           }
           onBack={back}
+          onChoose={goOnWith}
         >
           {toChange}
         </Closer>
@@ -275,6 +306,7 @@ export function MockupsScreen({
               disabled: isOff,
             }}
             onOpen={(design, page, from) => open({ design, page, size: 'laptop', from })}
+            onChoose={goOnWith}
           />
           {toChange}
         </>
@@ -288,7 +320,7 @@ export function MockupsScreen({
                 goingOn={goingOn}
                 isAgain={!isNoticeAgain}
                 disabled={isOff}
-                onWithout={without}
+                onWithout={() => goOnWith(null)}
               />
             </div>
           ) : null}
@@ -298,17 +330,14 @@ export function MockupsScreen({
           {standing === 'some' && gaveUp && !isNoticeAgain ? (
             <Again kind="secondary" goingOn={goingOn} disabled={pressed} />
           ) : null}
-          {/*
-           * INTERIM, for the plan's Task 10 to take away. By the design this is there only until the first mock-up has
-           * come; it stays after that while nothing can be chosen, or there would be no way on. Once [Choose this one]
-           * chooses, it goes as the first comes.
-           */}
-          <Button kind="secondary" disabled={isOff} onClick={without}>
-            {w.without}
-          </Button>
+          {/* Once there is one, choosing it is the way on. */}
+          {mockups !== null && mockups.designs.length > 0 ? null : (
+            <Button kind="secondary" disabled={isOff} onClick={() => goOnWith(null)}>
+              {w.without}
+            </Button>
+          )}
         </div>
       ) : null}
-      {saving ? <StateChip state="working" label={words.steps.agreeing} /> : null}
     </div>
   )
 }

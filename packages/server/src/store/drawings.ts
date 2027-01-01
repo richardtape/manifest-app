@@ -122,7 +122,14 @@ export interface DrawingStatements {
     key: string,
     size: string,
   ): string | undefined
-  /** A design as it was handed over, for a redraw and for the build. Its `files` are a stranger's. */
+  /** What it is, for the build; its files are read by themselves (`mockupFiles`), for they may be 8 MiB. */
+  mockupIs(
+    conversationId: string,
+    id: string,
+  ): (Pick<Drawn, 'design' | 'is'> & { planVersion: number | null }) | undefined
+  /** A stranger's; none for one we have not. */
+  mockupFiles(conversationId: string, id: string): Drawn['files']
+  /** A design as it was handed over, for a redraw. Its `files` are a stranger's. */
   drawnMockup(conversationId: string, id: string): Drawn | undefined
   /** All of its mock-ups, or all but one. */
   forgetMockups(conversationId: string, but?: string): void
@@ -302,6 +309,27 @@ export function drawingStatements(
         )
         .get(conversationId, id, key, size) as { html: Uint8Array } | undefined
       return row === undefined ? undefined : unpacked(row.html)
+    },
+
+    mockupIs(conversationId, id) {
+      const row = db
+        .prepare(
+          'select design, pages, plan_version from mockups where conversation_id = ? and id = ?',
+        )
+        .get(conversationId, id) as
+        Pick<MockupRow, 'design' | 'pages' | 'plan_version'> | undefined
+      return row === undefined
+        ? undefined
+        : {
+            design: JSON.parse(row.design) as Drawn['design'],
+            is: JSON.parse(row.pages) as PageIs[],
+            planVersion: row.plan_version,
+          }
+    },
+
+    mockupFiles(conversationId, id) {
+      const row = mockup(conversationId, id)
+      return row === undefined ? [] : (JSON.parse(unpacked(row.files)) as Drawn['files'])
     },
 
     drawnMockup(conversationId, id) {

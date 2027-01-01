@@ -203,6 +203,7 @@ function stage(start: Partial<World> = {}) {
     looks: never,
     showMockups: never,
     skipMockups: never,
+    chooseMockup: never,
     resumeMockups: never,
     changeMockup: never,
     mockupPage: never,

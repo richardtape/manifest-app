@@ -16,6 +16,9 @@ export const comingOf = (store: Pick<Store, 'mockups'>, drawing: Drawing): strin
   ...drawing.wishes.map(({ id }) => id),
 ]
 
+/** Why one is lost that they stopped, or chose before. */
+export const STOPPED_BY_US = 'it was stopped'
+
 /** What one `draw` is asked for: those of the three, or the next redraw. */
 export interface Job {
   ids: string[]

@@ -288,6 +288,7 @@ function stage(
     looks: record('looks') as Ours['looks'],
     showMockups: () => new Promise<never>(() => undefined),
     skipMockups: () => new Promise<never>(() => undefined),
+    chooseMockup: () => new Promise<never>(() => undefined),
     resumeMockups: () => new Promise<never>(() => undefined),
     changeMockup: () => new Promise<never>(() => undefined),
     mockupPage: () => new Promise<never>(() => undefined),

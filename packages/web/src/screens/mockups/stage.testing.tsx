@@ -46,7 +46,7 @@ export const PLAN: PlanView = {
 export const DRAWING: MockupsView = {
   ...{ status: 'drawing', pages: [], designs: [], expected: 3, drawing: [] },
   ...{ coming: ['one', 'two', 'three'], redrawsLeft: 2, pick: null, failure: null },
-  ...{ change: null, undrawn: null, corrected: null },
+  ...{ change: null, undrawn: null, corrected: null, chosen: null },
 }
 /** As pi answers them: the key, the title, and whom it is for. */
 export const PAGES: MockupPage[] = [
@@ -114,7 +114,10 @@ export function stage(
     },
   })
   const names = ['plan', 'correct', 'agree', 'handProject', 'stop'] as const
-  const mockups = ['showMockups', 'skipMockups', 'resumeMockups', 'changeMockup'] as const
+  const mockups = [
+    ...(['showMockups', 'chooseMockup', 'skipMockups'] as const),
+    ...(['resumeMockups', 'changeMockup'] as const),
+  ]
   const ours = quiet<Ours>({
     ...Object.fromEntries([...names, ...mockups].map((name) => [name, record(name)])),
     mockupPage: (_id, of) => {
@@ -174,6 +177,11 @@ export const buttons = () =>
 export const press = (name: string) =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name }))
+  })
+/** One of several of that name: of the nth mock-up, from 0. */
+export const pressOf = (name: string, n: number) =>
+  act(async () => {
+    fireEvent.click(screen.getAllByRole('button', { name })[n]!)
   })
 export const text = () => document.querySelector('main')!.textContent ?? ''
 export const has = (words: string) => text().includes(words)
