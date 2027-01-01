@@ -658,7 +658,7 @@ export function PlanScreen({
           className="plan__aside"
           title={
             standing === 'failed'
-              ? words.mockups.proposed.noneTitle
+              ? words.mockups.noneTitle
               : standing === 'some'
                 ? words.mockups.yesTitle
                 : nothing === undefined

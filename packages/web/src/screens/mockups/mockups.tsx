@@ -187,7 +187,7 @@ export function MockupsScreen({
             {isEarly ? (
               <p className="body-lead">
                 {w.stillDrawing}
-                {isTenMinutes(mockups, gaveUp) ? ` ${w.proposed.tenMinutes}` : ''}
+                {isTenMinutes(mockups, gaveUp) ? ` ${w.tenMinutes}` : ''}
               </p>
             ) : null}
           </div>

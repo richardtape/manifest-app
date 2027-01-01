@@ -23,7 +23,7 @@ import {
 
 /**
  * THE MOCK-UPS, SIDE BY SIDE, through the whole App. The words are the design's, approved by Rich, 2026-12-31, and written
- * out here; those marked PROPOSED are not approved yet. One looked at closely is `closer.test.tsx`.
+ * out here. One looked at closely is `closer.test.tsx`.
  */
 const TITLE = 'Which one feels right?'
 const LEAD =
@@ -35,7 +35,6 @@ const CLOSER = 'Look closer'
 const CHOOSE = 'Choose this one'
 const WITHOUT = 'Build it without them'
 const PLACE = 'Drawing this one'
-/** PROPOSED. */
 const TEN = 'This usually takes about ten minutes.'
 
 const at = { state: 'choosing' } as const
@@ -174,7 +173,7 @@ describe('as they come', () => {
   })
 })
 
-describe('PROPOSED: how far each one is, and how long', () => {
+describe('how far each one is, and how long', () => {
   const far = (...drawing: MockupsView['drawing']): MockupsView => ({
     ...DRAWING,
     drawing,

@@ -46,7 +46,7 @@ export function Closer({
     <section className="closer" aria-labelledby={name}>
       <div>
         <Button kind="secondary" onClick={onBack}>
-          {w.proposed.back}
+          {w.back}
         </Button>
       </div>
       <div className="closer__about">
@@ -144,7 +144,7 @@ function Page({
           className="closer__scroll"
           onClick={() => frame.current?.focus()}
         >
-          {w.proposed.scroll}
+          {w.scroll}
         </button>
       )}
       <SealedFrame

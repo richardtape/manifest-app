@@ -332,18 +332,28 @@ export const words = {
       2: 'Two mock-ups are ready',
       3: 'All three mock-ups are ready',
     },
+    /** All that will come have come, and they are fewer than three. */
+    allThere: { 1: 'Your mock-up is ready', 2: 'Your mock-ups are ready' },
     stillDrawing:
       "We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back.",
+    tenMinutes: 'This usually takes about ten minutes.',
     without: 'Build it without them',
     failed: "We couldn't draw the mock-ups just now. Nothing is lost.",
+    /** The plan's box, when none could be drawn. */
+    noneTitle: 'No mock-ups yet',
     title: 'Which one feels right?',
     lead: 'These are mock-ups: still pages with made-up people and content, and nothing on them works yet. Use them to get the feel right, and to check that everyone can see and do what they need to.',
     likeThis: 'Like this one? You can choose it now.',
     lookCloser: 'Look closer',
+    back: 'Back to the mock-ups',
+    /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
+    scroll: 'Scroll this page with the arrow keys',
     choose: 'Choose this one',
     /** In a place still empty: one of the three, and one drawn again. */
     drawingThis: 'Drawing this one',
     drawingAgain: 'Drawing it with your change',
+    pagesDrawn: (ready: number, of: number) =>
+      `${upperFirst(inWords(ready))} of ${inWords(of)} pages drawn so far`,
     sizes: { laptop: 'Laptop', phone: 'Phone' },
     /** Above a mock-up looked at closely, never inside it. */
     label: {
@@ -354,19 +364,6 @@ export const words = {
         `Is everything here that ${who} ${isOne ? 'needs' : 'need'} to see and do?`,
       somebodyNew: 'somebody new',
       from: 'Where does all this come from? Who adds it, and who changes it?',
-    },
-    /** PROPOSED, for Rich at Task 8's stop: not approved. */
-    proposed: {
-      pagesDrawn: (ready: number, of: number) =>
-        `${upperFirst(inWords(ready))} of ${inWords(of)} pages drawn so far`,
-      tenMinutes: 'This usually takes about ten minutes.',
-      /** All that will come have come, and they are fewer than three. */
-      allThere: { 1: 'Your mock-up is ready', 2: 'Your mock-ups are ready' },
-      /** The plan's box, when none could be drawn. */
-      noneTitle: 'No mock-ups yet',
-      back: 'Back to the mock-ups',
-      /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
-      scroll: 'Scroll this page with the arrow keys',
     },
   },
   /**

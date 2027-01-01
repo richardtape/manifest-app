@@ -17,7 +17,7 @@ import {
   text,
 } from './stage.testing.js'
 
-/** ONE MOCK-UP, LOOKED AT CLOSELY, through the whole App. The words are the design's; those marked PROPOSED are not approved. */
+/** ONE MOCK-UP, LOOKED AT CLOSELY, through the whole App. The words are the design's. */
 const FROM = 'Where does all this come from? Who adds it, and who changes it?'
 /** What our label says over each page, whole. */
 const LABELS: Record<string, string> = {
@@ -28,7 +28,6 @@ const LABELS: Record<string, string> = {
   desk: `Mock-up. Nothing here can be pressed yet. Is everything here that you need to see and do?${FROM}`,
 }
 const LIKE = 'Like this one? You can choose it now.'
-/** PROPOSED. */
 const BACK = 'Back to the mock-ups'
 const SCROLL = 'Scroll this page with the arrow keys'
 

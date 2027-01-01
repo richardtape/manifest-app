@@ -43,7 +43,7 @@ export function howFar(mockups: MockupsView): string {
   const ready = readyOf(mockups)
   // Fewer than three, and no other of them will come: "the first" would promise one.
   if ((ready === 1 || ready === 2) && mockups.coming.every(isRedraw))
-    return w.proposed.allThere[ready]
+    return w.allThere[ready]
   if (ready > 0) return w.ready[Math.min(ready, 3) as 1 | 2 | 3]
   if (mockups.status === 'line') return words.building.needs.line
   // Our models, or whatever we make them with: we ask again by ourselves.
@@ -89,9 +89,7 @@ export function placesOf(mockups: MockupsView, isDrawn: boolean): Place[] {
 
 /** *"Three of six pages drawn so far"*; null while there is none to speak of. */
 export const drawnSoFar = (drawn: { ready: number; of: number } | null) =>
-  drawn === null || drawn.ready === 0
-    ? null
-    : w.proposed.pagesDrawn(drawn.ready, drawn.of)
+  drawn === null || drawn.ready === 0 ? null : w.pagesDrawn(drawn.ready, drawn.of)
 
 export const frontOf = (pages: MockupPage[]): MockupPage | undefined =>
   pages.find(({ key }) => key === 'front') ?? pages[0]

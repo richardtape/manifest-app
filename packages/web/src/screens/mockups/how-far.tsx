@@ -93,7 +93,7 @@ export function MockupsLead({
       </p>
       <HowFar mockups={mockups} />
       {mockups.designs.length === 0 && isTenMinutes(mockups, gaveUp) ? (
-        <p className="body-lead">{w.proposed.tenMinutes}</p>
+        <p className="body-lead">{w.tenMinutes}</p>
       ) : null}
     </>
   )
