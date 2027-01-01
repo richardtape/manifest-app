@@ -146,13 +146,14 @@ export function drawKit(): { system: string; ideas: string; draw(id: string): st
 /** build/desk-rooms.ts: a room for work that is no round's. `work` names it on the platform. */
 export function roomsFor(platform: PlatformRooms, whose: { token(): string; projectId: string; work: string; session(): { id: string; key: string } | null }): Rooms
 
-export interface Drawn { id: string; pages: { key: PageKey; size: 'laptop' | 'phone'; html: string }[]; files: { path: string; base64: string }[] }
+/** *(Corrected while building)*: each design keeps what it is and its own pages, for a redraw may have others. */
+export interface Drawn { id: string; design: Omit<DesignIs, 'id'>; is: PageIs[]; pages: { key: PageKey; size: 'laptop' | 'phone'; html: string }[]; files: { path: string; base64: string }[] }
 export interface DrawOrders {
   work: string; model: string; key: string; baseUrl: string; rooms: Rooms
   brief: string
   /** From before a restart: what need not be done again. */
   ideas: Ideas | null; sessions: Record<string, string>; done: string[]
-  from?: { design: Drawn; ideas: Ideas; id: string; words: string }   // a redraw
+  from?: { designs: Drawn[]; from: string; id: string; words: string }   // a redraw: every design is put in its room, for their words may speak of another
 }
 export interface DrawEvents {
   ideas(ideas: Ideas): void; session(id: string, session: string): void
@@ -178,7 +179,7 @@ export function roomDrawer(place: PlaceFor): Drawer
 ```ts
 export type DrawStatus = 'waiting-for-plan' | 'drawing' | 'line' | 'away' | 'interrupted' | 'done' | 'failed' | 'stopped'
 export interface Drawing { conversationId: string; work: string; status: DrawStatus; ideas: Ideas | null; sessions: Record<string, string>; agentSessions: Record<string, number | null>; redraws: number; begunAgain: boolean; planVersion: number | null; chosen: string | null; times: { asked: string; first: string | null; last: string | null }; planChanged: boolean }
-export interface Mockup { id: string; name: string; say: string; from: string | null; words: string | null; planVersion: number | null; at: string }
+export interface Mockup { id: string; name: string; say: string; pages: PageIs[]; from: string | null; words: string | null; planVersion: number | null; at: string }
 export interface Drawings {
   /** Whether this conversation has mock-ups at all. */
   draws(conversation: Conversation): boolean
