@@ -47,6 +47,12 @@ export const SAY_MOST = 140
 /** A name, a page's title, and whom it is for: a few words each. */
 const NAME_MOST = 60
 
+/** The two that every app has are called by words of ours, whatever pi calls them: those are not read. */
+const OUR_TITLES = new Map<PageKey, string>([
+  ['welcome', 'Before you sign in'],
+  ['front', 'The front page'],
+])
+
 const PAGES = {
   signsIn: z.boolean(),
   pages: z.array(z.object({ file: z.string(), title: z.string(), for: z.string() })),
@@ -219,7 +225,7 @@ function pagesOf(pages: z.infer<typeof Said>['pages'], signsIn: boolean): PageIs
       )
     return {
       key,
-      title: read(`${at}, title`, title, NAME_MOST),
+      title: OUR_TITLES.get(key) ?? read(`${at}, title`, title, NAME_MOST),
       who: read(`${at}, for`, who, NAME_MOST),
     }
   })

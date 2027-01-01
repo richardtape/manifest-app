@@ -213,8 +213,21 @@ describe('is refused', () => {
     }
   })
 
+  it('the page before signing in and the front page have our own titles, whatever pi called them; the others have its own', () => {
+    for (const title of ['Gear for everybody', 'By ubc-luna', '', 'a'.repeat(200)]) {
+      const text = some((file) => {
+        file.pages[0]!['title'] = title
+        file.pages[1]!['title'] = title
+      })
+      expect(taken(text).pages.map((one) => one.title)).toEqual([
+        ...['Before you sign in', 'The front page'],
+        ...['Book gear and see what’s due', 'Run the equipment room'],
+      ])
+    }
+  })
+
   const PLACES: [string, (file: File, to: string) => unknown][] = [
-    ['page 2, title', (file, to) => (file.pages[1]!['title'] = to)],
+    ['page 3, title', (file, to) => (file.pages[2]!['title'] = to)],
     ['page 2, for', (file, to) => (file.pages[1]!['for'] = to)],
     ['design 1, name', (file, to) => (file.designs[0]!['name'] = to)],
     ['design 1, say', (file, to) => (file.designs[0]!['say'] = to)],
@@ -374,7 +387,7 @@ describe('what pi answers of a design drawn again', () => {
       },
       pages: [
         { key: 'welcome', title: 'Before you sign in', who: 'people new to it' },
-        { key: 'front', title: 'A page', who: 'students' },
+        { key: 'front', title: 'The front page', who: 'students' },
         { key: 'student', title: 'A page', who: 'students' },
       ],
     })
