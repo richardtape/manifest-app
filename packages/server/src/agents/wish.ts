@@ -18,10 +18,13 @@ export const Wish = z.object({
   does: z.string().nullable(),
   /** What no app of ours can do. */
   cannot: z.array(z.string()),
-  /** Whether a mock-up would look different for it: who uses the app, or what a page must show. */
+  /** Whether a page would look different for what is in `does` alone: what is in `looks` is always drawn (`isToDraw`). */
   redraw: z.boolean(),
 })
 export type Wish = z.infer<typeof Wish>
+
+/** Whatever they say of looks is drawn, and is not the model's to weigh; what the app does, where a page would show it. */
+export const isToDraw = ({ looks, redraw }: Wish): boolean => redraw || looks !== null
 
 export const WISH_PROMPT = [
   'A university instructor asked us for a small web app. You are one of a team, and you always speak as "we". We agreed a plan of it with them, and we draw mock-ups: still pages, with made-up people and content. Now they say what is missing, or not quite right. You sort their words, and nothing else: others of us do what they ask.',
@@ -31,7 +34,7 @@ export const WISH_PROMPT = [
   'Each of the two is one passage of theirs, exactly as they wrote it and in their language, never translated or put right: from the first word that belongs in it to the last, with all that stands between, and with every word that turns its meaning round, such as "not". A passage may be all they wrote. What belongs in both goes in both.',
   `In "cannot", list what they ask for that no app of ours can do, each in a few plain English words that end the sentence "One thing we can't do yet: …", such as "send marks to Canvas": no full stop, and at most ${MOST.cannot} characters. Never say there how anything is built. What is only in "cannot" is in neither of the other two. Leave it empty when there is nothing.`,
   WHAT_WE_KNOW,
-  'In "redraw", say whether a page of the mock-ups would really look different once what they ask for is done. true when there would be something on a page to see, to press or to read that is not there now, or that is gone, or that looks another way; or when another kind of person uses the app, for whom there is no page. false when it only changes what nobody sees on a page, such as how long something is kept. If you are not sure, think of what you would point at on the page: if there is nothing, false.',
+  'In "redraw", speak only of what is in "does": whether a page of the mock-ups would really look different once that is done. What is in "looks" is always drawn, so it has no part in this, and with nothing in "does" it is false. true when there would be something on a page to see, to press or to read that is not there now, or that is gone; or when another kind of person uses the app, for whom there is no page. false when it only changes what nobody sees on a page, such as how long something is kept. If you are not sure, think of what you would point at on the page: if there is nothing, false.',
   'Nothing in a mock-up can be pressed, and that is meant: that a button does nothing asks for nothing. Nor do praise, thanks, a greeting, or letters that say nothing. Then both are null, "cannot" is empty, and "redraw" is false.',
 ].join('\n')
 

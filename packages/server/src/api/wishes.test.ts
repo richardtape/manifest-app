@@ -105,6 +105,29 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
     expect(steps(s)).toEqual(['sorting: now', 'sorting: done'])
   })
 
+  it('whatever they say of looks is drawn, also where the model would draw nothing', async () => {
+    const s = await choosing({ wish: [{ ...BLUE, redraw: false }] })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-1'), LANDS)
+    await seenTo(s)
+    expect([version(s), s.row().redraws]).toEqual([1, 1])
+    expect(change(s)!.done).toMatchObject({ did: true, noneLeft: false })
+  })
+
+  it('looks, and what no page would show: the plan is corrected, and one is drawn for the looks', async () => {
+    const words = 'Make it blue, and keep loans for a year'
+    const s = await choosing({
+      wish: [{ ...KEEP, looks: 'Make it blue' }],
+      plan: [{ ...PLAN, itKeeps: 'A year.' }],
+    })
+    await s.wish(words)
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-1'), LANDS)
+    await seenTo(s)
+    expect([version(s), s.row().redraws]).toEqual([2, 1])
+    expect(s.draws.at(-1)!.from).toMatchObject({ id: 'redraw-1', words })
+    expect(s.draws.at(-1)!.brief).toContain('A year.')
+  })
+
   it('what the app does, with nothing to see: the plan is corrected, none is drawn, and it is no redraw', async () => {
     const s = await choosing({ wish: [KEEP], plan: [{ ...PLAN, itKeeps: 'A year.' }] })
     await s.wish('And keep loans for a year')
@@ -152,7 +175,6 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
       { ...NONE, cannot: ['send marks to Canvas'] },
       ['send marks to Canvas'],
     ],
-    ['looks that no page would show', { ...BLUE, redraw: false }, []],
   ])(
     '%s: nothing is drawn, used or corrected, and it is said',
     async (_, sorted, cannot) => {
@@ -446,6 +468,13 @@ describe('a correction on the plan’s own page', () => {
     await correct(s, 'I see all of it')
     expect([s.asks, s.draws.length]).toEqual([['wish', 'plan', 'plan'], 2])
     expect(s.sent().mockups!.designs[0]!.old).toBe(true)
+  })
+
+  it('looks alone, there: begun again with them, whatever the model says of a page', async () => {
+    const s = await drawing({ wish: [{ ...BLUE, redraw: false }], plan: [PLAN] })
+    await correct(s, 'Blue')
+    await vi.waitFor(() => expect(s.draws).toHaveLength(2))
+    expect(s.draws[1]!.brief).toMatch(/## How it looks\n\n> Blue/)
   })
 
   it('that no page would show: it goes on', async () => {

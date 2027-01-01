@@ -205,11 +205,14 @@ function wish(user: string): unknown {
   const words = (user.split('What they say:\n').at(-1) ?? '').replace(/^> ?/gm, '').trim()
   const none = { looks: null, does: null, cannot: [], redraw: false }
   if (/\bcanvas\b/i.test(words)) return { ...none, cannot: ['send marks to Canvas'] }
+  const looks =
+    /\b(?:colou?rs?|big|bigger|small|smaller|dark|darker|light|lighter|blue|green|red)\b/i.test(
+      words,
+    )
+      ? words
+      : null
   const does = /\b(?:see|do|add|cancel|keep|who|students?)\b/i.test(words) ? words : null
-  if (does !== null) return { ...none, does, redraw: !/\bkeep\b/i.test(words) }
-  const isLooks =
-    /\b(?:colou?rs?|big|bigger|small|smaller|dark|darker|light|lighter|blue|green|red)\b/i
-  return isLooks.test(words) ? { ...none, looks: words, redraw: true } : none
+  return { ...none, looks, does, redraw: does !== null && !/\bkeep\b/i.test(words) }
 }
 
 /**

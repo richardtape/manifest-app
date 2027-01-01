@@ -1,5 +1,5 @@
 import type { Plan } from '../agents/plan.js'
-import type { sortWish, Wish } from '../agents/wish.js'
+import { isToDraw, type sortWish, type Wish } from '../agents/wish.js'
 import type { Drawings } from '../draw/drawings.js'
 import { ModelError } from '../model/client.js'
 import type { Conversation, Store } from '../store/db.js'
@@ -132,7 +132,7 @@ export function createWishes(
     if (sorted === null) return null
     say(conversation, 'we', { kind: 'wish-sorted', sorted })
     // The drawing that begins again reads what they say of looks there, and not in the plan.
-    if (sorted.redraw && sorted.looks !== null) {
+    if (sorted.looks !== null) {
       const { looks } = intakeOf(store, id)
       const words = looks === null ? sorted.looks : `${looks}\n${sorted.looks}`
       say(conversation, 'person', { kind: 'looks', words })
@@ -172,7 +172,7 @@ export function createWishes(
     ): void {
       if (wish === null) return
       if (conversation.state !== 'choosing') {
-        if (wish.redraw) drawings.again(conversation, token)
+        if (isToDraw(wish)) drawings.again(conversation, token)
         return
       }
       const { id } = conversation
@@ -181,10 +181,10 @@ export function createWishes(
         const drawing = store.drawing(id)
         if (drawing !== undefined) store.keepDrawing({ ...drawing, planChanged: true })
       }
-      const isDrawn = wish.redraw && drawn(conversation, token, asked)
+      const isDrawn = isToDraw(wish) && drawn(conversation, token, asked)
       say(conversation, 'we', {
         ...{ kind: 'wish-done', did: isPlanChanged || isDrawn },
-        noneLeft: wish.redraw && !isDrawn,
+        noneLeft: isToDraw(wish) && !isDrawn,
       })
     },
   }

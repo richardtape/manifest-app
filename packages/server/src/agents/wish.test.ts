@@ -52,6 +52,13 @@ describe('what the model is told', () => {
     )
   })
 
+  it('that looks are always drawn, and that "redraw" is of what the app does alone', () => {
+    const said = WISH_PROMPT.split('\n').find((one) => one.startsWith('In "redraw"'))!
+    expect(said).toMatch(/^In "redraw", speak only of what is in "does"/)
+    expect(said).toContain('What is in "looks" is always drawn')
+    expect(said).toContain('with nothing in "does" it is false')
+  })
+
   it('on the plan’s own page there is no mock-up, and there may be no pages yet', async () => {
     const { calls } = await sorted('Blue.', [{}], { from: null, pages: [] })
     const said = calls[0]!.messages[1]!.content
@@ -136,7 +143,8 @@ it('what we cannot do ends a sentence of ours: no full stop, and each once', asy
 it.each([
   ['Students should also see who has an item', { does: 'theirs', redraw: true }],
   ['Keep loans for a year', { does: 'theirs', redraw: false }],
-  ['Bigger pictures, and blue', { looks: 'theirs', redraw: true }],
+  ['Bigger pictures, and blue', { looks: 'theirs' }],
+  ['Make it blue, and keep loans for a year', { looks: 'theirs', does: 'theirs' }],
   ['looks great!', {}],
   ['Send marks to Canvas', { cannot: ['send marks to Canvas'] }],
 ])('mock mode sorts too, so that each way can be seen: %s', async (words, said) => {
