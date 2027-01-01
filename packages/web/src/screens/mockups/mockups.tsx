@@ -16,15 +16,15 @@ import { LIMITS, tooLong } from '../limits.js'
 import { givenTo, type Answers } from '../plan/only-you-know.js'
 import { SupportReference } from '../reference.js'
 import { troubleOf, type GoingOn } from './going-on.js'
-import { Again, CouldNot, HowFar, WaysOn } from './how-far.js'
+import { Again, CouldNot, HowFar, PagesSaid, WaysOn } from './how-far.js'
 import { SomethingToChange } from './change.js'
 import { isOfChange, useChanging } from './changing.js'
 import { Closer, CLOSER_NAME } from './closer.js'
 import { Corrected } from './corrected.js'
 import { useLookedAt } from './looked-at.js'
-import { isDrawnOn, isTenMinutes, standingOf } from './model.js'
+import { isDrawnOn, isOfThree, isTenMinutes, redrawOf, standingOf } from './model.js'
 import { usePages } from './pages.js'
-import { closerId, Three, type Spoken } from './three.js'
+import { closerId, Three } from './three.js'
 
 const w = words.mockups
 
@@ -89,7 +89,6 @@ export function MockupsScreen({
   useEffect(() => {
     if (isGone) back()
   }, [isGone])
-  const spoken = useRef<Spoken>({ line: null, at: -Infinity })
   /** The refusal already on the stream when this screen came: another moment's. */
   const before = useRef(refusal)
   /** What they agreed to by their press, while it is under way: a refusal on the stream may be of another window's. */
@@ -187,15 +186,18 @@ export function MockupsScreen({
     else look({ ...at, design: id, from, isPick: true })
     setPicks((n) => n + 1)
   }
+  const redraw = mockups === null ? null : redrawOf(mockups, gaveUp)
   const toChange =
     standing === 'some' && mockups !== null && canPress ? (
       <SomethingToChange
-        {...{ mockups, changing }}
+        {...{ mockups, changing, redraw }}
         closer={closer?.id ?? null}
         disabled={pressed}
         onPick={pick !== null && isPickThere ? () => showPick(pick.id) : null}
       />
     ) : null
+  /** The box says that one is drawn again, and how long that takes: then nothing else does, to whoever hears the page. */
+  const isInBox = redraw !== null && toChange !== null && !changing.isAtWork
   return (
     <div className="mockups">
       <h1 className="page-title">{name}</h1>
@@ -217,7 +219,12 @@ export function MockupsScreen({
           </Card>
         </div>
       )}
-      {standing === 'some' && mockups !== null ? <HowFar mockups={mockups} /> : null}
+      {standing === 'some' && mockups !== null ? (
+        <>
+          <HowFar {...{ mockups, gaveUp, isInBox }} />
+          <PagesSaid {...{ mockups, isCloser }} isDrawn={isEarly} />
+        </>
+      ) : null}
       <Corrected
         plan={plan?.plan ?? null}
         corrected={mockups?.corrected ?? null}
@@ -228,7 +235,8 @@ export function MockupsScreen({
         <Closer
           designs={mockups?.designs ?? []}
           design={closer}
-          {...{ pages, at, isEarly, canChoose: canPress, disabled: isOff }}
+          {...{ pages, at, canChoose: canPress, disabled: isOff }}
+          isEarly={isEarly && isOfThree(mockups)}
           why={at.isPick === true && pick?.id === closer.id ? pick.why : null}
           onLook={(next) =>
             look(
@@ -249,7 +257,7 @@ export function MockupsScreen({
             {isEarly ? (
               <p className="body-lead">
                 {w.stillDrawing}
-                {isTenMinutes(mockups, gaveUp) ? ` ${w.tenMinutes}` : ''}
+                {isTenMinutes(mockups, gaveUp) && !isInBox ? ` ${w.tenMinutes}` : ''}
               </p>
             ) : null}
           </div>
@@ -260,7 +268,6 @@ export function MockupsScreen({
               isDrawn: isEarly,
               canChoose: canPress,
               disabled: isOff,
-              spoken,
             }}
             onOpen={(design, page, from) => open({ design, page, size: 'laptop', from })}
           />

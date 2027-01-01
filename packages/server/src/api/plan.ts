@@ -39,7 +39,7 @@ import { PlatformRefusal, refusalFrom } from '../platform/refusal.js'
 import { conversationTrace, tracedModel } from '../runtime/trace.js'
 import type { Conversation, ConversationState, Store } from '../store/db.js'
 import { agreementOf, drawingOver, hasSeenMockups, keptAnswers } from './agreement.js'
-import type { Hub } from './events.js'
+import { publishState, type Hub } from './events.js'
 import { guard } from './guard.js'
 import {
   agreedList,
@@ -145,7 +145,7 @@ export function registerPlan(
   }: {
     config: Config
     store: Store
-    hub: Pick<Hub, 'busy' | 'publish'>
+    hub: Hub
     work: Work
     tokens: ConversationTokens
     sessions: AgentSessions
@@ -541,6 +541,8 @@ export function registerPlan(
       )
       if (!isStill(conversation)) return undefined
       if (conversation.state === 'choosing') {
+        // What we cannot do is said now, whatever becomes of the rest.
+        if (isToSort) publishState(hub, store, conversation)
         // Nothing in it that the plan has to say.
         if (wish === null || wish.does === null) {
           wishes.seenTo(conversation, token, wish, false)
@@ -797,7 +799,11 @@ export function registerPlan(
   /** The plan step, begun: its planner runs now if the token is ours, else Carry on hands one over. */
   const planning: Planning = {
     agreeing,
-    changing: ask,
+    changing(conversation, token) {
+      ask(conversation, token)
+      // After its first step, so that no page takes it for idle: every window hears what is asked.
+      publishState(hub, store, conversation)
+    },
     begin(conversation) {
       const moved = work.moveTo(conversation, 'planning')
       const token = tokens.get(conversation.id)

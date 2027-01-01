@@ -119,7 +119,8 @@ export function registerMockups(
         return refuse(reply, 409, 'MOCKUP_UNKNOWN')
       const token = tokens.get(id)
       if (token === undefined) return refuse(reply, 409, 'TOKEN_MISSING')
-      store.addMessage(id, 'person', { kind: 'wish', words, from } satisfies Said)
+      const known = Object.keys(store.drawing(id)?.lost ?? {})
+      store.addMessage(id, 'person', { kind: 'wish', words, from, known } satisfies Said)
       planning.changing(conversation, token)
       return reply.code(202).send()
     },

@@ -5,7 +5,7 @@ import type { Conversation, Store } from '../store/db.js'
 import { keptAnswers, yesVersion } from './agreement.js'
 import { planOf } from './intake-state.js'
 import type { MockupPage, MockupsView } from './mockups-view.js'
-import { askedOf } from './wishes.js'
+import { askedOf, undrawnOf } from './wishes.js'
 
 const pageOf = ({ key, title, who }: MockupPage): MockupPage => ({ key, title, who })
 
@@ -16,10 +16,7 @@ function changeOf(
   const asked = askedOf(store, conversationId)
   if (asked === null) return null
   const { from, words, done, sorted } = asked
-  return {
-    ...{ from, words },
-    done: done === null ? null : { ...done, cannot: sorted?.cannot ?? [] },
-  }
+  return { from, words, cannot: sorted?.cannot ?? [], done }
 }
 
 function correctedOf(
@@ -68,6 +65,7 @@ export function mockupsOf(
     drawing: drawings.howFar(id),
     redrawsLeft: redrawsLeft(drawing),
     change: changeOf(store, id),
+    undrawn: undrawnOf(store, drawing),
     corrected: correctedOf(store, id),
     pick: pick !== null && isThere(pick.id) ? { id: pick.id, why: pick.why } : null,
     failure:

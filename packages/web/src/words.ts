@@ -366,6 +366,15 @@ export const words = {
       startFrom: 'Start from:',
       ordinals: { one: 'The first', two: 'The second', three: 'The third' },
       nothing: 'Nothing changed.',
+      /** Rich's, these four, 2026-12-31. Above the mock-ups, when it is in none of the plan's parts and no line. */
+      details: "We've changed the details of your plan.",
+      /** Another window corrected the plan as they pressed [Change it]. */
+      changedElsewhere:
+        "Your plan changed in another window, so we haven't changed anything. Read it, then ask again.",
+      /** What they asked could not be read, or the plan not corrected. */
+      failed: "We couldn't make that change just now. Nothing is lost.",
+      /** A redraw that came to nothing. */
+      undrawn: "We couldn't draw that one. It doesn't count as one of your changes.",
       noMore:
         "That's as many mock-ups as we can draw for one app. Choose the closest: you can ask for changes once it's built.",
     },

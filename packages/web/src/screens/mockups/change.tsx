@@ -1,29 +1,56 @@
 import type { MockupsView } from '@manifest-app/server/progress'
+import { useRef } from 'react'
 import { Button, Card, FieldCount, SegmentedControl, StateChip } from '@manifest-app/ui'
 import { words } from '../../words.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
 import { SupportReference } from '../reference.js'
 import type { Changing } from './changing.js'
-import { startsOf } from './model.js'
+import { drawnSoFar, startsOf, type redrawOf } from './model.js'
 
 const w = words.mockups.change
 
-/** What came of the last thing they asked, when that is to be said. */
-function Outcome({ changing }: { changing: Changing }) {
-  const { done, isAsWritten } = changing
-  if (done === null) return null
-  const { did, noneLeft, cannot } = done
-  if (cannot.length > 0)
-    return (
-      <p className="body-lead">
-        {cannot.length === 1
-          ? words.nameIt.cannotOne(cannot[0]!)
-          : words.nameIt.cannotMany(cannot.join('; '))}
-      </p>
-    )
-  return !did && !noneLeft && isAsWritten ? (
-    <p className="body-lead">{w.nothing}</p>
-  ) : null
+/** What is to be said of the last thing they asked: what we cannot do as soon as we know it, the rest as it is over. */
+function Outcome({
+  changing: { cannot, done, undrawn, isAsWritten, notice },
+  isNoMore,
+}: {
+  changing: Changing
+  isNoMore: boolean
+}) {
+  const isNothing =
+    done !== null && !done.did && !done.noneLeft && cannot.length === 0 && isAsWritten
+  return (
+    <>
+      {cannot.length === 0 ? null : (
+        <p className="body-lead">
+          {cannot.length === 1
+            ? words.nameIt.cannotOne(cannot[0]!)
+            : words.nameIt.cannotMany(cannot.join('; '))}
+        </p>
+      )}
+      {undrawn ? <p className="body-lead">{w.undrawn}</p> : null}
+      {isNoMore ? <p className="body-lead">{w.noMore}</p> : null}
+      {isNothing && notice === undefined ? (
+        <p className="body-lead">{w.nothing}</p>
+      ) : null}
+    </>
+  )
+}
+
+/** A redraw under way, in both views. How many pages there are changes often, and is told apart (`PagesSaid`). */
+function DrawnAgain({ drawn }: { drawn: Parameters<typeof drawnSoFar>[0] }) {
+  const far = drawnSoFar(drawn)
+  return (
+    <>
+      <StateChip state="working" label={words.mockups.drawingAgain} />
+      {far === null ? null : (
+        <p className="body-lead" aria-live="off">
+          {far}
+        </p>
+      )}
+      <p className="body-lead">{words.mockups.tenMinutes}</p>
+    </>
+  )
 }
 
 /**
@@ -33,12 +60,14 @@ function Outcome({ changing }: { changing: Changing }) {
 export function SomethingToChange({
   mockups,
   changing,
+  redraw,
   closer,
   disabled,
   onPick,
 }: {
   mockups: MockupsView
   changing: Changing
+  redraw: ReturnType<typeof redrawOf>
   /** The one looked at closely: then it is the one they mean. Null side by side. */
   closer: string | null
   /** Something else that they pressed is under way. */
@@ -47,12 +76,22 @@ export function SomethingToChange({
   onPick: (() => void) | null
 }) {
   const { typed, setTyped, step, waits, notice } = changing
+  const status = useRef<HTMLDivElement>(null)
   const starts = startsOf(mockups)
   const start = starts.find(({ value }) => value === changing.from) ?? starts[0]
   if (start === undefined) return null
   const from = closer ?? start.value
   const count = countOf(typed, LIMITS.sentence)
   const isOff = disabled || changing.isAtWork || waits !== undefined
+  const cannotSend = isOff || typed.trim() === '' || tooLong(typed, LIMITS.sentence)
+  function send() {
+    // Both presses are taken away, or turned off: what comes of them is said here.
+    status.current?.focus()
+    changing.press({ from, words: typed.trim() })
+  }
+  /** As a wish ends by it, it is heard with what came of that; else it only stands there. */
+  const isNoMore = mockups.redrawsLeft === 0
+  const isEndedByIt = isNoMore && changing.done?.noneLeft === true
   return (
     <div className="change">
       <div className="mf-field">
@@ -90,7 +129,7 @@ export function SomethingToChange({
           />
         </div>
       ) : null}
-      {mockups.redrawsLeft === 0 ? <p className="body-lead">{w.noMore}</p> : null}
+      {isNoMore && !isEndedByIt ? <p className="body-lead">{w.noMore}</p> : null}
       {notice === undefined ? null : (
         <div role="alert">
           <Card tone={notice.tone}>
@@ -98,9 +137,9 @@ export function SomethingToChange({
             {notice.reference === undefined ? null : (
               <SupportReference reference={notice.reference} />
             )}
-            {notice.retry === undefined || notice.button === undefined ? null : (
+            {notice.button === undefined ? null : (
               <div className="describe__actions">
-                <Button kind="secondary" disabled={isOff} onClick={notice.retry}>
+                <Button kind="secondary" disabled={cannotSend} onClick={send}>
                   {words.describe[notice.button]}
                 </Button>
               </div>
@@ -109,7 +148,7 @@ export function SomethingToChange({
         </div>
       )}
       {/* Always there, so that a screen reader hears each as it comes. */}
-      <div role="status">
+      <div role="status" ref={status} tabIndex={-1}>
         {step !== null ? (
           <>
             <StateChip
@@ -127,16 +166,12 @@ export function SomethingToChange({
               <SupportReference reference={waits.reference} />
             )}
           </Card>
-        ) : notice === undefined ? (
-          <Outcome changing={changing} />
         ) : null}
+        <Outcome changing={changing} isNoMore={isEndedByIt} />
+        {redraw !== null && step === null ? <DrawnAgain drawn={redraw.drawn} /> : null}
       </div>
       <div className="plan__actions">
-        <Button
-          kind="secondary"
-          disabled={isOff || typed.trim() === '' || tooLong(typed, LIMITS.sentence)}
-          onClick={() => changing.press({ from, words: typed.trim() })}
-        >
+        <Button kind="secondary" disabled={cannotSend} onClick={send}>
           {w.button}
         </Button>
         {onPick === null ? null : (

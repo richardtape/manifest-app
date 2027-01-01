@@ -22,21 +22,33 @@ interface Wish {
   from: string
   words: string
 }
-/** `retry`: what failed, once more. Without it nothing did: another window was first. */
+/** `button`: to ask again, for what is in the box by then. Without it nothing failed: another window was first. */
 export type ChangeNotice = Omit<Said, 'button'> &
-  Partial<Pick<Said, 'button'>> & { reference?: string; retry?: () => void }
+  Partial<Pick<Said, 'button'>> & { reference?: string }
 export interface Refusal {
   code: string
   reference: string
   allowance?: Allowance
-  smaller?: true
 }
+
+/** What only time or somebody else can end is said as on the plan's page; of anything else, that it could not be done. */
+const WAITS_FOR = ['MODEL_NOT_AVAILABLE', 'MODEL_GATEWAY_REFUSED', 'PLAN_MODEL_NONE']
+const changeRefused = (
+  { code, allowance }: Refusal,
+  now: Date,
+  timeZone: string | undefined,
+): Said =>
+  WAITS_FOR.includes(code) ||
+  (code === 'MODEL_BUDGET_EXHAUSTED' && allowance !== undefined)
+    ? planRefused(code, allowance, now, timeZone)
+    : { words: all.mockups.change.failed, tone: 'attention', button: 'tryAgain' }
 
 /**
  * SOMETHING TO CHANGE, FROM THE PRESS TO WHAT COMES OF IT. It is kept above both views, so that what they typed is there in
  * either.
  * - **What they typed is taken away only once something has come of it.** After a failure, or when nothing was to be done,
- *   it stays; and one that our server has still to see to is in the box when they come back.
+ *   it stays; and one that our server has still to see to is in the box when they come back. When the redraw it led to
+ *   comes to nothing it is put back, unless they have typed something else.
  * - **Never a stuck working state**: at work is a step on our server, or a press not yet answered.
  */
 export function useChanging({
@@ -67,10 +79,11 @@ export function useChanging({
   name: string
 }) {
   const last = mockups?.change ?? null
+  const undrawn = mockups?.undrawn ?? null
   const open = theirs === null && last !== null && last.done === null ? last : null
-  const [typed, setTyped] = useState(open?.words ?? '')
+  const [typed, setTyped] = useState(open?.words ?? undrawn?.words ?? '')
   /** The one they mean, side by side; null until they have said, or opened one. */
-  const [from, setFrom] = useState(open?.from ?? null)
+  const [from, setFrom] = useState(open?.from ?? undrawn?.from ?? null)
   const [pressed, setPressed] = useState(false)
   const [notice, setNotice] = useState<ChangeNotice>()
   /** What was pressed here, until something has come of it. */
@@ -86,22 +99,34 @@ export function useChanging({
   const lastKey = JSON.stringify(last)
   // From then on the steps say, or it is over.
   useEffect(() => setPressed(false), [stepsKey, lastKey])
+  /** What was said of the last, at a press: from then on it is over, until our server tells of the next. */
+  const [passed, setPassed] = useState(false)
+  useEffect(() => setPassed(false), [lastKey])
+  /** The last redraw whose words were put back. */
+  const putBack = useRef<string | null>(null)
   useEffect(() => {
-    if (last === null || last.done === null) return
-    sent.current = null
-    if (last.done.did && typed.trim() === last.words) setTyped('')
-  }, [lastKey])
+    if (last?.done) sent.current = null
+    let next = typed
+    const isBack = last?.words === undrawn?.words
+    if (last?.done?.did && typed.trim() === last.words && !isBack) next = ''
+    if (undrawn !== null && undrawn.id !== putBack.current && next.trim() === '') {
+      next = undrawn.words
+      setFrom(undrawn.from)
+    }
+    if (undrawn !== null && next === undrawn.words) putBack.current = undrawn.id
+    if (next !== typed) setTyped(next)
+  }, [lastKey, undrawn?.id])
 
-  /** What is said of a refusal, and the same again by a press. */
+  /** What is said of a refusal. What it was of is in the box, so that nothing is sent again out of sight. */
   function refused(refusal: Refusal, wish: Wish | null) {
-    const { code, reference, allowance, smaller } = refusal
     sent.current = null
     setPressed(false)
-    setNotice({
-      ...planRefused(code, allowance, now(), timeZone, smaller === true),
-      reference,
-      ...(wish === null ? {} : { retry: () => press(wish) }),
-    })
+    if (wish !== null && typed.trim() === '') {
+      setTyped(wish.words)
+      setFrom(wish.from)
+    }
+    const { reference } = refusal
+    setNotice({ ...changeRefused(refusal, now(), timeZone), reference })
   }
 
   function press(wish: Wish) {
@@ -112,6 +137,7 @@ export function useChanging({
     sent.current = wish
     setNotice(undefined)
     setPressed(true)
+    setPassed(true)
     try {
       if (isRenewing) await renewal.renew()
       await ours.changeMockup(conversation.id, { version: shown.current, ...wish })
@@ -125,7 +151,10 @@ export function useChanging({
       // Another window's is being read, or they have gone on from here: the stream says so.
       if (code === 'CONVERSATION_BUSY' || code === 'CONVERSATION_STATE') return
       if (code === 'PLAN_CHANGED')
-        return setNotice({ words: all.plan.changedElsewhere, tone: 'attention' })
+        return setNotice({
+          words: all.mockups.change.changedElsewhere,
+          tone: 'attention',
+        })
       if (code === 'PROJECT_ARCHIVED')
         return setNotice({ words: all.refused.archived(name), tone: 'attention' })
       const reference = reportProblem({ ...trouble, operation: 'changeMockup' })
@@ -154,8 +183,10 @@ export function useChanging({
   return {
     ...{ step, typed, setTyped, from, setFrom, notice, waits, press },
     isAtWork: step !== null,
-    /** What came of the last, while what they wrote is still beside it or something was said of it. */
-    done: step !== null || last === null ? null : last.done,
+    /** What came of the last, and what in it we cannot do: that is known once it is sorted, which is its first step. */
+    done: step !== null || passed ? null : (last?.done ?? null),
+    cannot: step?.step === 'sorting' || passed ? [] : (last?.cannot ?? []),
+    undrawn: step === null && undrawn !== null,
     isAsWritten: last !== null && typed.trim() === last.words,
     /** Whether a refusal on the stream is of a press made here. */
     isSent: () => sent.current !== null,

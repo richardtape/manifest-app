@@ -65,7 +65,7 @@ describe('what the page is sent', () => {
         { id: 'three', ready: 1, of: 3 },
       ],
       redrawsLeft: 2,
-      ...{ change: null, corrected: null },
+      ...{ change: null, undrawn: null, corrected: null },
       pick: IDEAS.pick,
       failure: null,
     })

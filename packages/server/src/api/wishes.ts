@@ -1,8 +1,9 @@
-import type { Plan } from '../agents/plan.js'
+import { plainly, type Plan } from '../agents/plan.js'
 import { isToDraw, type sortWish, type Wish } from '../agents/wish.js'
 import type { Drawings } from '../draw/drawings.js'
 import { ModelError } from '../model/client.js'
 import type { Conversation, Store } from '../store/db.js'
+import type { Drawing } from '../store/drawings.js'
 import { intakeOf, shownPlanOf, type Said } from './intake-state.js'
 import { LIMITS, type PlanView } from './progress.js'
 import { Refused } from './work.js'
@@ -30,7 +31,7 @@ export function wishIn(
   return { version, from, words: words.trim() }
 }
 
-type Done = Omit<Extract<Said, { kind: 'wish-done' }>, 'kind'>
+type Done = Omit<Extract<Said, { kind: 'wish-done' }>, 'kind' | 'redraw'>
 /** What they last asked to change at the mock-ups, and how far that is. */
 export interface Asked {
   from: string
@@ -57,6 +58,26 @@ export function askedOf(
   return asked
 }
 
+/** The last of theirs whose redraw came to nothing, unless they have asked for something since: they knew of it then. */
+export function undrawnOf(
+  store: Pick<Store, 'listMessages'>,
+  { conversationId, lost }: Pick<Drawing, 'conversationId' | 'lost'>,
+): { id: string; from: string; words: string } | null {
+  let asked = { from: '', words: '' }
+  let its: { id: string; from: string; words: string }[] = []
+  for (const said of saidIn(store, conversationId))
+    if (said.kind === 'wish') {
+      asked = { from: said.from, words: said.words }
+      its = its.filter(({ id }) => said.known?.includes(id) !== true)
+    } else if (
+      said.kind === 'wish-done' &&
+      said.redraw &&
+      Object.hasOwn(lost, said.redraw)
+    )
+      its.push({ id: said.redraw, ...asked })
+  return its.at(-1) ?? null
+}
+
 /** How the correction last made on the plan's page was sorted; null when it was not. */
 function sortedSince(store: Store, conversationId: string): Wish | null {
   let sorted: Wish | null = null
@@ -66,11 +87,26 @@ function sortedSince(store: Store, conversationId: string): Wish | null {
   return sorted
 }
 
-/** Whether a corrected plan says anything that the one before it did not. */
-function isAltered(plan: Plan, before: Plan): boolean {
+/** A text whatever its form: how it is spaced, its capitals, its kind of quote, and a last stop. */
+const plain = (text: string) =>
+  plainly(text)
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\.$/, '')
+
+/**
+ * Whether a corrected plan says anything that the one before it did not. The planner writes what we assumed, the questions
+ * and the detail anew each time: in another form, or order, they are the same.
+ */
+export function isAltered(plan: Plan, before: Plan): boolean {
   const { changed, storyMarks } = plan
   const rest = ({ assumed, onlyYouKnow, detail }: Plan) =>
-    JSON.stringify([assumed, onlyYouKnow, detail?.trim()])
+    JSON.stringify([
+      assumed.map(plain).toSorted(),
+      onlyYouKnow.map(({ ask }) => plain(ask)).toSorted(),
+      plain(detail ?? ''),
+    ])
   return (
     changed.length > 0 ||
     (storyMarks?.changed.length ?? 0) > 0 ||
@@ -181,25 +217,24 @@ export function createWishes(
         const drawing = store.drawing(id)
         if (drawing !== undefined) store.keepDrawing({ ...drawing, planChanged: true })
       }
-      const isDrawn = isToDraw(wish) && drawn(conversation, token, asked)
+      const redraw = isToDraw(wish) ? drawn(conversation, token, asked) : null
       say(conversation, 'we', {
-        ...{ kind: 'wish-done', did: isPlanChanged || isDrawn },
-        noneLeft: isToDraw(wish) && !isDrawn,
+        ...{ kind: 'wish-done', did: isPlanChanged || redraw !== null, redraw },
+        noneLeft: isToDraw(wish) && redraw === null,
       })
     },
   }
 
-  /** Whether it is to be drawn: not when they have had as many as we draw. */
+  /** The id of the one that will be drawn; null when they have had as many as we draw. */
   function drawn(
     conversation: Conversation,
     token: string,
     { from, words }: Asked,
-  ): boolean {
+  ): string | null {
     try {
-      drawings.redraw(conversation, token, { from, words })
-      return true
+      return drawings.redraw(conversation, token, { from, words })
     } catch (error) {
-      if (error instanceof Refused && error.code === 'NO_REDRAWS') return false
+      if (error instanceof Refused && error.code === 'NO_REDRAWS') return null
       throw error
     }
   }

@@ -46,7 +46,7 @@ export const PLAN: PlanView = {
 export const DRAWING: MockupsView = {
   ...{ status: 'drawing', pages: [], designs: [], expected: 3, drawing: [] },
   ...{ coming: ['one', 'two', 'three'], redrawsLeft: 2, pick: null, failure: null },
-  ...{ change: null, corrected: null },
+  ...{ change: null, undrawn: null, corrected: null },
 }
 /** As pi answers them: the key, the title, and whom it is for. */
 export const PAGES: MockupPage[] = [

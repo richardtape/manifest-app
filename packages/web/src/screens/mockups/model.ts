@@ -38,17 +38,30 @@ export const isWaiting = ({ status }: MockupsView) =>
 export const isTenMinutes = (mockups: MockupsView, gaveUp: boolean) =>
   isDrawnOn(mockups, gaveUp) && !isWaiting(mockups)
 
-/** How far we are, in one line: as each comes; and while the first has not, what it waits for. */
-export function howFar(mockups: MockupsView): string {
+/** Those of the three are still to come: until then, one that is there may be chosen early. */
+export const isOfThree = ({ coming }: MockupsView) => coming.some((id) => !isRedraw(id))
+
+/** The redraw that is drawn, or is next, with how many of its pages there are; null while there is none, or we wait. */
+export function redrawOf(mockups: MockupsView, gaveUp: boolean) {
+  const id = mockups.coming.find(isRedraw)
+  if (id === undefined || gaveUp || isWaiting(mockups)) return null
+  return { id, drawn: mockups.drawing.find((one) => one.id === id) ?? null }
+}
+
+/** How far we are, in one line: as each comes; and while none of them is there to speak of, what it waits for. */
+export function howFar(mockups: MockupsView, gaveUp: boolean): string {
   const ready = readyOf(mockups)
-  // Fewer than three, and no other of them will come: "the first" would promise one.
-  if ((ready === 1 || ready === 2) && mockups.coming.every(isRedraw))
-    return w.allThere[ready]
-  if (ready > 0) return w.ready[Math.min(ready, 3) as 1 | 2 | 3]
-  if (mockups.status === 'line') return words.building.needs.line
+  const { coming, designs, status } = mockups
+  if (ready > 0 && isOfThree(mockups)) return w.ready[Math.min(ready, 3) as 1 | 2 | 3]
+  // Of the three there is no more to say while another is drawn.
+  const isDone = ready > 0 && (coming.length === 0 || gaveUp)
+  if (isDone && ready === 3 && designs.length === 3) return w.ready[3]
+  // Fewer than three, or more: "the first" would promise another, and "all three" leave one out.
+  if (isDone) return w.allThere[designs.length === 1 ? 1 : 2]
+  if (status === 'line') return words.building.needs.line
   // Our models, or whatever we make them with: we ask again by ourselves.
-  if (mockups.status === 'away') return words.building.needs.rooms
-  return w.drawing
+  if (status === 'away') return words.building.needs.rooms
+  return ready > 0 ? w.drawingAgain : w.drawing
 }
 
 /** Why there is none: a spent month as the plan says it, or that we could not. */

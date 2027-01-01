@@ -196,6 +196,14 @@ describe('going about', () => {
       expect(tab(name).getAttribute('aria-controls')).toBe(panel.id)
   })
 
+  it('what they would change comes after the page, in the order it is read and gone through', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await click(closerOf('The one'))
+    const box = screen.getByLabelText('Anything missing, or not quite right?')
+    expect(frame().compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('with no page there yet, there is nothing to scroll', async () => {
     let come: (html: string) => void = () => undefined
     const s = stage({}, () => new Promise((done) => (come = done)))

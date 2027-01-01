@@ -842,6 +842,13 @@ s.stories__text {
   background: var(--surface-card);
   overflow-wrap: anywhere;
 }
+/* What is said there, one below the other. */
+.change > [role='status'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
 .change p {
   margin: 0;
 }
@@ -858,10 +865,14 @@ s.stories__text {
 .mockups > [role='status']:empty {
   margin-top: calc(-1 * var(--space-5));
 }
+/* The focus is put there after a press, so that it is not lost; there is nothing to press. */
+.change > [role='status']:focus {
+  outline: none;
+}
 .change > [role='status']:empty {
   margin-top: calc(-1 * var(--space-4));
 }
-/* It stands beside the page where there is room, and stays in sight as that is scrolled; else before it. */
+/* It stands beside the page where there is room, and stays in sight as that is scrolled; else below it. */
 .closer__beside {
   display: flex;
   flex-direction: column;

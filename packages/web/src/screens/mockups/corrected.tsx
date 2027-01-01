@@ -4,10 +4,11 @@ import type { Theirs } from '../change/together.js'
 import { AlteredList, alteredIn } from '../plan/altered.js'
 import { OnlyYouKnow, type Answers } from '../plan/only-you-know.js'
 
-/** What a correction changed, in the list and in the parts of the plan; nothing when that is in neither. */
+/** What a correction changed, in the list and in the parts of the plan; when that is in neither, that it did. */
 function WhatChanged({ plan }: { plan: PlanView }) {
   const altered = alteredIn(plan)
-  if (altered.length + plan.changed.length === 0) return null
+  if (altered.length + plan.changed.length === 0)
+    return <p className="body-lead">{words.mockups.change.details}</p>
   return (
     <section className="plan__section corrected">
       <h2 className="subheading">{words.plan.alsoChanges}</h2>

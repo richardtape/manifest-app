@@ -42,11 +42,15 @@ The spec's words are approved. These are new, and each is where it is first need
 | On the building page | *The mock-up you chose* |
 | Under *Drawing this one* | *Three of six pages drawn so far* |
 | While we draw | *This usually takes about ten minutes.* |
-| When fewer than three will come | *Your mock-up is ready* · *Your mock-ups are ready* |
+| When fewer than three will come, or there are more | *Your mock-up is ready* · *Your mock-ups are ready* |
 | The plan's box, when drawing failed | *No mock-ups yet* |
 | In *Look closer* | *Back to the mock-ups* · *Scroll this page with the arrow keys* |
+| After [Change it], when another window changed the plan as they press it | *Your plan changed in another window, so we haven't changed anything. Read it, then ask again.* |
+| After [Change it], when the sorting or the correction failed | *We couldn't make that change just now. Nothing is lost.* |
+| A redraw that came to nothing | *We couldn't draw that one. It doesn't count as one of your changes.* |
+| A correction that altered only the plan's detail or what we assumed | *We've changed the details of your plan.* |
 
-The last five rows: approved by Rich on the running screens, 2026-12-31.
+The last nine rows: approved by Rich, 2026-12-31, the first five of them on the running screens.
 
 ## Review Focus
 

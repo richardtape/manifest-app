@@ -30,15 +30,18 @@ export interface MockupsView {
   drawing: { id: string; ready: number; of: number }[]
   redrawsLeft: number
   /**
-   * What they last asked to change, and from which one. `done` null: we are at it, or it failed and their words are still to
-   * be sent again. `did`: something came of it. `noneLeft`: it wanted another drawing, and there is none to be had.
-   * `cannot`: what in it no app of ours can do, each as it ends a sentence of ours.
+   * What they last asked to change, and from which one. `cannot`: what in it no app of ours can do, each as it ends a
+   * sentence of ours; empty until it is sorted. `done` null: we are at it, or it failed and their words are still to be sent
+   * again. `did`: something came of it. `noneLeft`: it wanted another drawing, and there is none to be had.
    */
   change: {
     from: string
     words: string
-    done: { did: boolean; noneLeft: boolean; cannot: string[] } | null
+    cannot: string[]
+    done: { did: boolean; noneLeft: boolean } | null
   } | null
+  /** The last redraw that came to nothing, and what they had asked of it; null once they have asked for anything since. */
+  undrawn: { id: string; from: string; words: string } | null
   /**
    * The plan was corrected from here, so that they have not read it on its own page: what it asks that they have not
    * answered. Null while it is the one they said yes to.

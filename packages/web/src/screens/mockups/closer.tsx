@@ -42,7 +42,7 @@ export function Closer({
   why: string | null
   onLook: (at: LookedAt) => void
   onBack: () => void
-  /** Beside the page: what they would change. */
+  /** Beside the page, or below it: what they would change. */
   children?: ReactNode
 }) {
   const ids = useId()
@@ -117,7 +117,6 @@ export function Closer({
             />
           </div>
           <div className={children ? 'closer__beside' : undefined}>
-            {children}
             <div
               id={panel}
               role="tabpanel"
@@ -142,6 +141,7 @@ export function Closer({
                 />
               </div>
             </div>
+            {children}
           </div>
         </>
       )}

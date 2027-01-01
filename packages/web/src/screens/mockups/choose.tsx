@@ -14,7 +14,7 @@ export const ChooseThis = ({
   disabled,
   describedBy,
 }: {
-  /** Others are still to come. */
+  /** Of the three, others are still to come. */
   isEarly: boolean
   disabled: boolean
   /** The id of the design's name. */

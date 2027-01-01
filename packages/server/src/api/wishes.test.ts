@@ -15,6 +15,7 @@ import {
 } from './mockups.testing.js'
 import type { Progress } from './progress.js'
 import { AS_BOB } from './testing.js'
+import { isAltered } from './wishes.js'
 
 /** SOMETHING TO CHANGE: what they say of a mock-up, or of the plan while we draw, and what comes of it, in which order. */
 const NONE = { looks: null, does: null, cannot: [], redraw: false }
@@ -22,6 +23,17 @@ const BLUE = { ...NONE, looks: 'Blue', redraw: true }
 const WHO = { ...NONE, does: 'students see who has it', redraw: true }
 const KEEP = { ...NONE, does: 'keep loans for a year' }
 const CORRECTED = { ...PLAN, studentsSee: 'The gear, and who has it.' }
+
+// Of a plan that has one: pi's are written without, unless our server is told otherwise.
+it.each([
+  ['the same', '### One\n\nA page for the day’s loans.', false],
+  ['spaced and quoted another way', "### One\nA page for the day's  loans. ", false],
+  ['another', '### One\n\nA page for the year’s loans.', true],
+  ['none', undefined, true],
+])('a detail that is %s', (_, detail, altered) => {
+  const plan = { ...PLAN, changed: [], detail: '### One\n\nA page for the day’s loans.' }
+  expect(isAltered({ ...plan, detail }, plan)).toBe(altered)
+})
 
 /** What the three cost lands some seconds after them, and another session begins only then (draw/money.ts). */
 const LANDS = { timeout: 9_000 }
@@ -97,8 +109,8 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
     expect(s.row()).toMatchObject({ redraws: 1, planChanged: false })
     const { change, corrected, redrawsLeft, designs } = s.sent().mockups!
     expect(change).toEqual({
-      ...{ from: 'two', words: 'Blue, please' },
-      done: { did: true, noneLeft: false, cannot: [] },
+      ...{ from: 'two', words: 'Blue, please', cannot: [] },
+      done: { did: true, noneLeft: false },
     })
     expect([corrected, redrawsLeft]).toEqual([null, 1])
     expect(designs.map(({ old }) => old)).toEqual([false, false, false, false])
@@ -183,20 +195,69 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
       await seenTo(s)
       expect([version(s), s.asks, s.draws.length]).toEqual([1, ['wish'], 1])
       expect(s.row()).toMatchObject({ redraws: 0, planChanged: false })
-      expect(change(s)!.done).toEqual({ did: false, noneLeft: false, cannot })
+      expect(change(s)).toMatchObject({ cannot, done: { did: false, noneLeft: false } })
     },
   )
 
-  it('a correction that the plan comes back from as it was: nothing changed', async () => {
-    const s = await choosing({ wish: [KEEP], plan: [PLAN] })
+  // The planner writes these anew each time. (Its detail: above.)
+  const KEPT = { ...PLAN, assumed: ['Two at a time.', 'Nobody pays.'] }
+  it.each([
+    ['as it was', PLAN, PLAN],
+    [
+      'in another form',
+      KEPT,
+      {
+        ...{ ...KEPT, assumed: ['nobody pays', ' Two at a  time. '] },
+        onlyYouKnow: [
+          { id: 'at-the-desk', ask: 'Who is at  the desk?' },
+          { id: 'late', ask: 'May a loan be late?' },
+        ],
+      },
+    ],
+  ])(
+    'a correction that the plan comes back from %s: nothing changed',
+    async (_, was, plan) => {
+      const s = await choosing({ wish: [KEEP], plan: [plan] })
+      s.store.savePlan(s.id, { ...was, detail: undefined, changed: [] })
+      await s.wish('keep loans for a year', { version: 2 })
+      await seenTo(s)
+      expect([version(s), change(s)!.done]).toEqual([2, { did: false, noneLeft: false }])
+      expect(s.row().planChanged).toBe(false)
+    },
+  )
+
+  it.each([
+    ['what we assumed', { assumed: ['For a year.'] }],
+    ['what only they know', { onlyYouKnow: [{ id: 'late', ask: 'For how long?' }] }],
+  ])('a correction that alters only %s is one', async (_, its) => {
+    const s = await choosing({ wish: [KEEP], plan: [{ ...PLAN, ...its }] })
     await s.wish('keep loans for a year')
     await seenTo(s)
-    expect([version(s), change(s)!.done]).toEqual([
-      1,
-      { did: false, noneLeft: false, cannot: [] },
-    ])
-    expect(s.row().planChanged).toBe(false)
-    expect(s.sent().mockups!.designs.some(({ old }) => old)).toBe(false)
+    expect([version(s), change(s)!.done]).toEqual([2, { did: true, noneLeft: false }])
+    expect(s.row().planChanged).toBe(true)
+    expect(s.sent().mockups!.designs.every(({ old }) => old)).toBe(true)
+  })
+
+  it('the press is told at once, to every window; and what we cannot do as soon as it is sorted', async () => {
+    const [read, written] = [held<unknown>(), held<unknown>()]
+    const s = await choosing({
+      ...{ wish: [() => read.promise], plan: [() => written.promise] },
+    })
+    const told = () =>
+      s.frames
+        .flatMap((one) => (one.kind === 'state' ? [one.mockups!.change] : []))
+        .at(-1)
+    await s.wish('keep loans for a year, and send marks to Canvas')
+    expect(told()).toMatchObject({
+      words: 'keep loans for a year, and send marks to Canvas',
+      cannot: [],
+      done: null,
+    })
+    read.resolve({ ...KEEP, cannot: ['send marks to Canvas'] })
+    await vi.waitFor(() => expect(s.asks).toEqual(['wish', 'plan']))
+    expect(told()).toMatchObject({ cannot: ['send marks to Canvas'], done: null })
+    written.resolve(CORRECTED)
+    await seenTo(s)
   })
 
   describe('after two', () => {
@@ -209,7 +270,7 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
       const s = await twice({ wish: [BLUE] })
       await s.wish('Blue')
       await seenTo(s)
-      expect(change(s)!.done).toEqual({ did: false, noneLeft: true, cannot: [] })
+      expect(change(s)!.done).toEqual({ did: false, noneLeft: true })
       expect([version(s), s.draws.length, s.row().redraws]).toEqual([1, 1, 2])
       expect(refusals(s)).toEqual([])
     })
@@ -223,7 +284,7 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
         const s = await twice({ wish: [sorted], plan: [CORRECTED] })
         await s.wish('students see who has it, and keep loans for a year')
         await seenTo(s)
-        expect(change(s)!.done).toEqual({ did: true, noneLeft, cannot: [] })
+        expect(change(s)!.done).toEqual({ did: true, noneLeft })
         expect([version(s), s.draws.length, s.row().planChanged]).toEqual([2, 1, true])
       },
     )
@@ -319,6 +380,58 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
   })
 })
 
+describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
+  /** Each redraw in turn: lost, or drawn once it is let. */
+  const redraws =
+    (...its: (true | Promise<void>)[]): Script =>
+    async (on, n, orders) => {
+      if (orders.from === undefined) return all(on, n, orders)
+      const one = its.shift()
+      if (one !== true) await one
+      on.lost(orders.from.id, 'it was the same')
+    }
+  const undrawn = (s: S) => s.sent().mockups!.undrawn
+
+  it('their words come back with it, until they ask again; and what is then drawn is none', async () => {
+    const script: Script = (on, n, orders) =>
+      orders.from?.id === 'redraw-1'
+        ? on.lost('redraw-1', 'it was the same')
+        : each(on, n, orders)
+    const s = await choosing({ wish: [BLUE, BLUE] }, { script })
+    await s.wish('Blue', { from: 'two' })
+    await seenTo(s)
+    expect(change(s)!.done).toMatchObject({ did: true })
+    await vi.waitFor(
+      () => expect(undrawn(s)).toEqual({ id: 'redraw-1', from: 'two', words: 'Blue' }),
+      LANDS,
+    )
+    expect(s.sent().mockups!.redrawsLeft).toBe(2)
+    await s.wish('Blue')
+    expect(undrawn(s)).toBeNull()
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-2'), LANDS)
+    await seenTo(s)
+    expect(undrawn(s)).toBeNull()
+  })
+
+  it('the first of two, lost after they asked for the second: told all the same', async () => {
+    const [first, second] = [held<void>(), held<void>()]
+    const s = await choosing(
+      { wish: [BLUE, { ...BLUE, looks: 'Bigger' }] },
+      { script: redraws(first.promise, second.promise) },
+    )
+    await s.wish('Blue')
+    await seenTo(s)
+    await s.wish('Bigger', { from: 'three' })
+    await vi.waitFor(() => expect(change(s)).toMatchObject({ words: 'Bigger' }))
+    await seenTo(s)
+    expect(undrawn(s)).toBeNull()
+    first.resolve()
+    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words: 'Blue' }), LANDS)
+    second.resolve()
+    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words: 'Bigger' }), LANDS)
+  })
+})
+
 describe('when it goes wrong', () => {
   const fails = (code: ConstructorParameters<typeof ModelError>[0]) => () => {
     throw new ModelError(code)
@@ -329,7 +442,7 @@ describe('when it goes wrong', () => {
     await s.wish('Blue')
     await over(s)
     expect([refusals(s), s.state()]).toEqual([['MODEL_TOO_LONG'], 'choosing'])
-    expect(change(s)).toEqual({ from: 'one', words: 'Blue', done: null })
+    expect(change(s)).toEqual({ from: 'one', words: 'Blue', cannot: [], done: null })
     await s.wish('Blue')
     await seenTo(s)
     expect(s.row().redraws).toBe(1)

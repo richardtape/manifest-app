@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import type { MockupsView, PlanView } from '@manifest-app/server/progress'
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OurRefusal } from '../../ours/api.js'
 import { words as all } from '../../words.js'
@@ -36,7 +43,15 @@ const OLD = "Drawn before your last change. We'd still build what you asked for.
 const ALSO = 'This also changes what you agreed'
 const WITHOUT = 'Build it without them'
 const CHOOSE = 'Choose this one'
-const TOO_LONG = "The plan didn't come out right. Try again. Nothing was built."
+/** Approved by Rich, 2026-12-31. */
+const COULDNT = "We couldn't make that change just now. Nothing is lost."
+const CHANGED_ELSEWHERE =
+  "Your plan changed in another window, so we haven't changed anything. Read it, then ask again."
+const UNDRAWN = "We couldn't draw that one. It doesn't count as one of your changes."
+const DETAILS = "We've changed the details of your plan."
+const AGAIN = 'Drawing it with your change'
+const TEN = 'This usually takes about ten minutes.'
+const CANNOT = "One thing we can't do yet: send marks to Canvas. Everything else, we can."
 const PAUSED = /carry on/
 
 const at = { state: 'choosing' } as const
@@ -55,9 +70,13 @@ const step = (
   state: 'now' | 'done' | 'halted' | 'waiting',
 ) => s.say({ kind: 'step', step, state })
 const change = (over: Partial<NonNullable<MockupsView['change']>> = {}) => ({
-  ...{ from: 'one', words: 'Blue', done: null, ...over },
+  ...{ from: 'one', words: 'Blue', cannot: [], done: null, ...over },
 })
-const done = { did: true, noneLeft: false, cannot: [] as string[] }
+const done = { did: true, noneLeft: false }
+/** The box's own, where what comes of it is said. */
+const status = () =>
+  box().closest('.change')!.querySelector<HTMLElement>('[role=status]')!
+const times = (words: string) => text().split(words).length - 1
 const missing = new OurRefusal('TOKEN_MISSING', 409)
 
 beforeEach(() => {
@@ -68,6 +87,7 @@ beforeEach(() => {
   window.history.pushState({}, '', '/new/c-1')
 })
 afterEach(() => {
+  configure({ reactStrictMode: false })
   window.history.replaceState({}, '', '/')
   cleanup()
   vi.unstubAllGlobals()
@@ -201,19 +221,32 @@ describe('as we are at it', () => {
     expect([has(READING), button(WITHOUT)]).toMatchObject([true, { disabled: true }])
   })
 
-  it('pressed in two windows: the second is told nothing, and keeps its words', async () => {
+  it('pressed in two windows: the second shows how far the first one’s is, and keeps its own words', async () => {
     const s = stage({ changeMockup: () => new OurRefusal('CONVERSATION_BUSY', 409) })
     await opened(s, ALL, at)
-    await type('Blue')
+    await type('Bigger')
     await press(CHANGE)
-    expect([box().value, screen.queryByRole('alert'), has(READING)]).toEqual([
-      ...['Blue', null, false],
-    ])
+    const its = () => [box().value, screen.queryByRole('alert'), status().textContent]
+    expect(its()).toEqual(['Bigger', null, ''])
+    await step(s, 'sorting', 'now')
+    await s.state({ ...ALL, change: change() }, at)
+    expect(its()).toEqual(['Bigger', null, READING])
+    await step(s, 'sorting', 'done')
+    await s.state({ ...ALL, coming: ['redraw-1'], change: change({ done }) }, at)
+    expect(its()).toEqual(['Bigger', null, AGAIN + TEN])
+    // Nothing of theirs was sent: it may be now.
+    expect(button(CHANGE)).toHaveProperty('disabled', false)
+    const nothing = { did: false, noneLeft: false }
+    await s.state({ ...ALL, change: change({ done: nothing }) }, at)
+    expect(its()).toEqual(['Bigger', null, ''])
   })
 })
 
 describe('what comes of it', () => {
-  const after = async (over: Partial<typeof done>, more: Partial<MockupsView> = {}) => {
+  const after = async (
+    { cannot = [], ...over }: Partial<typeof done> & { cannot?: string[] },
+    more: Partial<MockupsView> = {},
+  ) => {
     const s = stage()
     await opened(s, ALL, at)
     await type('Blue')
@@ -221,7 +254,7 @@ describe('what comes of it', () => {
     await step(s, 'sorting', 'now')
     await step(s, 'sorting', 'done')
     const its = { ...done, did: false, ...over }
-    await s.state({ ...ALL, ...more, change: change({ done: its }) }, at)
+    await s.state({ ...ALL, ...more, change: change({ cannot, done: its }) }, at)
     return s
   }
 
@@ -234,12 +267,10 @@ describe('what comes of it', () => {
 
   it('what we cannot do, by the words that we have for it', async () => {
     const s = await after({ cannot: ['send marks to Canvas'] })
-    expect(
-      has("One thing we can't do yet: send marks to Canvas. Everything else, we can."),
-    ).toBe(true)
+    expect(has(CANNOT)).toBe(true)
     expect(has(NOTHING)).toBe(false)
     const cannot = ['send marks to Canvas', 'email students']
-    await s.state({ ...ALL, change: change({ done: { ...done, cannot } }) }, at)
+    await s.state({ ...ALL, change: change({ done, cannot }) }, at)
     expect(
       has("Some things we can't do yet: send marks to Canvas; email students."),
     ).toBe(true)
@@ -251,10 +282,169 @@ describe('what comes of it', () => {
     expect(button(CHANGE)).toHaveProperty('disabled', false)
   })
 
+  it('and that is heard as a wish ends by it, and stands there once', async () => {
+    const s = stage()
+    await opened(s, { ...ALL, redrawsLeft: 0 }, at)
+    expect([times(NO_MORE), status().textContent]).toEqual([1, ''])
+    await type('Blue')
+    await press(CHANGE)
+    await step(s, 'sorting', 'now')
+    await step(s, 'sorting', 'done')
+    const its = { ...ALL, redrawsLeft: 0 }
+    await s.state(
+      { ...its, change: change({ done: { did: false, noneLeft: true } }) },
+      at,
+    )
+    expect([times(NO_MORE), status().textContent]).toEqual([1, NO_MORE])
+  })
+
+  it('what we cannot do is said as soon as it is sorted, whatever becomes of the rest', async () => {
+    const s = stage()
+    const cannot = ['send marks to Canvas']
+    await opened(s, { ...ALL, change: change({ words: 'Old', cannot, done }) }, at)
+    expect(status().textContent).toContain(CANNOT)
+    await type('Blue')
+    await press(CHANGE)
+    // Of what they said before: it is over.
+    expect(has(CANNOT)).toBe(false)
+    await step(s, 'sorting', 'now')
+    await s.state({ ...ALL, change: change({ cannot }) }, at)
+    await step(s, 'sorting', 'done')
+    await step(s, 'reading', 'now')
+    expect(status().textContent).toContain(CANNOT)
+    await step(s, 'reading', 'done')
+    await step(s, 'writing', 'waiting')
+    expect([has(CANNOT), PAUSED.test(text())]).toEqual([true, true])
+    await step(s, 'writing', 'halted')
+    await s.say({ kind: 'refusal', code: 'MODEL_ANSWER_INVALID', reference: 'AAAA-0001' })
+    expect([has(CANNOT), has(COULDNT)]).toEqual([true, true])
+  })
+
   it('not before', async () => {
     const s = stage()
     await opened(s, { ...ALL, redrawsLeft: 1 }, at)
     expect(has(NO_MORE)).toBe(false)
+  })
+})
+
+describe('a redraw', () => {
+  const coming = (over: Partial<MockupsView> = {}): MockupsView => ({
+    ...{ ...ALL, status: 'drawing', coming: ['redraw-1'], redrawsLeft: 1 },
+    ...{ change: change({ done }), ...over },
+  })
+  /** Where a screen reader is told of it. */
+  const told = (words: string) =>
+    [...document.querySelectorAll('main [role=status]')].filter((one) =>
+      [one, ...one.querySelectorAll('*')].some(
+        (part) =>
+          [...part.childNodes].some(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent === words,
+          ) && part.closest('[aria-hidden=true]') === null,
+      ),
+    )
+
+  it('under way is shown by the box in both views, with its pages and how long; and told once', async () => {
+    const s = stage()
+    const drawing = [{ id: 'redraw-1', ready: 3, of: 6 }]
+    await opened(s, coming({ drawing }), at)
+    const shown = () => {
+      for (const one of [AGAIN, 'Three of six pages drawn so far', TEN])
+        expect(status().textContent).toContain(one)
+      expect([told(AGAIN), times(TEN)]).toEqual([[status()], 1])
+      // Every 15 seconds another: that is told apart, and seldom.
+      const pages = [...status().querySelectorAll('p')].find((one) =>
+        one.textContent?.includes('pages drawn'),
+      )
+      expect(pages?.getAttribute('aria-live')).toBe('off')
+    }
+    shown()
+    await press('The two: The front page')
+    shown()
+    await s.state({ ...ALL, designs: [...ALL.designs, design('redraw-1')] }, at)
+    expect(has(AGAIN)).toBe(false)
+  })
+
+  it('looked at closely, a screen reader hears of its pages too', async () => {
+    vi.useFakeTimers()
+    const s = stage()
+    const at3 = (ready: number) => coming({ drawing: [{ id: 'redraw-1', ready, of: 6 }] })
+    await opened(s, at3(1), at)
+    await press('The two: The front page')
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    await s.state(at3(3), at)
+    await act(() => vi.advanceTimersByTimeAsync(51_000))
+    const said = [...document.querySelectorAll('main .visually-hidden[role=status]')]
+    expect(said.map((one) => one.textContent)).toEqual([
+      'Three of six pages drawn so far',
+    ])
+  })
+
+  it.each(['line', 'away'] as const)(
+    'at %s, nothing says that we draw it',
+    async (which) => {
+      const s = stage()
+      await opened(s, coming({ status: which }), at)
+      expect([has(AGAIN), has(TEN)]).toEqual([false, false])
+    },
+  )
+
+  it('a colleague, who has no box, is told by the line above', async () => {
+    const s = stage()
+    await opened(s, coming(), { ...at, personId: SOMEBODY })
+    expect([told(AGAIN).length, times(TEN)]).toEqual([1, 1])
+    expect(
+      [...document.querySelectorAll('main [role=status]')].map((one) => one.textContent),
+    ).toContain(AGAIN)
+  })
+
+  const undrawn = { id: 'redraw-1', from: 'two', words: 'Blue' }
+  it('that came to nothing: said, and their words are back in the box, from the one they meant', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    await press(CHANGE)
+    await s.state(coming(), at)
+    expect(box().value).toBe('')
+    await s.state({ ...ALL, change: change({ done }), undrawn }, at)
+    expect([status().textContent, box().value]).toEqual([UNDRAWN, 'Blue'])
+    expect(from()[1]).toEqual(['The second', 'true'])
+    // Taken away by them, it stays away.
+    await type('')
+    await s.state({ ...ALL, change: change({ done }), undrawn }, at)
+    expect(box().value).toBe('')
+    await type('Bluer')
+    await press(CHANGE)
+    expect(has(UNDRAWN)).toBe(false)
+  })
+
+  it('what they have typed since stays', async () => {
+    const s = stage()
+    await opened(s, coming(), at)
+    await type('Bigger')
+    await s.state({ ...ALL, change: change({ done }), undrawn }, at)
+    expect([has(UNDRAWN), box().value]).toEqual([true, 'Bigger'])
+  })
+
+  it('their words come back once the next has been taken', async () => {
+    const s = stage()
+    await opened(s, coming(), at)
+    await type('Bigger')
+    await press(CHANGE)
+    const next = { from: 'one', words: 'Bigger' }
+    await s.state({ ...ALL, change: change(next), undrawn }, at)
+    expect(box().value).toBe('Bigger')
+    await s.state({ ...ALL, change: change({ ...next, done }), undrawn }, at)
+    expect(box().value).toBe('Blue')
+  })
+
+  it('found as they come back; and nothing of it for a colleague', async () => {
+    // As it runs while we build: every effect twice.
+    configure({ reactStrictMode: true })
+    const s = stage()
+    await opened(s, { ...ALL, change: change({ done }), undrawn }, at)
+    expect([status().textContent, box().value]).toEqual([UNDRAWN, 'Blue'])
+    await s.state({ ...ALL, undrawn }, { ...at, personId: SOMEBODY })
+    expect(has(UNDRAWN)).toBe(false)
   })
 })
 
@@ -289,10 +479,19 @@ describe('when the plan changed', () => {
     expect(text().split(OLD)).toHaveLength(2)
   })
 
+  it('in its detail or what we assumed alone: said, above the mock-ups', async () => {
+    const s = stage()
+    await opened(s, { ...old(ALL), corrected: { asks: [] } }, at, { changed: [] }, 2)
+    expect([times(DETAILS), has(ALSO)]).toEqual([1, false])
+    expect(screen.getByText(DETAILS).closest('[role=status]')).toBeTruthy()
+    await s.state({ ...old(ALL), corrected: { asks: [] } }, at, plan, 3)
+    expect([has(DETAILS), has(ALSO)]).toEqual([false, true])
+  })
+
   it('on the plan’s own page already read: nothing of it is said again', async () => {
     const s = stage()
     await opened(s, ALL, at, plan, 2)
-    expect([has(ALSO), has(OLD)]).toEqual([false, false])
+    expect([has(ALSO), has(OLD), has(DETAILS)]).toEqual([false, false, false])
   })
 
   it('what only they know is asked there by the plan’s own fields, and goes where its answers go', async () => {
@@ -391,14 +590,14 @@ describe('when it goes wrong', () => {
     await s.say({ kind: 'refusal', code, reference })
   }
 
-  it('said as the plan’s page says it, with what they typed still there, and the same again by a press', async () => {
+  it('said, with what they typed still there, and the same again by a press', async () => {
     const s = stage()
     await opened(s, ALL, at)
     await type('Blue')
     await press(CHANGE)
     await failed(s)
     const said = screen.getByRole('alert').textContent
-    expect([said?.includes(TOO_LONG), said?.includes('AAAA-0001')]).toEqual([true, true])
+    expect([said?.includes(COULDNT), said?.includes('AAAA-0001')]).toEqual([true, true])
     expect([box().value, has(READING)]).toEqual(['Blue', false])
     await press('Try again')
     const wish = ['c-1', { version: 1, from: 'one', words: 'Blue' }]
@@ -413,7 +612,7 @@ describe('when it goes wrong', () => {
     await press(CHANGE)
     await failed(s, 'INTERNAL')
     await s.state({ ...ALL, change: change() }, at, {}, 2)
-    await press('Carry on')
+    await press('Try again')
     expect(s.called('changeMockup')[1]).toEqual([
       'c-1',
       { version: 2, from: 'one', words: 'Blue' },
@@ -453,12 +652,13 @@ describe('when it goes wrong', () => {
 
   it('the plan corrected in another window: said, and what they typed is still there', async () => {
     const s = stage({ changeMockup: () => new OurRefusal('PLAN_CHANGED', 409) })
-    await opened(s, ALL, at)
+    const before = change({ words: 'Old', cannot: ['send marks to Canvas'], done })
+    await opened(s, { ...ALL, change: before }, at)
     await type('Blue')
     await press(CHANGE)
-    expect(screen.getByRole('alert').textContent).toContain(
-      'The plan changed in another window.',
-    )
+    expect(screen.getByRole('alert').textContent).toBe(CHANGED_ELSEWHERE)
+    // What was said of the one before is over.
+    expect(status().textContent).toBe('')
     expect([box().value, button('Try again')]).toEqual(['Blue', null])
   })
 
@@ -497,7 +697,7 @@ describe('when it goes wrong', () => {
     await press(CHANGE)
     await failed(s)
     await press(WITHOUT)
-    expect(has(TOO_LONG)).toBe(false)
+    expect(has(COULDNT)).toBe(false)
     await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
     await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
     await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0002' })
@@ -515,16 +715,79 @@ describe('when it goes wrong', () => {
     await type('Blue')
     await press(CHANGE)
     await failed(s)
-    expect(has(TOO_LONG)).toBe(true)
+    expect(has(COULDNT)).toBe(true)
   })
 
   it('pressed in another window, and failed: said here too, and may be asked again from here', async () => {
     const s = stage()
     await opened(s, ALL, at)
     await failed(s)
-    expect(screen.getByRole('alert').textContent).toContain(TOO_LONG)
+    expect(screen.getByRole('alert').textContent).toContain(COULDNT)
+    // What [Try again] sends is never out of sight.
+    expect(box().value).toBe('Blue')
     await press('Try again')
     expect(s.called('changeMockup')).toHaveLength(1)
+  })
+
+  it('Try again sends what is in the box now, from the one they mean now', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    await press(CHANGE)
+    await failed(s)
+    await type(' Green ')
+    await act(
+      async () => void fireEvent.click(screen.getByRole('radio', { name: 'The third' })),
+    )
+    await press('Try again')
+    expect(s.called('changeMockup')[1]).toEqual([
+      'c-1',
+      { version: 1, from: 'three', words: 'Green' },
+    ])
+    await failed(s)
+    await type(' ')
+    expect(button('Try again')).toHaveProperty('disabled', true)
+  })
+
+  it.each([
+    'MODEL_STALLED',
+    'MODEL_TOO_LONG',
+    'MODEL_UNREACHABLE',
+    'PLATFORM_UNAVAILABLE',
+    'SOMETHING_ELSE',
+  ])('%s is said by the one sentence', async (code) => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    await press(CHANGE)
+    await failed(s, code)
+    expect(has(COULDNT)).toBe(true)
+  })
+
+  it('what somebody must wait for is said as the plan’s page says it', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await failed(s, 'MODEL_NOT_AVAILABLE')
+    expect(has(all.plan.waitingOnAdmin)).toBe(true)
+    await step(s, 'sorting', 'now')
+    await step(s, 'sorting', 'halted')
+    const allowance = { monthlyUsd: 50, resetsAt: null }
+    const code = 'MODEL_BUDGET_EXHAUSTED'
+    await s.say({ kind: 'refusal', code, reference: 'AAAA-0003', allowance })
+    expect(has("You've used your $50.00 AI allowance")).toBe(true)
+  })
+
+  it('the focus is never lost: after either press it is where what comes of it is said', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    button(CHANGE)!.focus()
+    await press(CHANGE)
+    expect(document.activeElement).toBe(status())
+    await failed(s)
+    button('Try again')!.focus()
+    await press('Try again')
+    expect(document.activeElement).toBe(status())
   })
 
   it('signed out meanwhile: the signed-out notice', async () => {

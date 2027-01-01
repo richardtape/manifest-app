@@ -147,9 +147,48 @@ describe('as they come', () => {
     expect([has('Drawing it with your change'), has(PLACE), has(TEN)]).toEqual([
       ...[true, false, true],
     ])
+    // All three are there, and may be chosen: of that there is nothing more to say.
+    const line = () => document.querySelector('.mockups > p[role=status]')!.textContent
+    expect([line(), has(LIKE), has(STILL)]).toEqual([
+      ...['Drawing it with your change', false, true],
+    ])
+    await press('The one: The front page')
+    expect([line(), has(LIKE)]).toEqual(['Drawing it with your change', false])
+    await press('Back to the mock-ups')
+    await act(() => new Promise((next) => setTimeout(next, 20)))
     const again = { ...design('redraw-1'), from: 'one', words: 'w' }
     await s.state({ ...ALL, designs: [...ALL.designs, again] }, at)
     expect(places()[3]!.textContent).toContain('The redraw-1')
+    expect(line()).toBe('Your mock-ups are ready')
+  })
+
+  it.each([
+    [
+      'the first is there, and one is asked for of it',
+      ready('one'),
+      ['two', 'three', 'redraw-1'],
+      'The first mock-up is ready',
+    ],
+    [
+      'one of the three was lost',
+      ready('one', 'two'),
+      ['redraw-1'],
+      'Drawing it with your change',
+    ],
+  ])('the line, when %s', async (_, mockups, coming, line) => {
+    const s = stage()
+    await opened(s, { ...mockups, status: 'drawing', coming }, at)
+    expect(document.querySelector('.mockups > p[role=status]')!.textContent).toBe(line)
+    const again = { ...design('redraw-1'), from: 'one', words: 'w' }
+    const all = [...mockups.designs, again]
+    await s.state({ ...mockups, status: 'done', coming: [], designs: all }, at)
+    expect(has('Your mock-ups are ready')).toBe(true)
+  })
+
+  it('a redraw in line: the line says so, and not that we draw it', async () => {
+    const s = stage()
+    await opened(s, { ...ALL, status: 'line', coming: ['redraw-1'] }, at)
+    expect(has(all.building.needs.line)).toBe(true)
   })
 
   it('in line, no place says that we draw it', async () => {

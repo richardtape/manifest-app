@@ -42,14 +42,14 @@ export interface Drawings {
   /** Whether `again` would do anything now. */
   mayBeginAgain(conversation: Conversation): boolean
   /**
-   * One new design, from one there is: next, while others are drawn, in the same room. Throws `Refused`: `NO_REDRAWS`, or
-   * `MOCKUP_UNKNOWN` for a `from` that is not kept.
+   * One new design, from one there is: next, while others are drawn, in the same room. Its id, which is in the row's `lost`
+   * when it comes to nothing. Throws `Refused`: `NO_REDRAWS`, or `MOCKUP_UNKNOWN` for a `from` that is not kept.
    */
   redraw(
     conversation: Conversation,
     token: string,
     wish: { from: string; words: string },
-  ): void
+  ): string
   /**
    * Ends it and removes its room; resolves once the platform has said so, and not before. Rejects when it never will: its
    * token is refused, or a restart forgot it. What is drawn stays. It wins over whatever is under way.
@@ -277,14 +277,16 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         .concat(Object.keys(drawing.lost))
         .filter((one) => one.startsWith('redraw-')).length
       if (redrawsLeft(drawing) === 0) throw new Refused('NO_REDRAWS')
+      const redraw = `redraw-${asked + 1}`
       change(id, (its) => {
         its.redraws += 1
-        its.wishes.push({ id: `redraw-${asked + 1}`, from, words })
+        its.wishes.push({ id: redraw, from, words })
       })
       const live = lives.get(id)
       // It is drawn next, in the same room.
       if (live !== undefined && !live.settled && !live.stopped) changed(id)
       else goOn(conversation, token)
+      return redraw
     },
 
     stop(conversation) {

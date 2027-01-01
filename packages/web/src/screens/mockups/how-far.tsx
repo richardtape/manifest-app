@@ -1,19 +1,104 @@
 import type { MockupsView } from '@manifest-app/server/progress'
 import { Button } from '@manifest-app/ui'
+import { useEffect, useRef, useState } from 'react'
 import { words } from '../../words.js'
 import { SupportReference } from '../reference.js'
 import type { Theirs } from '../change/together.js'
 import type { GoingOn } from './going-on.js'
-import { failedWords, howFar, isDrawnOn, isTenMinutes } from './model.js'
+import {
+  drawnSoFar,
+  failedWords,
+  howFar,
+  isDrawnOn,
+  isRedraw,
+  isTenMinutes,
+  isWaiting,
+} from './model.js'
 
 const w = words.mockups
 
-/** One line, said again as it changes: always there, so that a screen reader hears each. */
-export const HowFar = ({ mockups }: { mockups: MockupsView }) => (
-  <p className="body-lead" role="status">
-    {howFar(mockups)}
-  </p>
-)
+/**
+ * One line, said again as it changes: always there, so that a screen reader hears each. `isInBox`: of a redraw it hears in
+ * the box that it was asked for in (`change.tsx`), and not here too.
+ */
+export function HowFar({
+  mockups,
+  gaveUp,
+  isInBox = false,
+}: {
+  mockups: MockupsView
+  gaveUp: boolean
+  isInBox?: boolean
+}) {
+  const line = howFar(mockups, gaveUp)
+  return (
+    <p className="body-lead" role="status">
+      {isInBox && line === w.drawingAgain ? <span aria-hidden="true">{line}</span> : line}
+    </p>
+  )
+}
+
+const MINUTE_MS = 60_000
+const LONG_ENOUGH_MS = 5_000
+
+/** What was said last, and when. */
+interface Spoken {
+  line: string | null
+  at: number
+}
+
+/**
+ * What a screen reader is told of it, and when: the latest, once a minute at most, for it changes every 15 seconds and
+ * there are three. Said, it is taken away: the same words stand in their place for whoever reads the page.
+ * It is the screen's, above both views, so that a visit to one of them starts no minute anew.
+ */
+function useSaidNowAndThen(line: string | null): string {
+  const last = useRef<Spoken>({ line: null, at: -Infinity })
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    if (line === null || line === last.current.line) return
+    const timer = setTimeout(
+      () => {
+        last.current = { line, at: Date.now() }
+        setSaid(line)
+      },
+      Math.max(0, last.current.at + MINUTE_MS - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [line])
+  useEffect(() => {
+    if (said === '') return
+    const timer = setTimeout(() => setSaid(''), LONG_ENOUGH_MS)
+    return () => clearTimeout(timer)
+  }, [said])
+  return said
+}
+
+/**
+ * The pages drawn so far, for a screen reader alone: of the one furthest on. Looked at closely nothing is seen of the three
+ * that are to come, and nothing is said of them.
+ */
+export function PagesSaid({
+  mockups,
+  isDrawn,
+  isCloser,
+}: {
+  mockups: MockupsView
+  /** More are to come, by themselves. */
+  isDrawn: boolean
+  isCloser: boolean
+}) {
+  const furthest = mockups.drawing
+    .filter(({ id }) => mockups.coming.includes(id) && (!isCloser || isRedraw(id)))
+    .toSorted((a, b) => b.ready / b.of - a.ready / a.of)[0]
+  const isSaid = isDrawn && !isWaiting(mockups)
+  const said = useSaidNowAndThen(isSaid ? drawnSoFar(furthest ?? null) : null)
+  return (
+    <p className="visually-hidden" role="status">
+      {said}
+    </p>
+  )
+}
 
 /** None came: why, and its reference. To a colleague, only that none did: the reference is its person's to quote. */
 export function CouldNot({
@@ -91,7 +176,7 @@ export function MockupsLead({
         {isDrawnOn(mockups, gaveUp) ? `${w.whileYouRead} ` : ''}
         {w.next}
       </p>
-      <HowFar mockups={mockups} />
+      <HowFar mockups={mockups} gaveUp={gaveUp} />
       {mockups.designs.length === 0 && isTenMinutes(mockups, gaveUp) ? (
         <p className="body-lead">{w.tenMinutes}</p>
       ) : null}
