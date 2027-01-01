@@ -364,6 +364,43 @@ describe('a redraw', () => {
     expect(has(AGAIN)).toBe(false)
   })
 
+  it('as our server takes it up while their words are still read: told once, by the box', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    await press(CHANGE)
+    await step(s, 'sorting', 'now')
+    const heard: string[] = []
+    const watching = new MutationObserver(() => {
+      const now = told(AGAIN).length > 0
+      if (now && heard.at(-1) !== 'told') heard.push('told')
+      if (!now && heard.at(-1) === 'told') heard.push('not')
+    })
+    const all = { subtree: true, childList: true, characterData: true, attributes: true }
+    watching.observe(document.body, all)
+    // The redraw is in the frame before its step is over.
+    await s.state(coming(), at)
+    expect(told(AGAIN)).toEqual([])
+    await step(s, 'sorting', 'done')
+    watching.disconnect()
+    expect([told(AGAIN), heard]).toEqual([[status()], ['told']])
+  })
+
+  it('the last of two: that there are no more is said once it has come, and not as it is drawn', async () => {
+    const s = stage()
+    await opened(s, coming({ redrawsLeft: 0 }), at)
+    expect([has(AGAIN), has(NO_MORE)]).toEqual([true, false])
+    await s.state(coming({ redrawsLeft: 0, status: 'line' }), at)
+    expect(has(NO_MORE)).toBe(false)
+    // A third, asked meanwhile, is refused by it.
+    const refused = change({ done: { did: false, noneLeft: true } })
+    await s.state(coming({ redrawsLeft: 0, change: refused }), at)
+    expect(times(NO_MORE)).toBe(1)
+    const designs = [...ALL.designs, design('redraw-1')]
+    await s.state({ ...ALL, designs, redrawsLeft: 0, change: change({ done }) }, at)
+    expect([has(AGAIN), times(NO_MORE)]).toEqual([false, 1])
+  })
+
   it('looked at closely, a screen reader hears of its pages too', async () => {
     vi.useFakeTimers()
     const s = stage()

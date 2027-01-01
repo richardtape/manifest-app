@@ -5,7 +5,7 @@ import { words } from '../../words.js'
 import { countOf, LIMITS, tooLong } from '../limits.js'
 import { SupportReference } from '../reference.js'
 import type { Changing } from './changing.js'
-import { drawnSoFar, startsOf, type redrawOf } from './model.js'
+import { drawnSoFar, isRedraw, startsOf, type redrawOf } from './model.js'
 
 const w = words.mockups.change
 
@@ -91,6 +91,8 @@ export function SomethingToChange({
   }
   /** As a wish ends by it, it is heard with what came of that; else it only stands there. */
   const isNoMore = mockups.redrawsLeft === 0
+  /** The last that they may have is not there yet: "choose the closest" is for later. */
+  const isLastToCome = mockups.coming.some(isRedraw)
   const isEndedByIt = isNoMore && changing.done?.noneLeft === true
   return (
     <div className="change">
@@ -129,7 +131,9 @@ export function SomethingToChange({
           />
         </div>
       ) : null}
-      {isNoMore && !isEndedByIt ? <p className="body-lead">{w.noMore}</p> : null}
+      {isNoMore && !isLastToCome && !isEndedByIt ? (
+        <p className="body-lead">{w.noMore}</p>
+      ) : null}
       {notice === undefined ? null : (
         <div role="alert">
           <Card tone={notice.tone}>

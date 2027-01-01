@@ -196,8 +196,13 @@ export function MockupsScreen({
         onPick={pick !== null && isPickThere ? () => showPick(pick.id) : null}
       />
     ) : null
-  /** The box says that one is drawn again, and how long that takes: then nothing else does, to whoever hears the page. */
-  const isInBox = redraw !== null && toChange !== null && !changing.isAtWork
+  /**
+   * The box says that one is drawn again: then the line above does not, to whoever hears the page. Also while the box has
+   * their words still to read: it says so a moment later, and it would be heard twice.
+   */
+  const isInBox = redraw !== null && toChange !== null
+  /** And how long that takes, once it says so. */
+  const isTimeInBox = isInBox && !changing.isAtWork
   return (
     <div className="mockups">
       <h1 className="page-title">{name}</h1>
@@ -257,7 +262,7 @@ export function MockupsScreen({
             {isEarly ? (
               <p className="body-lead">
                 {w.stillDrawing}
-                {isTenMinutes(mockups, gaveUp) && !isInBox ? ` ${w.tenMinutes}` : ''}
+                {isTenMinutes(mockups, gaveUp) && !isTimeInBox ? ` ${w.tenMinutes}` : ''}
               </p>
             ) : null}
           </div>

@@ -321,7 +321,7 @@ export function registerPlan(
 
   /** At the mock-ups, what they ask for is read first. */
   const firstOf = (conversation: Conversation): StepKey =>
-    wishes.isToSort(conversation) ? 'sorting' : 'reading'
+    wishes.isToWrite(conversation) ? 'reading' : 'sorting'
 
   /** The plans waiting for our models, each with its next try: in memory, as our tokens are. */
   type Wait = {

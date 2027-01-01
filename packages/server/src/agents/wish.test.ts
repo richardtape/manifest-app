@@ -52,6 +52,12 @@ describe('what the model is told', () => {
     )
   })
 
+  it('that what the plan says already is asked of the pages, where a page should show it', () => {
+    expect(WISH_PROMPT).toContain(
+      'Words that ask for what the plan says already, and that a page should show, but does not, go here too.',
+    )
+  })
+
   it('that looks are always drawn, and that "redraw" is of what the app does alone', () => {
     const said = WISH_PROMPT.split('\n').find((one) => one.startsWith('In "redraw"'))!
     expect(said).toMatch(/^In "redraw", speak only of what is in "does"/)

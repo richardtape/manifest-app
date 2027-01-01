@@ -78,6 +78,41 @@ export function undrawnOf(
   return its.at(-1) ?? null
 }
 
+/**
+ * THE SAME WISH, SENT AGAIN: how it was sorted, when all that it lacks is its drawing; else null. Its part of the plan was
+ * saved then, and a plan that is corrected by it a second time would say it twice: "one more item each" made two more.
+ */
+export function sortedAlready(
+  store: Pick<Store, 'listMessages' | 'latestPlan'>,
+  drawing: Pick<Drawing, 'conversationId' | 'lost'>,
+  { from, words }: { from: string; words: string },
+): Wish | null {
+  const { conversationId } = drawing
+  const version = store.latestPlan(conversationId)?.version ?? 0
+  const undrawn = undrawnOf(store, drawing)?.id
+  let isIt = false
+  let sorted: Wish | null = null
+  /** The plan that it corrects; null when it corrects none. */
+  let after: number | null = null
+  let already: Wish | null = null
+  for (const said of saidIn(store, conversationId))
+    if (said.kind === 'wish') {
+      isIt = said.from === from && said.words === words
+      sorted = null
+      after = null
+    } else if (said.kind === 'wish-sorted') sorted = said.sorted
+    else if (said.kind === 'correction') after = said.after
+    else if (said.kind === 'wish-done') {
+      if (isIt && said.redraw != null && said.redraw === undrawn) already = sorted
+      isIt = false
+    }
+  // The last of them, cut off after the plan was saved.
+  if (isIt && after !== null && version > after) already = sorted
+  // Or one sent again like this already, that failed before it was asked to be drawn.
+  if (isIt && sorted !== null && sorted.does === null) already = sorted
+  return already === null ? null : { ...already, does: null }
+}
+
 /** How the correction last made on the plan's page was sorted; null when it was not. */
 function sortedSince(store: Store, conversationId: string): Wish | null {
   let sorted: Wish | null = null
@@ -180,6 +215,10 @@ export function createWishes(
     /** Whether their words at the mock-ups are still to be sorted. */
     isToSort: ({ id, state }: Conversation): boolean =>
       state === 'choosing' && askedOf(store, id)?.sorted === null,
+
+    /** Whether what is left of it is for the planner: then that is what it begins with. */
+    isToWrite: ({ id, state }: Conversation): boolean =>
+      state !== 'choosing' || (askedOf(store, id)?.sorted?.does ?? null) !== null,
 
     /** What they ask for, sorted once; null when there is nothing to sort. `correction`: the plan page's, if one waits. */
     async sorted(

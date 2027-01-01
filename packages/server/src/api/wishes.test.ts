@@ -413,6 +413,88 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     expect(undrawn(s)).toBeNull()
   })
 
+  /** Its first redraw comes to nothing. */
+  const lostOnce: Script = (on, n, orders) =>
+    orders.from?.id === 'redraw-1'
+      ? on.lost('redraw-1', 'it was the same')
+      : each(on, n, orders)
+  it('sent again as it was: one is drawn, and the plan is not corrected a second time', async () => {
+    const more = { ...PLAN, studentsSee: 'One more item each.' }
+    const s = await choosing(
+      {
+        wish: [WHO, WHO],
+        plan: [more, { ...PLAN, studentsSee: 'Two more items each.' }],
+      },
+      { script: lostOnce },
+    )
+    const words = 'students see who has it, one more item each'
+    await s.wish(words, { from: 'two' })
+    await vi.waitFor(() => expect(undrawn(s)).not.toBeNull(), LANDS)
+    await over(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan']])
+    s.frames.length = 0
+    await s.wish(words, { from: 'two', version: 2 })
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-2'), LANDS)
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan']])
+    expect(s.draws.at(-1)!.from).toMatchObject({ from: 'two', id: 'redraw-2', words })
+    expect(change(s)!.done).toEqual({ did: true, noneLeft: false })
+    // Nothing is read of how apps are built: no plan is written.
+    expect(steps(s)).toEqual(['sorting: now', 'sorting: done'])
+  })
+
+  it.each([
+    ['in other words', { words: 'students see who has it now' }],
+    ['of another mock-up', { from: 'three' }],
+  ])('sent again %s: it is another, and sorted anew', async (_, other) => {
+    const s = await choosing(
+      {
+        wish: [WHO, { ...NONE, looks: 'see who has it', redraw: false }],
+        plan: [CORRECTED],
+      },
+      { script: lostOnce },
+    )
+    await s.wish('students see who has it', { from: 'two' })
+    await vi.waitFor(() => expect(undrawn(s)).not.toBeNull(), LANDS)
+    await over(s)
+    await s.post('mockups/change', {
+      ...{ version: 2, from: 'two', words: 'students see who has it', ...other },
+    })
+    await seenTo(s)
+    expect(s.asks).toEqual(['wish', 'plan', 'wish'])
+  })
+
+  it('sent again, and that fails before it is drawn: the next is no second correction either', async () => {
+    const month = { monthlyUsd: 50, remainingUsd: 40, resetsAt: null }
+    const s = await choosing(
+      { wish: [WHO], plan: [CORRECTED] },
+      { script: lostOnce, budget: () => ({ ...month }) },
+    )
+    const again = () => s.wish('students see who has it', { version: 2 })
+    await s.wish('students see who has it')
+    await vi.waitFor(() => expect(undrawn(s)).not.toBeNull(), LANDS)
+    await over(s)
+    month.remainingUsd = 0
+    await again()
+    await over(s)
+    expect(refusals(s)).toEqual(['MODEL_BUDGET_EXHAUSTED'])
+    month.remainingUsd = 40
+    await again()
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan']])
+  })
+
+  it('one that was drawn, asked for once more, is asked of the plan too', async () => {
+    const more = { ...PLAN, studentsSee: 'Two more items each.' }
+    const s = await choosing({ wish: [WHO, WHO], plan: [CORRECTED, more] })
+    await s.wish('students see who has it')
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-1'), LANDS)
+    await seenTo(s)
+    await s.wish('students see who has it', { version: 2 })
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([3, ['wish', 'plan', 'wish', 'plan']])
+  })
+
   it('the first of two, lost after they asked for the second: told all the same', async () => {
     const [first, second] = [held<void>(), held<void>()]
     const s = await choosing(

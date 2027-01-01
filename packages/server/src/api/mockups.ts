@@ -9,7 +9,7 @@ import { guard } from './guard.js'
 import { planOf, type Said } from './intake-state.js'
 import type { Planning } from './plan.js'
 import { mayAct, mayRead, reachable } from './sharing.js'
-import { wishIn } from './wishes.js'
+import { sortedAlready, wishIn } from './wishes.js'
 import type { Work } from './work.js'
 
 /**
@@ -119,8 +119,12 @@ export function registerMockups(
         return refuse(reply, 409, 'MOCKUP_UNKNOWN')
       const token = tokens.get(id)
       if (token === undefined) return refuse(reply, 409, 'TOKEN_MISSING')
-      const known = Object.keys(store.drawing(id)?.lost ?? {})
+      const drawing = store.drawing(id)!
+      const sorted = sortedAlready(store, drawing, { from, words })
+      const known = Object.keys(drawing.lost)
       store.addMessage(id, 'person', { kind: 'wish', words, from, known } satisfies Said)
+      if (sorted !== null)
+        store.addMessage(id, 'we', { kind: 'wish-sorted', sorted } satisfies Said)
       planning.changing(conversation, token)
       return reply.code(202).send()
     },
