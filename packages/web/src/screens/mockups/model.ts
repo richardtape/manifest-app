@@ -80,6 +80,10 @@ export const restWaitsFor = (mockups: MockupsView, gaveUp: boolean): string | nu
     ? waitsFor(mockups)
     : null
 
+/** None came, and to try again may bring some. */
+export const mayTryAgain = (mockups: MockupsView | null) =>
+  mockups?.failure?.isFinal !== true
+
 /** Why there is none: a spent month as the plan says it, or that we could not. */
 export function failedWords(
   mockups: MockupsView | null,

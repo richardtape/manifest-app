@@ -180,7 +180,7 @@ export const WaysOn = ({
   onWithout,
 }: {
   goingOn: GoingOn
-  /** False while something else on the page has a [Try again], which means another thing. */
+  /** False while something else on the page has a [Try again], which means another thing; and where it would be in vain. */
   isAgain: boolean
   disabled: boolean
   onWithout: () => void

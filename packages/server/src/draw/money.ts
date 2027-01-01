@@ -19,19 +19,27 @@ export const MOST_REDRAWS = 2
 /** Those that came to nothing among them: an id of ours ends in one digit (draw/kit.ts). */
 const MOST_IDS = 9
 
-/** What is left of the 8. `unsaid`: what a session counts as, whose spend the platform has not said. */
-const leftOf = (
+/** What is left to draw with, of the 8. `unsaid`: what a session counts as, whose spend the platform has not said. */
+const moneyLeft = (
   { agentSessions, caps }: Drawing,
   unsaid: (id: string) => number = (id) => caps[id] ?? DRAWING_MOST_USD,
 ) =>
   DRAWING_MOST_USD -
   Object.entries(agentSessions).reduce((all, [id, usd]) => all + (usd ?? unsaid(id)), 0)
 /** The most that may be left, once all is said. */
-const mayBeLeft = (drawing: Drawing) => leftOf(drawing, () => 0)
+const mayBeLeft = (drawing: Drawing) => moneyLeft(drawing, () => 0)
+/** All of it is known to be spent: nothing more is drawn for this app. */
+const isAllSpent = (drawing: Drawing) => mayBeLeft(drawing) < LEAST_USD
+
+/** No session of theirs offers a model that pi may use. */
+const NO_MODEL = 'DRAW_MODEL_NONE'
+/** Whether a drawing that failed would only fail again. */
+export const isFinal = (drawing: Drawing): boolean =>
+  drawing.failure !== null && (drawing.failure.code === NO_MODEL || isAllSpent(drawing))
 
 /** How many redraws they may ask for still: none once the money for them is known to be spent. */
 export function redrawsLeft(drawing: Drawing): number {
-  if (mayBeLeft(drawing) < LEAST_USD) return 0
+  if (isAllSpent(drawing)) return 0
   const { redraws, lost } = drawing
   const asked =
     redraws + Object.keys(lost).filter((id) => id.startsWith('redraw-')).length
@@ -196,8 +204,8 @@ export function drawingMoney(deps: DrawDeps, waits: Waits) {
       const drawing = store.drawing(live.id)
       // Its app was deleted meanwhile.
       if (drawing === undefined) return { none: 'app' }
-      if (mayBeLeft(drawing) < LEAST_USD) return { none: 'app' }
-      const capUsd = leftOf(drawing)
+      if (isAllSpent(drawing)) return { none: 'app' }
+      const capUsd = moneyLeft(drawing)
       if (capUsd < LEAST_USD) throw unread ?? new SpendUnsaid()
 
       const { remainingUsd, ...allowance } = await sessions.budget(live.token)
@@ -221,7 +229,7 @@ export function drawingMoney(deps: DrawDeps, waits: Waits) {
       }
       if (!deps.isOurs(started.baseUrl)) throw new Refused('MODEL_GATEWAY_REFUSED')
       const model = deps.modelOf(live.conversation.personId, started.models)
-      if (model === undefined) throw new Refused('DRAW_MODEL_NONE')
+      if (model === undefined) throw new Refused(NO_MODEL)
       live.session.model = model
       return null
     },

@@ -54,8 +54,11 @@ export interface MockupsView {
   corrected: { asks: { id: string; ask: string }[] } | null
   /** The one that we would pick, while it is ready or to come. `why` is a sentence to them. */
   pick: { id: string; why: string } | null
-  /** For `failed`: the reference they may quote; and of a spent month, whose allowance it is and when it comes back. */
-  failure: { reference: string; allowance: Allowance | null } | null
+  /**
+   * For `failed`: the reference they may quote; and of a spent month, whose allowance it is and when it comes back.
+   * `isFinal`: to try again would come to the same, so nobody is asked to.
+   */
+  failure: { reference: string; allowance: Allowance | null; isFinal?: true } | null
 }
 
 export interface MockupPage {

@@ -1,6 +1,6 @@
 import type { Drawings } from '../draw/drawings.js'
 import { comingOf } from '../draw/left.js'
-import { redrawsLeft } from '../draw/money.js'
+import { isFinal, redrawsLeft } from '../draw/money.js'
 import type { Conversation, Store } from '../store/db.js'
 import { keptAnswers, yesVersion } from './agreement.js'
 import { planOf } from './intake-state.js'
@@ -73,6 +73,9 @@ export function mockupsOf(
     failure:
       failure === null
         ? null
-        : { reference: failure.reference, allowance: failure.allowance },
+        : {
+            ...{ reference: failure.reference, allowance: failure.allowance },
+            ...(isFinal(drawing) ? { isFinal: true as const } : {}),
+          },
   }
 }

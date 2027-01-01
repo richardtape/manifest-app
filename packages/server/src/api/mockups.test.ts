@@ -165,6 +165,23 @@ describe('what the page is sent', () => {
     s.change((its) => void (its.failure = { code: 'X', reference, allowance }))
     expect(s.sent().mockups!.failure).toEqual({ reference, allowance })
   })
+
+  it('none to be had, and trying again cannot change that: it says so, and never why', async () => {
+    const s = await planned({ script: (on) => on.lost('one', 'w') }, 0)
+    await vi.waitFor(() => expect(s.row().status).toBe('failed'))
+    const failure = { code: 'DRAW_MODEL_NONE', reference: 'AAAA-AAAA', allowance: null }
+    s.change((its) => void (its.failure = failure))
+    const final = { reference: 'AAAA-AAAA', allowance: null, isFinal: true }
+    expect(s.sent().mockups!.failure).toEqual(final)
+    // All of the money for them, by whatever it ended.
+    s.change((its) => {
+      its.failure = { ...failure, code: 'NOTHING_DRAWN' }
+      its.agentSessions = { a: 7.9 }
+    })
+    expect(s.sent().mockups!.failure).toEqual(final)
+    s.change((its) => void (its.agentSessions = { a: 7 }))
+    expect(s.sent().mockups!.failure).not.toHaveProperty('isFinal')
+  })
 })
 
 describe('yes to the plan: on to the mock-ups', () => {

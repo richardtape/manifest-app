@@ -29,6 +29,7 @@ import {
   isDrawing,
   redrawOf,
   restWaitsFor,
+  mayTryAgain,
   standingOf,
 } from './model.js'
 import { usePages } from './pages.js'
@@ -370,7 +371,7 @@ export function MockupsScreen({
             <div className="plan__actions">
               <WaysOn
                 goingOn={drawn.goingOn}
-                isAgain={!isNoticeAgain}
+                isAgain={!isNoticeAgain && mayTryAgain(mockups)}
                 disabled={isOff}
                 onWithout={() => goOnWith(null)}
               />

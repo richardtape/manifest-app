@@ -219,6 +219,31 @@ describe('when none could be drawn', () => {
     },
   )
 
+  it.each(['plan-ready', 'choosing'] as const)(
+    'at %s, and trying again cannot change it: no Try again, and the build without them is there, also once that was not saved',
+    async (state) => {
+      const s = stage()
+      const failure = { reference: 'ABCD-1234', allowance: null, isFinal: true as const }
+      await opened(s, { ...failed, failure }, { state })
+      const agains = () => buttons().filter((one) => one === 'Try again').length
+      expect([has(COULDNT), has('ABCD-1234')]).toEqual([true, true])
+      expect([agains(), button(WITHOUT) !== null]).toEqual([0, true])
+      await press(WITHOUT)
+      // The first [Try again] is the save's own. Of the drawing there is none after it either.
+      for (const left of [1, 0]) {
+        await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+        await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+        await s.say({
+          ...{ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0001' },
+        })
+        expect([agains(), button(WITHOUT) !== null]).toEqual([left, true])
+      }
+      await press(WITHOUT)
+      expect(s.called('resumeMockups')).toEqual([])
+      expect(s.called('skipMockups')).toHaveLength(2)
+    },
+  )
+
   it('the month is spent: whose allowance, and when it comes back, as the plan says it', async () => {
     const s = stage()
     const allowance = { monthlyUsd: 50, resetsAt: '2027-01-01T00:00:00Z' }

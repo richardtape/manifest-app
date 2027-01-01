@@ -27,7 +27,7 @@ import {
   useDrawnAgain,
   WaysOn,
 } from '../mockups/how-far.js'
-import { standingOf } from '../mockups/model.js'
+import { mayTryAgain, standingOf } from '../mockups/model.js'
 import { SupportReference } from '../reference.js'
 import { AlteredLines } from './altered.js'
 import { WholePlan } from './detail.js'
@@ -591,7 +591,7 @@ export function PlanScreen({
               ) : standing === 'failed' ? (
                 <WaysOn
                   goingOn={drawn.goingOn}
-                  isAgain={!isNoticeAgain}
+                  isAgain={!isNoticeAgain && mayTryAgain(mockups)}
                   disabled={isTooLong}
                   onWithout={withoutThem}
                 />
