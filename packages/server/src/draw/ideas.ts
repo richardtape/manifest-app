@@ -72,13 +72,31 @@ const THE_THREE = 'the designs are "one", "two" and "three", each once'
  */
 const UNSEEN =
   /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1d159}]/u
-/** The one honest use of such a sign: after an emoji, for whether it has its colours. */
-const EMOJI_AS = /(?<=\p{Emoji})[\ufe0e\ufe0f]/gu
+/** Whose letters are written otherwise without one between them, as in Persian, Hindi, Malayalam and Sinhala. */
+const JOINS = [
+  ...['Arabic', 'Syriac', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya'],
+  ...['Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Khmer', 'Myanmar'],
+]
+  .map((script) => `\\p{scx=${script}}`)
+  .join('')
+/**
+ * The honest uses of such a sign: after an emoji, for whether it has its colours; between two letters or marks of a
+ * script that joins them by it; and between two emoji that are seen as one.
+ */
+const HONEST = new RegExp(
+  [
+    '(?<=\\p{Emoji})[\\ufe0e\\ufe0f]',
+    `(?<=[\\p{L}\\p{M}])(?<=[${JOINS}])[\\u200c\\u200d](?=[\\p{L}\\p{M}])(?=[${JOINS}])`,
+    '(?<=\\p{Extended_Pictographic}(?:\\ufe0f|\\p{Emoji_Modifier})?)\\u200d(?=\\p{Extended_Pictographic})',
+  ].join('|'),
+  'gu',
+)
+const LINE_END = /[\n\v\f\r\u0085\u2028\u2029]/
 const A_WORD = /[\p{L}\p{N}]/u
 
 /** Two names that a person would take for one are the same here. */
 const plain = (name: string) =>
-  name.normalize('NFKC').replace(EMOJI_AS, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  name.normalize('NFKC').replace(HONEST, '').trim().replace(/\s+/g, ' ').toLowerCase()
 const TAKEN = 'name: another design has it already'
 
 /**
@@ -87,7 +105,9 @@ const TAKEN = 'name: another design has it already'
  */
 function readRefused(said: string, most: number): string | null {
   if (said.length > most) return `say it in fewer words: at most ${most} characters`
-  if (UNSEEN.test(said.replace(EMOJI_AS, ''))) return 'say it in one line of plain text'
+  if (LINE_END.test(said)) return 'say it in one line of plain text'
+  if (UNSEEN.test(said.replace(HONEST, '')))
+    return 'there is a sign in it that nobody can see: take it out'
   if (!A_WORD.test(said)) return 'it is empty: say it in words'
   if (modelOrLevelNamed(said)) return "never a model's name, or a level of data"
   return wordsRefused(said)

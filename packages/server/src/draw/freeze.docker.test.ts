@@ -293,6 +293,30 @@ describe('a page that would stop the others', () => {
     60_000,
   )
 
+  it('because it is not there: nothing is frozen of it, and the next is', () => {
+    older('gone')
+    const { status, its } = freeze('odd', 'gone.html', 'plain.html')
+    for (const one of its.slice(0, 2))
+      expect(one.said[0]).toBe('not frozen: the page itself answers 404')
+    expect(its.slice(2)).toMatchObject(BOTH)
+    expect(left('gone')).toEqual([])
+    expect(status).toBe(1)
+  }, 60_000)
+
+  it('because its name is no name of a file: nothing is touched by it', () => {
+    put('/workspace/other/plain.html', PLAIN)
+    put('/workspace/other/plain.phone.html', 'theirs')
+    const names = ['../other/plain.html', '/workspace/other/plain.html', '..', 'plain']
+    const { status, its } = freeze('odd', ...names, 'plain.html')
+    const said = ['not frozen: name a page by its file alone, such as front.html']
+    expect(its.slice(0, 8)).toEqual(
+      names.flatMap((page) => ['laptop', 'phone'].map((size) => ({ page, size, said }))),
+    )
+    expect(its.slice(8)).toMatchObject(BOTH)
+    expect(get('other/plain.phone.html').toString()).toBe('theirs')
+    expect(status).toBe(1)
+  }, 60_000)
+
   it('because one of its styles is in no language of styles', () => {
     const odd = '<style type="text/x">p { color: red }</style>'
     put('/workspace/odd/style.html', PLAIN.replace('<body>', `<body>${odd}`))

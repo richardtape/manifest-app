@@ -194,6 +194,32 @@ describe('is refused', () => {
     },
   )
 
+  it.each([
+    ['between Latin letters', 'Gear\u200cby date'],
+    ['at a word’s end', 'می\u200c شود'],
+    ['at a word’s beginning', '\u200cمی'],
+    ['twice', 'می\u200c\u200cشود'],
+    ['between a letter that uses it and one that does not', 'می\u200cb'],
+    ['between digits', '۱\u200c۲'],
+    ['after an emoji alone', 'Gear 🎥\u200d'],
+    ['between an emoji and a letter', '🎥\u200dGear'],
+    ['of the other kind, between two emoji', '👩\u200c👧'],
+  ])('a joiner with no work to do: %s', (_, words) => {
+    for (const [at, set] of PLACES)
+      expect(refused(some((file) => void set(file, words))), at).toBe(
+        `${at}: there is a sign in it that nobody can see: take it out`,
+      )
+  })
+
+  it('says which it is: another line, or a sign that cannot be seen', () => {
+    const why = (words: string) =>
+      refused(some((file) => void (file.designs[0]!['say'] = words)))
+    for (const words of ['Two\nlines', 'Two\rlines', 'Two\u2028lines'])
+      expect(why(words)).toBe('design 1, say: say it in one line of plain text')
+    for (const words of ['Gear\u200bby date', 'Ge\u00adar', 'Back\u202ewards', 'A\tb'])
+      expect(why(words)).toMatch(/a sign in it that nobody can see/)
+  })
+
   it('by its length before its words are looked at, so a long one costs us nothing', () => {
     const long = 'a.'.repeat(30_000)
     for (const [at, set] of PLACES) {
@@ -236,6 +262,9 @@ describe('is refused', () => {
       'हिन्दी',
     ],
     ...['Gear ☀\ufe0f by date', 'Top 1\ufe0f\u20e3', 'Gear 🎥', '24 hours'],
+    // Persian, Sinhala, Malayalam and Hindi, which cannot be written without one.
+    ...['می\u200cشود', 'ශ\u0dca\u200dරී', 'ന\u0d4d\u200dറെ', 'क\u094d\u200dष'],
+    ...['By 🧑🏽\u200d🎓', 'For 🏳\ufe0f\u200d🌈', 'A 👩\u200d👩\u200d👧 page'],
   ])('and takes what is honest: %s', (words) => {
     for (const [at, set] of PLACES)
       expect(ideasIn(some((file) => void set(file, words))), at).not.toHaveProperty(
@@ -249,6 +278,14 @@ describe('is refused', () => {
   ])('two designs of one name, however it is written: %j', (name) => {
     expect(now('booking').designs[1]!['name']).toBe('Equipment Wall')
     const text = some((file) => void (file.designs[2]!['name'] = name))
+    expect(refused(text)).toBe('design 3, name: another design has it already')
+  })
+
+  it('two names that differ only by a joiner are one', () => {
+    const text = some((file) => {
+      file.designs[1]!['name'] = 'می\u200cشود'
+      file.designs[2]!['name'] = 'میشود'
+    })
     expect(refused(text)).toBe('design 3, name: another design has it already')
   })
 

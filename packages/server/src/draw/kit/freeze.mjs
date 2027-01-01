@@ -107,7 +107,10 @@ async function freeze(page, [as, width, height], trouble) {
   const tab = await browser.newPage({ viewport: { width, height } })
   tab.on('pageerror', (e) => trouble.add(String(e).slice(0, 200)))
   tab.on('requestfailed', (r) => trouble.add('not loaded: ' + r.url().slice(0, 150)))
+  let answered = 0
   tab.on('response', (r) => {
+    if (r.request().isNavigationRequest() && r.frame() === tab.mainFrame())
+      answered = r.status()
     if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
       trouble.add(`${r.status()}: ${r.url().slice(0, 150)}`)
   })
@@ -116,7 +119,12 @@ async function freeze(page, [as, width, height], trouble) {
     javaScriptEnabled: false,
   })
   await tab.addInitScript(remember)
-  await tab.goto(from + page, { waitUntil: 'networkidle' })
+  const going = tab.goto(from + page, { waitUntil: 'networkidle' })
+  await going.catch((e) => {
+    if (answered < 400) throw e
+  })
+  // What a browser shows in the place of a page that is not there is no page of theirs.
+  if (answered >= 400) throw `the page itself answers ${answered}`
   await tab.evaluate(() => document.fonts.ready.then(() => {}))
   await tab.waitForTimeout(600)
   const { page: html, lost } = await tab.evaluate(frozen, CSP)
@@ -158,6 +166,10 @@ async function inTime(page, size) {
   }
 }
 
+/** A page by its file alone: another path would be frozen, and its older files removed, in somebody else's folder. */
+const isName = (page) => /^\w[\w.-]*\.html$/.test(page)
+const NO_NAME = 'not frozen: name a page by its file alone, such as front.html'
+
 const until = performance.now() + ALL_MS
 const [dir, ...pages] = process.argv.slice(2)
 const asked = path.resolve(dir)
@@ -195,10 +207,12 @@ const server = http
 await new Promise((done) => server.once('listening', done))
 const from = `http://127.0.0.1:${server.address().port}/${path.relative(above, root)}/`
 // All of them first, whatever then becomes of this.
-for (const page of pages) for (const [as] of SIZES) remove(page, as)
+for (const page of pages.filter(isName)) for (const [as] of SIZES) remove(page, as)
 for (const page of pages)
   for (const size of SIZES) {
-    const its = await inTime(page, size)
+    const its = isName(page)
+      ? await inTime(page, size)
+      : { page, size: size[0], said: [NO_NAME] }
     console.log(JSON.stringify(its))
     if (its.said.length > 0) process.exitCode = 1
   }
