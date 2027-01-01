@@ -151,6 +151,8 @@ export interface Drawn { id: string; design: Omit<DesignIs, 'id'>; is: PageIs[];
 export interface DrawOrders {
   work: string; model: string; key: string; baseUrl: string; rooms: Rooms
   brief: string
+  /** The version of `ubc-web-components` in the app's own package.json. *(Added while building.)* */
+  components: string
   /** From before a restart: what need not be done again. */
   ideas: Ideas | null; sessions: Record<string, string>; done: string[]
   from?: { designs: Drawn[]; from: string; id: string; words: string }   // a redraw: every design is put in its room, for their words may speak of another
