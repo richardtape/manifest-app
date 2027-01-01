@@ -5,6 +5,8 @@ import { modelOrLevelNamed, wordsRefused } from '../build/checks/words.js'
  * WHAT pi ANSWERS BEFORE IT DRAWS (kit/ideas.md): the pages, the same in all three designs, and the three. It is a
  * stranger's file. We take only what we have a use for, and where we refuse it the reason is ours alone: it says
  * which part, by its place, and never a word of what it read, so it may be given to pi or kept in a record.
+ *
+ * A design drawn again (kit/redraw.md) says the same of itself, in a file of its own, and is held to the same.
  */
 
 /** Its file's name, without `.html`: `welcome`, `front`, and one for each kind of person. PAGE_KEY holds it. */
@@ -32,6 +34,11 @@ export interface Ideas {
   designs: DesignIs[]
   pick: { id: DesignIs['id']; why: string }
 }
+/** A design drawn again: its id is ours to give, and its pages are its own, for what the app does may have changed. */
+export interface Redrawn {
+  design: Omit<DesignIs, 'id'>
+  pages: PageIs[]
+}
 
 /** The longest file we read. The trial's were under 6,000 characters. */
 export const IDEAS_MOST = 64 * 1024
@@ -40,15 +47,20 @@ export const SAY_MOST = 140
 /** A name, a page's title, and whom it is for: a few words each. */
 const NAME_MOST = 60
 
-const Said = z.object({
+const PAGES = {
   signsIn: z.boolean(),
   pages: z.array(z.object({ file: z.string(), title: z.string(), for: z.string() })),
-  designs: z.array(
-    z.object({
-      ...{ id: z.string(), name: z.string(), say: z.string() },
-      ...{ organised: z.string(), look: z.string() },
-    }),
-  ),
+}
+const DESIGN = {
+  name: z.string(),
+  say: z.string(),
+  organised: z.string(),
+  look: z.string(),
+}
+const SaidAgain = z.object({ ...PAGES, ...DESIGN })
+const Said = z.object({
+  ...PAGES,
+  designs: z.array(z.object({ id: z.string(), ...DESIGN })),
   pick: z.object({ id: z.string(), why: z.string() }),
 })
 
@@ -78,40 +90,76 @@ function read(where: string, words: string, most: number): string {
   return why === null ? said : refuse(`${where}: ${why}`)
 }
 
-export function ideasIn(text: string): Ideas | { refused: string } {
+/** What it makes of a file, or our word for why not. */
+function orRefused<Its>(its: () => Its): Its | { refused: string } {
   try {
-    return ideasOf(text)
+    return its()
   } catch (error) {
     if (error instanceof Refused) return { refused: error.message }
     throw error
   }
 }
 
-function ideasOf(text: string): Ideas {
-  if (text.length > IDEAS_MOST) refuse('ideas.json is too long')
+/** What is in a file of pi's, in the form we asked for. `named`: the file, as pi knows it. */
+function formOf<Form>(named: string, form: z.ZodType<Form>, text: string): Form {
+  if (text.length > IDEAS_MOST) refuse(`${named} is too long`)
   let file: unknown
   try {
     file = JSON.parse(text)
   } catch {
-    refuse('ideas.json is not JSON')
+    refuse(`${named} is not JSON`)
   }
-  const answer = Said.safeParse(file)
-  if (!answer.success) {
-    // The path has our own names in it, and numbers: what it has besides is never looked at.
-    const at = answer.error.issues[0]?.path.join('.') ?? ''
-    return refuse(`ideas.json has not the form we asked for${at === '' ? '' : `: ${at}`}`)
-  }
-  const { signsIn, pages, designs, pick } = answer.data
-  return {
-    signsIn,
-    pages: pagesOf(pages, signsIn),
-    designs: designsOf(designs),
-    pick: {
-      id: DESIGNS.find((id) => id === pick.id) ?? refuse(`pick: ${THE_THREE}`),
-      why: read('pick, why', pick.why, SAY_MOST),
-    },
-  }
+  const answer = form.safeParse(file)
+  if (answer.success) return answer.data
+  // The path has our own names in it, and numbers: what it has besides is never looked at.
+  const at = answer.error.issues[0]?.path.join('.') ?? ''
+  return refuse(`${named} has not the form we asked for${at === '' ? '' : `: ${at}`}`)
 }
+
+export const ideasIn = (text: string): Ideas | { refused: string } =>
+  orRefused(() => {
+    const { signsIn, pages, designs, pick } = formOf('ideas.json', Said, text)
+    return {
+      signsIn,
+      pages: pagesOf(pages, signsIn),
+      designs: designsOf(designs),
+      pick: {
+        id: DESIGNS.find((id) => id === pick.id) ?? refuse(`pick: ${THE_THREE}`),
+        why: read('pick, why', pick.why, SAY_MOST),
+      },
+    }
+  })
+
+/** `names`: of every design there is, the one it began from too. They stand side by side, so no two are alike. */
+export const redrawnIn = (text: string, names: string[]): Redrawn | { refused: string } =>
+  orRefused(() => {
+    const { signsIn, pages, ...said } = formOf('design.json', SaidAgain, text)
+    const design = designOf('', said)
+    const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+    if (names.some((name) => plain(name) === plain(design.name)))
+      refuse('name: another design has it already')
+    return { design, pages: pagesOf(pages, signsIn) }
+  })
+
+/** A design's own `design.json`, as `redrawnIn` reads it: for a room where another is drawn from it. */
+export const designFile = (
+  { name, say, organised, look }: Redrawn['design'],
+  pages: PageIs[],
+): string =>
+  JSON.stringify(
+    {
+      ...{ name, say },
+      signsIn: pages.some(({ key }) => key === 'welcome'),
+      pages: pages.map(({ key, title, who }) => ({
+        file: `${key}.html`,
+        title,
+        for: who,
+      })),
+      ...{ organised, look },
+    },
+    null,
+    1,
+  )
 
 function pagesOf(pages: z.infer<typeof Said>['pages'], signsIn: boolean): PageIs[] {
   const [fewest, most] = signsIn ? [3, 7] : [2, 6]
@@ -142,18 +190,21 @@ function pagesOf(pages: z.infer<typeof Said>['pages'], signsIn: boolean): PageIs
   return its
 }
 
+/** `at`: where it stands in its file, as a reason begins. */
+const designOf = (
+  at: string,
+  { name, say, organised, look }: Redrawn['design'],
+): Redrawn['design'] => ({
+  name: read(`${at}name`, name, NAME_MOST),
+  say: read(`${at}say`, say, SAY_MOST),
+  organised,
+  look,
+})
+
 function designsOf(designs: z.infer<typeof Said>['designs']): DesignIs[] {
   if (designs.length !== DESIGNS.length) refuse(THE_THREE)
   return DESIGNS.map((id) => {
     const n = designs.findIndex((design) => design.id === id)
-    const { name, say, organised, look } = designs[n] ?? refuse(THE_THREE)
-    const at = `design ${n + 1}`
-    return {
-      id,
-      name: read(`${at}, name`, name, NAME_MOST),
-      say: read(`${at}, say`, say, SAY_MOST),
-      organised,
-      look,
-    }
+    return { id, ...designOf(`design ${n + 1}, `, designs[n] ?? refuse(THE_THREE)) }
   })
 }

@@ -222,14 +222,18 @@ describe('what nobody can scroll to', () => {
       <div id="cut" style="overflow:hidden;height:30px"><p>Seen</p><p>Not seen</p></div>
       <div id="clipped" style="overflow:clip;width:120px;${LINE}"><span>${LONG}</span></div>
       <textarea style="height:40px;width:90px">${LONG}</textarea>
-      <my-list><template shadowrootmode="open"><div id="in" style="overflow:hidden;height:24px"><slot></slot></div></template><p>First</p><p>Second</p></my-list>`)
+      <my-list><template shadowrootmode="open"><div id="in" style="overflow:hidden;height:24px"><slot></slot></div></template><p>First</p><p>Second</p></my-list>
+      <my-note><template shadowrootmode="open"><div style="overflow:hidden;height:24px">Its own<br>Its end</div></template></my-note>
+      <select size="2"><option>One</option><option>Two</option><option>Three</option><option>Four</option></select>`)
     expect(its).toEqual([
       expect.stringMatching(/^div#row scrolls, .*: \d+px to the side is never seen$/),
       expect.stringMatching(/^div\.list\.long scrolls, .*: 36px below is never seen$/),
       expect.stringMatching(/^textarea scrolls, /),
+      expect.stringMatching(/^select scrolls, /),
       expect.stringMatching(/^div#cut cuts off words: up to 1\dpx of it, as "Not seen"$/),
       expect.stringMatching(/^div#clipped cuts off words: .*"Camera one/),
       expect.stringMatching(/^my-list > div#in cuts off words: .*"Second"$/),
+      expect.stringMatching(/^my-note > div cuts off words: .*"Its end"$/),
     ])
   }, 60_000)
 
@@ -287,6 +291,7 @@ describe('what nobody can scroll to', () => {
       <div style="overflow:hidden;height:30px"><p class="in">Comes in</p></div>
       <div style="overflow:hidden;height:30px"><div style="position:absolute;top:900px">Not cut: placed by the page</div></div>
       <div style="overflow:auto;height:30px">Fits</div>
+      <div style="position:fixed;top:100%;left:0"><p>A sheet, shut</p><p>Its end</p></div>
       <select><option>One</option><option>Two</option></select>
       <p style="margin-top:1500px">The end of the page</p>`,
         `@keyframes on{to{transform:translateX(-50%)}}.on{animation:on 20s linear infinite}

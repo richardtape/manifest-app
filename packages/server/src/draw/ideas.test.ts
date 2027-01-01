@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { IDEAS_MOST, ideasIn, type Ideas } from './ideas.js'
+import {
+  designFile,
+  IDEAS_MOST,
+  ideasIn,
+  redrawnIn,
+  type Ideas,
+  type Redrawn,
+} from './ideas.js'
 
 type File = Record<string, unknown> & {
   pages: Record<string, unknown>[]
@@ -200,5 +207,107 @@ describe('is refused', () => {
     ])
       expect(refused(some((file) => void change(file)))).not.toMatch(/zanzibar|luna/i)
     expect(refused(`{"${word}": ${word}}`)).not.toContain(word)
+  })
+})
+
+describe('what pi answers of a design drawn again', () => {
+  const NAMES = ['Gear by Date', 'Equipment Wall', 'Loan Slip Stack']
+  const FILE = {
+    signsIn: true,
+    pages: [WELCOME, page('front.html'), page('student.html')],
+    name: 'Gear by Shoot',
+    say: 'The same board, by shoot, with who has each item.',
+    organised: 'By shoot.\nEach has its dates.',
+    look: 'As it was.',
+  }
+  type Its = Omit<typeof FILE, 'pages'> & { pages: Record<string, unknown>[] }
+  const redrawn = (change: (file: Its) => void = () => {}) => {
+    const file: Its = structuredClone(FILE)
+    change(file)
+    return redrawnIn(JSON.stringify(file), NAMES)
+  }
+  const why = (change: (file: Its) => void) => {
+    const its = redrawn(change)
+    if (!('refused' in its)) throw new Error('it was taken')
+    return its.refused
+  }
+
+  it('its name, its words and its own pages', () => {
+    expect(redrawn()).toEqual({
+      design: {
+        name: FILE.name,
+        say: FILE.say,
+        organised: FILE.organised,
+        look: FILE.look,
+      },
+      pages: [
+        { key: 'welcome', title: 'Before you sign in', who: 'people new to it' },
+        { key: 'front', title: 'A page', who: 'students' },
+        { key: 'student', title: 'A page', who: 'students' },
+      ],
+    })
+  })
+
+  it('may have a page more, or one less, within the same limits', () => {
+    const count = (n: number) =>
+      redrawn((file) => {
+        const more = ['a', 'b', 'c', 'd', 'e', 'f'].map((one) => page(`${one}.html`))
+        file.pages = [WELCOME, page('front.html'), ...more].slice(0, n)
+      })
+    for (const n of [3, 4, 7]) expect(count(n)).not.toHaveProperty('refused')
+    for (const n of [2, 8])
+      expect(count(n)).toEqual({ refused: expect.stringContaining('3 to 7') })
+  })
+
+  it('is held to all that the first three are', () => {
+    expect(why((file) => void (file.pages[1]!['file'] = 'home.html'))).toMatch(
+      /front\.html/,
+    )
+    expect(why((file) => void (file.signsIn = false))).toMatch(/welcome\.html/)
+    expect(why((file) => void (file.pages[2]!['file'] = '../x.html'))).toMatch(
+      /^page 3: /,
+    )
+    expect(why((file) => void (file.pages[2]!['title'] = 'The api'))).toMatch(
+      /page 3, title/,
+    )
+    expect(why((file) => void (file.say = 'a'.repeat(141)))).toMatch(/^say: .*140/)
+    expect(why((file) => void (file.name = 'It works'))).toMatch(/^name: /)
+    expect(why((file) => void (file.name = 'Zanzibar\u2028'.repeat(2)))).not.toMatch(
+      /zanz/i,
+    )
+  })
+
+  it('has a name that no other has, however it is written', () => {
+    for (const name of ['Gear by Date', ' gear  BY date ', 'Equipment Wall'])
+      expect(
+        why((file) => void (file.name = name)),
+        name,
+      ).toBe('name: another design has it already')
+    expect(redrawnIn(JSON.stringify({ ...FILE, name: NAMES[0] }), [])).not.toHaveProperty(
+      'refused',
+    )
+  })
+
+  it('is said to be design.json where it is none', () => {
+    for (const text of ['', '{', '[]', JSON.stringify(' '.repeat(IDEAS_MOST))])
+      expect(redrawnIn(text, [])).toEqual({
+        refused: expect.stringMatching(/^design\.json /),
+      })
+    expect(redrawnIn(JSON.stringify({ ...FILE, look: undefined }), [])).toEqual({
+      refused: 'design.json has not the form we asked for: look',
+    })
+  })
+
+  it('a design we have is written for the room in the same form', () => {
+    const ideas = taken(some())
+    const first = ideas.designs[0]!
+    const text = designFile(first, ideas.pages)
+    const { name, say, organised, look } = first
+    const design = { name, say, organised, look }
+    expect(redrawnIn(text, [])).toEqual({ design, pages: ideas.pages } satisfies Redrawn)
+    // Copied as it is, it names itself as the one it came from.
+    expect(redrawnIn(text, [first.name])).toHaveProperty('refused')
+    const nobody = ideas.pages.filter(({ key }) => key !== 'welcome')
+    expect(redrawnIn(designFile(first, nobody), [])).toMatchObject({ pages: nobody })
   })
 })

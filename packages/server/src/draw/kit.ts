@@ -6,7 +6,9 @@ import { DESIGNS } from './ideas.js'
  * programs it runs. They go in with the job and are no part of pi's image, so a change to one makes no new image. Our
  * server runs from its source, so they are read from beside this file, once, as it starts.
  *
- * What it does not give: `/job/brief.md` and `/job/change.md` (brief.ts), and `/workspace/ui`, the components.
+ * What it does not give, and whoever draws must put there: `/job/brief.md`, and `/workspace/ui`, the components. For a
+ * redraw also `/job/change.md` (`changeAsked`), and every design there is in `/workspace/<its id>/`: the files it was
+ * kept with, and its `design.json` (`designFile`). pi then writes the new one's own, which `redrawnIn` reads.
  */
 const read = (file: string) => readFileSync(new URL(`./kit/${file}`, import.meta.url))
 const SYSTEM = read('SYSTEM.md').toString()

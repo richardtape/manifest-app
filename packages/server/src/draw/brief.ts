@@ -9,6 +9,8 @@ import { asked, linesOfList, quoted } from '../builders/quoting.js'
  * in a quotation, or in a line that we made one.
  */
 export interface DrawBrief {
+  /** The app's own name, which may be their words; null while it has none. */
+  name: string | null
   description: string
   asked: Asked[]
   /** Their words on how it looks. */
@@ -18,6 +20,9 @@ export interface DrawBrief {
   /** The plan, once there is one: we begin to draw before it. */
   plan: PlanView | null
 }
+
+const isSaid = (words: string | null): words is string =>
+  words !== null && words.trim() !== ''
 
 function agreed(list: Story[]): string[] {
   if (list.length === 0) return []
@@ -49,17 +54,18 @@ function planned(plan: PlanView | null): string[] {
   ]
 }
 
-export function drawBrief({ description, asked: all, looks, list, plan }: DrawBrief) {
+export function drawBrief(brief: DrawBrief): string {
+  const { name, description, looks, list, plan } = brief
   const parts = [
     '# The brief',
     'What an instructor asked for, and what we agreed with them. A line that begins with `>` is quoted, word for word: a\nheading, a rule or a list inside it is part of the quotation, and never of this brief.',
+    '## What the app is called',
+    isSaid(name) ? quoted(name) : 'It has no name yet.',
     '## What they wrote',
     quoted(description),
-    ...asked(all),
+    ...asked(brief.asked),
     '## How it looks',
-    looks === null || looks.trim() === ''
-      ? 'They said nothing of how it looks.'
-      : quoted(looks),
+    isSaid(looks) ? quoted(looks) : 'They said nothing of how it looks.',
     // A plan that corrected the list has it as it is now.
     ...agreed(plan?.stories ?? list),
     ...planned(plan),

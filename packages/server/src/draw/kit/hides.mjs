@@ -102,8 +102,7 @@ export function hides() {
     said.push(`the page is wider than the screen: ${wide}px`)
 
   for (const box of every) {
-    if (!(box instanceof HTMLElement) || isWindows(box) || box.localName === 'select')
-      continue
+    if (!(box instanceof HTMLElement) || isWindows(box)) continue
     const { overflowX, overflowY } = styleOf(box)
     if (!scrolls(overflowX) && !scrolls(overflowY)) continue
     const { clientWidth, clientHeight, scrollWidth, scrollHeight } = box

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { inFolders } from '../builders/pi/goes-to.js'
 import { PAGE_MOST } from './clean.js'
-import { ideasIn, SAY_MOST } from './ideas.js'
+import { ideasIn, redrawnIn, SAY_MOST } from './ideas.js'
 import { drawKit } from './kit.js'
 
 const KIT = fileURLToPath(new URL('./kit/', import.meta.url))
@@ -144,6 +144,11 @@ describe('what pi is told', () => {
     ],
     ['system', 'how to write mathematics', /never with `<math>`/],
     ['system', 'the largest page', /at most 1 MB/],
+    [
+      'system',
+      'the app’s own name',
+      /The app is called what \/job\/brief\.md calls it, on every page, and nothing else/,
+    ],
     ['system', 'no logo', /No logo or crest of the university/],
     ['system', 'less movement', /still for people who ask for less/],
     [
@@ -188,7 +193,18 @@ describe('what pi is told', () => {
       'the brief is right already',
       /Where their words change what the app does, \/job\/brief\.md is already right/,
     ],
-    ['redraw', 'the old one stays', /Never write in \/workspace\/two/],
+    ['redraw', 'the old ones stay', /Write only in \/workspace\/redraw-1/],
+    [
+      'redraw',
+      'where the others are',
+      /the first, the second or the third[^]*\/workspace\/one, \/workspace\/two and \/workspace\/three/,
+    ],
+    [
+      'redraw',
+      'the same pages, unless the brief needs another',
+      /The same pages, by the same file names\. Only \/job\/brief\.md can change that/,
+    ],
+    ['redraw', 'a name that no other has', /a name that none of the others has/],
   ] as const)('%s says %s', (name, _, words) =>
     expect(flat(PROMPTS[name])).toMatch(words),
   )
@@ -208,6 +224,15 @@ describe('what pi is told', () => {
     expect(SAY_MOST).toBe(140)
     expect(PAGE_MOST).toBe(1024 * 1024)
   })
+})
+
+it('the form a redraw answers in is one that we take', () => {
+  const form = /^\{"name".*\}$/m.exec(PROMPTS.redraw)![0]
+  const its = JSON.parse(form) as { pages: object[] }
+  its.pages.push({ file: 'desk.html', title: 'The desk', for: 'you' })
+  expect(redrawnIn(JSON.stringify(its), ['Another'])).not.toHaveProperty('refused')
+  expect(PROMPTS.redraw).toContain('/workspace/redraw-1/design.json')
+  expect(form).toContain('at most 140 characters')
 })
 
 describe('read-out.mjs', () => {

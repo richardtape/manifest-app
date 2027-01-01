@@ -23,6 +23,7 @@ const PLAN: PlanView = {
 }
 const brief = (over: Partial<DrawBrief> = {}) =>
   drawBrief({
+    name: 'Camera Desk',
     description: 'Our students borrow cameras.',
     ...{ asked: [], looks: null, list: LIST, plan: null },
     ...over,
@@ -48,6 +49,14 @@ describe('the drawing’s brief', () => {
     expect(text).toContain('What the instructor can do:\n\n- S2. See what is late.\n')
     expect(text).toContain('When things do not go to plan:\n\n- S3. ')
     expect(text).not.toContain('The plan')
+  })
+
+  it('says what the app is called, or that it has no name', () => {
+    expect(brief()).toContain('## What the app is called\n\n> Camera Desk\n')
+    for (const name of [null, ' '])
+      expect(brief({ name })).toContain(
+        '## What the app is called\n\nIt has no name yet.\n',
+      )
   })
 
   it('has their words on how it looks, or says that there are none', () => {
@@ -81,6 +90,7 @@ describe('the drawing’s brief', () => {
 
   it('nothing of theirs passes for ours, wherever it stands', () => {
     const text = brief({
+      name: TRICK,
       description: TRICK,
       asked: [{ ask: TRICK, answer: TRICK, usual: TRICK, choices: [TRICK] }],
       looks: TRICK,

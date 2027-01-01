@@ -9,6 +9,7 @@ Where things are
 What a page is
 
 - A picture of the real app at one moment, full of believable content for this course. Controls look right and do nothing. It is never a poster about the app.
+- The app is called what /job/brief.md calls it, on every page, and nothing else. When the brief has no name for it, say in plain words what it is for, and make up no name.
 - Nothing in it can be pressed: links lead nowhere, nothing answers to a pointer that hovers, and what opens only when it is pressed is seen only where you draw it open.
 - The page itself scrolls, and nothing inside it does. The instructor reaches the end of a page by scrolling the whole of it, and what lies outside a box that scrolls or cuts off its content is never seen by anybody.
 - Scripts may help you make it, and are gone in what the instructor sees. So nothing may need a script to be seen. Movement in CSS stays, and is still for people who ask for less.
