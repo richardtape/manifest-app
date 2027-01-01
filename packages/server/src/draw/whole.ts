@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { JOB, WORKSPACE } from '../builders/index.js'
 import type { Drawn } from './drawer.js'
-import { madeOf, PRINTED_MOST } from './made.js'
+import { madeOf, PRINTED_MOST, TOO_LARGE } from './made.js'
 import type { Programs } from './programs.js'
 
 /** One design, as a `draw` asks for it. */
@@ -27,11 +27,11 @@ export const wholeIn =
     if ('lacks' in its) return { lacks: [its.lacks], why: 'it did not say what it is' }
     const { code, lines } = await programs.ran(
       ['node', `${JOB}/read-out.mjs`, `${WORKSPACE}/${draw.id}`],
-      PRINTED_MOST,
-      stepMs,
+      // 1: there is no such folder. 3: all but what it had no room for, or could not read.
+      { most: PRINTED_MOST, ms: stepMs, answers: [0, 1, 3] },
     )
-    // 3: all but what it had no room for, or could not read.
-    const made = await during(madeOf(code === 0 || code === 3 ? lines : [], its.is))
+    if (code === null) return { lacks: [TOO_LARGE], why: 'its files were too large,' }
+    const made = await during(madeOf(lines, its.is))
     const { pages, files, lacks } = made
     if (pages.length > 0 && isDeepStrictEqual(pages, draw.from?.pages))
       return {

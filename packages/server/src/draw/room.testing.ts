@@ -140,8 +140,13 @@ export async function drawingRoom(
   /** What happened in there, in order, each in a few words. */
   const did: string[] = []
   const ends = { code: 0 }
-  /** `is`: a look at how far the designs are never answers, and never ends by itself. */
-  const silent = { is: false, asked: 0 }
+  /** What never answers, nor ends by itself. `is`: a look at how far the designs are. `others`: by a word of it, so often. */
+  const silent = { is: false, asked: 0, others: new Map<string, number>() }
+  function isSilent(own: string) {
+    const [word, left] = [...silent.others].find(([one]) => own.includes(one)) ?? ['', 0]
+    if (left > 0) silent.others.set(word, left - 1)
+    return left > 0 || (silent.is && own.includes('/written.mjs'))
+  }
   const commands: string[][] = []
   const pis: PiHere[] = []
   const alive: PiHere[] = []
@@ -290,7 +295,7 @@ export async function drawingRoom(
     if (own.includes('--session-dir')) return pi(own, mark, its)
     if (own[1]?.endsWith('/read-out.mjs'))
       did.push(`read out: ${own[2]!.split('/').at(-1)}`)
-    if (silent.is && own[1]?.endsWith('/written.mjs')) {
+    if (isSilent(own.join(' '))) {
       silent.asked += 1
       await new Promise<void>((done) => inside.set(mark, done))
       return its.exit(137)

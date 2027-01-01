@@ -16,7 +16,7 @@ export interface Made {
 }
 
 /** All the files of one, together (kit/read-out.mjs). */
-const TOO_LARGE =
+export const TOO_LARGE =
   'the design’s files are too large together: all of them, with the pictures, may be 8 MiB at most'
 /** Of all that one design prints: 8 MiB of files, in base64, and their names. */
 export const PRINTED_MOST = 12 * 1024 * 1024

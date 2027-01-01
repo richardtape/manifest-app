@@ -4,7 +4,7 @@ import { changeAsked } from './brief.js'
 import type { DrawOrders } from './drawer.js'
 import { designFile, IDEAS_MOST } from './ideas.js'
 import { drawKit, isDesign } from './kit.js'
-import type { Programs } from './programs.js'
+import type { Asks, Programs } from './programs.js'
 
 /** WHAT OUR SIDE PUTS IN A DRAWING'S ROOM, AND READS OF IT, but for the designs themselves (made.ts). */
 
@@ -92,27 +92,29 @@ export function inRoom(
   programs: Programs,
   { stepMs, installMs }: { stepMs: number; installMs: number },
 ) {
-  const sh = (script: string, args: string[], most: number, ms = stepMs) =>
-    programs.ran(['sh', '-c', script, 'sh', ...args], most, ms)
+  const sh = (script: string, args: string[], asks: Omit<Asks, 'ms'> & { ms?: number }) =>
+    programs.ran(['sh', '-c', script, 'sh', ...args], { ms: stepMs, ...asks })
   return {
     /**
      * A version that npm has not is a fault of ours, and no later try would be better. Any other failure is nobody's here:
      * the mirror is away. So the wait for a room is thrown, and whoever asked tries again by itself, as it does then.
      */
     async install(version: string): Promise<void> {
-      const { code } = await sh(INSTALL, [version], 64 * 1024, installMs)
+      const { code } = await sh(INSTALL, [version], {
+        ...{ most: 64 * 1024, ms: installMs, tries: 1 },
+      })
       if (code === 0) return
       if (code === NO_SUCH_VERSION)
         throw new Error('npm has no such version of the components')
       console.warn(
-        `The components could not be installed in a drawing’s room (${code ?? 'not in time'}), so it waits and is tried again.`,
+        `The components could not be installed in a drawing’s room (${code ?? 'it said too much'}), so it waits and is tried again.`,
       )
       throw mustWait(place)
     },
 
     /** The ids of the conversations there are: pi ends at once when asked to go on with one that is not there. */
     async conversations(): Promise<Set<string>> {
-      const { lines } = await sh(BEGINNINGS, [], 1024 * 1024)
+      const { lines } = await sh(BEGINNINGS, [], { most: 1024 * 1024, answers: [0] })
       const ids = lines.flatMap((line) => {
         try {
           const { type, id } = JSON.parse(line) as { type?: unknown; id?: unknown }
@@ -131,13 +133,13 @@ export function inRoom(
      */
     async unfreeze(ids: string[]): Promise<void> {
       const folders = ids.map((id) => `${WORKSPACE}/${id}`)
-      await sh(UNFREEZES, folders, 64 * 1024)
+      await sh(UNFREEZES, folders, { most: 64 * 1024 })
     },
 
     /** What there is of a design, as a word to compare; null when there is nothing, and undefined when that cannot be said. */
     async sign(id: string): Promise<string | null | undefined> {
       const command = ['node', `${JOB}/signs.mjs`, WORKSPACE, id]
-      const { code, lines } = await programs.ran(command, 1000, stepMs)
+      const { code, lines } = await programs.ran(command, { most: 1000, ms: stepMs })
       const its = code === 0 && lines.length === 1 ? SIGN.exec(lines[0]!) : null
       return its === null ? undefined : (its[1] ?? null)
     },
@@ -145,7 +147,10 @@ export function inRoom(
     /** A file of pi's in the workspace; null when it is not there, or cannot be read. */
     async file(path: string): Promise<string | null> {
       const its = [`${WORKSPACE}/${path}`, String(READ_MOST)]
-      const { code, lines } = await sh(READS, its, READ_MOST + 1)
+      const { code, lines } = await sh(READS, its, {
+        most: READ_MOST + 1,
+        answers: [0, IS_NOT_THERE],
+      })
       return code === 0 ? lines.join('\n') : null
     },
   }

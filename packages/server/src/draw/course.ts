@@ -18,7 +18,7 @@ import { whatNext, type Next } from './what-next.js'
  * - **Stuck is told from slow by a sign**: once the files of a design are as they never were before, its count begins again,
  *   however often our models or the platform went away; and every count does as the ideas come. One that only does the same
  *   over, or that begins in an empty room each time, ends here, and before the 8 USD do.
- * - Not counted: a wait before anything was paid for; a restart of ours, another token, a session at its end, or the money.
+ * - Not counted: a wait before anything was paid for; a small program of ours that gave no answer; a restart of ours, another token, a session at its end, or the money.
  */
 const MOST_GOES = 4
 /** What an answer cost is known to the platform a few seconds after it. */
@@ -202,6 +202,7 @@ export function drawingCourse(deps: DrawDeps) {
         // And when that was the last of them, there is nothing to wait for.
         if (
           draw.paid &&
+          next.isFree !== true &&
           !count(live, job, draw, next, next.on === 'model' ? 'stands' : 'maybe')
         )
           return null

@@ -3,25 +3,28 @@ import { isPassing, isSessionCode, ROOM_TOKEN_REFUSED } from '../build/round/end
 import { Refused } from '../api/work.js'
 import { ModelError, type Limit } from '../model/client.js'
 import { PlatformRefusal } from '../platform/refusal.js'
+import { Unanswered } from './programs.js'
 
 /** What is waited for: a place in the line; a room, when there is none to be had; our models; or the platform. */
 export type WaitsFor = 'line' | 'rooms' | 'model' | 'platform'
 
 /** What a drawing does after an error. None of it is ever shown: `code` is for our records. */
-export type Next = { code: string; requestId: string | null } & (
-  | { kind: 'wait'; on: WaitsFor }
-  /** An answer broke off, or a model said nothing for too long. It was paid for, so it is counted. */
-  | { kind: 'again' }
-  /** This model session will not do: another may. */
-  | { kind: 'session' }
-  /** The room is too full to go on in. */
-  | { kind: 'room' }
-  /** The session's cap, or the month: the budget says which. `limit`: what a refused start said of the month. */
-  | { kind: 'spent'; limit: Limit | null }
-  /** Their page is to bring another token. */
-  | { kind: 'token' }
-  | { kind: 'failed' }
-)
+export type Next = { code: string; requestId: string | null } &
+  /** `isFree`: it says nothing of any design, so none is counted for it, also when something was paid for. */
+  (
+    | { kind: 'wait'; on: WaitsFor; isFree?: true }
+    /** An answer broke off, or a model said nothing for too long. It was paid for, so it is counted. */
+    | { kind: 'again' }
+    /** This model session will not do: another may. */
+    | { kind: 'session' }
+    /** The room is too full to go on in. */
+    | { kind: 'room' }
+    /** The session's cap, or the month: the budget says which. `limit`: what a refused start said of the month. */
+    | { kind: 'spent'; limit: Limit | null }
+    /** Their page is to bring another token. */
+    | { kind: 'token' }
+    | { kind: 'failed' }
+  )
 
 /** What one of our sessions spent is not known, and it may be too much for another: so nobody begins one yet. */
 export class SpendUnsaid extends Error {
@@ -34,6 +37,8 @@ export class SpendUnsaid extends Error {
 /** The same errors as a round's (build/round/ending.ts); but a drawing asks again by itself where a round asks them. */
 export function whatNext(error: unknown): Next {
   const about = (code: string, requestId: string | null = null) => ({ code, requestId })
+  if (error instanceof Unanswered)
+    return { ...about('ROOM_UNANSWERED'), kind: 'wait', on: 'rooms', isFree: true }
   if (error instanceof RoomWait)
     return { ...about('ROOM_WAIT'), kind: 'wait', on: error.needs.kind }
   if (error instanceof SpendUnsaid)

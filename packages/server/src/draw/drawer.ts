@@ -18,7 +18,7 @@ import {
 } from './ideas.js'
 import { drawKit } from './kit.js'
 import { looking, type PagesThere } from './looking.js'
-import { programsIn } from './programs.js'
+import { programsIn, Unanswered } from './programs.js'
 import { wholeIn, type ToDraw, type Whole } from './whole.js'
 
 /** A design, whole. Each keeps what it is and its own pages, for a redraw may have others. */
@@ -82,8 +82,8 @@ export interface Drawer {
 }
 
 /**
- * `stepMs`: how long a small program of ours may take in there. `installMs`: the same of npm. `againMs`: before pi is
- * asked again when it ended before it had begun. `pagesMs`: between two looks at how far the designs are.
+ * `stepMs`: how long a small program of ours may give no sign in there. `installMs`: the same of npm. `againMs`: before one
+ * of ours that gave none is asked again, or pi when it ended before it had begun. `pagesMs`: between two looks at how far the designs are.
  */
 export interface DrawTiming extends AskTiming {
   stepMs: number
@@ -157,7 +157,7 @@ async function drawing(
     timing.lookMs,
   )
 
-  const programs = programsIn(place, work, during)
+  const programs = programsIn(place, work, during, timing.againMs)
   const room = inRoom(place, programs, timing)
   const whole = wholeIn(programs, during, timing.stepMs)
   const pi = asking({
@@ -313,6 +313,7 @@ async function drawing(
       return tell(() => left.forEach((id) => on.lost(id, why)))
     }
     const refused: ModelError[] = []
+    const unanswered: Unanswered[] = []
     looks.at(left, its.pages)
     await Promise.all(
       left.map(async (id) => {
@@ -322,14 +323,17 @@ async function drawing(
           await one({ id, prompt: kit.draw(id), forks: true, is })
         } catch (error) {
           // The others go on to their own end: what they are at is paid for, and may be whole. Anything else ends all.
-          if (!(error instanceof ModelError)) throw error
-          refused.push(error)
+          if (error instanceof Unanswered) unanswered.push(error)
+          else if (error instanceof ModelError) refused.push(error)
+          else throw error
         } finally {
           looks.done(id)
         }
       }),
     )
-    if (refused[0] !== undefined) throw refused[0]
+    // First what counts for none of them: the other is met again, if it lasts.
+    const first = unanswered[0] ?? refused[0]
+    if (first !== undefined) throw first
   }
 
   async function again({ from: begins, id, designs }: NonNullable<DrawOrders['from']>) {
