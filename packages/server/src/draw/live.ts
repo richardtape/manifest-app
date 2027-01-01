@@ -56,6 +56,8 @@ export interface Live {
   /** Its session was ended for another, and no model has answered since. */
   renewed: boolean
   wait: { on: WaitsFor; tries: number } | null
+  /** So many rounds in a row had no answer of a small program of ours (`Unanswered`). */
+  silent: number
   /** When a room was last asked for. */
   askedAt: number
   components: string | null

@@ -135,7 +135,14 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       ...{ session: null, begun: [], spent: null, from: null, written: new Map() },
       signs: new Map(),
       ...{ stopped, isAnew, closing: isClosed, followed: false },
-      ...{ settled: false, renewed: false, wait: null, askedAt: 0, components: null },
+      ...{
+        settled: false,
+        renewed: false,
+        wait: null,
+        silent: 0,
+        askedAt: 0,
+        components: null,
+      },
       ...{ wakers: new Set(), gone: promise, over: Promise.resolve() },
     }
     // Most of them nobody waits for. What could not be taken away is said once, here.

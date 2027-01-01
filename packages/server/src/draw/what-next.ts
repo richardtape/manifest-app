@@ -10,7 +10,7 @@ export type WaitsFor = 'line' | 'rooms' | 'model' | 'platform'
 
 /** What a drawing does after an error. None of it is ever shown: `code` is for our records. */
 export type Next = { code: string; requestId: string | null } &
-  /** `isFree`: it says nothing of any design, so none is counted for it, also when something was paid for. */
+  /** `isFree`: it says nothing of any design, so the first in a row is not counted, also when something was paid for. */
   (
     | { kind: 'wait'; on: WaitsFor; isFree?: true }
     /** An answer broke off, or a model said nothing for too long. It was paid for, so it is counted. */

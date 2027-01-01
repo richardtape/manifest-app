@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Pipe, Place } from '../builders/index.js'
 import { RoomWait } from '../builders/rooms.js'
-import { all, drawingSetUp } from './drawings.testing.js'
+import { ModelError } from '../model/client.js'
+import { all, drawingSetUp, type Here } from './drawings.testing.js'
 import type { Drawn } from './drawer.js'
+import { ideasIn } from './ideas.js'
 import { inRoom } from './in-room.js'
 import { programsIn, Unanswered } from './programs.js'
 import {
@@ -166,7 +168,7 @@ describe('what each of them ends with', () => {
     expect([await file.in.file('a'), file.asked()]).toEqual(['its words', 2])
     const talks = room([137], [0, HEADER])
     expect([...(await talks.in.conversations())]).toEqual(['its-own'])
-    const design = room([137], [3])
+    const design = room([1], [3])
     const draw = {
       ...{ id: 'one', prompt: '', forks: true },
       is: async () => ({ design: designOf(0), is: IDEAS.pages }),
@@ -197,32 +199,126 @@ describe('what each of them ends with', () => {
   })
 })
 
-describe('the count of goings-on', () => {
-  it('is not touched by it, however often, and with an answer paid for each time', async () => {
+describe('rounds with no answer', () => {
+  const silent = (here: Here) => {
+    here.pays()
+    throw new Unanswered()
+  }
+  /** What was asked of the platform's rooms, in order. */
+  const removes = (s: ReturnType<typeof drawingSetUp>) =>
+    s.platform.did().filter((one) => /remove/.test(JSON.stringify(one))).length
+
+  it('the first is free, in the same room; and the count in a row begins again with any that ended otherwise', async () => {
     const s = drawingSetUp({
       costs: Array(20).fill(0.1),
       script(here) {
         here.pays()
-        if (here.n < 15) throw new Unanswered()
+        if (here.n === 12) return all(here)
+        if (here.n % 2 === 1) throw new Unanswered()
+        // It broke off, and something of each was there that had never been.
+        for (const id of ['one', 'two', 'three']) {
+          here.on.sign(id, `${here.n}`)
+          here.on.sign(id, `${here.n} and more`)
+        }
+        throw new ModelError('MODEL_UNREACHABLE', null, null, null, null, null, true)
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.status(), s.draws.length, s.row().lost]).toEqual(['done', 12, {}])
+    // The one at its end.
+    expect(removes(s)).toBe(1)
+  })
+
+  it('a second in a row is counted, and it goes on in a new room, with what was kept and no conversation of the old', async () => {
+    const s = drawingSetUp({
+      script(here) {
+        here.pays()
+        if (here.n === 1) here.draws('two')
+        if (here.n === 1) here.on.session('one', 'pi-one')
+        if (here.n < 3) throw new Unanswered()
+        here.draws()
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.status(), s.drawn()]).toEqual(['done', ['one', 'two', 'three']])
+    const [, second, third] = s.draws
+    expect(second!.sessions).toMatchObject({ one: 'pi-one' })
+    expect([third!.sessions, third!.ideas, third!.done]).toEqual([
+      ...[{}, second!.ideas, ['two']],
+    ])
+    expect(third!.ideas).not.toBeNull()
+    expect(removes(s)).toBe(2)
+  })
+
+  it('a wait in between, for a room or the platform, is no answer', async () => {
+    const s = drawingSetUp({
+      script(here) {
+        if (here.n === 2) throw new RoomWait({ kind: 'line', place: 1 })
+        if (here.n < 4) throw new Unanswered()
         return all(here)
       },
     })
     s.start()
     await s.over()
-    expect([s.status(), s.draws.length, s.row().lost]).toEqual(['done', 15, {}])
-    expect(s.row().goes).toEqual({})
+    expect([s.draws.length, removes(s)]).toEqual([4, 2])
   })
 
-  it('and it is said to be a wait, as for a room, between two askings', async () => {
+  it('one that never answers is given up in the end, and the others are kept', async () => {
     const s = drawingSetUp({
-      waits: { lineMs: 60_000 },
+      costs: Array(40).fill(0.1),
       script(here) {
         here.pays()
-        throw new Unanswered()
+        if (here.n === 1) here.draws('one', 'two')
+        if (here.n < 40) throw new Unanswered()
       },
     })
     s.start()
-    await s.until('away')
-    expect([s.draws.length, s.row().goes]).toEqual([1, {}])
+    await s.over()
+    expect([s.status(), s.draws.length, s.drawn()]).toEqual(['done', 8, ['one', 'two']])
+    expect(s.row().lost).toEqual({
+      three: expect.stringMatching(/4 times.*ROOM_UNANSWERED/),
+    })
+  })
+
+  it('and with none drawn it has failed, which may be tried again', async () => {
+    const s = drawingSetUp({ costs: Array(40).fill(0.1), script: silent })
+    s.start()
+    await s.over()
+    expect([s.status(), s.draws.length]).toEqual(['failed', 8])
+  })
+
+  it('from the first on it is said to be a wait, also once the room is open again, until a model answers', async () => {
+    const seen: (string | undefined)[] = []
+    const s = drawingSetUp({
+      script(here) {
+        seen.push(s.status())
+        if (here.n === 1) throw new Unanswered()
+        here.pays()
+        seen.push(s.status())
+        here.draws()
+      },
+    })
+    s.start()
+    await s.over()
+    expect(seen).toEqual(['drawing', 'away', 'drawing'])
   })
 })
+
+it('in a new room it is drawn from the ideas that were kept, and pi is not told that anything is missing', async () => {
+  const room = await drawingRoom(draws, { stepMs: 250 })
+  room.silent.others.set('read-out.mjs /workspace/one', ALWAYS)
+  expect(await room.draw().catch((why: unknown) => why)).toBeInstanceOf(Unanswered)
+  const [first] = room.of('one')
+  await room.remove()
+  room.silent.others.clear()
+  expect(await room.draw({ ideas: IDEAS, sessions: {}, done: ['two', 'three'] })).toBe(
+    'done',
+  )
+  const [, next, ...more] = room.of('one')
+  expect([next!.prompt, next!.into, more]).toEqual([first!.prompt, [], []])
+  expect(ideasIn(room.read('/workspace/ideas.json'))).toEqual(IDEAS)
+  expect([room.pis.length, room.told.filter(isLost)]).toEqual([5, []])
+  expect(room.told.filter(isDrawn)).toHaveLength(3)
+}, 20_000)

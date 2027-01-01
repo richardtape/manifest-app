@@ -19,7 +19,7 @@ export interface Asks {
 
 /**
  * ONE OF OUR OWN SMALL PROGRAMS GAVE NO ANSWER, in a room that stands. It says nothing of what was asked: so it is a wait, as
- * for a room, which is stopped and begun again. Nothing of a design's is counted for it (course.ts).
+ * for a room, which is stopped and begun again; and the second time in a row it is given up for another (course.ts).
  */
 export class Unanswered extends RoomWait {
   constructor() {
@@ -128,7 +128,7 @@ export function programsIn(
           return its
         await during(place.there(work))
         console.warn(
-          `One of our small programs gave no answer in a drawing’s room (${its === 'late' ? 'no sign of it' : its.code}), so it is asked again.`,
+          `One of our small programs gave no answer in a drawing’s room (${its === 'late' ? 'no sign of it' : its.code}).`,
         )
         if (n >= tries) throw new Unanswered()
         await during(new Promise((done) => setTimeout(done, againMs * n)))

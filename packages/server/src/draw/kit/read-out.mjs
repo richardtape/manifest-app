@@ -2,7 +2,8 @@
 // for a finished page that there was no room for.
 // Only the kinds a page is made of, none of them a link, 8 MiB in all. The finished pages come first, then what they
 // were made from, then pictures: so what does not fit is what is least missed. Ends with 3 when something was left
-// out, for want of room or because it cannot be read, and with 1 when there is no such folder. It runs beside pi and may be fooled: our server checks what it is sent.
+// out, for want of room or because it cannot be read, and with 4 when
+// there is no such folder: 1 is how node says that it broke down. It runs beside pi and may be fooled: our server checks what it is sent.
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -48,7 +49,7 @@ const rank = (file) =>
 
 if (!fs.lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
   console.error('no such folder')
-  process.exitCode = 1
+  process.exitCode = 4
 } else {
   const files = filesIn(root, 0)
     .map((file) => path.relative(root, file))

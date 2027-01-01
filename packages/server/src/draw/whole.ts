@@ -27,8 +27,8 @@ export const wholeIn =
     if ('lacks' in its) return { lacks: [its.lacks], why: 'it did not say what it is' }
     const { code, lines } = await programs.ran(
       ['node', `${JOB}/read-out.mjs`, `${WORKSPACE}/${draw.id}`],
-      // 1: there is no such folder. 3: all but what it had no room for, or could not read.
-      { most: PRINTED_MOST, ms: stepMs, answers: [0, 1, 3] },
+      // 3: all but what it had no room for, or could not read. 4: there is no such folder.
+      { most: PRINTED_MOST, ms: stepMs, answers: [0, 3, 4] },
     )
     if (code === null) return { lacks: [TOO_LARGE], why: 'its files were too large,' }
     const made = await during(madeOf(lines, its.is))

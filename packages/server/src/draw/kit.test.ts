@@ -340,7 +340,7 @@ describe('read-out.mjs', () => {
     const link = `${folder}-link`
     symlinkSync(folder, link)
     try {
-      expect(out(link)).toMatchObject({ files: [], status: 1 })
+      expect(out(link)).toMatchObject({ files: [], status: 4 })
     } finally {
       rmSync(link)
     }
@@ -403,6 +403,6 @@ describe('read-out.mjs', () => {
   })
 
   it('a folder that is not there is said, with nothing printed', () => {
-    expect(out(join(folder, 'none'))).toMatchObject({ files: [], status: 1 })
+    expect(out(join(folder, 'none'))).toMatchObject({ files: [], status: 4 })
   })
 })

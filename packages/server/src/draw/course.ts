@@ -18,9 +18,12 @@ import { whatNext, type Next } from './what-next.js'
  * - **Stuck is told from slow by a sign**: once the files of a design are as they never were before, its count begins again,
  *   however often our models or the platform went away; and every count does as the ideas come. One that only does the same
  *   over, or that begins in an empty room each time, ends here, and before the 8 USD do.
- * - Not counted: a wait before anything was paid for; a small program of ours that gave no answer; a restart of ours, another token, a session at its end, or the money.
+ * - Not counted: a wait before anything was paid for; the first time in a row that a small program of ours gave no answer;
+ *   a restart of ours, another token, a session at its end, or the money.
  */
 const MOST_GOES = 4
+/** So many rounds in a row in which a small program of ours gave no answer: its room is then given up, and it is counted. */
+const MOST_SILENT = 2
 /** What an answer cost is known to the platform a few seconds after it. */
 const LANDS_MS = 5_000
 
@@ -77,7 +80,10 @@ export function drawingCourse(deps: DrawDeps) {
         // A place in the line too: this token may open rooms.
         refused.delete(live.id)
         // A room says nothing of our models, whose own wait goes on.
-        if (opened.state !== 'waiting' && live.wait?.on !== 'model') atWork(live)
+        if (opened.state === 'waiting' || live.wait?.on === 'model') return opened
+        // Nor that anything in it will answer, when nothing did: what is said of that wait stands until a model does.
+        if (live.silent > 0) setStatus(live, 'away')
+        else atWork(live)
         return opened
       },
     }
@@ -198,6 +204,12 @@ export function drawingCourse(deps: DrawDeps) {
     const failed: Ending = { kind: 'failed', code, requestId }
     switch (next.kind) {
       case 'wait': {
+        // Once may be a slow room, which is begun again with its files. Twice is stuck: on another, with none of them.
+        if (next.isFree === true && (live.silent += 1) >= MOST_SILENT) {
+          live.silent = 0
+          count(live, job, draw, next, 'gone')
+          return cleared(live)
+        }
         // The room, or the platform, went with a design half drawn: that may be the design's doing.
         // And when that was the last of them, there is nothing to wait for.
         if (
@@ -250,6 +262,7 @@ export function drawingCourse(deps: DrawDeps) {
       if (live.isAnew) {
         live.isAnew = false
         live.wait = null
+        live.silent = 0
         // Its old ideas are in there, and would be used.
         const ending = await cleared(live)
         if (ending !== null && !isOver(live)) return ending
@@ -275,6 +288,8 @@ export function drawingCourse(deps: DrawDeps) {
         draw.over = true
       }
       if (live.isAnew || isOver(live)) continue
+      // A wait for a room, or for the platform, says nothing of whether they would answer.
+      if (next?.kind !== 'wait' || next.on === 'model') live.silent = 0
       if (none !== null)
         return {
           ...{ kind: 'failed', money: none },
