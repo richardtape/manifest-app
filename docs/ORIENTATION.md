@@ -4,7 +4,24 @@
 joining. **The next job is always in the current plan's sittings table**, and [`plans/roadmap.md`](./plans/roadmap.md)
 says which plan is current. This file states where things stand and the rules. It states no sitting's story.
 
-**Where things stand** *(2026-10-16, ~23:45 PDT, by `manifest-coord6`, the coordinator of **the fourth coordinated run**
+**Where things stand, 2027-01-01.**
+
+- **Live on 7105, in edge mode:** our `main` at `9380913`, run from `~/Developer/manifest-app-rooms`, a worktree with no branch. Its
+  database is there too, in `packages/server/.data/`, at store version 18. **Never edit or check out anything in that folder:**
+  our server starts again at any changed file. This folder, `manifest-app`, is for work on `main`, and nothing runs from it.
+- **What a faculty member has now:** they describe an app, agree a list and a plan, choose one of three live mock-ups, and pi
+  builds the app to it, in the platform's closed rooms.
+- **Last finished: three designs to choose from**, merged and pushed on 2027-01-01
+  ([its plan](./plans/2026-12-31-three-designs.md), which ends with the three apps made as a test, for Rich to look at).
+- **THE NEXT JOB IS THE TESTER** ([its design](./plans/2027-01-01-the-tester-design.md), approved by Rich 2027-01-01): a second pi
+  uses a copy of each new app, as the instructor and as students, before we say that it is built. Nothing is built, and there is
+  no plan yet, on purpose. **Its first step is a try by hand** (the design's section 8, step 1): four goes in rooms, 10 USD at
+  most, no product code. Then it stops for Rich.
+
+**Before that: October 2026, as it was written then.** All from here to section 1 that is dated October says what was so at the time:
+its *next job*, its test counts and its *our server rests in mock mode* are no longer so. Its rules and its map of the code hold.
+
+*(2026-10-16, ~23:45 PDT, by `manifest-coord6`, the coordinator of **the fourth coordinated run**
 ([`plans/2026-10-16-coordination-4.md`](./plans/2026-10-16-coordination-4.md)) — answer 10 carried under Rich's delegation, manifest `6c9949a`;
 before it 2026-10-15 ~22:37 by `manifest-coord5`, the third run's coordinator; before that 2026-10-14 ~19:15 by `manifest-coord4`, the successor coordinator of **the second coordinated run**
 ([`plans/2026-10-13-coordination-2.md`](./plans/2026-10-13-coordination-2.md), approved by Rich 2026-10-13 ~15:57; his decisions in
@@ -23,7 +40,7 @@ repositories in `Manifest-local-dev`, Rich's to delete. **The third run's front-
 7100 (**DONE**, W5B, merged at `dc73194`, its record `f78ccd2`), **contract 1.10.0 adopted (DONE, 1100, merged at `b30ba19`)**, **the load rehearsal's press (DONE, M280, merged at `701e247`)**. **The fourth run** (2026-10-16; manifest's FE-32 sitting 1 closed, `d9b2d6e3`; P11b APPROVED, `a8f9eb15`; FE-32's spec actions A, B, C
 and its E404 mapping decided, `ad6648a0`): **its front-end job, a twelfth minors round (DONE, MIN12, merged at `f51b2b0`)**.
 
-- **THE NEXT JOB, AND HOW TO CHOOSE IT.** Take the first row below that is **ready**, say to Rich why, and start at his
+- **THE NEXT JOB, AND HOW TO CHOOSE IT** *(October's; today's is the tester, above)*. Take the first row below that is **ready**, say to Rich why, and start at his
   word. A row is ready when what it waits on has happened: a platform landing, a 7100 window, or Rich's decision. **Check
   each *Waits on* before recommending**, because things move between sessions: `ListAgents` (is a platform session
   live, and what is it doing? a coordinator such as `manifest-94` may or may not be), manifest's `git log` and its
@@ -966,6 +983,7 @@ that runs.
 | [`plans/2026-10-01-f6b-working-together-design.md`](./plans/2026-10-01-f6b-working-together-design.md) | F6b's design (moments 17, 18, *Agents*), approved by Rich |
 | [`plans/2026-10-02-f6b-working-together.md`](./plans/2026-10-02-f6b-working-together.md) | **F6b, executed 2026-10-03** (Rich's click on 7100): seven sittings, fifteen tasks; sittings 1–6 done (the measurements; our server; the page's People and working together; a change after launch; *Agents*; the acceptance); **sitting 7 waits for FE-47 and FE-5 (a)** |
 | [`plans/2026-12-31-three-designs.md`](./plans/2026-12-31-three-designs.md) | Three live mock-ups before the build: its plan, with every approved word. Why it is as it is: [its design](./plans/2026-12-31-three-designs-design.md) |
+| [`plans/2027-01-01-the-tester-design.md`](./plans/2027-01-01-the-tester-design.md) | **The next job:** the tester's design, approved. Section 8 is the order of work |
 | [`minors.md`](./minors.md) | Every deferred minor, checked against the code, for Rich to choose from |
 | [`research/2026-10-01-faculty-ready-adoption.md`](./research/2026-10-01-faculty-ready-adoption.md) | What the platform's faculty-ready plan (1.6.0, `__Host-` cookies) moves of ours, and the order to adopt it |
 | [`plans/2026-09-29-f5-going-live.md`](./plans/2026-09-29-f5-going-live.md) | F5, executed: its sittings, Rich's decisions and ours, and what waits on the platform (F5b) |
