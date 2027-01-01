@@ -52,6 +52,8 @@ The spec's words are approved. These are new, and each is where it is first need
 | A change asked in a second window, while the first one's is under way | *We're already working on a change from another window. Send this one when it's done.* (approved 2026-12-31) |
 | Another window changed the plan as they press [Choose this one] | *Your plan changed in another window, so we haven't started building. Read it, then choose again.* (approved 2027-01-01) |
 | On the building page, for a colleague | *The mock-up they chose* (approved 2027-01-01) |
+| A mock-up's page that could not be fetched | *This page didn't load.* with [Try again] (approved 2027-01-01) |
+| The drawing's own button, when some mock-ups are missing and others are there | [Draw the missing ones] (approved 2027-01-01) |
 
 The last nine rows: approved by Rich, 2026-12-31, the first five of them on the running screens.
 
