@@ -343,7 +343,7 @@ describe.each([
     expect(times()).toBe(0)
   })
 
-  it.each([
+  it.each<['choosing' | 'plan-ready', string, MockupsView, string]>([
     ['choosing', MISSING, { ...ready('one'), status: 'stopped', coming: [] }, STILL],
     [
       'plan-ready',
@@ -354,7 +354,7 @@ describe.each([
       },
       'Drawing three mock-ups',
     ],
-  ] as const)(
+  ])(
     'on %s, what a screen reader was told of [%s] is taken away, for nothing is drawn',
     async (state, name, before, said) => {
       const s = stage()
