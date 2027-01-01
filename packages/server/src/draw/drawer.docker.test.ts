@@ -1,0 +1,191 @@
+import { createServer, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { aRun, docker, KEY, testPlace } from '../builders/pi/docker.testing.js'
+import type { Rooms } from '../builders/rooms.js'
+import { roomDrawer, type DrawEvents, type DrawOrders, type Drawn } from './drawer.js'
+import type { Ideas } from './ideas.js'
+
+/**
+ * THE REAL pi, DRAWING IN ITS REAL IMAGE, with a model of ours that says what a test wants (`pnpm --filter
+ * @manifest-app/server test:docker`): that its own `--session-id`, `--fork` and `--session` do what we ask of them, that
+ * our components come from the mirror, and that what is frozen there is a design here. Nobody is paid.
+ */
+const IDEAS = {
+  signsIn: false,
+  pages: ['front', 'staff'].map((one) => ({
+    ...{ file: `${one}.html`, title: 'A page', for: 'students' },
+  })),
+  designs: ['one', 'two', 'three'].map((id) => ({
+    ...{ id, name: `Design ${id}`, say: 'What it is like.', organised: '', look: '' },
+  })),
+  pick: { id: 'one', why: 'It is the plainest.' },
+}
+const pageOf = (id: string) =>
+  `<!doctype html><html lang="en"><head><title>A page</title><link rel="stylesheet" href="../ui/theme.css"><script type="module" src="../ui/ubc.js"></script></head><body><ubc-app name="Gear"><h1>Design ${id}</h1></ubc-app></body></html>`
+const drawing = (id: string) =>
+  `mkdir -p ${id} && echo '${pageOf(id)}' | tee ${id}/front.html > ${id}/staff.html && node /job/freeze.mjs ${id} front.html staff.html`
+
+interface Asked {
+  messages: { role: string; content: unknown }[]
+}
+const textOf = (content: unknown) =>
+  typeof content === 'string'
+    ? content
+    : (content as { text?: string }[]).map(({ text }) => text ?? '').join('')
+/** What the person's side said in a conversation, and the last of it. */
+const said = ({ messages }: Asked) =>
+  messages.filter(({ role }) => role === 'user').map(({ content }) => textOf(content))
+
+/** What the model answers to a prompt: a command to run, and then that it is done; or an answer that is cut off. */
+let answers: (prompt: string) => { run: string } | 'cut off'
+/** How many new drawings must have asked before any is answered. */
+let together = 1
+const waiting: (() => void)[] = []
+const asked: Asked[] = []
+const model = createServer((req, res) => {
+  let body = ''
+  req.on('data', (piece) => (body += piece))
+  req.on('end', () => {
+    const one = JSON.parse(body) as Asked
+    asked.push(one)
+    const goOn = () => answer(one, res)
+    if (one.messages.at(-1)!.role !== 'user' || !/^Now draw/.test(said(one).at(-1)!))
+      return goOn()
+    waiting.push(goOn)
+    if (waiting.length >= together) for (const next of waiting.splice(0)) next()
+  })
+})
+function answer(one: Asked, res: ServerResponse) {
+  const isNew = one.messages.at(-1)!.role === 'user'
+  const how = isNew ? answers(said(one).at(-1)!) : null
+  const call = (command: string) => ({
+    tool_calls: [
+      {
+        ...{ index: 0, id: `call-${asked.length}`, type: 'function' },
+        function: { name: 'bash', arguments: JSON.stringify({ command }) },
+      },
+    ],
+  })
+  const [delta, finish_reason] =
+    how === null
+      ? [{ content: 'It is done.' }, 'stop']
+      : how === 'cut off'
+        ? [{ content: 'I would begin with' }, 'length']
+        : [call(how.run), 'tool_calls']
+  res.writeHead(200, { 'content-type': 'text/event-stream' })
+  for (const choice of [{ delta }, { delta: {}, finish_reason }])
+    res.write(`data: ${JSON.stringify({ choices: [{ index: 0, ...choice }] })}\n\n`)
+  res.end('data: [DONE]\n\n')
+}
+
+const work = aRun()
+const { place, log } = testPlace()
+const drawer = roomDrawer(place)
+let orders: DrawOrders
+const told = {
+  ideas: null as Ideas | null,
+  sessions: {} as Record<string, string>,
+  ...{ drawn: [] as Drawn[], lost: [] as string[], heard: 0, stop: false },
+}
+const on: DrawEvents = {
+  ideas: (ideas) => void (told.ideas = ideas),
+  session: (id, session) => void (told.sessions[id] = session),
+  drawn: (design) => void told.drawn.push(design),
+  lost: (id, why) => void told.lost.push(`${id}: ${why}`),
+  heard: () => void (told.heard += 1),
+  stopped: () => told.stop,
+}
+beforeAll(async () => {
+  await new Promise<void>((done) => model.listen(0, '127.0.0.1', done))
+  const { port } = model.address() as AddressInfo
+  orders = {
+    ...{ work, model: 'default-chat-large', key: KEY, rooms: {} as Rooms },
+    ...{ baseUrl: `http://127.0.0.1:${port}/v1`, brief: '# The brief\n' },
+    ...{ components: '0.5.6', ideas: null, sessions: {}, done: [] },
+  }
+})
+afterAll(async () => {
+  await place.down(work)
+  await new Promise((done) => model.close(done))
+}, 60_000)
+
+it('three copies of one conversation draw at once, and the one that was cut off goes on in its own', async () => {
+  together = 3
+  answers = (prompt) => {
+    if (prompt.startsWith('Read /job/brief.md. Do not draw yet.'))
+      return { run: `echo '${JSON.stringify(IDEAS)}' > ideas.json` }
+    const id = /design "(\w+)"/.exec(prompt)![1]!
+    return id === 'two' && prompt.startsWith('Now draw')
+      ? 'cut off'
+      : { run: drawing(id) }
+  }
+  expect(await drawer.draw(orders, on), log.join('\n')).toBe('done')
+  expect(told.lost).toEqual([])
+  expect(told.drawn.map(({ id }) => id).sort()).toEqual(['one', 'three', 'two'])
+  for (const { id, pages, files } of told.drawn) {
+    expect(pages).toHaveLength(4)
+    for (const { html } of pages) expect(html).toContain(`Design ${id}`)
+    // Our components were there, and are in the page as they were seen.
+    expect(pages[0]!.html).toContain('shadowrootmode')
+    expect(files.map(({ path }) => path)).toContain('front.laptop.png')
+  }
+  // Each has the ideas' own prompt before its own, and none has another's. The one that went on has all three.
+  const last = (id: string) =>
+    said(
+      asked
+        .filter((one) => said(one).some((its) => its.includes(`design "${id}"`)))
+        .at(-1)!,
+    )
+  const begins = (prompts: string[]) =>
+    prompts.map((one) => one.split(' ').slice(0, 2).join(' '))
+  expect(begins(last('one'))).toEqual(['Read /job/brief.md.', 'Now draw'])
+  expect(begins(last('two'))).toEqual(['Read /job/brief.md.', 'Now draw', 'Go on'])
+  expect(last('two').at(-1)).toContain(
+    '- front.html, frozen for a laptop: it is not there',
+  )
+  expect(new Set(Object.values(told.sessions)).size).toBe(3)
+  expect(told.heard).toBe(asked.length)
+}, 240_000)
+
+it('Stop ends all of them and what they started; and each goes on later in the conversation it had', async () => {
+  together = 1
+  answers = () => ({ run: '(sleep 601 &) ; sleep 602' })
+  const left = { ...orders, ideas: told.ideas, done: ['one'] }
+  const agent = `mfa-pi-${work}-agent`
+  const running = () => docker('exec', agent, 'ps', '-eo', 'args').catch(() => '')
+  const before = told.drawn.length
+  // By others: those of the first drawing are whole.
+  const first = { ...left, done: ['one'], sessions: {} }
+  const going = drawer.draw(first, on)
+  await expect
+    .poll(async () => (await running()).match(/^sleep 60[12]$/gm)?.length, {
+      timeout: 60_000,
+    })
+    .toBe(4)
+  const pressed = performance.now()
+  told.stop = true
+  expect(await going).toBe('stopped')
+  expect(performance.now() - pressed).toBeLessThan(5_500)
+  expect(await running()).not.toMatch(/sleep 60[12]|\bpi\b/)
+  told.stop = false
+
+  answers = (prompt) => {
+    expect(prompt).toMatch(/^Go on with design/)
+    return { run: drawing(/design "(\w+)"/.exec(prompt)![1]!) }
+  }
+  // Nothing is whole, so that each has to be gone on with.
+  asked.length = 0
+  const sessions = { ...told.sessions }
+  await place.up(work, { ...left, stopped: () => false })
+  const wipe = place.run(work, ['sh', '-c', 'rm -rf two three'])
+  expect(await wipe.closed).toBe(0)
+  expect(await drawer.draw({ ...left, sessions }, on), log.join('\n')).toBe('done')
+  expect(told.sessions).toEqual(sessions)
+  expect(
+    told.drawn
+      .slice(before)
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual(['three', 'two'])
+}, 240_000)

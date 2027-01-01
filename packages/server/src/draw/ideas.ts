@@ -173,22 +173,23 @@ export const redrawnIn = (text: string, names: string[]): Redrawn | { refused: s
     return { design, pages: pagesOf(pages, signsIn) }
   })
 
+/** The pages, as both files have them. */
+const pagesFile = (pages: PageIs[]) => ({
+  signsIn: pages.some(({ key }) => key === 'welcome'),
+  pages: pages.map(({ key, title, who }) => ({ file: `${key}.html`, title, for: who })),
+})
+
+/** The ideas we kept, as `ideasIn` reads them: for a room that lost its own. */
+export const ideasFile = ({ pages, designs, pick }: Ideas): string =>
+  JSON.stringify({ ...pagesFile(pages), designs, pick }, null, 1)
+
 /** A design's own `design.json`, as `redrawnIn` reads it: for a room where another is drawn from it. */
 export const designFile = (
   { name, say, organised, look }: Redrawn['design'],
   pages: PageIs[],
 ): string =>
   JSON.stringify(
-    {
-      ...{ name, say },
-      signsIn: pages.some(({ key }) => key === 'welcome'),
-      pages: pages.map(({ key, title, who }) => ({
-        file: `${key}.html`,
-        title,
-        for: who,
-      })),
-      ...{ organised, look },
-    },
+    { ...{ name, say }, ...pagesFile(pages), ...{ organised, look } },
     null,
     1,
   )

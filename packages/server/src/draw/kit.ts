@@ -27,6 +27,8 @@ const FILES = ['freeze.mjs', 'hides.mjs', 'in-page.mjs', 'read-out.mjs'].map((fi
 const REDRAWN = /^redraw-[1-9]$/
 const isFirst = (id: string) => DESIGNS.some((one) => one === id)
 const isRedrawn = (id: string) => REDRAWN.test(id)
+/** Whether it is the id of a design of ours, and so a folder's name that may stand in a path. */
+export const isDesign = (id: string): boolean => isFirst(id) || isRedrawn(id)
 function must(ours: boolean) {
   if (!ours) throw new Error('not a design of ours')
 }
@@ -50,7 +52,7 @@ export function drawKit(): DrawKit {
       return DRAW.replaceAll('@ID@', id)
     },
     redraw(from, id) {
-      must((isFirst(from) || isRedrawn(from)) && isRedrawn(id) && from !== id)
+      must(isDesign(from) && isRedrawn(id) && from !== id)
       return REDRAW.replaceAll('@FROM@', from).replaceAll('@ID@', id)
     },
     files: FILES.map((file) => ({ ...file })),

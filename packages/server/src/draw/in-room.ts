@@ -1,0 +1,117 @@
+import { JOB, mustWait, SESSIONS, WORKSPACE, type Place } from '../builders/index.js'
+import { isSession } from './asking.js'
+import { changeAsked } from './brief.js'
+import type { DrawOrders } from './drawer.js'
+import { designFile, IDEAS_MOST } from './ideas.js'
+import { drawKit, isDesign } from './kit.js'
+import type { Programs } from './programs.js'
+
+/** WHAT OUR SIDE PUTS IN A DRAWING'S ROOM, AND READS OF IT, but for the designs themselves (made.ts). */
+
+/** An exact version, and nothing else that npm takes after an `@`. */
+const VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
+
+/** Thrown before a room is opened, for what would be a path or a command in it. Each is a mistake of ours. */
+export function mustBeOurs({ components, from }: DrawOrders) {
+  if (!VERSION.test(components)) throw new Error('not a version of the components')
+  if (from === undefined) return
+  const ids = from.designs.map(({ id }) => id)
+  if (!ids.every(isDesign) || !ids.includes(from.from) || ids.includes(from.id))
+    throw new Error('not a design of ours')
+  // The same of the new one's own.
+  drawKit().redraw(from.from, from.id)
+}
+
+/** Our programs and the brief; and for a redraw every design there is, and what they ask to change. */
+export function filesFor({ brief, from }: DrawOrders): { path: string; bytes: Buffer }[] {
+  const text = (path: string, words: string) => ({ path, bytes: Buffer.from(words) })
+  return [
+    ...drawKit().files,
+    text(`${JOB}/brief.md`, brief),
+    ...(from === undefined ? [] : [text(`${JOB}/change.md`, changeAsked(from.words))]),
+    ...(from?.designs ?? []).flatMap(({ id, design, is, files }) => [
+      ...files.map(({ path, base64 }) => ({
+        path: `${WORKSPACE}/${id}/${path}`,
+        bytes: Buffer.from(base64, 'base64'),
+      })),
+      text(`${WORKSPACE}/${id}/design.json`, designFile(design, is)),
+    ]),
+  ]
+}
+
+/**
+ * `/workspace/ui`: what is in the package's `dist/`, with its three guides beside it. Made whole under another name, and
+ * then given its own, so that one cut off is made again. Not with npm's own scripts: what it brings is only read. And a
+ * `package.json` of the workspace's own, or the fonts that pi installs would have no place of their own.
+ */
+const INSTALL = `set -e
+cd ${WORKSPACE}
+[ -f package.json ] || echo '{"private":true}' > package.json
+if [ "$(cat ui/.version 2>/dev/null)" = "$1" ]; then exit 0; fi
+rm -rf .mfa-ui
+mkdir .mfa-ui
+echo '{"private":true}' > .mfa-ui/package.json
+npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix .mfa-ui "ubc-web-components@$1" >/dev/null 2>&1
+its=.mfa-ui/node_modules/ubc-web-components
+cp "$its/SKILL.md" "$its/GUIDE.md" "$its/EXTRAS.md" "$its/dist/"
+echo "$1" > "$its/dist/.version"
+rm -rf ui
+mv "$its/dist" ui
+rm -rf .mfa-ui`
+
+/** Each conversation's first line, and nothing else of them. */
+const BEGINNINGS = `for one in ${SESSIONS}/*.jsonl; do
+  if [ -f "$one" ]; then head -n 1 "$one" | head -c 4096; echo; fi
+done`
+
+const IS_NOT_THERE = 4
+/** Any file of pi's, which may be anything: one that can be read is, and only so much of it. */
+const READS = `[ -f "$1" ] && [ -r "$1" ] || exit ${IS_NOT_THERE}
+head -c "$2" "$1" || exit
+echo`
+/** A letter takes four bytes at most. One more byte tells that it is too long. */
+const READ_MOST = 4 * IDEAS_MOST + 1
+
+export function inRoom(
+  place: Place,
+  programs: Programs,
+  { stepMs, installMs }: { stepMs: number; installMs: number },
+) {
+  const sh = (script: string, args: string[], most: number, ms = stepMs) =>
+    programs.ran(['sh', '-c', script, 'sh', ...args], most, ms)
+  return {
+    /**
+     * That it fails is no fault of the app's or of pi's: its mirror is away, or has not this version yet. So it is the
+     * wait for a room that is thrown, and whoever asked tries again by itself, as it does then.
+     */
+    async install(version: string): Promise<void> {
+      const { code } = await sh(INSTALL, [version], 64 * 1024, installMs)
+      if (code === 0) return
+      console.warn(
+        `The components could not be installed in a drawing’s room (${code ?? 'not in time'}), so it waits and is tried again.`,
+      )
+      throw mustWait(place)
+    },
+
+    /** The ids of the conversations there are: pi ends at once when asked to go on with one that is not there. */
+    async conversations(): Promise<Set<string>> {
+      const { lines } = await sh(BEGINNINGS, [], 1024 * 1024)
+      const ids = lines.flatMap((line) => {
+        try {
+          const { type, id } = JSON.parse(line) as { type?: unknown; id?: unknown }
+          return type === 'session' && isSession(id) ? [id] : []
+        } catch {
+          return []
+        }
+      })
+      return new Set(ids)
+    },
+
+    /** A file of pi's in the workspace; null when it is not there, or cannot be read. */
+    async file(path: string): Promise<string | null> {
+      const its = [`${WORKSPACE}/${path}`, String(READ_MOST)]
+      const { code, lines } = await sh(READS, its, READ_MOST + 1)
+      return code === 0 ? lines.join('\n') : null
+    },
+  }
+}

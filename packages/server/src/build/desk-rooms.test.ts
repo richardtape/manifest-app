@@ -4,7 +4,7 @@ import type { RoomAsk, Rooms } from '../builders/rooms.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { PlatformRooms } from '../platform/rooms.js'
 import { dumpAll } from '../store/testing.js'
-import { roomsWithNoDesk, runsInTurn } from './desk-rooms.js'
+import { roomsFor, roomsWithNoDesk, runsInTurn } from './desk-rooms.js'
 import { ROOM_TOKEN_REFUSED } from './round/endings.js'
 import { atTheDesk } from './testing/at-the-desk.js'
 import {
@@ -187,6 +187,43 @@ describe('before a room is known', () => {
     await expect(rooms.rest()).rejects.toMatchObject({ code: 'PLATFORM_UNAVAILABLE' })
     await rooms.rest()
     expect(platform.did()).toEqual(['find', 'find', 'rest'])
+  })
+})
+
+describe('for work that is no round’s', () => {
+  it('the room has the name we give it, and the token and the session of now', async () => {
+    const platform = pretendRooms()
+    const now: { token: string; session: { id: string; key: string } | null } = {
+      token: TOKEN,
+      session: { id: 'session-1', key: 'sk-test-key-1' },
+    }
+    const rooms = roomsFor(platform.rooms, {
+      token: () => now.token,
+      projectId: PROJECT.id,
+      work: 'drawing-1',
+      session: () => now.session,
+    })
+    expect(await rooms.open(ASK)).toEqual({ state: 'new' })
+    Object.assign(now, {
+      token: NEW_TOKEN,
+      session: { id: 'session-2', key: 'sk-test-key-2' },
+    })
+    expect(await rooms.open(ASK)).toEqual({ state: 'as-it-was' })
+    const whole = { ...ASK, work: 'drawing-1' }
+    expect(platform.calls).toEqual([
+      [
+        ...['open', TOKEN, PROJECT.id],
+        { ...whole, sessionId: 'session-1', key: 'sk-test-key-1' },
+      ],
+      [
+        ...['open', NEW_TOKEN, PROJECT.id],
+        { ...whole, sessionId: 'session-2', key: 'sk-test-key-2' },
+      ],
+    ])
+    now.session = null
+    await expect(rooms.open(ASK)).rejects.toThrow(ENDED)
+    await rooms.remove()
+    expect(platform.kept.size).toBe(0)
   })
 })
 
