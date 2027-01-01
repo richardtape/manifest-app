@@ -10,6 +10,8 @@ export interface Draw {
   paid: boolean
   /** The designs that have got on in it, each with the words of its files that had never been heard (`Live.signs`). */
   moved: Map<string, string[]>
+  /** Those that did in a room that was empty again: whether it stands is seen as they are next asked for. */
+  unsure: Set<string>
   /** Its designs that are being packed, and then kept: it is not over before they are. */
   keeping: Promise<void>[]
 }

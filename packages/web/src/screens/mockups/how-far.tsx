@@ -9,9 +9,8 @@ import {
   drawnSoFar,
   failedWords,
   howFar,
-  isDrawnOn,
   isRedraw,
-  isTenMinutes,
+  isDrawing,
   isWaiting,
 } from './model.js'
 
@@ -203,12 +202,12 @@ export function MockupsLead({
   return (
     <>
       <p className="body-lead">
-        {/* Once there are no more to come, or we could not go on, we draw nothing. */}
-        {isDrawnOn(mockups, gaveUp) ? `${w.whileYouRead} ` : ''}
+        {/* Once there are no more to come, or we could not go on, or while we wait for a room, we draw nothing. */}
+        {isDrawing(mockups, gaveUp) ? `${w.whileYouRead} ` : ''}
         {w.next}
       </p>
       <HowFar mockups={mockups} gaveUp={gaveUp} />
-      {mockups.designs.length === 0 && isTenMinutes(mockups, gaveUp) ? (
+      {mockups.designs.length === 0 && isDrawing(mockups, gaveUp) ? (
         <p className="body-lead">{w.tenMinutes}</p>
       ) : null}
     </>

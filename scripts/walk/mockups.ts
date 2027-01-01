@@ -320,8 +320,14 @@ await page.until(
 await screen('three')
 
 // What mock mode never comes to.
+const saysNotThatWeDraw = async (where: string) =>
+  report.check(
+    `${where}: it does not say that we draw`,
+    !(await page.words('main')).includes(STILL),
+  )
 await standIn(0, { ...ALL_TO_COME, status: 'line', drawing: [], pick: null })
 await page.untilWords(IN_LINE, 'main')
+await saysNotThatWeDraw('in line')
 await screen('in-line')
 await standIn(0, { ...ALL_TO_COME, status: 'away', drawing: [], pick: null })
 await page.until(
@@ -329,6 +335,7 @@ await page.until(
   (line: string) => !document.querySelector('main')?.textContent?.includes(line),
   [IN_LINE],
 )
+await saysNotThatWeDraw('away')
 await screen('away')
 await takesIt()
 await standIn(0, NONE)

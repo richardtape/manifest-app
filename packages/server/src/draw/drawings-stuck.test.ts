@@ -125,8 +125,35 @@ describe('a design’s count of goings-on', () => {
     })
     s.start()
     await s.over()
-    expect([s.status(), s.draws.length]).toEqual(['failed', 4])
+    // The fourth might have stood, so it is asked for once more.
+    expect([s.status(), s.draws.length]).toEqual(['failed', 5])
   })
+
+  it.each([
+    ['its room, or the platform, went', platformAway, true],
+    ['it began in an empty room', away, false],
+  ])(
+    'three for nothing, and the fourth gets on as %s: if that stands, it is drawn',
+    async (_, what, stood) => {
+      const s = drawingSetUp({
+        costs: Array(20).fill(0.1),
+        script(here) {
+          here.pays()
+          const says = (word: string | null) =>
+            THREE.forEach((id) => here.on.sign(id, word))
+          says(here.n === 4 && !stood ? null : here.n < 5 ? 'a' : 'b')
+          if (here.n < 4) throw away()
+          says('b')
+          if (here.n === 4) throw what()
+          if (here.n < 7) throw away()
+          here.draws()
+        },
+      })
+      s.start()
+      await s.over()
+      expect([s.status(), s.draws.length, s.drawn()]).toEqual(['done', 7, THREE])
+    },
+  )
 
   it('nor is a room that is empty where the last one had something in it', async () => {
     const at = room()
@@ -141,8 +168,8 @@ describe('a design’s count of goings-on', () => {
     })
     s.start()
     await s.over()
-    // One that got on, and the four that came to nothing.
-    expect([s.status(), s.draws.length]).toEqual(['failed', 5])
+    // One that got on, the four that came to nothing, and one more, for the last of them might have stood.
+    expect([s.status(), s.draws.length]).toEqual(['failed', 6])
   })
 
   it('nor is filling the room, which goes with all that is in it', async () => {
@@ -163,7 +190,7 @@ describe('a design’s count of goings-on', () => {
   it.each<[string, (n: number) => [string | null, string], () => Error, number]>([
     ['to and fro between two', (n) => (n % 2 ? ['b', 'a'] : ['a', 'b']), away, 6],
     ['the same again in each new room', () => [null, 'a'], away, 5],
-    ['another each time, in a room that is empty again', (n) => [null, `${n}`], away, 5],
+    ['another each time, in a room that is empty again', (n) => [null, `${n}`], away, 6],
     [
       'the same again, in a room that is lost every second time',
       (n) => (n % 2 ? [null, 'a'] : ['a', 'a']),

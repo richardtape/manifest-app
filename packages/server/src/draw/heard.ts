@@ -95,8 +95,8 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
         const isEmptied = looked.get(id)
         if (isEmptied !== undefined) {
           // In a room that was empty again it is done over, and may be lost again: it counts once it still stands.
-          if (isNew && !isEmptied)
-            draw.moved.set(id, [...(draw.moved.get(id) ?? []), sign])
+          if (isNew && isEmptied) draw.unsure.add(id)
+          else if (isNew) draw.moved.set(id, [...(draw.moved.get(id) ?? []), sign])
           return
         }
         looked.set(id, sign === null && seen !== undefined && seen.size > 0)

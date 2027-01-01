@@ -26,7 +26,7 @@ import {
   isCutShort,
   isDrawnOn,
   isOfThree,
-  isTenMinutes,
+  isDrawing,
   redrawOf,
   standingOf,
 } from './model.js'
@@ -267,7 +267,12 @@ export function MockupsScreen({
     <div className="mockups">
       <h1 className="page-title">{name}</h1>
       <StartedBy theirs={theirs} />
-      <div role="status" ref={status} tabIndex={-1}>
+      <div
+        role="status"
+        ref={status}
+        tabIndex={-1}
+        className={!isSaving && drawn.said !== null ? 'is-only-heard' : undefined}
+      >
         {isSaving ? (
           <StateChip state="working" label={words.steps.agreeing} />
         ) : (
@@ -333,10 +338,10 @@ export function MockupsScreen({
               {w.title}
             </h2>
             <p className="body-lead">{w.lead}</p>
-            {isEarly ? (
+            {isDrawing(mockups, gaveUp) ? (
               <p className="body-lead">
                 {w.stillDrawing}
-                {isTenMinutes(mockups, gaveUp) && !isTimeInBox ? ` ${w.tenMinutes}` : ''}
+                {!isTimeInBox ? ` ${w.tenMinutes}` : ''}
               </p>
             ) : null}
           </div>

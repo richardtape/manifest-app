@@ -590,7 +590,7 @@ export function registerPlan(
         if (isToSort) publishState(hub, store, conversation)
         // Nothing in it that the plan has to say.
         if (wish === null || wish.does === null) {
-          wishes.seenTo(conversation, token, wish)
+          seeTo(conversation, token, wish)
           return 'choosing'
         }
         if (isToSort) next('reading')
@@ -725,12 +725,22 @@ export function registerPlan(
       if (!isStill(conversation)) return undefined
       const isNew = wishes.isToKeep(conversation, plan, previous?.plan)
       // After the plan is kept: what is drawn is drawn by it.
-      wishes.seenTo(conversation, token, wish, isNew ? () => keep(plan) : undefined)
+      seeTo(conversation, token, wish, isNew ? () => keep(plan) : undefined)
       drawings.start(conversation, token)
       // Corrected from there: they read it there.
       return hasSeenMockups(store, conversation.id) ? 'choosing' : 'plan-ready'
     } finally {
       await sessions.end(token, session.sessionId).catch(() => undefined)
+    }
+  }
+
+  /** What is drawn is told as it is asked for: when that could not be kept with the rest, the page is told that it is not. */
+  const seeTo: typeof wishes.seenTo = (conversation, ...rest) => {
+    try {
+      wishes.seenTo(conversation, ...rest)
+    } catch (error) {
+      publishState(hub, store, store.conversationById(conversation.id) ?? conversation)
+      throw error
     }
   }
 

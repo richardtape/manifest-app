@@ -674,6 +674,30 @@ describe('when it goes wrong', () => {
   })
 })
 
+it('what was asked to be drawn cannot be kept: the page is told at once that it is not', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const s = await choosing({ wish: [BLUE] })
+  const add = s.store.addMessage
+  s.store.addMessage = (id, from, said) => {
+    if ((said as Said).kind === 'wish-done') throw new Error('the disk is full')
+    return add(id, from, said)
+  }
+  await s.wish('Blue')
+  await vi.waitFor(() => expect(refusals(s)).toEqual(['INTERNAL']))
+  const before = s.frames.slice(
+    0,
+    s.frames.findIndex(({ kind }) => kind === 'refusal'),
+  )
+  const told = before.flatMap((one) => (one.kind === 'state' ? [one.mockups!] : []))
+  expect(told.map(({ coming }) => coming)).toContainEqual(['redraw-1'])
+  expect(told.at(-1)).toMatchObject({
+    coming: [],
+    redrawsLeft: 2,
+    change: { done: null },
+  })
+  vi.restoreAllMocks()
+})
+
 describe('our server stops in the middle of it', { timeout: 15_000 }, () => {
   /** A server over what was stored at that moment, whose models answer these. */
   async function after(file: string, answers: Record<string, unknown[]>) {

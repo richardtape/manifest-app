@@ -99,6 +99,17 @@ describe('app.css', () => {
     expect(declarationsFor('.mockup__view .not-loaded .mf-btn')).toMatch(/z-index:\s*1/)
   })
 
+  it('a place for what is heard takes no room while nothing is seen in it; one line of text keeps its space', () => {
+    const pulledUp = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => /margin-top:\s*calc\(-1/.test(m[2] ?? ''))
+      .flatMap((m) => (m[1] ?? '').split(',').map((one) => one.trim()))
+      .filter((one) => one.startsWith('.mockups') || one.includes('only-heard'))
+    expect(pulledUp).toEqual([
+      ".mockups > [role='status']:empty",
+      '.mockups > .is-only-heard',
+    ])
+  })
+
   it('a small view takes no press of its own: the button over it does', () => {
     expect(declarationsFor('.sealed--small .sealed__frame')).toMatch(
       /pointer-events:\s*none/,

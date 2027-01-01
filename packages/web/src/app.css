@@ -922,7 +922,8 @@ s.stories__text {
   max-width: 760px;
 }
 /* What is said there is heard as it comes, so its place is always there: with nothing to be seen in it, it takes no room. */
-.mockups > [role='status']:not(:has(> :not(.visually-hidden))) {
+.mockups > [role='status']:empty,
+.mockups > .is-only-heard {
   margin-top: calc(-1 * var(--space-5));
 }
 /* In the box beside the plan, for whoever hears the page alone. */

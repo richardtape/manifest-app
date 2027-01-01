@@ -39,8 +39,8 @@ export const isCutShort = ({ status, designs, coming }: MockupsView) =>
 export const isWaiting = ({ status }: MockupsView) =>
   status === 'line' || status === 'away'
 
-/** Whether to say how long it takes: while one is being drawn, for one drawn again takes as long. */
-export const isTenMinutes = (mockups: MockupsView, gaveUp: boolean) =>
+/** One is being drawn: then we say so, and how long it takes, for one drawn again takes as long. */
+export const isDrawing = (mockups: MockupsView, gaveUp: boolean) =>
   isDrawnOn(mockups, gaveUp) && !isWaiting(mockups)
 
 /** Those of the three are still to come: until then, one that is there may be chosen early. */

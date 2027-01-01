@@ -144,16 +144,17 @@ export function drawingCourse(deps: DrawDeps) {
   }
 
   /**
-   * What was paid for came to nothing: for each that is still to come and has not got on, once more. `isRoomLost`: it may
-   * be, and all that was done in it. Then each is counted; if it stands after all, that is seen as it is next asked for
-   * (heard.ts), and the count begins again there. Answers whether anything is left to draw.
+   * What was paid for came to nothing: for each that is still to come and has not got on, once more. `room`: with one
+   * that may be lost, or is gone, all that was done in it may be too. Then each is counted; if it stands after all, that is
+   * seen as it is next asked for (heard.ts), and the count begins again there. So whatever may yet be seen to have got on is
+   * asked for once past the limit. Answers whether anything is left to draw.
    */
   function count(
     live: Live,
     { ids }: Job,
-    { moved }: Draw,
+    { moved, unsure }: Draw,
     { code }: Next,
-    isRoomLost = false,
+    room: 'stands' | 'maybe' | 'gone' = 'stands',
   ): boolean {
     const drawing = store.drawing(live.id)
     const left = drawing === undefined ? [] : (nextJob(store, drawing)?.ids ?? [])
@@ -161,20 +162,19 @@ export function drawingCourse(deps: DrawDeps) {
     change(live.id, ({ goes }) => {
       for (const id of still) {
         const words = moved.get(id)
-        if (isRoomLost || words === undefined) goes[id] = (goes[id] ?? 0) + 1
+        if (room !== 'stands' || words === undefined) goes[id] = (goes[id] ?? 0) + 1
         else {
           remember(live, id, words)
           delete goes[id]
         }
       }
     })
-    for (const id of still)
-      if ((store.drawing(live.id)?.goes[id] ?? 0) >= MOST_GOES)
-        lose(
-          live,
-          id,
-          `we had asked for it ${MOST_GOES} times, the last ended by ${code}`,
-        )
+    for (const id of still) {
+      const goes = store.drawing(live.id)?.goes[id] ?? 0
+      const mayStand = room !== 'gone' && (unsure.has(id) || moved.has(id))
+      if (goes > MOST_GOES || (goes === MOST_GOES && !mayStand))
+        lose(live, id, `we had asked for it ${goes} times, the last ended by ${code}`)
+    }
     const after = store.drawing(live.id)
     return after !== undefined && nextJob(store, after) !== null
   }
@@ -200,7 +200,11 @@ export function drawingCourse(deps: DrawDeps) {
       case 'wait': {
         // The room, or the platform, went with a design half drawn: that may be the design's doing.
         // And when that was the last of them, there is nothing to wait for.
-        if (draw.paid && !count(live, job, draw, next, next.on !== 'model')) return null
+        if (
+          draw.paid &&
+          !count(live, job, draw, next, next.on === 'model' ? 'stands' : 'maybe')
+        )
+          return null
         const wait = {
           on: next.on,
           tries: live.wait?.on === next.on ? live.wait.tries + 1 : 1,
@@ -222,7 +226,7 @@ export function drawingCourse(deps: DrawDeps) {
           await pause(live, waitFor(1, waits.soonMs))
         return null
       case 'room':
-        count(live, job, draw, next, true)
+        count(live, job, draw, next, 'gone')
         return cleared(live)
       case 'spent':
         // `money.session` finds out of whose, and waits while it cannot.
@@ -252,7 +256,13 @@ export function drawingCourse(deps: DrawDeps) {
       }
       const job = nextJob(store, store.drawing(live.id)!)
       if (job === null) return { kind: 'done' }
-      const draw: Draw = { over: false, paid: false, moved: new Map(), keeping: [] }
+      const draw: Draw = {
+        over: false,
+        paid: false,
+        moved: new Map(),
+        unsure: new Set(),
+        keeping: [],
+      }
       let none: NoMoney | null = null
       let next: Next | null = null
       try {

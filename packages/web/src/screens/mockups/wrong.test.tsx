@@ -263,11 +263,13 @@ describe('some are there and some are missing', () => {
       await opened(s, before, { state })
       expect(await pressedByKeyboard(name)).toEqual(['status', said, true])
       const its = document.activeElement
+      if (state === 'choosing') expect(its?.className).toBe('is-only-heard')
       await s.state(after, { state })
       expect([document.activeElement, button(name)]).toEqual([its, null])
       // Once: whoever reads the page on finds it where it stands.
       await wait(6_000)
       expect([document.activeElement, its?.textContent]).toEqual([its, ''])
+      expect(its?.classList.contains('is-only-heard')).toBe(false)
     },
   )
 
@@ -291,6 +293,25 @@ describe('some are there and some are missing', () => {
     expect(has("couldn't")).toBe(false)
   })
 })
+
+it.each(['line', 'away'] as const)(
+  'at %s nothing is drawn, and nothing says so, on either page, with some ready or none',
+  async (status) => {
+    const s = stage()
+    const WHILE = "We're drawing three mock-ups while you read."
+    for (const mockups of [DRAWING, ready('one')]) {
+      if (mockups === DRAWING) await opened(s, { ...mockups, status })
+      else await s.state({ ...mockups, status })
+      expect([has(WHILE), has('Next you pick one')]).toEqual([false, true])
+      await s.state({ ...mockups, status }, at)
+      expect([has(STILL), has('This usually takes')]).toEqual([false, false])
+      await s.state(mockups, at)
+      expect(has(STILL)).toBe(true)
+      await s.state(mockups)
+      expect(has(WHILE)).toBe(true)
+    }
+  },
+)
 
 describe('none could be drawn, and the build without them is not saved', () => {
   const FAILED: MockupsView = {
