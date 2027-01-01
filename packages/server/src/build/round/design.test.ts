@@ -186,15 +186,17 @@ describe('what is said of it', () => {
   })
 
   it('what their last choice left unmade, of the one they chose, and of no other', async () => {
-    const choice = (words: string[] | null, from = 'one'): Said => ({
+    const choice = (...unmade: [from: string, ...words: string[]][]): Said => ({
       ...{ kind: 'to-mockups', version: 1, answers: [] },
-      unmade: words === null ? null : { from, words },
+      unmade: unmade.map(([from, ...words]) => ({ from, words })),
     })
     const undrawn = async (...all: Said[]) =>
       (await at({}, (store, id) => say(store, id, ...all))).undrawn
     expect(await undrawn()).toEqual([])
-    expect(await undrawn(choice(['Blue']))).toEqual(['Blue'])
-    expect(await undrawn(choice(['Blue'], 'two'))).toEqual([])
-    expect(await undrawn(choice(['Blue']), choice(null))).toEqual([])
+    expect(await undrawn(choice(['one', 'Blue']))).toEqual(['Blue'])
+    expect(await undrawn(choice(['two', 'Blue']))).toEqual([])
+    const three = choice(['one', 'Blue'], ['two', 'Red'], ['one', 'Bigger', 'Calm'])
+    expect(await undrawn(three)).toEqual(['Blue', 'Bigger', 'Calm'])
+    expect(await undrawn(choice(['one', 'Blue']), choice())).toEqual([])
   })
 })

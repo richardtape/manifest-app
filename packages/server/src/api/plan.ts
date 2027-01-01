@@ -509,6 +509,8 @@ export function registerPlan(
     const project = intake.project
     if (project === null) throw new Refused('PROJECT_MISSING')
     const budget = await asked(conversation, () => sessions.budget(token))
+    // No session of its own beside the build's.
+    if (isOver()) return undefined
     const allowance = { monthlyUsd: budget.monthlyUsd, resetsAt: budget.resetsAt }
     // A budget the gateway could not read (null) starts anyway: the platform refuses a spent
     // month itself (the walk-through).
@@ -580,6 +582,8 @@ export function registerPlan(
         pendingCorrection(store, conversation.id),
         (input) => answerOf(() => sortWish(planner, input)),
       )
+      // Sorted before, and no model was asked: nothing above has looked.
+      if (isOver()) return undefined
       if (!isStill(conversation)) return undefined
       if (conversation.state === 'choosing') {
         // What we cannot do is said now, whatever becomes of the rest.
@@ -801,7 +805,7 @@ export function registerPlan(
     if (design !== undefined)
       say(conversation, 'person', {
         ...toMockups(latest, answers),
-        unmade: drawing === undefined ? null : unmadeOf(store, drawing, isWaiting(id)),
+        unmade: drawing === undefined ? [] : unmadeOf(store, drawing, isWaiting(id)),
       })
     // A change of theirs that waits for our models holds nobody: from here on no try of it is made, or heard.
     noLonger(conversation, [])

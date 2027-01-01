@@ -55,8 +55,8 @@ export type Said =
       kind: 'to-mockups'
       version: number
       answers: { id: string; ask: string; answer: string }[]
-      /** As they chose one: what that stopped of their last words, which no mock-up shows (`api/unmade.ts`). */
-      unmade?: Unmade | null
+      /** As they chose one: the words of theirs that it stopped, which no mock-up shows, the oldest first (`api/unmade.ts`). */
+      unmade?: Unmade[]
     }
   /**
    * What they ask to change at the mock-ups, and from which of them (`api/wishes.ts`). `known`: the redraws that had come to

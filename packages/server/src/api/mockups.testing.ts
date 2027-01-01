@@ -78,6 +78,7 @@ export function setUp({
   landed,
   starts,
   read,
+  session,
   app: files = new Map(),
   answers = {},
   model,
@@ -93,6 +94,8 @@ export function setUp({
   /** As the plan is to be saved in the app, and once it is, before we hear of it: each may throw. */
   commit?: () => void
   landed?: () => void
+  /** As a session for the plan or a change begins, and none of a drawing's. It is waited for, and may throw. */
+  session?: () => unknown
   /** As the app is read, just before that: after the drawing is over. It is waited for. */
   read?: () => unknown
   /** As the round is asked to begin. */
@@ -118,11 +121,14 @@ export function setUp({
   const sessions: AgentSessions = {
     budget: async () =>
       budget?.() ?? { monthlyUsd: 50, remainingUsd: 40, resetsAt: null },
-    start: async (_token, _project, _name, asked) => ({
-      ...{ sessionId: `session-${(started += 1)}`, key: 'sk-test', baseUrl: GATEWAY },
-      models: ['default-chat-large', 'default-chat'],
-      ...{ expiresAt: '', capUsd: asked?.capUsd ?? 2 },
-    }),
+    async start(_token, _project, _name, asked) {
+      if (asked === undefined) await session?.()
+      return {
+        ...{ sessionId: `session-${(started += 1)}`, key: 'sk-test', baseUrl: GATEWAY },
+        models: ['default-chat-large', 'default-chat'],
+        ...{ expiresAt: '', capUsd: asked?.capUsd ?? 2 },
+      }
+    },
     // Those of the server before, too.
     list: async () =>
       [1, 2, 3, 4].map((n) => ({

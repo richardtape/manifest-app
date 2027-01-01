@@ -37,7 +37,9 @@ export function designFor(store: Store, conversationId: string): Design | null {
     if (at.looks !== null) asked.unshift(at.looks)
   // Of the last choice, which is the one that was saved (`api/unmade.ts`).
   const choice = said.filter((one) => one.kind === 'to-mockups').at(-1)
-  const undrawn = choice?.unmade?.from === chosen ? choice.unmade.words : []
+  const undrawn = (choice?.unmade ?? [])
+    .filter(({ from }) => from === chosen)
+    .flatMap(({ words }) => words)
   let files: Design['files'] | null = null
   const { name, organised, look } = its.design
   return {

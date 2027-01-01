@@ -112,12 +112,12 @@ describe('choosing one', () => {
     const letGo = s.holdRoom()
     const both = await Promise.all([s.choose('one'), s.choose('two')])
     letGo()
-    expect(both.map(codeOf)).toEqual([
-      [202, null],
-      [409, 'CONVERSATION_BUSY'],
-    ])
+    // Either may be the first to arrive.
+    const taken = both[0]!.statusCode === 202 ? 0 : 1
+    expect(codeOf(both[taken]!)).toEqual([202, null])
+    expect(codeOf(both[1 - taken]!)).toEqual([409, 'CONVERSATION_BUSY'])
     await agreed(s)
-    expect([s.calls, ids(s)]).toEqual([ALL, ['one']])
+    expect([s.calls, ids(s)]).toEqual([ALL, [['one', 'two'][taken]]])
     expect(codeOf(await s.choose('one'))).toEqual([409, 'CONVERSATION_STATE'])
   })
 
@@ -433,6 +433,61 @@ describe('choosing, with a change of theirs under way', { timeout: 20_000 }, () 
     expect([s.store.latestPlan(s.id)!.version, s.row().redraws]).toEqual([1, 0])
     expect(s.commits).toHaveLength(1)
     expect(s.commits[0]).not.toContain('who has it')
+  })
+
+  it('sorted before, and a try that begins its session as they choose: nothing is drawn beside the build', async () => {
+    const [begins, saving] = [held<void>(), held<void>()]
+    let isDown = false
+    let tries = 0
+    let hold: Promise<void> | undefined = undefined
+    const script: Script = (on, n, orders) =>
+      orders.from === undefined
+        ? all(on, n, orders)
+        : on.lost(orders.from.id, 'it was the same')
+    const s = await choosing({
+      ...{ ...model(() => BLUE), script, again: TRIES, read: () => hold },
+      session() {
+        if (!isDown) return undefined
+        tries += 1
+        if (tries === 1) throw new ModelError('MODEL_UNREACHABLE')
+        return begins.promise
+      },
+    })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.sent().mockups!.undrawn).not.toBeNull(), LANDS)
+    await over(s)
+    const [draws, done] = [s.draws.length, messages(s, 'wish-done').length]
+    isDown = true
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(tries).toBe(2))
+    hold = saving.promise
+    expect(codeOf(await s.choose())).toEqual([202, null])
+    begins.resolve()
+    await new Promise((next) => setTimeout(next, 30))
+    expect([s.state(), s.row().redraws]).toEqual(['choosing', 0])
+    saving.resolve()
+    await agreed(s)
+    await over(s)
+    expect([s.draws.length, messages(s, 'wish-done').length]).toEqual([draws, done])
+    expect(designFor(s.store, s.id)!.undrawn).toEqual(['Blue'])
+  })
+
+  it('one is drawn with their change, and they said something since: the build hears of it all the same', async () => {
+    const script: Script = (on, n, orders) =>
+      orders.from === undefined ? all(on, n, orders) : stopped(on)
+    let wishes = 0
+    const s = await choosing({
+      ...{ ...model(() => ((wishes += 1) === 1 ? BLUE : NONE)), script },
+    })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.draws).toHaveLength(2), LANDS)
+    await over(s)
+    await s.wish('thanks')
+    await vi.waitFor(() => expect(wishes).toBe(2))
+    await over(s)
+    await s.choose('one')
+    await agreed(s)
+    expect(designFor(s.store, s.id)!.undrawn).toEqual(['Blue'])
   })
 
   it('stopped, and that save fails; asked again, and drawn: the plain one is built with nothing more', async () => {
