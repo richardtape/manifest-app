@@ -130,6 +130,14 @@ describe('what pi is told', () => {
       'their words decide',
       /What the instructor wrote about looks decides, over/,
     ],
+    // From the build's own rules (builders/pi/kit/SYSTEM.md): Rich chose the mock-ups that were drawn with them.
+    [
+      'system',
+      'no ordinary page',
+      /Never settle for the ordinary page that every app has/,
+    ],
+    ['system', 'nothing holds it back', /Nothing here holds the design back/],
+    ['system', 'it looks again', /as a demanding designer would[^]*at least twice/],
     ['system', 'the brief first, whole', /\/job\/brief\.md[^]*Read it first, whole/],
     ['system', 'we', /We always speak as "we"/],
     ['system', 'both sizes', /1440 by 900[^]*390 by 844/],
