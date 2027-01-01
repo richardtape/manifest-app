@@ -10,6 +10,7 @@ import type { DrawingWaits, DrawingsDeps } from './deps.js'
 import type { DrawEvents, Drawer, DrawOrders, Drawn } from './drawer.js'
 import { createDrawings } from './drawings.js'
 import { DESIGNS, type Ideas } from './ideas.js'
+import { pretendSessions, type PretendSessions } from './sessions.testing.js'
 
 /**
  * FOR TESTS ONLY: a drawing over recording fakes of the platform, with a script of the test's in the place of the drawer.
@@ -83,13 +84,14 @@ export const all: Script = ({ pays, draws }) => {
 
 const ASK: RoomAsk = { image: 'agent', agentModel: 'm', level: null }
 
-type Spent = Record<string, number | null>
 export interface Options {
   script?: Script
   /** Opens a room before the script, as the real one does; true by default. */
   opens?: boolean
-  /** What the platform says a session has spent; 0 for any other. */
-  spent?: Spent
+  /** What each session will have spent, in the order they start; 0 for any other. Null: its key is lost to the gateway. */
+  costs?: (number | null)[]
+  /** The platform's model sessions: those of the server before, after a restart. */
+  platformSessions?: PretendSessions
   budget?: () => { monthlyUsd: number; remainingUsd: number | null; resetsAt: null }
   /** Before a session is started: may throw. */
   start?: (n: number) => void
@@ -114,20 +116,28 @@ export function drawingSetUp(options: Options = {}, dir = scratch()) {
   const file = options.file ?? join(dir, 'app.sqlite')
   const store = openStore(file)
   const tokens = createConversationTokens()
-  const spent: Spent = options.spent ?? {}
+  const its = options.platformSessions ?? pretendSessions()
   const calls: string[] = []
   const starts: { id: string; capUsd: number; durationMinutes: number; token: string }[] =
     []
   const sessions: DrawingsDeps['sessions'] = {
     async budget() {
       calls.push('budget')
-      return options.budget?.() ?? { monthlyUsd: 50, remainingUsd: 40, resetsAt: null }
+      const said = options.budget?.() ?? {
+        monthlyUsd: 50,
+        remainingUsd: 40,
+        resetsAt: null,
+      }
+      return its.isAway ? { ...said, remainingUsd: null } : said
     },
-    async start(token, _projectId, _name, its) {
+    async start(token, _projectId, _name, asked) {
       calls.push('start')
       options.start?.(starts.length + 1)
       const id = `${made}-session-${starts.length + 1}`
-      const { capUsd, durationMinutes } = its!
+      its.start(id, token)
+      const cost = options.costs?.[starts.length]
+      if (cost !== undefined) its.spent[id] = cost
+      const { capUsd, durationMinutes } = asked!
       starts.push({ ...{ id, capUsd, durationMinutes, token } })
       return {
         ...{ sessionId: id, key: KEY, baseUrl: GATEWAY, expiresAt: '' },
@@ -135,17 +145,14 @@ export function drawingSetUp(options: Options = {}, dir = scratch()) {
         capUsd: options.gives?.(capUsd, starts.length) ?? capUsd,
       }
     },
-    async list() {
+    async list(...given) {
       calls.push('list')
       options.list?.()
-      const ids = Object.keys(store.drawing(id)?.agentSessions ?? {})
-      return ids.map((one) => ({
-        ...{ id: one, endReason: null, models: [] },
-        spentUsd: one in spent ? spent[one]! : 0,
-      }))
+      return its.sessions.list(...given)
     },
-    async end(_token, id) {
+    async end(token, id) {
       calls.push(`end ${id}`)
+      await its.sessions.end(token, id)
     },
   }
   const made = `s${(servers += 1)}`
@@ -243,8 +250,9 @@ export function drawingSetUp(options: Options = {}, dir = scratch()) {
   const status = () => store.drawing(id)?.status
   tokens.put(id, TOKEN)
   return {
-    ...{ store, file, tokens, calls, starts, spent, draws, script, drawings, heard },
+    ...{ store, file, tokens, calls, starts, draws, script, drawings, heard },
     ...{ id, conversation, row, status, platform, deps },
+    ...{ platformSessions: its, spent: its.spent },
     drawn: () => store.mockups(id).map((one) => one.id),
     start: () => drawings.start(conversation(), TOKEN),
     plan: (over = {}) => store.savePlan(id, { ...PLAN, ...over }),

@@ -384,7 +384,10 @@ describe('a restart of our server', () => {
   /** Another server over the same file, once the first has let go. */
   async function restarted(s: S, options: Parameters<typeof drawingSetUp>[0] = {}) {
     await s.drawings.close()
-    const next = drawingSetUp({ ...options, file: s.file, rooms: () => s.platform.rooms })
+    const next = drawingSetUp({
+      ...{ ...options, file: s.file, rooms: () => s.platform.rooms },
+      platformSessions: s.platformSessions,
+    })
     next.tokens.drop(next.id)
     next.drawings.interruptedOnBoot()
     return next
@@ -395,19 +398,24 @@ describe('a restart of our server', () => {
     before.start()
     await vi.waitFor(() => expect(before.drawn()).toEqual(['one']))
     before.spent[before.starts[0]!.id] = 1.5
-    const s = await restarted(before, { spent: before.spent })
+    const s = await restarted(before)
     expect([s.status(), s.drawn()]).toEqual(['interrupted', ['one']])
     expect(removes(before)).toBe(0)
     s.drawings.resume(s.conversation(), 'mft_test_x_another')
     await s.over()
     expect(s.starts).toMatchObject([{ capUsd: 6.5, token: 'mft_test_x_another' }])
-    expect(s.calls).toContain(`end ${before.starts[0]!.id}`)
-    expect(s.draws).toHaveLength(1)
+    // The platform lets only the token that began it end it (FE-69): it is tried once, and never again.
+    const old = before.starts[0]!.id
+    expect(s.calls.filter((one) => one === `end ${old}`)).toHaveLength(1)
+    expect(s.platformSessions.all[0]).toMatchObject({ id: old, endReason: null })
+    s.drawings.redraw(s.conversation(), 'mft_test_x_another', WISH)
+    await s.over()
+    expect(s.calls.filter((one) => one === `end ${old}`)).toHaveLength(1)
     expect(s.draws[0]).toMatchObject({
       ...{ ideas: IDEAS, done: ['one'], sessions: { one: 'pi-one-1' } },
       work: before.draws[0]!.work,
     })
-    expect(s.drawn()).toEqual(THREE)
+    expect(s.drawn()).toEqual([...THREE, 'redraw-1'])
   })
 
   it('a redraw that was asked for is drawn after it', async () => {
@@ -490,6 +498,62 @@ describe('a restart of our server', () => {
     const edge = await restarted(mock)
     expect(edge.drawings.draws(edge.conversation())).toBe(false)
     expect(() => edge.drawings.redraw(edge.conversation(), TOKEN, WISH)).toThrow()
+  })
+
+  // Both directions: a server with one file goes from either mode to the other.
+  it.each([
+    ['edge’s, in mock mode', false],
+    ['mock mode’s, at edge', true],
+  ])(
+    'a row of %s is left alone: nothing is drawn, and its room not taken for gone',
+    async (_, readyMade) => {
+      const before = drawingSetUp({ readyMade, script: some('one') })
+      before.start()
+      await vi.waitFor(() => expect(before.drawn()).toEqual(['one']))
+      const s = await restarted(before, { readyMade: !readyMade })
+      expect(s.status()).toBe('interrupted')
+      const row = s.row()
+      s.drawings.resume(s.conversation(), TOKEN)
+      s.drawings.again(s.conversation(), TOKEN)
+      expect(() => s.drawings.redraw(s.conversation(), TOKEN, WISH)).toThrow(
+        'MOCKUP_UNKNOWN',
+      )
+      s.store.keepDrawing({ ...row, status: 'waiting-for-plan' })
+      s.drawings.start(s.conversation(), TOKEN)
+      s.store.keepDrawing(row)
+      s.tokens.put(s.id, TOKEN)
+      await s.drawings.stop(s.conversation())
+      await new Promise((done) => setTimeout(done, 20))
+      expect([s.draws, s.calls]).toEqual([[], []])
+      expect(s.row()).toMatchObject({ status: 'stopped', readyMade, hasRoom: true })
+      // Its own kind of server finds it as it was.
+      const own = await restarted(s, { readyMade })
+      own.drawings.resume(own.conversation(), TOKEN)
+      await own.until('done')
+      expect(own.drawn()).toEqual(THREE)
+    },
+  )
+
+  it('ends while an old room is still to go, and another drawing waits for that: it waits for neither', async () => {
+    const s = drawingSetUp({
+      waits: { soonMs: [5], againMs: [5] },
+      rooms: () => ({
+        remove: async () => {
+          throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+        },
+      }),
+    })
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    s.start()
+    await vi.waitFor(() => expect(removes(s)).toBeGreaterThan(1))
+    s.drawings.redraw(s.conversation(), TOKEN, WISH)
+    const isOver = await Promise.race([
+      s.drawings.close().then(() => true),
+      new Promise((done) => setTimeout(() => done(false), 500)),
+    ])
+    expect(isOver).toBe(true)
+    expect(s.row().hasRoom).toBe(true)
+    said.mockRestore()
   })
 })
 

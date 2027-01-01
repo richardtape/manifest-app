@@ -1,4 +1,6 @@
+import type { Limit } from '../model/client.js'
 import type { Conversation } from '../store/db.js'
+import type { DrawOrders } from './drawer.js'
 import type { WaitsFor } from './what-next.js'
 
 /** One `draw`, from our side: once it is `over`, nothing that it still tells us counts. */
@@ -6,6 +8,8 @@ export interface Draw {
   over: boolean
   /** A model began to answer in it, so it is paid for. */
   paid: boolean
+  /** Its designs that are being packed, and then kept: it is not over before they are. */
+  keeping: Promise<void>[]
 }
 
 /** WHAT WE HOLD IN MEMORY OF A DRAWING AT WORK: its token and its key are here alone. All else is its row's. */
@@ -25,12 +29,20 @@ export interface Live {
     /** What its answers were said to cost, where that was said. */
     toldUsd: number
   } | null
+  /** Each session that it has begun itself, so that it may end it. */
+  begun: string[]
+  /** The gateway says that the money is used up, and nobody knows yet whose: the session's, or the month's. */
+  spent: { limit: Limit | null; requestId: string | null } | null
+  /** What the wish at hand is drawn from, read once for all its tries. */
+  from: { wish: string; designs: NonNullable<DrawOrders['from']>['designs'] } | null
   /** They stopped it. Nothing more is drawn, and its room goes. */
   stopped: boolean
   /** Our server stops: it is left as it is, for the next start to find. */
   closing: boolean
   /** The plan has changed: its room goes, and it begins again. */
   isAnew: boolean
+  /** Another has begun after it, and waits until it has let go. */
+  followed: boolean
   /** It is past its last design: whatever is asked now is for another. */
   settled: boolean
   /** Its session was ended for another, and no model has answered since. */

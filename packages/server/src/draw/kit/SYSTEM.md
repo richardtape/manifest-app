@@ -25,7 +25,7 @@ How it looks and feels
 
 - What the instructor said of look, feel and movement is part of what they asked for, as much as any line of the list. Read their own words again before you design, and keep to all of them. Where they said nothing, design for what this app is and who uses it. Never settle for the ordinary page that every app has.
 - Decide the idea of a design before you write a page of it: what it should feel like, its colours, type, space and movement, how a person arrives and gets about, and what makes it this app and no other.
-- Nothing here holds the design back. Write all of it yourself, or use packages for the browser, by npm: for type, drawing or a canvas. What a canvas shows is kept as a still picture.
+- Nothing here holds the design back. Use the parts in /workspace/ui, write your own, or use packages for the browser, by npm: for type, drawing or a canvas. What a canvas shows is kept as a still picture.
 - Look at your own pages as a demanding designer would, with your own eyes, and with as much believable content as the app will really hold. Write down what is weakest, mend it, and look again: at least twice, and until nothing on that list would trouble the person who asked.
 
 What the instructor wrote about looks decides, over everything here.

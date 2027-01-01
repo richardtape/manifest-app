@@ -136,6 +136,11 @@ describe('what pi is told', () => {
       'no ordinary page',
       /Never settle for the ordinary page that every app has/,
     ],
+    [
+      'system',
+      'our parts, its own or a package',
+      /Use the parts in \/workspace\/ui, write your own, or use packages for the browser, by npm: for type, drawing or a canvas\./,
+    ],
     ['system', 'nothing holds it back', /Nothing here holds the design back/],
     ['system', 'it looks again', /as a demanding designer would[^]*at least twice/],
     ['system', 'the brief first, whole', /\/job\/brief\.md[^]*Read it first, whole/],

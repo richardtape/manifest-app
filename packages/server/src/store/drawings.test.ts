@@ -1,11 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Drawn } from '../draw/drawer.js'
 import { openStore } from './db.js'
-import type { Drawing } from './drawings.js'
+import { packed, type Drawing } from './drawings.js'
 import { VERSION } from './migrate.js'
-import { dumpAll, execOn, pragmaOf, scratchDir } from './testing.js'
+import { dumpAll, execOn, pragmaOf, scratchDir, tableOf } from './testing.js'
 
 /** WHAT IS KEPT OF THE MOCK-UPS (version 18). */
 const cleanups: (() => void)[] = []
@@ -83,9 +84,9 @@ describe('a drawing and its mock-ups', () => {
     expect(() => store.keepDrawing(drawing(id, { status: 'odd' as never }))).toThrow()
   })
 
-  it('a page comes back byte for byte, and a design whole, with its own pages and its files', () => {
+  it('a page comes back byte for byte, and a design whole, with its own pages and its files', async () => {
     const { store, id } = fresh()
-    store.keepMockup(id, design('one'), OF_NOBODY)
+    store.keepMockup(id, await packed(design('one')), OF_NOBODY)
     for (const { key, size, html } of design('one').pages)
       expect(store.mockupPage(id, 'one', key, size)).toBe(html)
     expect(store.drawnMockup(id, 'one')).toEqual(design('one'))
@@ -95,12 +96,12 @@ describe('a drawing and its mock-ups', () => {
     expect(store.drawnMockup(id, 'two')).toBeUndefined()
   })
 
-  it('the three stand in their order however they came, then the redraws; never what nobody may be shown', () => {
+  it('the three stand in their order however they came, then the redraws; never what nobody may be shown', async () => {
     const { store, id } = fresh()
     const redrawn = { from: 'two', words: 'With more blue', planVersion: 3 }
-    store.keepMockup(id, design('redraw-1'), redrawn)
+    store.keepMockup(id, await packed(design('redraw-1')), redrawn)
     for (const one of ['three', 'one', 'two'])
-      store.keepMockup(id, design(one), OF_NOBODY)
+      store.keepMockup(id, await packed(design(one)), OF_NOBODY)
     const all = store.mockups(id)
     expect(all.map((one) => one.id)).toEqual(['one', 'two', 'three', 'redraw-1'])
     expect(all[3]).toEqual({
@@ -109,9 +110,33 @@ describe('a drawing and its mock-ups', () => {
     })
   })
 
-  it('all go, or all but one, each with its pages', () => {
+  it('others are served while a large design is packed', async () => {
+    const { store, id } = fresh()
+    const base64 = randomBytes(6 * 1024 * 1024).toString('base64')
+    const large = { ...design('one'), files: [{ path: 'a.png', base64 }] }
+    let served = 0
+    const each = setInterval(() => (served += 1), 1)
+    const ready = await packed(large)
+    clearInterval(each)
+    expect(served).toBeGreaterThan(5)
+    store.keepMockup(id, ready, OF_NOBODY)
+    expect(store.drawnMockup(id, 'one')).toEqual(large)
+  })
+
+  it('what a list of them reads stands before the files, which the database would else read through', () => {
+    const { file } = fresh()
+    const create = tableOf(file, 'mockups')
+    const names = [...create.matchAll(/^ {2}(\w+) (?:text|integer|blob)/gm)].map(
+      ([, n]) => n,
+    )
+    expect(names).toContain('at')
+    expect(names.at(-1)).toBe('files')
+  })
+
+  it('all go, or all but one, each with its pages', async () => {
     const { store, file, id } = fresh()
-    for (const one of ['one', 'two']) store.keepMockup(id, design(one), OF_NOBODY)
+    for (const one of ['one', 'two'])
+      store.keepMockup(id, await packed(design(one)), OF_NOBODY)
     store.forgetMockups(id, 'two')
     expect(store.mockups(id).map((one) => one.id)).toEqual(['two'])
     expect(JSON.parse(dumpAll(file)['mockup_pages']!)).toHaveLength(4)
@@ -119,10 +144,10 @@ describe('a drawing and its mock-ups', () => {
     expect(dumpAll(file)['mockup_pages']).toBe('[]')
   })
 
-  it('a deleted app leaves nothing of them', () => {
+  it('a deleted app leaves nothing of them', async () => {
     const { store, file, id } = fresh()
     store.keepDrawing(drawing(id))
-    store.keepMockup(id, design('one'), OF_NOBODY)
+    store.keepMockup(id, await packed(design('one')), OF_NOBODY)
     store.forgetApp(APP)
     const left = dumpAll(file)
     for (const table of ['drawings', 'mockups', 'mockup_pages', 'conversations'])
@@ -159,7 +184,7 @@ describe('the migration (version 18: the mock-ups)', () => {
     return file
   }
 
-  it('a store of version 17 opens with every row it had, and a conversation may then be at its mock-ups', () => {
+  it('a store of version 17 opens with every row it had, and a conversation may then be at its mock-ups', async () => {
     expect(VERSION).toBe(18)
     const file = v17File()
     const before = dumpAll(file)
@@ -171,7 +196,7 @@ describe('the migration (version 18: the mock-ups)', () => {
     for (const table of Object.keys(before)) expect(after[table]).toBe(before[table])
     expect(store.setState('plan-ready', 'choosing').state).toBe('choosing')
     store.keepDrawing(drawing('plan-ready'))
-    store.keepMockup('plan-ready', design('one'), OF_NOBODY)
+    store.keepMockup('plan-ready', await packed(design('one')), OF_NOBODY)
     expect(store.mockups('plan-ready')).toHaveLength(1)
   })
 

@@ -3,7 +3,13 @@ import { ModelError } from '../model/client.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import type { Drawing } from '../store/drawings.js'
 import { DRAWING_MOST_USD, redrawsLeft } from './drawings.js'
-import { all, drawingSetUp, TOKEN, type Script } from './drawings.testing.js'
+import {
+  all,
+  drawingSetUp,
+  TOKEN,
+  type Options,
+  type Script,
+} from './drawings.testing.js'
 
 /** 8 US dollars for all the drawing of one app, however many sessions it takes. */
 const spentOut = () => new ModelError('MODEL_BUDGET_EXHAUSTED', 429)
@@ -13,12 +19,11 @@ const wish = (words = 'bigger') => ({ from: 'one', words })
 
 describe('each session begins with what those before it left', () => {
   it('the three, and two redraws', async () => {
-    const s = drawingSetUp()
+    const s = drawingSetUp({ costs: [2.3, 1.1] })
     s.start()
-    s.spent[await started(s, 1)] = 2.3
     await s.over()
     s.drawings.redraw(s.conversation(), TOKEN, wish())
-    s.spent[await started(s, 2)] = 1.1
+    await started(s, 2)
     await s.over()
     s.drawings.redraw(s.conversation(), TOKEN, wish('smaller'))
     await started(s, 3)
@@ -28,27 +33,12 @@ describe('each session begins with what those before it left', () => {
     expect(Object.values(s.row().agentSessions)).toEqual([2.3, 1.1, 0])
   })
 
-  it('one whose spend is not said counts as all of its cap: nobody begins another until it is', async () => {
-    const s = drawingSetUp({ gives: (asked, n) => (n === 1 ? 7.9 : asked) })
-    s.start()
-    const id = await started(s, 1)
-    s.spent[id] = null
-    await s.over()
-    s.drawings.redraw(s.conversation(), TOKEN, wish())
-    await s.until('away')
-    const asked = () => s.calls.filter((one) => one === 'list').length
-    const before = asked()
-    await vi.waitFor(() => expect(asked()).toBeGreaterThan(before + 3))
-    expect(s.starts).toHaveLength(1)
-    s.spent[id] = 3
-    await s.until('done')
-    expect(caps(s)).toEqual([8, 5])
-  })
-
   it('one that was given little counts as that little, and the next need not wait', async () => {
-    const s = drawingSetUp({ gives: (asked, n) => (n === 1 ? 2 : asked) })
+    const s = drawingSetUp({
+      costs: [null],
+      gives: (asked, n) => (n === 1 ? 2 : asked),
+    })
     s.start()
-    s.spent[await started(s, 1)] = null
     await s.over()
     s.drawings.redraw(s.conversation(), TOKEN, wish())
     await started(s, 2)
@@ -57,6 +47,7 @@ describe('each session begins with what those before it left', () => {
 
   it('what was known of one is never made less by what the platform says later (FE-66)', async () => {
     const s = drawingSetUp({
+      costs: [0],
       script(here) {
         here.pays(0.9)
         here.pays(0.6)
@@ -64,7 +55,6 @@ describe('each session begins with what those before it left', () => {
       },
     })
     s.start()
-    s.spent[await started(s, 1)] = 0
     await s.over()
     expect(Object.values(s.row().agentSessions)).toEqual([1.5])
   })
@@ -79,6 +69,119 @@ describe('each session begins with what those before it left', () => {
     await s.drawings.stop(s.conversation())
     await vi.waitFor(() => expect(ended()).toHaveLength(1), { timeout: 30, interval: 1 })
   })
+})
+
+/** The gateway stops answering the platform in the middle of the drawing, once all three are there. */
+function goesAway(options: Options = {}) {
+  const s = drawingSetUp({
+    costs: [2.3],
+    script(here) {
+      here.pays()
+      here.draws()
+      s.platformSessions.isAway = true
+    },
+    ...options,
+  })
+  return s
+}
+const ends = (s: ReturnType<typeof drawingSetUp>) =>
+  s.calls.filter((one) => one.startsWith('end '))
+const lists = (s: ReturnType<typeof drawingSetUp>) =>
+  s.calls.filter((one) => one === 'list').length
+
+describe('what a session spent is not said', () => {
+  it('it is not ended until it is: the platform would store that nobody knows, for good', async () => {
+    const s = goesAway()
+    s.start()
+    await s.until('done')
+    await vi.waitFor(() => expect(lists(s)).toBeGreaterThan(4))
+    expect(ends(s)).toEqual([])
+    s.platformSessions.isAway = false
+    await s.over()
+    expect(Object.values(s.row().agentSessions)).toEqual([2.3])
+    expect(s.platformSessions.all[0]).toMatchObject({ endReason: 'ended', stored: 2.3 })
+  })
+
+  it('a redraw asked for meanwhile waits, and says so; then it has what is left', async () => {
+    const s = goesAway()
+    s.start()
+    await s.until('done')
+    s.script.now = all
+    s.drawings.redraw(s.conversation(), TOKEN, wish())
+    await s.until('away')
+    const before = lists(s)
+    await vi.waitFor(() => expect(lists(s)).toBeGreaterThan(before + 3))
+    expect([s.starts.length, ends(s)]).toEqual([1, []])
+    s.platformSessions.isAway = false
+    await s.over()
+    expect(caps(s)).toEqual([8, 5.7])
+    expect(s.drawn()).toContain('redraw-1')
+  })
+
+  it('a Stop waits for nobody: it is asked once, and ended', async () => {
+    const s = goesAway({ waits: { soonMs: [60_000] } })
+    s.start()
+    await s.until('done')
+    await vi.waitFor(() => expect(lists(s)).toBe(1))
+    await s.drawings.stop(s.conversation())
+    await vi.waitFor(() => expect(ends(s)).toHaveLength(1))
+  })
+
+  it('our server’s own end does not wait for it either, and the next start may ask', async () => {
+    const s = goesAway({ waits: { soonMs: [60_000] } })
+    s.start()
+    await s.until('done')
+    await vi.waitFor(() => expect(lists(s)).toBe(1))
+    await s.drawings.close()
+    expect([ends(s), Object.values(s.row().agentSessions)]).toEqual([[], [null]])
+  })
+
+  // Each: what makes it so that nobody will ever say it.
+  it.each([
+    [
+      'the platform ended it by itself while the gateway was away',
+      (s: ReturnType<typeof drawingSetUp>) => {
+        s.platformSessions.isAway = true
+        s.platformSessions.ends(s.starts[0]!.id, 'models_withdrawn')
+        s.platformSessions.isAway = false
+      },
+    ],
+    [
+      'the gateway holds its key no more',
+      (s: ReturnType<typeof drawingSetUp>) => void (s.spent[s.starts[0]!.id] = null),
+    ],
+    [
+      'it is past the 50 that the platform lists',
+      (s: ReturnType<typeof drawingSetUp>) => s.platformSessions.others(50),
+    ],
+  ])(
+    'for good (%s): it counts as all of its cap, and the drawing ends',
+    async (_, happens) => {
+      const s = drawingSetUp({
+        script(here) {
+          here.pays()
+          here.draws()
+          happens(s)
+        },
+      })
+      s.start()
+      await s.until('done')
+      await vi.waitFor(() => expect(Object.values(s.row().agentSessions)).toEqual([8]))
+      expect(redrawsLeft(s.row())).toBe(0)
+      const none = drawingSetUp({
+        script(here) {
+          here.pays()
+          happens(none)
+          // So it goes on with another session, and there is no money for one.
+          throw new ModelError('MODEL_KEY_REFUSED', 401)
+        },
+      })
+      none.start()
+      await none.until('failed')
+      expect(none.row().failure?.code).toBe('DRAWING_MONEY_SPENT')
+      expect(none.starts).toHaveLength(1)
+    },
+  )
 })
 
 describe('when there is none left', () => {
@@ -96,6 +199,44 @@ describe('when there is none left', () => {
     await s.over()
     expect(caps(s)).toEqual([8, 3])
     expect([s.status(), s.drawn().length]).toEqual(['done', 3])
+  })
+
+  it('the budget cannot be read: it waits, asking no model, and only then knows whose money was spent', async () => {
+    for (const [left, code, spent] of [
+      [0, 'MODEL_BUDGET_EXHAUSTED', 2],
+      [40, 'DRAWING_MONEY_SPENT', 8],
+    ] as const) {
+      for (const how of ['refused', 'unknown'] as const) {
+        let isAway = false
+        const s = drawingSetUp({
+          costs: [2],
+          budget() {
+            if (isAway && how === 'refused')
+              throw new PlatformRefusal('PLATFORM_UNAVAILABLE', null)
+            const remainingUsd = isAway ? null : isSpent ? left : 40
+            return { monthlyUsd: 50, remainingUsd, resetsAt: null }
+          },
+          script(here) {
+            here.pays()
+            isAway = isSpent = true
+            throw spentOut()
+          },
+        })
+        let isSpent = false
+        s.start()
+        await s.until('away')
+        const asked = () => s.calls.filter((one) => one === 'budget').length
+        const before = asked()
+        await vi.waitFor(() => expect(asked()).toBeGreaterThan(before + 3))
+        expect([s.status(), s.draws.length]).toEqual(['away', 1])
+        expect(Object.values(s.row().agentSessions)).toEqual([null])
+        isAway = false
+        await s.over()
+        expect(s.row().failure?.code).toBe(code)
+        expect(Object.values(s.row().agentSessions)).toEqual([spent])
+        expect(s.draws).toHaveLength(1)
+      }
+    }
   })
 
   it('the 8 are spent: what is drawn stands; with nothing drawn it has failed, and nobody asks again', async () => {

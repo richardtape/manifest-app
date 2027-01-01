@@ -17,7 +17,8 @@ import { platformAuthoring, type Authoring } from '../platform/authoring.js'
 import { createConversationTokens, type Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
 import { platformRooms } from '../platform/rooms.js'
-import { openStore } from '../store/db.js'
+import { openStore, type ConversationState } from '../store/db.js'
+import type { DrawStatus } from '../store/drawings.js'
 import { dumpAll, scratchDir } from '../store/testing.js'
 import { createHub } from './events.js'
 import { ALICE, AS_ALICE, fakeControlPlane } from './testing.js'
@@ -235,6 +236,68 @@ describe('beside the plan', () => {
     await vi.waitFor(() => expect(s.store.drawing(s.id)?.hasRoom).toBe(false))
     await vi.waitFor(() => expect(s.status()).toBe('done'))
     expect(JSON.stringify(dumpAll(s.file))).not.toMatch(/mft_|sk-|room-\d/)
+  })
+})
+
+describe('a room left behind by a restart', () => {
+  /** As the restart left it: a room, its row, and nobody who holds a token. */
+  async function left(status: DrawStatus, state: ConversationState) {
+    const s = setUp()
+    s.store.addMessage(s.id, 'we', { kind: 'project', project: PROJECT })
+    s.store.setState(s.id, state, { projectId: PROJECT.id })
+    const work = `drawing-${s.id}`
+    await s.rooms.rooms.open('t', PROJECT.id, {
+      ...{ image: 'agent', agentModel: 'm', level: null, work },
+      ...{ sessionId: 's', key: 'k' },
+    } as Parameters<typeof s.rooms.rooms.open>[2])
+    s.store.keepDrawing({
+      ...{ conversationId: s.id, work, status, ideas: null, sessions: {} },
+      ...{ agentSessions: {}, caps: {}, redraws: 0, begunAgain: false },
+      ...{ planVersion: null, chosen: null, planChanged: false, readyMade: false },
+      times: { asked: 't', first: null, last: null },
+      ...{ wishes: [], goes: {}, lost: {}, failure: null, hasRoom: true },
+    })
+    return s
+  }
+
+  it.each([
+    ['done', 'choosing'],
+    ['done', 'building'],
+    ['failed', 'plan-ready'],
+    ['stopped', 'building'],
+  ] as const)('%s, at %s: it goes as a token is handed over', async (status, state) => {
+    const s = await left(status, state)
+    expect((await s.tie()).statusCode).toBe(204)
+    await vi.waitFor(() => expect(s.rooms.kept.size).toBe(0))
+    await vi.waitFor(() => expect(s.store.drawing(s.id)?.hasRoom).toBe(false))
+    expect([s.status(), s.draws]).toEqual([status, []])
+    // Once: the next hand-over asks nothing.
+    const asked = s.rooms.calls.length
+    await s.tie()
+    expect(s.rooms.calls).toHaveLength(asked)
+  })
+
+  it('one that is to go on keeps its room', async () => {
+    const s = await left('interrupted', 'plan-ready')
+    await s.tie()
+    await new Promise((done) => setTimeout(done, 20))
+    expect(s.rooms.kept.size).toBe(1)
+  })
+
+  it('that cannot be taken away: the hand-over is as good, and the next tries again', async () => {
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const s = await left('done', 'choosing')
+    const { remove } = s.rooms.rooms
+    s.rooms.rooms.remove = async () => {
+      throw new PlatformRefusal('FORBIDDEN', 403)
+    }
+    expect((await s.tie()).statusCode).toBe(204)
+    await vi.waitFor(() => expect(said).toHaveBeenCalled())
+    expect(s.store.drawing(s.id)?.hasRoom).toBe(true)
+    s.rooms.rooms.remove = remove
+    await s.tie()
+    await vi.waitFor(() => expect(s.rooms.kept.size).toBe(0))
+    said.mockRestore()
   })
 })
 

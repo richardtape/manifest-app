@@ -269,17 +269,18 @@ create table if not exists drawings (
   last_at text
 );
 
--- Each design that is whole. `files`: what it was made from, gzipped JSON, for a redraw and for the build. A stranger's: never shown.
+-- Each design that is whole. `files`: what it was made from, gzipped JSON, for a redraw and for the build. A stranger's: never
+-- shown. It stands last: it may be 8 MiB, and SQLite reads through a row's large value to get at what is after it.
 create table if not exists mockups (
   conversation_id text not null references conversations (id),
   id text not null,
   design text not null,                -- JSON: its name, what it says of itself, how it is organised, its look
   pages text not null,                 -- JSON: its own pages, in their order
-  files blob not null,
   drawn_from text,
   words text,                          -- theirs, for a redraw
   plan_version integer,
   at text not null,
+  files blob not null,
   primary key (conversation_id, id)
 );
 -- As `cleanPage` left them, gzipped: most of each is one stylesheet.

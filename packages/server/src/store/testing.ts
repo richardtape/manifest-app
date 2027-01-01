@@ -55,3 +55,14 @@ export function execOn(file: string, sql: string): void {
     db.close()
   }
 }
+
+/** How a table was made, as the file says it. */
+export function tableOf(file: string, name: string): string {
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    const row = db.prepare('select sql from sqlite_master where name = ?').get(name)
+    return (row as { sql: string }).sql
+  } finally {
+    db.close()
+  }
+}

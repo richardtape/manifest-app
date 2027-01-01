@@ -21,6 +21,7 @@ import { mayAct, reachable } from './sharing.js'
  * - **The intake is over**: its key is dropped.
  * - **Its id is kept** when the page names it (F6b D5): never the secret.
  * - **Its mock-ups begin**, for an app that has them, beside the plan that the page asks for next.
+ * - **A room that a restart left of them is taken away**, when they are drawn: nobody held a token for that till now.
  */
 /**
  * Our refusal. One that relays the platform's carries the platform's request id beside our code
@@ -78,7 +79,7 @@ export function registerProject(
     projects: Projects
     tokens: ConversationTokens
     intakeKeys: IntakeKeys
-    drawings: Pick<Drawings, 'start'>
+    drawings: Pick<Drawings, 'start' | 'clear'>
   },
 ): void {
   const check = guard(config)
@@ -125,6 +126,8 @@ export function registerProject(
           personId: who.person.id,
           conversationId: conversation.id,
         })
+      // Before we answer, so before their page can ask for a build, which needs the one room they may have. Never waited for.
+      drawings.clear(now, handed.token)
       if (now.projectId === null) {
         store.addMessage(conversation.id, 'we', { kind: 'project', project: made })
         intakeKeys.drop(conversation.id)

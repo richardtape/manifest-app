@@ -30,3 +30,9 @@ export function loseWish(drawing: Drawing, id: string, why: string) {
   drawing.redraws -= 1
   drawing.lost[id] = why
 }
+
+/** One of the three, or a redraw, that will not come. */
+export function loseOf(drawing: Drawing, id: string, why: string) {
+  if (drawing.wishes.some((wish) => wish.id === id)) loseWish(drawing, id, why)
+  else drawing.lost[id] = why
+}

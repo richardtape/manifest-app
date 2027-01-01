@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gunzipSync, gzip } from 'node:zlib'
 import type { Allowance } from '../api/progress.js'
 import type { Drawn } from '../draw/drawer.js'
 import type { Ideas, PageIs } from '../draw/ideas.js'
@@ -77,6 +78,29 @@ export interface Mockup {
   at: string
 }
 
+/** A design, ready to be kept: its pages and its files are gzipped. */
+export interface PackedDesign extends Pick<Drawn, 'id' | 'design' | 'is'> {
+  pages: { key: string; size: string; html: Uint8Array }[]
+  files: Uint8Array
+}
+
+const zipped = promisify(gzip)
+/**
+ * Away from our server's own thread: 8 MiB of files would hold it up for some 170 ms. So it is a step of its own, before
+ * `keepMockup`: whoever calls that looks first whether the design is still wanted.
+ */
+export async function packed({ id, design, is, pages, files }: Drawn) {
+  const [its, ...html] = await Promise.all([
+    // Mostly pictures, which are as small as they get.
+    zipped(JSON.stringify(files), { level: 1 }),
+    ...pages.map((page) => zipped(page.html)),
+  ])
+  return {
+    ...{ id, design, is, files: its },
+    pages: pages.map(({ key, size }, n) => ({ key, size, html: html[n]! })),
+  } satisfies PackedDesign
+}
+
 export interface DrawingStatements {
   /** The conversation's drawing; undefined for one that has no mock-ups. */
   drawing(conversationId: string): Drawing | undefined
@@ -86,7 +110,7 @@ export interface DrawingStatements {
   /** A design, all at once: nobody meets one with a page missing. */
   keepMockup(
     conversationId: string,
-    design: Drawn,
+    design: PackedDesign,
     of: Pick<Mockup, 'from' | 'words' | 'planVersion'>,
   ): void
   /** The three in their order, then the redraws. */
@@ -220,10 +244,6 @@ export function drawingStatements(
     },
 
     keepMockup(conversationId, { id, design, is, pages, files }, of) {
-      // Packed first: nothing else waits for the database meanwhile.
-      const packed = pages.map((page) => ({ ...page, html: gzipSync(page.html) }))
-      // Mostly pictures, which are as small as they get.
-      const sources = gzipSync(JSON.stringify(files), { level: 1 })
       db.exec('begin')
       try {
         db.prepare('delete from mockups where conversation_id = ? and id = ?').run(
@@ -231,24 +251,24 @@ export function drawingStatements(
           id,
         )
         db.prepare(
-          `insert into mockups (conversation_id, id, design, pages, files, drawn_from, words, plan_version, at)
+          `insert into mockups (conversation_id, id, design, pages, drawn_from, words, plan_version, at, files)
            values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           conversationId,
           id,
           JSON.stringify(design),
           JSON.stringify(is),
-          sources,
           of.from,
           of.words,
           of.planVersion,
           now(),
+          files,
         )
         const keep = db.prepare(
           `insert into mockup_pages (conversation_id, mockup_id, position, key, size, html)
            values (?, ?, ?, ?, ?, ?)`,
         )
-        for (const [n, { key, size, html }] of packed.entries())
+        for (const [n, { key, size, html }] of pages.entries())
           keep.run(conversationId, id, n, key, size, html)
         db.exec('commit')
       } catch (error) {

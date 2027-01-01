@@ -204,6 +204,83 @@ describe('waiting, for as long as it takes', () => {
   })
 })
 
+describe('what is packed and unpacked', () => {
+  const WISH = { from: 'one', words: 'bigger' }
+
+  it('the designs for a redraw are read once, however long it stands in line', async () => {
+    const s = drawingSetUp()
+    s.start()
+    await s.over()
+    const read = vi.spyOn(s.store, 'drawnMockup')
+    s.script.now = first(6, () => new RoomWait({ kind: 'line', place: 1 }))
+    s.drawings.redraw(s.conversation(), TOKEN, WISH)
+    await s.over()
+    expect(s.draws).toHaveLength(7)
+    expect(read).toHaveBeenCalledTimes(3)
+    // And again for the next, which may begin from the first.
+    s.drawings.redraw(s.conversation(), TOKEN, { ...WISH, from: 'redraw-1' })
+    await s.over()
+    expect(read).toHaveBeenCalledTimes(7)
+    expect(s.draws.at(-1)!.from!.designs).toHaveLength(4)
+  })
+
+  it('a design is told of only once it is kept, and its `draw` is not over before that', async () => {
+    const s = drawingSetUp({
+      script(here) {
+        here.pays()
+        here.draws('one')
+        throw away(true)
+      },
+    })
+    const told: string[][] = []
+    const { changed } = s.deps
+    s.deps.changed = (id) => (told.push(s.drawn()), changed(id))
+    s.start()
+    await vi.waitFor(() => expect(s.draws.length).toBeGreaterThan(1))
+    expect(s.draws[1]!.done).toEqual(['one'])
+    expect(s.row().goes).not.toHaveProperty('one')
+    await s.over()
+  })
+
+  it('one that cannot be kept fails its `draw` at the end, and nothing before', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const s = drawingSetUp({
+      async script(here) {
+        here.pays()
+        here.draws('one')
+        await new Promise((done) => setTimeout(done, 60))
+      },
+    })
+    vi.spyOn(s.store, 'keepMockup').mockImplementation(() => {
+      throw new Error('the disk is full')
+    })
+    s.start()
+    await s.over()
+    expect(s.row()).toMatchObject({ status: 'failed', failure: { code: 'INTERNAL' } })
+    expect(said).toHaveBeenCalled()
+  })
+
+  it.each(['stop', 'again'] as const)(
+    '%s, as a design is packed: it is not kept after that',
+    async (what) => {
+      const s = drawingSetUp({
+        script(here) {
+          if (here.n > 1) return all(here)
+          here.pays()
+          here.draws('one')
+          if (what === 'stop') void s.drawings.stop(s.conversation())
+          else s.drawings.again(s.conversation(), TOKEN)
+          return here.stopped()
+        },
+      })
+      s.start()
+      await s.over()
+      expect(s.drawn()).toEqual(what === 'stop' ? [] : THREE)
+      expect(Object.keys(s.row().lost)).toEqual(what === 'stop' ? THREE : [])
+    },
+  )
+})
+
 describe('when it goes wrong', () => {
   it('a design that never comes is given up after four askings that were paid for, whatever came between', async () => {
     const s = drawingSetUp({
@@ -228,6 +305,47 @@ describe('when it goes wrong', () => {
     })
     expect(s.heard.problems).toEqual([])
   })
+
+  it('another session asked for after paid answers is counted too, with a pause before each', async () => {
+    const at: number[] = []
+    const s = drawingSetUp({
+      waits: { soonMs: [30] },
+      costs: Array(40).fill(0.3),
+      script(here) {
+        at.push(Date.now())
+        here.pays()
+        throw new ModelError('MODEL_ANSWER_INVALID', 400)
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.draws.length, s.starts.length]).toEqual([4, 4])
+    expect(s.row()).toMatchObject({
+      status: 'failed',
+      goes: { one: 4, two: 4, three: 4 },
+      failure: { code: 'NOTHING_DRAWN' },
+    })
+    for (const [n, one] of at.slice(1).entries())
+      expect(one - at[n]!).toBeGreaterThanOrEqual(28)
+  })
+
+  it.each([
+    ['is away', () => new PlatformRefusal('PLATFORM_UNAVAILABLE', null)],
+    ['fails', () => new PlatformRefusal('INTERNAL', 500)],
+  ])(
+    'the platform %s after paid answers, each time: that is counted',
+    async (_, what) => {
+      const s = drawingSetUp({
+        script(here) {
+          here.pays()
+          if (here.n < 20) throw what()
+        },
+      })
+      s.start()
+      await s.over()
+      expect([s.status(), s.draws.length]).toEqual(['failed', 4])
+    },
+  )
 
   it('a room that goes with a design half drawn is counted; one that goes before any answer is not', async () => {
     const gone = () => new RoomWait({ kind: 'rooms' })

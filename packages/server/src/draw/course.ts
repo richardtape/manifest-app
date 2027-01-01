@@ -1,13 +1,12 @@
 import { roomsFor } from '../build/desk-rooms.js'
-import { tellOf } from '../build/model-heard.js'
 import { LINE_MS } from '../build/rounds.js'
 import type { Rooms } from '../builders/rooms.js'
 import { AGAIN_MS, SOON_MS, waitFor } from '../model/again.js'
-import { heardEntry } from '../runtime/trace.js'
 import type { DrawStatus, Wish } from '../store/drawings.js'
 import type { DrawDeps } from './deps.js'
-import type { DrawEvents, DrawOrders } from './drawer.js'
-import { leftOf, loseWish, nextJob, type Job } from './left.js'
+import type { DrawOrders } from './drawer.js'
+import { drawingHeard } from './heard.js'
+import { leftOf, loseOf, loseWish, nextJob, type Job } from './left.js'
 import { pause, type Draw, type Live } from './live.js'
 import { drawingMoney, type NoMoney } from './money.js'
 import { briefOf, componentsOf } from './orders.js'
@@ -15,8 +14,9 @@ import { whatNext, type Next } from './what-next.js'
 
 /**
  * HOW OFTEN A DESIGN IS ASKED FOR AGAIN BY US, when what was paid for came to nothing: so often, and it will not come. The
- * drawer goes on with each three times by itself, and counts from none at every `draw`. Not counted: a wait, a restart of
- * ours, another token, a session at its end, or the money.
+ * drawer goes on with each three times by itself, and counts from none at every `draw`. Not counted: a wait before anything
+ * was paid for, or for our models, whose answers so far stand in its conversation; a restart of ours, another token, a session
+ * at its end, or the money.
  */
 const MOST_GOES = 4
 /** What an answer cost is known to the platform a few seconds after it. */
@@ -53,6 +53,8 @@ export function drawingCourse(deps: DrawDeps) {
     setStatus(live, 'drawing')
   }
 
+  const events = drawingHeard(deps, { isGone, isOver, atWork, told: money.told })
+
   /** As the platform lends them to this drawing, and we hear of a room as it comes. */
   function roomsOf(live: Live, draw: Draw | null): Rooms {
     const rooms = roomsFor(deps.rooms, {
@@ -79,68 +81,15 @@ export function drawingCourse(deps: DrawDeps) {
     }
   }
 
-  /** What we are told as it draws. Each is kept at once. */
-  function events(live: Live, draw: Draw, planVersion: number | null, wish: Wish | null) {
-    const counts = () => !draw.over && !live.isAnew && !isOver(live)
-    const on: DrawEvents = {
-      stopped: () => !counts(),
-      ideas(ideas) {
-        if (!counts()) return
-        change(live.id, (drawing) => void (drawing.ideas = ideas))
-        changed(live.id)
-      },
-      session(id, session) {
-        if (counts()) change(live.id, (drawing) => void (drawing.sessions[id] = session))
-      },
-      drawn(design) {
-        if (!counts()) return
-        store.keepMockup(live.id, design, {
-          from: wish?.from ?? null,
-          words: wish?.words ?? null,
-          planVersion,
-        })
-        const at = deps.now().toISOString()
-        change(live.id, (drawing) => {
-          drawing.wishes = drawing.wishes.filter(({ id }) => id !== design.id)
-          // How long the three took: a redraw is no part of that.
-          if (wish === null)
-            drawing.times = {
-              ...drawing.times,
-              first: drawing.times.first ?? at,
-              last: at,
-            }
-          drawing.status = 'drawing'
-        })
-        live.wait = null
-        live.renewed = false
-        changed(live.id)
-      },
-      lost(id, why) {
-        if (!counts()) return
-        lose(live, id, why)
-        changed(live.id)
-      },
-      heard(answer) {
-        tellOf(deps.onModel, answer)
-        if (live.closing || isGone(live)) return
-        // Paid for, whoever still wants it.
-        if (answer.costUsd !== null) money.told(live, answer.costUsd)
-        if (answer.status !== 200 && answer.firstWordMs === null) return
-        draw.paid = true
-        deps.trace(live.id, { ...heardEntry(answer), agent: 'drawing' })
-        if (!counts()) return
-        if (answer.status === 200) live.renewed = false
-        atWork(live)
-      },
-    }
-    return on
-  }
-
   const lose = (live: Live, id: string, why: string) =>
-    change(live.id, (drawing) => {
-      if (drawing.wishes.some((wish) => wish.id === id)) loseWish(drawing, id, why)
-      else drawing.lost[id] = why
-    })
+    change(live.id, (drawing) => loseOf(drawing, id, why))
+
+  /** Read once for each wish: it may stand in line for hours, and there is none to come meanwhile. */
+  function designsFor(live: Live, { id: wish }: Wish, kept: string[]) {
+    if (live.from?.wish !== wish)
+      live.from = { wish, designs: kept.map((id) => store.drawnMockup(live.id, id)!) }
+    return live.from.designs
+  }
 
   /** Draws what is next. What it throws is `whatNext`'s to read. */
   async function one(
@@ -173,12 +122,16 @@ export function drawingCourse(deps: DrawDeps) {
         ? {}
         : {
             from: {
-              designs: kept.map((id) => store.drawnMockup(live.id, id)!),
+              designs: designsFor(live, wish, kept),
               ...{ from: wish.from, id: wish.id, words: wish.words },
             },
           }),
     }
-    await drawer.draw(orders, events(live, draw, planVersion, wish))
+    try {
+      await drawer.draw(orders, events(live, draw, planVersion, wish))
+    } finally {
+      await Promise.all(draw.keeping)
+    }
     // By its own word each was drawn, or lost. One of which it said nothing would be asked for again for ever.
     if (!live.isAnew && !isOver(live)) {
       const left = nextJob(store, store.drawing(live.id)!)?.ids ?? []
@@ -224,8 +177,8 @@ export function drawingCourse(deps: DrawDeps) {
     const failed: Ending = { kind: 'failed', code, requestId }
     switch (next.kind) {
       case 'wait': {
-        // The room stopped, or went, with a design half drawn: that may be the design's doing.
-        if (next.on === 'rooms' && draw.paid) count(live, job, code)
+        // The room, or the platform, went with a design half drawn: that may be the design's doing.
+        if (next.on !== 'model' && draw.paid) count(live, job, code)
         const wait = {
           on: next.on,
           tries: live.wait?.on === next.on ? live.wait.tries + 1 : 1,
@@ -242,15 +195,20 @@ export function drawingCourse(deps: DrawDeps) {
       case 'session':
         if (live.renewed) return failed
         live.renewed = true
-        await money.close(live)
+        // `money.session` ends it, and begins another.
+        live.session = null
+        if (draw.paid) {
+          count(live, job, code)
+          await pause(live, waitFor(1, waits.soonMs))
+        }
         return null
       case 'room':
         count(live, job, code)
         return cleared(live)
-      case 'spent': {
-        const none = await money.usedUp(live, next.limit)
-        return none === null ? null : { ...failed, money: none }
-      }
+      case 'spent':
+        // `money.session` finds out of whose, and waits while it cannot.
+        live.spent = { limit: next.limit, requestId }
+        return null
       case 'token':
         if (deps.tokens.get(live.id) === live.token) deps.tokens.drop(live.id)
         // The one that a page brought for it is refused too: no other would be taken.
@@ -275,7 +233,7 @@ export function drawingCourse(deps: DrawDeps) {
       }
       const job = nextJob(store, store.drawing(live.id)!)
       if (job === null) return { kind: 'done' }
-      const draw: Draw = { over: false, paid: false }
+      const draw: Draw = { over: false, paid: false, keeping: [] }
       let none: NoMoney | null = null
       let next: Next | null = null
       try {
@@ -289,8 +247,10 @@ export function drawingCourse(deps: DrawDeps) {
       if (live.isAnew || isOver(live)) continue
       if (none !== null)
         return {
-          ...{ kind: 'failed', requestId: null, money: none },
-          code: none.none === 'month' ? 'MODEL_BUDGET_EXHAUSTED' : 'DRAWING_MONEY_SPENT',
+          ...{ kind: 'failed', money: none },
+          ...(none.none === 'month'
+            ? { code: 'MODEL_BUDGET_EXHAUSTED', requestId: none.requestId }
+            : { code: 'DRAWING_MONEY_SPENT', requestId: null }),
         }
       const ending = next === null ? null : await answer(live, job, draw, next)
       if (ending !== null && !live.isAnew && !isOver(live)) return ending
@@ -380,7 +340,7 @@ export function drawingCourse(deps: DrawDeps) {
     const isKept = ending.kind === 'interrupted' && !isOver(live)
     await Promise.all([
       isKept ? gone.is() : takeAway(live).then(gone.is, gone.cannot),
-      // A token that is refused can end none either. It ends by itself.
+      // A token that is refused can end none either.
       money.close(live, { lands: !live.stopped && !isKept }),
     ])
   }

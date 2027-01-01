@@ -48,6 +48,12 @@ export interface Drawings {
    * token is refused, or a restart forgot it. What is drawn stays. It wins over whatever is under way.
    */
   stop(conversation: Conversation): Promise<void>
+  /**
+   * A token is held again. A room that a restart left behind, of a drawing that is over, is taken away: it would be their one
+   * room until the platform stops it. Nobody waits for that; while it is under way a build stands in line, and what cannot be
+   * done is said in our log, and tried again at the next token.
+   */
+  clear(conversation: Conversation, token: string): void
   /** What was under way when our server ended waits for a token. */
   interruptedOnBoot(): void
   /** Our server ends: nothing more is asked, and the rows are left for the next start. */
@@ -79,6 +85,8 @@ export function createDrawings(given: DrawingsDeps): Drawings {
   const course = drawingCourse(deps)
   /** One for each conversation, until all of it is over. A second begins only then. */
   const lives = new Map<string, Live>()
+  /** Those too that another has followed already, until each has let go of its room. */
+  const all = new Set<Live>()
   let isClosed = false
 
   function begin(
@@ -88,7 +96,12 @@ export function createDrawings(given: DrawingsDeps): Drawings {
   ): Live {
     const { id } = conversation
     const { work, hasRoom } = store.drawing(id)!
-    const before = lives.get(id)?.over ?? Promise.resolve()
+    const old = lives.get(id)
+    const before = old?.over ?? Promise.resolve()
+    if (old !== undefined) {
+      old.followed = true
+      wake(old)
+    }
     let resolve = () => {}
     let reject: (why: unknown) => void = () => {}
     const promise = new Promise<void>((is, cannot) => {
@@ -97,7 +110,8 @@ export function createDrawings(given: DrawingsDeps): Drawings {
     })
     const live: Live = {
       ...{ id, conversation, projectId: conversation.projectId!, token, work, hasRoom },
-      ...{ session: null, stopped, isAnew, closing: isClosed },
+      ...{ session: null, begun: [], spent: null, from: null },
+      ...{ stopped, isAnew, closing: isClosed, followed: false },
       ...{ settled: false, renewed: false, wait: null, askedAt: 0, components: null },
       ...{ wakers: new Set(), gone: promise, over: Promise.resolve() },
     }
@@ -118,8 +132,10 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         console.error('A drawing ended by a fault of ours.')
       })
       .finally(() => {
+        all.delete(live)
         if (lives.get(id) === live) lives.delete(id)
       })
+    all.add(live)
     lives.set(id, live)
     return live
   }
@@ -134,6 +150,12 @@ export function createDrawings(given: DrawingsDeps): Drawings {
     changed(conversation.id)
   }
 
+  /**
+   * It was made in this server's own mode. Mock mode and the edge may have one store: pages of the one must never pass for
+   * the other's, and the room of the one is unknown to the other's platform.
+   */
+  const isOwn = ({ readyMade }: Drawing) => readyMade === given.readyMade
+
   /** Its row, when there is something that may be asked of it: never for work that is over, or set aside. */
   function open({ id }: Conversation): Drawing | null {
     const state = store.conversationById(id)?.state
@@ -141,11 +163,11 @@ export function createDrawings(given: DrawingsDeps): Drawings {
     return drawing === undefined ||
       state === undefined ||
       !DRAWS_IN.has(state) ||
-      !isShown(drawing)
+      !isOwn(drawing)
       ? null
       : drawing
   }
-  /** Mock mode's own pages are shown in mock mode alone: the two may have one store. */
+  /** Mock mode's own pages are shown in mock mode alone. */
   const isShown = ({ readyMade }: Drawing) => given.readyMade || !readyMade
 
   const drawings: Drawings = {
@@ -263,11 +285,23 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         wake(live)
         return live.gone
       }
-      if (drawing?.hasRoom !== true) return Promise.resolve()
+      if (drawing?.hasRoom !== true || !isOwn(drawing)) return Promise.resolve()
       const token = tokens.get(id)
       if (token === undefined)
         return Promise.reject(new Error('we hold no token to take the room away with'))
       return begin(conversation, token, { stopped: true }).gone
+    },
+
+    clear(conversation, token) {
+      const { id } = conversation
+      const drawing = store.drawing(id)
+      if (drawing?.hasRoom !== true || !isOwn(drawing) || lives.has(id)) return
+      const state = store.conversationById(id)?.state
+      const isOver =
+        ['done', 'failed', 'stopped'].includes(drawing.status) ||
+        state === undefined ||
+        !DRAWS_IN.has(state)
+      if (isOver) begin(conversation, token, { stopped: true })
     },
 
     interruptedOnBoot() {
@@ -285,12 +319,12 @@ export function createDrawings(given: DrawingsDeps): Drawings {
 
     async close() {
       isClosed = true
-      const all = [...lives.values()]
-      for (const live of all) {
+      const theirs = [...all]
+      for (const live of theirs) {
         live.closing = true
         wake(live)
       }
-      await Promise.all(all.map(({ over }) => over))
+      await Promise.all(theirs.map(({ over }) => over))
     },
   }
   return drawings
