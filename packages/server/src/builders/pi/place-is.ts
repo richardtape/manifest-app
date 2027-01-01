@@ -54,6 +54,7 @@ export interface Place {
    * seconds, and with a code only once the program and what it started are gone. Null after `end()`: it was not seen to
    * be gone, so nothing may run there before the next `up`, which ends it. A new `pi` first ends what is left of the
    * last one. The app under trial is no part of either: `rest` ends it, and the next `up`.
+   * After `end('calmly')`, `closed` may take half a minute, and means the same.
    */
   run(run: string, command: string[]): Pipe
   /**

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Rooms } from '../rooms.js'
+import { seenToEnd } from './calm-end.js'
 import { inTime } from './in-time.js'
 import { KIT } from './paths.js'
 import type { Pipe } from './rpc.js'
@@ -22,8 +23,12 @@ export const END_ALL = ['node', ENDED, '--all']
 /** As a program that was killed says it. Here: gone, by what we saw, and with no code of its own. */
 const KILLED = 137
 
-/** How long each part of an end may take. All of them within the 5 seconds that a Stop may. */
+/**
+ * How long each part of an end may take. All of them within the 5 seconds that a Stop may, but for `calmMs`, the time of
+ * one that nobody waits for.
+ */
 export interface EndTiming {
+  calmMs: number
   byItselfMs: number
   endedMs: number
   letGoMs: number
@@ -45,7 +50,7 @@ export function roomProgram(
   rooms: Rooms,
   command: string[],
   stopRoom: () => Promise<boolean>,
-  { byItselfMs, endedMs, letGoMs, restedMs }: EndTiming,
+  { calmMs, byItselfMs, endedMs, letGoMs, restedMs }: EndTiming,
 ): Pipe {
   const pis = command[0] === 'pi'
   const mark = `${pis ? 'pi' : 'other'}.${randomUUID()}`
@@ -57,25 +62,26 @@ export function roomProgram(
   ])
   let ending: Promise<number | null> | null = null
 
-  async function isEnded(): Promise<boolean> {
+  /** Null: nobody could look, or not in so long. */
+  async function look(ms: number): Promise<number | null> {
     let ender: Pipe
     try {
       ender = rooms.run(['node', ENDED, mark])
     } catch {
       // There is no room any more, or none that we know of.
-      return false
+      return null
     }
     void unread(ender)
-    const code = await codeWithin(ender.closed, endedMs)
+    const code = await codeWithin(ender.closed, ms)
     ender.end()
-    return code === 0
+    return code
   }
 
   async function end(): Promise<number | null> {
     child.end()
     await inTime(child.closed, byItselfMs)
     // Also when it went by itself: what it started may not have.
-    const ended = await isEnded()
+    const ended = (await look(endedMs)) === 0
     // A code is the platform's word that it ended. Null is not: a talk that broke off says nothing of its program, nor
     // does one that `end` itself cut after 2 seconds.
     const code = await codeWithin(child.closed, letGoMs)
@@ -90,6 +96,16 @@ export function roomProgram(
     return stopped ? KILLED : null
   }
 
+  let hurry = () => {}
+  const hurried = new Promise<void>((done) => (hurry = done))
+  async function calmly(): Promise<number | null> {
+    // Its input stays open: closing it would cut its talk 2 seconds later, and the word of its end with it.
+    await inTime(Promise.race([child.closed, hurried]), byItselfMs)
+    const its = { look: () => look(calmMs), closed: child.closed, hurried, ms: calmMs }
+    const code = (await seenToEnd(its)) ? await child.closed : null
+    return code ?? end()
+  }
+
   return {
     write: (line) => child.write(line),
     lines: child.lines,
@@ -97,6 +113,9 @@ export function roomProgram(
     get closed() {
       return child.closed.then((code) => ending ?? code)
     },
-    end: () => void (ending ??= end()),
+    end(how) {
+      if (how === undefined) hurry()
+      ending ??= how === undefined ? end() : calmly()
+    },
   }
 }

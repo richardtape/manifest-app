@@ -44,8 +44,11 @@ export interface Pipe {
    * program started too, though that had gone before.
    */
   readonly closed: Promise<number | null>
-  /** Closes its standard input, at which pi shuts down in order. What does not go is the maker's to kill. */
-  end(): void
+  /**
+   * Closes its standard input, at which pi shuts down in order. What does not go is the maker's to kill. `calmly`: nobody
+   * pressed Stop, so it may take far longer before all that runs beside it is ended too; `end()` after it is for a Stop.
+   */
+  end(how?: 'calmly'): void
 }
 
 /** What pi may do to our side as it works. Nothing here is called but while a prompt runs. */

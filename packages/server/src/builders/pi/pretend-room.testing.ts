@@ -85,8 +85,8 @@ export async function pretendRoom({
   const doors: RoomIo['ask'][] = []
   /** How each step ends: its code, or null for one that never comes back. */
   const steps: Partial<Record<Step, () => number | null>> = {}
-  /** Whether ended.mjs finds what it is to end, and what it answers. */
-  const inside = { ends: true, code: 0 }
+  /** Whether ended.mjs finds what it is to end, what it answers, and how long it takes to. */
+  const inside = { ends: true, code: 0, ms: 0 }
 
   const end = (which: (mark: string) => boolean) => {
     for (const one of programs)
@@ -106,6 +106,7 @@ export async function pretendRoom({
       return io.exit(code)
     }
     if (command[1]?.endsWith('/ended.mjs')) {
+      if (inside.ms > 0) await new Promise((done) => setTimeout(done, inside.ms))
       end((mark) => mark.startsWith(command[2]!))
       return io.exit(inside.code)
     }

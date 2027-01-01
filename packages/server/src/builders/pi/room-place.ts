@@ -15,7 +15,7 @@ export interface RoomTiming extends EndTiming {
 }
 export const ROOM_TIMING: RoomTiming = {
   ...{ lookMs: 250, stepMs: 60_000 },
-  ...{ byItselfMs: 700, endedMs: 1_900, letGoMs: 300, restedMs: 2_000 },
+  ...{ byItselfMs: 700, endedMs: 1_900, letGoMs: 300, restedMs: 2_000, calmMs: 30_000 },
 }
 
 /** The name by which the platform's administrator allows our image (scripts/pi-image.sh). */
