@@ -256,6 +256,21 @@ plan's dated entry *Sitting 3*, [`plans/2026-10-13-f7-start-your-agent.md`](./pl
 
 **Not here:** the focus ring at 375 on the folded rail (ORIENTATION's *Open for Rich*). It is being looked at on its own.
 
+**From the mock-ups** (2026-12-31 and 2027-01-01, the branch `three-designs`; [`plans/2026-12-31-three-designs.md`](./plans/2026-12-31-three-designs.md)).
+The first two are older than it
+
+| ID | From | The minor | Where it is today | Size | Affects |
+|---|---|---|---|---|---|
+| m311 | The mock-ups' walk, its `axe` | **The steps still to come on the building page are too faint to read**: they are drawn at an opacity of 0.35. That is under the contrast that accessibility asks for. The walk names it as known | `packages/ui/src/components.css`, `.mf-step--next`. The design system is ours, so a colour for it is too; the circle may stay faint | S | Whoever reads with difficulty cannot read what comes next |
+| m312 | Task 10's review | **[Not now] pressed as a later change is being saved leaves `docs/plan.md` saying that it was agreed.** The change is set aside and nothing is built, but the commit has landed by then | `packages/server/src/api/plan.ts`, `agreeing`, after `commitPlan`: put the file back, or say in it that the change was set aside | M | The next change is planned from an agreement that nobody kept |
+| m313 | Tasks 2 and 3's reviews | **Some honest pages lose a little as we make them safe**: `<math>` with all in it, a table's old `width`, `align` and `border`, pictures by `image-set`, and a media rule with a space in it, `( hover:hover)`, which is then broken | `packages/server/src/draw/allowed.ts`, `clean-css.ts` | S | A mock-up may look slightly less than what was drawn. None of the real ones so far had any of these |
+| m314 | Task 2's review | **The slowest hostile page of 1 MiB holds our server up for 0.6 s** while it is made safe | `packages/server/src/draw/clean.ts`: in a worker | M | Everybody's page waits that long, once for each such page |
+| m315 | Task 4's review | **Three commands that are stuck side by side count as three in a row**, and that design is then given up in this asking | `packages/server/src/draw/kit/moves.mjs`, `watched` | S | A design is asked for once more than it need be |
+| m316 | Task 4's review | **Our record of a design that is too large says that its pages were not there**, so whoever reads it looks for the wrong fault. pi is told the right one | `packages/server/src/draw/whole.ts`, `why` | S | Us alone |
+| m317 | Task 6's review | **Two windows, and the box *Anything in mind for how it looks?***: what is typed in one is not seen in the other, and what is sent last stands | `packages/web/src/screens/name-it/name-it.tsx` | S | Rare; they can say it again at the mock-ups |
+| m318 | Tasks 3 and 4, whole runs | **A test of pi's fails now and then when the machine is busy**, *as pi only words a sentence, …*, and passes alone. Older than the mock-ups, by its files | `packages/server/src/builders/pi/pi-room.test.ts` | S | A red run that says nothing |
+| m319 | Task 5's review | **Not looked at on 7100: whether the gateway forgets the key of a session that has ended**, and with it what was spent. If it does, that session counts as its whole cap | `packages/server/src/draw/money.ts`, `read` | S | Somebody may have less than the 8 USD for their mock-ups |
+
 ## Already fixed
 
 | From | The minor | Fixed in |
