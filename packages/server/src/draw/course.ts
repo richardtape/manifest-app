@@ -377,5 +377,5 @@ export function drawingCourse(deps: DrawDeps) {
     ])
   }
 
-  return { run, setStatus, takeAway }
+  return { run }
 }

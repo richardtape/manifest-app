@@ -246,7 +246,7 @@ create table if not exists own (
 -- THE MOCK-UPS (version 18): one drawing a conversation at most, with what it takes to go on after a restart. Its model
 -- sessions are kept by their ids and what each spent, never a key. `work` is our own name for its room, never the
 -- platform's id of one; `has_room`: there may be one still. JSON: `ideas`, `sessions` (each design's conversation), `money`,
--- and `rest` (draw/drawings.ts says what).
+-- and `rest` (store/drawings.ts says what).
 create table if not exists drawings (
   conversation_id text primary key references conversations (id),
   work text not null,
