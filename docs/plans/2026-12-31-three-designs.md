@@ -132,7 +132,7 @@ export function drawKit(): { system: string; ideas: string; draw(id: string): st
 - `freeze.mjs` is the trial's second one, which freezes once for each size. `read-out.mjs <folder>` prints one JSON line a file, `{ path, base64 }`: of a design's folder only `.html`, `.css`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff2`, none a link, 8 MiB in all.
 - **`signsIn` is pi's own answer,** from the list: drawing begins before there is a plan to say it. `ideas.md`: *does anybody sign in to it, the instructor included?*
 - `ideasIn` refuses: a number of pages outside the constraint; no `front`; no `welcome` when its own `signsIn` is true, or one when not; two of a key; not exactly the three ids; a `say` or `why` over 140 characters; anything `saidRefused` (`build/checks/words.ts`) refuses in a name, `say`, `why` or title.
-- [ ] **Step 1: Failing tests:** each refusal above; the trial's own three `ideas.json` with a `welcome` added are taken; their words with a heading or U+2028 stay inside the quotation (`builders/pi/briefing.ts`'s `quoted`: move it to `builders/quoting.ts` and use it in both); no looks says *"They said nothing of how it looks."*; **the prompts name no colour, typeface or layout as wanted, and name the habits only as habits** (a list of forbidden words, as `kit.test.ts` holds SYSTEM.md).
+- [ ] **Step 1: Failing tests:** each refusal above; the trial's own three `ideas.json` with a `welcome` added are taken; their words with a heading or U+2028 stay inside the quotation (`builders/pi/briefing.ts`'s `quoted`: move it to `builders/quoting.ts` and use it in both); no looks says *"They added nothing here on how it looks. Anything they wrote above about it stands."* *(corrected while building: the description may speak of it)*; **the prompts name no colour, typeface or layout as wanted, and name the habits only as habits** (a list of forbidden words, as `kit.test.ts` holds SYSTEM.md).
 - [ ] **Step 2:** `freeze.mjs` in pi's image, behind `MANIFEST_APP_TEST_DOCKER` as `docker.test.ts` is: a page with `ubc-choice`, `ubc-chart` and `ubc-app` from the installed package freezes at both sizes, and the picture of the frozen page is the picture of the live one, byte for byte.
 - [ ] **Step 3:** FAIL, implement, PASS. **Commit:** `feat(draw): what a drawing is told, and what it may answer`
 
@@ -218,7 +218,7 @@ export const DRAWING_MOST_USD = 8
 
 **Produces:** the state frame gains
 ```ts
-mockups: { status: DrawStatus; pages: PageIs[]; designs: (Mockup & { old: boolean })[]; expected: number; redrawsLeft: number; pick: { id: string; why: string } | null } | null
+mockups: { status: DrawStatus; pages: PageIs[]; designs: (Mockup & { old: boolean })[]; expected: number; drawing: { id: string; ready: number; of: number }[]; redrawsLeft: number; pick: { id: string; why: string } | null } | null
 ```
 and the routes, each with the page's own `Origin` and person's guard:
 
@@ -230,6 +230,7 @@ and the routes, each with the page's own `Origin` and person's guard:
 | `GET …/mockups/:design/:page/:size` | any | `{ html }`, `404` for one not kept |
 
 - `write()` answers `choosing` in place of `plan-ready` once they have been to the mock-ups. `choosing` holds the app's line; it waits on the person once a design is ready or the drawing is over.
+- *(Added while building; Rich, 2026-12-31: a wait is fine when we say so and show what happens.)* `mockups` also says how far each design still being drawn is, `pages: { ready, of }` or null, from what is there in the room: pages written, and in a redraw pages that differ from those it began from. Told as it changes, kept nowhere, no more than one look each 15 s. The words for it are Task 8's stop.
 - **The page asks for `resume` by itself** on opening an `interrupted` drawing, and on `TOKEN_MISSING` mints one and asks again, once, as `plan.tsx`'s `RENEW` does.
 - [ ] **Step 1: Failing tests:** the box beside the plan says each of the four lines as designs come; its button is *Yes, show me the mock-ups* only when `mockups` is not null, else the page is today's, byte for byte; *Yes* commits nothing (no `createCommit` sent); a member who is not its person reads and presses nothing; a page not of this conversation is `404`; opening an interrupted one mints and goes on without a press. **FAIL, implement, PASS. Commit:** `feat: the plan says how far the mock-ups are`
 
