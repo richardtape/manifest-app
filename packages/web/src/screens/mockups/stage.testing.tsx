@@ -81,6 +81,7 @@ const quiet = <T extends object>(its: Partial<T>): T =>
 
 export const asked = ({ design, page, size }: PageOf) => `${design}/${page}/${size}`
 
+/** What it fails with, maybe later; undefined when it does not. */
 export type Answer = (n: number) => unknown
 type PageOf = Parameters<Ours['mockupPage']>[1]
 export function stage(
@@ -98,7 +99,7 @@ export function stage(
     (async (...args: unknown[]) => {
       calls.push([name, ...args])
       counts[name] = (counts[name] ?? 0) + 1
-      const trouble = answers[name]?.(counts[name])
+      const trouble = await answers[name]?.(counts[name])
       if (trouble !== undefined) throw trouble
     }) as never
   const platform = quiet<Platform>({

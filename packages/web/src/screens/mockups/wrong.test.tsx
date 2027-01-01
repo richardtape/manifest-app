@@ -227,6 +227,63 @@ describe('some are there and some are missing', () => {
     }
   })
 
+  /** Of a button that has the keyboard, and goes, or is off, as it is pressed. */
+  async function pressedByKeyboard(name: string) {
+    button(name)!.focus()
+    await press(name)
+    const its = document.activeElement!
+    return [its.getAttribute('role'), its.textContent, its.isConnected]
+  }
+  const NONE: MockupsView = {
+    ...{ ...DRAWING, status: 'failed', coming: [], expected: 0 },
+    failure: { reference: 'ABCD-1234', allowance: null },
+  }
+  it.each([
+    ['choosing', MISSING, STOPPED, ready('one'), STILL],
+    ['choosing', AGAIN, NONE, DRAWING, 'Drawing three mock-ups'],
+    ['plan-ready', AGAIN, NONE, DRAWING, 'Drawing three mock-ups'],
+    [
+      'plan-ready',
+      MISSING,
+      { ...ready('one'), status: 'interrupted' },
+      ready('one'),
+      STILL,
+    ],
+  ] as const)(
+    'at %s, [%s]: the keyboard is taken to where it is said that we draw, and stays there',
+    async (state, name, before, after, said) => {
+      vi.useFakeTimers()
+      // That of the last is there once we could not go on by ourselves: three times in vain.
+      const s = stage({
+        resumeMockups: (n) =>
+          before.status === 'interrupted' && n === 1
+            ? new OurRefusal('INTERNAL', 500)
+            : undefined,
+      })
+      await opened(s, before, { state })
+      expect(await pressedByKeyboard(name)).toEqual(['status', said, true])
+      const its = document.activeElement
+      await s.state(after, { state })
+      expect([document.activeElement, button(name)]).toEqual([its, null])
+      // Once: whoever reads the page on finds it where it stands.
+      await wait(6_000)
+      expect([document.activeElement, its?.textContent]).toEqual([its, ''])
+    },
+  )
+
+  it('and when that cannot be asked for, it is not said that we draw', async () => {
+    const s = stage({ resumeMockups: () => new OurRefusal('INTERNAL', 500) })
+    await opened(s, NONE, at)
+    expect(await pressedByKeyboard(AGAIN)).toEqual(['status', '', true])
+    expect(has(COULDNT_DRAW)).toBe(true)
+  })
+
+  it('whoever has no mock-ups has nothing more on the plan’s page', async () => {
+    const s = stage()
+    await opened(s, null)
+    expect(document.querySelectorAll('main [role=status]')).toHaveLength(0)
+  })
+
   it('one or two that failed: the others are there, and nothing is said', async () => {
     const s = stage()
     await opened(s, { ...STOPPED, status: 'done' }, at)
@@ -311,7 +368,7 @@ describe('a change, asked as another window’s is under way', () => {
     expect(alerts()).toEqual([ELSEWHERE])
   })
 
-  it('the other’s fails: that is said in its place, and stays', async () => {
+  it('the other’s fails: that is said in its place, and stays until it is made after all', async () => {
     const s = stage(busy)
     await opened(s, ALL, at)
     await type('Bigger')
@@ -320,10 +377,11 @@ describe('a change, asked as another window’s is under way', () => {
     await s.state({ ...ALL, change: change() }, at)
     await step(s, 'sorting', 'halted')
     await s.say({ kind: 'refusal', code: 'MODEL_TOO_LONG', reference: 'AAAA-0001' })
-    await s.state({ ...ALL, change: change({ done }) }, at)
+    await s.state({ ...ALL, change: change() }, at)
     expect(alerts()).toHaveLength(1)
     expect(alerts()[0]).toMatch(/We couldn't make that change.*AAAA-0001/)
-    expect(box().value).toBe('Bigger')
+    await s.state({ ...ALL, change: change({ done }) }, at)
+    expect([alerts(), box().value]).toEqual([[], 'Bigger'])
   })
 
   it('our server stops as the other’s is under way: then nobody is at it, and that is said', async () => {

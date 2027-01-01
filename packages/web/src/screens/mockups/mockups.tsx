@@ -16,7 +16,7 @@ import { LIMITS, tooLong } from '../limits.js'
 import { givenTo, type Answers } from '../plan/only-you-know.js'
 import { SupportReference } from '../reference.js'
 import { troubleOf, type GoingOn } from './going-on.js'
-import { Again, CouldNot, HowFar, PagesSaid, WaysOn } from './how-far.js'
+import { Again, CouldNot, HowFar, PagesSaid, useDrawnAgain, WaysOn } from './how-far.js'
 import { SomethingToChange } from './change.js'
 import { isOfChange, useChanging } from './changing.js'
 import { Closer, CLOSER_NAME } from './closer.js'
@@ -226,7 +226,8 @@ export function MockupsScreen({
   const isOff = pressed || changing.isAtWork || isTooLong
   /** From their press: what they pressed is off then, and goes, so the keyboard is taken to where it is said. */
   const isSaving = saving || pressed
-  const status = useRef<HTMLDivElement>(null)
+  const drawn = useDrawnAgain(goingOn, standing === 'some')
+  const { status } = drawn
   useEffect(() => {
     if (isSaving && asked.current !== null) status.current?.focus()
   }, [isSaving])
@@ -267,7 +268,11 @@ export function MockupsScreen({
       <h1 className="page-title">{name}</h1>
       <StartedBy theirs={theirs} />
       <div role="status" ref={status} tabIndex={-1}>
-        {isSaving ? <StateChip state="working" label={words.steps.agreeing} /> : null}
+        {isSaving ? (
+          <StateChip state="working" label={words.steps.agreeing} />
+        ) : (
+          drawn.said
+        )}
       </div>
       {notice === undefined ? null : (
         <div role="alert">
@@ -355,7 +360,7 @@ export function MockupsScreen({
           {canPress ? (
             <div className="plan__actions">
               <WaysOn
-                goingOn={goingOn}
+                goingOn={drawn.goingOn}
                 isAgain={!isNoticeAgain}
                 disabled={isOff}
                 onWithout={() => goOnWith(null)}
@@ -367,7 +372,12 @@ export function MockupsScreen({
         <div className="plan__actions">
           {/* After a save that failed too, whose own stands above: there is no other way to those that were stopped. */}
           {standing === 'some' && mockups !== null && (gaveUp || isCutShort(mockups)) ? (
-            <Again kind="secondary" isSomeThere goingOn={goingOn} disabled={pressed} />
+            <Again
+              kind="secondary"
+              isSomeThere
+              goingOn={drawn.goingOn}
+              disabled={pressed}
+            />
           ) : null}
           {/* Once there is one, choosing it is the way on. */}
           {mockups !== null && mockups.designs.length > 0 ? null : (

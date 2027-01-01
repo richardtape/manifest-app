@@ -20,7 +20,13 @@ import { Making } from '../making/making.js'
 import { useRenewal } from '../making/renew.js'
 import { StartedBy, type Theirs } from '../change/together.js'
 import type { GoingOn } from '../mockups/going-on.js'
-import { Again, CouldNot, MockupsLead, WaysOn } from '../mockups/how-far.js'
+import {
+  Again,
+  CouldNot,
+  MockupsLead,
+  useDrawnAgain,
+  WaysOn,
+} from '../mockups/how-far.js'
 import { standingOf } from '../mockups/model.js'
 import { SupportReference } from '../reference.js'
 import { AlteredLines } from './altered.js'
@@ -341,6 +347,7 @@ export function PlanScreen({
   }
 
   const standing = standingOf(mockups, goingOn.gaveUp !== null)
+  const drawn = useDrawnAgain(goingOn, standing === 'some')
   /**
    * One [Try again] at a time, where no mock-up could be drawn: the save has it first, and the drawing once that has failed
    * again. The save's is [Build it without them] then, which stands there too.
@@ -544,6 +551,12 @@ export function PlanScreen({
                   : words.change.nothingBuilt
           }
         >
+          {/* Where the keyboard goes as the drawing is asked for again. */}
+          {mockups === null ? null : (
+            <div className="plan__drawn" role="status" ref={drawn.status} tabIndex={-1}>
+              {drawn.said}
+            </div>
+          )}
           {standing === 'some' && mockups !== null ? (
             <MockupsLead mockups={mockups} goingOn={goingOn} />
           ) : standing === 'failed' ? (
@@ -570,14 +583,14 @@ export function PlanScreen({
                     <Again
                       kind="secondary"
                       isSomeThere
-                      goingOn={goingOn}
+                      goingOn={drawn.goingOn}
                       disabled={isGoing}
                     />
                   ) : null}
                 </>
               ) : standing === 'failed' ? (
                 <WaysOn
-                  goingOn={goingOn}
+                  goingOn={drawn.goingOn}
                   isAgain={!isNoticeAgain}
                   disabled={isTooLong}
                   onWithout={withoutThem}

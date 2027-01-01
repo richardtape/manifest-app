@@ -124,6 +124,35 @@ export function CouldNot({
   )
 }
 
+/**
+ * [Draw the missing ones] AND [Try again], PRESSED: the button is off at once, and then gone, so the keyboard is taken to
+ * `status`, which is always there; and there it is said, for a screen reader alone, that we draw. It stands on the page for
+ * everybody else, and so is soon taken away.
+ */
+export function useDrawnAgain(goingOn: GoingOn, isSomeThere: boolean) {
+  const status = useRef<HTMLDivElement>(null)
+  const [said, setSaid] = useState<string | null>(null)
+  const { gaveUp } = goingOn
+  useEffect(() => {
+    if (said === null) return
+    if (gaveUp !== null) return setSaid(null)
+    const timer = setTimeout(() => setSaid(null), LONG_ENOUGH_MS)
+    return () => clearTimeout(timer)
+  }, [said, gaveUp])
+  return {
+    status,
+    said: said === null ? null : <span className="visually-hidden">{said}</span>,
+    goingOn: {
+      ...goingOn,
+      again() {
+        status.current?.focus()
+        setSaid(isSomeThere ? w.stillDrawing : w.drawing)
+        goingOn.again()
+      },
+    },
+  }
+}
+
 /** The drawing, gone on with by a press of theirs. With some there it says what it does: another thing may be tried again. */
 export const Again = ({
   kind,

@@ -22,9 +22,12 @@ interface Wish {
   from: string
   words: string
 }
-/** `button`: to ask again, for what is in the box by then. Without it nothing failed: another window was first. */
+/**
+ * `button`: to ask again, for what is in the box by then. Without it nothing failed: another window was first. `of`: what it
+ * speaks of, and so what ends it: a change that failed, or another window's that is under way. Else the next press does.
+ */
 export type ChangeNotice = Omit<Said, 'button'> &
-  Partial<Pick<Said, 'button'>> & { reference?: string }
+  Partial<Pick<Said, 'button'>> & { reference?: string; of?: 'failed' | 'elsewhere' }
 export interface Refusal {
   code: string
   reference: string
@@ -50,6 +53,7 @@ const changeRefused = (
  *   it stays; and one that our server has still to see to is in the box when they come back. When the redraw it led to
  *   comes to nothing it is put back, unless they have typed something else.
  * - **Our server stopped in the middle of it**: nobody is at it, and it says so; nothing is sent again but by their press.
+ * - **Another window may ask the same again**: what we say of a failure is over as that begins, or has been made.
  * - **Never a stuck working state**: at work is a step on our server, or a press not yet answered.
  */
 export function useChanging({
@@ -61,7 +65,7 @@ export function useChanging({
   steps,
   theirs,
   expire,
-  now,
+  now: clock,
   timeZone,
   name,
 }: {
@@ -87,8 +91,8 @@ export function useChanging({
   const [from, setFrom] = useState(open?.from ?? undrawn?.from ?? null)
   const [pressed, setPressed] = useState(false)
   const [notice, setNotice] = useState<ChangeNotice>()
-  /** What we say is that another window's is under way: until it is over. */
-  const [isElsewhere, setIsElsewhere] = useState(false)
+  const noLonger = (what: ChangeNotice['of']) =>
+    setNotice((said) => (said?.of === what ? undefined : said))
   /** What was pressed here, until something has come of it. */
   const sent = useRef<Wish | null>(null)
   /** As it is when something is sent, which may be long after it was pressed. */
@@ -97,6 +101,10 @@ export function useChanging({
   const renewal = useRenewal({ platform, ours, conversation, steps })
 
   const at = steps.find((one) => isOfChange(one) && one.state === 'now')
+  /** As they are when a timer ends, or an answer comes: whoever waited for that holds those of a render long past. */
+  const now = { typed, notice, isAt: at !== undefined }
+  const latest = useRef(now)
+  latest.current = now
   const waits = steps.find((one) => isOfChange(one) && one.state === 'waiting')
   const stepsKey = steps.map((one) => `${one.step}:${one.state}`).join()
   const lastKey = JSON.stringify(last)
@@ -107,19 +115,33 @@ export function useChanging({
   useEffect(() => setPassed(false), [lastKey])
   // It is seen to, or waits for our models: theirs may be sent, or the wait says why not. A failure is said in its place.
   useEffect(() => {
-    if (!isElsewhere || at !== undefined || (!last?.done && waits === undefined)) return
-    setIsElsewhere(false)
-    setNotice(undefined)
+    if (at === undefined && (last?.done || waits !== undefined)) noLonger('elsewhere')
   }, [stepsKey, lastKey])
+  /** How often we have heard that one was over. */
+  const ends = useRef(0)
+  useEffect(() => {
+    if (!last?.done) return
+    ends.current += 1
+    sent.current = null
+    noLonger('failed')
+  }, [lastKey])
+  useEffect(() => {
+    if (at !== undefined || waits !== undefined) noLonger('failed')
+    const isHalted = steps.some((one) => isOfChange(one) && one.state === 'halted')
+    if (at === undefined && (isHalted || waits !== undefined)) ends.current += 1
+  }, [stepsKey])
   /** The redraw that came to nothing last, and the words that were put back for it. */
   const putBack = useRef<{ id: string; words: string } | null>(null)
   useEffect(() => {
-    if (last?.done) sent.current = null
+    // What is sent from here, and what stands in the box of it, is not over: what came of one before it has nothing to say.
+    if (sent.current !== null) return
     let next = typed
     const isBack = last?.words === undrawn?.words
     if (last?.done?.did && typed.trim() === last.words && !isBack) next = ''
-    // Nothing of theirs in the box: it is empty, or as we left it when the one before came to nothing.
-    const isOurs = next.trim() === '' || next === putBack.current?.words
+    // Nothing of theirs in the box: it is empty, or as we left it when the one before came to nothing. But while one is
+    // not yet seen to, what stands there may be its words, which are wanted if it fails.
+    const isOurs =
+      last?.done !== null && (next.trim() === '' || next === putBack.current?.words)
     if (undrawn !== null && undrawn.id !== putBack.current?.id && isOurs) {
       next = undrawn.words
       setFrom(undrawn.from)
@@ -132,33 +154,37 @@ export function useChanging({
   function back(wish: Wish | null) {
     sent.current = null
     setPressed(false)
-    if (wish === null || typed.trim() !== '') return
+    if (wish === null || latest.current.typed.trim() !== '') return
     setTyped(wish.words)
     setFrom(wish.from)
   }
   /** What is said of a refusal. */
   function refused(refusal: Refusal, wish: Wish | null) {
     back(wish)
-    setIsElsewhere(false)
     const { reference } = refusal
-    setNotice({ ...changeRefused(refusal, now(), timeZone), reference })
+    setNotice({ ...changeRefused(refusal, clock(), timeZone), reference, of: 'failed' })
   }
 
   function press(wish: Wish) {
     renewal.anew()
     void send(wish)
   }
-  async function send(wish: Wish, isRenewing = false): Promise<void> {
+  /** `isByItself`: nobody pressed for it here. */
+  async function send(
+    wish: Wish,
+    { isRenewing = false, isByItself = false } = {},
+  ): Promise<void> {
+    const endsBefore = ends.current
     sent.current = wish
     setNotice(undefined)
-    setIsElsewhere(false)
     setPressed(true)
     setPassed(true)
     try {
       if (isRenewing) await renewal.renew()
       await ours.changeMockup(conversation.id, { version: shown.current, ...wish })
     } catch (error) {
-      if (error instanceof OurRefusal && renewal.may(error.code)) return send(wish, true)
+      if (error instanceof OurRefusal && renewal.may(error.code))
+        return send(wish, { isRenewing: true, isByItself })
       sent.current = null
       setPressed(false)
       const trouble = troubleOf(error)
@@ -166,10 +192,16 @@ export function useChanging({
       const { code } = trouble
       // They have gone on from here: the stream says so.
       if (code === 'CONVERSATION_STATE') return
+      // Another window kept the same promise first: nobody pressed here, so there is nobody to tell.
+      if (isByItself && ['CONVERSATION_BUSY', 'PLAN_CHANGED'].includes(code)) return
       // Or they have just pressed [Choose this one] there: then the stream says that, and this goes (`clear`).
       if (code === 'CONVERSATION_BUSY') {
-        setIsElsewhere(true)
-        return setNotice({ words: all.mockups.change.elsewhere, tone: 'attention' })
+        // What we were refused for is over already: nothing would end the sentence.
+        if (ends.current !== endsBefore && !latest.current.isAt) return
+        return setNotice({
+          ...{ words: all.mockups.change.elsewhere, tone: 'attention' },
+          of: 'elsewhere',
+        })
       }
       if (code === 'PLAN_CHANGED')
         return setNotice({
@@ -195,15 +227,16 @@ export function useChanging({
     const timer = setTimeout(() => {
       if (sawWait.current) {
         sawWait.current = false
-        return press({ from, words })
+        renewal.anew()
+        return void send({ from, words }, { isByItself: true })
       }
       back(open)
       // One that failed has been said already, by what was the matter.
-      if (notice !== undefined && !isElsewhere) return
-      setIsElsewhere(false)
+      const said = latest.current.notice
+      if (said !== undefined && said.of !== 'elsewhere') return
       setNotice({
         ...{ words: all.mockups.change.failed, tone: 'attention' },
-        button: 'tryAgain',
+        ...{ button: 'tryAgain', of: 'failed' },
       })
     }, 2_000)
     return () => clearTimeout(timer)
@@ -225,7 +258,8 @@ export function useChanging({
     /** A refusal on the stream: a token renewed once, without a word; anything else is said. */
     onStream(refusal: Refusal) {
       const wish = sent.current
-      if (wish !== null && renewal.may(refusal.code)) return void send(wish, true)
+      if (wish !== null && renewal.may(refusal.code))
+        return void send(wish, { isRenewing: true })
       refused(refusal, wish ?? open)
     },
     /** Something else was pressed: a refusal from now on is of that, also where one of ours was never answered. */
