@@ -16,6 +16,7 @@ import type { Rounds } from '../build/rounds.js'
 import type { Builder } from '../builders/builder.js'
 import { builderOfPerson, canWorkWith, OURS } from '../builders/choice.js'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import { AGAIN_MS, AWAY_MS, waitFor } from '../model/again.js'
 import { ModelError, modelFor, type Hearing, type Model } from '../model/client.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
@@ -148,6 +149,7 @@ export function registerPlan(
     planModel,
     fellBack,
     rounds,
+    drawings,
     builderNamed,
     now = () => new Date(),
     again = { againMs: AGAIN_MS, awayMs: AWAY_MS },
@@ -168,6 +170,8 @@ export function registerPlan(
     fellBack: (model: string) => boolean
     /** F3 Decision 11: the round starts itself once the plan is committed. */
     rounds: Rounds
+    /** The mock-ups of an app with no list to draw from wait for its plan. */
+    drawings: Pick<Drawings, 'start'>
     /** Each builder by its name: the plan is written for whoever will build it. */
     builderNamed: (name: string) => Builder
     /** The day a change is dated by, in docs/plan.md's Changes. */
@@ -642,6 +646,7 @@ export function registerPlan(
         }),
       )
       keep(plan)
+      drawings.start(conversation, token)
       return 'plan-ready' as const
     } finally {
       await sessions.end(token, session.sessionId).catch(() => undefined)

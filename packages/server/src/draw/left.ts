@@ -1,0 +1,32 @@
+import type { Store } from '../store/db.js'
+import type { Drawing, Wish } from '../store/drawings.js'
+import { DESIGNS } from './ideas.js'
+
+/** WHAT OF A DRAWING IS STILL TO COME, by its row and the mock-ups kept. */
+
+/** The designs of the three that are neither drawn nor given up. */
+export function leftOf(store: Pick<Store, 'mockups'>, drawing: Drawing): string[] {
+  const drawn = store.mockups(drawing.conversationId).map(({ id }) => id)
+  return DESIGNS.filter((id) => !drawn.includes(id) && !Object.hasOwn(drawing.lost, id))
+}
+
+/** What one `draw` is asked for: those of the three, or the next redraw. */
+export interface Job {
+  ids: string[]
+  wish: Wish | null
+}
+
+export function nextJob(store: Pick<Store, 'mockups'>, drawing: Drawing): Job | null {
+  const ids = leftOf(store, drawing)
+  if (ids.length > 0) return { ids, wish: null }
+  const [wish] = drawing.wishes
+  return wish === undefined ? null : { ids: [wish.id], wish }
+}
+
+/** A redraw that will not come is given back to them: it was no fault of theirs. */
+export function loseWish(drawing: Drawing, id: string, why: string) {
+  if (!drawing.wishes.some((wish) => wish.id === id)) return
+  drawing.wishes = drawing.wishes.filter((wish) => wish.id !== id)
+  drawing.redraws -= 1
+  drawing.lost[id] = why
+}

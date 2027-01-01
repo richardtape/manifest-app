@@ -2,7 +2,6 @@ import {
   ModelError,
   isOnCampus,
   modelFor as mostCapable,
-  refusal,
   type Answered,
 } from '../model/client.js'
 import type { ModelHeard } from '../builders/builder.js'
@@ -11,6 +10,7 @@ import { answerEntry, cutShortEntry, heardEntry } from '../runtime/trace.js'
 import { caps } from './cap.js'
 import { SETTLE_MS } from './rounds.js'
 import type { Rounding } from './round/context.js'
+import { tellOf } from './model-heard.js'
 import { needs, STOPPED, type Ending } from './round/endings.js'
 import { handingOver } from './round/hand-over.js'
 import { detail, type Live } from './round/live.js'
@@ -117,25 +117,12 @@ export function modelSessions(r: Rounding) {
   }
 
   /**
-   * WHETHER OUR USUAL MODEL IS WELL, by an answer that did not come through our client, as the client tells it
-   * (`onHeaders`, `onUnanswered`): which one answered, once one began; that nobody did; and nothing for a refusal of
-   * ours, for a silence, or when whoever asked went away.
-   */
-  function tellOf({ model, status, refused, fallback, firstWordMs }: ModelHeard) {
-    if (status === 200 || firstWordMs !== null) return deps.onModel(model, fallback)
-    // The proxy's own two (kit/proxy.mjs), and no gateway's refusal.
-    if (status === 499 || (status === 504 && refused === undefined)) return
-    if (refusal(status, { error: { type: refused } }).code === 'MODEL_UNREACHABLE')
-      deps.onModel(model, null)
-  }
-
-  /**
    * AN ANSWER A BUILDER HAD WITHOUT OUR CLIENT (`Desk.modelAnswered`): what `answering` and `heard` do for one
    * through it. One that broke off had begun, so a model was reached, and it is paid for. What brought no
    * word was no answer: a refusal, or nobody there.
    */
   function modelAnswered(live: Live, answer: ModelHeard) {
-    tellOf(answer)
+    tellOf(deps.onModel, answer)
     if (answer.costUsd !== null) cap.heardCost(live, answer.costUsd)
     const whole = answer.status === 200
     if (!whole && answer.firstWordMs === null) return

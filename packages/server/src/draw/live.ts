@@ -1,0 +1,76 @@
+import type { Conversation } from '../store/db.js'
+import type { WaitsFor } from './what-next.js'
+
+/** One `draw`, from our side: once it is `over`, nothing that it still tells us counts. */
+export interface Draw {
+  over: boolean
+  /** A model began to answer in it, so it is paid for. */
+  paid: boolean
+}
+
+/** WHAT WE HOLD IN MEMORY OF A DRAWING AT WORK: its token and its key are here alone. All else is its row's. */
+export interface Live {
+  id: string
+  conversation: Conversation
+  projectId: string
+  token: string
+  /** As in its row, which goes with its app. */
+  work: string
+  hasRoom: boolean
+  session: {
+    id: string
+    key: string
+    model: string
+    startedAt: number
+    /** What its answers were said to cost, where that was said. */
+    toldUsd: number
+  } | null
+  /** They stopped it. Nothing more is drawn, and its room goes. */
+  stopped: boolean
+  /** Our server stops: it is left as it is, for the next start to find. */
+  closing: boolean
+  /** The plan has changed: its room goes, and it begins again. */
+  isAnew: boolean
+  /** It is past its last design: whatever is asked now is for another. */
+  settled: boolean
+  /** Its session was ended for another, and no model has answered since. */
+  renewed: boolean
+  wait: { on: WaitsFor; tries: number } | null
+  /** When a room was last asked for. */
+  askedAt: number
+  components: string | null
+  wakers: Set<() => void>
+  /** Once its room has gone, as the platform says; rejects when that cannot be had. */
+  gone: Promise<void>
+  /** Once all of it is over. Never rejects. */
+  over: Promise<void>
+}
+
+export const wake = (live: Live) => {
+  for (const one of [...live.wakers]) one()
+}
+
+/** What it is at now is for nothing. */
+const isHalted = (live: Live) => live.stopped || live.closing || live.isAnew
+
+/** So long, or until `cut` holds: that is looked at now, and each time that somebody wakes it. */
+export function pause(
+  live: Live,
+  ms: number,
+  cut: (live: Live) => boolean = isHalted,
+): Promise<void> {
+  return new Promise((done) => {
+    if (cut(live)) return done()
+    const over = () => {
+      clearTimeout(timer)
+      live.wakers.delete(look)
+      done()
+    }
+    const look = () => {
+      if (cut(live)) over()
+    }
+    const timer = setTimeout(over, ms)
+    timer.unref()
+    live.wakers.add(look)
+  })
+}

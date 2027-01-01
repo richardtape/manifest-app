@@ -5,12 +5,12 @@ import { registerApps } from './api/apps.js'
 import { registerAssessment } from './api/assessment.js'
 import { registerBuild } from './api/build.js'
 import { registerConversations } from './api/conversations.js'
-import { createHub, registerEvents, type Hub } from './api/events.js'
+import { createHub, publishState, registerEvents, type Hub } from './api/events.js'
 import { registerIntake } from './api/intake.js'
 import { registerKeeping } from './api/keeping.js'
 import { registerMinted } from './api/minted.js'
 import { registerPlan } from './api/plan.js'
-import { registerProblems } from './api/problems.js'
+import { problem, registerProblems } from './api/problems.js'
 import { registerProject } from './api/project.js'
 import { registerTheirAgents } from './api/their-agents.js'
 import { endWork } from './api/work-end.js'
@@ -18,14 +18,19 @@ import { createWork, Refused } from './api/work.js'
 import { beginPiece, createLine, type Line } from './build/line.js'
 import { createRounds } from './build/round/index.js'
 import type { RoundDeps, Rounds } from './build/rounds.js'
-import { buildersOf, type BuilderNamed } from './builders/index.js'
+import { builderOfPerson, modelOf } from './builders/choice.js'
+import { buildersOf, roomPlace, type BuilderNamed } from './builders/index.js'
 import type { Config } from './config.js'
+import { roomDrawer, type Drawer } from './draw/drawer.js'
+import { createDrawings } from './draw/drawings.js'
+import { readyMade } from './draw/ready-made.js'
 import { whoIs } from './identity.js'
 import { idleKeeper, type Keeper } from './keeping/keeper.js'
 import {
   notAvailable,
   ASKING_DEADLINES,
   openAiCompatible,
+  modelFor,
   PLAN_DEADLINES,
   PLAN_MAX_TOKENS,
   ROUND_DEADLINES,
@@ -51,11 +56,11 @@ import {
   type Projects,
 } from './platform/project.js'
 import { platformReleases } from './platform/releases.js'
-import { platformRooms } from './platform/rooms.js'
+import { platformRooms, type PlatformRooms } from './platform/rooms.js'
 import { platformSecrets } from './platform/secrets.js'
 import { platformSource, type Source } from './platform/source.js'
 import { platformStream } from './platform/stream.js'
-import { storeTrace } from './runtime/trace.js'
+import { conversationTrace, storeTrace } from './runtime/trace.js'
 import type { Conversation, Store } from './store/db.js'
 
 /** The rounds of work over this server's own store, hub, work and tokens (F3 Task 9). */
@@ -114,6 +119,8 @@ export function buildServer(
     rounds: roundsOf,
     builderNamed = buildersOf(store.ownId(), config.piPlace),
     keeper = idleKeeper,
+    agentRooms = platformRooms(config.platformOrigin),
+    drawer = drawerFor(config),
   }: {
     store: Store
     hub?: Hub
@@ -148,6 +155,10 @@ export function buildServer(
     builderNamed?: BuilderNamed
     /** F6: the keeper (D4); by default one that keeps nothing. Started once the line is. */
     keeper?: Keeper
+    /** The platform's closed rooms: one for all that asks for them here, since it keeps whose turn it is. */
+    agentRooms?: PlatformRooms
+    /** What draws the mock-ups; a test gives a pretend one. */
+    drawer?: Drawer
   },
 ): FastifyInstance {
   const planModel = givenPlanModel ?? planModelFor(config, onModel)
@@ -206,7 +217,7 @@ export function buildServer(
         secrets: platformSecrets(config.platformOrigin),
         members: platformMembers(config.platformOrigin),
         details: platformDetails(config.platformOrigin),
-        rooms: platformRooms(config.platformOrigin),
+        rooms: agentRooms,
         stream: platformStream(config.platformOrigin),
         trace: storeTrace(store),
         now: () => new Date(),
@@ -218,6 +229,30 @@ export function buildServer(
         choice: config.builderChoice,
       }))
   )({ store, hub, work, tokens })
+  // THE MOCK-UPS of a first app, drawn beside its plan, for whoever's apps are built in rooms; and for everybody in mock
+  // mode, which has pages of its own to show.
+  const builderOf = (personId: string) =>
+    builderNamed(builderOfPerson(store, personId, config.builderChoice))
+  const drawings = createDrawings({
+    ...{ store, tokens, sessions, authoring, rooms: agentRooms, drawer, onModel },
+    readyMade: config.mode === 'mock',
+    mayDraw: (personId) => config.mode === 'mock' || builderOf(personId).inRooms === true,
+    modelOf(personId, offered) {
+      const builder = builderOf(personId)
+      return builder.asks === undefined ? modelFor(offered) : modelOf(builder, offered)
+    },
+    gateway: config.modelGateway,
+    trace: conversationTrace(store),
+    problem: ({ id, personId }, code, platformRequestId) =>
+      problem(store, {
+        ...{ code, operation: 'the mock-ups', status: null, personId },
+        ...{ conversationId: id, platformRequestId, reason: null },
+      }),
+    changed(conversationId) {
+      const conversation = store.conversationById(conversationId)
+      if (conversation !== undefined) publishState(hub, store, conversation)
+    },
+  })
   // Moment 5, and a change's plan (F4 Decision 7): the same routes, and the same work.
   const planning = registerPlan(app, {
     config,
@@ -233,6 +268,7 @@ export function buildServer(
     planModel,
     fellBack,
     rounds,
+    drawings,
     builderNamed,
   })
   // THE LINE (F4 Decision 5): at the front, a stopped round carries on, a fix is built, and a
@@ -254,7 +290,7 @@ export function buildServer(
       ...theirs.filter((conversation) => conversation.state !== 'waiting'),
     ]
     for (const conversation of waitingFirst) {
-      endWork({ store, hub, rounds, line }, conversation, {
+      endWork({ store, hub, rounds, line, drawings }, conversation, {
         by: personId,
         why: 'removed',
       })
@@ -277,6 +313,12 @@ export function buildServer(
     } catch (error) {
       console.error(error)
     }
+    // Before the line: its drawing goes on when its page brings a token.
+    try {
+      drawings.interruptedOnBoot()
+    } catch (error) {
+      console.error(error)
+    }
     try {
       line.onBoot()
     } catch (error) {
@@ -290,10 +332,11 @@ export function buildServer(
     }
   })
   app.addHook('onClose', async () => keeper.stop())
-  registerKeeping(app, { config, store, keeper, hub, rounds })
+  app.addHook('onClose', () => drawings.close())
+  registerKeeping(app, { config, store, keeper, hub, rounds, drawings })
   registerIntake(app, { config, store, work, intakeModel, intakeKeys })
-  registerProject(app, { config, store, hub, projects, tokens, intakeKeys })
-  registerBuild(app, { config, store, hub, work, tokens, rounds, line })
+  registerProject(app, { config, store, hub, projects, tokens, intakeKeys, drawings })
+  registerBuild(app, { config, store, hub, work, tokens, rounds, line, drawings })
   registerApps(app, { config, store, hub, projects, tokens, line, keeper })
   registerMinted(app, { config, store })
   // F7 Task 1: their agents' work, read from our own history.
@@ -339,6 +382,10 @@ export function buildServer(
 
   return app
 }
+
+/** EACH MODE'S DRAWER: pi in the platform's rooms; or, in mock mode alone, pages made once. */
+export const drawerFor = (config: Pick<Config, 'mode'>): Drawer =>
+  config.mode === 'mock' ? readyMade(config.mode) : roomDrawer(roomPlace())
 
 /**
  * EACH MODE'S MODEL FOR A ROUND (F3 Task 8): the one a session lists, on our own gateway alone

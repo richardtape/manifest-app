@@ -188,7 +188,8 @@ export function packagesOf(packageJson: unknown): string[] {
   return isData(dependencies) ? Object.keys(dependencies) : []
 }
 
-const versionOf = (packageJson: unknown, name: string): string | undefined => {
+/** The version of a package as its dependencies name it. */
+export const versionOf = (packageJson: unknown, name: string): string | undefined => {
   const dependencies = isData(packageJson) ? packageJson['dependencies'] : null
   const version = isData(dependencies) ? dependencies[name] : undefined
   return typeof version === 'string' ? version : undefined

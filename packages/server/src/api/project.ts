@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Config } from '../config.js'
+import type { Drawings } from '../draw/drawings.js'
 import type { IntakeKeys } from '../platform/intake.js'
 import type { ConversationTokens, Made, Projects } from '../platform/project.js'
 import { PlatformRefusal } from '../platform/refusal.js'
@@ -19,6 +20,7 @@ import { mayAct, reachable } from './sharing.js'
  *   same project: the conversation is tied to one project for good.
  * - **The intake is over**: its key is dropped.
  * - **Its id is kept** when the page names it (F6b D5): never the secret.
+ * - **Its mock-ups begin**, for an app that has them, beside the plan that the page asks for next.
  */
 /**
  * Our refusal. One that relays the platform's carries the platform's request id beside our code
@@ -68,6 +70,7 @@ export function registerProject(
     projects,
     tokens,
     intakeKeys,
+    drawings,
   }: {
     config: Config
     store: Store
@@ -75,6 +78,7 @@ export function registerProject(
     projects: Projects
     tokens: ConversationTokens
     intakeKeys: IntakeKeys
+    drawings: Pick<Drawings, 'start'>
   },
 ): void {
   const check = guard(config)
@@ -124,11 +128,9 @@ export function registerProject(
       if (now.projectId === null) {
         store.addMessage(conversation.id, 'we', { kind: 'project', project: made })
         intakeKeys.drop(conversation.id)
-        publishState(
-          hub,
-          store,
-          store.setState(conversation.id, 'making', { projectId: made.id }),
-        )
+        const tied = store.setState(conversation.id, 'making', { projectId: made.id })
+        publishState(hub, store, tied)
+        drawings.start(tied, handed.token)
       }
       return reply.code(204).send()
     },
