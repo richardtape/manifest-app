@@ -4,7 +4,7 @@ import { words } from '../../words.js'
 import { SupportReference } from '../reference.js'
 import type { Theirs } from '../change/together.js'
 import type { GoingOn } from './going-on.js'
-import { failedWords, howFar, isDrawnOn } from './model.js'
+import { failedWords, howFar, isDrawnOn, isTenMinutes } from './model.js'
 
 const w = words.mockups
 
@@ -83,14 +83,18 @@ export function MockupsLead({
   mockups: MockupsView
   goingOn: GoingOn
 }) {
+  const gaveUp = goingOn.gaveUp !== null
   return (
     <>
       <p className="body-lead">
         {/* Once there are no more to come, or we could not go on, we draw nothing. */}
-        {isDrawnOn(mockups, goingOn.gaveUp !== null) ? `${w.whileYouRead} ` : ''}
+        {isDrawnOn(mockups, gaveUp) ? `${w.whileYouRead} ` : ''}
         {w.next}
       </p>
       <HowFar mockups={mockups} />
+      {mockups.designs.length === 0 && isTenMinutes(mockups, gaveUp) ? (
+        <p className="body-lead">{w.proposed.tenMinutes}</p>
+      ) : null}
     </>
   )
 }

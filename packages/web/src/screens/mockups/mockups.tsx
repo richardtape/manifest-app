@@ -15,7 +15,10 @@ import { useRenewal } from '../making/renew.js'
 import { SupportReference } from '../reference.js'
 import { troubleOf, type GoingOn } from './going-on.js'
 import { Again, CouldNot, HowFar, WaysOn } from './how-far.js'
-import { isDrawnOn, standingOf } from './model.js'
+import { Closer, type LookedAt } from './closer.js'
+import { isDrawnOn, isTenMinutes, standingOf } from './model.js'
+import { usePages } from './pages.js'
+import { closerId, Three } from './three.js'
 
 const w = words.mockups
 
@@ -24,8 +27,8 @@ type Notice = { words: string; reference: string | null }
 type Agreement = Parameters<Ours['skipMockups']>[1]
 
 /**
- * AT THE MOCK-UPS, UNTIL THEY HAVE THEIR SCREEN (the plan's Task 8): how far we are, those that are ready by their names,
- * and the one way on there is until one can be chosen.
+ * THE MOCK-UPS, between the yes to the plan and the build: all of them side by side (`three.tsx`), or one looked at
+ * closely (`closer.tsx`); how far we are; and the way on without them.
  */
 export function MockupsScreen({
   platform,
@@ -58,6 +61,23 @@ export function MockupsScreen({
 }) {
   const [pressed, setPressed] = useState(false)
   const [notice, setNotice] = useState<Notice>()
+  const pages = usePages(ours, conversation.id, expire)
+  /** The one looked at closely. Null: side by side. */
+  const [at, setAt] = useState<LookedAt | null>(null)
+  const closer = mockups?.designs.find(({ id }) => id === at?.design)
+  /** Where the focus goes as they come back: what they pressed, or the one they went on to. */
+  const backTo = useRef('')
+  const title = useRef<HTMLHeadingElement>(null)
+  const wasCloser = useRef(false)
+  const isCloser = closer !== undefined
+  useEffect(() => {
+    if (wasCloser.current && !isCloser) {
+      // Theirs by a press, or the one they looked at was taken away.
+      setAt(null)
+      ;(document.getElementById(backTo.current) ?? title.current)?.focus()
+    }
+    wasCloser.current = isCloser
+  }, [isCloser])
   /** The refusal already on the stream when this screen came: another moment's. */
   const before = useRef(refusal)
   /** What they agreed to by their press, while it is under way: a refusal on the stream may be of another window's. */
@@ -112,10 +132,12 @@ export function MockupsScreen({
   const gaveUp = goingOn.gaveUp !== null
   const standing = standingOf(mockups, gaveUp)
   const canPress = theirs === null && !saving
+  /** More are to come. */
+  const isEarly = mockups !== null && isDrawnOn(mockups, gaveUp)
   /** One [Try again] at a time: while the save has its own, the drawing's waits. */
   const isNoticeAgain = notice !== undefined && notice.reference !== null
   return (
-    <div className="plan-wait">
+    <div className="mockups">
       <h1 className="page-title">{intake.project?.name ?? conversation.title}</h1>
       <StartedBy theirs={theirs} />
       {notice === undefined ? null : (
@@ -135,19 +157,48 @@ export function MockupsScreen({
           </Card>
         </div>
       )}
-      {standing === 'some' && mockups !== null ? (
+      {standing === 'some' && mockups !== null ? <HowFar mockups={mockups} /> : null}
+      {closer !== undefined && at !== null ? (
+        <Closer
+          designs={mockups?.designs ?? []}
+          design={closer}
+          {...{ pages, at, isEarly, canChoose: canPress, disabled: pressed }}
+          onLook={(next) => {
+            if (next.design !== at.design) backTo.current = closerId(next.design)
+            setAt(next)
+          }}
+          onBack={() => setAt(null)}
+        />
+      ) : standing === 'some' && mockups !== null ? (
         <>
-          <HowFar mockups={mockups} />
-          {isDrawnOn(mockups, gaveUp) ? (
-            <p className="body-lead">{w.stillDrawing}</p>
-          ) : null}
-          {mockups.designs.map(({ id, name, say }) => (
-            <Card key={id} title={name}>
-              <p className="body-lead">{say}</p>
-            </Card>
-          ))}
+          <div className="mockups__lead">
+            <h2 className="moment" ref={title} tabIndex={-1}>
+              {w.title}
+            </h2>
+            <p className="body-lead">{w.lead}</p>
+            {isEarly ? (
+              <p className="body-lead">
+                {w.stillDrawing}
+                {isTenMinutes(mockups, gaveUp) ? ` ${w.proposed.tenMinutes}` : ''}
+              </p>
+            ) : null}
+          </div>
+          <Three
+            {...{
+              pages,
+              mockups,
+              isDrawn: isEarly,
+              canChoose: canPress,
+              disabled: pressed,
+            }}
+            onOpen={(design, page, from) => {
+              backTo.current = from
+              setAt({ design, page, size: 'laptop' })
+            }}
+          />
         </>
       ) : null}
+      {/* FOR THE PLAN'S TASK 9: *Anything missing, or not quite right?* goes here, under both. */}
       {standing === 'failed' ? (
         <Card tone="attention">
           <CouldNot {...{ mockups, goingOn, theirs, now, timeZone }} />
@@ -162,7 +213,7 @@ export function MockupsScreen({
             </div>
           ) : null}
         </Card>
-      ) : canPress ? (
+      ) : canPress && !isCloser ? (
         <div className="plan__actions">
           {standing === 'some' && gaveUp && !isNoticeAgain ? (
             <Again kind="secondary" goingOn={goingOn} disabled={pressed} />
@@ -170,7 +221,7 @@ export function MockupsScreen({
           {/*
            * INTERIM, for the plan's Task 10 to take away. By the design this is there only until the first mock-up has
            * come; it stays after that while nothing can be chosen, or there would be no way on. Once [Choose this one]
-           * exists, it goes as the first comes.
+           * chooses, it goes as the first comes.
            */}
           <Button kind="secondary" disabled={pressed} onClick={without}>
             {w.without}

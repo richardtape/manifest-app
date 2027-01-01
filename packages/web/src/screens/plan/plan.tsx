@@ -656,16 +656,15 @@ export function PlanScreen({
       ) : (
         <Card
           className="plan__aside"
-          {...(standing === 'failed'
-            ? {}
-            : {
-                title:
-                  standing === 'some'
-                    ? words.mockups.yesTitle
-                    : nothing === undefined
-                      ? words.plan.yesTitle
-                      : words.change.nothingBuilt,
-              })}
+          title={
+            standing === 'failed'
+              ? words.mockups.proposed.noneTitle
+              : standing === 'some'
+                ? words.mockups.yesTitle
+                : nothing === undefined
+                  ? words.plan.yesTitle
+                  : words.change.nothingBuilt
+          }
         >
           {standing === 'some' && mockups !== null ? (
             <MockupsLead mockups={mockups} goingOn={goingOn} />

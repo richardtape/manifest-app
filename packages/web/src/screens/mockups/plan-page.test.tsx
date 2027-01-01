@@ -1,68 +1,30 @@
 // @vitest-environment jsdom
-import { ManifestApiError, type Schemas } from '@manifest/contract'
-import type {
-  Conversation,
-  Intake,
-  MockupsView,
-  PlanView,
-  Progress,
-} from '@manifest-app/server/progress'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { ManifestApiError } from '@manifest/contract'
+import type { MockupsView } from '@manifest-app/server/progress'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { App } from '../../app.js'
-import { OurRefusal, type Ours, type StreamSource } from '../../ours/api.js'
-import type { Platform } from '../../platform/api.js'
+import { OurRefusal } from '../../ours/api.js'
 import { words as all } from '../../words.js'
 import { machineryIn } from '../machinery.js'
+import {
+  button,
+  buttons,
+  design,
+  DRAWING,
+  has,
+  opened,
+  press,
+  PROJECT,
+  ready,
+  SOMEBODY,
+  stage,
+  text,
+} from './stage.testing.js'
 
 /**
  * THE PLAN'S PAGE WHILE THE MOCK-UPS ARE DRAWN, and the way on to them, through the whole App: our API and the stream stood
  * in for. The words are the design's and the plan's, approved by Rich, 2026-12-31, and written out here.
  */
-const ME: Schemas['Me'] = {
-  id: '11111111-1111-4111-8111-111111111111',
-  puid: 'ins000001',
-  displayName: 'Instructor One',
-  email: 'instructor@example.test',
-  role: 'member',
-  mayBuild: true,
-}
-const SOMEBODY = '99999999-9999-4999-8999-999999999999'
-const PROJECT = {
-  id: '22222222-2222-4222-8222-222222222222',
-  ...{ name: 'Gear', slug: 'gear', blueprint: 'node-ts-mongo@1' },
-}
-const CONVERSATION: Conversation = {
-  ...{ id: 'c-1', personId: ME.id, projectId: PROJECT.id, title: 'First build' },
-  ...{ state: 'plan-ready', description: 'Somewhere to book film gear.' },
-  createdAt: '2026-12-31T20:00:00.000Z',
-  updatedAt: '2026-12-31T20:00:00.000Z',
-}
-const INTAKE: Intake = {
-  ...{ round: 1, understood: null, answers: {}, skipped: [], asked: [], stories: null },
-  ...{ names: null, namesAsked: 0, blueprint: null, project: PROJECT },
-  ...{ looks: null, asksLooks: false },
-}
-const PLAN: PlanView = {
-  ...{ studentsSee: 'The gear.', youSee: 'Who has it.', itKeeps: 'Loans.' },
-  ...{ whoGetsIn: 'Anyone with a CWL.', ai: 'None.', assumed: [], changed: [] },
-  onlyYouKnow: [{ id: 'late', ask: 'May a loan be late?' }],
-}
-const DRAWING: MockupsView = {
-  ...{ status: 'drawing', pages: [], designs: [], expected: 3, drawing: [] },
-  ...{ coming: ['one', 'two', 'three'], redrawsLeft: 2, pick: null, failure: null },
-}
-const design = (id: string): MockupsView['designs'][number] => ({
-  ...{ id, name: `The ${id}`, say: `What the ${id} is like.`, pages: [] },
-  ...{ from: null, words: null, planVersion: 1, at: '', old: false },
-})
-const ready = (...ids: string[]): MockupsView => ({
-  ...DRAWING,
-  status: ids.length === 3 ? 'done' : 'drawing',
-  designs: ids.map(design),
-  coming: DRAWING.coming.filter((id) => !ids.includes(id)),
-})
-
 /** Rich's words. */
 const TITLE = 'Say yes and choose how it looks'
 const WE_DRAW = "We're drawing three mock-ups while you read."
@@ -84,94 +46,6 @@ const FAR = [
   'All three mock-ups are ready',
 ]
 
-class FakeSource implements StreamSource {
-  readyState = 1
-  onmessage: ((event: MessageEvent<string>) => void) | null = null
-  onerror: ((event: Event) => void) | null = null
-  close() {
-    this.readyState = 2
-  }
-}
-const never = () => new Promise<never>(() => undefined)
-/** Whatever this page never asks for waits for ever. */
-const quiet = <T extends object>(its: Partial<T>): T =>
-  new Proxy(its, { get: (of, key) => Reflect.get(of, key) ?? never }) as T
-
-type Answer = (n: number) => unknown
-function stage({ mint, ...answers }: Record<string, Answer | undefined> = {}) {
-  let source = new FakeSource()
-  let streams = 0
-  const calls: [string, ...unknown[]][] = []
-  const counts: Record<string, number> = {}
-  const record = (name: string) =>
-    (async (...args: unknown[]) => {
-      calls.push([name, ...args])
-      counts[name] = (counts[name] ?? 0) + 1
-      const trouble = answers[name]?.(counts[name])
-      if (trouble !== undefined) throw trouble
-    }) as never
-  const platform = quiet<Platform>({
-    getMe: async () => ME,
-    listProjects: async () => [],
-    async mintToken(projectId) {
-      calls.push(['mintToken', projectId])
-      counts['mint'] = (counts['mint'] ?? 0) + 1
-      const trouble = mint?.(counts['mint'])
-      if (trouble !== undefined) throw trouble
-      const n = counts['mint']
-      return { token: { id: `t-${n}` }, secret: `mft_${n}` } as Schemas['MintedToken']
-    },
-  })
-  const names = ['plan', 'correct', 'agree', 'handProject', 'stop'] as const
-  const mockups = ['showMockups', 'skipMockups', 'resumeMockups'] as const
-  const ours = quiet<Ours>({
-    ...Object.fromEntries([...names, ...mockups].map((name) => [name, record(name)])),
-    events: () => {
-      streams += 1
-      return (source = new FakeSource())
-    },
-  })
-  const say = (frame: Progress) =>
-    act(async () => {
-      const data = JSON.stringify(frame)
-      source.onmessage?.(new MessageEvent('message', { data }))
-    })
-  return {
-    say,
-    state: (
-      mockups: MockupsView | null,
-      over: Partial<Conversation> = {},
-      plan: Partial<PlanView> = {},
-      version = 1,
-    ) =>
-      say({
-        ...{ kind: 'state', round: null, thread: [], piece: null, line: null, mockups },
-        conversation: { ...CONVERSATION, byName: 'Sam', ...over },
-        intake: INTAKE,
-        plan: { version, plan: { ...PLAN, ...plan }, smaller: false },
-      }),
-    calls,
-    called: (name: string) => calls.filter((c) => c[0] === name).map((c) => c.slice(1)),
-    /** The stream is lost: 1, and the browser opens it again by itself; 2, and it has given up. */
-    drops: (readyState: number) =>
-      act(async () => {
-        source.readyState = readyState
-        source.onerror?.(new Event('error'))
-      }),
-    streams: () => streams,
-    open: async () => {
-      render(
-        <App
-          {...{ platform, ours, timeZone: 'America/Vancouver' }}
-          now={() => new Date('2026-12-31T20:00:00Z')}
-        />,
-      )
-      await act(async () => undefined)
-    },
-  }
-}
-type Stage = ReturnType<typeof stage>
-
 const reports: { code: string; operation: string }[] = []
 beforeEach(() => {
   reports.length = 0
@@ -190,21 +64,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const button = (name: string) => screen.queryByRole('button', { name })
-const buttons = () =>
-  [...document.querySelectorAll('main button')].map((one) => one.textContent)
-const press = (name: string) =>
-  act(async () => {
-    fireEvent.click(screen.getByRole('button', { name }))
-  })
-const text = () => document.querySelector('main')!.textContent ?? ''
-const has = (words: string) => text().includes(words)
+/** What there is to press but for looking at a mock-up, and choosing it. */
+const waysOn = () =>
+  buttons().filter((one) => !['', 'Look closer', 'Choose this one'].includes(one ?? ''))
 const missing = new OurRefusal('TOKEN_MISSING', 409)
-
-async function opened(s: Stage, ...state: Parameters<Stage['state']>) {
-  await s.open()
-  await s.state(...state)
-}
 
 describe('the box beside the plan', () => {
   it('says how far we are, as each comes', async () => {
@@ -233,7 +96,9 @@ describe('the box beside the plan', () => {
   it('one that will not come is not spoken of', async () => {
     const s = stage()
     await opened(s, { ...ready('one', 'two'), status: 'done', coming: [], expected: 2 })
-    expect([has(FAR[2]!), has(COULDNT), has(WE_DRAW)]).toEqual([true, false, false])
+    expect([has('Your mock-ups are ready'), has(COULDNT), has(WE_DRAW)]).toEqual([
+      ...[true, false, false],
+    ])
   })
 
   it.each([
@@ -248,14 +113,6 @@ describe('the box beside the plan', () => {
     expect(button(YES)).toBeTruthy()
     await s.state({ ...ready('one'), status })
     expect(has(FAR[1]!)).toBe(true)
-  })
-
-  it('how far each page is, is not said yet: its words are to come', async () => {
-    const s = stage()
-    await opened(s, DRAWING)
-    const before = text()
-    await s.state({ ...DRAWING, drawing: [{ id: 'one', ready: 2, of: 7 }] })
-    expect(text()).toBe(before)
   })
 
   it('what they type stays as the mock-ups come', async () => {
@@ -288,7 +145,8 @@ describe('the box beside the plan', () => {
       { ...theirs, state: 'choosing' },
     )
     expect(has('The one')).toBe(true)
-    expect(buttons()).toEqual([])
+    // To look closer changes nothing, and is theirs too.
+    expect([waysOn(), buttons().includes('Choose this one')]).toEqual([[], false])
     expect(s.calls).toEqual([])
   })
 })
@@ -494,7 +352,7 @@ describe('a drawing that waits for their page', () => {
       const drawn = state === 'choosing' ? STILL : WE_DRAW
       expect([has(FAR[1]!), has(drawn), has(COULDNT)]).toEqual([true, false, false])
       const on = state === 'choosing' ? [WITHOUT] : [YES, NOT_QUITE]
-      expect(buttons().toSorted()).toEqual(['Try again', ...on].toSorted())
+      expect(waysOn().toSorted()).toEqual(['Try again', ...on].toSorted())
       await press('Try again')
       expect(s.called('mintToken')).toHaveLength(2)
       await s.state({ ...one, status: 'drawing' }, { state })
@@ -575,7 +433,7 @@ describe('a drawing that waits for their page', () => {
   })
 })
 
-describe('at the mock-ups, until they have a screen of their own', () => {
+describe('at the mock-ups: how far, and the way on without them', () => {
   const at = { state: 'choosing' } as const
 
   it('how far, those that are ready by name, and the build without them', async () => {
@@ -590,8 +448,8 @@ describe('at the mock-ups, until they have a screen of their own', () => {
     expect([has(FAR[1]!), has('The redraw-1')]).toEqual([true, true])
     await s.state(ready('one', 'two', 'three'), at)
     expect([has(FAR[3]!), has(STILL), has('The three')]).toEqual([true, false, true])
-    // INTERIM: it stays after the first has come until [Choose this one] exists. Task 10 takes it away, and this line.
-    expect(buttons()).toEqual([WITHOUT])
+    // INTERIM: it stays after the first has come until [Choose this one] chooses. Task 10 takes it away, and this line.
+    expect(waysOn()).toEqual([WITHOUT])
     expect(machineryIn(text())).toEqual([])
   })
 

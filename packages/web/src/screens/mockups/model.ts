@@ -1,8 +1,12 @@
-import type { MockupsView } from '@manifest-app/server/progress'
+import type { MockupPage, MockupsView, MockupView } from '@manifest-app/server/progress'
 import { words } from '../../words.js'
 import { monthResetsAt, whenWords } from '../describe/model.js'
 
 const w = words.mockups
+
+/** The ids of the three, in the order they are shown; any other is one drawn again. */
+const THREE = ['one', 'two', 'three']
+export const isRedraw = (id: string) => !THREE.includes(id)
 
 /** Those of the three that are ready. A redraw is no part of how far the three are. */
 const readyOf = ({ designs }: MockupsView) =>
@@ -26,9 +30,20 @@ export function standingOf(
 export const isDrawnOn = (mockups: MockupsView, gaveUp: boolean) =>
   mockups.coming.length > 0 && !gaveUp
 
+/** In line, or with nothing to draw with: nothing is being drawn, and how long it takes nobody knows. */
+export const isWaiting = ({ status }: MockupsView) =>
+  status === 'line' || status === 'away'
+
+/** Whether to say how long it takes: while one of the three is being drawn. One drawn again is quicker. */
+export const isTenMinutes = (mockups: MockupsView, gaveUp: boolean) =>
+  isDrawnOn(mockups, gaveUp) && !isWaiting(mockups) && !mockups.coming.every(isRedraw)
+
 /** How far we are, in one line: as each comes; and while the first has not, what it waits for. */
 export function howFar(mockups: MockupsView): string {
   const ready = readyOf(mockups)
+  // Fewer than three, and no other of them will come: "the first" would promise one.
+  if ((ready === 1 || ready === 2) && mockups.coming.every(isRedraw))
+    return w.proposed.allThere[ready]
   if (ready > 0) return w.ready[Math.min(ready, 3) as 1 | 2 | 3]
   if (mockups.status === 'line') return words.building.needs.line
   // Our models, or whatever we make them with: we ask again by ourselves.
@@ -52,3 +67,49 @@ export function failedWords(
     whenWords(resetsAt === null ? monthResetsAt(now) : new Date(resetsAt), timeZone),
   )
 }
+
+/** A place for each: those that are ready, and, while we draw, those to come. */
+export type Place =
+  | { kind: 'ready'; id: string; design: MockupView }
+  | { kind: 'coming'; id: string; drawn: { ready: number; of: number } | null }
+
+/** The three in their order, whichever comes first, and then those drawn again. */
+export function placesOf(mockups: MockupsView, isDrawn: boolean): Place[] {
+  const { designs, coming, drawing } = mockups
+  const all: Place[] = [
+    ...designs.map((design) => ({ kind: 'ready' as const, id: design.id, design })),
+    ...(isDrawn ? coming : []).map((id) => ({
+      ...{ kind: 'coming' as const, id },
+      drawn: drawing.find((one) => one.id === id) ?? null,
+    })),
+  ]
+  const at = ({ id }: Place) => (isRedraw(id) ? THREE.length : THREE.indexOf(id))
+  return all.toSorted((a, b) => at(a) - at(b))
+}
+
+/** *"Three of six pages drawn so far"*; null while there is none to speak of. */
+export const drawnSoFar = (drawn: { ready: number; of: number } | null) =>
+  drawn === null || drawn.ready === 0
+    ? null
+    : w.proposed.pagesDrawn(drawn.ready, drawn.of)
+
+export const frontOf = (pages: MockupPage[]): MockupPage | undefined =>
+  pages.find(({ key }) => key === 'front') ?? pages[0]
+
+/** The pages shown small: the front page, the one before signing in when there is one, and on to three. */
+export function smallOf(pages: MockupPage[]): MockupPage[] {
+  const front = frontOf(pages)
+  if (front === undefined) return []
+  const rest = pages.filter((page) => page !== front)
+  const before = rest.filter(({ key }) => key === 'welcome')
+  return [front, ...before, ...rest.filter((page) => !before.includes(page))].slice(0, 3)
+}
+
+/** One, and not several: *everybody needs*, and *students need*. */
+const ONE = /^(?:(?:every|any|some)(?:body|one)|each|every|an?|one)\b/i
+
+/** What is asked of a page, of the people it is for, by the words the design has for them. */
+export const askOf = ({ key, who }: MockupPage): string =>
+  key === 'welcome'
+    ? w.label.ask(w.label.somebodyNew, true)
+    : w.label.ask(who, ONE.test(who))

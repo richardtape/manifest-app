@@ -39,4 +39,52 @@ describe('app.css', () => {
       /white-space:\s*pre-wrap/,
     )
   })
+
+  it('the mock-ups: three side by side at 1440, and one below the other at 390', () => {
+    const columns = [
+      ...CSS.matchAll(/\.mockups__three\s*\{[^}]*?grid-template-columns:\s*([^;]+);/g),
+    ].map((m) => [
+      m[1],
+      /@media \(max-width: (\d+)px\) \{\s*$/.exec(CSS.slice(0, m.index))?.[1],
+    ])
+    // The narrowest comes last, so it wins.
+    expect(columns).toEqual([
+      ['repeat(3, minmax(0, 1fr))', undefined],
+      ['repeat(2, minmax(0, 1fr))', '1099'],
+      ['minmax(0, 1fr)', '799'],
+    ])
+  })
+
+  it('a mock-up is drawn at its true size and made smaller, and never widens the page', () => {
+    expect(declarationsFor('.sealed')).toMatch(/overflow:\s*hidden/)
+    expect(declarationsFor('.sealed__frame')).toMatch(/position:\s*absolute/)
+    expect(declarationsFor('.sealed__frame')).toMatch(/transform:\s*scale\(var\(--fit/)
+    for (const one of ['.mockup', '.mockup__view', '.closer'])
+      expect(declarationsFor(one), one).toMatch(/min-width:\s*0/)
+    for (const one of ['.mockups__lead', '.mockup__about', '.closer__label'])
+      expect(declarationsFor(one), one).toMatch(/overflow-wrap:\s*anywhere/)
+  })
+
+  it('our label stays in sight over a mock-up, however far it is scrolled', () => {
+    const label = declarationsFor('.closer__label')
+    expect([/position:\s*sticky/.test(label), /top:\s*0/.test(label)]).toEqual([
+      true,
+      true,
+    ])
+    // Anything that hides what runs over it would hold the label in place.
+    for (const one of [
+      '.closer',
+      '.closer__panel',
+      '.mockups',
+      '.app-main',
+      '.app-shell',
+    ])
+      expect(declarationsFor(one), one).not.toMatch(/overflow/)
+  })
+
+  it('a small view takes no press of its own: the button over it does', () => {
+    expect(declarationsFor('.sealed--small .sealed__frame')).toMatch(
+      /pointer-events:\s*none/,
+    )
+  })
 })

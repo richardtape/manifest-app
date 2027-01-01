@@ -24,6 +24,14 @@ function ordinal(place: number, capital: boolean): string {
   return capital ? said.charAt(0).toUpperCase() + said.slice(1) : said
 }
 
+const NUMBERS = [
+  ...['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
+  'ten',
+]
+/** To ten in words; beyond, a number. */
+const inWords = (count: number) => NUMBERS[count] ?? String(count)
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 export const words = {
   signIn: {
     /** The tab's title, as the prototype names it. */
@@ -328,6 +336,38 @@ export const words = {
       "We're still drawing. You can leave: it keeps going, and the mock-ups will be here when you come back.",
     without: 'Build it without them',
     failed: "We couldn't draw the mock-ups just now. Nothing is lost.",
+    title: 'Which one feels right?',
+    lead: 'These are mock-ups: still pages with made-up people and content, and nothing on them works yet. Use them to get the feel right, and to check that everyone can see and do what they need to.',
+    likeThis: 'Like this one? You can choose it now.',
+    lookCloser: 'Look closer',
+    choose: 'Choose this one',
+    /** In a place still empty: one of the three, and one drawn again. */
+    drawingThis: 'Drawing this one',
+    drawingAgain: 'Drawing it with your change',
+    sizes: { laptop: 'Laptop', phone: 'Phone' },
+    /** Above a mock-up looked at closely, never inside it. */
+    label: {
+      mockUp: 'Mock-up.',
+      still: 'Nothing here can be pressed yet.',
+      /** `who` is the page's own: *students*, *you*, *everybody*. */
+      ask: (who: string, isOne: boolean) =>
+        `Is everything here that ${who} ${isOne ? 'needs' : 'need'} to see and do?`,
+      somebodyNew: 'somebody new',
+      from: 'Where does all this come from? Who adds it, and who changes it?',
+    },
+    /** PROPOSED, for Rich at Task 8's stop: not approved. */
+    proposed: {
+      pagesDrawn: (ready: number, of: number) =>
+        `${upperFirst(inWords(ready))} of ${inWords(of)} pages drawn so far`,
+      tenMinutes: 'This usually takes about ten minutes.',
+      /** All that will come have come, and they are fewer than three. */
+      allThere: { 1: 'Your mock-up is ready', 2: 'Your mock-ups are ready' },
+      /** The plan's box, when none could be drawn. */
+      noneTitle: 'No mock-ups yet',
+      back: 'Back to the mock-ups',
+      /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
+      scroll: 'Scroll this page with the arrow keys',
+    },
   },
   /**
    * MOMENT 5, THE PLAN (F2 Task 9): the walk-through's words; Rich's for the allowance and
