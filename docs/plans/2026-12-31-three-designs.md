@@ -54,6 +54,7 @@ The spec's words are approved. These are new, and each is where it is first need
 | On the building page, for a colleague | *The mock-up they chose* (approved 2027-01-01) |
 | A mock-up's page that could not be fetched | *This page didn't load.* with [Try again] (approved 2027-01-01) |
 | The drawing's own button, when some mock-ups are missing and others are there | [Draw the missing ones] (approved 2027-01-01) |
+| A change that waits for our models, while they may choose | *You can choose now. We'd build what's already agreed, and you can ask for this again once it's built.* (approved 2027-01-01) |
 
 The last nine rows: approved by Rich, 2026-12-31, the first five of them on the running screens.
 
