@@ -10,6 +10,7 @@ import {
   planned,
   setUp,
   some,
+  stopped,
   type S,
   type Script,
 } from './mockups.testing.js'
@@ -381,12 +382,13 @@ describe('at the mock-ups', { timeout: 15_000 }, () => {
 })
 
 describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
-  /** Each redraw in turn: lost, or drawn once it is let. */
+  /** Each redraw in turn: lost, at once or when the test lets it; or drawn until somebody stops it. */
   const redraws =
-    (...its: (true | Promise<void>)[]): Script =>
+    (...its: (true | 'stays' | Promise<void>)[]): Script =>
     async (on, n, orders) => {
       if (orders.from === undefined) return all(on, n, orders)
       const one = its.shift()
+      if (one === 'stays') return stopped(on)
       if (one !== true) await one
       on.lost(orders.from.id, 'it was the same')
     }
@@ -495,7 +497,7 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     expect([version(s), s.asks]).toEqual([3, ['wish', 'plan', 'wish', 'plan']])
   })
 
-  it('the first of two, lost after they asked for the second: told all the same', async () => {
+  it('the first of two, lost after they asked for the second: told all the same; and both, when both are', async () => {
     const [first, second] = [held<void>(), held<void>()]
     const s = await choosing(
       { wish: [BLUE, { ...BLUE, looks: 'Bigger' }] },
@@ -510,7 +512,49 @@ describe('a redraw that comes to nothing', { timeout: 25_000 }, () => {
     first.resolve()
     await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words: 'Blue' }), LANDS)
     second.resolve()
-    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words: 'Bigger' }), LANDS)
+    await vi.waitFor(
+      () =>
+        expect(undrawn(s)).toEqual({
+          ...{ id: 'redraw-2', from: 'three', words: 'Blue\nBigger' },
+        }),
+      LANDS,
+    )
+  })
+
+  it('two lost together, and sent again as the one text we put back: one is drawn, and nothing is corrected twice', async () => {
+    const more = { ...PLAN, studentsSee: 'One more item each.' }
+    const s = await choosing(
+      { wish: [WHO, { ...BLUE, cannot: ['send email'] }], plan: [more] },
+      { script: redraws(true, true, 'stays') },
+    )
+    await s.wish('students see who has it')
+    await seenTo(s)
+    await s.wish('Blue', { from: 'two', version: 2 })
+    const words = 'students see who has it\nBlue'
+    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ words }), LANDS)
+    await seenTo(s)
+    expect(s.row().redraws).toBe(0)
+    await s.wish(words, { from: 'two', version: 2 })
+    await vi.waitFor(() => expect(s.draws.at(-1)!.from).toMatchObject({ words }), LANDS)
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan', 'wish']])
+    expect(change(s)!.cannot).toEqual(['send email'])
+    expect(s.row()).toMatchObject({ redraws: 1, wishes: [{ id: 'redraw-3', words }] })
+  })
+
+  it('the first of two lost together, sent again by itself, is not corrected twice either', async () => {
+    const s = await choosing(
+      { wish: [WHO, BLUE], plan: [CORRECTED] },
+      { script: redraws(true, true, 'stays') },
+    )
+    await s.wish('students see who has it')
+    await seenTo(s)
+    await s.wish('Blue', { version: 2 })
+    await vi.waitFor(() => expect(undrawn(s)).toMatchObject({ id: 'redraw-2' }), LANDS)
+    await seenTo(s)
+    await s.wish('students see who has it', { version: 2 })
+    await seenTo(s)
+    expect([version(s), s.asks]).toEqual([2, ['wish', 'plan', 'wish']])
   })
 })
 
@@ -605,6 +649,61 @@ describe('when it goes wrong', () => {
     await s.wish('Blue')
     await seenTo(s)
     expect([s.hub.working(s.id), version(s), s.row().redraws]).toEqual([[], 1, 1])
+  })
+})
+
+describe('our server stops in the middle of it', { timeout: 15_000 }, () => {
+  /** A server over what was stored at that moment, whose models answer these. */
+  async function after(file: string, answers: Record<string, unknown[]>) {
+    const asked = answering(answers)
+    const s = setUp({ file, script: each, model: asked.model })
+    await s.app.listen({ port: 0, host: '127.0.0.1' })
+    await s.tie('mft_test_x_two')
+    const next = { ...s, asks: asked.calls, frames: [] as Progress[] }
+    // Nobody is at it, and their words are there, still to be seen to.
+    expect(s.hub.working(s.id)).toEqual([])
+    expect(change(s)).toMatchObject({ words: 'students see who has it', done: null })
+    return next
+  }
+  const words = 'students see who has it'
+
+  it.each([
+    ['as it is sorted', 'wish', ['wish', 'plan']],
+    ['as the plan is corrected', 'plan', ['wish', 'plan']],
+  ])('%s: sent again it is corrected once, and drawn once', async (_, at, asks) => {
+    const cut: string[] = []
+    const stops = (agent: string, one: unknown) => () => {
+      if (agent === at) cut.push(s.asItIs())
+      return one
+    }
+    const s: At = await choosing({
+      ...{ wish: [stops('wish', WHO)], plan: [stops('plan', CORRECTED)] },
+    })
+    await s.wish(words)
+    await seenTo(s)
+    const next = await after(cut[0]!, { wish: [WHO], plan: [CORRECTED] })
+    expect([version(next), next.row().wishes]).toEqual([1, []])
+    await next.wish(words)
+    await seenTo(next)
+    expect([version(next), next.asks]).toEqual([2, asks])
+    expect(next.row().redraws).toBe(1)
+  })
+
+  it('as it is asked to be drawn: that is kept with its being seen to, or not at all', async () => {
+    const cut: string[] = []
+    const s = await choosing({ wish: [WHO], plan: [CORRECTED] })
+    const keep = s.store.keepDrawing
+    s.store.keepDrawing = (drawing) => {
+      keep(drawing)
+      if (drawing.wishes.length > 0) cut.push(s.asItIs())
+    }
+    await s.wish(words)
+    await seenTo(s)
+    const next = await after(cut[0]!, {})
+    expect([version(next), next.row().wishes]).toEqual([2, []])
+    await next.wish(words, { version: 2 })
+    await seenTo(next)
+    expect([version(next), next.asks, next.row().redraws]).toEqual([2, [], 1])
   })
 })
 

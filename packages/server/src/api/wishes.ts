@@ -58,24 +58,53 @@ export function askedOf(
   return asked
 }
 
-/** The last of theirs whose redraw came to nothing, unless they have asked for something since: they knew of it then. */
-export function undrawnOf(
+interface Undrawn {
+  /** Of the redraw. */
+  id: string
+  from: string
+  words: string
+  sorted: Wish | null
+}
+/** Those of theirs whose redraw came to nothing, in order, but for what they knew of as they asked for another. */
+function undrawnIn(
   store: Pick<Store, 'listMessages'>,
   { conversationId, lost }: Pick<Drawing, 'conversationId' | 'lost'>,
-): { id: string; from: string; words: string } | null {
-  let asked = { from: '', words: '' }
-  let its: { id: string; from: string; words: string }[] = []
+): Undrawn[] {
+  let asked: Omit<Undrawn, 'id'> = { from: '', words: '', sorted: null }
+  let its: Undrawn[] = []
   for (const said of saidIn(store, conversationId))
     if (said.kind === 'wish') {
-      asked = { from: said.from, words: said.words }
+      asked = { from: said.from, words: said.words, sorted: null }
       its = its.filter(({ id }) => said.known?.includes(id) !== true)
-    } else if (
-      said.kind === 'wish-done' &&
-      said.redraw &&
-      Object.hasOwn(lost, said.redraw)
-    )
+    } else if (said.kind === 'wish-sorted') asked = { ...asked, sorted: said.sorted }
+    else if (said.kind === 'wish-done' && said.redraw && Object.hasOwn(lost, said.redraw))
       its.push({ id: said.redraw, ...asked })
-  return its.at(-1) ?? null
+  return its
+}
+
+/** What goes back into their box: all of it as one text, each on a line of its own, and from the one that the last was of. */
+export function undrawnOf(
+  store: Pick<Store, 'listMessages'>,
+  drawing: Pick<Drawing, 'conversationId' | 'lost'>,
+): { id: string; from: string; words: string } | null {
+  const its = undrawnIn(store, drawing)
+  const last = its.at(-1)
+  if (last === undefined) return null
+  const words = [...new Set(its.map((one) => one.words))].join('\n')
+  return { id: last.id, from: last.from, words }
+}
+
+/** Several that were sorted, as one: what each asked of the plan is in it already. */
+function asOne(its: Undrawn[]): Wish | null {
+  const sorted = its.flatMap((one) => (one.sorted === null ? [] : [one.sorted]))
+  if (sorted.length < its.length) return null
+  const looks = sorted.flatMap((one) => (one.looks === null ? [] : [one.looks]))
+  return {
+    looks: looks.length === 0 ? null : looks.join('\n'),
+    does: null,
+    cannot: [...new Set(sorted.flatMap(({ cannot }) => cannot))],
+    redraw: true,
+  }
 }
 
 /**
@@ -89,7 +118,11 @@ export function sortedAlready(
 ): Wish | null {
   const { conversationId } = drawing
   const version = store.latestPlan(conversationId)?.version ?? 0
-  const undrawn = undrawnOf(store, drawing)?.id
+  const undrawn = undrawnIn(store, drawing)
+  const all = undrawnOf(store, drawing)
+  if (undrawn.length > 1 && all?.from === from && all.words === words)
+    return asOne(undrawn)
+  const isUndrawn = (redraw: string) => undrawn.some(({ id }) => id === redraw)
   let isIt = false
   let sorted: Wish | null = null
   /** The plan that it corrects; null when it corrects none. */
@@ -103,7 +136,7 @@ export function sortedAlready(
     } else if (said.kind === 'wish-sorted') sorted = said.sorted
     else if (said.kind === 'correction') after = said.after
     else if (said.kind === 'wish-done') {
-      if (isIt && said.redraw != null && said.redraw === undrawn) already = sorted
+      if (isIt && said.redraw != null && isUndrawn(said.redraw)) already = sorted
       isIt = false
     }
   // The last of them, cut off after the plan was saved.
@@ -252,14 +285,16 @@ export function createWishes(
       }
       const { id } = conversation
       const asked = askedOf(store, id)!
-      if (isPlanChanged) {
+      // Cut off between the two, one would be drawn of which nobody knows that it was asked for: and so asked for again.
+      store.atOnce(() => {
         const drawing = store.drawing(id)
-        if (drawing !== undefined) store.keepDrawing({ ...drawing, planChanged: true })
-      }
-      const redraw = isToDraw(wish) ? drawn(conversation, token, asked) : null
-      say(conversation, 'we', {
-        ...{ kind: 'wish-done', did: isPlanChanged || redraw !== null, redraw },
-        noneLeft: isToDraw(wish) && redraw === null,
+        if (isPlanChanged && drawing !== undefined)
+          store.keepDrawing({ ...drawing, planChanged: true })
+        const redraw = isToDraw(wish) ? drawn(conversation, token, asked) : null
+        say(conversation, 'we', {
+          ...{ kind: 'wish-done', did: isPlanChanged || redraw !== null, redraw },
+          noneLeft: isToDraw(wish) && redraw === null,
+        })
       })
     },
   }

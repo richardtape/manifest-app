@@ -131,7 +131,7 @@ export function setUp({
     },
     // Those of the server before, too.
     list: async () =>
-      [1, 2, 3, 4].map((n) => ({
+      Array.from({ length: 12 }, (_, n) => n + 1).map((n) => ({
         ...{ id: `session-${n}`, endReason: null, models: [], spentUsd: 0.1 },
       })),
     end: async () => undefined,

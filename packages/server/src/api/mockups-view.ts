@@ -42,7 +42,10 @@ export interface MockupsView {
     cannot: string[]
     done: { did: boolean; noneLeft: boolean } | null
   } | null
-  /** The last redraw that came to nothing, and what they had asked of it; null once they have asked for anything since. */
+  /**
+   * A redraw that came to nothing, and what they had asked of it; null once they have asked for anything since. Of several
+   * it is the last, with the words of them all, in order.
+   */
   undrawn: { id: string; from: string; words: string } | null
   /**
    * The plan was corrected from here, so that they have not read it on its own page: what it asks that they have not

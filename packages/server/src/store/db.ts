@@ -92,6 +92,16 @@ export function openStore(file: string): Store {
     ...assessmentStatements(db, now),
     ...modelOutageStatements(db),
     ...drawingStatements(db, now),
+    atOnce(work) {
+      db.exec('begin')
+      try {
+        work()
+        db.exec('commit')
+      } catch (error) {
+        db.exec('rollback')
+        throw error
+      }
+    },
     rememberPerson(person) {
       db.prepare(
         `insert into persons (id, display_name, seen_at, email) values (?, ?, ?, ?)

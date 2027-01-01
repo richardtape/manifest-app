@@ -47,6 +47,11 @@ export interface Store
     ModelOutageStatements,
     DrawingStatements {
   /**
+   * All that is kept in it is kept together, or none of it is: our server may be cut off at any moment. It waits for
+   * nothing, and nothing in it begins another.
+   */
+  atOnce(work: () => void): void
+  /**
    * Their name and address, never the decision (FE-39): that is read again with every request.
    * Their visits are kept (F6 Decision 7).
    */
