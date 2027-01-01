@@ -39,6 +39,8 @@ export function filesFor({ brief, from }: DrawOrders): { path: string; bytes: Bu
   ]
 }
 
+/** What INSTALL ends with for that, and for nothing else. */
+const NO_SUCH_VERSION = 5
 /**
  * `/workspace/ui`: what is in the package's `dist/`, with its three guides beside it. Made whole under another name, and
  * then given its own, so that one cut off is made again. Not with npm's own scripts: what it brings is only read. And a
@@ -51,7 +53,10 @@ if [ "$(cat ui/.version 2>/dev/null)" = "$1" ]; then exit 0; fi
 rm -rf .mfa-ui
 mkdir .mfa-ui
 echo '{"private":true}' > .mfa-ui/package.json
-npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix .mfa-ui "ubc-web-components@$1" >/dev/null 2>&1
+said=$(npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix .mfa-ui "ubc-web-components@$1" 2>&1 >/dev/null) || case "$said" in
+  *'code ETARGET'* | *'code E404'*) exit ${NO_SUCH_VERSION} ;;
+  *) exit 1 ;;
+esac
 its=.mfa-ui/node_modules/ubc-web-components
 cp "$its/SKILL.md" "$its/GUIDE.md" "$its/EXTRAS.md" "$its/dist/"
 echo "$1" > "$its/dist/.version"
@@ -81,12 +86,14 @@ export function inRoom(
     programs.ran(['sh', '-c', script, 'sh', ...args], most, ms)
   return {
     /**
-     * That it fails is no fault of the app's or of pi's: its mirror is away, or has not this version yet. So it is the
-     * wait for a room that is thrown, and whoever asked tries again by itself, as it does then.
+     * A version that npm has not is a fault of ours, and no later try would be better. Any other failure is nobody's here:
+     * the mirror is away. So the wait for a room is thrown, and whoever asked tries again by itself, as it does then.
      */
     async install(version: string): Promise<void> {
       const { code } = await sh(INSTALL, [version], 64 * 1024, installMs)
       if (code === 0) return
+      if (code === NO_SUCH_VERSION)
+        throw new Error('npm has no such version of the components')
       console.warn(
         `The components could not be installed in a drawing’s room (${code ?? 'not in time'}), so it waits and is tried again.`,
       )

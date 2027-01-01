@@ -73,6 +73,8 @@ export interface PiHere {
   /** Resolves once it is ended by somebody else, and never otherwise. */
   ended: Promise<void>
 }
+/** pi's argument before those that say which conversation it is. */
+const SYSTEM_ENDS = '--append-system-prompt'
 /** How its last answer ended: `stop` when nothing is said. */
 type Ends = { stop?: string; error?: string; code?: number } | void
 export type PiScript = (pi: PiHere) => Ends | Promise<Ends>
@@ -85,10 +87,10 @@ export const draws: PiScript = (pi) => {
   else pi.draws()
 }
 
-/** The mirror's `npm install`, which puts the package where npm does. `$NPM_FAILS`: as when the mirror is away. */
+/** The mirror's `npm install`, which puts the package where npm does. `$NPM_FAILS`: what it says as it fails. */
 const NPM = `#!/bin/sh
 echo "$@" >> "$NPM_LOG"
-[ -e "$NPM_FAILS" ] && { echo "a word of a stranger's" >&2; exit 1; }
+[ -e "$NPM_FAILS" ] && { cat "$NPM_FAILS" >&2; exit 1; }
 while [ $# -gt 0 ]; do [ "$1" = --prefix ] && at="$2"; what="$1"; shift; done
 its="$at/node_modules/ubc-web-components"
 mkdir -p "$its/dist/chat" && cd "$its"
@@ -186,7 +188,7 @@ export async function drawingRoom(
     const where = conversation(command)
     if (where === null) return its.exit(1)
     const design = /design "([\w-]+)"/.exec(prompt)?.[1]
-    const into = command.slice(command.indexOf('--system-prompt') + 2, -2)
+    const into = command.slice(command.indexOf(SYSTEM_ENDS) + 2, -2)
     const redraw = /new design in \/workspace\/([\w-]+)\//.exec(prompt)?.[1]
     const id = redraw ?? design ?? 'ideas'
     let over = false
@@ -336,7 +338,11 @@ export async function drawingRoom(
     list: (path: string) => readdirSync(real(path)).sort(),
     write,
     npm: {
-      fails: () => writeFileSync(npm.fails, ''),
+      fails: (code: string) =>
+        writeFileSync(
+          npm.fails,
+          `npm error code ${code}\nnpm error a word of a stranger's\n`,
+        ),
       asked: () => (existsSync(npm.log) ? readFileSync(npm.log, 'utf8') : ''),
     },
     says: (heard: Record<string, unknown>) => io!.ask(doorLine(heard)),

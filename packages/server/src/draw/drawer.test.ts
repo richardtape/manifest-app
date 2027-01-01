@@ -82,6 +82,7 @@ describe('three at once', () => {
       ...['sh', '-c', 'exec "$@" </dev/null', 'pi', 'pi', '-p', '--mode', 'json'],
       ...['--no-approve', '-nc', '-ns', '-ne', '--model', 'manifest/default-chat-large'],
       ...['--session-dir', '/sessions', '--system-prompt', KIT.system],
+      ...['--append-system-prompt', ''],
       ...['--session-id', 'ideas', '--', KIT.ideas],
     ])
     for (const command of room.commands) {

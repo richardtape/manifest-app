@@ -215,10 +215,10 @@ describe('the room', () => {
     expect(await room.runs()).toBe(false)
   })
 
-  it('its mirror has not the components: we wait, as for a room, and say nothing a stranger said', async () => {
+  it('its mirror cannot be reached: we wait, as for a room, and say nothing a stranger said', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const room = await drawingRoom(draws)
-    room.npm.fails()
+    room.npm.fails('ECONNREFUSED')
     const error = await thrown(room.draw())
     expect(error).toBeInstanceOf(RoomWait)
     expect(error).toMatchObject(ROOMS)
@@ -228,6 +228,17 @@ describe('the room', () => {
     expect(said).not.toMatch(/stranger|drawing-1/)
     warned.mockRestore()
   })
+
+  it.each(['ETARGET', 'E404'])(
+    'npm has no such version of the components (%s): a fault of ours is thrown, and never a wait',
+    async (code) => {
+      const room = await drawingRoom(draws)
+      room.npm.fails(code)
+      const error = await thrown(room.draw())
+      expect(error).toEqual(new Error('npm has no such version of the components'))
+      expect(room.pis).toEqual([])
+    },
+  )
 
   it('refuses us: the platform’s own refusal is thrown', async () => {
     const room = await drawingRoom(draws)

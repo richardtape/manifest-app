@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -5,6 +6,7 @@ import { aRun, docker, KEY, testPlace } from '../builders/pi/docker.testing.js'
 import type { Rooms } from '../builders/rooms.js'
 import { roomDrawer, type DrawEvents, type DrawOrders, type Drawn } from './drawer.js'
 import type { Ideas } from './ideas.js'
+import { drawKit } from './kit.js'
 
 /**
  * THE REAL pi, DRAWING IN ITS REAL IMAGE, with a model of ours that says what a test wants (`pnpm --filter
@@ -28,6 +30,7 @@ const drawing = (id: string) =>
 
 interface Asked {
   messages: { role: string; content: unknown }[]
+  tools: { function: { name: string } }[]
 }
 const textOf = (content: unknown) =>
   typeof content === 'string'
@@ -147,6 +150,47 @@ it('three copies of one conversation draw at once, and the one that was cut off 
   expect(new Set(Object.values(told.sessions)).size).toBe(3)
   expect(told.heard).toBe(asked.length)
 }, 240_000)
+
+it('each was told what is ours to tell a drawing, and nothing of how an app is built', () => {
+  // The build's own, which the image has for every pi: a sentence of it, so that this cannot pass by its being renamed.
+  const builds = 'You are the lead builder'
+  expect(
+    readFileSync(new URL('../builders/pi/kit/SYSTEM.md', import.meta.url), 'utf8'),
+  ).toContain(builds)
+  expect(asked.length).toBeGreaterThan(7)
+  for (const one of asked) {
+    const system = one.messages.filter(
+      ({ role }) => role !== 'user' && role !== 'assistant',
+    )
+    const words = system
+      .filter(({ role }) => role !== 'tool')
+      .map(({ content }) => textOf(content))
+      .join('\n')
+    expect(JSON.stringify(one)).not.toContain(builds)
+    // pi's own two parts are all that is added: which model it is, and where it works.
+    expect(
+      words.replace(drawKit().system.trim(), 'OURS').replace(/\s+/g, ' ').trim(),
+    ).toBe(
+      'OURS <model> You are powered by the model default-chat-large (provider: manifest). </model> <cwd> /workspace </cwd>',
+    )
+    expect(one.tools.map((tool) => tool.function.name).sort()).toEqual([
+      'bash',
+      'edit',
+      'find',
+      'grep',
+      'ls',
+      'read',
+      'write',
+    ])
+  }
+})
+
+it('a version of the components that npm never had is a fault of ours, by npm’s own word', async () => {
+  const error = await drawer
+    .draw({ ...orders, components: '99.0.0' }, on)
+    .catch((one: unknown) => one)
+  expect(error).toEqual(new Error('npm has no such version of the components'))
+}, 90_000)
 
 it('Stop ends all of them and what they started; and each goes on later in the conversation it had', async () => {
   together = 1

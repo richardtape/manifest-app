@@ -141,6 +141,8 @@ export function asking({
         // Ours at UBC spent a whole answer on its thinking.
         ...(isOnCampus(model) ? ['--thinking', 'low'] : []),
         ...['--session-dir', SESSIONS, '--system-prompt', system],
+        // Or pi adds what the image has for a build: how an app is made, and when it is done.
+        ...['--append-system-prompt', ''],
         ...[...into, '--', prompt],
       ])
 
