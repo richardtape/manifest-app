@@ -22,7 +22,14 @@ import { isOfChange, useChanging } from './changing.js'
 import { Closer, CLOSER_NAME } from './closer.js'
 import { Corrected } from './corrected.js'
 import { useLookedAt } from './looked-at.js'
-import { isDrawnOn, isOfThree, isTenMinutes, redrawOf, standingOf } from './model.js'
+import {
+  isCutShort,
+  isDrawnOn,
+  isOfThree,
+  isTenMinutes,
+  redrawOf,
+  standingOf,
+} from './model.js'
 import { usePages } from './pages.js'
 import { closerId, Three } from './three.js'
 
@@ -102,6 +109,8 @@ export function MockupsScreen({
   const before = useRef(refusal)
   /** What they agreed to by their press, while it is under way: a refusal on the stream may be of another window's. */
   const asked = useRef<Yes | null>(null)
+  /** Our server has taken that press: from then on the stream alone says what becomes of it. */
+  const isTaken = useRef(false)
   const renewal = useRenewal({ platform, ours, conversation, steps })
   const saving = steps.some((s) => s.step === 'agreeing' && s.state === 'now')
   const name = intake.project?.name ?? conversation.title
@@ -118,7 +127,11 @@ export function MockupsScreen({
   useEffect(() => {
     if (opened !== undefined) changing.setFrom(opened)
   }, [opened])
-  useEffect(() => setPressed(false), [saving])
+  useEffect(() => {
+    setPressed(false)
+    // Whoever chose: a change that waited is over, and what is refused from now on is the save.
+    if (saving) changing.clear()
+  }, [saving])
   useEffect(() => {
     if (theirs !== null || refusal === undefined || refusal === before.current) return
     const yes = asked.current
@@ -141,6 +154,14 @@ export function MockupsScreen({
           },
     )
   }, [refusal])
+  // Our server began again in the middle of it: back here, with nothing at work and no word of a save, that press is over. A
+  // refusal from now on is of another, and a build is never begun for that.
+  useEffect(() => {
+    if (!isTaken.current || steps.some(({ step }) => step === 'agreeing')) return
+    isTaken.current = false
+    asked.current = null
+    setPressed(false)
+  }, [conversation])
 
   /** What they answered on the plan's page, our server has kept: here is what was asked since. */
   function goOnWith(design: string | null) {
@@ -150,6 +171,7 @@ export function MockupsScreen({
   }
   async function send(yes: Yes, isRenewing = false): Promise<void> {
     asked.current = yes
+    isTaken.current = false
     setNotice(undefined)
     setPressed(true)
     try {
@@ -157,6 +179,7 @@ export function MockupsScreen({
       const { design, agreed } = yes
       if (design === null) await ours.skipMockups(conversation.id, agreed)
       else await ours.chooseMockup(conversation.id, { ...agreed, design })
+      isTaken.current = true
     } catch (error) {
       if (error instanceof OurRefusal && renewal.may(error.code)) return send(yes, true)
       asked.current = null
@@ -166,7 +189,10 @@ export function MockupsScreen({
       // Another window's press: the stream leads on.
       if (['CONVERSATION_STATE', 'CONVERSATION_BUSY'].includes(trouble.code)) return
       if (trouble.code === 'PLAN_CHANGED')
-        return setNotice({ words: words.plan.changedElsewhere, reference: null })
+        return setNotice({
+          words: yes.design === null ? words.plan.changedElsewhere : w.changedElsewhere,
+          reference: null,
+        })
       setNotice({
         words: words.plan.couldntSave,
         reference: reportProblem({
@@ -186,8 +212,8 @@ export function MockupsScreen({
   /** One [Try again] at a time: while the save has its own, the drawing's waits. */
   const isNoticeAgain =
     notice?.again !== undefined || changing.notice?.button === 'tryAgain'
-  /** Nobody says yes to a plan that is being corrected, nor while a change of theirs waits to be made. */
-  const isOff = pressed || changing.isAtWork || changing.waits !== undefined || isTooLong
+  /** Nobody says yes to a plan that is being corrected. A change that waits for our models holds nobody. */
+  const isOff = pressed || changing.isAtWork || isTooLong
   /** From their press: what they pressed is off then, and goes, so the keyboard is taken to where it is said. */
   const isSaving = saving || pressed
   const status = useRef<HTMLDivElement>(null)
@@ -327,7 +353,9 @@ export function MockupsScreen({
         </Card>
       ) : canPress && !isCloser ? (
         <div className="plan__actions">
-          {standing === 'some' && gaveUp && !isNoticeAgain ? (
+          {/* After a save that failed too, whose own stands above: there is no other way to those that were stopped. */}
+          {(standing === 'some' && gaveUp && !isNoticeAgain) ||
+          (mockups !== null && mockups.designs.length > 0 && isCutShort(mockups)) ? (
             <Again kind="secondary" goingOn={goingOn} disabled={pressed} />
           ) : null}
           {/* Once there is one, choosing it is the way on. */}

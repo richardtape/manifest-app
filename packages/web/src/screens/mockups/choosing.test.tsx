@@ -3,6 +3,7 @@ import type { MockupsView, PieceView } from '@manifest-app/server/progress'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OurRefusal } from '../../ours/api.js'
+import { words as all } from '../../words.js'
 import { machineryIn } from '../machinery.js'
 import {
   button,
@@ -30,7 +31,9 @@ const WITHOUT = 'Build it without them'
 const SAVING = 'Saving the plan with your app'
 const CHOSEN = 'The mock-up you chose'
 const COULDNT = "We couldn't save the plan with your app just now. Nothing is lost."
-const CHANGED = 'The plan changed in another window. Read it again, then say yes.'
+const CHOSEN_BY_THEM = 'The mock-up they chose'
+const CHANGED =
+  "Your plan changed in another window, so we haven't started building. Read it, then choose again."
 const at = { state: 'choosing' } as const
 const ALL = ready('one', 'two', 'three')
 const missing = new OurRefusal('TOKEN_MISSING', 409)
@@ -190,6 +193,24 @@ describe('of two things they pressed, each answer goes to its own: a build is be
     expect([button('Try again'), s.calls]).toEqual([null, []])
   })
 
+  it.each([
+    ['as it was saved', true],
+    ['before the page heard of the saving', false],
+  ])(
+    'cut off %s; then another window’s choice whose token is refused: nothing is chosen for it',
+    async (_, isHeard) => {
+      const s = stage()
+      await opened(s, ALL, at)
+      await pressOf(CHOOSE, 1)
+      if (isHeard) await agreeing(s, 'now')
+      await s.drops(1)
+      await s.state(ALL, at)
+      expect([has(SAVING), button('Try again')]).toEqual([false, null])
+      await refused(s, 'TOKEN_REFUSED')
+      expect([sent(s).length, has(COULDNT), button('Try again')]).toEqual([1, true, null])
+    },
+  )
+
   it('cut off as it was saved; then a change whose token is refused: that is sent again, and nothing is chosen', async () => {
     const s = stage()
     await opened(s, ALL, at)
@@ -233,7 +254,53 @@ describe('of two things they pressed, each answer goes to its own: a build is be
   })
 })
 
+describe('chosen early, and not built: the ones that were stopped may be had again', () => {
+  const STOPPED: MockupsView = { ...ready('one'), status: 'stopped', coming: [] }
+  const again = () => screen.queryAllByRole('button', { name: 'Try again' })
+
+  it('after a restart: the drawing goes on by their press, and nothing is chosen by it', async () => {
+    const s = stage()
+    await opened(s, STOPPED, at)
+    expect(again()).toHaveLength(1)
+    await press('Try again')
+    expect(s.calls).toEqual([['resumeMockups', 'c-1']])
+    await s.state(ready('one'), at)
+    expect(again()).toEqual([])
+  })
+
+  it('after a save that failed: below the mock-ups, beside the one that saves again', async () => {
+    const s = stage()
+    await opened(s, ready('one'), at)
+    await press(CHOOSE)
+    await agreeing(s, 'now')
+    await s.state(STOPPED, at)
+    expect(again()).toEqual([])
+    await agreeing(s, 'halted')
+    await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0001' })
+    expect(again().map((one) => alert()!.contains(one))).toEqual([true, false])
+    await pressOf('Try again', 1)
+    expect([s.called('resumeMockups').length, sent(s).length]).toEqual([1, 1])
+  })
+
+  it.each([
+    ['all three are there', { ...ALL, status: 'stopped' }, at],
+    ['one failed, and nothing was stopped', { ...STOPPED, status: 'done' }, at],
+    ['it is a colleague’s', STOPPED, { ...at, personId: SOMEBODY }],
+  ] as [string, MockupsView, typeof at][])('not when %s', async (_, mockups, over) => {
+    const s = stage()
+    await opened(s, mockups, over)
+    expect(again()).toEqual([])
+  })
+})
+
 describe('building without them', () => {
+  it('a plan corrected in another window is said as on the plan’s page: nothing was chosen', async () => {
+    const s = stage({ skipMockups: () => new OurRefusal('PLAN_CHANGED', 409) })
+    await opened(s, DRAWING, at)
+    await press(WITHOUT)
+    expect(alert()!.textContent).toBe(all.plan.changedElsewhere)
+  })
+
   it('goes once the first has come, for that is the way on; and is there when none could be drawn', async () => {
     const s = stage()
     await opened(s, DRAWING, at)
@@ -282,10 +349,27 @@ describe('the one they chose, as it is built', () => {
     expect(machineryIn(text())).toEqual([])
   })
 
-  it('a colleague sees it too', async () => {
+  it('stands in the conversation, under what they asked for and above the message; and not with the work, where Stop is', async () => {
+    const s = stage()
+    await building(s, chosen)
+    const its = screen.getByRole('region', { name: CHOSEN })
+    const work = screen.getByRole('region', { name: all.building.workLabel })
+    expect(work.contains(its)).toBe(false)
+    const talk = screen.getByRole('region', { name: all.building.thread.label })
+    expect(talk.contains(its)).toBe(true)
+    const isBefore = (one: Element, other: Element) =>
+      (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(isBefore(within(talk).getByText(CONVERSATION.description), its)).toBe(true)
+    expect(
+      isBefore(its, within(talk).getByLabelText(all.building.thread.messageLabel)),
+    ).toBe(true)
+  })
+
+  it('a colleague sees it too, and is not told that they chose it', async () => {
     const s = stage()
     await building(s, chosen, { personId: SOMEBODY })
-    expect([has(CHOSEN), s.pages]).toEqual([true, ['two/front/laptop']])
+    expect([has(CHOSEN_BY_THEM), has(CHOSEN)]).toEqual([true, false])
+    expect(s.pages).toEqual(['two/front/laptop'])
   })
 
   it.each([

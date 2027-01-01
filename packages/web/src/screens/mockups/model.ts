@@ -30,6 +30,11 @@ export function standingOf(
 export const isDrawnOn = (mockups: MockupsView, gaveUp: boolean) =>
   mockups.coming.length > 0 && !gaveUp
 
+/** They chose before all three were there, and nothing was built: those that were stopped may still be drawn. */
+export const isCutShort = ({ status, designs, coming }: MockupsView) =>
+  status === 'stopped' &&
+  !THREE.every((id) => coming.includes(id) || designs.some((one) => one.id === id))
+
 /** In line, or with nothing to draw with: nothing is being drawn, and how long it takes nobody knows. */
 export const isWaiting = ({ status }: MockupsView) =>
   status === 'line' || status === 'away'

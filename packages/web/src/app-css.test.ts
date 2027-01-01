@@ -66,6 +66,11 @@ describe('app.css', () => {
       expect(declarationsFor(one), one).toMatch(/overflow-wrap:\s*anywhere/)
   })
 
+  it('the mock-up they chose is as wide as suits it, and no wider than a message', () => {
+    expect(declarationsFor('.said')).toMatch(/max-width:\s*88%/)
+    expect(declarationsFor('.chosen')).toMatch(/max-width:\s*min\(88%, \d+px\)/)
+  })
+
   it('our label stays in sight over a mock-up, however far it is scrolled', () => {
     const label = declarationsFor('.closer__label')
     expect([/position:\s*sticky/.test(label), /top:\s*0/.test(label)]).toEqual([

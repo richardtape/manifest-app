@@ -539,11 +539,6 @@ export function BuildingScreen({
           asked={asked}
           now={now}
           timeZone={timeZone}
-          chosen={
-            chosen === null ? null : (
-              <ChosenMockup {...{ ours, chosen, expire }} conversationId={id} />
-            )
-          }
         />
         <Thread
           description={conversation.description}
@@ -557,6 +552,15 @@ export function BuildingScreen({
           onMessage={(said) => void send('message', () => ours.message(id, said))}
           theirs={theirs?.name ?? null}
           timeZone={timeZone}
+          chosen={
+            chosen === null ? null : (
+              <ChosenMockup
+                {...{ ours, chosen, expire }}
+                conversationId={id}
+                isTheirs={theirs !== null}
+              />
+            )
+          }
         />
       </div>
     </div>

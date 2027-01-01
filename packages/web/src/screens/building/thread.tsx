@@ -221,6 +221,7 @@ export function Thread({
   onMessage,
   theirs = null,
   timeZone,
+  chosen = null,
 }: {
   description: string
   thread: Said[]
@@ -236,6 +237,8 @@ export function Thread({
    */
   theirs?: string | null
   timeZone: string | undefined
+  /** The mock-up it is built to, when they chose one: below whatever waits for an answer of theirs. */
+  chosen?: React.ReactNode
 }) {
   const open = questions.filter((q) => !q.answered)
   if (theirs !== null)
@@ -261,6 +264,7 @@ export function Thread({
             <WentWith key={question.id} ask={question.ask} fallback={question.default} />
           ),
         )}
+        {chosen}
       </section>
     )
   return (
@@ -287,6 +291,7 @@ export function Thread({
               />
             ),
           )}
+      {chosen}
       {built ? (
         <MessageBox
           id="building-next"

@@ -698,7 +698,7 @@ describe('when it goes wrong', () => {
     expect([box().value, button('Try again')]).toEqual(['Blue', null])
   })
 
-  it('no model to be reached: it says that we wait, and nobody chooses before their change is made', async () => {
+  it('no model to be reached: it says that we wait, and they may choose all the same', async () => {
     const s = stage()
     await opened(s, ALL, at)
     await type('Blue')
@@ -708,11 +708,39 @@ describe('when it goes wrong', () => {
     await step(s, 'sorting', 'waiting')
     expect(text()).toMatch(PAUSED)
     expect([has(READING), button(CHANGE)]).toMatchObject([false, { disabled: true }])
+    expect(chooses().map(({ disabled }) => disabled)).toEqual([false, false, false])
+    await pressOf(CHOOSE, 0)
+    expect(s.called('chooseMockup')).toHaveLength(1)
+    // It is over, and nothing of it is sent by itself; not saved, the words are still in the box.
+    await step(s, 'sorting', 'halted')
+    await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+    await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+    await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0002' })
+    expect(screen.getByRole('alert').textContent).toContain("We couldn't save the plan")
+    expect([box().value, s.called('changeMockup').length]).toEqual(['Blue', 1])
+  })
+
+  it('a model reads it at last: then nobody chooses', async () => {
+    const s = stage()
+    await opened(s, { ...ALL, change: change() }, at)
+    await step(s, 'sorting', 'waiting')
+    await step(s, 'sorting', 'now')
     expect(chooses().every(({ disabled }) => disabled)).toBe(true)
-    // Our server began again, and waits no more: the words are in the box, and the choice is theirs.
-    await s.drops(1)
+  })
+
+  it('another window chose as it waited, and that was not saved: said as a save, and the change is not sent again', async () => {
+    const s = stage()
+    await opened(s, ALL, at)
+    await type('Blue')
+    await press(CHANGE)
     await s.state({ ...ALL, change: change() }, at)
-    expect(chooses().every(({ disabled }) => disabled)).toBe(false)
+    await step(s, 'sorting', 'waiting')
+    await step(s, 'sorting', 'halted')
+    await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+    await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+    await s.say({ kind: 'refusal', code: 'TOKEN_REFUSED', reference: 'AAAA-0002' })
+    expect(screen.getByRole('alert').textContent).toContain("We couldn't save the plan")
+    expect([box().value, s.called('changeMockup').length]).toEqual(['Blue', 1])
   })
 
   it('our server began again as it waited: the page asks once more by itself', async () => {

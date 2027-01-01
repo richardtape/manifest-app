@@ -20,11 +20,14 @@ export function ChosenMockup({
   ours,
   conversationId,
   chosen: { design, page },
+  isTheirs,
   expire,
 }: {
   ours: Ours
   conversationId: string
   chosen: Chosen
+  /** Somebody else chose it: a colleague reads this. */
+  isTheirs: boolean
   expire: () => void
 }) {
   const pages = usePages(ours, conversationId, expire)
@@ -35,7 +38,7 @@ export function ChosenMockup({
   return (
     <section className="chosen" aria-labelledby={title} ref={at}>
       <h2 className="chosen__title" id={title}>
-        {words.mockups.chosen}
+        {isTheirs ? words.mockups.chosenByThem : words.mockups.chosen}
       </h2>
       <div className="chosen__view" aria-hidden="true">
         <SealedFrame

@@ -353,6 +353,11 @@ export const words = {
     choose: 'Choose this one',
     /** Beside the build. */
     chosen: 'The mock-up you chose',
+    /** The same, for a colleague of whoever chose it. */
+    chosenByThem: 'The mock-up they chose',
+    /** Another window corrected the plan as they pressed [Choose this one]. */
+    changedElsewhere:
+      "Your plan changed in another window, so we haven't started building. Read it, then choose again.",
     /** In a place still empty: one of the three, and one drawn again. */
     drawingThis: 'Drawing this one',
     drawingAgain: 'Drawing it with your change',

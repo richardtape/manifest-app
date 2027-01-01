@@ -86,7 +86,6 @@ export function Work({
   asked,
   now,
   timeZone,
-  chosen = null,
 }: {
   round: RoundView | null
   connecting: boolean
@@ -104,8 +103,6 @@ export function Work({
   asked?: Asked | undefined
   now: () => Date
   timeZone: string | undefined
-  /** The mock-up it is built to, when they chose one. */
-  chosen?: ReactNode
 }) {
   const chip = chipOf(round, whose, asked ?? null)
   const working = round === null || round.status === 'working'
@@ -183,7 +180,6 @@ export function Work({
           {...(draft.serving ? {} : { foot: null })}
         />
       ) : null}
-      {chosen}
       {costLine === null ? null : <p className="building__cost">{costLine}</p>}
       {stoppable && presses.stop !== undefined ? (
         <div className="building__stop">

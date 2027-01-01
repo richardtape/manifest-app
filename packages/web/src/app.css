@@ -809,8 +809,11 @@ s.stories__text {
 .sealed--small .sealed__frame {
   pointer-events: none;
 }
-/* The one they chose, beside the build: as wide as its column, and never pressed. */
+/* The one they chose, under what they asked for: on their side, no wider than a message, and never pressed. */
 .chosen {
+  align-self: flex-end;
+  width: 100%;
+  max-width: min(88%, 420px);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -1149,7 +1152,8 @@ s.stories__text {
     max-height: none;
     overflow-y: visible;
   }
-  .said {
+  .said,
+  .chosen {
     max-width: 100%;
   }
   .describe {
