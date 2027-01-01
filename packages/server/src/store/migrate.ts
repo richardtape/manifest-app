@@ -35,11 +35,13 @@ import type { DatabaseSync } from 'node:sqlite'
  * - 16: a second builder. `runs` gains `builder`, who writes the app in it, ours for every run kept
  *   before; and `place`, the builder's own.
  * - 17: `own`, this store's own id, is a new table, which `schema.sql` makes.
+ * - 18: the mock-ups. `conversations` gains `choosing`: rebuilt again, as for 15. `drawings`, `mockups` and `mockup_pages`
+ *   are new tables, which `schema.sql` makes.
  *
  * `schema.sql` runs first, and makes a new file's tables as they are now. Only an existing
  * table keeps the definition it was made with, which is what this corrects.
  */
-export const VERSION = 17
+export const VERSION = 18
 
 /**
  * The one definition of `conversations`, read out of `schema.sql` itself, so the rebuild can
@@ -60,7 +62,7 @@ export function migrate(db: DatabaseSync, schema: string): void {
   const { user_version: version } = db.prepare('pragma user_version').get() as {
     user_version: number
   }
-  if (version < 15) rebuildConversations(db, schema)
+  if (version < 18) rebuildConversations(db, schema)
   if (version < 3) {
     // A new file's runs already have it (schema.sql); sitting 2's do not.
     const columns = db.prepare('pragma table_info(runs)').all() as { name: string }[]

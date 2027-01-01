@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { assessmentStatements } from './assessment.js'
+import { drawingStatements } from './drawings.js'
 import { keepingStatements } from './keeping.js'
 import { migrate } from './migrate.js'
 import { mintedStatements } from './minted.js'
@@ -90,6 +91,7 @@ export function openStore(file: string): Store {
     ...mintedStatements(db),
     ...assessmentStatements(db, now),
     ...modelOutageStatements(db),
+    ...drawingStatements(db, now),
     rememberPerson(person) {
       db.prepare(
         `insert into persons (id, display_name, seen_at, email) values (?, ?, ?, ?)

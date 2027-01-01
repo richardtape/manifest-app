@@ -45,6 +45,8 @@ export type ConversationState =
   | 'making'
   | 'planning'
   | 'plan-ready'
+  /** They said yes to the plan, and have gone on to the mock-ups: nothing is committed until they choose. */
+  | 'choosing'
   | 'agreed'
   /** F3 Decision 12: a round of work is under way, or its questions wait; then it is built. */
   | 'building'

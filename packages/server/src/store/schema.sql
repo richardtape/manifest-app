@@ -20,8 +20,8 @@ create table if not exists conversations (
   project_id text,                     -- null until moment 4 makes the project
   title text not null,
   state text not null check (state in (
-    'describing', 'questions', 'stories', 'naming', 'making', 'planning', 'plan-ready', 'agreed', 'building',
-    'built', 'paused', 'failed', 'waiting', 'set-aside'
+    'describing', 'questions', 'stories', 'naming', 'making', 'planning', 'plan-ready', 'choosing', 'agreed',
+    'building', 'built', 'paused', 'failed', 'waiting', 'set-aside'
   )),
   description text not null,           -- the person's own words, verbatim
   created_at text not null,
@@ -241,4 +241,55 @@ create table if not exists model_outage (
 create table if not exists own (
   only integer primary key check (only = 1),
   id text not null
+);
+
+-- THE MOCK-UPS (version 18): one drawing a conversation at most, with what it takes to go on after a restart. Its model
+-- sessions are kept by their ids and what each spent, never a key. `work` is our own name for its room, never the
+-- platform's id of one; `has_room`: there may be one still. JSON: `ideas`, `sessions` (each design's conversation), `money`,
+-- and `rest` (draw/drawings.ts says what).
+create table if not exists drawings (
+  conversation_id text primary key references conversations (id),
+  work text not null,
+  status text not null check (status in (
+    'waiting-for-plan', 'drawing', 'line', 'away', 'interrupted', 'done', 'failed', 'stopped'
+  )),
+  ideas text,
+  sessions text not null,
+  money text not null,
+  redraws integer not null,            -- of theirs, drawn or under way
+  begun_again integer not null check (begun_again in (0, 1)),
+  plan_version integer,                -- the plan its ideas came from; null when there was none yet
+  chosen text,
+  plan_changed integer not null check (plan_changed in (0, 1)),
+  has_room integer not null check (has_room in (0, 1)),
+  ready_made integer not null check (ready_made in (0, 1)), -- mock mode's own, never shown in any other
+  rest text not null,
+  asked_at text not null,
+  first_at text,
+  last_at text
+);
+
+-- Each design that is whole. `files`: what it was made from, gzipped JSON, for a redraw and for the build. A stranger's: never shown.
+create table if not exists mockups (
+  conversation_id text not null references conversations (id),
+  id text not null,
+  design text not null,                -- JSON: its name, what it says of itself, how it is organised, its look
+  pages text not null,                 -- JSON: its own pages, in their order
+  files blob not null,
+  drawn_from text,
+  words text,                          -- theirs, for a redraw
+  plan_version integer,
+  at text not null,
+  primary key (conversation_id, id)
+);
+-- As `cleanPage` left them, gzipped: most of each is one stylesheet.
+create table if not exists mockup_pages (
+  conversation_id text not null,
+  mockup_id text not null,
+  position integer not null,
+  key text not null,
+  size text not null check (size in ('laptop', 'phone')),
+  html blob not null,
+  primary key (conversation_id, mockup_id, key, size),
+  foreign key (conversation_id, mockup_id) references mockups (conversation_id, id) on delete cascade
 );
