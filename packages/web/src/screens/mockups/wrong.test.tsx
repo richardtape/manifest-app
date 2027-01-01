@@ -313,6 +313,62 @@ it.each(['line', 'away'] as const)(
   },
 )
 
+describe.each([
+  [
+    'line',
+    "We're building a few other apps just now. Yours is in line, and will start by itself.",
+  ],
+  [
+    'away',
+    "We can't start work on your app just now. We'll keep trying, so there's nothing you need to do.",
+  ],
+] as const)('at %s', (status, waits) => {
+  const times = () => text().split(waits).length - 1
+
+  it('with some ready, what the rest waits for is said where it was said that we draw, and once', async () => {
+    const s = stage()
+    const some = ready('one')
+    await opened(s, { ...some, status }, at)
+    expect([has('The first mock-up is ready'), times(), has(STILL)]).toEqual([
+      ...[true, 1, false],
+    ])
+    await s.state(some, at)
+    expect([times(), has(STILL)]).toEqual([0, true])
+    // Said already, by the line above: with none there, and while one drawn again waits.
+    await s.state({ ...DRAWING, status }, at)
+    expect(times()).toBe(1)
+    await s.state({ ...ALL, status, coming: ['redraw-1'] }, at)
+    expect(times()).toBe(1)
+    await s.state({ ...some, status: 'done', coming: [] }, at)
+    expect(times()).toBe(0)
+  })
+
+  it.each([
+    ['choosing', MISSING, { ...ready('one'), status: 'stopped', coming: [] }, STILL],
+    [
+      'plan-ready',
+      AGAIN,
+      {
+        ...{ ...DRAWING, status: 'failed', coming: [], expected: 0 },
+        failure: { reference: 'ABCD-1234', allowance: null },
+      },
+      'Drawing three mock-ups',
+    ],
+  ] as const)(
+    'on %s, what a screen reader was told of [%s] is taken away, for nothing is drawn',
+    async (state, name, before, said) => {
+      const s = stage()
+      await opened(s, before, { state })
+      await press(name)
+      const its = document.activeElement
+      expect(its?.textContent).toBe(said)
+      const after = before.designs.length > 0 ? ready('one') : DRAWING
+      await s.state({ ...after, status }, { state })
+      expect([document.activeElement, its?.textContent]).toEqual([its, ''])
+    },
+  )
+})
+
 describe('none could be drawn, and the build without them is not saved', () => {
   const FAILED: MockupsView = {
     ...{ ...DRAWING, status: 'failed', coming: [], expected: 0 },

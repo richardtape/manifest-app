@@ -39,6 +39,14 @@ export const isCutShort = ({ status, designs, coming }: MockupsView) =>
 export const isWaiting = ({ status }: MockupsView) =>
   status === 'line' || status === 'away'
 
+/** What it waits for, in Rich's words. Our models, or whatever we make them with: we ask again by ourselves. */
+const waitsFor = ({ status }: MockupsView): string | null =>
+  status === 'line'
+    ? words.building.needs.line
+    : status === 'away'
+      ? words.building.needs.rooms
+      : null
+
 /** One is being drawn: then we say so, and how long it takes, for one drawn again takes as long. */
 export const isDrawing = (mockups: MockupsView, gaveUp: boolean) =>
   isDrawnOn(mockups, gaveUp) && !isWaiting(mockups)
@@ -56,18 +64,21 @@ export function redrawOf(mockups: MockupsView, gaveUp: boolean) {
 /** How far we are, in one line: as each comes; and while none of them is there to speak of, what it waits for. */
 export function howFar(mockups: MockupsView, gaveUp: boolean): string {
   const ready = readyOf(mockups)
-  const { coming, designs, status } = mockups
+  const { coming, designs } = mockups
   if (ready > 0 && isOfThree(mockups)) return w.ready[Math.min(ready, 3) as 1 | 2 | 3]
   // Of the three there is no more to say while another is drawn.
   const isDone = ready > 0 && (coming.length === 0 || gaveUp)
   if (isDone && ready === 3 && designs.length === 3) return w.ready[3]
   // Fewer than three, or more: "the first" would promise another, and "all three" leave one out.
   if (isDone) return w.allThere[designs.length === 1 ? 1 : 2]
-  if (status === 'line') return words.building.needs.line
-  // Our models, or whatever we make them with: we ask again by ourselves.
-  if (status === 'away') return words.building.needs.rooms
-  return ready > 0 ? w.drawingAgain : w.drawing
+  return waitsFor(mockups) ?? (ready > 0 ? w.drawingAgain : w.drawing)
 }
+
+/** What the rest of the three wait for, while `howFar` speaks of those that are ready; null when nothing is left unsaid. */
+export const restWaitsFor = (mockups: MockupsView, gaveUp: boolean): string | null =>
+  isDrawnOn(mockups, gaveUp) && isOfThree(mockups) && readyOf(mockups) > 0
+    ? waitsFor(mockups)
+    : null
 
 /** Why there is none: a spent month as the plan says it, or that we could not. */
 export function failedWords(

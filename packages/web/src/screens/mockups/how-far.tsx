@@ -12,6 +12,7 @@ import {
   isRedraw,
   isDrawing,
   isWaiting,
+  standingOf,
 } from './model.js'
 
 const w = words.mockups
@@ -126,18 +127,20 @@ export function CouldNot({
 /**
  * [Draw the missing ones] AND [Try again], PRESSED: the button is off at once, and then gone, so the keyboard is taken to
  * `status`, which is always there; and there it is said, for a screen reader alone, that we draw. It stands on the page for
- * everybody else, and so is soon taken away.
+ * everybody else, and so is soon taken away: at once when nothing is drawn after all.
  */
-export function useDrawnAgain(goingOn: GoingOn, isSomeThere: boolean) {
+export function useDrawnAgain(goingOn: GoingOn, mockups: MockupsView | null) {
   const status = useRef<HTMLDivElement>(null)
   const [said, setSaid] = useState<string | null>(null)
   const { gaveUp } = goingOn
+  const isSomeThere = standingOf(mockups, gaveUp !== null) === 'some'
+  const isNotDrawn = gaveUp !== null || (mockups !== null && isWaiting(mockups))
   useEffect(() => {
     if (said === null) return
-    if (gaveUp !== null) return setSaid(null)
+    if (isNotDrawn) return setSaid(null)
     const timer = setTimeout(() => setSaid(null), LONG_ENOUGH_MS)
     return () => clearTimeout(timer)
-  }, [said, gaveUp])
+  }, [said, isNotDrawn])
   return {
     status,
     said: said === null ? null : <span className="visually-hidden">{said}</span>,

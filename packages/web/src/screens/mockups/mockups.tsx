@@ -28,6 +28,7 @@ import {
   isOfThree,
   isDrawing,
   redrawOf,
+  restWaitsFor,
   standingOf,
 } from './model.js'
 import { usePages } from './pages.js'
@@ -226,7 +227,7 @@ export function MockupsScreen({
   const isOff = pressed || changing.isAtWork || isTooLong
   /** From their press: what they pressed is off then, and goes, so the keyboard is taken to where it is said. */
   const isSaving = saving || pressed
-  const drawn = useDrawnAgain(goingOn, standing === 'some')
+  const drawn = useDrawnAgain(goingOn, mockups)
   const { status } = drawn
   useEffect(() => {
     if (isSaving && asked.current !== null) status.current?.focus()
@@ -247,6 +248,7 @@ export function MockupsScreen({
     setPicks((n) => n + 1)
   }
   const redraw = mockups === null ? null : redrawOf(mockups, gaveUp)
+  const restWaits = mockups === null ? null : restWaitsFor(mockups, gaveUp)
   const toChange =
     standing === 'some' && mockups !== null && canPress ? (
       <SomethingToChange
@@ -343,6 +345,8 @@ export function MockupsScreen({
                 {w.stillDrawing}
                 {!isTimeInBox ? ` ${w.tenMinutes}` : ''}
               </p>
+            ) : restWaits !== null ? (
+              <p className="body-lead">{restWaits}</p>
             ) : null}
           </div>
           <Three

@@ -347,7 +347,7 @@ export function PlanScreen({
   }
 
   const standing = standingOf(mockups, goingOn.gaveUp !== null)
-  const drawn = useDrawnAgain(goingOn, standing === 'some')
+  const drawn = useDrawnAgain(goingOn, mockups)
   /**
    * One [Try again] at a time, where no mock-up could be drawn: the save has it first, and the drawing once that has failed
    * again. The save's is [Build it without them] then, which stands there too.
