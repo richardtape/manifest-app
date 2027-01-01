@@ -22,6 +22,10 @@ export function standingOf(
   return mockups.status === 'failed' || gaveUp ? 'failed' : 'some'
 }
 
+/** More are to come, and by themselves: what says that we draw is true. */
+export const isDrawnOn = (mockups: MockupsView, gaveUp: boolean) =>
+  mockups.coming.length > 0 && !gaveUp
+
 /** How far we are, in one line: as each comes; and while the first has not, what it waits for. */
 export function howFar(mockups: MockupsView): string {
   const ready = readyOf(mockups)
@@ -35,11 +39,13 @@ export function howFar(mockups: MockupsView): string {
 /** Why there is none: a spent month as the plan says it, or that we could not. */
 export function failedWords(
   mockups: MockupsView | null,
+  /** A colleague's reading it: whose month is spent, and how much that is, is not for them. */
+  isTheirs: boolean,
   now: Date,
   timeZone: string | undefined,
 ): string {
   const allowance = mockups?.failure?.allowance ?? null
-  if (allowance === null) return w.failed
+  if (allowance === null || isTheirs) return w.failed
   const { monthlyUsd, resetsAt } = allowance
   return words.plan.allowanceUsed(
     `$${monthlyUsd.toFixed(2)}`,

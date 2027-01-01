@@ -17,7 +17,7 @@ import {
   type PageKey,
 } from './ideas.js'
 import { drawKit } from './kit.js'
-import { looking } from './looking.js'
+import { looking, type PagesThere } from './looking.js'
 import { madeOf, PRINTED_MOST } from './made.js'
 import { programsIn } from './programs.js'
 
@@ -53,8 +53,8 @@ export interface DrawEvents {
   ideas(ideas: Ideas): void
   /** A design's conversation, once there is one that can be gone on with. Another for the same id takes its place. */
   session(id: string, session: string): void
-  /** How many pages of a design that is being drawn are there, of those it will have: now and then, and maybe never. */
-  written(id: string, pages: { ready: number; of: number }): void
+  /** How far each design being drawn is: now and then, and maybe never. */
+  written(pages: PagesThere[]): void
   drawn(design: Drawn): void
   /** In words of ours, for our records. */
   lost(id: string, why: string): void
@@ -160,7 +160,7 @@ async function drawing(
 
   const looks = looking({
     ...{ run: (command) => place.run(work, command), everyMs: timing.pagesMs },
-    told: (id, pages) => tell(() => on.written(id, pages)),
+    told: (pages) => tell(() => on.written(pages)),
   })
   const shortly = () =>
     during(new Promise<void>((done) => setTimeout(done, timing.againMs)))

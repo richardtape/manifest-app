@@ -71,11 +71,15 @@ describe('written.mjs', () => {
 function looks({ everyMs = 1 } = {}) {
   const commands: string[][] = []
   const told: string[] = []
+  let tellings = 0
   const ended: string[] = []
   const open: ((lines: string[], code?: number | null) => void)[] = []
   const its = looking({
     everyMs,
-    told: (id, { ready, of }) => void told.push(`${id} ${ready}/${of}`),
+    told: (pages) => {
+      tellings += 1
+      told.push(...pages.map(({ id, ready, of }) => `${id} ${ready}/${of}`))
+    },
     run(command) {
       commands.push(command)
       let answer: (its: { lines: string[]; code: number | null }) => void = () => {}
@@ -93,7 +97,7 @@ function looks({ everyMs = 1 } = {}) {
       } satisfies Pipe
     },
   })
-  return { ...{ its, commands, told, ended, open } }
+  return { ...{ its, commands, told, ended, open }, tellings: () => tellings }
 }
 const THREE: PageIs[] = ['welcome', 'front', 'desk'].map((key) => ({
   ...{ key, title: key, who: 'students' },
@@ -111,6 +115,8 @@ describe('a look', () => {
     ])
     s.open[0]!(['[2,0]'])
     await vi.waitFor(() => expect(s.told).toEqual(['one 2/3', 'three 0/3']))
+    // Together: each telling is a whole frame to the page.
+    expect(s.tellings()).toBe(1)
     s.its.over()
   })
 

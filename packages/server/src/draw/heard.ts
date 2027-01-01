@@ -68,13 +68,17 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
       session(id, session) {
         if (counts()) change(live.id, (drawing) => void (drawing.sessions[id] = session))
       },
-      written(id, { ready, of }) {
+      written(pages) {
         const drawing = store.drawing(live.id)
         if (!counts() || drawing === undefined) return
-        const last = live.written.get(id)
-        if (last?.ready === ready && last.of === of) return
-        if (!comingOf(store, drawing).includes(id)) return
-        live.written.set(id, { ready, of })
+        const coming = comingOf(store, drawing)
+        const news = pages.filter(({ id, ready, of }) => {
+          const last = live.written.get(id)
+          return coming.includes(id) && (last?.ready !== ready || last.of !== of)
+        })
+        if (news.length === 0) return
+        for (const { id, ready, of } of news) live.written.set(id, { ready, of })
+        // Once for all of them: it is a whole frame to the page.
         changed(live.id)
       },
       drawn: (design) => void keeps(keep(design)),

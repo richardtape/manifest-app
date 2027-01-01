@@ -260,8 +260,8 @@ describe('what the page is sent', () => {
       {
         script: (on) => {
           on.ideas(IDEAS)
-          on.written('three', { ready: 1, of: 3 })
-          on.written('one', { ready: 2, of: 3 })
+          on.written([{ id: 'three', ready: 1, of: 3 }])
+          on.written([{ id: 'one', ready: 2, of: 3 }])
           on.drawn(designOf('two'))
           return stopped(on)
         },
@@ -295,9 +295,9 @@ describe('what the page is sent', () => {
     const s = setUp({
       script: (on) => {
         on.ideas(IDEAS)
-        on.written('one', { ready: 2, of: 3 })
-        on.written('one', { ready: 2, of: 3 })
-        on.written('one', { ready: 3, of: 3 })
+        on.written([{ id: 'one', ready: 2, of: 3 }])
+        on.written([{ id: 'one', ready: 2, of: 3 }])
+        on.written([{ id: 'one', ready: 3, of: 3 }])
         on.drawn(designOf('one'))
       },
     })

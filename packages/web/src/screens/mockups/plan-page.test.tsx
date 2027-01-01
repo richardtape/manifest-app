@@ -100,6 +100,7 @@ const quiet = <T extends object>(its: Partial<T>): T =>
 type Answer = (n: number) => unknown
 function stage({ mint, ...answers }: Record<string, Answer | undefined> = {}) {
   let source = new FakeSource()
+  let streams = 0
   const calls: [string, ...unknown[]][] = []
   const counts: Record<string, number> = {}
   const record = (name: string) =>
@@ -125,7 +126,10 @@ function stage({ mint, ...answers }: Record<string, Answer | undefined> = {}) {
   const mockups = ['showMockups', 'skipMockups', 'resumeMockups'] as const
   const ours = quiet<Ours>({
     ...Object.fromEntries([...names, ...mockups].map((name) => [name, record(name)])),
-    events: () => (source = new FakeSource()),
+    events: () => {
+      streams += 1
+      return (source = new FakeSource())
+    },
   })
   const say = (frame: Progress) =>
     act(async () => {
@@ -148,7 +152,13 @@ function stage({ mint, ...answers }: Record<string, Answer | undefined> = {}) {
       }),
     calls,
     called: (name: string) => calls.filter((c) => c[0] === name).map((c) => c.slice(1)),
-    drops: () => act(async () => source.onerror?.(new Event('error'))),
+    /** The stream is lost: 1, and the browser opens it again by itself; 2, and it has given up. */
+    drops: (readyState: number) =>
+      act(async () => {
+        source.readyState = readyState
+        source.onerror?.(new Event('error'))
+      }),
+    streams: () => streams,
     open: async () => {
       render(
         <App
@@ -355,6 +365,50 @@ describe('when none could be drawn', () => {
     expect(has(COULDNT)).toBe(false)
   })
 
+  it.each(['plan-ready', 'choosing'] as const)(
+    'at %s: whose month it is, is not a colleague’s to read, and nor is a reference they cannot quote',
+    async (state) => {
+      const s = stage()
+      const allowance = { monthlyUsd: 50, resetsAt: '2027-01-01T00:00:00Z' }
+      const spent = { ...failed, failure: { reference: 'ABCD-1234', allowance } }
+      await opened(s, spent, { state, personId: SOMEBODY })
+      expect(text()).not.toMatch(/allowance|\$|ABCD-1234/)
+      // The plan's page has no box for them at all.
+      expect(has(COULDNT)).toBe(state === 'choosing')
+      expect([buttons(), s.calls]).toEqual([[], []])
+    },
+  )
+
+  it.each([
+    ['plan-ready', 'agree'],
+    ['choosing', 'skipMockups'],
+  ] as const)(
+    'at %s, and the build without them is not saved either: one Try again at a time, the save’s first',
+    async (state, sends) => {
+      const s = stage()
+      await opened(s, failed, { state })
+      await press(WITHOUT)
+      await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+      await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+      await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0001' })
+      const agains = () => buttons().filter((one) => one === 'Try again')
+      expect([agains().length, has(COULDNT)]).toEqual([1, true])
+      expect(button(WITHOUT)).toBeTruthy()
+      const before = s.called(sends).length
+      await press('Try again')
+      expect([s.called(sends).length, s.called('resumeMockups')]).toEqual([
+        before + 1,
+        [],
+      ])
+      // That is under way: what is left to try again is the drawing.
+      await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+      await s.say({ kind: 'step', step: 'agreeing', state: 'done' })
+      expect(agains()).toHaveLength(1)
+      await press('Try again')
+      expect(s.called('resumeMockups')).toHaveLength(1)
+    },
+  )
+
   it('they built without them, and that was not saved: the plan offers the build it did', async () => {
     const s = stage()
     await opened(s, { ...DRAWING, status: 'stopped', coming: [], expected: 0 })
@@ -428,6 +482,48 @@ describe('a drawing that waits for their page', () => {
     expect([has(COULDNT), has(FAR[0]!)]).toEqual([false, true])
   })
 
+  it.each(['plan-ready', 'choosing'] as const)(
+    'at %s, with one ready and no going on: nothing says that we draw, and Try again is beside it',
+    async (state) => {
+      const s = stage({
+        resumeMockups: (n) => (n < 3 ? missing : undefined),
+        mint: (n) => (n === 1 ? new TypeError('Failed to fetch') : undefined),
+      })
+      const one = { ...ready('one'), status: 'interrupted' } as const
+      await opened(s, one, { state })
+      const drawn = state === 'choosing' ? STILL : WE_DRAW
+      expect([has(FAR[1]!), has(drawn), has(COULDNT)]).toEqual([true, false, false])
+      const on = state === 'choosing' ? [WITHOUT] : [YES, NOT_QUITE]
+      expect(buttons().toSorted()).toEqual(['Try again', ...on].toSorted())
+      await press('Try again')
+      expect(s.called('mintToken')).toHaveLength(2)
+      await s.state({ ...one, status: 'drawing' }, { state })
+      expect([has(drawn), button('Try again')]).toEqual([true, null])
+    },
+  )
+
+  it.each([1, 2])(
+    'our server starts again under an open page (the stream’s state %i): it goes on without a press, once',
+    async (readyState) => {
+      vi.useFakeTimers()
+      const s = stage({ resumeMockups: (n) => (n === 1 ? missing : undefined) })
+      await opened(s, DRAWING)
+      await s.drops(readyState)
+      // 2 is closed: the page opens another by itself, a moment later.
+      await act(() => vi.advanceTimersByTimeAsync(1_500))
+      expect([s.streams(), s.calls]).toEqual([readyState, []])
+      await s.state({ ...waits })
+      await s.state({ ...waits })
+      expect(s.calls.map(([name]) => name)).toEqual([
+        ...['resumeMockups', 'mintToken', 'handProject', 'resumeMockups'],
+      ])
+      await s.state(DRAWING)
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(s.calls).toHaveLength(4)
+      expect([has(FAR[0]!), screen.queryByRole('alert')]).toEqual([true, null])
+    },
+  )
+
   it('Try again pressed twice asks once', async () => {
     const s = stage()
     await opened(s, { ...DRAWING, status: 'failed', coming: [], expected: 0 })
@@ -494,6 +590,7 @@ describe('at the mock-ups, until they have a screen of their own', () => {
     expect([has(FAR[1]!), has('The redraw-1')]).toEqual([true, true])
     await s.state(ready('one', 'two', 'three'), at)
     expect([has(FAR[3]!), has(STILL), has('The three')]).toEqual([true, false, true])
+    // INTERIM: it stays after the first has come until [Choose this one] exists. Task 10 takes it away, and this line.
     expect(buttons()).toEqual([WITHOUT])
     expect(machineryIn(text())).toEqual([])
   })
@@ -516,6 +613,34 @@ describe('at the mock-ups, until they have a screen of their own', () => {
     await press('Try again')
     expect(s.called('skipMockups')).toHaveLength(3)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('without them, after a week: a token refused on the stream is renewed once, without a word; twice, it is said', async () => {
+    const s = stage({ skipMockups: (n) => (n === 3 ? missing : undefined) })
+    await opened(s, DRAWING, at)
+    await press(WITHOUT)
+    const refused = async (reference: string) => {
+      await s.say({ kind: 'step', step: 'agreeing', state: 'now' })
+      await s.say({ kind: 'step', step: 'agreeing', state: 'halted' })
+      await s.say({ kind: 'refusal', code: 'TOKEN_REFUSED', reference })
+    }
+    await refused('AAAA-0001')
+    const once = ['skipMockups', 'mintToken', 'handProject', 'skipMockups']
+    expect(s.calls.map(([name]) => name)).toEqual(once)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await refused('AAAA-0002')
+    expect(s.calls).toHaveLength(4)
+    expect(screen.getByRole('alert').textContent).toContain('AAAA-0002')
+    // A press of theirs is another try, and may have a token of its own.
+    await press('Try again')
+    expect(s.calls.map(([name]) => name)).toEqual([...once, ...once])
+  })
+
+  it('a token refused for what was not pressed here builds nothing', async () => {
+    const s = stage()
+    await opened(s, DRAWING, at)
+    await s.say({ kind: 'refusal', code: 'TOKEN_REFUSED', reference: 'AAAA-0001' })
+    expect(s.calls).toEqual([])
   })
 
   it('a plan corrected in another window is said as it is on the plan’s page', async () => {

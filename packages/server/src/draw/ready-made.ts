@@ -32,8 +32,12 @@ export function readyMade(mode: Config['mode'], everyMs = EVERY_MS): Drawer {
         for (let step = 1; step <= of; step += 1) {
           if (await isStopped(on.stopped, everyMs / of)) return 'stopped'
           // As if all were drawn at once, each to its own end.
-          for (const [more, one] of ids.slice(n).entries())
-            on.written(one, { ready: Math.floor((n * of + step) / (n + more + 1)), of })
+          on.written(
+            ids.slice(n).map((one, more) => ({
+              ...{ id: one, of },
+              ready: Math.floor((n * of + step) / (n + more + 1)),
+            })),
+          )
         }
         on.drawn(from === undefined ? designOf(ideas, id, id) : again(ideas, id))
       }

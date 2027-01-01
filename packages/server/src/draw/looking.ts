@@ -6,6 +6,9 @@ const SAID_MOST = 1000
 /** In the place of the design that they begin as a copy of. */
 const NONE = '-'
 
+/** How many pages of a design are there, of those it will have. */
+export type PagesThere = { id: string; ready: number; of: number }
+
 /**
  * HOW FAR EACH DESIGN IS, WHILE IT IS DRAWN: a small program of ours (kit/written.mjs) counts the pages that are there, now
  * and then, and its numbers are told. It is for people to see that something is going on, and for nothing else, so nothing
@@ -24,7 +27,8 @@ export function looking({
 }: {
   run(command: string[]): Pipe
   everyMs: number
-  told(id: string, pages: { ready: number; of: number }): void
+  /** All that one look found, together: each telling is a whole frame to the page. */
+  told(pages: PagesThere[]): void
 }) {
   let timer: ReturnType<typeof setInterval> | undefined
   let isOver = false
@@ -45,9 +49,10 @@ export function looking({
     }
     if ((await pipe.closed) !== 0 || isOver || length > SAID_MOST) return
     const counts = countsIn(said, ids.length, pages.length)
-    for (const [n, ready] of counts.entries())
-      // It may have been drawn as we looked.
-      if (left.has(ids[n]!)) told(ids[n]!, { ready, of: pages.length })
+    const there = counts.map((ready, n) => ({ id: ids[n]!, ready, of: pages.length }))
+    // One may have been drawn as we looked.
+    const still = there.filter(({ id }) => left.has(id))
+    if (still.length > 0) told(still)
   }
 
   return {

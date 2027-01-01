@@ -4,13 +4,11 @@ import { OurRefusal, ourReported, reportProblem, type Ours } from '../../ours/ap
 import type { Platform } from '../../platform/api.js'
 import { refusalOf, reported } from '../../platform/refusal.js'
 import type { Theirs } from '../change/together.js'
+import { wantsToken } from '../making/renew.js'
 import { handOverToken } from '../making/token.js'
 
-/** Our server has no token, or the platform refused it. */
-const RENEW = new Set(['TOKEN_MISSING', 'TOKEN_REFUSED'])
-
-/** A press that wants a token: when our server has none, one is made and handed over, and the same is asked again. Once. */
-export async function withToken(
+/** An asking that wants a token: when our server has none, one is made and handed over, and the same is asked again. Once. */
+async function withToken(
   platform: Platform,
   ours: Ours,
   conversation: Pick<Conversation, 'id' | 'title' | 'projectId'>,
@@ -20,7 +18,7 @@ export async function withToken(
     await call()
   } catch (error) {
     const { projectId } = conversation
-    if (!(error instanceof OurRefusal) || !RENEW.has(error.code) || projectId === null)
+    if (!(error instanceof OurRefusal) || !wantsToken(error.code) || projectId === null)
       throw error
     await handOverToken(platform, ours, conversation, projectId)
     await call()

@@ -3,6 +3,7 @@ import { PlatformRefusal } from '../platform/refusal.js'
 import { dumpAll } from '../store/testing.js'
 import type { DrawEvents, DrawOrders } from './drawer.js'
 import { designOf, drawingSetUp, IDEAS, TOKEN } from './drawings.testing.js'
+import type { PagesThere } from './looking.js'
 import { readyMade } from './ready-made.js'
 
 /** HOW FAR THE DESIGNS ARE, while they are drawn: told to the page as it changes, and kept nowhere. */
@@ -26,25 +27,32 @@ describe('how far a drawing is', () => {
     await vi.waitFor(() => expect(s.row().ideas).not.toBeNull())
     expect(howFar(s)).toEqual([])
     const before = s.heard.changed
-    on.written('two', { ready: 1, of: 3 })
-    on.written('one', { ready: 0, of: 3 })
-    on.written('two', { ready: 1, of: 3 })
+    on.written([{ id: 'two', ready: 1, of: 3 }])
+    on.written([{ id: 'one', ready: 0, of: 3 }])
+    on.written([{ id: 'two', ready: 1, of: 3 }])
     expect(s.heard.changed).toBe(before + 2)
     expect(howFar(s)).toEqual([
       { id: 'one', ready: 0, of: 3 },
       { id: 'two', ready: 1, of: 3 },
     ])
     expect(JSON.stringify(dumpAll(s.file))).not.toMatch(/"ready"|"of"/)
+    // All of one look at once, for it is a whole frame to the page: those that are news are kept, and it is said once.
+    const one = { id: 'one', ready: 1, of: 3 }
+    on.written([one, { id: 'two', ready: 1, of: 3 }, { id: 'three', ready: 2, of: 3 }])
+    expect(s.heard.changed).toBe(before + 3)
+    expect(howFar(s).map(({ ready }) => ready)).toEqual([1, 1, 2])
+    on.written([])
+    expect(s.heard.changed).toBe(before + 3)
     on.drawn(designOf('two'))
     await vi.waitFor(() => expect(s.drawn()).toEqual(['two']))
     const kept = s.heard.changed
-    on.written('two', { ready: 3, of: 3 })
-    on.written('four', { ready: 3, of: 3 })
+    on.written([{ id: 'two', ready: 3, of: 3 }])
+    on.written([{ id: 'four', ready: 3, of: 3 }])
     expect(s.heard.changed).toBe(kept)
-    expect(howFar(s)).toEqual([{ id: 'one', ready: 0, of: 3 }])
+    expect(howFar(s)).toEqual([one, { id: 'three', ready: 2, of: 3 }])
     await s.drawings.stop(s.conversation())
     const stopped = s.heard.changed
-    on.written('one', { ready: 2, of: 3 })
+    on.written([{ id: 'one', ready: 2, of: 3 }])
     expect(s.heard.changed).toBe(stopped)
     expect(howFar(s)).toEqual([])
   })
@@ -57,14 +65,14 @@ describe('how far a drawing is', () => {
         here.on.ideas(IDEAS)
         if (here.n > 1) return here.stopped()
         old = here.on
-        old.written('one', { ready: 2, of: 3 })
+        old.written([{ id: 'one', ready: 2, of: 3 }])
         return here.stopped()
       },
     })
     s.start()
     await vi.waitFor(() => expect(howFar(s)).toHaveLength(1))
     s.drawings.again(s.conversation(), TOKEN)
-    old.written('one', { ready: 3, of: 3 })
+    old.written([{ id: 'one', ready: 3, of: 3 }])
     expect(howFar(s)).toEqual([])
     await vi.waitFor(() => expect(s.draws).toHaveLength(2))
     expect(howFar(s)).toEqual([])
@@ -74,7 +82,7 @@ describe('how far a drawing is', () => {
         here.pays()
         here.on.ideas(IDEAS)
         if (here.n > 1) return here.stopped()
-        here.on.written('one', { ready: 2, of: 3 })
+        here.on.written([{ id: 'one', ready: 2, of: 3 }])
         throw new PlatformRefusal('ROOM_TOO_LARGE', 413)
       },
     })
@@ -88,8 +96,8 @@ it('mock mode’s own tells steps that could be true: each goes up, the first is
   const told: string[] = []
   const on = {
     ideas: () => undefined,
-    written: (id: string, { ready, of }: { ready: number; of: number }) =>
-      void told.push(`${id} ${ready}/${of}`),
+    written: (pages: PagesThere[]) =>
+      told.push(...pages.map(({ id, ready, of }) => `${id} ${ready}/${of}`)),
     drawn: ({ id }: { id: string }) => void told.push(`${id} drawn`),
     stopped: () => false,
   } as unknown as DrawEvents

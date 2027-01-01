@@ -342,7 +342,8 @@ export async function drawingRoom(
   const on: DrawEvents = {
     ideas: () => void told.push('ideas'),
     session: (id, its) => void told.push(`session ${id} ${its}`),
-    written: (id, { ready, of }) => void told.push(`written ${id} ${ready}/${of}`),
+    written: (pages) =>
+      told.push(...pages.map(({ id, ready, of }) => `written ${id} ${ready}/${of}`)),
     drawn(design) {
       drawn.push(design)
       told.push(`drawn ${design.id}`)
