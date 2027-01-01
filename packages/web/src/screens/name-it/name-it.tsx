@@ -125,8 +125,8 @@ export function NameIt({
   const [why, setWhy] = useState('')
   /** What they typed, over what we found in their words; emptied, it is nothing. */
   const [looks, setLooks] = useState(() => recallLooks(id) ?? intake.looks ?? '')
-  /** What our server has taken of it. */
-  const looksSent = useRef<string | undefined>(undefined)
+  /** What our server has of it: what we found, until it takes what they typed. Null: a send failed, so nobody knows. */
+  const looksSent = useRef<string | null>(intake.looks ?? '')
   /** Making it: from the press until our server holds the token. */
   const [making, setMaking] = useState(false)
   /** The project, once made: from then on, Make it is never pressed again. */
@@ -406,6 +406,7 @@ export function NameIt({
     } catch (error) {
       const refusal =
         error instanceof OurRefusal ? error : new OurRefusal('UNEXPECTED', null)
+      looksSent.current = null
       reportProblem({ ...ourReported(refusal), operation: 'sendLooks' })
     }
   }

@@ -1,5 +1,4 @@
 import { z } from 'zod/v4'
-import { LIMITS } from '../api/progress.js'
 import type { Check, Message, Model } from '../model/client.js'
 import {
   alreadyKnown,
@@ -11,6 +10,7 @@ import {
   type Dropped,
   type Question,
 } from './asking.js'
+import { theirOwn } from './their-words.js'
 
 /**
  * THE UNDERSTANDING AGENT (agents.md; walk-through moment 3): where each of the six things an app
@@ -146,29 +146,6 @@ function checkedAgainst(theirs: string): Check<Answer> {
   }
 }
 
-/**
- * WHAT A MODEL SAYS THEY WROTE, AS THEY WROTE IT; null for anything that is not in their words, so that nothing a model made
- * up is shown as theirs. Case, spaces and apostrophes may differ, as for `audience.from`; but whole words alone, and in
- * one of their texts.
- */
-function theirOwn(said: string | null, theirs: string[]): string | null {
-  // As it was copied; else without the quotes a model puts around it.
-  for (const words of [plain(said ?? ''), bare(said ?? '')]) {
-    // More than the box takes is none: cut, it could say the opposite.
-    if (words === '' || words.length > LIMITS.sentence) return null
-    const pattern = words
-      .replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
-      .replaceAll(' ', '\\s+')
-      .replaceAll("'", "['‘’]")
-    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu')
-    for (const text of theirs) {
-      const found = whole.exec(text)?.[0]
-      if (found !== undefined) return found.length > LIMITS.sentence ? null : found
-    }
-  }
-  return null
-}
-
 /** A guess as the page puts it in a sentence of its own: without its full stop. */
 const tidied = (usual: string) => usual.trim().replace(/[\s.;,]+$/, '')
 
@@ -200,6 +177,8 @@ export async function understand(
     list: { about: string; text: string }[]
     /** Whether they will have mock-ups (`Drawings.draws`). Absent or false: the model is asked nothing of looks. */
     asksLooks?: boolean
+    /** What an earlier reading found of looks: it stays while it is in their words, whatever this one misses. */
+    looks?: string | null
   },
 ): Promise<Understood> {
   const { description, asked, wrong, list, asksLooks = false } = input
@@ -270,7 +249,9 @@ export async function understand(
   return {
     ...answer,
     restatement: input.restatement ?? answer.restatement,
-    looks: theirOwn(answer.looks, theirs),
+    looks: asksLooks
+      ? (theirOwn(answer.looks, theirs) ?? theirOwn(input.looks ?? null, theirs))
+      : null,
     questions: read.ask.slice(0, Math.max(0, room)),
     dropped: [...dropped, ...read.dropped],
   }

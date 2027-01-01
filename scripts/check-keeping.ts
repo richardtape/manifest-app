@@ -219,6 +219,7 @@ const keeperOn = (store: Store, probing: boolean): Keeper =>
       watched: () => false,
       busy: () => false,
       doing: () => false,
+      asksLooks: () => false,
       publish: () => undefined,
     },
     probe: (url) => probeAddress(url),

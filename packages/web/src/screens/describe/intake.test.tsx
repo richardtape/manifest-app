@@ -1508,11 +1508,32 @@ describe('Make it (moment 4’s end, F2 Task 8)', () => {
     const make = await readyToMake(s, { asksLooks: true, looks: THEIRS })
     expect(looksBox()!.value).toBe(THEIRS)
     type('Bright. ')
+    let taken!: () => void
+    s.ours.looks = (id, text) => {
+      s.calls.push(['looks', id, text])
+      return new Promise((resolve) => (taken = resolve))
+    }
     await press(make)
-    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    await act(() => new Promise((next) => setTimeout(next, 30)))
+    expect([...s.called('createProject'), ...s.called('handProject')]).toEqual([])
     expect(s.called('looks')).toEqual([['c-1', 'Bright. ']])
-    const order = s.calls.map((c) => c[0])
-    expect(order.indexOf('looks')).toBeLessThan(order.indexOf('createProject'))
+    await act(async () => taken())
+    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    expect(s.called('createProject')).toHaveLength(1)
+    expect(s.called('looks')).toHaveLength(1)
+  })
+
+  it('how it looks: left as we found it, or empty as it was, it is not sent: our server has it', async () => {
+    for (const looks of [THEIRS, null]) {
+      const s = stage()
+      const make = await readyToMake(s, { asksLooks: true, looks })
+      await press(make)
+      await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+      expect(s.called('looks')).toEqual([])
+      cleanup()
+      sessionStorage.clear()
+      window.history.pushState({}, '', '/new')
+    }
   })
 
   it('how it looks: what they typed is there after a reload, and a box they emptied stays empty', async () => {

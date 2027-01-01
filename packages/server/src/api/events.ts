@@ -176,15 +176,14 @@ export function publishState(hub: Hub, store: Store, conversation: Conversation)
 
 /** Each waiting conversation of an app, told its place and its holder afresh. */
 export function publishLine(
-  hub: Pick<Hub, 'publish' | 'doing'>,
+  hub: Pick<Hub, 'publish' | 'doing' | 'asksLooks'>,
   store: Store,
   projectId: string | null,
   except?: string,
 ): void {
   if (projectId === null) return
   for (const waiting of store.waitingOn(projectId))
-    if (waiting.id !== except)
-      hub.publish(waiting.id, stateFrame(store, waiting, hub.doing))
+    if (waiting.id !== except) hub.publish(waiting.id, frameOf(hub, store, waiting))
 }
 
 /**

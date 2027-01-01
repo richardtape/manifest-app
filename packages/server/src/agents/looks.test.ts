@@ -54,6 +54,35 @@ describe('what they said of how it looks', () => {
     expect((await found(said)).looks).toBe(looks)
   })
 
+  it.each([
+    ['double quotes', 'Like “film noir”, please.', 'Like "film noir", please.'],
+    ['the same, in quotes of its own', 'Like “film noir”', '"Like "film noir""'],
+    ['accents', 'A cafe\u0301 at night.', 'A caf\u00e9 at night.'],
+    ['accents, the other way', 'A caf\u00e9 at night.', 'A cafe\u0301 at night.'],
+    ['dashes', 'Calm – not grey — ever', 'calm - not grey - ever'],
+    ['an ellipsis', 'Calm… and dark', 'calm... and dark'],
+    ['three stops', 'Calm... and dark', 'calm… and dark'],
+  ])(
+    '%s typed another way are still theirs, and shown as they typed them',
+    async (_, theirs, said) => {
+      const description = `${WORDS} ${theirs} Thank you.`
+      expect((await found(said, { description })).looks).toBe(theirs)
+    },
+  )
+
+  it('found before, and not by this reading: it stays, while it is in their words', async () => {
+    expect((await found(null, { looks: 'Calm and dark' })).looks).toBe('Calm and dark')
+    expect((await found('made up', { looks: 'Calm and dark' })).looks).toBe(
+      'Calm and dark',
+    )
+    expect((await found('like a cinema', { looks: 'Calm and dark' })).looks).toBe(
+      'like a cinema',
+    )
+    expect((await found(null, { looks: 'In UBC blue' })).looks).toBeNull()
+    const nobody = { looks: 'Calm and dark', asksLooks: false }
+    expect((await found(null, nobody)).looks).toBeNull()
+  })
+
   it('may be in an answer of theirs, or in what they put right; never across two of them', async () => {
     const asked = [
       { ask: 'Who hands it out?', answer: 'The desk. In UBC blue', usual: '' },

@@ -60,15 +60,30 @@ describe('the drawing’s brief', () => {
   })
 
   it('has their words on how it looks, or says that there are none', () => {
-    const none = '## How it looks\n\nThey said nothing of how it looks.\n'
+    const none =
+      '## How it looks\n\nThey added nothing here on how it looks. Anything they wrote above about it stands.\n'
     expect(brief()).toContain(none)
     expect(brief({ looks: ' \n' })).toContain(none)
     const said = brief({ looks: 'Like a festival.' })
     expect(said).toContain('## How it looks\n\n> Like a festival.\n')
-    expect(said).not.toContain('They said nothing')
+    expect(said).not.toContain('They added nothing')
+    // Spoken of in the description alone: it is never said that they said nothing.
+    const above = brief({ description: 'Book cameras. Dark, like a cinema.' })
+    expect(above).toContain('> Book cameras. Dark, like a cinema.\n')
+    expect(above).toContain(none)
+    expect(above).not.toMatch(/said nothing/)
     // Nothing in the room reaches a site, and pi might try.
     expect(said).toMatch(/cannot open a site they name/)
     expect(brief()).not.toMatch(/a site/)
+  })
+
+  it('says that their words on how it looks win over the plan’s detail, where there is one', () => {
+    const wins =
+      /In detail\. Where .* differs from their own words on how it looks, their words are right:\n\n> Bright\.\n/
+    const plan = { ...PLAN, detail: 'Bright.' }
+    expect(brief({ plan, looks: 'Dark.' })).toMatch(wins)
+    expect(brief({ plan })).toMatch(wins)
+    expect(brief({ plan: PLAN, looks: 'Dark.' })).not.toContain('their words are right')
   })
 
   it('draws from the plan where there is no list', () => {

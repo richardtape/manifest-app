@@ -43,7 +43,10 @@ function planned(plan: PlanView | null): string[] {
     ['Who gets in:', [plan.whoGetsIn]],
     ['What its AI does:', [plan.ai]],
     ['What we took for granted:', plan.assumed],
-    ['In detail:', [plan.detail ?? '']],
+    [
+      'In detail. Where this differs from their own words on how it looks, their words are right:',
+      [plan.detail ?? ''],
+    ],
   ]
   return [
     '## The plan',
@@ -67,7 +70,9 @@ export function drawBrief(brief: DrawBrief): string {
     '## How it looks',
     ...(isSaid(looks)
       ? [quoted(looks), NO_SITES]
-      : ['They said nothing of how it looks.']),
+      : [
+          'They added nothing here on how it looks. Anything they wrote above about it stands.',
+        ]),
     // A plan that corrected the list has it as it is now.
     ...agreed(plan?.stories ?? list),
     ...planned(plan),

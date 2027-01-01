@@ -228,6 +228,7 @@ export function registerIntake(
         wrong: talk.wrong,
         list: talk.list,
         asksLooks: drawings.draws(conversation),
+        looks: intake.looks,
       })
       if (understood.questions.length > 0) {
         sayUnderstood(conversation, intake, understood)
@@ -473,7 +474,9 @@ export function registerIntake(
       if (said === undefined) return refuse(reply, 400, 'LOOKS_INVALID')
       const conversation = reachable(store, request.params.id, who.person.id, mayAct)
       if (conversation === undefined) return refuse(reply, 404, 'NOT_FOUND')
-      if (conversation.state !== 'naming') return refuse(reply, 409, 'CONVERSATION_STATE')
+      // Somebody who will have no mock-ups is not asked, so has nothing to answer.
+      if (conversation.state !== 'naming' || !drawings.draws(conversation))
+        return refuse(reply, 409, 'CONVERSATION_STATE')
       say(conversation, 'person', { kind: 'looks', ...said })
       return reply.code(204).send()
     },

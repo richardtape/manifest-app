@@ -8,7 +8,7 @@ import { briefOf } from '../draw/orders.js'
 import { scripted } from '../model/scripted.js'
 import { openStore, type ConversationState } from '../store/db.js'
 import { scratchDir } from '../store/testing.js'
-import { createHub, publishState } from './events.js'
+import { createHub, publishLine, publishState } from './events.js'
 import { intakeOf } from './intake-state.js'
 import { LIMITS, type Progress } from './progress.js'
 import { ALICE, AS_ALICE, AS_BOB, fakeControlPlane } from './testing.js'
@@ -51,8 +51,8 @@ function setUp({
   const store = openStore(join(dir, 'app.sqlite'))
   const hub = createHub()
   const model = scripted({
-    understanding: [UNDERSTOOD],
-    'worth-asking': [{ verdicts: [{ id: 'q1', verdict: 'ask' }] }],
+    understanding: [UNDERSTOOD, { ...UNDERSTOOD, looks: null }],
+    'worth-asking': [1, 2].map(() => ({ verdicts: [{ id: 'q1', verdict: 'ask' }] })),
   })
   const app = buildServer(
     {
@@ -128,6 +128,26 @@ describe('who is asked', () => {
     },
   )
 
+  it('a second reading that finds none leaves what the first found', async () => {
+    const s = setUp()
+    await s.read()
+    s.at('describing')
+    await s.read()
+    expect(s.sent()).toMatchObject({ round: 2, looks: FOUND })
+  })
+
+  it('each that waits in an app’s line is told the same as anybody', () => {
+    const s = setUp()
+    s.hub.asksLooksBy(() => true)
+    s.store.setState(s.id, 'waiting', { projectId: 'p-1' })
+    const asks: unknown[] = []
+    s.hub.subscribe(s.id, (one) =>
+      asks.push(one.kind === 'state' && one.intake.asksLooks),
+    )
+    publishLine(s.hub, s.store, 'p-1')
+    expect(asks).toEqual([true])
+  })
+
   it('not for a change to an app there is', () => {
     const s = setUp()
     s.store.setState(s.id, 'planning', { projectId: 'p-1' })
@@ -159,7 +179,7 @@ describe('what they say', () => {
     expect((await s.looks(' \n')).statusCode).toBe(204)
     expect(s.sent().looks).toBeNull()
     expect(intakeOf(s.store, s.id).understood).not.toBeNull()
-    expect(s.drawn()).toContain('They said nothing of how it looks.')
+    expect(s.drawn()).toContain('They added nothing here on how it looks.')
   })
 
   it('is taken while a name is being thought of: it touches nothing of that', async () => {
@@ -187,6 +207,17 @@ describe('what they say', () => {
         { error: { code: 'LOOKS_INVALID' } },
       ])
     }
+  })
+
+  it('is refused from somebody we do not ask', async () => {
+    const s = setUp({ builder: 'ours' })
+    s.at('naming')
+    const refused = await s.looks('Bright.')
+    expect([refused.statusCode, refused.json()]).toEqual([
+      409,
+      { error: { code: 'CONVERSATION_STATE' } },
+    ])
+    expect(intakeOf(s.store, s.id).looks).toBeNull()
   })
 
   it('only where the app is named, and only from its own person', async () => {
