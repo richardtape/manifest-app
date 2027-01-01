@@ -13,9 +13,12 @@ export interface Design {
   pages: PageIs[]
   /** Its sources and their pictures, by their paths in a folder of its own. A stranger's, as they came. */
   files: { path: string; base64: string }[]
-  /** The changes that they asked for and it was drawn with, in their words, the first first. */
+  /** What they said of looks and it was drawn with, in their words, the first first. */
   asked: string[]
-  /** The same of it, that was still to be drawn as they chose: so it does not show them. */
+  /**
+   * What they asked of it that was still to come as they chose, so it does not show it. Where no model had read it, it may
+   * ask for anything: for what is not in the plan, or what no app can do.
+   */
   undrawn: string[]
   /** The plan has changed since it was drawn. */
   isOld: boolean

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Said } from '../../api/intake-state.js'
 import { IDEAS } from '../../draw/drawings.testing.js'
-import { STOPPED_BY_US } from '../../draw/left.js'
 import type { Store } from '../../store/db.js'
 import { withMockups } from '../testing/chosen.js'
 import {
@@ -47,8 +46,15 @@ async function jobs(
 const say = (store: Store, id: string, ...all: Said[]) => {
   for (const one of all) store.addMessage(id, 'person', one)
 }
-const wish = (words: string, from: string, redraw: string | null): Said[] => [
+/** `looks`: what of their words was sorted as looks; all of them, where it is not said. */
+const wish = (
+  words: string,
+  from: string,
+  redraw: string | null,
+  looks: string | null = words,
+): Said[] => [
   { kind: 'wish', words, from },
+  { kind: 'wish-sorted', sorted: { looks, does: null, cannot: [], redraw: true } },
   { kind: 'wish-done', did: true, noneLeft: false, redraw },
 ]
 
@@ -165,19 +171,30 @@ describe('what is said of it', () => {
     expect(other).toMatchObject({ asked: [], undrawn: [] })
   })
 
-  it('a change to this very one, still being drawn as they chose it: it is not dropped', async () => {
-    const lost = { 'redraw-1': STOPPED_BY_US, 'redraw-2': 'it was the same' }
-    const said = (store: Store, id: string) =>
-      say(
-        store,
-        id,
-        ...wish('Blue', 'one', 'redraw-1'),
-        ...wish('Bigger', 'one', 'redraw-2'),
-      )
-    expect(await at({ row: { lost } }, said)).toMatchObject({ undrawn: ['Blue'] })
-    // Of another that they did not choose, it was of that one.
-    expect(await at({ chosen: 'two', row: { lost } }, said)).toMatchObject({
-      undrawn: [],
+  it('of what it was drawn with, what they said of looks alone: the plan has the rest, or we cannot do it', async () => {
+    const design = await at(
+      { chosen: 'redraw-2', of: { from: 'redraw-1' } },
+      (store, id) =>
+        say(
+          store,
+          id,
+          ...wish('Blue, and send marks to Canvas', 'two', 'redraw-1', 'Blue'),
+          ...wish('students see who has it', 'redraw-1', 'redraw-2', null),
+        ),
+    )
+    expect(design.asked).toEqual(['Blue'])
+  })
+
+  it('what their last choice left unmade, of the one they chose, and of no other', async () => {
+    const choice = (words: string[] | null, from = 'one'): Said => ({
+      ...{ kind: 'to-mockups', version: 1, answers: [] },
+      unmade: words === null ? null : { from, words },
     })
+    const undrawn = async (...all: Said[]) =>
+      (await at({}, (store, id) => say(store, id, ...all))).undrawn
+    expect(await undrawn()).toEqual([])
+    expect(await undrawn(choice(['Blue']))).toEqual(['Blue'])
+    expect(await undrawn(choice(['Blue'], 'two'))).toEqual([])
+    expect(await undrawn(choice(['Blue']), choice(null))).toEqual([])
   })
 })

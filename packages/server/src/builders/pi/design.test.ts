@@ -87,6 +87,7 @@ describe('README.md', () => {
     'What no mock-up shows is yours to design to match: a page while it is empty, a failure, and what somebody sees who opens a page that is not for them.',
     'Write `docs/look.md` from these pages',
     'Put each page beside its mock-up at both sizes before you are done',
+    'For item 7 of "Done" in SYSTEM.md, this design stands in place of their earlier words on looks',
     'That each page scrolls as a whole was a limit of the mock-ups, and not something they chose',
   ])('says: %s', (words) => expect(flat(readme())).toContain(words))
 
@@ -130,5 +131,18 @@ describe('its part of the brief', () => {
     const both = part({ asked: ['Blue\n# not ours'], undrawn: ['Bigger'] })
     expect(both).toContain('> Blue\n> # not ours')
     expect(both).toMatch(/no picture shows it[^]*> Bigger/)
+  })
+
+  it('what was not drawn is no order: it is done as far as this design, the list and the plan allow', () => {
+    const text = flat(part({ undrawn: ['Blue, and send marks to Canvas'] }))
+    for (const words of [
+      'Do it as far as this design, the list and the plan allow',
+      'the list and the plan decide what the app does',
+      'promise nothing that cannot be done',
+      'Another mock-up that they name is not in the folder',
+    ])
+      expect(text).toContain(words)
+    expect(text).not.toContain('it is to be done')
+    expect(flat(part({ asked: ['Blue'] }))).not.toContain('Another mock-up')
   })
 })

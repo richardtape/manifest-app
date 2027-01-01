@@ -67,6 +67,7 @@ function readme({ name, organised, look, pages, isOld }: Design): string {
     [
       'Write `docs/look.md` from these pages, under a page: the idea, the colours, the type, how people get about, and what the\n  instructor said of looks. This folder is no part of the app, so that file is all that a later change will have of it.',
       'Put each page beside its mock-up at both sizes before you are done, and mend what has drifted.',
+      'For item 7 of "Done" in SYSTEM.md, this design stands in place of their earlier words on looks: go through its pages\n  one by one, and then through what the brief says that they asked for and no picture shows.',
     ]
       .map((line) => `- ${line}`)
       .join('\n'),
@@ -113,7 +114,7 @@ export const chosenDesign = (design: Design | null): string[] =>
         ...(design.undrawn.length === 0
           ? []
           : [
-              'They had asked for this in it too, and chose it before that was drawn. So no picture shows it, and it is to be done:',
+              'They had asked for what follows too, and chose before it was drawn, so no picture shows it. Do it as far as this design,\nthe list and the plan allow: the list and the plan decide what the app does, so add nothing that they do not have, and\npromise nothing that cannot be done. Another mock-up that they name is not in the folder: go by their words alone.',
               ...design.undrawn.map(quoted),
             ]),
       ]

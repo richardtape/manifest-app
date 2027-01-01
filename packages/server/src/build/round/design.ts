@@ -1,15 +1,18 @@
 import type { Said } from '../../api/intake-state.js'
 import type { Design } from '../../builders/job.js'
-import { STOPPED_BY_US } from '../../draw/left.js'
 import type { Store } from '../../store/db.js'
 
-/** Each redraw that they asked for, by its id: from which one, and in which words. */
-function redrawsOf(store: Store, conversationId: string) {
-  const redraws = new Map<string, { from: string; words: string }>()
-  let asked: { from: string; words: string } | null = null
-  for (const { body } of store.listMessages(conversationId)) {
-    const said = body as Said
-    if (said.kind === 'wish') asked = { from: said.from, words: said.words }
+/**
+ * Each redraw that they asked for, by its id: from which one, and what they said of looks. The rest of what they said is in
+ * the plan, or we cannot do it.
+ */
+function redrawsOf(all: Said[]) {
+  const redraws = new Map<string, { from: string; looks: string | null }>()
+  let asked: { from: string; looks: string | null } | null = null
+  for (const said of all) {
+    if (said.kind === 'wish') asked = { from: said.from, looks: null }
+    else if (said.kind === 'wish-sorted' && asked !== null)
+      asked.looks = said.sorted.looks
     else if (said.kind === 'wish-done' && said.redraw != null && asked !== null)
       redraws.set(said.redraw, asked)
   }
@@ -26,14 +29,15 @@ export function designFor(store: Store, conversationId: string): Design | null {
   if (drawing === undefined || chosen === null || drawing.readyMade) return null
   const its = store.mockupIs(conversationId, chosen)
   if (its === undefined) return null
-  const redraws = redrawsOf(store, conversationId)
+  const said = store.listMessages(conversationId).map(({ body }) => body as Said)
+  const redraws = redrawsOf(said)
   const asked: string[] = []
   // From one to the one it was drawn from, each older than the last.
   for (let at = redraws.get(chosen); at !== undefined; at = redraws.get(at.from))
-    asked.unshift(at.words)
-  const undrawn = [...redraws]
-    .filter(([id, { from }]) => from === chosen && drawing.lost[id] === STOPPED_BY_US)
-    .map(([, { words }]) => words)
+    if (at.looks !== null) asked.unshift(at.looks)
+  // Of the last choice, which is the one that was saved (`api/unmade.ts`).
+  const choice = said.filter((one) => one.kind === 'to-mockups').at(-1)
+  const undrawn = choice?.unmade?.from === chosen ? choice.unmade.words : []
   let files: Design['files'] | null = null
   const { name, organised, look } = its.design
   return {

@@ -46,7 +46,7 @@ export function registerMockups(
     work: Work
     tokens: ConversationTokens
     drawings: Pick<Drawings, 'draws' | 'resume'>
-    planning: Pick<Planning, 'agreeing' | 'changing'>
+    planning: Pick<Planning, 'agreeing' | 'changing' | 'isWaiting'>
   },
 ): void {
   const check = guard(config)
@@ -80,7 +80,8 @@ export function registerMockups(
 
   /**
    * Choose this one: yes to the plan as it stands, and to that design, together; and the build begins. Refused as busy
-   * while a change of theirs is read, or waits for our models: it is theirs, and nothing of it is dropped.
+   * while a change of theirs is read, or the plan written. One that waits for our models holds nobody: its wait is over as
+   * they choose, and its words go to the build.
    */
   app.post<Of>(
     '/api/conversations/:id/mockups/choose',
@@ -89,7 +90,13 @@ export function registerMockups(
       const who = await check(request, reply)
       if (who === undefined) return reply
       // From here on nothing is waited for: of two windows, the second finds the first at work.
-      const conversation = work.mine(request, reply, who, ['choosing'])
+      const conversation = work.mine(
+        request,
+        reply,
+        who,
+        ['choosing'],
+        planning.isWaiting,
+      )
       if (conversation === undefined) return reply
       if (!drawings.draws(conversation)) return refuse(reply, 409, 'CONVERSATION_STATE')
       const choice = choiceOf(request.body)
@@ -105,7 +112,13 @@ export function registerMockups(
     async (request, reply) => {
       const who = await check(request, reply)
       if (who === undefined) return reply
-      const conversation = work.mine(request, reply, who, ['plan-ready', 'choosing'])
+      const conversation = work.mine(
+        request,
+        reply,
+        who,
+        ['plan-ready', 'choosing'],
+        planning.isWaiting,
+      )
       if (conversation === undefined) return reply
       // Not by `draws`: for those of a server in the other mode this is the only way on.
       if (store.drawing(conversation.id) === undefined)

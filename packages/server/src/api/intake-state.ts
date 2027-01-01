@@ -55,6 +55,8 @@ export type Said =
       kind: 'to-mockups'
       version: number
       answers: { id: string; ask: string; answer: string }[]
+      /** As they chose one: what that stopped of their last words, which no mock-up shows (`api/unmade.ts`). */
+      unmade?: Unmade | null
     }
   /**
    * What they ask to change at the mock-ups, and from which of them (`api/wishes.ts`). `known`: the redraws that had come to
@@ -79,6 +81,12 @@ export type Said =
       commitSha: string
       sent: Sent[]
     }
+
+/** Words of theirs that nothing came of, and the mock-up that they were of. */
+export interface Unmade {
+  from: string
+  words: string[]
+}
 
 /** What the messages say. Who is asked how it looks is not in them (`Hub.asksLooks`). */
 export type IntakeSaid = Omit<Intake, 'asksLooks'>
@@ -282,6 +290,8 @@ export function pendingCorrection(
     const said = body as Said
     if (said.kind === 'correction')
       pending = said.after === version ? said.text : undefined
+    // They said yes without it: it is no part of what they ask for later.
+    else if (said.kind === 'agreed') pending = undefined
   }
   return pending
 }

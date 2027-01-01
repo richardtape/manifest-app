@@ -58,6 +58,8 @@ import {
 import { pieceOf } from './piece-state.js'
 import { LIMITS, type StepKey } from './progress.js'
 import { problem } from './problems.js'
+import { mayAct, reachable } from './sharing.js'
+import { unmadeOf } from './unmade.js'
 import { createWishes } from './wishes.js'
 import { Paused, Refused, type Work } from './work.js'
 
@@ -70,12 +72,17 @@ export interface Planning {
   agreeing: Agreeing
   /** What they ask to change at the mock-ups, kept already: sorted, the plan corrected, and drawn (`api/wishes.ts`). */
   changing(conversation: Conversation, token: string): void
+  /**
+   * Nothing but a wait for our models, also while a try of ours is under way that no model has answered: a yes may end it
+   * (`agreeing`).
+   */
+  isWaiting(conversationId: string): boolean
 }
 /**
  * YES TO THE PLAN, and the build: `body` is `{ version, answers }`. It answers the request. Whoever calls it has the
- * conversation from `Work.mine`, and has waited for nothing since. A drawing of its mock-ups is over before the plan is
- * saved, for the build wants the one room there is. `design`: the mock-up that they chose with it; without, the build is
- * given none.
+ * conversation from `Work.mine`, and has waited for nothing since. A wait for our models ends by it; and a drawing of its
+ * mock-ups is over before the plan is saved, for the build wants the one room there is. `design`: the mock-up that they
+ * chose with it; without, the build is given none.
  */
 export type Agreeing = (
   conversation: Conversation,
@@ -325,6 +332,8 @@ export function registerPlan(
     next: (key: StepKey) => void
     by: (smaller: boolean) => void
     answering: () => void
+    /** They said yes as this try was made: it asks nothing more, and nothing that it finds is kept or drawn. */
+    isOver: () => boolean
   }
 
   /** At the mock-ups, what they ask for is read first. */
@@ -338,6 +347,10 @@ export function registerPlan(
     /** The step that waits: the one to stop, if a try ends before it reaches it. */
     step: StepKey
     reference: string
+    /** A model answers the try under way: from then on it is at work, and not a wait. */
+    isAnswered: boolean
+    /** They said yes, and wait for it no more: a try under way comes to nothing. */
+    isEnded: boolean
     timer: ReturnType<typeof setTimeout> | undefined
   }
   const waits = new Map<string, Wait>()
@@ -345,6 +358,8 @@ export function registerPlan(
     clearTimeout(waits.get(id)?.timer)
     waits.delete(id)
   }
+
+  const isWaiting = (id: string) => waits.get(id)?.isAnswered === false
 
   /**
    * At the mock-ups, where the conversation stays as it is: a step that waited, and that what comes now may never come to,
@@ -365,16 +380,20 @@ export function registerPlan(
   async function writing(
     conversation: Conversation,
     token: string | undefined,
-    steps: Omit<Steps, 'answering'>,
+    steps: Omit<Steps, 'answering' | 'isOver'>,
     trying: boolean,
   ) {
     const { id } = conversation
     let quiet = trying
     const first = firstOf(conversation)
     let key = first
+    /** The wait that this is a try of. */
+    const its = trying ? waits.get(id) : undefined
+    const isOver = () => its?.isEnded === true
     const answering = () => {
-      if (!quiet) return
+      if (!quiet || isOver()) return
       quiet = false
+      if (its !== undefined) its.isAnswered = true
       noLonger(conversation, [first, key])
       steps.next(first)
       if (key !== first) steps.next(key)
@@ -390,12 +409,15 @@ export function registerPlan(
           if (!quiet) steps.by(smaller)
         },
         answering,
+        isOver,
       })
+      if (isOver()) return undefined
       // The conversation stays where it is, so nothing else would say that the wait is over.
       if (conversation.state === 'choosing') answering()
       forget(id)
       return state
     } catch (error) {
+      if (isOver()) return undefined
       const away =
         (error instanceof ModelError &&
           ((error.code === 'MODEL_UNREACHABLE' && error.fallback === null) ||
@@ -429,9 +451,10 @@ export function registerPlan(
           platformRequestId: error.requestId,
           reason: null,
         }),
-        timer: undefined,
+        ...{ isAnswered: false, isEnded: false, timer: undefined },
       }
       wait.tries += 1
+      wait.isAnswered = false
       if (!quiet) wait.step = key
       waits.set(id, wait)
       later(id, wait)
@@ -480,7 +503,7 @@ export function registerPlan(
   async function write(
     conversation: Conversation,
     token: string,
-    { next, by, answering }: Steps,
+    { next, by, answering, isOver }: Steps,
   ) {
     const intake = intakeOf(store, conversation.id)
     const project = intake.project
@@ -541,11 +564,21 @@ export function registerPlan(
       }
       const keep = (plan: Plan) =>
         store.savePlan(conversation.id, plan, smaller ? 'smaller' : null)
+      /** What a model makes of it; for a try that is over, nothing is asked, and no answer is kept. */
+      const answerOf = async <T>(call: () => Promise<T>): Promise<T> => {
+        const over = () => {
+          if (isOver()) throw new Error('This try is over.')
+        }
+        over()
+        const answer = await spending(token, call)
+        over()
+        return answer
+      }
       const isToSort = wishes.isToSort(conversation)
       const wish = await wishes.sorted(
         conversation,
         pendingCorrection(store, conversation.id),
-        (input) => spending(token, () => sortWish(planner, input)),
+        (input) => answerOf(() => sortWish(planner, input)),
       )
       if (!isStill(conversation)) return undefined
       if (conversation.state === 'choosing') {
@@ -660,7 +693,7 @@ export function registerPlan(
         ...(intake.understood?.cannot ?? []),
         ...(intake.stories?.cannot ?? []),
       ])
-      const plan = await spending(token, () =>
+      const plan = await answerOf(() =>
         writePlan(planner, {
           description: conversation.description,
           restatement: intake.understood?.restatement ?? conversation.description,
@@ -701,6 +734,10 @@ export function registerPlan(
   /** Where it was when this began: not set aside since, nor its app deleted. */
   const isStill = ({ id, state }: Conversation) =>
     store.conversationById(id)?.state === state
+
+  /** The same, and they may still say yes to it: nobody has taken them off its app. */
+  const isStillTheirs = ({ id, personId, state }: Conversation) =>
+    reachable(store, id, personId, mayAct)?.state === state
 
   /** A model's answer; the gateway's 429 is a session's cap or a spent month alike: the budget says which. */
   async function spending<T>(token: string, call: () => Promise<T>): Promise<T> {
@@ -756,21 +793,27 @@ export function registerPlan(
     if (latest.plan.nothing !== undefined) return refuse(reply, 409, 'NOTHING_TO_DO')
     if (design !== undefined && !store.mockups(id).some((one) => one.id === design))
       return refuse(reply, 409, 'MOCKUP_UNKNOWN')
-    // A change of theirs that waits for our models is made by itself as one answers: the plan is not final yet.
-    if (waits.has(id)) return refuse(reply, 409, 'CONVERSATION_BUSY')
     const answers = { ...keptAnswers(store, id, latest.plan), ...agreement.answers }
     const token = tokenFor(conversation, reply)
     if (token === undefined) return reply
     // Before anything is stopped or saved, so that whatever cuts this off, the same press again goes on from there.
-    if (design !== undefined) say(conversation, 'person', toMockups(latest, answers))
     const drawing = store.drawing(id)
+    if (design !== undefined)
+      say(conversation, 'person', {
+        ...toMockups(latest, answers),
+        unmade: drawing === undefined ? null : unmadeOf(store, drawing, isWaiting(id)),
+      })
+    // A change of theirs that waits for our models holds nobody: from here on no try of it is made, or heard.
+    noLonger(conversation, [])
+    const wait = waits.get(id)
+    if (wait !== undefined) wait.isEnded = true
+    forget(id)
     if (drawing !== undefined) store.keepDrawing({ ...drawing, chosen: design ?? null })
     const piece = pieceOf(store, conversation.id)
     work.run(conversation, 'agreeing', async () => {
       await drawingOver(drawings, conversation)
-      // Set aside, or its app deleted, as we waited: nothing of it is saved.
-      if (store.conversationById(conversation.id)?.state !== conversation.state)
-        return undefined
+      // Set aside, its app deleted, or they taken off it, as we waited: nothing of it is saved.
+      if (!isStillTheirs(conversation)) return undefined
       const { commitSha, paths } = await asked(conversation, () =>
         authoring.tree(token, project.id),
       )
@@ -820,11 +863,14 @@ export function registerPlan(
             latest.plan.pieces ?? [],
           )),
         )
+      // Once more on either side of the saving, for each takes its time: no build begins that nobody is at any more.
+      if (!isStillTheirs(conversation)) return undefined
       const committed = isSaved
         ? { commitSha, sent: [] }
         : await asked(conversation, () =>
             authoring.commitPlan(token, project.id, commitSha, files, message),
           )
+      if (!isStillTheirs(conversation)) return undefined
       say(conversation, 'person', {
         kind: 'agreed',
         version: latest.version,
@@ -845,6 +891,7 @@ export function registerPlan(
   /** The plan step, begun: its planner runs now if the token is ours, else Carry on hands one over. */
   const planning: Planning = {
     agreeing,
+    isWaiting,
     changing(conversation, token) {
       ask(conversation, token)
       // After its first step, so that no page takes it for idle: every window hears what is asked.

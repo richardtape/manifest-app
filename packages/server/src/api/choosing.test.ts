@@ -16,6 +16,8 @@ import {
   type S,
   type Script,
 } from './mockups.testing.js'
+import { pendingCorrection, type Said } from './intake-state.js'
+import type { Progress } from './progress.js'
 import { ALICE, AS_BOB, BOB } from './testing.js'
 
 /** CHOOSING A MOCK-UP: yes to the plan as it stands, and to that design, together; and then the build. */
@@ -238,24 +240,156 @@ describe('choosing, with a change of theirs under way', { timeout: 20_000 }, () 
     expect([s.state(), s.row().chosen]).toEqual(['choosing', null])
   })
 
-  it('it waits for our models: the same, for it is made by itself as soon as one answers', async () => {
-    let isAway = true
+  /** No model answers the first asking; each after that is held, as the last of `tries`. */
+  async function waiting(wish: unknown = BLUE, more: Options = {}) {
+    const tries: ReturnType<typeof held<unknown>>[] = []
     const s = await choosing({
-      ...model(() => {
-        if (isAway) throw new ModelError('MODEL_UNREACHABLE')
-        return BLUE
+      hearing: ({ onHeaders }) => ({
+        async complete(agent) {
+          if (agent !== 'wish') return PLAN as never
+          tries.push(held<unknown>())
+          if (tries.length === 1) throw new ModelError('MODEL_UNREACHABLE')
+          const its = await tries.at(-1)!.promise
+          if (its === 'headers') {
+            onHeaders?.({ fallback: false })
+            return (await new Promise(() => undefined)) as never
+          }
+          return wish as never
+        },
       }),
-      again: { againMs: [100], awayMs: 60_000 },
+      again: { againMs: [60_000], awayMs: 600_000 },
+      ...more,
+    })
+    await vi.waitFor(() => expect(s.row().status).toBe('done'))
+    return { ...s, tries }
+  }
+  const TRIES = { againMs: [5], awayMs: 600_000 }
+  const messages = (s: S, kind: Said['kind']) =>
+    s.store.listMessages(s.id).filter(({ body }) => (body as Said).kind === kind)
+
+  it('it waits for our models: they choose all the same, the wait is over, and the build hears their words', async () => {
+    const s = await waiting()
+    await s.wish('Blue, and send marks to Canvas', { from: 'two' })
+    await over(s)
+    expect(s.hub.working(s.id)).toMatchObject([{ step: 'sorting', state: 'waiting' }])
+    expect(codeOf(await s.choose('two'))).toEqual([202, null])
+    await agreed(s)
+    await over(s)
+    expect([s.calls.slice(-2), s.hub.working(s.id)]).toEqual([
+      ['commit', 'round: agreed'],
+      [],
+    ])
+    expect(designFor(s.store, s.id)!.undrawn).toEqual(['Blue, and send marks to Canvas'])
+  })
+
+  it('the same as a try of ours is made: nothing that comes of it is kept or drawn, and it is one build', async () => {
+    const s = await waiting(BLUE, { again: TRIES })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.tries).toHaveLength(2))
+    expect(s.hub.busy(s.id)).toBe(true)
+    expect(codeOf(await s.choose())).toEqual([202, null])
+    s.tries[1]!.resolve(null)
+    await agreed(s)
+    await over(s)
+    await new Promise((done) => setTimeout(done, 30))
+    expect([messages(s, 'wish-sorted'), s.row().redraws, s.draws.length]).toEqual([
+      ...[[], 0, 1],
+    ])
+    expect([s.state(), s.hub.working(s.id), s.tries.length]).toEqual(['agreed', [], 2])
+    expect(s.calls.filter((one) => one.startsWith('round'))).toHaveLength(1)
+  })
+
+  it('a try that fails once they have chosen does not wait again, and says nothing', async () => {
+    const saving = held<void>()
+    let hold: Promise<void> | undefined = undefined
+    const s = await waiting(BLUE, { again: TRIES, read: () => hold })
+    const frames: Progress[] = []
+    s.hub.subscribe(s.id, (frame) => frames.push(frame))
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.tries).toHaveLength(2))
+    hold = saving.promise
+    await s.choose()
+    s.tries[1]!.resolve(Promise.reject(new ModelError('MODEL_TOO_LONG')))
+    await new Promise((done) => setTimeout(done, 30))
+    saving.resolve()
+    await agreed(s)
+    expect([frames.filter(({ kind }) => kind === 'refusal'), s.tries.length]).toEqual([
+      ...[[], 2],
+    ])
+  })
+
+  it('a model answers at last, and their words are being read: that is busy', async () => {
+    const s = await waiting(BLUE, { again: TRIES })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.tries).toHaveLength(2))
+    s.tries[1]!.resolve('headers')
+    await vi.waitFor(() =>
+      expect(s.hub.working(s.id)).toMatchObject([{ step: 'sorting', state: 'now' }]),
+    )
+    for (const press of [() => s.choose(), () => s.skip()])
+      expect(codeOf(await press())).toEqual([409, 'CONVERSATION_BUSY'])
+  })
+
+  it('a choice that is refused ends no wait; nor does somebody else’s', async () => {
+    const s = await waiting()
+    await s.wish('Blue')
+    await over(s)
+    const before = s.hub.working(s.id)
+    expect(codeOf(await s.choose('one', { version: 9 }))).toEqual([409, 'PLAN_CHANGED'])
+    expect(codeOf(await s.choose('one', {}, AS_BOB))).toEqual([404, 'NOT_FOUND'])
+    expect([before.length, s.hub.working(s.id)]).toEqual([1, before])
+  })
+
+  it('built without them as it waits: held no more than a choice', async () => {
+    const s = await waiting()
+    await s.wish('Blue')
+    await over(s)
+    expect(codeOf(await s.skip())).toEqual([202, null])
+    await agreed(s)
+  })
+
+  it('the save fails after that: their words are still to be seen to, and go with the same choice again', async () => {
+    let fails = true
+    const s = await waiting(BLUE, {
+      commit() {
+        if (fails) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+      },
     })
     await s.wish('Blue')
     await over(s)
-    for (const press of [() => s.choose(), () => s.skip()])
-      expect(codeOf(await press())).toEqual([409, 'CONVERSATION_BUSY'])
-    isAway = false
-    await vi.waitFor(() => expect(s.row().redraws).toBe(1))
+    await s.choose()
     await over(s)
-    expect((await s.choose()).statusCode).toBe(202)
-    await agreed(s, LANDS)
+    expect(s.sent().mockups!.change).toMatchObject({ words: 'Blue', done: null })
+    expect(s.hub.working(s.id)).toEqual([])
+    fails = false
+    await s.choose()
+    await agreed(s)
+    expect(designFor(s.store, s.id)!.undrawn).toEqual(['Blue'])
+  })
+
+  it('sorted, and the plan waits: what we cannot do is not passed on, and no later change takes it for its own', async () => {
+    const sorted = {
+      ...{ looks: 'Blue', does: 'who has it', cannot: ['send marks to Canvas'] },
+      redraw: true,
+    }
+    let plans = 0
+    const s = await choosing({
+      model: {
+        async complete(agent) {
+          if (agent === 'wish') return sorted as never
+          if ((plans += 1) > 1) throw new ModelError('MODEL_UNREACHABLE')
+          return { ...PLAN } as never
+        },
+      },
+      again: { againMs: [60_000], awayMs: 600_000 },
+    })
+    await s.wish('Blue, who has it, and send marks to Canvas')
+    await over(s)
+    expect(s.hub.working(s.id)).toMatchObject([{ step: 'writing', state: 'waiting' }])
+    await s.choose()
+    await agreed(s)
+    expect(designFor(s.store, s.id)!.undrawn).toEqual(['Blue', 'who has it'])
+    expect(pendingCorrection(s.store, s.id)).toBeUndefined()
   })
 
   it('one is drawn with their change: it stops, and the build hears what they asked of the one they chose', async () => {
@@ -270,6 +404,126 @@ describe('choosing, with a change of theirs under way', { timeout: 20_000 }, () 
     await agreed(s)
     expect([s.calls, ids(s)]).toEqual([ALL, ['two']])
     expect(designFor(s.store, s.id)).toMatchObject({ asked: [], undrawn: ['Blue'] })
+  })
+
+  it('the plan is written by a try as they choose: it is not kept, and the plan they chose by is the one saved', async () => {
+    const [late, saving] = [held<unknown>(), held<void>()]
+    let plans = 0
+    const s = await choosing({
+      model: {
+        async complete(agent) {
+          if (agent === 'wish')
+            return { ...NONE, does: 'who has it', redraw: true } as never
+          plans += 1
+          if (plans === 1) return { ...PLAN } as never
+          if (plans === 2) throw new ModelError('MODEL_UNREACHABLE')
+          return (await late.promise) as never
+        },
+      },
+      ...{ again: TRIES, read: () => (plans > 2 ? saving.promise : undefined) },
+    })
+    await s.wish('who has it')
+    await vi.waitFor(() => expect(plans).toBe(3))
+    expect(codeOf(await s.choose())).toEqual([202, null])
+    late.resolve({ ...PLAN, studentsSee: 'The gear, and who has it.' })
+    await new Promise((done) => setTimeout(done, 30))
+    saving.resolve()
+    await agreed(s)
+    await over(s)
+    expect([s.store.latestPlan(s.id)!.version, s.row().redraws]).toEqual([1, 0])
+    expect(s.commits).toHaveLength(1)
+    expect(s.commits[0]).not.toContain('who has it')
+  })
+
+  it('stopped, and that save fails; asked again, and drawn: the plain one is built with nothing more', async () => {
+    let fails = true
+    const script: Script = (on, n, orders) =>
+      orders.from === undefined
+        ? all(on, n, orders)
+        : orders.from.id === 'redraw-1'
+          ? stopped(on)
+          : on.drawn(designOf(orders.from.id))
+    const s = await choosing({
+      ...{ ...model(() => BLUE), script },
+      commit() {
+        if (fails) throw new PlatformRefusal('PLATFORM_UNAVAILABLE', 502)
+      },
+    })
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(s.draws).toHaveLength(2), LANDS)
+    await over(s)
+    await s.choose('one')
+    await over(s)
+    expect(s.sent().mockups!.undrawn).toMatchObject({ words: 'Blue' })
+    fails = false
+    await s.wish('Blue')
+    await vi.waitFor(() => expect(ids(s)).toContain('redraw-2'), LANDS)
+    await over(s)
+    await s.choose('one')
+    await agreed(s)
+    expect(designFor(s.store, s.id)).toMatchObject({ asked: [], undrawn: [] })
+  })
+})
+
+describe('no longer theirs to build, as the plan is saved', () => {
+  const gone: [string, (s: S) => void, string | undefined][] = [
+    ['set aside', (s) => void s.store.setState(s.id, 'set-aside'), 'set-aside'],
+    ['its app deleted', (s) => s.store.forgetApp(PROJECT.id), undefined],
+    [
+      'they are taken off the app',
+      (s) =>
+        s.store.putMembers(PROJECT.id, [
+          { userId: BOB.id, role: 'owner', displayName: 'Bob', email: BOB.email },
+        ]),
+      'as it was',
+    ],
+  ]
+  const yes: [string, (s: S) => Promise<unknown>, string][] = [
+    ['a mock-up chosen', (s) => s.choose(), 'choosing'],
+    [
+      'yes to the plan alone',
+      (s) => s.post('plan/agree', { version: 1, answers: {} }),
+      'plan-ready',
+    ],
+  ]
+  const cases = yes.flatMap(([how, press, state]) =>
+    gone.map(([what, go, then]) => ({
+      ...{ how, press, state, what, go },
+      then: then === 'as it was' ? state : then,
+    })),
+  )
+  async function pressed(
+    { press, state, go }: (typeof cases)[number],
+    when: 'read' | 'landed',
+  ) {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    let isOn = false
+    const its = () => void (isOn && go(s))
+    const options: Options = when === 'read' ? { read: its } : { landed: its }
+    const s: S = await (state === 'choosing' ? choosing(options) : planned(options))
+    await vi.waitFor(() => expect(s.row().status).toBe('done'))
+    const frames: Progress[] = []
+    s.hub.subscribe(s.id, (frame) => frames.push(frame))
+    isOn = true
+    await press(s)
+    await over(s)
+    const errors = [...failed.mock.calls]
+    failed.mockRestore()
+    expect([errors, frames.filter(({ kind }) => kind === 'refusal')]).toEqual([[], []])
+    return s
+  }
+  const rounds = (s: S) => s.calls.filter((one) => one.startsWith('round'))
+
+  it.each(cases)('$how, and $what before it is sent: nothing is saved', async (one) => {
+    const s = await pressed(one, 'read')
+    expect([s.commits, rounds(s), s.state()]).toEqual([[], [], one.then])
+  })
+
+  it.each(cases)('$how, and $what as it is sent: no build begins', async (one) => {
+    const s = await pressed(one, 'landed')
+    expect([s.commits.length, rounds(s), s.state()]).toEqual([1, [], one.then])
+    const said = s.store.listMessages(s.id).map(({ body }) => (body as Said).kind)
+    expect(said).not.toContain('agreed')
   })
 })
 

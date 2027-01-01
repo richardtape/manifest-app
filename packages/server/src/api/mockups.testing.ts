@@ -9,7 +9,7 @@ import type { Config } from '../config.js'
 import type { DrawEvents, Drawer, DrawOrders } from '../draw/drawer.js'
 import { designOf, IDEAS } from '../draw/drawings.testing.js'
 import { idleKeeper } from '../keeping/keeper.js'
-import type { Model } from '../model/client.js'
+import type { Hearing, Model } from '../model/client.js'
 import { scripted } from '../model/scripted.js'
 import type { AgentSessions } from '../platform/agent-sessions.js'
 import type { Authoring } from '../platform/authoring.js'
@@ -77,9 +77,11 @@ export function setUp({
   commit,
   landed,
   starts,
+  read,
   app: files = new Map(),
   answers = {},
   model,
+  hearing,
   again,
   budget,
 }: {
@@ -91,6 +93,8 @@ export function setUp({
   /** As the plan is to be saved in the app, and once it is, before we hear of it: each may throw. */
   commit?: () => void
   landed?: () => void
+  /** As the app is read, just before that: after the drawing is over. It is waited for. */
+  read?: () => unknown
   /** As the round is asked to begin. */
   starts?: () => void
   /** What we have saved in the app: that of the server before, for one after a restart. */
@@ -99,6 +103,8 @@ export function setUp({
   answers?: Record<string, unknown[]>
   /** In the place of that. */
   model?: Model
+  /** The same, and heard, as the gateway's is: its headers, and then its answer. */
+  hearing?: (heard: Hearing) => Model
   again?: { againMs: number[]; awayMs: number }
   budget?: () => Awaited<ReturnType<AgentSessions['budget']>>
 } = {}) {
@@ -130,7 +136,10 @@ export function setUp({
     knowledgePack: async () => ({ text: '## AGENTS.md', optional: [], installed: [] }),
   }
   const authoring = {
-    tree: async () => ({ commitSha: 'a'.repeat(40), paths: [...files.keys()] }),
+    async tree() {
+      await read?.()
+      return { commitSha: 'a'.repeat(40), paths: [...files.keys()] }
+    },
     readPlan: async () => files.get('docs/plan.md') ?? null,
     readStories: async () => files.get('docs/stories.md') ?? null,
     readPackage: async () => '{"dependencies":{"ubc-web-components":"0.5.6"}}',
@@ -183,7 +192,8 @@ export function setUp({
     {
       ...{ store, hub, tokens, projects, sessions, authoring, drawer },
       agentRooms: rooms.rooms,
-      ...{ planModel: () => model ?? asked, rounds: () => rounds },
+      planModel: (_key, _name, heard) => hearing?.(heard ?? {}) ?? model ?? asked,
+      rounds: () => rounds,
       ...(again === undefined ? {} : { again }),
       keeper: { ...idleKeeper, forget: (projectId) => store.forgetApp(projectId) },
     },
