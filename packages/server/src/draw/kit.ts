@@ -20,7 +20,7 @@ const REDRAW = read('redraw.md').toString()
 type Files = { path: string; bytes: Buffer }[]
 const FILES = [
   ...['bash.mjs', 'freeze.mjs', 'hides.mjs', 'in-page.mjs', 'moves.mjs', 'pi.mjs'],
-  ...['read-out.mjs', 'written.mjs'],
+  ...['read-out.mjs', 'signs.mjs', 'written.mjs'],
 ].map((file) => ({
   path: `/job/${file}`,
   bytes: read(file),

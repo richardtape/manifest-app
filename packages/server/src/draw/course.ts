@@ -13,10 +13,11 @@ import { briefOf, componentsOf } from './orders.js'
 import { whatNext, type Next } from './what-next.js'
 
 /**
- * HOW OFTEN A DESIGN IS ASKED FOR AGAIN BY US, when what was paid for came to nothing: so often, and it will not come. The
- * drawer goes on with each three times by itself, and counts from none at every `draw`. Not counted: a wait before anything
- * was paid for, or for our models, whose answers so far stand in its conversation; a restart of ours, another token, a session
- * at its end, or the money.
+ * HOW OFTEN A DESIGN IS ASKED FOR AGAIN BY US, when what was paid for came to nothing: so often in a row, and it will not
+ * come. The drawer goes on with each three times by itself, and counts from none at every `draw`.
+ * - **Stuck is told from slow by a sign**: once anything of a design is another in its room, the count begins again, however
+ *   often our models or the platform went away. One that never gets on ends here, and before the 8 USD do.
+ * - Not counted: a wait before anything was paid for; a restart of ours, another token, a session at its end, or the money.
  */
 const MOST_GOES = 4
 /** What an answer cost is known to the platform a few seconds after it. */
@@ -141,13 +142,25 @@ export function drawingCourse(deps: DrawDeps) {
     return null
   }
 
-  /** What was paid for came to nothing: for each that is still to come, once more. */
-  function count(live: Live, { ids }: Job, code: string) {
+  /**
+   * What was paid for came to nothing: for each that is still to come and has not got on, once more. `isRoomLost`: it may
+   * be, and all that was done in it. Then each is counted; if it stands after all, that is seen as it is next asked for
+   * (heard.ts), and the count begins again there.
+   */
+  function count(
+    live: Live,
+    { ids }: Job,
+    { moved }: Draw,
+    { code }: Next,
+    isRoomLost = false,
+  ) {
     const drawing = store.drawing(live.id)
     const left = drawing === undefined ? [] : (nextJob(store, drawing)?.ids ?? [])
     const still = ids.filter((id) => left.includes(id))
     change(live.id, ({ goes }) => {
-      for (const id of still) goes[id] = (goes[id] ?? 0) + 1
+      for (const id of still)
+        if (isRoomLost || !moved.has(id)) goes[id] = (goes[id] ?? 0) + 1
+        else delete goes[id]
     })
     for (const id of still)
       if ((store.drawing(live.id)?.goes[id] ?? 0) >= MOST_GOES)
@@ -178,7 +191,7 @@ export function drawingCourse(deps: DrawDeps) {
     switch (next.kind) {
       case 'wait': {
         // The room, or the platform, went with a design half drawn: that may be the design's doing.
-        if (next.on !== 'model' && draw.paid) count(live, job, code)
+        if (draw.paid) count(live, job, draw, next, next.on !== 'model')
         const wait = {
           on: next.on,
           tries: live.wait?.on === next.on ? live.wait.tries + 1 : 1,
@@ -189,7 +202,7 @@ export function drawingCourse(deps: DrawDeps) {
         return null
       }
       case 'again':
-        count(live, job, code)
+        count(live, job, draw, next)
         await pause(live, waitFor(1, waits.soonMs))
         return null
       case 'session':
@@ -198,12 +211,12 @@ export function drawingCourse(deps: DrawDeps) {
         // `money.session` ends it, and begins another.
         live.session = null
         if (draw.paid) {
-          count(live, job, code)
+          count(live, job, draw, next)
           await pause(live, waitFor(1, waits.soonMs))
         }
         return null
       case 'room':
-        count(live, job, code)
+        count(live, job, draw, next, true)
         return cleared(live)
       case 'spent':
         // `money.session` finds out of whose, and waits while it cannot.
@@ -233,7 +246,7 @@ export function drawingCourse(deps: DrawDeps) {
       }
       const job = nextJob(store, store.drawing(live.id)!)
       if (job === null) return { kind: 'done' }
-      const draw: Draw = { over: false, paid: false, keeping: [] }
+      const draw: Draw = { over: false, paid: false, moved: new Set(), keeping: [] }
       let none: NoMoney | null = null
       let next: Next | null = null
       try {

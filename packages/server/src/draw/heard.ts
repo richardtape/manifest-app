@@ -26,6 +26,8 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
     planVersion: number | null,
     wish: Wish | null,
   ) {
+    /** The designs that were looked at in this `draw`. */
+    const looked = new Set<string>()
     const counts = () => !draw.over && !live.isAnew && !isOver(live)
     /** Packed first, which takes a while: in that time it may have been stopped, or begun again. Told once it is kept. */
     async function keep(design: Drawn) {
@@ -80,6 +82,19 @@ export function drawingHeard(deps: DrawDeps, { isGone, isOver, atWork, told }: H
         for (const { id, ready, of } of news) live.written.set(id, { ready, of })
         // Once for all of them: it is a whole frame to the page.
         changed(live.id)
+      },
+      sign(id, sign) {
+        if (!counts()) return
+        const last = live.signs.get(id)
+        const isAnother = last !== undefined && sign !== null && sign !== last
+        if (looked.has(id)) return void (isAnother && draw.moved.add(id))
+        looked.add(id)
+        live.signs.set(id, sign)
+        // The last asking ended before anybody could look; but the room stands, and so does what was done in it.
+        if (isAnother) change(live.id, ({ goes }) => void delete goes[id])
+      },
+      stuck(many) {
+        if (counts()) change(live.id, (drawing) => void (drawing.stuck += many))
       },
       drawn: (design) => void keeps(keep(design)),
       lost(id, why) {

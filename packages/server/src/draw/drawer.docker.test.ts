@@ -97,11 +97,14 @@ const told = {
   ideas: null as Ideas | null,
   sessions: {} as Record<string, string>,
   ...{ drawn: [] as Drawn[], lost: [] as string[], heard: 0, stop: false },
+  ...{ stuck: 0, signs: [] as (string | null)[] },
 }
 const on: DrawEvents = {
   ideas: (ideas) => void (told.ideas = ideas),
   session: (id, session) => void (told.sessions[id] = session),
   written: () => undefined,
+  sign: (_id, sign) => void told.signs.push(sign),
+  stuck: (many) => void (told.stuck += many),
   drawn: (design) => void told.drawn.push(design),
   lost: (id, why) => void told.lost.push(`${id}: ${why}`),
   heard: () => void (told.heard += 1),
@@ -303,8 +306,13 @@ describe('a command that holds a design up', () => {
       return { run: 'sleep 604' }
     }
     const left = { ...fresh(), done: ['two', 'three'] }
+    told.signs.length = told.stuck = 0
     expect(await looker.draw(left, on), log.join('\n')).toBe('done')
     expect(stuck).toBe(2)
+    // The third ends that pi with it, and is counted too.
+    expect(told.stuck).toBe(3)
+    // Nothing there; nothing after the pi that was stuck; and then the design.
+    expect(told.signs).toEqual([null, null, expect.stringMatching(/^[0-9a-f]{64}$/)])
     expect(told.lost).toEqual([])
     expect(told.drawn.map(({ id }) => id)).toEqual(['one'])
   }, 120_000)

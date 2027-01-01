@@ -255,7 +255,8 @@ describe('a room left behind by a restart', () => {
       ...{ agentSessions: {}, caps: {}, redraws: 0, begunAgain: false },
       ...{ planVersion: null, chosen: null, planChanged: false, readyMade: false },
       times: { asked: 't', first: null, last: null },
-      ...{ wishes: [], goes: {}, lost: {}, failure: null, hasRoom: true },
+      ...{ wishes: [], goes: {}, lost: {}, stuck: 0, failure: null },
+      hasRoom: true,
     })
     return s
   }

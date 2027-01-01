@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { JOB, WORKSPACE, type Place, type PlaceFor } from '../builders/index.js'
+import { WORKSPACE, type Place, type PlaceFor } from '../builders/index.js'
 import type { ModelHeard } from '../builders/builder.js'
 import { RoomWait, type Rooms } from '../builders/rooms.js'
 import { ModelError } from '../model/client.js'
@@ -18,8 +18,8 @@ import {
 } from './ideas.js'
 import { drawKit } from './kit.js'
 import { looking, type PagesThere } from './looking.js'
-import { madeOf, PRINTED_MOST } from './made.js'
 import { programsIn } from './programs.js'
+import { wholeIn, type ToDraw, type Whole } from './whole.js'
 
 /** A design, whole. Each keeps what it is and its own pages, for a redraw may have others. */
 export interface Drawn {
@@ -55,6 +55,13 @@ export interface DrawEvents {
   session(id: string, session: string): void
   /** How far each design being drawn is: now and then, and maybe never. */
   written(pages: PagesThere[]): void
+  /**
+   * What there is of a design in its room: a short word of a stranger's, another once any of its files is another; null
+   * when there is nothing. Told as the design is asked for, and after each pi that was at it.
+   */
+  sign(id: string, sign: string | null): void
+  /** So many more commands of pi's were stuck, and were ended in there. */
+  stuck(many: number): void
   drawn(design: Drawn): void
   /** In words of ours, for our records. */
   lost(id: string, why: string): void
@@ -152,10 +159,12 @@ async function drawing(
 
   const programs = programsIn(place, work, during)
   const room = inRoom(place, programs, timing)
+  const whole = wholeIn(programs, during, timing.stepMs)
   const pi = asking({
     ...{ place, work, model, programs, during, timing },
     system: kit.system,
     heard: (answer) => orHalt(() => tell(() => on.heard(answer))),
+    stuck: (many) => tell(() => on.stuck(many)),
   })
 
   const looks = looking({
@@ -239,54 +248,22 @@ async function drawing(
   for (const [id, session] of Object.entries(orders.sessions))
     if (isSession(session)) claim(id, session)
 
-  interface ToDraw {
-    id: string
-    prompt: string
-    /** Whether it begins with a copy of the conversation that had the ideas. */
-    forks: boolean
-    /** What it is, and its pages; or what it lacks before we can say. */
-    is(): Promise<Pick<Drawn, 'design' | 'is'> | { lacks: string }>
-    /** The design that it is drawn from: one with all of its pages, as they were, is no new one. */
-    from?: Drawn
-  }
-
-  /** The design, when all of it is there; else what is missing, for pi, and the same for our records. */
-  async function whole(
-    draw: ToDraw,
-  ): Promise<{ design: Drawn } | { lacks: string[]; why: string }> {
-    const its = await draw.is()
-    if ('lacks' in its) return { lacks: [its.lacks], why: 'it did not say what it is' }
-    const { code, lines } = await programs.ran(
-      ['node', `${JOB}/read-out.mjs`, `${WORKSPACE}/${draw.id}`],
-      PRINTED_MOST,
-      timing.stepMs,
-    )
-    // 3: all but what it had no room for, or could not read.
-    const made = await during(madeOf(code === 0 || code === 3 ? lines : [], its.is))
-    const { pages, files, lacks } = made
-    if (pages.length > 0 && isDeepStrictEqual(pages, draw.from?.pages))
-      return {
-        lacks: [
-          `nothing has changed: every frozen page is the same as in ${WORKSPACE}/${draw.from!.id}. Make the change they ask for, and freeze the pages again`,
-          ...lacks,
-        ],
-        why: 'it was the same as the one that it was drawn from,',
-      }
-    if (lacks.length === 0) return { design: { id: draw.id, ...its, pages, files } }
-    const all = 2 * its.is.length
-    return { lacks, why: `${all - pages.length} of its ${all} pages were not there` }
-  }
-
   /** One design, until it is `drawn` or `lost`. Each pi has gone before the next of the same conversation begins. */
   async function one(draw: ToDraw): Promise<void> {
     const { id, prompt, forks } = draw
     const isThere = (session: string | undefined, all: Set<string>): session is string =>
       session !== undefined && all.has(session)
+    /** Before it is asked for, and after each of its pis: whether it gets on is for whoever asked to say. */
+    async function signed() {
+      const sign = await room.sign(id)
+      if (sign !== undefined) tell(() => on.sign(id, sign))
+    }
+    await signed()
     let all = await room.conversations()
     let goneOn = 0
     const unbegun = unbegunOnes(shortly)
     let last: Ended | null = null
-    let is: Awaited<ReturnType<typeof whole>> | null = null
+    let is: Whole | null = null
     // It may have been whole already when we were cut off.
     if (isThere(sessions.get(id), all)) is = await whole(draw)
     for (;;) {
@@ -316,6 +293,7 @@ async function drawing(
           if (sessions.get(id) !== its && claim(id, its)) tell(() => on.session(id, its))
         },
       )
+      await signed()
       is = await whole(draw)
       if ('design' in is) continue
       if (last.error !== null) throw last.error

@@ -55,6 +55,8 @@ export interface Drawing {
   goes: Record<string, number>
   /** The designs that will not come, each with why, in our words: for our records, and never the page's. */
   lost: Record<string, string>
+  /** How many commands were stuck in its rooms and ended there, as the rooms said: for our records. */
+  stuck: number
   /** Why it is `failed`. `allowance`: of a spent month, whose it is and when it comes back. */
   failure: { code: string; reference: string; allowance: Allowance | null } | null
   /** There may be a room of it on the platform. */
@@ -155,7 +157,7 @@ interface DrawingRow {
   last_at: string | null
 }
 type Money = Pick<Drawing, 'agentSessions' | 'caps'>
-type Rest = Pick<Drawing, 'wishes' | 'goes' | 'lost' | 'failure'>
+type Rest = Pick<Drawing, 'wishes' | 'goes' | 'lost' | 'stuck' | 'failure'>
 
 const drawingOf = (row: DrawingRow): Drawing => ({
   conversationId: row.conversation_id,
@@ -170,7 +172,8 @@ const drawingOf = (row: DrawingRow): Drawing => ({
   chosen: row.chosen,
   times: { asked: row.asked_at, first: row.first_at, last: row.last_at },
   planChanged: row.plan_changed === 1,
-  ...(JSON.parse(row.rest) as Rest),
+  // None was counted in one from before they were.
+  ...{ stuck: 0, ...(JSON.parse(row.rest) as Omit<Rest, 'stuck'> & Partial<Rest>) },
   hasRoom: row.has_room === 1,
   readyMade: row.ready_made === 1,
 })
@@ -214,7 +217,7 @@ export function drawingStatements(
     },
 
     keepDrawing(drawing) {
-      const { agentSessions, caps, wishes, goes, lost, failure, times } = drawing
+      const { agentSessions, caps, wishes, goes, lost, stuck, failure, times } = drawing
       db.prepare(
         `insert or replace into drawings
            (conversation_id, work, status, ideas, sessions, money, redraws, begun_again, plan_version, chosen,
@@ -234,7 +237,7 @@ export function drawingStatements(
         drawing.planChanged ? 1 : 0,
         drawing.hasRoom ? 1 : 0,
         drawing.readyMade ? 1 : 0,
-        JSON.stringify({ wishes, goes, lost, failure } satisfies Rest),
+        JSON.stringify({ wishes, goes, lost, stuck, failure } satisfies Rest),
         times.asked,
         times.first,
         times.last,

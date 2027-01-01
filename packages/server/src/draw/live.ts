@@ -8,6 +8,8 @@ export interface Draw {
   over: boolean
   /** A model began to answer in it, so it is paid for. */
   paid: boolean
+  /** The designs that have got on in it: something of each is another in the room than when it was asked for. */
+  moved: Set<string>
   /** Its designs that are being packed, and then kept: it is not over before they are. */
   keeping: Promise<void>[]
 }
@@ -37,6 +39,8 @@ export interface Live {
   from: { wish: string; designs: NonNullable<DrawOrders['from']>['designs'] } | null
   /** How many pages of each design there are in its room, as last told: for the page alone, and in no table. */
   written: Map<string, { ready: number; of: number }>
+  /** What stood of each design in its room as it was last asked for: a stranger's word, compared and nothing else. */
+  signs: Map<string, string | null>
   /** They stopped it. Nothing more is drawn, and its room goes. */
   stopped: boolean
   /** Our server stops: it is left as it is, for the next start to find. */

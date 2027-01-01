@@ -338,12 +338,16 @@ export async function drawingRoom(
   /** What we were told, in order, each in a few words; and the designs that came. */
   const told: string[] = []
   const drawn: Drawn[] = []
+  /** What was said of each design's files, in order. */
+  const signs: Record<string, (string | null)[]> = {}
   const wants = { stop: false }
   const on: DrawEvents = {
     ideas: () => void told.push('ideas'),
     session: (id, its) => void told.push(`session ${id} ${its}`),
     written: (pages) =>
       told.push(...pages.map(({ id, ready, of }) => `written ${id} ${ready}/${of}`)),
+    sign: (id, sign) => void (signs[id] ??= []).push(sign),
+    stuck: (many) => void told.push(`stuck ${many}`),
     drawn(design) {
       drawn.push(design)
       told.push(`drawn ${design.id}`)
@@ -360,7 +364,7 @@ export async function drawingRoom(
   })
   return {
     ...{ did, root, pis, alive, seen, ends, silent },
-    ...{ commands, told, drawn, wants, on, orders, log },
+    ...{ commands, told, drawn, signs, wants, on, orders, log },
     drawer,
     draw: (over: Partial<DrawOrders> = {}, events: Partial<DrawEvents> = {}) =>
       drawer.draw(orders(over), { ...on, ...events }),

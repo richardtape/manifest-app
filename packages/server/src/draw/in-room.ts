@@ -39,6 +39,9 @@ export function filesFor({ brief, from }: DrawOrders): { path: string; bytes: Bu
   ]
 }
 
+/** As signs.mjs says it: the word of ours for a design's files, or that there are none. */
+const SIGN = /^(?:"([0-9a-f]{64})"|null)$/
+
 /** What INSTALL ends with for that, and for nothing else. */
 const NO_SUCH_VERSION = 5
 /**
@@ -129,6 +132,14 @@ export function inRoom(
     async unfreeze(ids: string[]): Promise<void> {
       const folders = ids.map((id) => `${WORKSPACE}/${id}`)
       await sh(UNFREEZES, folders, 64 * 1024)
+    },
+
+    /** What there is of a design, as a word to compare; null when there is nothing, and undefined when that cannot be said. */
+    async sign(id: string): Promise<string | null | undefined> {
+      const command = ['node', `${JOB}/signs.mjs`, WORKSPACE, id]
+      const { code, lines } = await programs.ran(command, 1000, stepMs)
+      const its = code === 0 && lines.length === 1 ? SIGN.exec(lines[0]!) : null
+      return its === null ? undefined : (its[1] ?? null)
     },
 
     /** A file of pi's in the workspace; null when it is not there, or cannot be read. */

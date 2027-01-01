@@ -1,11 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { signOf, watched } from './kit/moves.mjs'
+import { signOf, watched, wordOf } from './kit/moves.mjs'
 
 /** THE TWO PROGRAMS OF THE KIT THAT pi RUNS IN AND RUNS ITS COMMANDS BY. With real pi: drawer.docker.test.ts. */
 const PI = fileURLToPath(new URL('./kit/pi.mjs', import.meta.url))
@@ -83,6 +90,28 @@ describe('pi.mjs', () => {
     expect(none.status).toBe(127)
   })
 
+  /** As bash.mjs counts one, in pi. */
+  const STUCK = "require('node:fs').appendFileSync(process.env.MFA_STUCK, '.');"
+  const ENDED = line({ type: 'tool_execution_end', toolCallId: 'c', toolName: 'bash' })
+  const many = (n: number) => line({ type: 'stuck', many: n })
+
+  it('how many commands were stuck is said as each ends, in all, and only when there are more', () => {
+    const print = `process.stdout.write(${JSON.stringify(ENDED)});`
+    // A moment between, so that each is read by itself.
+    const then = (script: string, ms: number) => `setTimeout(() => { ${script} }, ${ms});`
+    const { stdout } = ran(
+      print + then(STUCK + print, 300) + then(print, 600) + then(STUCK + print, 900),
+    )
+    expect(stdout).toBe(ENDED + ENDED + many(1) + ENDED + ENDED + many(2))
+  })
+
+  it('the last of them too, when pi gives up with it, on a line of its own', () => {
+    const { stdout, status } = ran(
+      `process.stdout.write('half', () => { ${STUCK}${STUCK} process.exit(75) })`,
+    )
+    expect([stdout, status]).toEqual([`half\n${many(2)}`, 75])
+  })
+
   it('it ends with pi, though something that pi left holds its output open', () => {
     const from = performance.now()
     const { stdout, status } = ran(
@@ -144,12 +173,40 @@ describe('whether a command moves its design on', () => {
     expect(isSign(() => put('ideas.json', '{"a":1}'), 'ideas')).toBe(true)
   })
 
+  it('the word of its own files is another only as what is in them is, and not as they are written anew', () => {
+    const word = () => wordOf('one', root)
+    expect(word()).toBeNull()
+    put('one/notes.txt')
+    expect(word()).toBeNull()
+    put('one/front.html')
+    const first = word()
+    expect(first).toMatch(/^[0-9a-f]{64}$/)
+    put('one/front.html')
+    utimesSync(join(root, 'one/front.html'), 1, 1)
+    put('node_modules/a/index.js')
+    put('two/front.html')
+    expect(word()).toBe(first)
+    put('one/front.html', 'y')
+    expect(word()).not.toBe(first)
+  })
+
+  it('a file too large to read counts by its size; and no link is followed for it', () => {
+    put('two/front.html')
+    symlinkSync(join(root, 'two'), join(root, 'one'))
+    expect(wordOf('one', root)).toBeNull()
+    put('three/a.png', 'x'.repeat(3 * 1024 * 1024))
+    const first = wordOf('three', root)
+    put('three/a.png', 'x'.repeat(3 * 1024 * 1024 + 1))
+    expect(wordOf('three', root)).not.toBe(first)
+  })
+
   const LOOK = 60
   /** As pi runs one: it prints each `tick`, does `does` then, and ends after `ms`, or when it is told to. */
   const run = async (
     { ms = 60_000, prints = false, does = () => undefined as unknown, goes = true },
     its = watched,
     gaveUp = vi.fn(),
+    stuck = vi.fn(),
   ) => {
     const out: string[] = []
     let isOver = false
@@ -171,17 +228,18 @@ describe('whether a command moves its design on', () => {
           if (goes) over(() => failed(new Error('aborted')))
         })
       })
-    const limits = { every: LOOK, most: 3, sign: () => signOf('one', root), gaveUp }
+    const limits = { every: LOOK, most: 3, sign: () => signOf('one', root) }
     const onData = (data: Buffer) => void out.push(data.toString())
-    const how = await its(exec, limits)('x', '/', { onData })
-    return { ...how, out: out.join(''), isOver, gaveUp }
+    const how = await its(exec, { ...limits, gaveUp, stuck })('x', '/', { onData })
+    return { ...how, out: out.join(''), isOver, gaveUp, stuck }
   }
   let count = 0
   const writes = (path: string) => () => put(path, 'x'.repeat((count += 1)))
 
   it('a server that prints without end is ended, and its result says why and what to do', async () => {
-    const { exitCode, out, isOver } = await run({ prints: true })
+    const { exitCode, out, isOver, stuck } = await run({ prints: true })
     expect([exitCode, isOver]).toEqual([124, true])
+    expect(stuck).toHaveBeenCalledOnce()
     expect(out).toMatch(
       /GET \/\n[^]*\[We ended this command: .*nothing of the design changed/,
     )
@@ -204,7 +262,9 @@ describe('whether a command moves its design on', () => {
   })
 
   it('one that ends by itself in time is as it was', async () => {
-    expect(await run({ ms: 20 })).toMatchObject({ exitCode: 3, out: '' })
+    const { stuck, ...its } = await run({ ms: 20 })
+    expect(its).toMatchObject({ exitCode: 3, out: '' })
+    expect(stuck).not.toHaveBeenCalled()
   })
 
   it('three in a row with nothing changed between them are given up, and no fewer', async () => {
@@ -213,6 +273,7 @@ describe('whether a command moves its design on', () => {
     let inner: (...all: unknown[]) => Promise<{ exitCode: number }>
     const one = watched((...all: unknown[]) => inner(...all), {
       ...{ every: LOOK, most: 3, sign: () => signOf('one', root), gaveUp },
+      stuck: () => undefined,
     })
     const same = ((exec: typeof inner) => {
       inner = exec

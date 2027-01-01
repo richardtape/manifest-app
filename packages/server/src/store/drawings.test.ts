@@ -34,8 +34,7 @@ const drawing = (conversationId: string, over: Partial<Drawing> = {}): Drawing =
   ...{ chosen: 'one', planChanged: true, goes: { two: 2 }, hasRoom: true },
   times: { asked: '2026-12-31T00:00:00.000Z', first: null, last: null },
   wishes: [{ id: 'redraw-1', from: 'one', words: 'bigger' }],
-  lost: { three: 'it was not there' },
-  failure: null,
+  ...{ lost: { three: 'it was not there' }, stuck: 3, failure: null },
   readyMade: false,
   ...over,
 })
@@ -64,6 +63,13 @@ const design = (id: string, html = '<p>é — 器\u2028</p>\r\n\0'): Drawn => ({
 const OF_NOBODY = { from: null, words: null, planVersion: null }
 
 describe('a drawing and its mock-ups', () => {
+  it('one kept before the stuck commands were counted has none', () => {
+    const { store, file, id } = fresh()
+    store.keepDrawing(drawing(id))
+    execOn(file, "update drawings set rest = json_remove(rest, '$.stuck')")
+    expect(store.drawing(id)).toEqual(drawing(id, { stuck: 0 }))
+  })
+
   it('is kept whole, and read back as it was; a second keeping takes the first one’s place', () => {
     const { store, id } = fresh()
     expect(store.drawing(id)).toBeUndefined()

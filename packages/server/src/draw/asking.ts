@@ -40,6 +40,8 @@ const PIECE = '{"type":"message_update"'
 const LOOKS_FOR_A_LINE = 4
 const SAID_MOST = 2000
 
+/** More commands than one pi can have had ended in there, at some minutes each, are a stranger's. */
+const MANY_STUCK = 1000
 /** Past so many tools at once, more are a stranger's. */
 const MANY_TOOLS = 100
 /** An id of pi's, which is kept: so never a long one. */
@@ -105,6 +107,7 @@ export function asking({
   programs,
   during,
   heard,
+  stuck,
   timing: { lookMs, quietMs, stuckMs },
 }: {
   place: Place
@@ -114,6 +117,8 @@ export function asking({
   programs: Programs
   during<T>(what: Promise<T>): Promise<T>
   heard(answer: ModelHeard): void
+  /** So many more commands were stuck, by pi.mjs's own line of it. */
+  stuck(many: number): void
   timing: AskTiming
 }) {
   /** Null once a conversation has taken it for its own. */
@@ -159,6 +164,7 @@ export function asking({
       let end: End | null = null
       let sign = false
       let hasBegun = false
+      let stuckBefore = 0
       /** Those under way, and whether each is a command. */
       const tools = new Map<string, boolean>()
       const pipe = programs.start([
@@ -182,6 +188,7 @@ export function asking({
         if (type === 'tool_execution_end' && isId(id)) tools.delete(id)
         // None runs over that: the line of its end was lost.
         if (type === 'turn_start') tools.clear()
+        if (type === 'stuck') ended(event['many'])
         if (type !== 'message_end' || !isFields(message)) return
         if (message['role'] === 'user' && header !== null) {
           hasBegun = true
@@ -196,6 +203,13 @@ export function asking({
           }
         }
         since = failed.length
+      }
+      /** All of this pi's until now. */
+      function ended(many: unknown) {
+        if (typeof many !== 'number' || !Number.isInteger(many)) return
+        if (many <= stuckBefore || many > MANY_STUCK) return
+        stuck(many - stuckBefore)
+        stuckBefore = many
       }
       async function lines() {
         for await (const line of pipe.lines) {

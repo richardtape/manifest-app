@@ -418,6 +418,21 @@ describe('a restart of our server', () => {
     expect(s.drawn()).toEqual([...THREE, 'redraw-1'])
   })
 
+  it('after a week, when its room is gone: what was drawn stands, and the rest is drawn in another from the ideas we kept', async () => {
+    const before = drawingSetUp({ script: some('one') })
+    before.start()
+    await vi.waitFor(() => expect(before.drawn()).toEqual(['one']))
+    const s = await restarted(before)
+    // The platform clears a room that nobody has asked for in 7 days.
+    before.platform.kept.clear()
+    s.drawings.resume(s.conversation(), 'mft_test_x_another')
+    await s.over()
+    expect([s.status(), s.drawn()]).toEqual(['done', THREE])
+    expect(s.draws).toHaveLength(1)
+    expect(s.draws[0]).toMatchObject({ ideas: IDEAS, done: ['one'] })
+    expect(before.platform.kept.size).toBe(0)
+  })
+
   it('a redraw that was asked for is drawn after it', async () => {
     const before = drawingSetUp()
     before.start()

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { Place } from '../builders/index.js'
 import { cleanPage } from './clean.js'
 import type { Drawn } from './drawer.js'
+import { inRoom } from './in-room.js'
+import type { Programs } from './programs.js'
 import {
   designOf,
   draws,
@@ -151,6 +154,60 @@ describe('what holds it up', () => {
       { quietMs: 200, stuckMs: 60_000 },
     )
     await expect(room.draw()).rejects.toMatchObject({ code: 'MODEL_STALLED' })
+  })
+})
+
+describe('whether it gets on', () => {
+  const WORD = /^[0-9a-f]{64}$/
+
+  it('what there is of each is told as it is asked for and after each pi, also of one whose model went away', async () => {
+    const room = await drawingRoom((pi) => {
+      if (pi.design === 'two') {
+        pi.write('/workspace/two/front.html', 'begun')
+        return { error: '503: away' }
+      }
+      if (pi.design !== 'one') return draws(pi)
+      if (pi.again === 1) pi.write('/workspace/one/front.html', 'begun')
+      if (pi.again < 3) return { stop: 'length' }
+      return draws(pi)
+    })
+    await expect(room.draw()).rejects.toMatchObject({ code: 'MODEL_UNREACHABLE' })
+    const [none, still, begun, same, whole] = room.signs['one']!
+    expect([none, still]).toEqual([null, null])
+    expect(begun).toMatch(WORD)
+    expect(same).toBe(begun)
+    expect(whole).toMatch(WORD)
+    expect(whole).not.toBe(begun)
+    expect(room.signs['two']).toEqual([null, expect.stringMatching(WORD)])
+  })
+
+  it.each([
+    ['its word', 0, ['"' + 'a'.repeat(64) + '"'], 'a'.repeat(64)],
+    ['that there is nothing', 0, ['null'], null],
+    ['words of a stranger’s', 0, ['"a word of a stranger’s"'], undefined],
+    ['more than that', 0, [`"${'a'.repeat(64)}"`, 'and more'], undefined],
+    ['a number', 0, ['7'], undefined],
+    ['nothing at all', 0, [], undefined],
+    ['it, and that it failed', 1, ['null'], undefined],
+  ])('a room that says %s', async (_, code, lines, is) => {
+    const programs = { ran: async () => ({ code, lines }) } as unknown as Programs
+    const room = inRoom({} as Place, programs, { stepMs: 1, installMs: 1 })
+    expect(await room.sign('one')).toBe(is)
+  })
+
+  it('the commands that were stuck are told as they come, each once; and what is no number of ours is not', async () => {
+    const room = await drawingRoom((pi) => {
+      if (pi.design !== 'one') return draws(pi)
+      for (const many of [1, 3, 3, 2, 0.5, -1, '9', null, 1e9, 4])
+        pi.say({ type: 'stuck', many })
+      if (pi.again === 0) return { stop: 'length' }
+      return draws(pi)
+    })
+    await room.draw()
+    expect(room.told.filter((one) => one.startsWith('stuck'))).toEqual([
+      ...['stuck 1', 'stuck 2', 'stuck 1'],
+      ...['stuck 1', 'stuck 2', 'stuck 1'],
+    ])
   })
 })
 

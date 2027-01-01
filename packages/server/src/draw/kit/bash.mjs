@@ -4,6 +4,7 @@ import {
   createBashToolDefinition,
   createLocalBashOperations,
 } from '@earendil-works/pi-coding-agent'
+import { appendFileSync } from 'node:fs'
 import { signOf, watched } from './moves.mjs'
 
 /** So many in a row with nothing changed between them, and pi will not get out of it by itself. */
@@ -12,12 +13,20 @@ const MOST = 3
 const STUCK = 75
 
 export default function (pi) {
-  const { MFA_DESIGN, MFA_LOOKS_MS } = process.env
+  const { MFA_DESIGN, MFA_LOOKS_MS, MFA_STUCK } = process.env
   const { exec } = createLocalBashOperations()
   const its = watched(exec, {
     every: Number(MFA_LOOKS_MS),
     most: MOST,
     sign: () => signOf(MFA_DESIGN),
+    stuck() {
+      try {
+        // One letter for each: pi.mjs reads how long it is.
+        appendFileSync(MFA_STUCK, '.')
+      } catch {
+        // It is for our records alone, and stands in nobody's way.
+      }
+    },
     gaveUp: () => process.exit(STUCK),
   })
   pi.registerTool(createBashToolDefinition(process.cwd(), { operations: { exec: its } }))

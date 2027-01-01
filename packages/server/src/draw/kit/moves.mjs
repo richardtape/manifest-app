@@ -18,30 +18,66 @@ const MOST = 20_000
 /** What an end may take, before pi goes on without it: something of the command's may have got away. */
 const GONE_MS = 5_000
 
+/** A file that is read for its word. Of a larger one the size is all that counts. */
+const READ_MOST = 2 * 1024 * 1024
+const { O_NOFOLLOW, O_NONBLOCK, O_RDONLY } = fs.constants
+
+/** Each file under `whole` that is looked at, in one order. A link is neither read nor followed. */
+function look(whole, left, sees) {
+  if (left.now-- <= 0) return
+  try {
+    const its = fs.lstatSync(whole)
+    if (its.isDirectory())
+      for (const name of fs.readdirSync(whole).sort())
+        look(path.join(whole, name), left, sees)
+    else if (its.isFile()) sees(whole, its)
+  } catch {
+    // It went as we looked, or is shut.
+  }
+}
+
 /**
  * The files of the design, and what npm has installed, as one short word: another once any of them is another. By what
  * each folder says it holds, so a link is neither read nor followed. `design`: its folder, or `ideas` for ideas.json.
  */
 export function signOf(design, workspace = '/workspace') {
   const sign = createHash('sha256')
-  function look(whole, left, counts) {
-    if (left.now-- <= 0) return
-    try {
-      const its = fs.lstatSync(whole)
-      if (its.isDirectory())
-        for (const name of fs.readdirSync(whole).sort())
-          look(path.join(whole, name), left, counts)
-      else if (its.isFile() && counts(whole))
-        sign.update(`${whole}\0${its.size}\0${its.mtimeMs}\0`)
-    } catch {
-      // It went as we looked, or is shut.
-    }
-  }
+  const add = (whole, { size, mtimeMs }) => sign.update(`${whole}\0${size}\0${mtimeMs}\0`)
   const own = design === 'ideas' ? 'ideas.json' : design
-  look(path.join(workspace, own), { now: MOST }, (file) => KINDS.test(file))
+  look(path.join(workspace, own), { now: MOST }, (file, its) => {
+    if (KINDS.test(file)) add(file, its)
+  })
   // Everybody's: npm writes there for whoever asks it, and does not say for whom.
-  look(path.join(workspace, 'node_modules'), { now: MOST }, () => true)
+  look(path.join(workspace, 'node_modules'), { now: MOST }, add)
   return sign.digest('hex')
+}
+
+/**
+ * The same of the design's own files alone, and by what is in them: a page that is frozen anew and comes out as it was is
+ * no getting on. Null while there is none. Our server asks for it between two goings-on (signs.mjs).
+ */
+export function wordOf(design, workspace = '/workspace') {
+  const word = createHash('sha256')
+  let many = 0
+  const folder = path.join(workspace, design)
+  look(folder, { now: MOST }, (whole, { size }) => {
+    if (!KINDS.test(whole)) return
+    const text = size > READ_MOST ? '' : textOf(whole, size)
+    word.update(`${path.relative(folder, whole)}\0${size}\0`).update(text)
+    many += 1
+  })
+  return many === 0 ? null : word.digest('hex')
+}
+
+/** Without waiting, and never through a link: it may be another by now than it was a moment ago. */
+function textOf(whole, size) {
+  const file = fs.openSync(whole, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+  try {
+    const bytes = Buffer.alloc(size)
+    return bytes.subarray(0, fs.readSync(file, bytes, 0, size, 0))
+  } finally {
+    fs.closeSync(file)
+  }
 }
 
 const minutes = (ms) => `${Math.max(1, Math.round(ms / 60_000))} minutes`
@@ -50,9 +86,10 @@ const said = (ms) =>
 
 /**
  * pi's own way to run a command (`BashOperations.exec`), with an eye on it. All that pi sees of one that returns is as
- * it was. `every`: between two looks. `gaveUp`: when `most` in a row were stuck and nothing had changed between them.
+ * it was. `every`: between two looks. `stuck`: one was, and is ended. `gaveUp`: when `most` in a row were, and nothing had
+ * changed between them.
  */
-export function watched(exec, { every, most, sign, gaveUp }) {
+export function watched(exec, { every, most, sign, stuck, gaveUp }) {
   let row = 0
   let last = null
   return async (command, cwd, options) => {
@@ -91,6 +128,7 @@ export function watched(exec, { every, most, sign, gaveUp }) {
       clearTimeout(left)
     }
     running.catch(() => {})
+    stuck()
     row = before === last ? row + 1 : 1
     last = before
     if (row >= most) gaveUp()

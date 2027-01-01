@@ -123,6 +123,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
     const live: Live = {
       ...{ id, conversation, projectId: conversation.projectId!, token, work, hasRoom },
       ...{ session: null, begun: [], spent: null, from: null, written: new Map() },
+      signs: new Map(),
       ...{ stopped, isAnew, closing: isClosed, followed: false },
       ...{ settled: false, renewed: false, wait: null, askedAt: 0, components: null },
       ...{ wakers: new Set(), gone: promise, over: Promise.resolve() },
@@ -214,7 +215,8 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         ...{ ideas: null, sessions: {}, agentSessions: {}, caps: {}, redraws: 0 },
         ...{ begunAgain: false, planVersion: null, chosen: null, planChanged: false },
         times: { asked: deps.now().toISOString(), first: null, last: null },
-        ...{ wishes: [], goes: {}, lost: {}, failure: null, hasRoom: false },
+        ...{ wishes: [], goes: {}, lost: {}, stuck: 0, failure: null },
+        hasRoom: false,
         readyMade: given.readyMade,
       })
       if (canBegin(store, id)) goOn(conversation, token)
