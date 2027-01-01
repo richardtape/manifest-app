@@ -35,6 +35,12 @@ const agreed = (s: S, within = {}) =>
   vi.waitFor(() => expect(s.state()).toBe('agreed'), within)
 const over = (s: S) => vi.waitFor(() => expect(s.hub.busy(s.id)).toBe(false))
 const ALL = ['its room has gone', 'commit', 'round: agreed']
+/** What our trace says that the mock-ups came to. */
+const cameTo = (s: S) =>
+  s.store
+    .listTrace(s.id)
+    .map(({ entry }) => entry as { kind: string })
+    .filter(({ kind }) => kind === 'mockups')
 
 describe('choosing one', () => {
   it('while two are still drawn: the drawing stops and its room goes, the plan is saved, and then the build begins', async () => {
@@ -217,7 +223,28 @@ describe('choosing one', () => {
     letGo()
     await over(s)
     expect([s.state(), s.commits, ids(s)]).toEqual(['set-aside', [], ['one']])
+    // They had pressed it; and nothing was agreed.
+    await vi.waitFor(() => expect(cameTo(s)).toMatchObject([{ chose: null }]))
   })
+
+  it.each([
+    ['one of them', (s: S) => s.choose('two'), 'two'],
+    ['without them', (s: S) => s.skip(), 'none'],
+  ] as const)(
+    'built, %s: what they came to is in our trace, once',
+    async (_what, press, chose) => {
+      const drawn = await choosing()
+      await vi.waitFor(() => expect(drawn.row().hasRoom).toBe(false))
+      // Nothing is at work on them here, which would write it as it ends.
+      const s = setUp({ file: drawn.asItIs() })
+      await s.tie()
+      expect(cameTo(s)).toEqual([])
+      await press(s)
+      await agreed(s)
+      await vi.waitFor(() => expect(cameTo(s)).toMatchObject([{ chose, redraws: 0 }]))
+      expect(JSON.stringify(cameTo(s))).not.toMatch(/The two|Gear|gear|Blue/)
+    },
+  )
 })
 
 describe('choosing, with a change of theirs under way', { timeout: 20_000 }, () => {

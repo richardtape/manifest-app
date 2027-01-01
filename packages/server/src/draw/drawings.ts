@@ -2,6 +2,7 @@ import { Refused } from '../api/work.js'
 import { pieceOf } from '../api/piece-state.js'
 import type { Conversation, ConversationState } from '../store/db.js'
 import type { Drawing } from '../store/drawings.js'
+import { cameTo } from './came-to.js'
 import { drawingCourse } from './course.js'
 import type { DrawDeps, DrawingsDeps } from './deps.js'
 import { comingOf, leftOf, loseWish, STOPPED_BY_US } from './left.js'
@@ -61,7 +62,12 @@ export interface Drawings {
    * done is said in our log, and tried again at the next token.
    */
   clear(conversation: Conversation, token: string): void
-  /** What was under way when our server ended waits for a token. */
+  /**
+   * It may be over: they chose, or built without them, or it was set aside. Then what the mock-ups came to is put in our
+   * trace (came-to.ts), once nothing is at work on them. At any other time this does nothing, and it never throws.
+   */
+  record(conversationId: string): void
+  /** What was under way when our server ended waits for a token. What was over, and is not in our trace yet, is put there. */
   interruptedOnBoot(): void
   /** Our server ends: nothing more is asked, and the rows are left for the next start. */
   close(): Promise<void>
@@ -71,6 +77,8 @@ export interface Drawings {
 const DRAWS_IN: ReadonlySet<ConversationState> = new Set([
   ...(['making', 'planning', 'plan-ready', 'choosing'] as const),
 ])
+const isOpen = (state: ConversationState | undefined) =>
+  state !== undefined && DRAWS_IN.has(state)
 /** Where something is at it, or would be had our server not begun again. */
 const UNDER_WAY = ['drawing', 'line', 'away'] as const
 const isUnderWay = ({ status }: Drawing) => UNDER_WAY.some((one) => one === status)
@@ -100,6 +108,11 @@ export function createDrawings(given: DrawingsDeps): Drawings {
   /** Those too that another has followed already, until each has let go of its room. */
   const all = new Set<Live>()
   let isClosed = false
+  const mockups = cameTo(
+    deps,
+    (id) => lives.has(id),
+    (id) => isOpen(store.conversationById(id)?.state),
+  )
 
   function begin(
     conversation: Conversation,
@@ -147,6 +160,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       .finally(() => {
         all.delete(live)
         if (lives.get(id) === live) lives.delete(id)
+        mockups.record(id)
       })
     all.add(live)
     lives.set(id, live)
@@ -173,12 +187,7 @@ export function createDrawings(given: DrawingsDeps): Drawings {
   function open({ id }: Conversation): Drawing | null {
     const state = store.conversationById(id)?.state
     const drawing = store.drawing(id)
-    return drawing === undefined ||
-      state === undefined ||
-      !DRAWS_IN.has(state) ||
-      !isOwn(drawing)
-      ? null
-      : drawing
+    return drawing === undefined || !isOpen(state) || !isOwn(drawing) ? null : drawing
   }
 
   const drawings: Drawings = {
@@ -327,11 +336,11 @@ export function createDrawings(given: DrawingsDeps): Drawings {
       if (drawing?.hasRoom !== true || !isOwn(drawing) || lives.has(id)) return
       const state = store.conversationById(id)?.state
       const isOver =
-        ['done', 'failed', 'stopped'].includes(drawing.status) ||
-        state === undefined ||
-        !DRAWS_IN.has(state)
+        ['done', 'failed', 'stopped'].includes(drawing.status) || !isOpen(state)
       if (isOver) begin(conversation, token, { stopped: true })
     },
+
+    record: mockups.record,
 
     interruptedOnBoot() {
       for (const drawing of store.drawingsIn([...UNDER_WAY, 'waiting-for-plan'])) {
@@ -340,10 +349,10 @@ export function createDrawings(given: DrawingsDeps): Drawings {
         if (drawing.status === 'waiting-for-plan' && !canBegin(store, id)) continue
         const state = store.conversationById(id)?.state
         change(id, (its) => {
-          its.status =
-            state !== undefined && DRAWS_IN.has(state) ? 'interrupted' : 'stopped'
+          its.status = isOpen(state) ? 'interrupted' : 'stopped'
         })
       }
+      mockups.recordAll()
     },
 
     async close() {

@@ -12,7 +12,7 @@ import type { Store } from '../store/db.js'
  * WHAT HAPPENED IN A RUN, NEVER WHAT WAS SAID (F3 Decision 10; OpenAI's spans with
  * `traceIncludeSensitiveData: false`): no prompt's text, no file's content, no report. Each
  * entry is an agent's model call, a move and its guard's verdict, a platform call and what it
- * named, a wait for a room, or a change of builder.
+ * named, a wait for a room, a change of builder, or what an app's mock-ups came to.
  */
 export type TraceEntry =
   | {
@@ -62,6 +62,25 @@ export type TraceEntry =
    * `offered`: the one that it is built with.
    */
   | { kind: 'builder'; from: string; to: string; offered: string }
+  /**
+   * What the mock-ups of an app came to, once they are over (draw/came-to.ts): one row an app, under its conversation.
+   * The times are from when they were first asked for, to the first and to the last of the three; null: none came.
+   */
+  | {
+      kind: 'mockups'
+      firstMs: number | null
+      lastMs: number | null
+      /** All of it, in US dollars. A session that nobody could ever tell of counts as its whole cap. Null: not known. */
+      costUsd: number | null
+      /** By its place. `redraw`: one drawn again. `none`: they built without them. Null: set aside before they chose. */
+      chose: 'one' | 'two' | 'three' | 'redraw' | 'none' | null
+      /** How many were drawn again. */
+      redraws: number
+      /** Something that they asked for at the mock-ups changed the plan. */
+      planChanged: boolean
+      /** How many commands were stuck, and ended. */
+      stuck: number
+    }
 
 /**
  * AN ENTRY AS IT IS READ BACK (m38): a model call's row written before F5 sitting 2 has no

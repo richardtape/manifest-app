@@ -177,7 +177,7 @@ export function registerPlan(
     /** The mock-ups of an app with no list to draw from wait for its plan. */
     drawings: Pick<
       Drawings,
-      'start' | 'draws' | 'stop' | 'again' | 'mayBeginAgain' | 'redraw'
+      'start' | 'draws' | 'stop' | 'again' | 'mayBeginAgain' | 'redraw' | 'record'
     >
     /** Each builder by its name: the plan is written for whoever will build it. */
     builderNamed: (name: string) => Builder
@@ -896,6 +896,7 @@ export function registerPlan(
       // F3 Decision 11: agreed, and round 1 starts at once, on our server. A page closed
       // right after Yes still gets its build. The round holds its own claim (Task 9).
       rounds.start(work.moveTo(conversation, 'agreed'), token)
+      drawings.record(id)
       return undefined
     })
     return reply.code(202).send()

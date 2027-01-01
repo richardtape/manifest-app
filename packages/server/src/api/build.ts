@@ -87,7 +87,7 @@ export function registerBuild(
     tokens: ConversationTokens
     rounds: Rounds
     line: Line
-    drawings: Pick<Drawings, 'stop'>
+    drawings: Pick<Drawings, 'stop' | 'record'>
   },
 ): void {
   const check = guard(config)

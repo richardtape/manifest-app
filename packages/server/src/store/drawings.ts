@@ -109,6 +109,8 @@ export interface DrawingStatements {
   /** Kept whole, in place of what there was. */
   keepDrawing(drawing: Drawing): void
   drawingsIn(statuses: DrawStatus[]): Drawing[]
+  /** The conversations whose mock-ups have no row of what they came to in the trace. Mock mode's own are not among them. */
+  drawingsUntold(): string[]
   /** A design, all at once: nobody meets one with a page missing. */
   keepMockup(
     conversationId: string,
@@ -251,6 +253,17 @@ export function drawingStatements(
         )
         .all(...statuses) as unknown as DrawingRow[]
       return rows.map(drawingOf)
+    },
+
+    drawingsUntold() {
+      const rows = db
+        .prepare(
+          `select conversation_id as id from drawings where ready_made = 0 and not exists (
+             select 1 from trace where run_id = drawings.conversation_id and json_extract(entry, '$.kind') = 'mockups'
+           ) order by rowid`,
+        )
+        .all() as { id: string }[]
+      return rows.map(({ id }) => id)
     },
 
     keepMockup(conversationId, { id, design, is, pages, files }, of) {

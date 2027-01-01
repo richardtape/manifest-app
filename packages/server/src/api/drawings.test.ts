@@ -3,6 +3,7 @@ import { createMockServer, fixtures } from '@manifest/mock'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../app.js'
 import { pretendRooms } from '../build/testing/rooms.js'
+import { withMockups } from '../build/testing/chosen.js'
 import { held } from '../build/testing/fixtures.js'
 import { OURS_FOR_EVERYBODY } from '../builders/choice.js'
 import type { Config } from '../config.js'
@@ -349,6 +350,17 @@ describe('what ends it, and takes its room away', () => {
       expect(s.store.mockups(s.id)).toHaveLength(1)
     },
   )
+
+  it('and with all of them drawn: our trace says that nobody chose', async () => {
+    const s = setUp()
+    await withMockups(s.store, s.id, { chosen: null })
+    s.store.setState(s.id, 'choosing', { projectId: PROJECT.id })
+    s.takeOff()
+    expect(s.state()).toBe('set-aside')
+    expect(s.store.listTrace(s.id).map(({ entry }) => entry)).toMatchObject([
+      { kind: 'mockups', chose: null, costUsd: 0 },
+    ])
+  })
 
   it('a Stop at the mock-ups of a first app is refused, as at its plan: there is nothing to go back to', async () => {
     const s = await drawing()

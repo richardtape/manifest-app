@@ -32,7 +32,7 @@ export function endWork(
     hub: Hub
     rounds: Rounds
     line: Line
-    drawings: Pick<Drawings, 'stop'>
+    drawings: Pick<Drawings, 'stop' | 'record'>
   },
   conversation: Conversation,
   stopped: { by: string; why: 'stopped' | 'removed' },
@@ -55,6 +55,7 @@ export function endWork(
     } satisfies SetAside)
     const now = store.setState(conversation.id, 'set-aside')
     rounds.setAside(now)
+    drawings.record(now.id)
     return now
   }
   if (conversation.state === 'waiting') {

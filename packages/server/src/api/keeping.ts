@@ -91,7 +91,7 @@ export function registerKeeping(
     keeper: Keeper
     hub: Pick<Hub, 'doing'>
     rounds: Pick<Rounds, 'stop'>
-    drawings: Pick<Drawings, 'stop'>
+    drawings: Pick<Drawings, 'stop' | 'record'>
   },
 ): void {
   const check = guard(config)

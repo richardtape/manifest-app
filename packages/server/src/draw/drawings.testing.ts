@@ -4,6 +4,7 @@ import { cleanups, until } from '../build/testing/fixtures.js'
 import { RoomWait, type RoomAsk, type Rooms } from '../builders/rooms.js'
 import { createConversationTokens } from '../platform/project.js'
 import type { PlatformRooms } from '../platform/rooms.js'
+import { conversationTrace } from '../runtime/trace.js'
 import { openStore } from '../store/db.js'
 import { scratchDir } from '../store/testing.js'
 import type { DrawingWaits, DrawingsDeps } from './deps.js'
@@ -215,7 +216,10 @@ export function drawingSetUp(options: Options = {}, dir = scratch()) {
     modelOf: (_person, offered) => offered.find((one) => one === 'default-chat-large'),
     gateway: `${GATEWAY}/`,
     onModel: () => void (heard.models += 1),
-    trace: () => void (heard.traced += 1),
+    trace(conversationId, entry) {
+      heard.traced += 1
+      conversationTrace(store)(conversationId, entry)
+    },
     problem: (_conversation, code) => `REF-${heard.problems.push(code)}`,
     changed: () => void (heard.changed += 1),
     waits: { ...QUICK, ...options.waits },
