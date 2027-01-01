@@ -33,8 +33,11 @@ function flat(text: string) {
   return { words, begins, ends }
 }
 
-const ENDS_IN_WORD = /[\p{L}\p{N}]$/u
-const BEGINS_WITH_WORD = /^[\p{L}\p{N}]/u
+/** A mark is a part of its word too: in Hindi a vowel is one, and may stand at the end of half a word. */
+const ENDS_IN_WORD = /[\p{L}\p{N}\p{M}]$/u
+const BEGINS_WITH_WORD = /^[\p{L}\p{N}\p{M}]/u
+/** Of what a model copied, in characters: the box takes 500, so a longer one is no answer, and looking for it takes time. */
+const COPY_MOST = 2000
 
 /**
  * WHAT A MODEL SAYS THEY WROTE, AS THEY WROTE IT; null for anything that is not in their words, so that nothing a model made
@@ -42,6 +45,7 @@ const BEGINS_WITH_WORD = /^[\p{L}\p{N}]/u
  * whole words alone, and within one of their texts.
  */
 export function theirOwn(said: string | null, theirs: string[]): string | null {
+  if (said !== null && said.length > COPY_MOST) return null
   const copied = flat(said ?? '').words.trim()
   const texts = theirs.map((text) => ({ text, ...flat(text) }))
   // As it was copied; else without the quotes that a model puts around it; else without its last stop too.

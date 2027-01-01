@@ -99,6 +99,19 @@ describe('what they said of how it looks', () => {
     expect((await found(long, { description: `${WORDS} ${long}` })).looks).toBeNull()
   })
 
+  it('a copy far longer than the box takes is not even searched for', async () => {
+    const said = `Calm${' '.repeat(2000)}and dark`
+    expect((await found(said)).looks).toBeNull()
+    expect((await found(`Calm${' '.repeat(1900)}and dark`)).looks).toBe('Calm and dark')
+  })
+
+  it('whole words alone, also where a vowel is a mark of its own', async () => {
+    const price = `${WORDS} इसकी कीमत कम हो`
+    expect((await found('मत', { description: price })).looks).toBeNull()
+    const both = { description: `${price}, और मत भूलो` }
+    expect((await found('मत', both)).looks).toBe('मत')
+  })
+
   it('somebody who will have no mock-ups: the prompt and the form of today, and nothing found', async () => {
     const { looks, prompt } = await found('Calm and dark', { asksLooks: false })
     expect(looks).toBeNull()
