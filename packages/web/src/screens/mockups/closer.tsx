@@ -6,6 +6,7 @@ import { ChooseThis } from './choose.js'
 import { frameName, SealedFrame } from './frame.js'
 import { askOf, frontOf } from './model.js'
 import type { LookedAt } from './looked-at.js'
+import { NotLoaded } from './not-loaded.js'
 import { keyOf, usePage, type Pages, type Size } from './pages.js'
 
 const w = words.mockups
@@ -50,6 +51,7 @@ export function Closer({
   const ids = useId()
   const [label, panel, reason] = [`${ids}-label`, `${ids}-panel`, `${ids}-why`]
   const name = CLOSER_NAME
+  const itsPanel = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // What was pressed is gone with the page it stood on: the focus goes to what came.
   useEffect(() => heading.current?.focus(), [])
@@ -125,6 +127,8 @@ export function Closer({
           <div className={children ? 'closer__beside' : undefined}>
             <div
               id={panel}
+              ref={itsPanel}
+              tabIndex={-1}
               role="tabpanel"
               aria-label={page.title}
               className="closer__panel"
@@ -143,7 +147,8 @@ export function Closer({
               <div className={`closer__frame closer__frame--${at.size}`}>
                 <Page
                   key={keyOf({ design, page, size: at.size })}
-                  {...{ pages, design, page, size: at.size, label }}
+                  {...{ pages, design, page, size: at.size, label, panel }}
+                  onAgain={() => itsPanel.current?.focus()}
                 />
               </div>
             </div>
@@ -159,10 +164,30 @@ export function Closer({
 function Page({
   pages,
   label,
+  panel,
+  onAgain,
   ...of
-}: Parameters<Pages>[0] & { pages: Pages; label: string }) {
+}: Parameters<Pages>[0] & {
+  pages: Pages
+  label: string
+  panel: string
+  /** It is asked for once more, and the button that did it has gone. */
+  onAgain: () => void
+}) {
   const frame = useRef<HTMLIFrameElement>(null)
-  const html = usePage(pages, of, true)
+  const { html, again } = usePage(pages, of, true)
+  if (again !== null)
+    return (
+      <NotLoaded
+        size={of.size}
+        isSaid
+        of={panel}
+        onAgain={() => {
+          again()
+          onAgain()
+        }}
+      />
+    )
   return (
     <>
       {/*

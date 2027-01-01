@@ -350,6 +350,10 @@ export const words = {
     back: 'Back to the mock-ups',
     /** For whoever has no pointer: it is seen only as the keyboard comes to it. */
     scroll: 'Scroll this page with the arrow keys',
+    /** Rich's, 2027-01-01, with [Try again]: in the place of a page that could not be fetched. */
+    notLoaded: "This page didn't load.",
+    /** Rich's, 2027-01-01: the drawing's own button, when some are there and others are not. */
+    drawMissing: 'Draw the missing ones',
     choose: 'Choose this one',
     /** Beside the build. */
     chosen: 'The mock-up you chose',
@@ -380,6 +384,12 @@ export const words = {
         "Your plan changed in another window, so we haven't changed anything. Read it, then ask again.",
       /** What they asked could not be read, or the plan not corrected. */
       failed: "We couldn't make that change just now. Nothing is lost.",
+      /** Rich's, 2026-12-31: as another window's is under way. */
+      elsewhere:
+        "We're already working on a change from another window. Send this one when it's done.",
+      /** Rich's, 2027-01-01: under a change that waits for our models, while they may choose. */
+      mayChoose:
+        "You can choose now. We'd build what's already agreed, and you can ask for this again once it's built.",
       /** A redraw that came to nothing. */
       undrawn: "We couldn't draw that one. It doesn't count as one of your changes.",
       noMore:

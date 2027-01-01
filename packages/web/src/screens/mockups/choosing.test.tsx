@@ -256,13 +256,14 @@ describe('of two things they pressed, each answer goes to its own: a build is be
 
 describe('chosen early, and not built: the ones that were stopped may be had again', () => {
   const STOPPED: MockupsView = { ...ready('one'), status: 'stopped', coming: [] }
-  const again = () => screen.queryAllByRole('button', { name: 'Try again' })
+  const MISSING = 'Draw the missing ones'
+  const again = () => screen.queryAllByRole('button', { name: MISSING })
 
   it('after a restart: the drawing goes on by their press, and nothing is chosen by it', async () => {
     const s = stage()
     await opened(s, STOPPED, at)
     expect(again()).toHaveLength(1)
-    await press('Try again')
+    await press(MISSING)
     expect(s.calls).toEqual([['resumeMockups', 'c-1']])
     await s.state(ready('one'), at)
     expect(again()).toEqual([])
@@ -277,8 +278,9 @@ describe('chosen early, and not built: the ones that were stopped may be had aga
     expect(again()).toEqual([])
     await agreeing(s, 'halted')
     await s.say({ kind: 'refusal', code: 'SOURCE_CONFLICT', reference: 'AAAA-0001' })
-    expect(again().map((one) => alert()!.contains(one))).toEqual([true, false])
-    await pressOf('Try again', 1)
+    expect(again().map((one) => alert()!.contains(one))).toEqual([false])
+    expect(within(alert()!).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    await press(MISSING)
     expect([s.called('resumeMockups').length, sent(s).length]).toEqual([1, 1])
   })
 

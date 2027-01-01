@@ -83,6 +83,8 @@ export function MockupsScreen({
 }) {
   const [pressed, setPressed] = useState(false)
   const [notice, setNotice] = useState<Notice>()
+  /** How often what they agreed to was not saved. */
+  const [unsaved, setUnsaved] = useState(0)
   const pages = usePages(ours, conversation.id, expire)
   /** The one looked at closely. Null: side by side. */
   const { at, open, look, back } = useLookedAt(conversation.id)
@@ -144,6 +146,7 @@ export function MockupsScreen({
     if (yes !== null && isSave && renewal.may(refusal.code)) return void send(yes, true)
     asked.current = null
     setPressed(false)
+    setUnsaved((n) => n + 1)
     setNotice(
       refusal.code === 'PLAN_TOO_LONG'
         ? { words: words.plan.tooLong, reference: null }
@@ -193,6 +196,7 @@ export function MockupsScreen({
           words: yes.design === null ? words.plan.changedElsewhere : w.changedElsewhere,
           reference: null,
         })
+      setUnsaved((n) => n + 1)
       setNotice({
         words: words.plan.couldntSave,
         reference: reportProblem({
@@ -204,14 +208,20 @@ export function MockupsScreen({
     }
   }
 
-  const gaveUp = goingOn.gaveUp !== null
-  const standing = standingOf(mockups, gaveUp)
+  /** It goes on once its own person's page is open, and no colleague's can do that: till then nothing is drawn. */
+  const isLeft = theirs !== null && mockups?.status === 'interrupted'
+  const gaveUp = goingOn.gaveUp !== null || isLeft
+  const standing = standingOf(mockups, goingOn.gaveUp !== null)
   const canPress = theirs === null && !saving
+  const isNoneYet = isLeft && mockups.designs.length === 0
   /** More are to come. */
   const isEarly = mockups !== null && isDrawnOn(mockups, gaveUp)
-  /** One [Try again] at a time: while the save has its own, the drawing's waits. */
+  /**
+   * One [Try again] at a time, where none could be drawn: the save has it first, and the drawing once that has failed
+   * again. The save's is [Build it without them] then, which stands there too.
+   */
   const isNoticeAgain =
-    notice?.again !== undefined || changing.notice?.button === 'tryAgain'
+    notice?.again !== undefined && !(standing === 'failed' && unsaved > 1)
   /** Nobody says yes to a plan that is being corrected. A change that waits for our models holds nobody. */
   const isOff = pressed || changing.isAtWork || isTooLong
   /** From their press: what they pressed is off then, and goes, so the keyboard is taken to where it is said. */
@@ -266,7 +276,7 @@ export function MockupsScreen({
             {notice.reference === null ? null : (
               <SupportReference reference={notice.reference} />
             )}
-            {notice.again === undefined ? null : (
+            {notice.again === undefined || !isNoticeAgain ? null : (
               <div className="describe__actions">
                 <Button
                   kind="secondary"
@@ -280,7 +290,7 @@ export function MockupsScreen({
           </Card>
         </div>
       )}
-      {standing === 'some' && mockups !== null ? (
+      {standing === 'some' && mockups !== null && !isNoneYet ? (
         <>
           <HowFar {...{ mockups, gaveUp, isInBox }} />
           <PagesSaid {...{ mockups, isCloser }} isDrawn={isEarly} />
@@ -309,6 +319,8 @@ export function MockupsScreen({
         >
           {toChange}
         </Closer>
+      ) : isNoneYet ? (
+        <h2 className="moment">{w.noneTitle}</h2>
       ) : standing === 'some' && mockups !== null ? (
         <>
           <div className="mockups__lead">
@@ -354,9 +366,8 @@ export function MockupsScreen({
       ) : canPress && !isCloser ? (
         <div className="plan__actions">
           {/* After a save that failed too, whose own stands above: there is no other way to those that were stopped. */}
-          {(standing === 'some' && gaveUp && !isNoticeAgain) ||
-          (mockups !== null && mockups.designs.length > 0 && isCutShort(mockups)) ? (
-            <Again kind="secondary" goingOn={goingOn} disabled={pressed} />
+          {standing === 'some' && mockups !== null && (gaveUp || isCutShort(mockups)) ? (
+            <Again kind="secondary" isSomeThere goingOn={goingOn} disabled={pressed} />
           ) : null}
           {/* Once there is one, choosing it is the way on. */}
           {mockups !== null && mockups.designs.length > 0 ? null : (

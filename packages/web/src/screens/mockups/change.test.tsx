@@ -47,6 +47,8 @@ const CHOOSE = 'Choose this one'
 const COULDNT = "We couldn't make that change just now. Nothing is lost."
 const CHANGED_ELSEWHERE =
   "Your plan changed in another window, so we haven't changed anything. Read it, then ask again."
+const ELSEWHERE =
+  "We're already working on a change from another window. Send this one when it's done."
 const UNDRAWN = "We couldn't draw that one. It doesn't count as one of your changes."
 const DETAILS = "We've changed the details of your plan."
 const AGAIN = 'Drawing it with your change'
@@ -220,16 +222,20 @@ describe('as we are at it', () => {
     expect([has(READING), chooses()[0]]).toMatchObject([true, { disabled: true }])
   })
 
-  it('pressed in two windows: the second shows how far the first one’s is, and keeps its own words', async () => {
+  it('pressed in two windows: the second shows how far the first one’s is, and keeps its own words (wrong.test.tsx: what it is told)', async () => {
     const s = stage({ changeMockup: () => new OurRefusal('CONVERSATION_BUSY', 409) })
     await opened(s, ALL, at)
     await type('Bigger')
     await press(CHANGE)
-    const its = () => [box().value, screen.queryByRole('alert'), status().textContent]
-    expect(its()).toEqual(['Bigger', null, ''])
+    const its = () => [
+      box().value,
+      screen.queryByRole('alert')?.textContent ?? null,
+      status().textContent,
+    ]
+    expect(its()).toEqual(['Bigger', ELSEWHERE, ''])
     await step(s, 'sorting', 'now')
     await s.state({ ...ALL, change: change() }, at)
-    expect(its()).toEqual(['Bigger', null, READING])
+    expect(its()).toEqual(['Bigger', ELSEWHERE, READING])
     await step(s, 'sorting', 'done')
     await s.state({ ...ALL, coming: ['redraw-1'], change: change({ done }) }, at)
     expect(its()).toEqual(['Bigger', null, AGAIN + TEN])

@@ -94,6 +94,11 @@ describe('app.css', () => {
     expect(BASE).not.toMatch(/overflow(?!-wrap)/)
   })
 
+  it('a page that did not load keeps its place, grows with its words, and its button can be pressed in a small view', () => {
+    expect(declarationsFor('.not-loaded')).not.toMatch(/overflow(?!-wrap)|height/)
+    expect(declarationsFor('.mockup__view .not-loaded .mf-btn')).toMatch(/z-index:\s*1/)
+  })
+
   it('a small view takes no press of its own: the button over it does', () => {
     expect(declarationsFor('.sealed--small .sealed__frame')).toMatch(
       /pointer-events:\s*none/,

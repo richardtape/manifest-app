@@ -42,9 +42,18 @@ export function usePages(ours: Ours, conversationId: string, expire: () => void)
   return pages
 }
 
-/** A page's HTML, asked for once it is to be seen; null until it is here, and when it cannot be had (the plan's Task 11). */
-export function usePage(pages: Pages, of: PageOf, isSeen: boolean): string | null {
-  const [got, setGot] = useState<{ key: string; html: string } | null>(null)
+/**
+ * A page's HTML, asked for once it is to be seen: null until it is here. `again`: it could not be had, and this asks for it
+ * once more; nothing else does while it is on the screen.
+ */
+export function usePage(
+  pages: Pages,
+  of: PageOf,
+  isSeen: boolean,
+): { html: string | null; again: (() => void) | null } {
+  /** `html` null: it failed. */
+  const [got, setGot] = useState<{ key: string; html: string | null } | null>(null)
+  const [asked, setAsked] = useState(0)
   const key = keyOf(of)
   useEffect(() => {
     if (!isSeen) return
@@ -53,14 +62,26 @@ export function usePage(pages: Pages, of: PageOf, isSeen: boolean): string | nul
       (html) => {
         if (live) setGot({ key, html })
       },
-      () => undefined,
+      () => {
+        if (live) setGot({ key, html: null })
+      },
     )
     return () => {
       live = false
     }
     // `key` is all that `of` says: a frame of the stream brings the same page in a new object.
-  }, [pages, key, isSeen])
-  return got?.key === key ? got.html : null
+  }, [pages, key, isSeen, asked])
+  const its = got?.key === key ? got : null
+  return {
+    html: its?.html ?? null,
+    again:
+      its === null || its.html !== null
+        ? null
+        : () => {
+            setGot(null)
+            setAsked((n) => n + 1)
+          },
+  }
 }
 
 /** Whether it has come into view, or nearly. Once it has, it stays: a page is not taken away and drawn again. */

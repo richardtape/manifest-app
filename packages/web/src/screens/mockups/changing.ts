@@ -49,6 +49,7 @@ const changeRefused = (
  * - **What they typed is taken away only once something has come of it.** After a failure, or when nothing was to be done,
  *   it stays; and one that our server has still to see to is in the box when they come back. When the redraw it led to
  *   comes to nothing it is put back, unless they have typed something else.
+ * - **Our server stopped in the middle of it**: nobody is at it, and it says so; nothing is sent again but by their press.
  * - **Never a stuck working state**: at work is a step on our server, or a press not yet answered.
  */
 export function useChanging({
@@ -86,6 +87,8 @@ export function useChanging({
   const [from, setFrom] = useState(open?.from ?? undrawn?.from ?? null)
   const [pressed, setPressed] = useState(false)
   const [notice, setNotice] = useState<ChangeNotice>()
+  /** What we say is that another window's is under way: until it is over. */
+  const [isElsewhere, setIsElsewhere] = useState(false)
   /** What was pressed here, until something has come of it. */
   const sent = useRef<Wish | null>(null)
   /** As it is when something is sent, which may be long after it was pressed. */
@@ -102,29 +105,41 @@ export function useChanging({
   /** What was said of the last, at a press: from then on it is over, until our server tells of the next. */
   const [passed, setPassed] = useState(false)
   useEffect(() => setPassed(false), [lastKey])
-  /** The last redraw whose words were put back. */
-  const putBack = useRef<string | null>(null)
+  // It is seen to, or waits for our models: theirs may be sent, or the wait says why not. A failure is said in its place.
+  useEffect(() => {
+    if (!isElsewhere || at !== undefined || (!last?.done && waits === undefined)) return
+    setIsElsewhere(false)
+    setNotice(undefined)
+  }, [stepsKey, lastKey])
+  /** The redraw that came to nothing last, and the words that were put back for it. */
+  const putBack = useRef<{ id: string; words: string } | null>(null)
   useEffect(() => {
     if (last?.done) sent.current = null
     let next = typed
     const isBack = last?.words === undrawn?.words
     if (last?.done?.did && typed.trim() === last.words && !isBack) next = ''
-    if (undrawn !== null && undrawn.id !== putBack.current && next.trim() === '') {
+    // Nothing of theirs in the box: it is empty, or as we left it when the one before came to nothing.
+    const isOurs = next.trim() === '' || next === putBack.current?.words
+    if (undrawn !== null && undrawn.id !== putBack.current?.id && isOurs) {
       next = undrawn.words
       setFrom(undrawn.from)
     }
-    if (undrawn !== null && next === undrawn.words) putBack.current = undrawn.id
+    if (undrawn !== null && next === undrawn.words) putBack.current = undrawn
     if (next !== typed) setTyped(next)
   }, [lastKey, undrawn?.id])
 
-  /** What is said of a refusal. What it was of is in the box, so that nothing is sent again out of sight. */
-  function refused(refusal: Refusal, wish: Wish | null) {
+  /** It came to nothing. What it was is in the box, so that nothing is sent again out of sight. */
+  function back(wish: Wish | null) {
     sent.current = null
     setPressed(false)
-    if (wish !== null && typed.trim() === '') {
-      setTyped(wish.words)
-      setFrom(wish.from)
-    }
+    if (wish === null || typed.trim() !== '') return
+    setTyped(wish.words)
+    setFrom(wish.from)
+  }
+  /** What is said of a refusal. */
+  function refused(refusal: Refusal, wish: Wish | null) {
+    back(wish)
+    setIsElsewhere(false)
     const { reference } = refusal
     setNotice({ ...changeRefused(refusal, now(), timeZone), reference })
   }
@@ -136,6 +151,7 @@ export function useChanging({
   async function send(wish: Wish, isRenewing = false): Promise<void> {
     sent.current = wish
     setNotice(undefined)
+    setIsElsewhere(false)
     setPressed(true)
     setPassed(true)
     try {
@@ -148,8 +164,13 @@ export function useChanging({
       const trouble = troubleOf(error)
       if (trouble === 'signed-out') return expire()
       const { code } = trouble
-      // Another window's is being read, or they have gone on from here: the stream says so.
-      if (code === 'CONVERSATION_BUSY' || code === 'CONVERSATION_STATE') return
+      // They have gone on from here: the stream says so.
+      if (code === 'CONVERSATION_STATE') return
+      // Or they have just pressed [Choose this one] there: then the stream says that, and this goes (`clear`).
+      if (code === 'CONVERSATION_BUSY') {
+        setIsElsewhere(true)
+        return setNotice({ words: all.mockups.change.elsewhere, tone: 'attention' })
+      }
       if (code === 'PLAN_CHANGED')
         return setNotice({
           words: all.mockups.change.changedElsewhere,
@@ -162,20 +183,31 @@ export function useChanging({
     }
   }
 
-  // As on the plan's page: a wait is our server's, in memory. Restarted, it waits no more, and a page that saw the wait
-  // keeps the promise. A moment later, for one that waits still says so at once.
+  // NOBODY IS AT IT, AND IT IS NOT SEEN TO: our server began again in the middle. So it does no more, and says so here; but a
+  // wait for our models is a promise of ours, and a page that saw one keeps it, as on the plan's page. A moment later: one
+  // that is at it still says so at once.
   const sawWait = useRef(false)
   useEffect(() => {
     if (waits !== undefined) sawWait.current = theirs === null
     else if (steps.length > 0 || open === null) sawWait.current = false
-    if (waits !== undefined || !sawWait.current || open === null) return
+    if (open === null || steps.length > 0 || pressed) return
     const { from, words } = open
     const timer = setTimeout(() => {
-      sawWait.current = false
-      press({ from, words })
+      if (sawWait.current) {
+        sawWait.current = false
+        return press({ from, words })
+      }
+      back(open)
+      // One that failed has been said already, by what was the matter.
+      if (notice !== undefined && !isElsewhere) return
+      setIsElsewhere(false)
+      setNotice({
+        ...{ words: all.mockups.change.failed, tone: 'attention' },
+        button: 'tryAgain',
+      })
     }, 2_000)
     return () => clearTimeout(timer)
-  }, [stepsKey, lastKey])
+  }, [stepsKey, lastKey, pressed])
 
   /** The step at work, or the first while a press is not answered. */
   const step: Step | null = at ?? (pressed ? { step: 'sorting', state: 'now' } : null)

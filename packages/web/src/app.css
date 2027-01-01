@@ -809,6 +809,42 @@ s.stories__text {
 .sealed--small .sealed__frame {
   pointer-events: none;
 }
+/* OURS, in the place of a page that did not load: as large as that, and larger where its words need it. */
+.not-loaded {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-sunken);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.not-loaded p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.not-loaded--small {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.not-loaded--small p {
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* Above the button that is the whole of a small view. */
+.mockup__view .not-loaded .mf-btn {
+  position: relative;
+  z-index: 1;
+}
+/* The focus is put there as the button that had it goes; there is nothing to press. */
+.chosen:focus,
+.closer__panel:focus {
+  outline: none;
+}
 /* The one they chose, under what they asked for: on their side, no wider than a message, and never pressed. */
 .chosen {
   align-self: flex-end;

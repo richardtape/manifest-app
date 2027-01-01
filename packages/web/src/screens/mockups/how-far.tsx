@@ -124,18 +124,20 @@ export function CouldNot({
   )
 }
 
-/** The drawing, gone on with by a press of theirs. */
+/** The drawing, gone on with by a press of theirs. With some there it says what it does: another thing may be tried again. */
 export const Again = ({
   kind,
+  isSomeThere = false,
   goingOn,
   disabled,
 }: {
   kind: 'primary' | 'secondary'
+  isSomeThere?: boolean
   goingOn: GoingOn
   disabled: boolean
 }) => (
   <Button kind={kind} disabled={disabled || goingOn.isAsking} onClick={goingOn.again}>
-    {words.describe.tryAgain}
+    {isSomeThere ? w.drawMissing : words.describe.tryAgain}
   </Button>
 )
 

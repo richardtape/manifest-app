@@ -8,6 +8,11 @@ const DRAWN_AT: Record<Size, { width: number; height: number }> = {
   phone: { width: 390, height: 844 },
 }
 
+/** The room that a page takes, whatever stands in it. */
+export const shapeOf = (size: Size): CSSProperties => ({
+  aspectRatio: `${DRAWN_AT[size].width} / ${DRAWN_AT[size].height}`,
+})
+
 export const frameName = (design: MockupView, page: MockupPage) =>
   `${design.name}: ${page.title}`
 
@@ -48,9 +53,12 @@ export function SealedFrame({
     watching.observe(its)
     return () => watching.disconnect()
   }, [width])
-  const shape: CSSProperties = { aspectRatio: `${width} / ${height}` }
   return (
-    <div ref={box} className={isSmall ? 'sealed sealed--small' : 'sealed'} style={shape}>
+    <div
+      ref={box}
+      className={isSmall ? 'sealed sealed--small' : 'sealed'}
+      style={shapeOf(size)}
+    >
       {html === null ? null : (
         // `sandbox` stands first: React sets them in this order, and it must be there before there is a document.
         <iframe

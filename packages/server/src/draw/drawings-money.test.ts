@@ -315,6 +315,25 @@ describe('when there is none left', () => {
     expect(caps(s)).toEqual([8, 6])
   })
 
+  it('the month runs out with one drawn: that one stands, the rest will not come, and nothing is told', async () => {
+    let remainingUsd = 2
+    const s = drawingSetUp({
+      budget: () => ({ monthlyUsd: 50, remainingUsd, resetsAt: null }),
+      script(here) {
+        here.pays()
+        here.draws('one')
+        remainingUsd = 0
+        throw spentOut()
+      },
+    })
+    s.start()
+    await s.over()
+    expect([s.draws.length, s.drawn()]).toEqual([1, ['one']])
+    expect(s.row()).toMatchObject({ status: 'done', failure: null })
+    expect(Object.keys(s.row().lost)).toEqual(['two', 'three'])
+    expect(s.heard.problems).toEqual([])
+  })
+
   it('what the sessions spent cannot be read: it waits, when that matters', async () => {
     let isAway = false
     const s = drawingSetUp({

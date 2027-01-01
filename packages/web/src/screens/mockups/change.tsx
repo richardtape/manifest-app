@@ -13,9 +13,12 @@ const w = words.mockups.change
 function Outcome({
   changing: { cannot, done, undrawn, isAsWritten, notice },
   isNoMore,
+  mayAsk,
 }: {
   changing: Changing
   isNoMore: boolean
+  /** There is another drawing to be had: only then is it a help that one does not count. */
+  mayAsk: boolean
 }) {
   const isNothing =
     done !== null && !done.did && !done.noneLeft && cannot.length === 0 && isAsWritten
@@ -28,7 +31,7 @@ function Outcome({
             : words.nameIt.cannotMany(cannot.join('; '))}
         </p>
       )}
-      {undrawn ? <p className="body-lead">{w.undrawn}</p> : null}
+      {undrawn && mayAsk ? <p className="body-lead">{w.undrawn}</p> : null}
       {isNoMore ? <p className="body-lead">{w.noMore}</p> : null}
       {isNothing && notice === undefined ? (
         <p className="body-lead">{w.nothing}</p>
@@ -93,7 +96,9 @@ export function SomethingToChange({
   const isNoMore = mockups.redrawsLeft === 0
   /** The last that they may have is not there yet: "choose the closest" is for later. */
   const isLastToCome = mockups.coming.some(isRedraw)
-  const isEndedByIt = isNoMore && changing.done?.noneLeft === true
+  const isOver = isNoMore && !isLastToCome
+  const isEndedByIt =
+    (isNoMore && changing.done?.noneLeft === true) || (isOver && changing.undrawn)
   return (
     <div className="change">
       <div className="mf-field">
@@ -131,9 +136,7 @@ export function SomethingToChange({
           />
         </div>
       ) : null}
-      {isNoMore && !isLastToCome && !isEndedByIt ? (
-        <p className="body-lead">{w.noMore}</p>
-      ) : null}
+      {isOver && !isEndedByIt ? <p className="body-lead">{w.noMore}</p> : null}
       {notice === undefined ? null : (
         <div role="alert">
           <Card tone={notice.tone}>
@@ -164,14 +167,18 @@ export function SomethingToChange({
             ) : null}
           </>
         ) : waits !== undefined ? (
-          <Card tone="waiting">
-            <p className="body-lead">{words.paused}</p>
-            {waits.reference === undefined ? null : (
-              <SupportReference reference={waits.reference} />
-            )}
-          </Card>
+          <>
+            <Card tone="waiting">
+              <p className="body-lead">{words.paused}</p>
+              {waits.reference === undefined ? null : (
+                <SupportReference reference={waits.reference} />
+              )}
+            </Card>
+            {/* Theirs alone, and with one to choose: nobody else has this box, and nor is it there before that. */}
+            {disabled ? null : <p className="body-lead">{w.mayChoose}</p>}
+          </>
         ) : null}
-        <Outcome changing={changing} isNoMore={isEndedByIt} />
+        <Outcome changing={changing} isNoMore={isEndedByIt} mayAsk={!isOver} />
         {redraw !== null && step === null ? <DrawnAgain drawn={redraw.drawn} /> : null}
       </div>
       <div className="plan__actions">

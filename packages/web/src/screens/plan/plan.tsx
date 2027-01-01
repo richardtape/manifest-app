@@ -110,6 +110,8 @@ export function PlanScreen({
   /** What was pressed, and is not yet answered. */
   const [pressed, setPressed] = useState<string | false>(false)
   const [notice, setNotice] = useState<Notice>()
+  /** How often what they agreed to was not saved. */
+  const [unsaved, setUnsaved] = useState(0)
   const [answers, setAnswers] = useState<Answers>({})
   const [correcting, setCorrecting] = useState(false)
   const [correction, setCorrection] = useState('')
@@ -169,6 +171,7 @@ export function PlanScreen({
         : during === 'leave'
           ? COULDNT_LEAVE
           : planRefused(code, undefined, now(), timeZone)
+    if (said === COULDNT_SAVE) setUnsaved((n) => n + 1)
     show(said, { ...report, operation }, retry)
   }
 
@@ -319,6 +322,7 @@ export function PlanScreen({
             timeZone,
             refusal.smaller === true,
           )
+    if (said === COULDNT_SAVE) setUnsaved((n) => n + 1)
     // On the stream, what failed is the state's own work: agreeing, or writing (which carries
     // on a correction our server already holds).
     setNotice({
@@ -336,9 +340,17 @@ export function PlanScreen({
     writeIt()
   }
 
-  /** One [Try again] at a time: while what they pressed last has its own, the drawing's waits. */
+  const standing = standingOf(mockups, goingOn.gaveUp !== null)
+  /**
+   * One [Try again] at a time, where no mock-up could be drawn: the save has it first, and the drawing once that has failed
+   * again. The save's is [Build it without them] then, which stands there too.
+   */
+  const isSavedByItsOwn = standing === 'failed' && state === 'plan-ready' && unsaved > 1
   const isNoticeAgain =
-    notice !== undefined && 'retry' in notice && notice.button === 'tryAgain'
+    notice !== undefined &&
+    'retry' in notice &&
+    notice.button === 'tryAgain' &&
+    !isSavedByItsOwn
   const noticeCard =
     notice === undefined ? null : (
       <div role="alert">
@@ -347,11 +359,13 @@ export function PlanScreen({
           {'retry' in notice ? (
             <>
               <SupportReference reference={notice.reference} />
-              <div className="describe__actions">
-                <Button kind="secondary" onClick={notice.retry}>
-                  {words.describe[notice.button]}
-                </Button>
-              </div>
+              {notice.button === 'tryAgain' && !isNoticeAgain ? null : (
+                <div className="describe__actions">
+                  <Button kind="secondary" onClick={notice.retry}>
+                    {words.describe[notice.button]}
+                  </Button>
+                </div>
+              )}
             </>
           ) : null}
         </Card>
@@ -453,7 +467,6 @@ export function PlanScreen({
   // On the way to the mock-ups nothing is saved, and so nothing says it is.
   const isGoing = pressed === 'showMockups'
   const saving = (pressed !== false && !isGoing) || working('agreeing')
-  const standing = standingOf(mockups, goingOn.gaveUp !== null)
   const isTooLong = Object.values(given()).some((a) => tooLong(a, LIMITS.sentence))
   // Only when the plan says so: one that marks no part may still be real work, whose Yes stays.
   const nothing = change ? shown.nothing : undefined
@@ -553,8 +566,13 @@ export function PlanScreen({
                   >
                     {words.mockups.yes}
                   </Button>
-                  {goingOn.gaveUp !== null && !isNoticeAgain ? (
-                    <Again kind="secondary" goingOn={goingOn} disabled={isGoing} />
+                  {goingOn.gaveUp !== null ? (
+                    <Again
+                      kind="secondary"
+                      isSomeThere
+                      goingOn={goingOn}
+                      disabled={isGoing}
+                    />
                   ) : null}
                 </>
               ) : standing === 'failed' ? (

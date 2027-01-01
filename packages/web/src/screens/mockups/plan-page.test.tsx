@@ -345,7 +345,7 @@ describe('a drawing that waits for their page', () => {
   })
 
   it.each(['plan-ready', 'choosing'] as const)(
-    'at %s, with one ready and no going on: nothing says that we draw, and Try again is beside it',
+    'at %s, with one ready and no going on: nothing says that we draw, and those that are missing may be drawn',
     async (state) => {
       const s = stage({
         resumeMockups: (n) => (n < 3 ? missing : undefined),
@@ -356,11 +356,11 @@ describe('a drawing that waits for their page', () => {
       const drawn = state === 'choosing' ? STILL : WE_DRAW
       expect([has(FAR[1]!), has(drawn), has(COULDNT)]).toEqual([true, false, false])
       const on = state === 'choosing' ? [] : [YES, NOT_QUITE]
-      expect(waysOn().toSorted()).toEqual(['Try again', ...on].toSorted())
-      await press('Try again')
+      expect(waysOn().toSorted()).toEqual(['Draw the missing ones', ...on].toSorted())
+      await press('Draw the missing ones')
       expect(s.called('mintToken')).toHaveLength(2)
       await s.state({ ...one, status: 'drawing' }, { state })
-      expect([has(drawn), button('Try again')]).toEqual([true, null])
+      expect([has(drawn), button('Draw the missing ones')]).toEqual([true, null])
     },
   )
 

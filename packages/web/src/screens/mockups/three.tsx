@@ -13,6 +13,7 @@ import {
   smallOf,
   type Place,
 } from './model.js'
+import { NotLoaded } from './not-loaded.js'
 import { keyOf, usePage, useSeen, type Pages } from './pages.js'
 
 const w = words.mockups
@@ -38,17 +39,33 @@ function SmallView({
 }) {
   const at = useRef<HTMLDivElement>(null)
   const of = { design, page, size: 'laptop' } as const
-  const html = usePage(pages, of, useSeen(at))
+  const { html, again } = usePage(pages, of, useSeen(at))
   const name = frameName(design, page)
   const id = viewId(design.id, page.key)
+  const open = useRef<HTMLButtonElement>(null)
   return (
     <div className="mockup__view" ref={at}>
-      <div aria-hidden="true">
-        <SealedFrame key={keyOf(of)} isSmall name={name} size="laptop" html={html} />
-        <p className="mockup__page caption">{page.title}</p>
-      </div>
+      {again === null ? (
+        <div aria-hidden="true">
+          <SealedFrame key={keyOf(of)} isSmall name={name} size="laptop" html={html} />
+        </div>
+      ) : (
+        <NotLoaded
+          size="laptop"
+          isSmall
+          of={id}
+          onAgain={() => {
+            again()
+            open.current?.focus()
+          }}
+        />
+      )}
+      <p className="mockup__page caption" aria-hidden="true">
+        {page.title}
+      </p>
       <button
         id={id}
+        ref={open}
         type="button"
         className="mockup__open"
         aria-label={name}
