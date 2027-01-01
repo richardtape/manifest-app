@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import { assessmentStatements } from './assessment.js'
 import { drawingStatements } from './drawings.js'
 import { keepingStatements } from './keeping.js'
-import { migrate } from './migrate.js'
+import { migrate, refuseNewer } from './migrate.js'
 import { mintedStatements } from './minted.js'
 import { modelOutageStatements } from './model-outage.js'
 import { CREDENTIAL, runStatements } from './runs.js'
@@ -71,6 +71,12 @@ function conversationOf(row: ConversationRow): Conversation {
 export function openStore(file: string): Store {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
   const db = new DatabaseSync(file)
+  try {
+    refuseNewer(db)
+  } catch (error) {
+    db.close()
+    throw error
+  }
   db.exec('pragma journal_mode = wal')
   db.exec('pragma foreign_keys = on')
   db.exec('pragma busy_timeout = 5000')

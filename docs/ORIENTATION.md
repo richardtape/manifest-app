@@ -708,7 +708,29 @@ sitting 3 (Task 5, the `__Host-` cookies) was **`plat-s3`** (`7b85326`, `d4291dd
     `403 BUILDING_NOT_OPEN` (F4a). **`Person.email`** (F6) is kept in `persons`: an address is not a credential.
     - `store/` is its only database reader: one SQLite file in `.data/`, git-ignored, holding no credential **but F6's
       sealed watch tokens** (D2; `watch_tokens.sealed`, never in the clear). **Version 18**: `drawings`, `mockups` and
-      `mockup_pages`, and the conversation's state `choosing`. **Version 8** (the adoption note's question 10):
+      `mockup_pages`, and the conversation's state `choosing`. **A program refuses a store of a later version than its
+      own, and does not start; but those from before version 18 (27f0997 and older) do not know to**: they open it,
+      serve a state they have no page for, and cannot delete an app that has mock-ups. So **to go back from version 18
+      to 17**, stop our server first. Then either put back the copy made before, in place of all there is (`app.sqlite`,
+      and its `-wal` and `-shm`: take away one that the copy has not; what was made since is lost); or keep the data and,
+      after a copy of those files, run this with `sqlite3 -bail packages/server/.data/app.sqlite`, as tried on 2027-01-01:
+
+      ```sql
+      pragma foreign_keys = on;
+      begin;
+      update conversations set state = 'plan-ready' where state = 'choosing';
+      delete from mockup_pages;
+      delete from mockups;
+      delete from drawings;
+      pragma user_version = 17;
+      commit;
+      pragma foreign_key_check; -- prints nothing
+      ```
+
+      Then check out the older program and start it. Whoever was at the mock-ups reads their plan again, and every mock-up
+      is gone. A room that a drawing had is forgotten with its row: the platform stops it after 45 minutes without use, and
+      until then that person's build may stand in line. Going forward again needs nothing. **Version 8** (the adoption
+      note's question 10):
       `history.actor`, who acted on each event as the platform sent it. **Version 7** (F6b sitting 5, the review's I2):
       `watched`, the id and expiry of every watch token we were handed (never one we did not read the project with), so
       *Agents* calls an older one ours until it expires. **Version 6** (F6b D5): `minted`
