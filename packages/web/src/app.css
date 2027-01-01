@@ -470,7 +470,8 @@
 s.stories__text {
   color: var(--ink-secondary);
 }
-.stories__box {
+.stories__box,
+.name-it__looks {
   height: auto;
   padding-top: var(--space-3);
   resize: vertical;
@@ -511,6 +512,9 @@ s.stories__text {
 .name-it__names .mf-choice__note {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
+}
+.name-it__optional {
+  font-weight: 400;
 }
 .name-it__guess,
 .name-it__footer {

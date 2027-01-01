@@ -16,6 +16,9 @@ export const quoted = (text: string) =>
     .join('\n')
 export const oneLine = (text: string) => text.trim().replace(/\s+/g, ' ')
 
+/** Beside their words on how it looks: a site is one of the things the box asks for, and no room reaches one. */
+export const NO_SITES = 'You cannot open a site they name: go by their words about it.'
+
 /** What an answer was picked from, where it was: "Use any of these" says nothing alone. */
 const choicesOf = (one: Asked): string[] =>
   'choices' in one && Array.isArray(one.choices)

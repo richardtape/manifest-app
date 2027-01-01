@@ -253,6 +253,8 @@ export function buildServer(
       if (conversation !== undefined) publishState(hub, store, conversation)
     },
   })
+  // Whoever will have them is asked how their app should look, and nobody else.
+  hub.asksLooksBy((conversation) => drawings.draws(conversation))
   // Moment 5, and a change's plan (F4 Decision 7): the same routes, and the same work.
   const planning = registerPlan(app, {
     config,
@@ -334,7 +336,7 @@ export function buildServer(
   app.addHook('onClose', async () => keeper.stop())
   app.addHook('onClose', () => drawings.close())
   registerKeeping(app, { config, store, keeper, hub, rounds, drawings })
-  registerIntake(app, { config, store, work, intakeModel, intakeKeys })
+  registerIntake(app, { config, store, work, intakeModel, intakeKeys, drawings })
   registerProject(app, { config, store, hub, projects, tokens, intakeKeys, drawings })
   registerBuild(app, { config, store, hub, work, tokens, rounds, line, drawings })
   registerApps(app, { config, store, hub, projects, tokens, line, keeper })

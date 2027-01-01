@@ -60,6 +60,8 @@ const NOTHING_YET: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
+  asksLooks: false,
 }
 const Q = [
   {
@@ -283,6 +285,7 @@ function stage(
     stories: record('stories') as Ours['stories'],
     storiesWrong: record('storiesWrong') as Ours['storiesWrong'],
     names: record('names') as Ours['names'],
+    looks: record('looks') as Ours['looks'],
     blueprint: record('blueprint') as Ours['blueprint'],
     handProject: record('handProject') as Ours['handProject'],
     plan: record('plan') as Ours['plan'],
@@ -1454,6 +1457,120 @@ describe('Make it (moment 4’s end, F2 Task 8)', () => {
       ['c-1', { projectId: project.id, token: 'mft_test_1', tokenId: 't-1' }],
     ])
     expect(s.called('endIntakeSession')).toEqual([[STARTED.session.id]])
+  })
+
+  /** The box, by its whole label; null when it is not there. */
+  const looksBox = () =>
+    screen.queryByRole('textbox', {
+      name: 'Anything in mind for how it looks? (optional)',
+    }) as HTMLTextAreaElement | null
+  const type = (value: string) => fireEvent.change(looksBox()!, { target: { value } })
+  /** The page as it is after a reload, at the same conversation in the same state. */
+  async function reloaded(s: ReturnType<typeof stage>, intake: Partial<Intake> = {}) {
+    const before = s.sources.length
+    cleanup()
+    render(<App platform={s.platform} ours={s.ours} />)
+    await waitFor(() => expect(s.sources.length).toBeGreaterThan(before))
+    s.state(
+      { state: 'naming' },
+      {
+        ...{ round: 1, understood: UNDERSTOOD, names: NAMES, namesAsked: 1 },
+        ...{ blueprint: CHOSEN, asksLooks: true, ...intake },
+      },
+    )
+  }
+  const THEIRS = 'Calm and dark, like a cinema.'
+
+  it('how it looks: the approved words, a real box of several lines with its help tied to it, above Worth knowing now', async () => {
+    const s = stage()
+    await readyToMake(s, { asksLooks: true })
+    const box = looksBox()!
+    expect([box.tagName, box.value]).toEqual(['TEXTAREA', ''])
+    const help = document.getElementById(box.getAttribute('aria-describedby')!)!
+    expect(help.textContent).toBe(
+      "A colour, a mood, a site you like, or something you don't want.",
+    )
+    const next = screen.getByText(words.nameIt.worthKnowingTitle)
+    expect(box.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('how it looks: for somebody who will have no mock-ups, no box, and nothing sent', async () => {
+    const s = stage()
+    const make = await readyToMake(s)
+    expect(looksBox()).toBeNull()
+    await press(make)
+    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    expect(s.called('looks')).toEqual([])
+  })
+
+  it('how it looks: opens with what we found, and what they make of it is sent before the project is made', async () => {
+    const s = stage()
+    const make = await readyToMake(s, { asksLooks: true, looks: THEIRS })
+    expect(looksBox()!.value).toBe(THEIRS)
+    type('Bright. ')
+    await press(make)
+    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    expect(s.called('looks')).toEqual([['c-1', 'Bright. ']])
+    const order = s.calls.map((c) => c[0])
+    expect(order.indexOf('looks')).toBeLessThan(order.indexOf('createProject'))
+  })
+
+  it('how it looks: what they typed is there after a reload, and a box they emptied stays empty', async () => {
+    const s = stage()
+    await readyToMake(s, { asksLooks: true, looks: THEIRS })
+    type('Bright.')
+    await reloaded(s, { looks: THEIRS })
+    await waitFor(() => expect(looksBox()!.value).toBe('Bright.'))
+    type('')
+    await reloaded(s, { looks: THEIRS })
+    await waitFor(() => expect(looksBox()!.value).toBe(''))
+    fireEvent.click(await screen.findByLabelText(/Reading responses/))
+    await press(screen.getByRole('button', { name: words.nameIt.makeIt }))
+    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    expect(s.called('looks')).toEqual([['c-1', '']])
+  })
+
+  it('how it looks: one that fails to be sent stops nothing and says nothing; it is reported, and sent once more before the handover', async () => {
+    const s = stage()
+    const fails = (times: number) => {
+      let sends = 0
+      s.ours.looks = (id, text) => {
+        s.calls.push(['looks', id, text])
+        return (sends += 1) > times
+          ? Promise.resolve()
+          : Promise.reject(new OurRefusal('UNREACHABLE', null))
+      }
+    }
+    fails(9)
+    const make = await readyToMake(s, { asksLooks: true })
+    type('Bright.')
+    await press(make)
+    await waitFor(() => expect(s.called('handProject')).toHaveLength(1))
+    expect(s.called('looks')).toHaveLength(2)
+    const order = s.calls.map((c) => c[0])
+    expect(order.lastIndexOf('looks')).toBeLessThan(order.indexOf('handProject'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reports.map((r) => [r['code'], r['operation']])).toEqual([
+      ['UNREACHABLE', 'sendLooks'],
+      ['UNREACHABLE', 'sendLooks'],
+    ])
+    expect(JSON.stringify(reports)).not.toContain('Bright')
+  })
+
+  it('how it looks: past our limit it says so, and Make it waits', async () => {
+    const s = stage()
+    const make = (await readyToMake(s, { asksLooks: true })) as HTMLButtonElement
+    expect(make.disabled).toBe(false)
+    type('x'.repeat(501))
+    expect(make.disabled).toBe(true)
+    const said = looksBox()!
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+    expect(said).toEqual([
+      "A colour, a mood, a site you like, or something you don't want.",
+      words.limits.over('501', '500'),
+    ])
   })
 
   it('F6 Task 8: once the conversation’s token is handed over, the app’s Keeping watch is minted and handed over too', async () => {

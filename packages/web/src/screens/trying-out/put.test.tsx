@@ -241,6 +241,7 @@ function stage(start: Partial<World> = {}) {
     intake: never,
     stories: never,
     storiesWrong: never,
+    looks: never,
     names: never,
     blueprint: never,
     handProject: never,

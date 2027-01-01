@@ -240,6 +240,12 @@ describe('createOurs: the conversation and its intake (F2 Task 7)', () => {
       { taken: ['mock-app'] },
     ],
     [
+      'looks',
+      (o: ReturnType<typeof createOurs>) => o.looks('c-1', 'In blue.'),
+      '/api/conversations/c-1/looks',
+      { words: 'In blue.' },
+    ],
+    [
       'plan',
       (o: ReturnType<typeof createOurs>) => o.plan('c-1'),
       '/api/conversations/c-1/plan',

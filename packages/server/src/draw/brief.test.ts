@@ -66,6 +66,9 @@ describe('the drawing’s brief', () => {
     const said = brief({ looks: 'Like a festival.' })
     expect(said).toContain('## How it looks\n\n> Like a festival.\n')
     expect(said).not.toContain('They said nothing')
+    // Nothing in the room reaches a site, and pi might try.
+    expect(said).toMatch(/cannot open a site they name/)
+    expect(brief()).not.toMatch(/a site/)
   })
 
   it('draws from the plan where there is no list', () => {

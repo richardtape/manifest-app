@@ -67,6 +67,8 @@ const INTAKE: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: PROJECT,
+  looks: null,
+  asksLooks: false,
 }
 const PLAN: PlanView = {
   studentsSee: 'One page listing the weeks.',
@@ -180,6 +182,7 @@ function stage(options: { mint?: (n: number) => unknown } = {}) {
     intake: never,
     stories: never,
     storiesWrong: never,
+    looks: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],

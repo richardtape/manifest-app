@@ -214,6 +214,13 @@ export interface Intake {
   blueprint: { blueprint: string; starter: string | null; why: string } | null
   /** What *Make it* made (F2 Task 8), as the platform answered it: null until then. */
   project: { id: string; name: string; slug: string; blueprint: string } | null
+  /**
+   * Their own words on how it looks: what they typed where the app is named, or, until they have, what we found in what
+   * they wrote. Null for none, and for a box they emptied.
+   */
+  looks: string | null
+  /** Whether we ask them: whoever will have mock-ups. */
+  asksLooks: boolean
 }
 
 /** One of the plan's five rows (moment 5). */

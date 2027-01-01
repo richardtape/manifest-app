@@ -18,6 +18,11 @@ export interface Job {
   answers: Asked[]
   /** What they agreed the app does, a line each. Empty for an app from before there was a list. */
   list: Story[]
+  /**
+   * For a first build: their own words on how it looks, which decide over our taste. Null when they gave none, and for
+   * everybody we do not ask (`Intake.asksLooks`).
+   */
+  looks: string | null
   /** docs/plan.md, as the app holds it. */
   plan: string
   /** docs/stories.md, the same; null for an app that has none. */

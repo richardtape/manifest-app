@@ -1,7 +1,7 @@
 import type { Story } from '../agents/stories.js'
 import type { Asked } from '../agents/understanding.js'
 import type { PlanView } from '../api/progress.js'
-import { asked, linesOfList, quoted } from '../builders/quoting.js'
+import { asked, linesOfList, NO_SITES, quoted } from '../builders/quoting.js'
 
 /**
  * THE DRAWING'S BRIEF: `/job/brief.md`, which SYSTEM.md has pi read first, whole. What the instructor wrote and what we
@@ -65,7 +65,9 @@ export function drawBrief(brief: DrawBrief): string {
     quoted(description),
     ...asked(brief.asked),
     '## How it looks',
-    isSaid(looks) ? quoted(looks) : 'They said nothing of how it looks.',
+    ...(isSaid(looks)
+      ? [quoted(looks), NO_SITES]
+      : ['They said nothing of how it looks.']),
     // A plan that corrected the list has it as it is now.
     ...agreed(plan?.stories ?? list),
     ...planned(plan),

@@ -23,8 +23,7 @@ export function briefOf(store: Store, conversationId: string, description: strin
       name: intake.project?.name ?? null,
       description,
       asked: intake.asked,
-      // Nobody asks them yet.
-      looks: null,
+      looks: intake.looks,
       list: agreedList(intake) ?? [],
       plan: plan?.plan ?? null,
     }),

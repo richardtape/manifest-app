@@ -150,4 +150,25 @@ describe('the job a round gives its builder', () => {
       words: [WORDS, 'Show a count.', 'And in bold.'],
     })
   })
+
+  it('their words on how it looks, for the first build alone: a change reads docs/look.md', async () => {
+    const said = (h: H, words: string | null) => {
+      const made = agreed(h)
+      h.store.addMessage(made.id, 'person', { kind: 'looks', words })
+      return made
+    }
+    expect((await jobOf(agreed)).job.looks).toBeNull()
+    expect((await jobOf((h) => said(h, null))).job.looks).toBeNull()
+    expect((await jobOf((h) => said(h, 'Calm.\nIn blue.'))).job.looks).toBe(
+      'Calm.\nIn blue.',
+    )
+    const { job } = await jobOf((h) => {
+      const made = said(h, 'Calm.')
+      h.store.addMessage(made.id, 'person', {
+        ...{ kind: 'asked', change: 1, words: 'Make it loud.', fix: null },
+      })
+      return made
+    })
+    expect([job.kind, job.looks]).toEqual(['change', null])
+  })
 })

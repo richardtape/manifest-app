@@ -77,6 +77,8 @@ const INTAKE: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: PROJECT,
+  looks: null,
+  asksLooks: false,
 }
 const PIECE: PieceView = { kind: 'change', change: 1, asked: [WORDS], stopped: null }
 const CHANGE: PlanView = {
@@ -206,6 +208,7 @@ function stage(
     intake: never,
     stories: never,
     storiesWrong: never,
+    looks: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],

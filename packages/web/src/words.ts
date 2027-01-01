@@ -284,6 +284,10 @@ export const words = {
     whyLabel: 'In a sentence, why',
     whyHint:
       'Optional. Shown to the people who size it, for a large course or an open app.',
+    /** Rich's (2026-12-31): only for whoever will have mock-ups to choose from. */
+    looksLabel: 'Anything in mind for how it looks?',
+    looksOptional: '(optional)',
+    looksHint: "A colour, a mood, a site you like, or something you don't want.",
     worthKnowingTitle: 'Worth knowing now',
     worthKnowing:
       "You can rename it whenever you like. Its address can't change once it's live, because UBC registers it.",

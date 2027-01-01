@@ -72,6 +72,8 @@ const NOTHING_YET: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
+  asksLooks: false,
 }
 const state = (
   patch: Partial<Conversation> = {},

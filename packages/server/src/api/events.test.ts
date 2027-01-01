@@ -21,6 +21,8 @@ const NOTHING_YET = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
+  asksLooks: false,
 }
 
 /**

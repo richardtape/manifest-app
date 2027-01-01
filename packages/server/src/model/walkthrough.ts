@@ -93,6 +93,11 @@ function understanding(user: string): unknown {
         : WALKTHROUGH_RESTATEMENT,
     audience: { scale: 'class', burst: 'synchronised', from: about ?? firstWords },
     cannot: [],
+    // The sentence of theirs that speaks of it. Left out of an answer that was not asked for it.
+    looks:
+      words
+        .split(/(?<=[.!?])\s/)
+        .find((one) => /\b(looks?|feels?|colou?rs?|styled?)\b/i.test(one)) ?? null,
   }
 }
 

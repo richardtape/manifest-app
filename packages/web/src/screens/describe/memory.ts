@@ -59,3 +59,33 @@ export function forgetMadeProject(conversationId: string): void {
     // Nothing to forget.
   }
 }
+
+/**
+ * WHAT THEY TYPED ON HOW IT LOOKS, until our server has it: a reload, or a send that failed, loses none of it. A box they
+ * emptied is kept as empty, so that what we had found does not come back.
+ */
+const LOOKS = (conversationId: string) => `manifest-app.looks.${conversationId}`
+
+export function rememberLooks(conversationId: string, typed: string): void {
+  try {
+    sessionStorage.setItem(LOOKS(conversationId), typed)
+  } catch {
+    // Not kept: a reload then shows what our server has.
+  }
+}
+
+export function recallLooks(conversationId: string): string | undefined {
+  try {
+    return sessionStorage.getItem(LOOKS(conversationId)) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function forgetLooks(conversationId: string): void {
+  try {
+    sessionStorage.removeItem(LOOKS(conversationId))
+  } catch {
+    // Nothing to forget.
+  }
+}

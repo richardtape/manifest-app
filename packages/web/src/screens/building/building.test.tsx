@@ -69,6 +69,8 @@ const INTAKE: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: PROJECT,
+  looks: null,
+  asksLooks: false,
 }
 const DRAFT = 'https://reading-responses.sandbox.manifest.internal'
 const KEYS: BuildStep[] = ['pages', 'holds', 'build', 'draft', 'answers']
@@ -218,6 +220,7 @@ function stage(
     intake: never,
     stories: never,
     storiesWrong: never,
+    looks: never,
     names: never,
     blueprint: never,
     handProject: record('handProject') as Ours['handProject'],

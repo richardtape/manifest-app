@@ -1,6 +1,6 @@
 import { readPlanMarkdown } from '../../agents/plan.js'
 import type { Job } from '../job.js'
-import { asked, linesOfList, oneLine, quoted } from '../quoting.js'
+import { asked, linesOfList, NO_SITES, oneLine, quoted } from '../quoting.js'
 
 /**
  * THE JOB, AS pi IS TOLD IT: `/job/brief.md`, which SYSTEM.md has pi read first, whole. It says what is
@@ -30,6 +30,17 @@ const firstWords = ({ kind, words, change }: Job): string | null =>
   kind === 'fix' || words[0] === undefined || change?.asked.includes(words[0]) === true
     ? null
     : words[0]
+
+/** Their words on how it looks, in a part of their own. None adds nothing. */
+const looking = ({ looks }: Job): string[] =>
+  looks === null || looks.trim() === ''
+    ? []
+    : [
+        '## How they want it to look',
+        'The instructor said this of how the app is to look and feel. These words decide, over your own taste, and over anything else here that says otherwise of its looks:',
+        quoted(looks),
+        NO_SITES,
+      ]
 
 /** The list has only what people do: looks have no line in it, and must not be thought to have been dropped. */
 const LOOK_STANDS =
@@ -198,6 +209,7 @@ export function briefOf(
     ...opening(job),
     ...(first === null ? [] : ['## What they first wrote', quoted(first)]),
     ...asked(job.answers),
+    ...looking(job),
     ...agreed(job),
     ...detailed(job),
     ...changing(job),

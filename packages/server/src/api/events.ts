@@ -50,6 +50,10 @@ export interface Hub {
    * colleague's page may hold it too, and that is not its person watching (the review's I1).
    */
   watched(conversationId: string, personId: string): boolean
+  /** Whether we ask them how it looks (`Intake.asksLooks`), by what `asksLooksBy` was given; nobody, until it is. */
+  asksLooks(conversation: Conversation): boolean
+  /** The app's own, once: `Drawings.draws`, which is made after the hub. */
+  asksLooksBy(asks: (conversation: Conversation) => boolean): void
 }
 
 export function createHub(): Hub {
@@ -58,7 +62,10 @@ export function createHub(): Hub {
   const readers = new Map<(frame: Progress) => void, string | undefined>()
   const working = new Map<string, Map<string, Progress>>()
   const claims = new Map<string, symbol>()
+  let asks: (conversation: Conversation) => boolean = () => false
   return {
+    asksLooks: (conversation) => asks(conversation),
+    asksLooksBy: (by) => void (asks = by),
     claim(conversationId) {
       const claim = Symbol(conversationId)
       claims.set(conversationId, claim)
@@ -119,12 +126,13 @@ export function stateFrame(
   store: Store,
   conversation: Conversation,
   busy: Doing,
+  asksLooks = false,
 ): Progress {
   const piece = pieceOf(store, conversation.id)
   return {
     kind: 'state',
     conversation: { ...conversation, byName: store.personName(conversation.personId) },
-    intake: intakeOf(store, conversation.id),
+    intake: { ...intakeOf(store, conversation.id), asksLooks },
     plan: shownPlanOf(store, conversation.id),
     round: roundOf(store, conversation.id),
     thread: threadOf(store, conversation.id),
@@ -150,12 +158,19 @@ export function stateFrame(
   }
 }
 
+/** The same, by what this hub knows. */
+const frameOf = (
+  hub: Pick<Hub, 'doing' | 'asksLooks'>,
+  store: Store,
+  conversation: Conversation,
+) => stateFrame(store, conversation, hub.doing, hub.asksLooks(conversation))
+
 /**
  * EVERY CHANGE OF STATE IS PUBLISHED WHOLE, and with it each waiting conversation of the same
  * app: their frames say who holds it, and whether it waits for them (F4 Decision 5).
  */
 export function publishState(hub: Hub, store: Store, conversation: Conversation): void {
-  hub.publish(conversation.id, stateFrame(store, conversation, hub.doing))
+  hub.publish(conversation.id, frameOf(hub, store, conversation))
   publishLine(hub, store, conversation.projectId, conversation.id)
 }
 
@@ -268,7 +283,7 @@ export function registerEvents(
       })
       // THE STATE FIRST, then each change: nothing can be published between the two lines,
       // which run without a pause between them.
-      response.write(data(stateFrame(store, conversation, hub.doing)))
+      response.write(data(frameOf(hub, store, conversation)))
       for (const frame of hub.working(conversation.id)) response.write(data(frame))
       const unsubscribe = hub.subscribe(
         conversation.id,

@@ -22,7 +22,7 @@ export function jobs(
   function jobOf(live: Live): Job {
     const id = live.conversation.id
     const { kind, asked } = pieceOf(store, id)
-    const { project, asked: before } = intakeOf(store, id)
+    const { project, looks, asked: before } = intakeOf(store, id)
     const plan = planOf(store, id)?.plan
     const said = agreedAnswers(live)
     // The plan's own questions: left to us, they were agreed with no guess of ours written.
@@ -39,6 +39,8 @@ export function jobs(
       words: [first, ...(kind === 'change' ? since : [])],
       answers: [...before, ...withPlan],
       list: plan?.stories ?? [],
+      // A later change reads docs/look.md, and may ask for another look.
+      looks: kind === 'first' ? looks : null,
       plan: live.plan,
       stories: live.stories,
       change: live.change,

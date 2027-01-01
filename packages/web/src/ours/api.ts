@@ -230,6 +230,8 @@ export interface Ours {
   ): Promise<void>
   names(id: string, taken: string[]): Promise<void>
   blueprint(id: string, blueprints: Schemas['BlueprintList']): Promise<void>
+  /** What they have in mind for how it looks, as they typed it; blank is nothing. */
+  looks(id: string, words: string): Promise<void>
   /**
    * MAKE IT'S HANDOVER (Task 8): the project made and the conversation's token minted, both
    * in the person's session, for our server to check and hold in memory; the token's id beside
@@ -450,6 +452,9 @@ export function createOurs(): Ours {
     },
     blueprint: async (id, blueprints) => {
       await call('POST', at(id, '/blueprint'), { blueprints })
+    },
+    looks: async (id, words) => {
+      await call('POST', at(id, '/looks'), { words })
     },
     plan: async (id) => {
       await call('POST', at(id, '/plan'), {})

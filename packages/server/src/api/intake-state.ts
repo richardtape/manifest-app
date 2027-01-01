@@ -43,6 +43,8 @@ export type Said =
   | { kind: 'skip' }
   | { kind: 'names'; names: Named['names']; taken: string[] }
   | { kind: 'blueprint'; chosen: Chosen }
+  /** What they say of how it looks, where they name the app; null: nothing, whatever we had found. */
+  | { kind: 'looks'; words: string | null }
   /** The project Make it made, as its token's `getProject` answered (Task 8). */
   | { kind: 'project'; project: Made }
   /** Their sentence, correcting the plan whose version it follows (Task 9). */
@@ -59,7 +61,10 @@ export type Said =
       sent: Sent[]
     }
 
-export const NOTHING_YET: Intake = {
+/** What the messages say. Who is asked how it looks is not in them (`Hub.asksLooks`). */
+export type IntakeSaid = Omit<Intake, 'asksLooks'>
+
+export const NOTHING_YET: IntakeSaid = {
   round: null,
   understood: null,
   answers: {},
@@ -70,6 +75,7 @@ export const NOTHING_YET: Intake = {
   namesAsked: 0,
   blueprint: null,
   project: null,
+  looks: null,
 }
 
 const noEdits = ({ changed, removed, added }: Edits) =>
@@ -91,7 +97,7 @@ export interface ListTalk {
 function folded(
   store: Store,
   conversationId: string,
-): { intake: Intake; talk: ListTalk } {
+): { intake: IntakeSaid; talk: ListTalk } {
   let intake = NOTHING_YET
   // By the version it was said of: said again after a failure, it is one word of theirs, not two.
   const wrong = new Map<number, string>()
@@ -106,7 +112,12 @@ function folded(
     const said = body as Said
     switch (said.kind) {
       case 'understood':
-        intake = { ...intake, round: said.round, understood: said.understood }
+        intake = {
+          ...intake,
+          ...{ round: said.round, understood: said.understood },
+          // One stored before we looked for it has none.
+          looks: said.understood.looks ?? null,
+        }
         break
       case 'answers': {
         const asked = said.asked ?? [
@@ -178,6 +189,9 @@ function folded(
       case 'blueprint':
         intake = { ...intake, blueprint: said.chosen }
         break
+      case 'looks':
+        intake = { ...intake, looks: said.words }
+        break
       case 'project':
         intake = { ...intake, project: said.project }
         break
@@ -199,14 +213,14 @@ function folded(
 }
 
 /** The intake so far, folded from the conversation's messages, oldest first. */
-export const intakeOf = (store: Store, conversationId: string): Intake =>
+export const intakeOf = (store: Store, conversationId: string): IntakeSaid =>
   folded(store, conversationId).intake
 
 export const listTalkOf = (store: Store, conversationId: string): ListTalk =>
   folded(store, conversationId).talk
 
 /** The lines they agreed to, or null: the list is work of ours until they say yes to it. */
-export const agreedList = (intake: Intake): Story[] | null =>
+export const agreedList = (intake: Pick<Intake, 'stories'>): Story[] | null =>
   intake.stories?.agreed === true ? intake.stories.list : null
 
 /**
