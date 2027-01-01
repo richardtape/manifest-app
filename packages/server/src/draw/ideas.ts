@@ -152,17 +152,27 @@ function formOf<Form>(named: string, form: z.ZodType<Form>, text: string): Form 
 
 export const ideasIn = (text: string): Ideas | { refused: string } =>
   orRefused(() => {
-    const { signsIn, pages, designs, pick } = formOf('ideas.json', Said, text)
-    return {
-      signsIn,
-      pages: pagesOf(pages, signsIn),
-      designs: designsOf(designs),
-      pick: {
-        id: DESIGNS.find((id) => id === pick.id) ?? refuse(`pick: ${THE_THREE}`),
-        why: read('pick, why', pick.why, SAY_MOST),
-      },
-    }
+    const { signsIn, pages, pick, ...said } = formOf('ideas.json', Said, text)
+    const its = { signsIn, pages: pagesOf(pages, signsIn) }
+    const designs = designsOf(said.designs)
+    return { ...its, designs, pick: pickOf(pick, designs) }
   })
+
+/** What a person reads after "We'd pick this one: ": without the same said again, where it surely is that. */
+function pickOf(
+  { id, why }: z.infer<typeof Said>['pick'],
+  designs: DesignIs[],
+): Ideas['pick'] {
+  const design = designs.find((one) => one.id === id) ?? refuse(`pick: ${THE_THREE}`)
+  const said = read('pick, why', why, SAY_MOST)
+  const named = design.name.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
+  const again = new RegExp(
+    `^we(?:['’]d| would) (?:choose|pick) ["“‘']?${named}["”’']?:\\s+`,
+    'iu',
+  )
+  const reason = said.replace(again, '')
+  return { id: design.id, why: A_WORD.test(reason) ? reason : said }
+}
 
 /** `names`: of every design there is, the one it began from too. They stand side by side, so no two are alike. */
 export const redrawnIn = (text: string, names: string[]): Redrawn | { refused: string } =>

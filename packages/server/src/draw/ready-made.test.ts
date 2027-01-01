@@ -50,6 +50,11 @@ describe('the ready-made mock-ups', () => {
     }
   }, 30_000)
 
+  it('say why we would pick one by the reason alone', () => {
+    const { pick } = JSON.parse(readFileSync(new URL('ideas.json', AT), 'utf8')) as Ideas
+    expect(pick.why).toMatch(/^Students can find a free stretch/)
+  })
+
   it('come one at a time, each whole, and the second again for a redraw, by another name', async () => {
     const { drawn, ideas, on } = hearing()
     const drawer = readyMade('mock', 1)

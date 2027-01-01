@@ -219,6 +219,11 @@ describe('what pi is told', () => {
       'eight ways to organise it',
       /eight ideas for how this app could be ORGANISED/,
     ],
+    [
+      'ideas',
+      'why is the reason alone',
+      /The instructor reads `why` after the words "We'd pick this one: ", so it is the reason alone/,
+    ],
     ['ideas', 'no name twice', /and no two designs have the same name\./],
     ['draw', 'only its own folder', /never write in their folders/],
     ['draw', 'the bold page', /the one page of the app with nothing to get done on it/],

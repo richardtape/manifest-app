@@ -14,8 +14,10 @@ Read /job/brief.md. Do not draw yet.
 
 Write /workspace/ideas.json, and nothing else:
 
-{"signsIn":true,"pages":[{"file":"welcome.html","title":"Before you sign in","for":"people new to it"},{"file":"front.html","title":"The front page","for":"students"}],"considered":["eight short lines"],"designs":[{"id":"one","name":"two to four plain words","say":"one sentence to the instructor on what this design is like, at most 140 characters","organised":"how the app is organised, for whoever builds it","front":"","about":"","density":"","look":"its colours, type and space, for whoever builds it"}],"pick":{"id":"","why":"one sentence to the instructor: which of the three serves what they wrote best, and why, at most 140 characters"}}
+{"signsIn":true,"pages":[{"file":"welcome.html","title":"Before you sign in","for":"people new to it"},{"file":"front.html","title":"The front page","for":"students"}],"considered":["eight short lines"],"designs":[{"id":"one","name":"two to four plain words","say":"one sentence to the instructor on what this design is like, at most 140 characters","organised":"how the app is organised, for whoever builds it","front":"","about":"","density":"","look":"its colours, type and space, for whoever builds it"}],"pick":{"id":"","why":"one sentence to the instructor: why this one of the three serves what they wrote best, at most 140 characters"}}
 
 The ids are "one", "two" and "three", and no two designs have the same name.
 
 The instructor reads each `title`, `for`, `name`, `say` and `why`: plain words on what people see and do, never on how it is made. They read `for` in this sentence: "Is everything here that … need to see and do?" So it is a plain plural, such as "students" or "judges", or "you" for the instructor; and "students and judges" for a page they share.
+
+The instructor reads `why` after the words "We'd pick this one: ", so it is the reason alone: never begin it with "We'd choose" or "We'd pick", and leave out the design's name.

@@ -79,6 +79,43 @@ describe('what pi answers', () => {
     expect(its.pick).toEqual(PICK)
   })
 
+  // The page says "We'd pick this one: " before it.
+  it.each([
+    [
+      'We’d choose Days First: students can see what is free.',
+      'students can see what is free.',
+    ],
+    ["We'd pick days first: It starts from the day.", 'It starts from the day.'],
+    ['We would choose “Days First”: it is plain.', 'it is plain.'],
+    // Not surely that beginning: as it was written.
+    ['We’d choose Another One: it is plain.', 'We’d choose Another One: it is plain.'],
+    [
+      'We’d choose Days First because it is plain.',
+      'We’d choose Days First because it is plain.',
+    ],
+    ['We’d choose Days First: …', 'We’d choose Days First: …'],
+    ['Days First: it is plain.', 'Days First: it is plain.'],
+  ])('why we would pick it is the reason alone: %s', (said, why) => {
+    const its = taken(
+      some((file) => {
+        file.designs.find(({ id }) => id === 'two')!['name'] = 'Days First'
+        file.pick = { id: 'two', why: said }
+      }),
+    )
+    expect(its.pick).toEqual({ id: 'two', why })
+  })
+
+  it('a name with signs of its own in it is a name', () => {
+    const name = 'What’s on? (A+B)'
+    const its = taken(
+      some((file) => {
+        file.designs.find(({ id }) => id === 'two')!['name'] = name
+        file.pick = { id: 'two', why: `We’d pick ${name}: it is plain.` }
+      }),
+    )
+    expect(its.pick.why).toBe('it is plain.')
+  })
+
   it('is in our order, whatever order it came in', () => {
     const its = taken(some((file) => void file.designs.reverse()))
     expect(its.designs.map(({ id }) => id)).toEqual(['one', 'two', 'three'])
